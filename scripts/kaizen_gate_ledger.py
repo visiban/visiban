@@ -156,6 +156,7 @@ EXCLUSION_TEXT = {
     "duplicate_record": "duplicate or non-consecutive record numbers",
     "duplicate_window": "duplicate window",
     "legacy_record": "legacy record with no window start (orchestrator row not windowed)",
+    "pointer_record": "only a sweep pointer record (its tokens are in another MR's record)",
     "mixed_records": "legacy and windowed records: partial",
     "unparsed_record": "a record did not parse",
     "no_usd": "a record with no USD total",
@@ -194,12 +195,17 @@ def record_cost(own, foreign=0):
     recs = [o["rec"] for o in own]
     if any(r is None for r in recs):
         return None, None, 0, "unparsed_record"
+    # A sweep pointer record (#3152) is record 1 with zero figures: it keeps its number in the sequence, but it
+    # has no window and no total, so it is left out of the window and sum checks. An MR with only a pointer
+    # has its tokens in another MR's record: excluded, never read as 0.
+    if sorted(r["k"] for r in recs) != list(range(1, len(recs) + 1)):
+        return None, None, 0, "duplicate_record"
+    if recs and all(r.get("pointer") for r in recs):
+        return None, None, 0, "pointer_record"
+    recs = [r for r in recs if not r.get("pointer")]
     if any(r["start"] is None for r in recs):
         # Only windowed records would undercount (the legacy one holds the rest); never sum just that part.
         return None, None, 0, ("mixed_records" if any(r["start"] is not None for r in recs) else "legacy_record")
-    ks = sorted(r["k"] for r in recs)
-    if ks != list(range(1, len(recs) + 1)):
-        return None, None, 0, "duplicate_record"
     if len({(r["start"], r["end"]) for r in recs}) != len(recs):
         return None, None, 0, "duplicate_window"
     usd = [r["total"].get(("usd", "all")) for r in recs]
@@ -1003,6 +1009,8 @@ def self_test() -> int:
     legacy = rec("20.00", None, t(12))
     prior1 = {"records": [ct.parse_record(r1)], "gaps": []}
     prior2 = {"records": [ct.parse_record(r1), ct.parse_record(r2)], "gaps": []}
+    _ptr = ct.parse_record("\n".join(ct.pointer_lines(48, 1, t(7), t(9), t(8), t(9), "0a1b2c3d")))  # #3152
+    _r2k = ct.parse_record(r2)
     no_usd = "\n".join(ct.comment_lines("## Gates\nsubagent-tokens: 100\norchestrator-tokens: 900\n", 1, t(9), None, record=1, since=t(8)))
 
     partial = "\n".join(ct.comment_lines(
@@ -1060,6 +1068,10 @@ def self_test() -> int:
          math.isclose(analyze(wave)["cost"]["by_class"]["feat"]["mean_est_cost_usd"], 2.0)),
         ("a multi-record MR sums its records (3.00), not its 99.00 snapshot", math.isclose(cc["by_class"]["fix"]["mean_est_cost_usd"], 3.0)),
         ("a legacy record is excluded, not read as 0 or 20.00", cc["excluded"].get("legacy_record") == [33]),
+        # #3152: a sweep pointer record alone is excluded; beside record 2 it keeps K=1 and record 2 is summed.
+        ("a pointer-only MR is excluded as pointer_record", record_cost([{"rec": _ptr}])[3] == "pointer_record"),
+        ("a pointer plus record 2 sums record 2 only", record_cost([{"rec": _ptr}, {"rec": dict(_r2k, k=2)}])[:3]
+         == (float(_r2k["total"][("usd", "all")]), _r2k["total"][("tok", "all")], 1)),
         ("a legacy plus a windowed record is excluded as partial, not summed over its windowed part",
          analyze([cmr(38, "feat/38", "5.00", note(10, legacy), note(11, r2))])["cost"]["excluded"] == {"mixed_records": [38]}),
         ("a cost comment by another user excludes the MR even beside an own record, never summing the own part",
