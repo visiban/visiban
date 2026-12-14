@@ -504,6 +504,7 @@ def matrix_for_viewer(board, request_params):
             age_from = cells[fid]["_age_from"]
             if not (cells[fid]["_pending"] and age_from is not None and now - age_from >= threshold):
                 failed.append(("stale", fid))
+        join_relax = ()
         if any_join and field_dims and failed:
             # #3075: any one dimension matching is enough; a field's own filters (seg, Unassigned,
             # Stale) are one dimension, met when none of them failed for that field.
@@ -511,6 +512,11 @@ def matrix_for_viewer(board, request_params):
             if card_dims_match or field_dims - failed_fields:
                 failed = []
             else:
+                # counts[f] still ignores f's own seg under ``or``: this card would match if f's seg
+                # let its resolution through and f's other filters (Unassigned, Stale) held, so the
+                # header can show every segment, as it does under ``and``.
+                other_failed = {fid for kind, fid in failed if kind != "seg"}
+                join_relax = tuple(fid for fid in seg if fid not in other_failed)
                 failed = [("join", None)]
         if p["outstanding"] and not any(cells[fid]["_pending"] for fid in p["dims"]):
             failed.append(("outstanding", None))
@@ -520,7 +526,8 @@ def matrix_for_viewer(board, request_params):
             "assignee": assignee_id, "priority": priority, "due_date": due, "blocked_at": blocked_at,
             "column_entered_at": entered, "needs_attention": attention,
             "sitting_days": (now - sitting_from) // _DAY if sitting_from is not None else None,
-            "_sitting_from": sitting_from, "_position": position, "_failed": failed, "cells": cells,
+            "_sitting_from": sitting_from, "_position": position, "_failed": failed, "_join_relax": join_relax,
+            "cells": cells,
         })
 
     def _unmet(entry, column_id, fid=None):
@@ -551,6 +558,10 @@ def matrix_for_viewer(board, request_params):
         elif len(failed) == 1 and failed[0][0] == "seg" and failed[0][1] in counts:
             fid = failed[0][1]
             counts[fid][_COUNT_KEY[e["cells"][fid]["resolution"]]] += 1
+        elif failed == [("join", None)]:
+            for fid in e["_join_relax"]:
+                if fid in counts:
+                    counts[fid][_COUNT_KEY[e["cells"][fid]["resolution"]]] += 1
 
     group = p["group"]
     groups = []

@@ -535,6 +535,60 @@ class DimensionMatrixFilterParity3075Tests(_Base):
         # Search still narrows under or.
         self.assertEqual(self.ids(self.get(priority="urgent", seg=seg, join="or", search="Sec")), [sec_done.pk])
 
+    def test_join_or_counts_still_ignore_the_fields_own_seg(self):
+        urgent = self.card("Urgent", sec=("Pending", None))
+        urgent.priority = "urgent"
+        urgent.save(update_fields=["priority"])
+        self.card("Sec done", sec=("Approved", None))
+        self.card("Pending", sec=("Pending", None))
+        self.card("Skipped", sec=("Skip", None))
+        r = self.get(priority="urgent", seg=f"{self.sec.pk}:done", join="or")
+        self.assertEqual(r.data["total"], 2)
+        # Every Security segment shows what selecting it would add, as under join=and.
+        self.assertEqual(r.data["counts"][str(self.sec.pk)], {"open": 2, "done": 1, "na": 1, "unset": 0})
+        # Fit has no seg of its own: only the matching cards count.
+        self.assertEqual(r.data["counts"][str(self.fit.pk)], {"open": 0, "done": 0, "na": 0, "unset": 2})
+        # Sec's Unassigned filter still applies to its own counts under or.
+        owner = User.objects.create_user(username="own3075c", password="pass")
+        pending = Card.objects.get(board=self.board, title="Pending")
+        CardDimensionPlan.objects.create(card=pending, field_definition=self.sec, owner=owner)
+        r = self.get(priority="urgent", seg=f"{self.sec.pk}:done", unassigned=str(self.sec.pk), join="or")
+        self.assertEqual(r.data["counts"][str(self.sec.pk)]["open"], 1)
+
+    def test_other_boards_lane_and_label_ids_match_nothing(self):
+        other = _make_board(self.admin)
+        other_lane = Swimlane.objects.create(board=other, name="X", position=0)
+        other_label = Label.objects.create(board=other, name="Theirs", color="#00f")
+        mine = Label.objects.create(board=self.board, name="Mine", color="#f00")
+        tagged = self.card("Tagged")
+        tagged.labels.add(mine)
+        self.card("Plain")
+        self.assertEqual(self.ids(self.get(lane=str(other_lane.pk))), [])
+        for match in ("any", "all"):
+            with self.subTest(label_match=match):
+                self.assertEqual(self.ids(self.get(label=str(other_label.pk), label_match=match)), [])
+        self.assertEqual(self.ids(self.get(label=str(other_label.pk), join="or", priority="urgent")), [])
+        both = f"{mine.pk},{other_label.pk}"
+        self.assertEqual(self.ids(self.get(label=both, label_match="any")), [tagged.pk])
+        self.assertEqual(self.ids(self.get(label=both, label_match="all")), [])
+
+    def test_query_count_flat_with_and_join(self):
+        bug = Label.objects.create(board=self.board, name="Bug", color="#f00")
+        ui = Label.objects.create(board=self.board, name="UI", color="#0f0")
+        params = {"due": "overdue", "blocked": "true", "planned": "hide", "label": f"{bug.pk},{ui.pk}",
+                  "label_match": "all", "lane": f"{self.lane.pk},{self.lane_b.pk}"}
+
+        def count():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.get(**params).status_code, 200)
+            return len(ctx.captured_queries)
+
+        self.card("seed")
+        small = count()
+        for i in range(20):
+            self.card(f"N{i}").labels.add(bug, ui)
+        self.assertEqual(count(), small)
+
     def test_invalid_values_are_400(self):
         for params in ({"due": "soon"}, {"due": ""}, {"due_from": "2026-13-01"}, {"due_to": "tomorrow"},
                        {"due_from": ""}, {"blocked": "yes"}, {"planned": "any"}, {"join": "xor"},
