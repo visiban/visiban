@@ -1100,14 +1100,14 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     expect(lastParams().has('f_due_to')).toBe(false)
   })
 
-  it('the matrix names an active Custom due range among the filters it ignores', () => {
+  it('the matrix applies an active Custom due range, so its note does not name it (#3075)', () => {
     renderBoard(makeBoard(), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
-    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('due date')
+    expect(screen.queryByTestId('matrix-ignored')?.textContent ?? '').not.toContain('due date')
   })
 
-  it('the matrix names Match any among the ignored filters only while 2+ filters are joined by Or (#1309)', () => {
+  it('the matrix applies Match any, so its note does not name it (#3075)', () => {
     renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
-    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('match any')
+    expect(screen.queryByTestId('matrix-ignored')?.textContent ?? '').not.toContain('match any')
   })
 
   it('a matrix chip removal and the matrix Clear filters raise the Filter bar\'s one Undo toast (#2746, #2696)', async () => {

@@ -188,11 +188,11 @@ import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
 import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
-import { type LaneFieldKey, countUnusableLaneRules, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
+import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
 import ChildrenModeView from "./ChildrenModeView";
 import DimensionMatrixView from "./DimensionMatrixView";
-import { matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import { MATRIX_MAX_LANE_IDS, matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
 import type { MatrixDimensionFilter } from "../../utils/dimensionMatrix";
 import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
@@ -3182,12 +3182,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
   // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
   // priority and each dimension's Resolution, Unassigned and Stale. The rest has no matrix query param and is named in the note.
+  // #3075 — the lane filter reaches the matrix as the lanes it keeps (the endpoint's `lane`), the same set
+  // the grid shows. Past the endpoint's 100-id cap it stays in the matrix's "Not applied" note instead.
+  const matrixLaneIds = useMemo(() => {
+    if (!isLaneFilterActive(filters.laneFilter)) return null;
+    const kept = board.swimlanes.filter((l) => !laneFilterHiddenIds.has(l.id)).map((l) => l.id);
+    return kept.length <= MATRIX_MAX_LANE_IDS ? kept : null;
+  }, [filters.laneFilter, board.swimlanes, laneFilterHiddenIds]);
   const matrixFilters = useMemo(
     () => ({
       search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[],
       dimension: matrixDimensionFilters(filters.customFields, board.custom_field_definitions),
+      // #3075 — the rest of the Filter panel the matrix endpoint applies.
+      labelJoin: filters.labelJoin, dueDate: filters.dueDate, dueRange: filters.dueRange, blockedOnly: filters.blockedOnly,
+      plannedFilter: filters.plannedFilter, cardJoin: filters.cardJoin, laneIds: matrixLaneIds,
     }),
-    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities, filters.customFields, board.custom_field_definitions],
+    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities, filters.customFields, board.custom_field_definitions,
+      filters.labelJoin, filters.dueDate, filters.dueRange, filters.blockedOnly, filters.plannedFilter, filters.cardJoin, matrixLaneIds],
   );
   // A header count segment toggles that resolution on the shared Filter panel's dimension filter for the field (#2746),
   // so the chip, the panel row and a saved filter all see it.
@@ -3195,7 +3206,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setFilters(toggleDimensionResolution(filters, fieldId, res));
   }, [filters, setFilters]);
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
-  const matrixIgnoredFilters = useMemo(() => matrixIgnoredFilterNames(filters, board.custom_field_definitions), [filters, board.custom_field_definitions]);
+  const matrixIgnoredFilters = useMemo(
+    () => matrixIgnoredFilterNames(filters, board.custom_field_definitions, { laneFilterApplied: matrixLaneIds !== null }),
+    [filters, board.custom_field_definitions, matrixLaneIds],
+  );
   const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).

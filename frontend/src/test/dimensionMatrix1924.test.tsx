@@ -332,7 +332,22 @@ describe('DimensionMatrixView (#1924)', () => {
   it('passes the shared filters through', async () => {
     renderMatrix({ filters: { search: 'sso', assigneeIds: [7, -1], labelIds: [3], priorities: ['low'], dimension: {} } })
     await screen.findByText('Fix login')
-    expect(qs(0)).toBe('group=column&search=sso&assignee=7%2Cnone&label=3&priority=low&page_size=50')
+    expect(qs(0)).toBe('group=column&search=sso&assignee=7%2Cnone&label=3&label_match=all&priority=low&page_size=50')
+  })
+
+  it('passes the rest of the Filter panel through (#3075)', async () => {
+    renderMatrix({ filters: {
+      search: '', assigneeIds: [], labelIds: [3, 4], priorities: [], dimension: {}, labelJoin: 'or', dueDate: 'this_week',
+      dueRange: { from: '2026-03-01', to: '2026-03-31' }, blockedOnly: true, plannedFilter: 'hide', cardJoin: 'or', laneIds: [20],
+    } })
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('group=column&label=3%2C4&due=this_week&due_from=2026-03-01&due_to=2026-03-31&blocked=true&planned=hide&join=or&lane=20&page_size=50')
+  })
+
+  it('a lane filter that keeps no lane matches nothing (#3075)', async () => {
+    renderMatrix({ filters: { search: '', assigneeIds: [], labelIds: [], priorities: [], dimension: {}, laneIds: [] } })
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('group=column&lane=0&page_size=50')
   })
 
   it('sends only Unassigned as assignee=none', async () => {

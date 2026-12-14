@@ -19,6 +19,7 @@ import { todayInTimezone } from "../../utils/date";
 import { effectiveStaleDays } from "../../utils/staleness";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
+import type { FilterState } from "./FilterBar";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -33,6 +34,15 @@ export interface MatrixSharedFilters {
   priorities: string[];
   /** #2746: the shared Filter panel's dimension keys, by field id (resolutions, Unassigned, Stale). */
   dimension: Record<number, MatrixDimensionFilter>;
+  /** #3075: the rest of the Filter panel the endpoint applies; each optional, absent means no filter. */
+  labelJoin?: FilterState["labelJoin"];
+  dueDate?: FilterState["dueDate"];
+  dueRange?: FilterState["dueRange"];
+  blockedOnly?: boolean;
+  plannedFilter?: FilterState["plannedFilter"];
+  cardJoin?: FilterState["cardJoin"];
+  /** Lanes the lane filter keeps (null or absent: no lane filter). */
+  laneIds?: number[] | null;
 }
 
 export interface DimensionMatrixViewProps {
@@ -116,7 +126,16 @@ export default function DimensionMatrixView({
     search: filters.search,
     assignees: filters.assigneeIds,
     labels: filters.labelIds,
+    // #3048: the Filter panel's labels match all unless set to Any; the endpoint's own default is any.
+    labelMatch: filters.labelJoin === "or" ? "any" : "all",
     priorities: filters.priorities,
+    due: filters.dueDate ?? null,
+    ...(filters.dueRange?.from ? { dueFrom: filters.dueRange.from } : {}),
+    ...(filters.dueRange?.to ? { dueTo: filters.dueRange.to } : {}),
+    blocked: !!filters.blockedOnly,
+    ...(filters.plannedFilter ? { planned: filters.plannedFilter } : {}),
+    ...(filters.cardJoin === "or" ? { join: "or" as const } : {}),
+    ...(filters.laneIds ? { lanes: filters.laneIds } : {}),
   }), [shownIds, dims, sortGroup, seg, dimFilters, outstanding, filters]);
   const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).

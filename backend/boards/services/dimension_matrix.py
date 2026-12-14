@@ -31,7 +31,7 @@ import binascii
 import json
 from datetime import datetime, timedelta, timezone as dt_timezone
 
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, OuterRef, Q
 from django.utils import timezone
 from rest_framework.fields import DateTimeField
 
@@ -41,6 +41,7 @@ from ..models import (
     Card, CardDimensionPlan, CardParentLink, Column, ColumnEntryRequirement, CustomFieldDefinition,
     CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
+from ..card_signals import blocked_q, overdue_signal_q, planned_link_exists, signal_today
 from . import entry_requirements
 from .staleness import board_stale_days
 
@@ -58,6 +59,11 @@ _STATE_RANK = {"not_set": 0, "open": 1, "done": 2, "not_applicable": 3}
 #: ``counts`` keys per resolution (the issue's header segments).
 _COUNT_KEY = {"open": "open", "not_set": "unset", "done": "done", "not_applicable": "na"}
 GROUPS = ("none", "column", "lane")
+#: #3075 — the Filter panel's Due date presets (``FilterState.dueDate``).
+DUE_PRESETS = ("overdue", "today", "this_week", "none")
+PLANNED_MODES = ("hide", "only")
+JOINS = ("and", "or")
+LABEL_MATCHES = ("any", "all")
 SORT_MODES = ("age", "state")
 SORT_KEYWORDS = ("attention", "sitting")
 
@@ -203,6 +209,20 @@ def parse_params(params, *, dims, search=""):
     else:
         out["priority"] = None
 
+    # #3075 — the rest of the Filter panel, each additive and optional; absent means no filter.
+    out["due"] = _choice(params, "due", DUE_PRESETS)
+    out["due_from"] = _date(params, "due_from")
+    out["due_to"] = _date(params, "due_to")
+    out["blocked"] = _bool(params, "blocked")
+    out["planned"] = _choice(params, "planned", PLANNED_MODES)
+    # ``join=or``: the Filter panel's card dimensions (assignee, label, priority, blocked, planned,
+    # due date and each dimension field's Resolution / Unassigned / Stale) match when ANY does (#1309).
+    # Search, column, lane and ``outstanding`` always narrow, as on the board.
+    out["join"] = _choice(params, "join", JOINS) or "and"
+    # ``label`` has always matched a card with ANY of the labels, so absent stays "any" (API
+    # compatibility); the Filter panel sends ``label_match=all`` unless its labels match any (#3048).
+    out["label_match"] = _choice(params, "label_match", LABEL_MATCHES) or "any"
+
     raw_size = params.get("page_size")
     if raw_size is None:
         out["page_size"] = DEFAULT_PAGE_SIZE
@@ -213,6 +233,86 @@ def parse_params(params, *, dims, search=""):
         out["page_size"] = int(raw_size)
     out["cursor"] = params.get("cursor")
     return out
+
+
+def _choice(params, name, allowed):
+    """One of ``allowed``, None when absent; any other value (empty included) is a 400 (#1075)."""
+    if name not in params:
+        return None
+    value = params.get(name)
+    if value not in allowed:
+        raise _bad(f"{name} must be one of {list(allowed)}.")
+    return value
+
+
+def _bool(params, name):
+    value = _choice(params, name, ("true", "false", "1", "0"))
+    return value in ("true", "1")
+
+
+def _date(params, name):
+    """A ``YYYY-MM-DD`` date, None when absent; anything else is a 400."""
+    if name not in params:
+        return None
+    raw = params.get(name) or ""
+    try:
+        if len(raw) != 10:
+            raise ValueError
+        return datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        raise _bad(f"{name} must be a date (YYYY-MM-DD).") from None
+
+
+def _card_dimension_qs(p):
+    """The Filter panel's card dimensions the request names, one ``Q`` each (#3075).
+
+    Joined by ``p["join"]`` with each other and with the dimension fields' filters. The rules are the
+    board's own (``utils/filterCards.ts``): overdue is the shared #2313 rule (instance date, open cards,
+    planned children excluded); "today", "this week" and the Custom range read the plain due date
+    against the instance's date; blocked is ``card_signals.blocked_q`` (manual or an active blocker).
+    """
+    qs = []
+    if p["assignee"] is not None:
+        ids = {a for a in p["assignee"] if a is not None}
+        q = Q(assignee_id__in=ids)
+        if None in p["assignee"]:
+            q |= Q(assignee__isnull=True)
+        qs.append(q)
+    if p["priority"] is not None:
+        qs.append(Q(priority__in=p["priority"]))
+    if p["label"] is not None:
+        through = Card.labels.through
+        if p["label_match"] == "all":
+            q = Q()
+            for label_id in sorted(p["label"]):
+                q &= Q(Exists(through.objects.filter(card_id=OuterRef("pk"), label_id=label_id)))
+        else:
+            q = Q(Exists(through.objects.filter(card_id=OuterRef("pk"), label_id__in=p["label"])))
+        qs.append(q)
+    if p["blocked"]:
+        qs.append(blocked_q())
+    if p["planned"] == "only":
+        qs.append(Q(planned_link_exists()))
+    elif p["planned"] == "hide":
+        qs.append(~Q(planned_link_exists()))
+    # A preset and the Custom range are one dimension, as in the Filter panel.
+    if p["due"] is not None or p["due_from"] is not None or p["due_to"] is not None:
+        today = signal_today()
+        q = Q()
+        if p["due"] == "overdue":
+            q &= overdue_signal_q(today)
+        elif p["due"] == "today":
+            q &= Q(due_date=today)
+        elif p["due"] == "this_week":
+            q &= Q(due_date__gte=today, due_date__lt=today + 7 * _DAY)
+        elif p["due"] == "none":
+            q &= Q(due_date__isnull=True)
+        if p["due_from"] is not None:
+            q &= Q(due_date__gte=p["due_from"])
+        if p["due_to"] is not None:
+            q &= Q(due_date__lte=p["due_to"])
+        qs.append(q)
+    return qs
 
 
 def encode_cursor(key):
@@ -320,23 +420,34 @@ def matrix_for_viewer(board, request_params):
         cards = cards.filter(column_id__in=p["column"])
     if p["lane"] is not None:
         cards = cards.filter(swimlane_id__in=p["lane"])
-    if p["assignee"] is not None:
-        ids = {a for a in p["assignee"] if a is not None}
-        q = Q(assignee_id__in=ids)
-        if None in p["assignee"]:
-            q |= Q(assignee__isnull=True)
-        cards = cards.filter(q)
-    if p["priority"] is not None:
-        cards = cards.filter(priority__in=p["priority"])
-    if p["label"] is not None:
-        through = Card.labels.through
-        cards = cards.filter(Exists(through.objects.filter(card_id=OuterRef("pk"), label_id__in=p["label"])))
     if p["search"]:
         cards = cards.filter(Q(title__ci_contains=p["search"]) | Q(description__ci_contains=p["search"]))
-    card_rows = list(_annotate_column_entered_at(cards).values_list(
-        "pk", "title", "column_id", "swimlane_id", "assignee_id", "priority", "due_date", "blocked_at",
-        "position", "_column_entered_at",
-    ))
+    seg, unassigned, stale = p["seg"], p["unassigned"], p["stale"]
+    dim_qs = _card_dimension_qs(p)
+    # #3075 — under ``join=or`` the dimension fields' filters (evaluated below, in Python) are
+    # dimensions too, so the card dimensions cannot narrow the queryset by themselves: each row
+    # carries whether ANY of them matched, in the same cards query (no extra query).
+    field_dims = set(seg) | unassigned | stale
+    any_join = p["join"] == "or"
+    annotate_match = any_join and bool(dim_qs) and bool(field_dims)
+    if dim_qs and not annotate_match:
+        if any_join:
+            either = Q()
+            for q in dim_qs:
+                either |= q
+            cards = cards.filter(either)
+        else:
+            cards = cards.filter(*dim_qs)
+    row_fields = ["pk", "title", "column_id", "swimlane_id", "assignee_id", "priority", "due_date", "blocked_at",
+                  "position", "_column_entered_at"]
+    cards = _annotate_column_entered_at(cards)
+    if annotate_match:
+        either = Q()
+        for q in dim_qs:
+            either |= q
+        cards = cards.annotate(_dim_match=ExpressionWrapper(either, output_field=BooleanField()))
+        row_fields.append("_dim_match")
+    card_rows = list(cards.values_list(*row_fields))
 
     values, plans = {}, {}
     if dims_by_id and card_rows:
@@ -353,9 +464,11 @@ def matrix_for_viewer(board, request_params):
         ):
             plans[(card_id, fid)] = (owner_id, target)
 
-    seg, unassigned, stale = p["seg"], p["unassigned"], p["stale"]
     entries = []
-    for card_id, title, column_id, lane_id, assignee_id, priority, due, blocked_at, position, entered in card_rows:
+    for row in card_rows:
+        card_id, title, column_id, lane_id, assignee_id, priority, due, blocked_at, position, entered = row[:10]
+        # Under ``or`` with no card dimension in the request, only a dimension field can make a row match.
+        card_dims_match = bool(row[10]) if annotate_match else (bool(dim_qs) and any_join)
         cells = {}
         attention = 0
         last_change = None
@@ -391,6 +504,14 @@ def matrix_for_viewer(board, request_params):
             age_from = cells[fid]["_age_from"]
             if not (cells[fid]["_pending"] and age_from is not None and now - age_from >= threshold):
                 failed.append(("stale", fid))
+        if any_join and field_dims and failed:
+            # #3075: any one dimension matching is enough; a field's own filters (seg, Unassigned,
+            # Stale) are one dimension, met when none of them failed for that field.
+            failed_fields = {fid for _kind, fid in failed}
+            if card_dims_match or field_dims - failed_fields:
+                failed = []
+            else:
+                failed = [("join", None)]
         if p["outstanding"] and not any(cells[fid]["_pending"] for fid in p["dims"]):
             failed.append(("outstanding", None))
         sitting_from = last_change or entered

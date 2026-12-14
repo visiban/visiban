@@ -3956,9 +3956,15 @@ an empty or malformed value is a `400`, never "no filter".
 | `unassigned` | Comma list of dimension field ids: keep cards whose dimension is open or not set and whose plan has no owner. |
 | `stale` | Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` (a set value ages from its `changed_at`; an unknown `changed_at` or an unset value ages from `column_entered_at`). |
 | `outstanding` | `true` or `false` (default). *Added in 1.3* (#2746). `true` keeps cards with at least one shown dimension (those in `dims`) open or not set, the cards with an outstanding check. `counts`, `groups` and `total` cover the narrowed set. Any other value is a `400`. |
-| `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels. |
+| `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels (all of them with `label_match=all`). |
+| `label_match` | `any` (default) or `all`. *Added in 1.3* (#3048, #3075). `all` keeps a card that carries every label in `label`, the Filter panel's default. |
 | `assignee` | Comma list of user ids; `none` matches unassigned cards. |
 | `priority` | Comma list of `low`, `medium`, `high`, `urgent`. |
+| `due` | *Added in 1.3* (#3075). `overdue` (due before today in the instance time zone, on an open card in a column that is not Done, planned children excluded: the shared overdue rule), `today`, `this_week` (today and the next 6 days, instance time zone) or `none` (no due date). |
+| `due_from`, `due_to` | *Added in 1.3* (#3075). Inclusive `YYYY-MM-DD` bounds on the due date, either optional (the Filter panel's Custom range). With `due`, both apply. |
+| `blocked` | `true` or `false` (default). *Added in 1.3* (#3075). `true` keeps blocked cards: a manual block, or a `blocks` relation from a card still on the board. |
+| `planned` | `hide` or `only`. *Added in 1.3* (#3075). Hides planned children, or keeps only them. |
+| `join` | `and` (default) or `or`. *Added in 1.3* (#3075). With `or` a card matches when any one of `assignee`, `label`, `priority`, the due filters (one together), `blocked`, `planned`, or one field's `seg`/`unassigned`/`stale` (one per field) matches. `search`, `column`, `lane` and `outstanding` always narrow. |
 | `search` | Title or description contains this text (case-insensitive). |
 | `cursor` | The previous page's `next_cursor`, sent with the same other parameters. |
 | `page_size` | Rows per page, `1` to `200` (default `50`). |
@@ -3967,7 +3973,10 @@ Every field id in `dims`, `sort`, `seg`, `unassigned` and `stale` must be a
 dimension field of this board: an unknown id, a non-dimension field or another
 board's field is a `400`, not ignored. `seg`, `unassigned` and `stale` may name
 a field that is not in `dims`: it still filters the cards, but gets no cell and
-no `counts` entry. A `cursor` longer than 512 characters is a `400`.
+no `counts` entry. A `cursor` longer than 512 characters is a `400`. A `due`,
+`due_from`, `due_to`, `blocked`, `planned`, `join` or `label_match` value outside
+its list (an empty one included) is a `400` `invalid_query_param`. Every filter
+is part of the one cards query, so the query count stays flat.
 
 **Response `200 OK`**
 

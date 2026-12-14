@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, matrixUnappliedCardFields, setDimensionKeys, toggleDimensionResolution } from '../utils/matrixDimensionFilters'
-import { EMPTY_FILTER } from '../components/Board/FilterBar'
+import { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
 
 const defs = [
   { id: 11, field_type: 'dropdown', is_dimension: true },
@@ -40,9 +40,21 @@ describe('matrix dimension filters (#2746)', () => {
 
   it('names the Entry requirements filter among the filters the matrix ignores', () => {
     expect(matrixIgnoredFilterNames(EMPTY_FILTER, defs)).toEqual([])
-    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, entryFilter: 'unmet' }, defs)).toEqual(['entry requirements'])
-    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, blockedOnly: true, plannedFilter: 'planned' as never, entryFilter: 'overridden' }, defs))
-      .toEqual(['blocked only', 'planned', 'entry requirements'])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, entryFilter: 'unmet' }, defs)).toEqual(['entry requirements (counted in your browser)'])
+    // #3075: blocked only, planned, due date and match any are applied by the endpoint now.
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, blockedOnly: true, plannedFilter: 'only', dueDate: 'overdue', cardJoin: 'or', labelJoin: 'or', assigneeIds: [1], labelIds: [2, 3], entryFilter: 'overridden' }, defs))
+      .toEqual(['entry requirements (counted in your browser)'])
+  })
+
+  it('keeps the filters it cannot apply, each with its reason (#3075)', () => {
+    const lanes = { items: [{ kind: 'rule', field: 'builtin:health', op: 'is', values: ['on_track'] }] } as unknown as NonNullable<FilterState['laneFilter']>
+    const f: FilterState = { ...EMPTY_FILTER, subColumnIds: [4], trackStates: ['open'], parentFilter: 9, parentLaneFilter: 3, laneFilter: lanes, customFields: { 13: { kind: 'text', query: 'abc' } } }
+    expect(matrixIgnoredFilterNames(f, defs)).toEqual([
+      'card fields (operators and exact choices)', 'sub-columns (stage structure)', 'track states (stage structure)',
+      'parent (parent visibility)', 'parent lane (parent visibility)',
+    ])
+    expect(matrixIgnoredFilterNames(f, defs, { laneFilterApplied: false })).toContain('lane filter (more than 100 lanes kept)')
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, parentFilter: 'any' }, defs)).toEqual([])
   })
 
   it('applies plain dimension keys and leaves exact choices, other operators and other fields unapplied', () => {
