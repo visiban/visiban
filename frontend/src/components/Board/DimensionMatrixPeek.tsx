@@ -77,7 +77,7 @@ export default function DimensionMatrixPeek({
       <div className="px-4 py-3 space-y-1">
         <p className="text-xs text-fg-secondary">{swimlane?.name ?? ""}{swimlane ? " · " : ""}{columnName}</p>
         <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-fg focus:outline-none">{title}</h2>
-        {description && <p className="text-sm text-fg-secondary truncate">{description}</p>}
+        {description && <p className="min-w-0 text-sm text-fg-secondary break-words">{description}</p>}
         {attention > 0 && (
           <p className="text-sm font-semibold text-warning flex items-center gap-1">
             <WarningIcon size={12} />

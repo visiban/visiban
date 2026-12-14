@@ -216,12 +216,18 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
 // The second #2883 pass wrapped these where the text is mixed with other children, so no one
 // expression names it. The class string must be in the source, and the clip it replaced must not.
 const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> = [
+  // Third #2883 pass: the History page's group name heading, and the Filter panel row's left cluster at 320px.
+  ['pages/GroupDetail.tsx', 'mb-3 min-w-0 break-words text-xl font-semibold text-fg', 'mb-3 truncate text-xl'],
+  ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ScopeTag scope={h.scope} />', 'flex items-center gap-1.5 min-w-0">\n                    <ScopeTag scope={h.scope} />'],
+  ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
+  ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
   ['components/Card/ActivityTabPanel.tsx', 'min-w-0 text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Card/CardParentSection.tsx', 'text-xs text-fg-muted break-words', 'text-xs text-fg-muted truncate'],
   ['components/Card/MentionTextarea.tsx', 'font-medium text-fg break-all', 'font-medium text-fg truncate'],
   ['components/Group/InviteLinkPanel.tsx', 'text-xs font-medium text-fg min-w-[8ch] break-words flex-1', 'text-xs font-medium text-fg truncate flex-1'],
+  ['components/Board/DimensionMatrixPeek.tsx', 'min-w-0 text-sm text-fg-secondary break-words">{description}', 'text-sm text-fg-secondary truncate">{description}'],
 ]
 
 
