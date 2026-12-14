@@ -65,13 +65,15 @@ def safe_return_path(value) -> str | None:
     """``value`` if it is a same-origin relative path, else None (#2065).
 
     Only a path on the SPA itself: one leading slash, no ``//`` or backslash
-    (browsers read both as another host), no spaces or control characters.
+    (browsers read both as another host), no spaces or control characters, and
+    no ``#`` (the callback appends a query parameter, which must not land in a
+    fragment).
     Anything else, including an absent value, is refused rather than replaced
     with a default, so the caller learns its target was not used.
     """
     if not isinstance(value, str) or not value or len(value) > RETURN_TO_MAX_LENGTH:
         return None
-    if not value.startswith("/") or value.startswith("//") or "\\" in value:
+    if not value.startswith("/") or value.startswith("//") or "\\" in value or "#" in value:
         return None
     if any(ord(c) <= 0x20 or ord(c) == 0x7F for c in value):
         return None

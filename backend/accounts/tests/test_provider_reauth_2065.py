@@ -73,7 +73,7 @@ class ReauthStartTests(TestCase):
         for value in (
             None, "", "boards/5", "https://evil.example/", "//evil.example/",
             "/\\evil.example", "\\\\evil.example", "/a b", "/a\r\nSet-Cookie: x",
-            "javascript:alert(1)", "/" + "a" * 600, 7,
+            "javascript:alert(1)", "/boards/5#x", "/" + "a" * 600, 7,
         ):
             with self.subTest(value=value):
                 response = self._start(return_to=value)
