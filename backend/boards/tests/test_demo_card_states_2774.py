@@ -57,3 +57,40 @@ class DemoCardStateTests(TestCase):
 
     def test_every_card_history_still_explains_its_state(self):
         self.assertEqual(board_history_problems(self.board), {})
+
+
+@override_settings(**_DEMO_SITE_SETTINGS)
+class DemoDimensionPlanAndFieldChangeTests(TestCase):
+    """A spec's ``dimension_plans`` and ``custom_field_changes`` are rows plus their History (#2774)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from boards.management.commands._demo_site_gallery import PRODUCT_ROADMAP
+
+        cls.spec = PRODUCT_ROADMAP
+        command = Command(stdout=io.StringIO())
+        users = command._ensure_demo_site_users()
+        cls.board, _cards = command._create_demo_site_board(PRODUCT_ROADMAP, users, sample_export.SAMPLE_DATE_ANCHOR)
+
+    def test_the_dimension_plan_has_its_row_and_three_history_rows(self):
+        from boards.models import CardDimensionPlan
+
+        (title, (dimension, owner, action, _days)), = self.spec["dimension_plans"].items()
+        plan = CardDimensionPlan.objects.get(card__board=self.board, card__title=title)
+        self.assertEqual((plan.field_definition.name, plan.owner.username, plan.next_action), (dimension, owner, action))
+        rows = CardActivity.objects.filter(
+            card=plan.card, event_type__startswith="dimension_", item_text=dimension,
+        )
+        self.assertEqual(
+            sorted(rows.values_list("event_type", flat=True)),
+            ["dimension_next_action_changed", "dimension_owner_changed", "dimension_target_date_changed"],
+        )
+
+    def test_the_field_change_row_carries_the_current_value(self):
+        (title, field, _actor), = self.spec["custom_field_changes"]
+        row = CardActivity.objects.get(card__board=self.board, card__title=title, event_type="custom_field_changed")
+        card = Card.objects.get(board=self.board, title=title)
+        self.assertEqual((row.item_text, row.to_value), (field, card.custom_field_values.get(field_definition__name=field).value))
+
+    def test_the_history_still_explains_every_card(self):
+        self.assertEqual(board_history_problems(self.board), {})

@@ -645,6 +645,12 @@ def add_card_states(spec, cards, users, anchor):
         overrides        [(card, actor, (kind, ...), reason)]
         next_actions     {card: (text, actor)}
         checklist_plans  {card: (item_text, assignee, due_days_from_anchor)}
+        dimension_plans  {card: (dimension, owner, next_action, target_days_from_anchor)}
+                         a plan on a dimension field the card holds, with the
+                         three rows ``set_dimension_plan`` writes (#2774)
+        custom_field_changes
+                         [(card, field, actor)] a ``custom_field_changed`` row
+                         whose new value is the card's current one (#1921)
         comment_and_relation_history
                          True to write the #3136/#3137 rows: ``relation_added``
                          on both cards of every spec relation, a ``relates_to``
@@ -678,6 +684,26 @@ def add_card_states(spec, cards, users, anchor):
         acts.add(card, ET.CHECKLIST_ITEM_ASSIGNED, at, users["admin"], "", users[assignee].username, item_text=item_text)
         acts.add(card, ET.CHECKLIST_ITEM_DUE_CHANGED, at, users["admin"], "", item.due_date.isoformat(),
                  item_text=item_text)
+    for title, (dimension, owner, action, days) in spec.get("dimension_plans", {}).items():
+        card = cards[title]
+        definition = CustomFieldDefinition.objects.get(board=card.board, name=dimension, is_dimension=True)
+        target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
+        planned_at = _at(card, 0.65)
+        plan = CardDimensionPlan.objects.create(
+            card=card, field_definition=definition, owner=users[owner], next_action=action,
+            target_date=target, updated_by=users[owner],
+        )
+        CardDimensionPlan.objects.filter(pk=plan.pk).update(updated_at=planned_at)
+        for event_type, new in (
+            (ET.DIMENSION_OWNER_CHANGED, owner),
+            (ET.DIMENSION_NEXT_ACTION_CHANGED, action),
+            (ET.DIMENSION_TARGET_DATE_CHANGED, target),
+        ):
+            acts.add(card, event_type, planned_at, users[owner], "", new, item_text=dimension)
+    for title, field, actor in spec.get("custom_field_changes", ()):
+        card = cards[title]
+        value = CustomFieldValue.objects.get(card=card, field_definition__name=field).value
+        acts.add(card, ET.CUSTOM_FIELD_CHANGED, _at(card, 0.3), users[actor], "", value, item_text=field)
     if spec.get("comment_and_relation_history"):
         _comment_and_relation_history(acts, spec, cards, users)
     acts.flush()
