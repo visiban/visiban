@@ -731,7 +731,6 @@ class ConnectedAccountStartView(APIView):
         },
     )
     def post(self, request, provider):
-        import requests
         from allauth.core.exceptions import ImmediateHttpResponse
         from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.providers.base.constants import AuthProcess
@@ -756,9 +755,11 @@ class ConnectedAccountStartView(APIView):
         try:
             prov = get_social_adapter().get_provider(django_request, provider)
             response = prov.redirect(django_request, process=AuthProcess.CONNECT)
-        except (ImmediateHttpResponse, requests.RequestException):
-            # A RequestException is an unreachable OIDC discovery document
-            # (allauth fetches it while building the URL): a 502, not a 500.
+        except (ImmediateHttpResponse, OSError):
+            # An unreachable OIDC discovery document (allauth fetches it while
+            # building the URL) is a requests.RequestException, a subclass of
+            # OSError: a 502, not a 500. Caught as OSError so this module does
+            # not import a network client (the outbound TLS guard, #3001).
             response = None
         # allauth answers an error page instead of a redirect when it can't
         # build the authorization URL (an OAuth2Error, for example).
