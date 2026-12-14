@@ -5223,8 +5223,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               {/* A portal into the board header on a board page (#3122); with no page header (a BoardView rendered
                   alone) the board-wide controls end the row. */}
               {tierOneRight}
-              <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="basis-full empty:hidden" />
             </div>
+            {/* The lane-order status (the sort notice and Reset) is a line under the row, outside it: inside the
+                nowrap row it squeezed in beside the controls and pushed give-way steps that never came back (#3123). */}
+            <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-3 pb-1.5 empty:hidden" />
           </>
         )}
       </nav>
