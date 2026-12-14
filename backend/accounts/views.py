@@ -796,7 +796,7 @@ class ProviderReauthStartView(APIView):
         # Session only: advertise the cookie scheme, not tokenAuth.
         auth=[{"cookieAuth": []}],
         request=inline_serializer(
-            name="ProviderReauthRequest",
+            name="ProviderReauth",
             fields={"return_to": drf_serializers.CharField()},
         ),
         responses={

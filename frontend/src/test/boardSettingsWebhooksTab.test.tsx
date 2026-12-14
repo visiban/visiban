@@ -18,11 +18,19 @@ vi.mock('../api/webhooks', () => ({
   testWebhook: vi.fn(),
 }))
 
+vi.mock('../api/auth', () => ({
+  listConnectedAccounts: vi.fn(async () => []),
+  getAuthProviders: vi.fn(async () => ({ google: false, github: true, gitlab: false, oidc: false, oidc_name: null })),
+}))
+vi.mock('../utils/oauth', () => ({ startProviderReauth: vi.fn(async () => undefined) }))
+
 import {
   getWebhookStatus, listWebhooks, createWebhook, updateWebhook, deleteWebhook,
   disableWebhook, reenableWebhook, rotateWebhookSecret, testWebhook,
 } from '../api/webhooks'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
+import { listConnectedAccounts } from '../api/auth'
+import { startProviderReauth } from '../utils/oauth'
 
 const m = {
   status: getWebhookStatus as ReturnType<typeof vi.fn>,
@@ -540,6 +548,79 @@ describe('Webhooks tab — detail', () => {
     await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
     expect(m.reenable).toHaveBeenCalledWith(3, 1, 'cursor', undefined)
     expect(await screen.findByRole('alert')).toHaveTextContent(/sign in again with it, then take the webhook over/)
+  })
+
+  describe('SSO re-authentication round trip (#2065)', () => {
+    const lapsed = () => sub({ enabled: false, disabled_reason: 'creator_lost_access', disabled_at: minsAgo(3) })
+    const RETURN_TO = '/boards/3?settings=webhooks&webhook=1&takeover=1'
+    const linked = [
+      { provider: 'github', connected: true, email: null, connected_at: null },
+      { provider: 'google', connected: false, email: null, connected_at: null },
+    ]
+
+    beforeEach(() => {
+      vi.mocked(listConnectedAccounts).mockResolvedValue(linked)
+      vi.mocked(startProviderReauth).mockReset().mockResolvedValue(undefined)
+    })
+
+    it('offers Continue with each connected provider when the sign-in is not recent', async () => {
+      const user = setup()
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
+      await renderTab({ currentUserHasPassword: false })
+      await openDetail(user)
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      expect(screen.queryByRole('button', { name: /^Continue with/ })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
+      const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
+      expect(screen.getByRole('alert')).toHaveTextContent(/Continue with it to confirm it's you/)
+      expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument()
+      await user.click(go)
+      expect(startProviderReauth).toHaveBeenCalledWith('github', RETURN_TO)
+      expect(go).toBeDisabled()
+    })
+
+    it('says so and re-arms the button when the round trip cannot start', async () => {
+      const user = setup()
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
+      vi.mocked(startProviderReauth).mockRejectedValue(new Error('502'))
+      await renderTab({ currentUserHasPassword: false })
+      await openDetail(user)
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
+      const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
+      await user.click(go)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't start signing in/))
+      expect(go).not.toBeDisabled()
+    })
+
+    it('reopens the take-over confirm on the way back, ready to complete', async () => {
+      const user = setup()
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockResolvedValue(sub())
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: false } })
+      const take = await screen.findByRole('button', { name: 'Take over and turn on' })
+      expect(take).toHaveFocus()
+      await user.click(take)
+      expect(m.reenable).toHaveBeenCalledWith(3, 1, 'cursor', undefined)
+    })
+
+    it('reports a sign-in that came back as another provider account', async () => {
+      m.list.mockResolvedValue([lapsed()])
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: true } })
+      expect(await screen.findByRole('button', { name: 'Continue with GitHub' })).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(/different provider account/)
+    })
+
+    it('opens no confirm for a webhook that no longer needs a take-over, or is gone', async () => {
+      m.list.mockResolvedValue([sub()])
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: false } })
+      expect(screen.queryByRole('button', { name: 'Take over and turn on' })).not.toBeInTheDocument()
+      cleanup()
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 99, mismatch: false } })
+      expect(screen.queryByRole('button', { name: 'Take over and turn on' })).not.toBeInTheDocument()
+    })
   })
 
   it('rotate asks first, then shows the new secret through the same reveal', async () => {

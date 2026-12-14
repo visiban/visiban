@@ -152,6 +152,11 @@ interface Props {
   boardId: number;
   /** Opened from the `webhook_disabled` notification deep link. One-shot. */
   focusFirstStopped?: boolean;
+  /**
+   * #2065 — back from a provider re-authentication: open this webhook's
+   * take-over confirm once. One-shot.
+   */
+  takeOverReturn?: { webhookId: number; mismatch: boolean } | null;
   /** False for an SSO-only account: take-over then uses a recent provider sign-in. */
   currentUserHasPassword?: boolean;
   /** Board settings registers this so Close, the backdrop and tab switches ask first. */
@@ -194,6 +199,7 @@ interface Reveal {
 export default function BoardSettingsWebhooksTab({
   boardId,
   focusFirstStopped = false,
+  takeOverReturn = null,
   currentUserHasPassword = true,
   registerCloseGuard,
   onRequestClose,
@@ -529,6 +535,27 @@ export default function BoardSettingsWebhooksTab({
     if (reenabled > 0) rootRef.current?.querySelector<HTMLElement>("[data-webhook-status-heading]")?.focus();
   }, [reenabled]);
 
+  // Back from a provider re-authentication (#2065): reopen the confirm it left.
+  const takeOverDoneRef = useRef(false);
+  const [mismatchId, setMismatchId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!takeOverReturn || takeOverDoneRef.current || subs === null) return;
+    takeOverDoneRef.current = true;
+    const target = subs.find((s) => s.id === takeOverReturn.webhookId);
+    if (!target) {
+      listHeadingRef.current?.focus();
+      return;
+    }
+    setView({ kind: "detail", id: target.id });
+    if (!target.enabled && target.disabled_reason === "creator_lost_access") {
+      if (takeOverReturn.mismatch) setMismatchId(target.id);
+      setConfirm("reenable");
+    }
+  }, [takeOverReturn, subs]);
+  useEffect(() => {
+    if (confirm === null) setMismatchId(null);
+  }, [confirm]);
+
   // Deep link: the first webhook that was turned off automatically, once.
   useEffect(() => {
     if (!focusFirstStopped || deepLinkDoneRef.current || subs === null) return;
@@ -859,6 +886,8 @@ export default function BoardSettingsWebhooksTab({
             if (!confirmRunningRef.current) setConfirm(next);
           }}
           currentUserHasPassword={currentUserHasPassword}
+          reauthReturnTo={`/boards/${boardId}?settings=webhooks&webhook=${sub.id}&takeover=1`}
+          reauthMismatch={mismatchId === sub.id}
           reveal={reveal?.origin === "rotate" && reveal.subId === sub.id ? revealPanel : undefined}
           revealOpen={revealShown}
           onBack={() => {

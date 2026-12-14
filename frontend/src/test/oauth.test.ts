@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockStartConnectedAccount = vi.fn()
+const mockStartReauth = vi.fn()
 vi.mock('../api/auth', () => ({
+  startProviderReauthentication: (...args: unknown[]) => mockStartReauth(...args),
   startConnectedAccount: (...args: unknown[]) => mockStartConnectedAccount(...args),
 }))
 
-import { providerLoginPath, providerLoginUrl, startProviderConnect } from '../utils/oauth'
+import { providerLoginPath, providerLoginUrl, startProviderConnect, startProviderReauth } from '../utils/oauth'
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
@@ -82,5 +84,12 @@ describe('startProviderConnect (#2233)', () => {
     mockStartConnectedAccount.mockResolvedValue({ authorization_url: 'not a url' })
     await expect(startProviderConnect('github')).rejects.toThrow()
     expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('navigates to the re-authentication URL with the return path (#2065)', async () => {
+    mockStartReauth.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=r' })
+    await startProviderReauth('github', '/boards/3')
+    expect(mockStartReauth).toHaveBeenCalledWith('github', '/boards/3')
+    expect(assign).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?state=r')
   })
 })

@@ -1790,10 +1790,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!isRouteBoard) return;
     if (isAdmin && !demoMode) {
       setSettingsInitialTab(target);
-      if (target === "webhooks") setWebhookDeepLink(true);
+      if (target === "webhooks") {
+        // `&webhook=<id>&takeover=1` is the way back from a provider
+        // re-authentication (#2065); without it this is the notification link.
+        const webhookId = Number(searchParams.get("webhook"));
+        if (searchParams.get("takeover") === "1" && Number.isInteger(webhookId) && webhookId > 0) {
+          setWebhookTakeOverReturn({ webhookId, mismatch: searchParams.get("reauth_error") === "identity_mismatch" });
+        } else {
+          setWebhookDeepLink(true);
+        }
+      }
       setShowSettings(true);
     }
-    setSearchParams((prev) => { prev.delete("settings"); return prev; }, { replace: true });
+    setSearchParams((prev) => {
+      for (const key of ["settings", "webhook", "takeover", "reauth_error"]) prev.delete(key);
+      return prev;
+    }, { replace: true });
   }, [isAdmin, demoMode, isRouteBoard, searchParams, setSearchParams]);
 
   // Auto-open card from ?card= query param (e.g. from notification deep-link).
@@ -1887,6 +1899,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
+  const [webhookTakeOverReturn, setWebhookTakeOverReturn] = useState<{ webhookId: number; mismatch: boolean } | null>(null);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
     setSettingsInitialTab(undefined);
@@ -1894,6 +1907,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsInitialSetting(undefined);
     setSummaryWidgetsOpen({});
     setWebhookDeepLink(false);
+    setWebhookTakeOverReturn(null);
   }, []);
   // #2388 — the View menu's "On the card: ... Change" opens Board settings on Card fields.
   const openCardFields = useCallback(() => {
@@ -4597,6 +4611,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         initialEntryColumnId={settingsEntryColumnId}
         initialSetting={settingsInitialSetting}
         focusFirstStoppedWebhook={webhookDeepLink}
+        webhookTakeOverReturn={webhookTakeOverReturn}
         webhookChange={webhookChange}
         webhookReconnectSignal={socketReconnectSeq}
         webhookSocketStatus={socketStatus}

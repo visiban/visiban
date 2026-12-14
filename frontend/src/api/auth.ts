@@ -156,6 +156,18 @@ export const startConnectedAccount = async (provider: string) => {
   return r.data;
 };
 
+/**
+ * Start re-authenticating with an already connected `provider` (#2065). The
+ * backend returns the browser to `returnTo`, a relative path on this app.
+ */
+export const startProviderReauthentication = (provider: string, returnTo: string) =>
+  client
+    .post<ConnectedAccountStart>(
+      `/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/reauth/`,
+      { return_to: returnTo },
+    )
+    .then((r) => r.data);
+
 // Answers 204 with no body (#2005): refetch listConnectedAccounts() for the new state.
 export const disconnectAccount = async (provider: string): Promise<void> => {
   assertProviderId(provider);

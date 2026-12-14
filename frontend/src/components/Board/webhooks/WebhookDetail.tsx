@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { getAuthProviders, listConnectedAccounts } from "../../../api/auth";
+import { startProviderReauth } from "../../../utils/oauth";
+import { providerLabel } from "../../Common/ProviderIcons";
 import type { WebhookResumeFrom } from "../../../api/webhooks";
 import type { WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
 import { useConfirmFocusReturn } from "../../../hooks/useConfirmFocusReturn";
@@ -24,6 +27,11 @@ import WebhookStatusPill from "./WebhookStatusPill";
 import { axiosResponse, outcomeUnknown, urlInputClass } from "./webhookFormUtils";
 import { CheckIcon } from "../../Common/StatusIcons";
 
+const REAUTH_STALE_COPY = "You haven't signed in with your provider recently. Sign out, sign in again with it, then take the webhook over within a few minutes.";
+const REAUTH_OFFER_COPY = "You haven't signed in with your provider recently. Continue with it to confirm it's you, then take the webhook over.";
+const REAUTH_MISMATCH_COPY = "That sign-in was for a different provider account than the one connected to yours. Check which account you're signed in to, then try again.";
+const REAUTH_START_FAILED_COPY = "Couldn't start signing in with that provider. Please try again.";
+
 export type WebhookConfirm = "delete" | "disable" | "reenable" | "rotate";
 type InFlightKind = WebhookConfirm | "test" | "address";
 
@@ -39,6 +47,10 @@ interface Props {
   /** A one-time secret is on screen: rotating again would overwrite it unseen. */
   revealOpen?: boolean;
   currentUserHasPassword: boolean;
+  /** Where a provider re-authentication comes back to: this webhook's take-over confirm (#2065). */
+  reauthReturnTo: string;
+  /** This open followed a re-authentication that came back as another provider account. */
+  reauthMismatch?: boolean;
   onBack: () => void;
   onTest: () => Promise<WebhookTestResult>;
   onDisable: () => Promise<void>;
@@ -117,6 +129,8 @@ export default function WebhookDetail(props: Props) {
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const [focusTurnOn, setFocusTurnOn] = useState(false);
+  const [reauthProviders, setReauthProviders] = useState<ReadonlyArray<{ id: string; label: string }>>([]);
+  const [redirecting, setRedirecting] = useState(false);
 
   // Manage → focus the detail heading.
   useEffect(() => {
@@ -132,9 +146,40 @@ export default function WebhookDetail(props: Props) {
     setPasswordError(null);
     if (confirm !== "reenable") {
       setPassword("");
+      setReauthProviders([]);
+      setRedirecting(false);
       setExpiredOnServer(false);
     }
   }, [confirm]);
+
+  // An SSO account needs a fresh provider sign-in to take over: offer the
+  // round trip for each provider it is connected to (#2065). With none to
+  // offer, or if the list can't be read, the sign-out instruction stands.
+  const offerReauth = (message: string) => {
+    setConfirmError(message === REAUTH_OFFER_COPY ? REAUTH_STALE_COPY : message);
+    void Promise.all([listConnectedAccounts(), getAuthProviders().catch(() => null)])
+      .then(([accounts, providers]) => {
+        const linked = accounts
+          .filter((a) => a.connected)
+          .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers?.oidc_name) }));
+        setReauthProviders(linked);
+        if (linked.length > 0) setConfirmError(message);
+      })
+      .catch(() => undefined);
+  };
+
+  // Declared after the effect above, which clears the error when the confirm opens.
+  useEffect(() => {
+    if (confirm === "reenable" && props.reauthMismatch) offerReauth(REAUTH_MISMATCH_COPY);
+  }, [confirm, props.reauthMismatch]);
+
+  const continueWithProvider = (provider: string) => {
+    setRedirecting(true);
+    startProviderReauth(provider, props.reauthReturnTo).catch(() => {
+      setRedirecting(false);
+      setConfirmError(REAUTH_START_FAILED_COPY);
+    });
+  };
 
   useEffect(() => {
     if (editingAddress) addressRef.current?.focus();
@@ -224,7 +269,7 @@ export default function WebhookDetail(props: Props) {
           setPasswordError(code === "password_incorrect" ? "That password isn't right." : "Enter your current password.");
           passwordRef.current?.focus();
         } else if (code === "recent_login_required") {
-          setConfirmError("You haven't signed in with your provider recently. Sign out, sign in again with it, then take the webhook over within a few minutes.");
+          offerReauth(REAUTH_OFFER_COPY);
         } else if (code === "cursor_expired") {
           setExpiredOnServer(true);
           setConfirmError("The events it missed are gone, so it can only resume with new events.");
@@ -358,6 +403,15 @@ export default function WebhookDetail(props: Props) {
               )}
               {/* Always-mounted failure slot (#2232): the text changes, the region stays mounted. */}
               <p role="alert" className={confirmError ? "text-xs text-danger" : "sr-only"}>{confirmError}</p>
+              {takeOver && !currentUserHasPassword && reauthProviders.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {reauthProviders.map((p) => (
+                    <button key={p.id} type="button" onClick={() => continueWithProvider(p.id)} disabled={redirecting} className={SECONDARY_BTN}>
+                      Continue with {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => onConfirmChange(null)} disabled={busy("reenable")} className={QUIET_BTN}>
                   Cancel
