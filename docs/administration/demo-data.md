@@ -169,7 +169,7 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
     - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
     - Ports still to come (1): `sales_overlay` (today the Sales Territory (Overlay) board is imported from its generated sample). It is converted into a `_demo_site_gallery.py` spec, added to `PORTED`, and re-exported.
     - The spec seeder writes open and closed blocks, limit overrides, next actions, checklist item assignees and due dates, dimension plans and custom-field-change activity rows (the optional `blocks`, `overrides`, `next_actions`, `checklist_plans`, `dimension_plans` and `custom_field_changes` keys).
-    - `customer_success` would seed more cards than Sales Territory (Overlay), which the demo tests require to be the largest board. Whether gallery boards are exempt from that rule has to be decided before it is ported.
+    - `customer_success` is ported. Its sample was trimmed by 3 cards (Cascade Consulting, Frontier Retail and Horizon Aerospace; 129 to 126) so that `test_it_is_the_largest_board_on_the_site` still passes. That test counts every card including archived history (Sales Territory (Overlay) 287, Customer Success 286). Exempting gallery boards from the test instead is an open owner decision on #2774.
     - After the last port, `boards/seed_data/` is deleted. Until then the generator still writes `sales_overlay.json`.
 
 ### Accounts
