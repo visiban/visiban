@@ -303,6 +303,39 @@ describe('Needs attention sort and group (#3109)', () => {
     expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Sam Lee (1) · 1', 'Sam Lee (2) · 1', 'Unassigned · 1'])
   })
 
+  it('numbers same-named swimlanes and owners the same way under every sort (#3133)', async () => {
+    const user = userEvent.setup()
+    const twins = [{ id: 2, name: 'Backend' }, { id: 1, name: 'backend ' }, { id: 3, name: 'Backend' }]
+    // Lane 3 and the later owner come first by default and last under Oldest first.
+    const data = payload([item(1, { swimlane_id: 3 }), item(9)])
+    const person = (id: number) => ({ id, username: `u${id}`, display_name: 'Sam Lee' })
+    data.cards = data.cards.map((c, i) => ({ ...c, assignee: person(i === 0 ? 8 : 7) })) as never
+    render(<AttentionSection attention={ok(data)} swimlanes={twins} columns={columns} />)
+    const headings = () => screen.getAllByTestId('attention-group').map((h) => h.textContent)
+    // Board order and the Lane filter's case-blind count, including a lane with no listed card.
+    await pick(user, 'Group by:', 'Swimlane')
+    expect(headings()).toEqual(['Backend (3) · 1', 'backend  (2) · 1'])
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(headings()).toEqual(['backend  (2) · 1', 'Backend (3) · 1'])
+    await pick(user, 'Group by:', 'Owner')
+    expect(headings()).toEqual(['Sam Lee (1) · 1', 'Sam Lee (2) · 1'])
+    await pick(user, 'Sort:', 'Default order')
+    expect(headings()).toEqual(['Sam Lee (2) · 1', 'Sam Lee (1) · 1'])
+  })
+
+  it('says a capped list is arranging only the cards it holds, expanded or not (#3133)', async () => {
+    const user = userEvent.setup()
+    render(<AttentionSection attention={ok({ ...payload(many(8)), items_total: 950 })} swimlanes={swimlanes} columns={columns} />)
+    const note = () => screen.queryByText('Showing 8 of 950 cards, picked with cards in progress first.')
+    expect(note()).not.toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(note()).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Default order')
+    expect(note()).not.toBeInTheDocument()
+    await pick(user, 'Group by:', 'Column')
+    expect(note()).toBeInTheDocument()
+  })
+
   it('keeps the chosen option when it is picked again, and names each control on its trigger', async () => {
     const user = userEvent.setup()
     renderIt(items, () => {})

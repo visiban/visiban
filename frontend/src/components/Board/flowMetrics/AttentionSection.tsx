@@ -1,6 +1,7 @@
 import HelpLink from "../../Common/HelpLink";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import { arrangeAttention, GROUP_OPTIONS, SORT_OPTIONS, type AttentionGroup, type AttentionGroupId, type AttentionSort } from "./attentionArrange";
+import { laneChoices } from "../../../utils/laneFilter";
 import { memo, useId, useState, type ReactNode } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
@@ -77,6 +78,8 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
   const [sort, setSort] = useState<AttentionSort>("default");
   const [group, setGroup] = useState<AttentionGroup>("none");
   const lanes = new Map(swimlanes.map((s) => [s.id, s.name]));
+  // #3133: the Lane filter's own labels, so "Backend (2)" is the same lane in both.
+  const laneLabels = laneChoices(swimlanes).choiceLabels;
   const colNames = new Map(columns.map((c) => [c.uid, c.name ?? ""]));
   const cards = new Map(data.cards.map((c) => [c.uid, c]));
   const p85 = data.cycle_time_percentiles.p85;
@@ -90,10 +93,10 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
   };
   // Keyed by id (#3109): two lanes, columns or owners that share a name stay two groups.
   const groupOf = (i: FlowAttentionItem, g: Exclude<AttentionGroup, "none">): AttentionGroupId => {
-    if (g === "column") return { key: `c:${i.column_uid}`, label: colNames.get(i.column_uid) || "Unknown column" };
-    if (g === "swimlane") return { key: `s:${i.swimlane_id}`, label: lanes.get(i.swimlane_id) || "Unknown swimlane" };
+    if (g === "column") return { key: `c:${i.column_uid}`, label: colNames.get(i.column_uid) || "Unknown column", order: columns.findIndex((c) => c.uid === i.column_uid) };
+    if (g === "swimlane") return { key: `s:${i.swimlane_id}`, label: laneLabels[i.swimlane_id] || "Unknown swimlane", order: i.swimlane_id };
     const assignee = cards.get(i.card_uid)?.assignee;
-    return assignee ? { key: `u:${assignee.id}`, label: ownerOf(i) || "Unassigned" } : { key: "u:", label: "Unassigned" };
+    return assignee ? { key: `u:${assignee.id}`, label: ownerOf(i) || "Unassigned", order: assignee.id } : { key: "u:", label: "Unassigned", order: 0 };
   };
   const sorted = arrangeAttention(data.items, sort, group, age, groupOf);
   const groupSizes = new Map<string, number>();
@@ -208,7 +211,8 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
           </div>
         )}
       </div>
-      {expanded && overall > total && (
+      {/* Sorting or grouping the collapsed preview arranges only the cards held, so it says so too (#3133). */}
+      {overall > total && (expanded || sort !== "default" || group !== "none") && (
         <p className="text-xs text-fg-tertiary">Showing {total} of {overall} cards, picked with cards in progress first.</p>
       )}
       {total === 0 ? (

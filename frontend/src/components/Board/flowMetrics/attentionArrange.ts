@@ -23,6 +23,8 @@ export const GROUP_OPTIONS: { value: AttentionGroup; label: string }[] = [
 export interface AttentionGroupId {
   key: string;
   label: string;
+  /** Where the group stands among others of the same name; it numbers them whatever the sort. */
+  order: number;
 }
 
 /**
@@ -30,8 +32,9 @@ export interface AttentionGroupId {
  * ages keep the service's order. Groups appear in the order of their first row under the chosen
  * sort (the group holding the oldest card first under Oldest first), rows keep that sort inside a
  * group, and a page cuts the grouped order, so a group can continue on the next page. Groups are
- * keyed by id, so two lanes (or owners) that share a name stay two groups; their labels then get
- * their position among that name, "Backend (2)", as the lane filter's Lane menu does (#3133).
+ * keyed by id, so two columns (or owners) that share a name stay two groups; their labels then get
+ * their position among that name by `order`, "Backend (2)", so a sort never renumbers them (#3133).
+ * Swimlane labels arrive already numbered as the lane filter's Lane menu numbers them.
  */
 export function arrangeAttention<T>(
   items: readonly T[],
@@ -52,10 +55,14 @@ export function arrangeAttention<T>(
   const named = new Map<string, number>();
   for (const { id } of groups.values()) named.set(id.label, (named.get(id.label) ?? 0) + 1);
   const seen = new Map<string, number>();
-  return [...groups.values()].flatMap(({ id, list }) => {
+  const nthOf = new Map<string, number>();
+  for (const { id } of [...groups.values()].sort((a, b) => a.id.order - b.id.order)) {
     const nth = (seen.get(id.label) ?? 0) + 1;
     seen.set(id.label, nth);
-    const shown = (named.get(id.label) ?? 0) > 1 ? { key: id.key, label: `${id.label} (${nth})` } : id;
+    nthOf.set(id.key, nth);
+  }
+  return [...groups.values()].flatMap(({ id, list }) => {
+    const shown = (named.get(id.label) ?? 0) > 1 ? { ...id, label: `${id.label} (${nthOf.get(id.key)})` } : id;
     return list.map((item) => ({ item, group: shown }));
   });
 }

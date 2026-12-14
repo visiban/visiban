@@ -185,7 +185,7 @@ export type LaneChoiceSource = Pick<Swimlane, "id" | "name">;
  * share a name get their position among that name, "Backend (2)", so the menu and the chip can
  * tell them apart, which is the whole point of the rule.
  */
-function laneChoices(lanes: readonly LaneChoiceSource[]): { choices: string[]; choiceLabels: Record<string, string> } {
+export function laneChoices(lanes: readonly LaneChoiceSource[]): { choices: string[]; choiceLabels: Record<string, string> } {
   const total = new Map<string, number>();
   for (const l of lanes) total.set(l.name.trim().toLowerCase(), (total.get(l.name.trim().toLowerCase()) ?? 0) + 1);
   const seen = new Map<string, number>();
@@ -301,7 +301,7 @@ export function sanitizeLaneFilter(raw: unknown): LaneFilter | undefined {
     if (isPresenceOp(op) && !choices) return null;
     if (choices && !isPresenceOp(op) && typeof o.value === "string" && o.value !== "" && !choices.includes(o.value)) return null;
     // #3133 — Lane takes is / is not over a lane id, the shape the server accepts; nothing else.
-    if (field === "lane" && (!(op === "is" || op === "is_not") || (o.value !== undefined && !(typeof o.value === "string" && /^\d{0,10}$/.test(o.value))))) return null;
+    if (field === "lane" && (!(op === "is" || op === "is_not") || (o.value !== undefined && !(typeof o.value === "string" && /^\d{0,10}$/.test(o.value) && Number(o.value) <= 2147483647)))) return null;
     // #2659 — several values belong to a multi-select is / is not rule on a
     // custom field only, bounded like the server, with no range bounds. Any
     // other `values` is a shape this client cannot apply: drop the rule.

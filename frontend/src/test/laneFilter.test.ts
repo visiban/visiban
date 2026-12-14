@@ -939,6 +939,11 @@ describe('laneFilter — Lane built-in, one lane by id (#3133)', () => {
     expect(L.pruneLaneFilter(rule('20'), L.laneFilterFields([], false))).toBeUndefined()
   })
 
+  it('drops a lane id above what the server accepts', () => {
+    expect(L.sanitizeLaneFilter({ items: [rule('2147483647').items[0]] })).toEqual(rule('2147483647'))
+    expect(L.sanitizeLaneFilter({ items: [rule('2147483648').items[0]] })).toBeUndefined()
+  })
+
   it('parses only is / is not over a digit string, and round-trips the URL form', () => {
     const f = rule('20')
     expect(L.parseLaneFilterParam(L.serializeLaneFilterParam(f))).toEqual(f)
