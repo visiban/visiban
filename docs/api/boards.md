@@ -1655,6 +1655,8 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 **Import limits:** up to 5,000 cards (500 before 1.3, #3164; the same as the [Trello importer](#post-apiv1boardsimporttrello)), 50 columns, and 100 swimlanes per import, JSON or CSV (for CSV, 5,000 data rows). Payloads exceeding these limits return `400 Bad Request` with code `limit_exceeded` and a `detail` that names the limit, for example `Import contains 5001 cards, which exceeds the limit of 5000.` The file itself is capped at 10 MB (`MAX_UPLOAD_SIZE_BYTES`), and that is usually the limit a board with history reaches first: a JSON export with typical history (a few movements, activity entries, comments and checklist items per card, about 5.5 KB per card) fills 10 MB at about 1,900 cards, while a card with no history exports to about 750 bytes, so 5,000 of them fit easily.
 
+Since 1.3 (#3164) a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`). Its row count is 3 for the board, one per column, swimlane, distinct label name and custom field definition, one per non-empty swimlane custom value per lane, and per row 1 for the card, 2 for the generated weight and label activity entries, one per label reference in the `Labels` cell (repeats included) and one per non-empty `Custom: ` cell.
+
 A JSON import also caps its child collections (#1507). The caps sit well above a real board, but are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
 
 | Collection | Limit |

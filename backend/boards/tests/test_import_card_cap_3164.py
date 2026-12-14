@@ -21,6 +21,7 @@ with exact messages in ``test_import_export_mutation_gaps.ImportCapTests``.
 """
 
 import json
+from unittest import mock
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -179,6 +180,56 @@ class RowCapAtTheCardCapTests(_ImportBase):
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
         self.assertEqual(Card.objects.count(), CAP)
         self.assertEqual(CardComment.objects.count(), ROWS - self.BOARD_ROWS - 3 * CAP)
+
+
+class CsvRowAndLabelCapTests(_ImportBase):
+    """CSV is held to the JSON import's row and label caps (#3164).
+
+    With 5,000 rows allowed, custom field cells and label references could
+    otherwise write far past ``_IMPORT_MAX_ROWS`` from one small file.
+    """
+
+    ROWS_DETAIL = "Import would write more than {} rows in total."
+
+    def test_row_estimate_counts_cells_refs_and_definitions(self):
+        # Board 3 + 1 column + 1 swimlane + 1 card field definition = 6.
+        # Row a: 3 + 2 label refs + 1 custom cell = 6. Row b: 3 + 1 ref = 4.
+        # Two label names. Total 18.
+        text = "Title,Column,Swimlane,Labels,Custom: F\na,C,S,\"x,y\",v\nb,C,S,x,\n"
+        with mock.patch.object(import_export, "_IMPORT_MAX_ROWS", 17):
+            self.assert_limit(self.post(_csv_upload(text)), self.ROWS_DETAIL.format(17))
+        with mock.patch.object(import_export, "_IMPORT_MAX_ROWS", 18):
+            resp = self.post(_csv_upload(text))
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
+
+    def test_dense_custom_fields_at_the_card_cap_are_refused(self):
+        # 5,000 rows x 30 custom cells is ~165,000 rows: over the cap, nothing written.
+        fields = [f"Custom: F{i}" for i in range(30)]
+        head = ",".join(["Title", "Column", "Swimlane", *fields]) + "\n"
+        body = "".join(f"t{i},C,S," + ",".join(["v"] * 30) + "\n" for i in range(CAP))
+        self.assert_limit(self.post(_csv_upload(head + body)), self.ROWS_DETAIL.format(ROWS))
+
+    def test_repeated_label_references_count_toward_the_row_cap(self):
+        cell = ",".join(["x"] * (ROWS + 1))
+        self.assert_limit(
+            self.post(_csv_upload(f"Title,Column,Swimlane,Labels\nt,C,S,\"{cell}\"\n")),
+            self.ROWS_DETAIL.format(ROWS),
+        )
+
+    def test_label_cap_both_sides(self):
+        cap = import_export._IMPORT_MAX_LABELS
+        head = "Title,Column,Swimlane,Labels\n"
+
+        def labels(n):
+            return head + "".join(f"t{i},C,S,l{i}\n" for i in range(n))
+
+        resp = self.post(_csv_upload(labels(cap)))
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
+        Board.objects.all().delete()
+        self.assert_limit(
+            self.post(_csv_upload(labels(cap + 1))),
+            f"Import contains {cap + 1} labels, which exceeds the limit of {cap}.",
+        )
 
 
 def _history_card(i):

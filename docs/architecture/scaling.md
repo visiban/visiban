@@ -278,5 +278,5 @@ Prefer `least_conn` over round-robin: WebSocket connections are long-lived, so r
 ## What does not scale linearly
 
 - **Board-scoped WebSocket groups** — every user on the same board shares one Valkey channel group. 100 users on one board means 100 deliveries per card move. This is by design; it does not degrade other boards.
-- **The `/api/v1/boards/{id}/full/` endpoint** — returns the full board state in one request. At the 500-card import limit, this is a large payload. If teams consistently hit this size, consider paginating card loads rather than scaling infrastructure — it's a product decision.
+- **The `/api/v1/boards/{id}/full/` endpoint** — returns the full board state in one request. A board at the 5,000-card import limit (500 before 1.3), or one grown past it through the API, makes this a large payload. If teams consistently hit this size, consider paginating card loads rather than scaling infrastructure — it's a product decision.
 - **`CardMovement` table growth** — every card move and card creation writes a row. On active boards over months, this table grows. Archiving old boards reclaims logical space; a periodic vacuum handles physical space. This is not a problem at team scale but worth noting for multi-year deployments.
