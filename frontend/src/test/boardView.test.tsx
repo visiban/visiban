@@ -4,6 +4,7 @@ import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testi
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
+import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
 import CustomFieldQuickEditPopover from '../components/Card/CustomFieldQuickEditPopover'
@@ -173,7 +174,7 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
@@ -187,6 +188,9 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
         {onToggleCardSelection && <button data-testid={`select-card-1-${swimlane.id}`} onClick={() => onToggleCardSelection(1)}>SelectCardMock</button>}
         {onOpenCardMenu && (cards ?? []).map((c) => (
           <button key={c.id} data-testid={`open-menu-${c.id}`} onClick={() => onOpenCardMenu(c as never, { top: 10, bottom: 10, left: 10 })}>OpenMenuMock</button>
+        ))}
+        {onCardClick && (cards ?? []).map((c) => (
+          <button key={c.id} data-testid={`card-click-${c.id}`} onClick={() => onCardClick(c as never)}>CardClickMock</button>
         ))}
       </div>
     )
@@ -6434,5 +6438,167 @@ describe("BoardView passes the card ownership rule down to quick edit (#3089)", 
     } finally {
       Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
     }
+  })
+})
+
+// #3128: swapping the open card unmounts its sheet, so a changed description asks first.
+describe('BoardView asks before a card swap drops a changed description (#3128)', () => {
+  const first = {
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'First card',
+    description: '', priority: 'medium' as const, assignee: null,
+    labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'jdoe', display_name: 'Jane Doe', avatar_url: '' },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    last_moved_at: null, attachment_count: 0, checklist_total: 0,
+    checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+    custom_field_values: [],
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+  }
+  const second = { ...first, id: 2, uid: 'carduid00002', title: 'Second card', position: 1 }
+  let proceed: (() => void) | null = null
+  let unregister: (() => void) | null = null
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    vi.mocked(getCardStatus).mockResolvedValue(null)
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [first, second] as never }) })
+  })
+  // Like the editor: once Discard is chosen it has left edit mode, so the replayed exit passes.
+  let discarded = false
+  const hold = () => { discarded = false; unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }) }
+  const discard = () => act(() => { discarded = true; proceed!() })
+  afterEach(() => { unregister?.(); unregister = null; proceed = null })
+  const openCardEvent = (cardId: number, via?: string) => act(() => {
+    window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId, via } }))
+  })
+
+  it.each([
+    ['Previous / Next and Alt+arrows', 'next'],
+    ['the command palette or a relation link', undefined],
+  ])('holds the open-card event from %s until Discard', async (_from, via) => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    expect(await screen.findByTestId('card-detail')).toHaveTextContent('First card')
+    hold()
+    openCardEvent(2, via)
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+  })
+
+  it('does not ask when the event names the card already open', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    openCardEvent(1)
+    expect(proceed).toBeNull()
+  })
+
+  it.each([
+    ['Cmd+\\ (the Activity drawer)', () => fireEvent.keyDown(document, { key: '\\', metaKey: true }), () => screen.getByRole('complementary', { name: 'Activity' })],
+    ['the Archived shortcut (also the archive toast "View in Archived")', () => fireEvent.keyDown(document, { key: 'y' }), () => screen.getByTestId('archived-panel')],
+  ])('holds %s from a changed description until Discard, and Keep editing leaves the sheet open', async (_from, press, shown) => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    press()
+    expect(proceed).not.toBeNull()
+    // Keep editing: the exit is never replayed, so the sheet stays and the drawer stays closed.
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    expect(screen.queryByTestId('archived-panel')).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull()
+    discard()
+    expect(screen.queryByTestId('card-detail')).toBeNull()
+    expect(shown()).toBeInTheDocument()
+  })
+
+  it('opens the drawer at once, with no prompt, when no description is held', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    fireEvent.keyDown(document, { key: '\\', metaKey: true })
+    expect(screen.queryByTestId('card-detail')).toBeNull()
+    expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
+  })
+
+  it('holds the command palette "Open full history" until Discard, and Keep editing leaves the sheet open', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    act(() => { window.dispatchEvent(new Event('visiban:show-history')) })
+    expect(proceed).not.toBeNull()
+    expect(mockSetSearchParams).not.toHaveBeenCalled()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    const update = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
+    expect(update(new URLSearchParams()).get('view')).toBe('history')
+  })
+
+  it('holds a click on another card until Discard', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    fireEvent.click(screen.getAllByTestId('card-click-2')[0])
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+  })
+
+  it('holds the Analytics open-card callback until Discard', async () => {
+    mockSearchParams = new URLSearchParams('view=analytics')
+    try {
+      render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+      openCardEvent(2)
+      expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
+      hold()
+      // The Analytics mock always opens card 1.
+      fireEvent.click(screen.getByTestId('open-card-btn'))
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+      discard()
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    } finally {
+      mockSearchParams = new URLSearchParams()
+    }
+  })
+
+  it.each(['open', 'why-stale', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    // A search result names its own card ids, so the target can be a card other than the open one.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action } })) })
+    expect(proceed).not.toBeNull()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    await waitFor(() => expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card'))
+  })
+
+  it('holds a ?card= link to another card on this board until Discard', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    act(() => { mockLiveSetParams!(new URLSearchParams('card=2&tab=comments')) })
+    expect(proceed).not.toBeNull()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+    // The link's tab was read before the params were cleared.
+    expect(getRememberedCardDetailTab()).toBe('comments')
+    rememberCardDetailTab('details')
+  })
+
+  it('swaps at once with nothing unsaved', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    unregister = registerDescriptionDraftGuard(() => false)
+    fireEvent.click(screen.getAllByTestId('card-click-2')[0])
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
   })
 })

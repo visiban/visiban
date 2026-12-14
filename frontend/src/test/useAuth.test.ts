@@ -151,6 +151,20 @@ describe('useAuth — logout (#1179)', () => {
     expect(sessionStorage.getItem('demo_next_reset_at')).toBeNull()
   })
 
+  it('logout drops the description drafts kept for this tab, and nothing else (#3128)', async () => {
+    sessionStorage.setItem('visiban:description-draft:user-1:card-7', JSON.stringify({ v: 2, draft: 'a', base: '' }))
+    sessionStorage.setItem('visiban:description-draft:user-2:card-8', 'older format draft')
+    sessionStorage.setItem('unrelated-key', 'kept')
+    mockGetCurrentUser.mockResolvedValue(fakeUser)
+    mockLogout.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useAuth())
+    await waitFor(() => expect(result.current.user).not.toBeNull())
+    await act(async () => { await result.current.logout() })
+    expect(sessionStorage.getItem('visiban:description-draft:user-1:card-7')).toBeNull()
+    expect(sessionStorage.getItem('visiban:description-draft:user-2:card-8')).toBeNull()
+    expect(sessionStorage.getItem('unrelated-key')).toBe('kept')
+  })
+
 })
 
 describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
