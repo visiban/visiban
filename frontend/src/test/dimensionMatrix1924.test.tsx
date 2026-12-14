@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
-import { cleanup, render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import DimensionMatrixView, { type DimensionMatrixViewProps } from '../components/Board/DimensionMatrixView'
 import type { DimensionMatrix } from '../types'
 import {
@@ -683,12 +683,21 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
   })
 
-  it('says what a left-out filter does to the results: may include under all, may leave out under any (#3075)', async () => {
-    renderMatrix({ ignoredFilters: ['parent (depends on which boards you can open)'] })
-    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Results may include cards these would hide.')
-    cleanup()
-    renderMatrix({ ignoredFilters: ['parent (depends on which boards you can open)'], filters: { ...filters, cardJoin: 'or' } as DimensionMatrixViewProps['filters'] })
-    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Results may leave out cards that match only these.')
+  // #3075 — "may leave out" needs all of: Match any, an applied card filter, and only Or-joined filters left out.
+  const PARENT = 'parent (depends on which boards you can open)'
+  const LANE_CAP = 'lane filter (keeps more than 100 lanes)'
+  const none = { search: '', assigneeIds: [], labelIds: [], priorities: [], dimension: {} }
+  it.each([
+    ['match all', { ...none, priorities: ['high'] }, [PARENT], 'include'],
+    ['Or with an applied card filter', { ...none, priorities: ['high'], cardJoin: 'or' }, [PARENT], 'leave out'],
+    ['Or with an applied dimension filter', { ...none, dimension: { 11: { resolutions: ['open'], unassigned: false, stale: false } }, cardJoin: 'or' }, [PARENT], 'leave out'],
+    ['Or with only left-out filters', { ...none, search: 'x', cardJoin: 'or' }, [PARENT], 'include'],
+    ['Or with a lane filter past the cap', { ...none, priorities: ['high'], cardJoin: 'or' }, [LANE_CAP], 'include'],
+    ['Or with a lane filter past the cap and a card filter left out', { ...none, priorities: ['high'], cardJoin: 'or' }, [PARENT, LANE_CAP], 'include'],
+  ])('says what a left-out filter does to the results: %s', async (_case, shared, ignoredFilters, effect) => {
+    renderMatrix({ ignoredFilters, filters: shared as DimensionMatrixViewProps['filters'] })
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent(
+      effect === 'include' ? 'Results may include cards these would hide.' : 'Results may leave out cards that match only these.')
   })
 
   it('draws Not set with a different mark than Open', async () => {

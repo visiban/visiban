@@ -21,6 +21,7 @@ import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
 import type { FilterState } from "./FilterBar";
 import { isDueRangeActive } from "../../utils/dueRangeFilter";
+import { MATRIX_LANE_CAP_NOTE } from "../../utils/matrixDimensionFilters";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -138,6 +139,12 @@ export default function DimensionMatrixView({
     ...(filters.cardJoin === "or" ? { join: "or" as const } : {}),
     ...(filters.laneIds ? { lanes: filters.laneIds } : {}),
   }), [shownIds, dims, sortGroup, seg, dimFilters, outstanding, filters]);
+  // A filter left out can only drop cards when it is one of the Or-joined card filters and another of them is applied
+  // (cards matching only the left-out one go missing). Otherwise, the lane filter included, it can only add cards.
+  const appliedCardFilter = (query.assignees?.length ?? 0) > 0 || (query.labels?.length ?? 0) > 0 || (query.priorities?.length ?? 0) > 0
+    || !!query.due || !!query.dueFrom || !!query.dueTo || !!query.blocked || !!query.planned
+    || Object.keys(query.seg ?? {}).length > 0 || (query.unassigned?.length ?? 0) > 0 || (query.stale?.length ?? 0) > 0;
+  const mayLeaveOut = query.join === "or" && appliedCardFilter && !ignoredFilters.includes(MATRIX_LANE_CAP_NOTE);
   const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
@@ -411,8 +418,7 @@ export default function DimensionMatrixView({
         <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
           <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
           Not applied in Matrix: {ignoredFilters.join(", ")}.{" "}
-          {/* Under Match any a filter left out can only drop cards that matched through it; under all, only add cards. */}
-          {filters.cardJoin === "or" ? "Results may leave out cards that match only these." : "Results may include cards these would hide."}
+          {mayLeaveOut ? "Results may leave out cards that match only these." : "Results may include cards these would hide."}
         </p>
       )}
 

@@ -3184,21 +3184,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // priority and each dimension's Resolution, Unassigned and Stale. The rest has no matrix query param and is named in the note.
   // #3075 — the lane filter reaches the matrix as the lanes it keeps (the endpoint's `lane`), the same set
   // the grid shows. Past the endpoint's 100-id cap it stays in the matrix's "Not applied" note instead.
+  // It reads effectiveFilters, like the grid: a rule on a field this viewer cannot use filters nothing.
   const matrixLaneIds = useMemo(() => {
-    if (!isLaneFilterActive(filters.laneFilter)) return null;
+    if (!isLaneFilterActive(effectiveFilters.laneFilter)) return null;
     const kept = board.swimlanes.filter((l) => !laneFilterHiddenIds.has(l.id)).map((l) => l.id);
     return kept.length <= MATRIX_MAX_LANE_IDS ? kept : null;
-  }, [filters.laneFilter, board.swimlanes, laneFilterHiddenIds]);
+  }, [effectiveFilters.laneFilter, board.swimlanes, laneFilterHiddenIds]);
   const matrixFilters = useMemo(
     () => ({
-      search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[],
-      dimension: matrixDimensionFilters(filters.customFields, board.custom_field_definitions),
+      search: effectiveFilters.search, assigneeIds: effectiveFilters.assigneeIds, labelIds: effectiveFilters.labelIds, priorities: effectiveFilters.priorities as string[],
+      dimension: matrixDimensionFilters(effectiveFilters.customFields, board.custom_field_definitions),
       // #3075 — the rest of the Filter panel the matrix endpoint applies.
-      labelJoin: filters.labelJoin, dueDate: filters.dueDate, dueRange: filters.dueRange, blockedOnly: filters.blockedOnly,
-      plannedFilter: filters.plannedFilter, cardJoin: filters.cardJoin, laneIds: matrixLaneIds,
+      labelJoin: effectiveFilters.labelJoin, dueDate: effectiveFilters.dueDate, dueRange: effectiveFilters.dueRange, blockedOnly: effectiveFilters.blockedOnly,
+      plannedFilter: effectiveFilters.plannedFilter, cardJoin: effectiveFilters.cardJoin, laneIds: matrixLaneIds,
     }),
-    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities, filters.customFields, board.custom_field_definitions,
-      filters.labelJoin, filters.dueDate, filters.dueRange, filters.blockedOnly, filters.plannedFilter, filters.cardJoin, matrixLaneIds],
+    [effectiveFilters.search, effectiveFilters.assigneeIds, effectiveFilters.labelIds, effectiveFilters.priorities, effectiveFilters.customFields, board.custom_field_definitions,
+      effectiveFilters.labelJoin, effectiveFilters.dueDate, effectiveFilters.dueRange, effectiveFilters.blockedOnly, effectiveFilters.plannedFilter, effectiveFilters.cardJoin, matrixLaneIds],
   );
   // A header count segment toggles that resolution on the shared Filter panel's dimension filter for the field (#2746),
   // so the chip, the panel row and a saved filter all see it.
@@ -3207,8 +3208,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [filters, setFilters]);
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
   const matrixIgnoredFilters = useMemo(
-    () => matrixIgnoredFilterNames(filters, board.custom_field_definitions, { laneFilterApplied: matrixLaneIds !== null }),
-    [filters, board.custom_field_definitions, matrixLaneIds],
+    () => matrixIgnoredFilterNames(effectiveFilters, board.custom_field_definitions, { laneFilterApplied: matrixLaneIds !== null }),
+    [effectiveFilters, board.custom_field_definitions, matrixLaneIds],
   );
   const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode

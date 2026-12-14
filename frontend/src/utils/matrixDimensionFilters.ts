@@ -9,6 +9,9 @@ import { isLaneFilterActive } from "./laneFilter";
 /** The most lane ids the matrix endpoint's `lane` parameter takes (`dimension_matrix._MAX_LIST`). */
 export const MATRIX_MAX_LANE_IDS = 100;
 
+/** The note's name for a lane filter past that cap; the one left-out filter that `join=or` never widens. */
+export const MATRIX_LANE_CAP_NOTE = "lane filter (keeps more than 100 lanes)";
+
 /**
  * How the Filter panel's dimension filters (#2653) reach the matrix (#2746). A dimension's Resolution, Unassigned and
  * Stale ride on its `choice` entry in `customFields`; the matrix endpoint applies exactly those three (`seg`,
@@ -109,7 +112,7 @@ export function matrixIgnoredFilterNames(
   // Sub-column and track state read the stage structure of each card's column, built in the browser.
   if (filters.subColumnIds?.length) out.push("sub-columns (works only in Cards)");
   if (filters.trackStates?.length) out.push("track states (works only in Cards)");
-  if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push("lane filter (keeps more than 100 lanes)");
+  if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push(MATRIX_LANE_CAP_NOTE);
   // A parent on a board you cannot open is hidden from you; only your own board view knows which.
   if (filters.parentFilter !== undefined && filters.parentFilter !== "any") out.push("parent (depends on which boards you can open)");
   if (filters.parentLaneFilter != null) out.push("parent lane (depends on which boards you can open)");

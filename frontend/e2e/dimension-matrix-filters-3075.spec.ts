@@ -26,10 +26,13 @@ const matrixPage = {
   groups: [], total: 1, next_cursor: null,
 }
 
-async function open(page: import('@playwright/test').Page, query: string, stored?: Record<string, unknown>) {
+const lanes = (names: string[]) => ({ ...board, swimlanes: names.map((name, i) => ({ ...BOARD_FULL.swimlanes[0], id: i + 1, uid: `lane${String(i).padStart(8, '0')}`, name, position: i })) }) as unknown as typeof BOARD_FULL
+const laneRule = (rule: object) => `&f_lanes=${encodeURIComponent(`1.${JSON.stringify([rule])}`)}`
+
+async function open(page: import('@playwright/test').Page, query: string, stored?: Record<string, unknown>, served = board) {
   const seen: string[] = []
   await routeAuth(page)
-  await routeBoard(page, board)
+  await routeBoard(page, served)
   if (stored) {
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [`board:${BOARD_FULL.id}:filters`, JSON.stringify(stored)] as const)
   }
@@ -75,6 +78,24 @@ test.describe('dimension matrix applies the Filter panel (#3075)', () => {
   test('planned, from the stored filters', async ({ page }) => {
     const seen = await open(page, '', { plannedFilter: 'only' })
     expect(seen.at(-1)).toContain('planned=only')
+  })
+
+  test('lane filter: the lanes it keeps, and the focused lane although it fails the rules', async ({ page }) => {
+    const served = lanes(['Alpha', 'Beta', 'Gamma'])
+    const rule = laneRule({ f: 'name', o: 'not_contains', v: 'mm' })
+    const seen = await open(page, rule, undefined, served)
+    expect(new URLSearchParams(seen.at(-1)).get('lane')).toBe('1,2')
+    await expect(page.getByTestId('matrix-ignored-filters')).toHaveCount(0)
+    const focused = await open(page, `${rule}&focus=3`, undefined, served)
+    await expect.poll(() => new URLSearchParams(focused.at(-1)).get('lane')).toBe('1,2,3')
+  })
+
+  test('lane filter keeping more than 100 lanes is left to the note', async ({ page }) => {
+    const served = lanes(Array.from({ length: 102 }, (_, i) => `Lane ${i}`))
+    const seen = await open(page, laneRule({ f: 'name', o: 'not_contains', v: 'zzz' }), undefined, served)
+    expect(new URLSearchParams(seen.at(-1)).has('lane')).toBe(false)
+    await expect(page.getByTestId('matrix-ignored-filters')).toContainText('lane filter (keeps more than 100 lanes)')
+    await expect(page.getByTestId('matrix-ignored-filters')).toContainText('Results may include cards these would hide.')
   })
 
   test('a filter it cannot apply stays in the note with its reason', async ({ page }) => {

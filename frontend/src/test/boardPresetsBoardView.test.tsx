@@ -86,13 +86,16 @@ vi.mock('../api/boards', () => ({
 }))
 vi.mock('../api/cards', () => ({ createCard: vi.fn(), updateCard: vi.fn() }))
 vi.mock('../components/Board/DimensionMatrixView', () => ({
-  default: ({ ignoredFilters = [], onSetDimensionFilter, onClearFilters }: {
+  default: ({ filters, ignoredFilters = [], onSetDimensionFilter, onClearFilters }: {
+    filters?: { laneIds?: number[] | null; labelIds?: number[] }
     ignoredFilters?: string[]
     onSetDimensionFilter?: (id: number, next: { resolutions: string[]; unassigned: boolean; stale: boolean }, msg?: string) => void
     onClearFilters?: (n: number) => void
   }) => (
     <div>
       <p data-testid="matrix-ignored">{ignoredFilters.join(',')}</p>
+      <p data-testid="matrix-lanes">{JSON.stringify(filters?.laneIds ?? null)}</p>
+      <p data-testid="matrix-labels">{JSON.stringify(filters?.labelIds ?? [])}</p>
       <button type="button" onClick={() => onSetDimensionFilter?.(7, { resolutions: [], unassigned: false, stale: false }, 'Security review: open removed')}>mock chip remove</button>
       <button type="button" onClick={() => onClearFilters?.(2)}>mock clear filters</button>
     </div>
@@ -1103,6 +1106,20 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
   it('the matrix applies an active Custom due range, so its note does not name it (#3075)', () => {
     renderBoard(makeBoard(), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
     expect(screen.queryByTestId('matrix-ignored')?.textContent ?? '').not.toContain('due date')
+  })
+
+  // The contact email rule is admin-only: the grid drops it for a member, so the matrix must not count it either.
+  it.each([['member', 'null'], ['admin', '[20]']] as const)('the matrix reads the lane rules the grid applies, for a %s (#3075)', (role, lanes) => {
+    const dim = { id: 7, uid: 'cfu7', name: 'Security review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }
+    const rule = encodeURIComponent('1.[{"f":"contact_email","o":"not_contains","v":"zzz"}]')
+    renderBoard(makeBoard({ current_user_role: role, custom_field_definitions: [dim] as never }), `?layout=matrix&f_lanes=${rule}`)
+    expect(screen.getByTestId('matrix-lanes')).toHaveTextContent(lanes)
+    expect(screen.getByTestId('matrix-ignored')).not.toHaveTextContent('lane filter')
+  })
+
+  it('the matrix is not sent a label the board no longer has (#3075)', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_labels=999')
+    expect(screen.getByTestId('matrix-labels')).toHaveTextContent('[]')
   })
 
   it('the matrix applies Match any, so its note does not name it (#3075)', () => {
