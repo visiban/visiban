@@ -275,7 +275,19 @@ describe('BoardView opens on the slice being read (#3103)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'summary row' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus())
     expect(params().get('view')).toBe('board')
-    expect(params().get('f_lanes')).toContain('Customer A')
+    // #3133 — the rule names the lane by id, never by its (non-unique) name.
+    expect(params().get('f_lanes')).toBe('1.[{"f":"lane","o":"is","v":"20"}]')
+  })
+
+  it('shows only the picked lane when another lane shares its name (#3133)', async () => {
+    const base = makeBoard()
+    const twin = { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', position: 1 }
+    mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [base.swimlanes[0], twin], cards: [makeCard(301, 10, 20), makeCard(302, 10, 21)] }) })
+    mount('/boards/1?view=summary')
+    fireEvent.click(await screen.findByRole('button', { name: 'summary row' }))
+    await waitFor(() => expect(params().get('view')).toBe('board'))
+    expect(await screen.findByTestId('swim-20')).toBeInTheDocument()
+    expect(screen.queryByTestId('swim-21')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -293,7 +305,7 @@ describe('BoardView opens on the slice being read (#3103)', () => {
     mount('/boards/1?view=analytics&f_labels=9&f_priorities=high&f_parent=55')
     fireEvent.click(await screen.findByRole('button', { name: 'open on board' }))
     await waitFor(() => expect(params().get('view')).toBe('board'))
-    expect(params().get('f_lanes')).toContain('Customer A')
+    expect(params().get('f_lanes')).toContain('"f":"lane"')
     expect(params().get('f_labels')).toBe('5')
     expect(params().get('f_parent')).toBe('77')
     expect(params().get('f_priorities')).toBe('high')

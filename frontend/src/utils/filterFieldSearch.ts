@@ -160,6 +160,8 @@ function candidates(ctx: SearchContext, scope: SearchScope): Candidate[] {
       // Defense in depth for #1075: an absent or false role never sees an admin-only lane field.
       if (f.is_admin_only && ctx.isAdmin !== true) continue;
       if (!isRuleFieldType(f.field_type)) continue;
+      // #3133 — Lane's values are lane ids; lane names are already searchable through Lane name.
+      if (f.id === "lane") continue;
       const hidden = typeof f.id === "number" && ctx.tiers?.get(f.id) === "hidden";
       out.push({ scope: "lane", id: f.id, name: f.name, type: f.field_type, choices: f.choices ?? [], hidden });
     }

@@ -443,7 +443,7 @@ describe('laneFilter — built-in fields (#2336)', () => {
   })
 
   it('models the built-ins as synthetic text fields, with a suffix only on a name collision', () => {
-    expect(LANE_BUILTIN_FIELDS.map((b) => b.key)).toEqual(['name', 'contact_email', 'health_status'])
+    expect(LANE_BUILTIN_FIELDS.map((b) => b.key)).toEqual(['name', 'contact_email', 'health_status', 'lane'])
     expect(adminFields.slice(0, 2)).toMatchObject([
       { id: 'name', name: 'Lane name', field_type: 'text', is_admin_only: false },
       { id: 'contact_email', name: 'Contact email', field_type: 'text', is_admin_only: true },
@@ -900,5 +900,55 @@ describe('laneFilter — checkbox and multi-select (#2438)', () => {
     const pruned = pruneLaneFilter(f, laneFilterFields(defs, false))!
     expect(pruned.items.map((i) => i.id)).toEqual([2])
     expect(compileLaneFilter({ items: [rule(1, 20, 'is', { value: 'true' })] }, [])).toBeNull()
+  })
+})
+
+describe('laneFilter — Lane built-in, one lane by id (#3133)', () => {
+  const lanes = [
+    { id: 20, name: 'Backend', custom_field_values: [] },
+    { id: 21, name: 'Backend', custom_field_values: [] },
+    { id: 22, name: 'Design', custom_field_values: [] },
+  ]
+  const fields = L.laneFilterFields([], false, lanes)
+  const rule = (value: string, op: 'is' | 'is_not' = 'is'): L.LaneFilter => ({ items: [{ kind: 'rule', id: 1, join: 'and', field: 'lane', op, value }] })
+
+  it('is offered only when the lanes are passed, with lane ids as choices and same names told apart', () => {
+    expect(L.laneFilterFields([], false).map((f) => f.id)).toEqual(['name', 'health_status'])
+    const lane = fields.find((f) => f.id === 'lane') as L.LaneBuiltinFieldDef
+    expect(lane).toMatchObject({ name: 'Lane', field_type: 'dropdown', choices: ['20', '21', '22'] })
+    expect(['20', '21', '22'].map((v) => L.laneValueLabel(lane, v, (_f, r) => r))).toEqual(['Backend (1)', 'Backend (2)', 'Design'])
+  })
+
+  it('shows exactly the picked lane where a name rule shows every lane of that name', () => {
+    expect([...L.laneIdsHiddenByFilter(lanes, rule('21'), fields)].sort()).toEqual([20, 22])
+    expect([...L.laneIdsHiddenByFilter(lanes, rule('21', 'is_not'), fields)]).toEqual([21])
+    const byName: L.LaneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 'name', op: 'is', value: 'Backend' }] }
+    // The name rule still works as before for saved filters that use it.
+    expect([...L.laneIdsHiddenByFilter(lanes, byName, fields)]).toEqual([22])
+  })
+
+  it('reads as the lane name in the chip text', () => {
+    expect(L.summarizeLaneFilter(rule('21'), fields, (_f, r) => r).readsAs).toBe('Reads as: Lane is Backend (2)')
+  })
+
+  it('prunes a rule on a lane no longer on the board, and keeps a half-built one', () => {
+    expect(L.pruneLaneFilter(rule('99'), fields)).toBeUndefined()
+    const half = rule('')
+    expect(L.pruneLaneFilter(half, fields)).toBe(half)
+    // Without the lanes there is no Lane field to rule on: the rule is dropped, never misapplied.
+    expect(L.pruneLaneFilter(rule('20'), L.laneFilterFields([], false))).toBeUndefined()
+  })
+
+  it('parses only is / is not over a digit string, and round-trips the URL form', () => {
+    const f = rule('20')
+    expect(L.parseLaneFilterParam(L.serializeLaneFilterParam(f))).toEqual(f)
+    expect(L.sanitizeLaneFilter({ items: [
+      { id: 1, field: 'lane', op: 'is', value: 'Backend' },
+      { id: 2, field: 'lane', op: 'contains', value: '2' },
+      { id: 3, field: 'lane', op: 'is_set' },
+      { id: 4, field: 'lane', op: 'is', value: 20 },
+      { id: 5, field: 'lane', op: 'is', values: ['20', '21'] },
+      { id: 6, field: 'lane', op: 'is_not', value: '22' },
+    ] })!.items).toEqual([{ kind: 'rule', id: 6, join: 'and', field: 'lane', op: 'is_not', value: '22' }])
   })
 })

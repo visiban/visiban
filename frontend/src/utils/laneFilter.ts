@@ -15,6 +15,12 @@
  * is never sent to other roles). A rule names a built-in by its string key
  * instead of a numeric id, so an older client's parser drops it rather than
  * misapplying it.
+ *
+ * A third built-in, Lane (#3133), names one swimlane by its id. `Swimlane.name`
+ * is not unique, so "Lane name is Backend" shows every lane called Backend;
+ * "Lane is <id>" shows exactly one. Summary's swimlane rows and Analytics' Open
+ * on board narrow the board with it. Its choices are the board's lanes, so it
+ * exists only where the caller passes them to laneFilterFields.
  */
 import type { Swimlane } from "../types";
 import { HEALTH_STATUS_LABELS, HEALTH_STATUS_VALUES } from "../constants/healthStatus";
@@ -38,7 +44,7 @@ import {
 } from "./fieldRules";
 
 /** Built-in swimlane fields a rule can target (#2336). */
-export type LaneBuiltinField = "name" | "contact_email" | "health_status";
+export type LaneBuiltinField = "name" | "contact_email" | "health_status" | "lane";
 /** A rule's field: a swimlane custom field id or a built-in field. */
 export type LaneFieldKey = number | LaneBuiltinField;
 
@@ -115,16 +121,18 @@ export interface FieldLike {
 /** A built-in field modeled as a synthetic field definition (#2336, #2247). */
 export interface LaneBuiltinFieldDef extends FieldLike {
   id: LaneBuiltinField;
-  field_type: "text" | "enum";
-  /** Empty for a text built-in; the stored values of an enum built-in. */
+  field_type: "text" | "enum" | "dropdown";
+  /** Empty for a text built-in; the stored values of an enum or dropdown built-in. */
   choices: string[];
+  /** #3133 — display label per choice where it is not static (Lane: the lane's name). */
+  choiceLabels?: Readonly<Record<string, string>>;
 }
 
 /** One entry of the built-in lane attribute registry (#2247). */
 export interface LaneBuiltinSpec {
   key: LaneBuiltinField;
   name: string;
-  field_type: "text" | "enum";
+  field_type: "text" | "enum" | "dropdown";
   is_admin_only: boolean;
   /** Stored values of an enum built-in, in menu order. */
   choices?: readonly string[];
@@ -164,12 +172,39 @@ export const LANE_BUILTIN_FIELDS: readonly LaneBuiltinSpec[] = [
     choiceLabel: (v) => (HEALTH_STATUS_LABELS as Record<string, string>)[v] ?? v,
     read: (l) => l.health_status ?? l.effective_health_status ?? undefined,
   },
+  // #3133 — one lane by id: a dropdown whose choices are the board's lanes (laneFilterFields), so
+  // is / is not only. Last, so the picker keeps Lane name first.
+  { key: "lane", name: "Lane", field_type: "dropdown", is_admin_only: false, read: (l) => (typeof l.id === "number" ? String(l.id) : undefined) },
 ];
+
+/** The lane fields laneFilterFields reads to build the Lane built-in's choices (#3133). */
+export type LaneChoiceSource = Pick<Swimlane, "id" | "name">;
+
+/**
+ * #3133 — the Lane built-in's choices (lane ids as strings, board order) and labels. Lanes that
+ * share a name get their position among that name, "Backend (2)", so the menu and the chip can
+ * tell them apart, which is the whole point of the rule.
+ */
+function laneChoices(lanes: readonly LaneChoiceSource[]): { choices: string[]; choiceLabels: Record<string, string> } {
+  const total = new Map<string, number>();
+  for (const l of lanes) total.set(l.name.trim().toLowerCase(), (total.get(l.name.trim().toLowerCase()) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const choiceLabels: Record<string, string> = {};
+  for (const l of lanes) {
+    const key = l.name.trim().toLowerCase();
+    const nth = (seen.get(key) ?? 0) + 1;
+    seen.set(key, nth);
+    choiceLabels[String(l.id)] = (total.get(key) ?? 0) > 1 ? `${l.name} (${nth})` : l.name;
+  }
+  return { choices: lanes.map((l) => String(l.id)), choiceLabels };
+}
 
 const BUILTIN_KEYS: readonly string[] = LANE_BUILTIN_FIELDS.map((b) => b.key);
 
 /** Display text of a rule value: an enum built-in's label, else the shared formatter. */
 export function laneValueLabel(field: FieldLike, raw: string, fmt: LaneValueFormatter): string {
+  const own = (field as Partial<LaneBuiltinFieldDef>).choiceLabels?.[raw];
+  if (own !== undefined) return own;
   const spec = LANE_BUILTIN_FIELDS.find((b) => b.key === field.id);
   return spec?.choiceLabel ? spec.choiceLabel(raw) : fmt(field, raw);
 }
@@ -182,20 +217,25 @@ export function isLaneBuiltinField(v: unknown): v is LaneBuiltinField {
  * The fields this viewer can rule on: the built-ins first, then the swimlane
  * custom fields in board order. A custom field named like a built-in keeps its
  * name; the built-in reads "Lane name (built-in)" instead, set here once so
- * the picker, chips and "Reads as" all agree.
+ * the picker, chips and "Reads as" all agree. The Lane built-in (#3133) is
+ * offered only when `lanes` is passed: its choices are those lanes.
  */
-export function laneFilterFields<T extends FieldLike>(defs: readonly T[], isAdmin: boolean | undefined): (T | LaneBuiltinFieldDef)[] {
+export function laneFilterFields<T extends FieldLike>(
+  defs: readonly T[],
+  isAdmin: boolean | undefined,
+  lanes?: readonly LaneChoiceSource[],
+): (T | LaneBuiltinFieldDef)[] {
   const custom = defs
     .filter((d) => isRuleFieldType(d.field_type) && (isAdmin || !d.is_admin_only))
     .sort((a, b) => a.position - b.position);
   const taken = new Set(custom.map((d) => d.name.trim().toLowerCase()));
-  const builtins: LaneBuiltinFieldDef[] = LANE_BUILTIN_FIELDS.filter((b) => isAdmin || !b.is_admin_only).map((b, i) => ({
+  const builtins: LaneBuiltinFieldDef[] = LANE_BUILTIN_FIELDS.filter((b) => (isAdmin || !b.is_admin_only) && (b.key !== "lane" || lanes !== undefined)).map((b, i) => ({
     id: b.key,
     name: taken.has(b.name.toLowerCase()) ? `${b.name} (built-in)` : b.name,
     field_type: b.field_type,
     is_admin_only: b.is_admin_only,
     position: i - LANE_BUILTIN_FIELDS.length,
-    choices: [...(b.choices ?? [])],
+    ...(b.key === "lane" && lanes ? laneChoices(lanes) : { choices: [...(b.choices ?? [])] }),
   }));
   return [...builtins, ...custom];
 }
@@ -260,6 +300,8 @@ export function sanitizeLaneFilter(raw: unknown): LaneFilter | undefined {
     const choices = isLaneBuiltinField(field) ? LANE_BUILTIN_FIELDS.find((b) => b.key === field)?.choices : undefined;
     if (isPresenceOp(op) && !choices) return null;
     if (choices && !isPresenceOp(op) && typeof o.value === "string" && o.value !== "" && !choices.includes(o.value)) return null;
+    // #3133 — Lane takes is / is not over a lane id, the shape the server accepts; nothing else.
+    if (field === "lane" && (!(op === "is" || op === "is_not") || (o.value !== undefined && !(typeof o.value === "string" && /^\d{0,10}$/.test(o.value))))) return null;
     // #2659 — several values belong to a multi-select is / is not rule on a
     // custom field only, bounded like the server, with no range bounds. Any
     // other `values` is a shape this client cannot apply: drop the rule.
@@ -381,9 +423,11 @@ export function parseLaneFilterParam(param: string | null): LaneFilter | undefin
 // Pruning against the viewer's fields
 // ---------------------------------------------------------------------------
 
-function pruneRule(r: LaneRule, types: Map<LaneFieldKey, RuleFieldType>): LaneRule | null {
+function pruneRule(r: LaneRule, types: Map<LaneFieldKey, RuleFieldType>, laneIds?: ReadonlySet<string>): LaneRule | null {
   if (r.field === null) return r;
   const t = types.get(r.field);
+  // #3133 — a Lane rule on a lane no longer on the board would hide every lane: drop it.
+  if (r.field === "lane" && r.value && laneIds && !laneIds.has(r.value)) return null;
   // A field this viewer may not rule on (deleted, unsupported, or admin-only
   // for a non-admin, Contact email included) is dropped. Inside an Or run
   // that narrows the result rather than widening it; the stored state is
@@ -407,15 +451,17 @@ function pruneRule(r: LaneRule, types: Map<LaneFieldKey, RuleFieldType>): LaneRu
 export function pruneLaneFilter(f: LaneFilter | undefined, fields: readonly FieldLike[]): LaneFilter | undefined {
   if (!f) return f;
   const types = typeMap(fields);
+  const laneDef = fields.find((d) => d.id === "lane") as Partial<LaneBuiltinFieldDef> | undefined;
+  const laneIds = laneDef?.choices ? new Set(laneDef.choices) : undefined;
   let changed = false;
   const items: LaneFilterItem[] = [];
   for (const it of f.items) {
     if (it.kind === "rule") {
-      const r = pruneRule(it, types);
+      const r = pruneRule(it, types, laneIds);
       if (r !== it) changed = true;
       if (r) items.push(r);
     } else {
-      const rules = it.rules.map((r) => pruneRule(r, types)).filter((r): r is LaneRule => r !== null);
+      const rules = it.rules.map((r) => pruneRule(r, types, laneIds)).filter((r): r is LaneRule => r !== null);
       if (rules.length !== it.rules.length || rules.some((r, i) => r !== it.rules[i])) changed = true;
       if (rules.length > 0) items.push(rules.length === it.rules.length && rules.every((r, i) => r === it.rules[i]) ? it : { ...it, rules });
     }
@@ -469,7 +515,7 @@ export function isLaneFilterActive(f: LaneFilter | undefined): boolean {
 
 /** The lane fields a filter reads. `contact_email` is absent for non-admins. */
 export type LaneFilterLane = Pick<Swimlane, "custom_field_values"> &
-  Partial<Pick<Swimlane, "name" | "contact_email" | "health_status" | "effective_health_status">>;
+  Partial<Pick<Swimlane, "id" | "name" | "contact_email" | "health_status" | "effective_health_status">>;
 
 function laneValues(s: LaneFilterLane): Map<LaneFieldKey, string> {
   const m = new Map<LaneFieldKey, string>((s.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
@@ -571,9 +617,18 @@ export function laneTextValueChoices(
 
 export type LaneValueFormatter = (field: FieldLike, raw: string) => string;
 
+/**
+ * A complete rule's plain-language text. The Lane built-in (#3133) is a dropdown whose stored value
+ * is a lane id: it reads through its choice labels like an enum ("Lane is Backend (2)"), where a
+ * custom dropdown shows its stored value as is.
+ */
+export function laneRuleText(r: LaneRule, def: FieldLike, fmt: LaneValueFormatter): string {
+  const t = (def as Partial<LaneBuiltinFieldDef>).choiceLabels ? "enum" : (def.field_type as RuleFieldType);
+  return ruleText(r, t, def.name, (raw) => laneValueLabel(def, raw, fmt));
+}
+
 function ruleLabel(r: LaneRule, fieldsById: Map<LaneFieldKey, FieldLike>, fmt: LaneValueFormatter): string {
-  const def = fieldsById.get(r.field as LaneFieldKey) as FieldLike;
-  return ruleText(r, def.field_type as RuleFieldType, def.name, (raw) => laneValueLabel(def, raw, fmt));
+  return laneRuleText(r, fieldsById.get(r.field as LaneFieldKey) as FieldLike, fmt);
 }
 
 export interface LaneChipItem {

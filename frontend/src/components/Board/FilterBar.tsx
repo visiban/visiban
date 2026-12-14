@@ -310,7 +310,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   // offered to admins only: their values are never sent to other roles.
   const isBoardAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   const swimlaneDefs = board.swimlane_custom_field_definitions;
-  const laneFields = useMemo(() => laneFilterFields(swimlaneDefs ?? [], isBoardAdmin), [swimlaneDefs, isBoardAdmin]);
+  const laneFields = useMemo(() => laneFilterFields(swimlaneDefs ?? [], isBoardAdmin, board.swimlanes), [swimlaneDefs, isBoardAdmin, board.swimlanes]);
   const laneFmt: LaneValueFormatter = useMemo(() => makeLaneValueFormatter(swimlaneDefs, userDateFormat), [swimlaneDefs, userDateFormat]);
   // Memoized: chips and the summary are pure in these inputs, and the filter
   // strip re-renders on every keystroke in the search box (#2205 perf-check).

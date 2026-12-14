@@ -17,7 +17,6 @@ import {
   isPresenceOp,
   isTextRuleType,
   opsForFieldType,
-  ruleText,
   ruleValues,
   withRuleValues,
   type FieldRuleJoin,
@@ -37,6 +36,7 @@ import {
   withHideUnmatched,
   withLaneItems,
   type LaneBuiltinFieldDef,
+  laneRuleText,
   laneValueLabel,
   type LaneFieldKey,
   type LaneFilter,
@@ -376,7 +376,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
     const textType = t !== null && isTextRuleType(t);
     const valueChoices = textType && !isTypedOp(r.op) ? choicesFor(r) : NO_CHOICES;
     const laneValues = new Set(((r.field !== null && textChoices?.get(r.field)) || NO_CHOICES).map((c) => c.toLowerCase()));
-    const removeName = `Remove filter ${n}: ${complete && t && def ? ruleText(r, t, def.name, (raw) => laneValueLabel(def, raw, fmt)) : "incomplete"}`;
+    const removeName = `Remove filter ${n}: ${complete && t && def ? laneRuleText(r, def, fmt) : "incomplete"}`;
     return (
       <div key={r.id} data-lane-row={r.id} className="flex flex-wrap items-center gap-2">
         <MenuUnmountGuard ruleId={r.id} onGone={trackMenu} />
