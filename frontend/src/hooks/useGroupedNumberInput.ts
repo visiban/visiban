@@ -126,7 +126,7 @@ export function useGroupedNumberInput({ value, onValueChange, grouped, onPasteEr
       return;
     }
     const shown = el.value;
-    const head = shown.slice(0, el.selectionStart ?? shown.length) + pasted.replace(/^\+|,/g, "");
+    const head = shown.slice(0, el.selectionStart ?? shown.length) + pasted.replace(/(?:^\+)|,/g, "");
     const tail = shown.slice(el.selectionEnd ?? shown.length);
     accept(sanitizeTypedNumber(head + tail), sanitizeTypedNumber(head).length);
   };

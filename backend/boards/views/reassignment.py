@@ -316,14 +316,14 @@ def bulk_assign(request, card_ids, assignee_id):
         if hint is None:
             results.append({"card_id": card_id, "status": "skipped", "code": "not_flagged"})
             continue
-        code = _assign_one(request, by_id[card.board_id], role, card_id, hint.assignee_id, assignee_id)
+        code = _assign_one(request, by_id[card.board_id], card_id, hint.assignee_id, assignee_id)
         results.append(
             {"card_id": card_id, "status": "assigned" if code is None else "skipped", "code": code}
         )
     return results
 
 
-def _assign_one(request, board, role, card_id, flagged_assignee_id, assignee_id):
+def _assign_one(request, board, card_id, flagged_assignee_id, assignee_id):
     """Compare-and-set one card under its lock; ``None`` on success, else a code."""
     with transaction.atomic():
         # Board FOR SHARE, then the card: the order update_card and the
