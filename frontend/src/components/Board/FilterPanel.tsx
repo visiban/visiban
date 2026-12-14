@@ -13,7 +13,8 @@ import { formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/cus
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
 import LaneFilterPopover, { JoinToggle } from "./LaneFilterPopover";
 import FilterResultCount from "./FilterResultCount";
-import FilterRowEditor, { firstEditorFocusable, useFilterOptions } from "./FilterRowEditor";
+import FilterRowEditor, { useFilterOptions } from "./FilterRowEditor";
+import { firstEditorFocusable } from "./filterEditorFocus";
 import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";

@@ -23,16 +23,6 @@ import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 const OPTION_SEARCH_AT = 8;
 export const EDITOR_FOCUSABLE = "input:not([disabled]),select:not([disabled]),button:not([disabled])";
 
-/**
- * The control an opened editor focuses: the first focusable one, skipping the Label editor's All / Any switch (#3048),
- * which sits above the list so checking a second label never shifts it; focus still lands on the search or first label.
- */
-export function firstEditorFocusable(root: ParentNode | null | undefined): HTMLElement | null {
-  if (!root) return null;
-  const all = Array.from(root.querySelectorAll<HTMLElement>(EDITOR_FOCUSABLE));
-  return all.find((el) => !el.closest("[data-fp-label-join]")) ?? all[0] ?? null;
-}
-
 interface ChecklistOption { key: string; label: string; checked: boolean; onToggle: () => void; dot?: string; count?: number }
 
 /**

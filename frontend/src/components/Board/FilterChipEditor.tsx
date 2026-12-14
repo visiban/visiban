@@ -3,7 +3,8 @@ import type { BoardFull } from "../../types";
 import AnchoredMenuPanel from "../Common/AnchoredMenuPanel";
 import type { MenuAnchor } from "../../utils/menuAnchor";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import FilterRowEditor, { firstEditorFocusable } from "./FilterRowEditor";
+import FilterRowEditor from "./FilterRowEditor";
+import { firstEditorFocusable } from "./filterEditorFocus";
 import { focusFiltersTrigger } from "./HideFilterBarButton";
 import type { FilterState } from "./FilterBar";
 
