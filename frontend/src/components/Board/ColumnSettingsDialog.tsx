@@ -17,7 +17,7 @@ import { parseStaleDays, staleTag } from "../../utils/stalenessSettings";
 import { boardStaleDays as resolveBoardStaleDays, effectiveStaleDays } from "../../utils/staleness";
 import { stageSubColumns } from "../../utils/stages";
 import { entryHeaderLine } from "../../utils/entryRequirements";
-import { CONFIGURATION_FIELD_LABEL, configurationValueText, entryRequirementsSummary, savedMovesLine } from "../../utils/columnSettings";
+import { CONFIGURATION_FIELD_LABEL, configurationValueText, entryRequirementsSummary, savedMovesLine, stageExceptionsSeen } from "../../utils/columnSettings";
 import { stageErrorMessage } from "../../utils/stageSettings";
 import type { StageRemap } from "../../hooks/useBoard";
 import { draftPolicy, nextCriterionKey, useColumnDraft, type ColumnDraftSections, type DraftSection } from "../../hooks/useColumnDraft";
@@ -77,9 +77,10 @@ const INPUT = "w-full bg-surface border border-line rounded px-3 py-1.5 max-sm:m
 // The panel goes full screen below 640px (#3115 phones): fixed to the viewport edges, no rounding or border.
 const PHONE_SHEET = "max-sm:fixed max-sm:inset-0 max-sm:h-auto max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0";
 
-/** What the Stage panel seeds from on the column itself: a change here from elsewhere re-seeds a clean panel. */
-function stageSignature(c: Column) {
-  return JSON.stringify([c.sub_columns ?? [], c.tracks ?? []]);
+/** What the Stage panel seeds from, the column and its tracks' lane exceptions: a change here from elsewhere re-seeds
+ *  a clean panel or raises the conflict banner over a dirty one. */
+function stageSignature(c: Column, lanes: Swimlane[] | undefined) {
+  return JSON.stringify([c.sub_columns ?? [], c.tracks ?? [], stageExceptionsSeen(c, lanes)]);
 }
 
 function plural(n: number, one: string, many = `${one}s`) {
@@ -184,6 +185,12 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   latestColumnRef.current = pendingStage ?? column;
   const editBaseRef = useRef<Record<string, unknown>>({});
   const stageSeedRef = useRef<Column>(column);
+  // The lanes the Stage panel seeded its exceptions from, captured with `stageSeedRef` (#3116): the save's
+  // `base.stage.not_applicable`.
+  const stageLanes = swimlanes ?? boardCtx?.swimlanes;
+  const latestLanesRef = useRef(stageLanes);
+  latestLanesRef.current = stageLanes;
+  const stageSeedLanesRef = useRef(stageLanes);
   // The edit signature at the last failed save: the next edit clears "Nothing was saved" and the Not saved marks.
   const failSigRef = useRef<string | null>(null);
 
@@ -238,16 +245,21 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // one keeps its edits and raises the conflict banner. A held save gives way to the board's newer copy, keeping its
   // `remapped` entries for the board.
   const prevColumnRef = useRef(column);
+  const prevLanesRef = useRef(stageLanes);
   useEffect(() => {
     const prev = prevColumnRef.current;
-    if (prev === column) return;
+    const prevLanes = prevLanesRef.current;
+    if (prev === column && prevLanes === stageLanes) return;
     prevColumnRef.current = column;
+    prevLanesRef.current = stageLanes;
     const shown = pendingStage ?? prev;
-    setPendingStage((p) => (p ? { ...column, remapped: p.remapped } : p));
-    if (!stageMounted || stageSignature(shown) === stageSignature(column)) return;
+    if (prev !== column) setPendingStage((p) => (p ? { ...column, remapped: p.remapped } : p));
+    // Lanes alone changed (a lane exception edited elsewhere): compare the column already shown against itself.
+    const next = prev === column ? shown : column;
+    if (!stageMounted || stageSignature(shown, prevLanes) === stageSignature(next, stageLanes)) return;
     if (stageDirty) setStageConflict(true);
     else setStageKey((k) => k + 1);
-  }, [column, pendingStage, stageMounted, stageDirty]);
+  }, [column, stageLanes, pendingStage, stageMounted, stageDirty]);
 
   const choose = (id: ColumnSettingsSection) => {
     setSection(id);
@@ -269,7 +281,10 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // A remount (after a save, or a re-seed from a change elsewhere) clears the stage's changed-elsewhere warning.
   useLayoutEffect(() => {
     setStageConflict(false);
-    if (stageKey > 0) stageSeedRef.current = latestColumnRef.current;
+    if (stageKey > 0) {
+      stageSeedRef.current = latestColumnRef.current;
+      stageSeedLanesRef.current = latestLanesRef.current;
+    }
   }, [stageKey]);
 
   const validateStale = () => (isDone ? null : parseStaleDays(limits.staleDays, true).error);
@@ -327,6 +342,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     if (Object.keys(patch).length === 0 && !sendStage) { finish(); return; }
     const current = pendingStage ?? column;
     const seed = stageSeedRef.current;
+    // What this save sends from the draft: fields edited while it is in flight keep their edits on rebase.
+    const sentDraft = draft;
     const baseColumn: Record<string, unknown> = {};
     for (const key of Object.keys(patch)) {
       baseColumn[key] = baseOverride?.column && key in baseOverride.column
@@ -340,10 +357,12 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       const seen = {
         sub_columns: stageSubColumns(seed).map((sc) => ({ id: sc.id, name: sc.name })),
         tracks: [...(seed.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.field_id),
+        not_applicable: stageExceptionsSeen(seed, stageSeedLanesRef.current),
       };
       body.base!.stage = {
         sub_columns: (baseOverride?.stage?.sub_columns?.current as typeof seen.sub_columns | undefined) ?? seen.sub_columns,
         tracks: (baseOverride?.stage?.tracks?.current as number[] | undefined) ?? seen.tracks,
+        not_applicable: (baseOverride?.stage?.not_applicable?.current as typeof seen.not_applicable | undefined) ?? seen.not_applicable,
       };
     }
     const editedSections: ColumnSettingsSection[] = [...dirtySections, ...(sendStage ? ["stage" as const] : [])];
@@ -354,9 +373,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     try {
       const res = await saveColumnConfiguration(boardId, column.id, body);
       setPendingStage((p) => ({ ...res.column, remapped: [...(p?.remapped ?? []), ...(res.remapped ?? [])] }));
-      rebase(res.column);
+      rebase(res.column, sentDraft);
       // The Stage panel re-seeds from the saved column: new sub-columns and tracks now have ids.
-      if (sendStage || stageSignature(res.column) !== stageSignature(current)) setStageKey((k) => k + 1);
+      if (sendStage || stageSignature(res.column, stageLanes) !== stageSignature(current, stageLanes)) setStageKey((k) => k + 1);
       setNotSaved([]);
       setBaseOverride(null);
       editBaseRef.current = {};
@@ -377,7 +396,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         }
         for (const [field, v] of Object.entries(data.conflicts.stage ?? {})) {
           sections.add("stage");
-          const mine = field === "sub_columns" ? stageDraft?.stage.sub_columns : stageDraft?.stage.tracks?.map((v) => draftName(v));
+          const mine = field === "sub_columns" ? stageDraft?.stage.sub_columns
+            : field === "not_applicable" ? stageDraft?.stage.not_applicable
+              : stageDraft?.stage.tracks?.map((v) => draftName(v));
           lines.push(`${CONFIGURATION_FIELD_LABEL[field] ?? field}: theirs ${configurationValueText(field, v.current, fieldName)}, yours ${configurationValueText(field, mine, fieldName)}.`);
         }
         setConflictLines(lines);

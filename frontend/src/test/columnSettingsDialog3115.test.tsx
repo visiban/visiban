@@ -92,6 +92,24 @@ describe('useColumnDraft reducer (#3115)', () => {
     expect(s.draft.general.name).toBe('Renamed')
   })
 
+  it('a save\'s rebase keeps fields edited while it was in flight, and replaces only what it sent (#3116)', () => {
+    let s = initColumnDraft(makeColumn())
+    s = columnDraftReducer(s, { type: 'edit', section: 'general', patch: { name: 'QA' } })
+    const sent = s.draft
+    // Typed while the PUT was pending: a longer name and a WIP limit.
+    s = columnDraftReducer(s, { type: 'edit', section: 'general', patch: { name: 'QA team' } })
+    s = columnDraftReducer(s, { type: 'edit', section: 'limits', patch: { wipLimit: '9' } })
+    s = columnDraftReducer(s, { type: 'rebase', column: makeColumn({ name: 'QA', color: '#123456' }), sent })
+    expect(s.base.general.name).toBe('QA')
+    expect(s.draft.general).toMatchObject({ name: 'QA team', color: '#123456' })
+    expect(s.draft.limits.wipLimit).toBe('9')
+    expect(s.conflict).toBe(false)
+    expect(dirtySectionsOf(s)).toEqual(['general', 'limits'])
+    // Without `sent` (nothing in flight) the saved column is the whole draft.
+    s = columnDraftReducer(s, { type: 'rebase', column: makeColumn({ name: 'QA' }) })
+    expect(changeCountOf(s)).toBe(0)
+  })
+
   it('an identical board update is a no-op', () => {
     const s = initColumnDraft(makeColumn())
     expect(columnDraftReducer(s, { type: 'columnChanged', column: makeColumn() })).toBe(s)

@@ -602,12 +602,14 @@ export const saveColumnStage = (boardId: number, colId: number, data: StageSetti
     `/api/v1/boards/${boardId}/columns/${colId}/stage/`, data,
   ).then((r) => r.data);
 
-/** One card a stage edit moved (#1102). `archived` since 1.3 (#3116); absent from older servers. */
+/** One card a stage edit remapped (#1102). `archived` and `moved` since 1.3 (#3116); absent from older servers. */
 export interface StageRemapEntry {
   id: number;
   gates_passed: number;
   version: number;
   archived?: boolean;
+  /** True only when the card's own sub-column was removed and it now sits in another; false for a re-index (a reorder). */
+  moved?: boolean;
 }
 
 /**
@@ -632,7 +634,9 @@ export interface ColumnConfigurationBody {
   /** The values last read; one that no longer matches is a 409 and nothing is saved. */
   base?: {
     column?: Partial<Column>;
-    stage?: { sub_columns?: { id: number; name: string }[]; tracks?: number[] };
+    /** `not_applicable` (#3116): the stage's lane exceptions as last read, in any order. A save that sends exceptions
+     *  replaces them all, so without it another admin's exception edit would be undone with no 409. */
+    stage?: { sub_columns?: { id: number; name: string }[]; tracks?: number[]; not_applicable?: { swimlane_id: number; field_id: number }[] };
   };
 }
 

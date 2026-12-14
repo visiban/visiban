@@ -53,9 +53,9 @@ for (const [width, phone] of [[1440, false], [768, false], [390, true], [320, tr
           body: JSON.stringify({
             column: { ...STAGED, name: 'Backlog', sub_columns: [] },
             remapped: [
-              { id: 1, gates_passed: 0, version: 2 },
-              { id: 2, gates_passed: 0, version: 2 },
-              { id: 3, gates_passed: 0, version: 2, archived: true },
+              { id: 1, gates_passed: 0, version: 2, moved: true },
+              { id: 2, gates_passed: 0, version: 2, moved: true },
+              { id: 3, gates_passed: 0, version: 2, archived: true, moved: true },
             ],
           }),
         })
@@ -79,7 +79,7 @@ for (const [width, phone] of [[1440, false], [768, false], [390, true], [320, tr
       expect(bodies[0]).toEqual({
         column: { name: 'Backlog' },
         stage: { sub_columns: [], tracks: [], not_applicable: [] },
-        base: { column: { name: 'To Do' }, stage: { sub_columns: [{ id: 901, name: 'Doing' }, { id: 902, name: 'Ready' }], tracks: [] } },
+        base: { column: { name: 'To Do' }, stage: { sub_columns: [{ id: 901, name: 'Doing' }, { id: 902, name: 'Ready' }], tracks: [], not_applicable: [] } },
       })
       await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
     })

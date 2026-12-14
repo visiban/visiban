@@ -31,7 +31,8 @@ export type ColumnDraftAction =
   | { type: "edit"; section: "entering"; patch: Partial<ColumnDraftSections["entering"]> }
   | { type: "edit"; section: "completion"; patch: Partial<ColumnDraftSections["completion"]> }
   | { type: "columnChanged"; column: Column }
-  | { type: "rebase"; column: Column };
+  /** `sent`: the draft the save sent. A field edited since (while the save was in flight) keeps its edit (#3116). */
+  | { type: "rebase"; column: Column; sent?: ColumnDraftSections };
 
 let criterionSeq = 0;
 /** A client-only key for a new criterion row; module-wide so rows from different seeds never collide. */
@@ -105,8 +106,21 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
   }
   const incoming = sectionsFromColumn(action.column);
   // A save this dialog made and is holding (the footer Save while Stage has unsaved edits, #3115): the saved column
-  // is the new base and the new draft, with nothing left to merge and no conflict to report.
-  if (action.type === "rebase") return { base: incoming, draft: incoming, conflict: false };
+  // is the new base and the new draft, with no conflict to report. Only what the save sent is replaced: a field the
+  // admin edited while it was in flight differs from `sent` and keeps that edit, now dirty against the new base (#3116).
+  if (action.type === "rebase") {
+    const draft: ColumnDraftSections = {
+      general: { ...incoming.general }, limits: { ...incoming.limits }, entering: { ...incoming.entering }, completion: { ...incoming.completion },
+    };
+    if (action.sent) {
+      for (const s of DRAFT_SECTIONS) {
+        for (const f of changedFields(s, state.draft, action.sent)) {
+          for (const k of FIELD_KEYS[s][f] ?? [f]) (draft[s] as Record<string, unknown>)[k] = (state.draft[s] as Record<string, unknown>)[k];
+        }
+      }
+    }
+    return { base: incoming, draft, conflict: false };
+  }
   const changed = DRAFT_SECTIONS.filter((s) => changedFields(s, incoming, state.base).length > 0);
   if (changed.length === 0) return state;
   const dirty = new Set(dirtySectionsOf(state));
@@ -148,6 +162,6 @@ export function useColumnDraft(column: Column) {
   const edit = useCallback(<S extends DraftSection>(section: S, patch: Partial<ColumnDraftSections[S]>) => {
     dispatch({ type: "edit", section, patch } as ColumnDraftAction);
   }, []);
-  const rebase = useCallback((saved: Column) => { dispatch({ type: "rebase", column: saved }); }, []);
+  const rebase = useCallback((saved: Column, sent?: ColumnDraftSections) => { dispatch({ type: "rebase", column: saved, sent }); }, []);
   return { ...state, dirtySections, changeCount, edit, rebase };
 }

@@ -4,7 +4,7 @@ const put = vi.fn()
 vi.mock('../api/client', () => ({ default: { put: (...args: unknown[]) => put(...args) } }))
 
 import { saveColumnConfiguration, saveColumnStage } from '../api/boards'
-import { configurationValueText, movedCardsPhrase, savedMovesLine } from '../utils/columnSettings'
+import { configurationValueText, movedCardsPhrase, savedMovesLine, stageExceptionsSeen } from '../utils/columnSettings'
 
 describe('column configuration API (#3116)', () => {
   beforeEach(() => put.mockReset())
@@ -48,6 +48,16 @@ describe('Column configuration footer and conflict text (#3116)', () => {
       { id: 3, gates_passed: 0, version: 2 },
       { id: 4, gates_passed: 9, version: 2 },
     ], col)).toBe('Saved · 1 card and 1 archived card moved to Doing; 2 cards moved to Ready')
+    // A pure reorder re-indexes cards without moving any: only `moved` entries count (#3116).
+    expect(savedMovesLine([
+      { id: 1, gates_passed: 0, version: 2, moved: false },
+      { id: 2, gates_passed: 0, version: 2, moved: false },
+      { id: 3, gates_passed: 1, version: 2, moved: false },
+    ], col)).toBe('Saved')
+    expect(savedMovesLine([
+      { id: 1, gates_passed: 0, version: 2, moved: true },
+      { id: 2, gates_passed: 1, version: 2, moved: false },
+    ], col)).toBe('Saved · 1 card moved to Doing')
     // A column the save made plain names the column.
     expect(savedMovesLine([{ id: 1, gates_passed: 0, version: 2 }], { name: 'Discovery', sub_columns: [] })).toBe('Saved · 1 card moved to Discovery')
   })
@@ -61,8 +71,27 @@ describe('Column configuration footer and conflict text (#3116)', () => {
     expect(configurationValueText('sub_columns', [{ id: 1, name: 'A' }, { name: 'B' }])).toBe('A, B')
     expect(configurationValueText('tracks', [41, 42, 'row-3'], (id) => (id === 41 ? 'Technical' : undefined))).toBe('Technical, field 42, row-3')
     expect(configurationValueText('tracks', [])).toBe('none')
+    expect(configurationValueText('not_applicable', [])).toBe('none')
+    expect(configurationValueText('not_applicable', [{ swimlane_id: 1, field_id: 2 }])).toBe('1 exception')
+    expect(configurationValueText('not_applicable', [{ swimlane_id: 1, field_id: 2 }, { swimlane_id: 3, field_id: 2 }])).toBe('2 exceptions')
     expect(configurationValueText('policy', { entry: ['a'], done: [] })).toBe('1 entry criterion, 0 done criteria ("a")')
     expect(configurationValueText('policy', { entry: [], done: [], mode: 'confirm' })).toBe('0 entry criteria, 0 done criteria, mover confirms')
     expect(configurationValueText('other', { a: 1 })).toBe('{"a":1}')
+  })
+})
+
+describe('stageExceptionsSeen (#3116)', () => {
+  it('lists the lanes\' marks on this column\'s tracks only, sorted by lane then field', () => {
+    const column = { tracks: [{ field_id: 7, name: 'QA', position: 0 }, { field_id: 3, name: 'Docs', position: 1 }] }
+    const lanes = [
+      { id: 9, not_applicable_field_ids: [7, 3, 50] },
+      { id: 2, not_applicable_field_ids: [7] },
+      { id: 4 },
+    ]
+    expect(stageExceptionsSeen(column as never, lanes)).toEqual([
+      { swimlane_id: 2, field_id: 7 }, { swimlane_id: 9, field_id: 3 }, { swimlane_id: 9, field_id: 7 },
+    ])
+    expect(stageExceptionsSeen({ tracks: undefined } as never, lanes)).toEqual([])
+    expect(stageExceptionsSeen(column as never, undefined)).toEqual([])
   })
 })

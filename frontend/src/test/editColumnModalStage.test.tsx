@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 
@@ -92,7 +92,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     expect(body.column).toEqual({ name: 'Discovery 2' })
     expect(body.base).toEqual({
       column: { name: 'Discovery' },
-      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41] },
+      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
     })
     const ref = (body.stage!.tracks as (number | string)[])[1]
     expect(typeof ref).toBe('string')
@@ -194,7 +194,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
     expect(save.mock.calls[1][2].base).toEqual({
       column: { name: 'Theirs' },
-      stage: { sub_columns: [{ id: 11, name: 'Triage' }, { id: 12, name: 'Ready' }], tracks: [41] },
+      stage: { sub_columns: [{ id: 11, name: 'Triage' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
     })
   })
 
@@ -226,8 +226,42 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
     expect(save.mock.calls[0][2].base).toEqual({
       column: { name: 'Discovery' },
-      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41] },
+      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
     })
+  })
+
+  it('a lane exception changed elsewhere raises the banner over a dirty Stage, keeps the seen base, and a 409 names it (#3116)', async () => {
+    save.mockReset().mockRejectedValueOnce(conflict409({
+      stage: { not_applicable: { current: [], base: [{ swimlane_id: 3, field_id: 41 }] } },
+    })).mockResolvedValueOnce({ column, remapped: [] })
+    const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    // Another admin removes APAC's exception: only the lanes change, the column does not.
+    const cleared = [{ id: 3, name: 'APAC', not_applicable_field_ids: [] }] as unknown as Swimlane[]
+    rerender(<ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={cleared} customFieldDefinitions={defs} />)
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Stage.')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    expect(save.mock.calls[0][2].base?.stage?.not_applicable).toEqual([{ swimlane_id: 3, field_id: 41 }])
+    expect(save.mock.calls[0][2].stage?.not_applicable).toEqual([{ swimlane_id: 3, field_id: 41 }])
+    const status = screen.getByTestId('column-settings-status')
+    await waitFor(() => expect(status).toHaveTextContent('Lane exceptions: theirs none, yours 1 exception.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save again' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][2].base?.stage?.not_applicable).toEqual([])
+  })
+
+  it('an edit made while the save is in flight survives it and stays unsaved (#3116)', async () => {
+    let resolve: (v: Awaited<ReturnType<typeof saveColumnConfiguration>>) => void = () => {}
+    save.mockReset().mockReturnValueOnce(new Promise((r) => { resolve = r }))
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine too' } })
+    await act(async () => { resolve({ column: { ...column, name: 'Mine' } as Column, remapped: [] }) })
+    expect(screen.getByLabelText('Name *')).toHaveValue('Mine too')
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('1 unsaved change')
   })
 
   it('a tracks conflict names a new track and a renamed one as the panel shows them; Save again keeps the card count (#3116)', async () => {
