@@ -75,3 +75,16 @@ export const rotateWebhookSecret = (boardId: number, id: number, overlapSeconds 
 
 export const testWebhook = (boardId: number, id: number) =>
   client.post<WebhookTestResult>(`${base(boardId)}${id}/test/`).then((r) => r.data);
+
+/** `reauth_error` on the way back from a provider re-authentication (#2065). */
+export type ReauthError = "identity_mismatch" | "canceled" | "failed";
+
+/** Where a provider re-authentication came back to, and why it didn't succeed. */
+export interface WebhookTakeOverReturn {
+  webhookId: number;
+  error: ReauthError | null;
+}
+
+export function parseReauthError(value: string | null): ReauthError | null {
+  return value === "identity_mismatch" || value === "canceled" || value === "failed" ? value : null;
+}

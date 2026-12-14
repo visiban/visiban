@@ -68,6 +68,7 @@ import { LOCKED_MEMBERSHIP_NOTE } from "../../constants/membership";
 import { resolveCommitmentColumn } from "../../utils/commitment";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
 import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
+import type { WebhookTakeOverReturn } from "../../api/webhooks";
 
 // Chip tooltip and accessible description for a member whose all-content access
 // overrides their board role (#1301).
@@ -119,7 +120,7 @@ interface Props {
   /** #863 — false for an SSO-only account: a webhook take-over then needs a recent provider sign-in, not a password. */
   currentUserHasPassword?: boolean;
   /** #2065 — back from a provider re-authentication for a webhook take-over (mount-only). */
-  webhookTakeOverReturn?: { webhookId: number; mismatch: boolean } | null;
+  webhookTakeOverReturn?: WebhookTakeOverReturn | null;
   onBoardDeleted?: () => void;
   /** Fired just before the delete request, so the owner can tell its own deletion's socket echo from another user's (#2041). */
   onBoardDeleting?: () => void;

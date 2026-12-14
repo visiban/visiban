@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getAuthProviders, listConnectedAccounts } from "../../../api/auth";
 import { startProviderReauth } from "../../../utils/oauth";
 import { providerLabel } from "../../Common/ProviderIcons";
-import type { WebhookResumeFrom } from "../../../api/webhooks";
+import type { ReauthError, WebhookResumeFrom } from "../../../api/webhooks";
 import type { WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
 import { useConfirmFocusReturn } from "../../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../../hooks/useConfirmAnnouncement";
@@ -28,8 +28,13 @@ import { axiosResponse, outcomeUnknown, urlInputClass } from "./webhookFormUtils
 import { CheckIcon } from "../../Common/StatusIcons";
 
 const REAUTH_STALE_COPY = "You haven't signed in with your provider recently. Sign out, sign in again with it, then take the webhook over within a few minutes.";
-const REAUTH_OFFER_COPY = "You haven't signed in with your provider recently. Continue with it to confirm it's you, then take the webhook over.";
-const REAUTH_MISMATCH_COPY = "That sign-in was for a different provider account than the one connected to yours. Check which account you're signed in to, then try again.";
+const REAUTH_OFFER_COPY = "You haven't signed in with your provider recently. Continue with your provider to confirm it's you, then take the webhook over.";
+const REAUTH_MISMATCH_COPY = "That sign-in was for a different provider account than the one connected to your Visiban account. Check which account you're signed in to, then try again.";
+const REAUTH_RETURN_COPY: Record<ReauthError, string> = {
+  identity_mismatch: REAUTH_MISMATCH_COPY,
+  canceled: "Signing in with your provider was canceled. Continue with your provider to try again.",
+  failed: "Signing in with your provider didn't work. Please try again.",
+};
 const REAUTH_START_FAILED_COPY = "Couldn't start signing in with that provider. Please try again.";
 
 export type WebhookConfirm = "delete" | "disable" | "reenable" | "rotate";
@@ -49,8 +54,8 @@ interface Props {
   currentUserHasPassword: boolean;
   /** Where a provider re-authentication comes back to: this webhook's take-over confirm (#2065). */
   reauthReturnTo: string;
-  /** This open followed a re-authentication that came back as another provider account. */
-  reauthMismatch?: boolean;
+  /** This open followed a re-authentication that did not succeed. */
+  reauthError?: ReauthError | null;
   onBack: () => void;
   onTest: () => Promise<WebhookTestResult>;
   onDisable: () => Promise<void>;
@@ -130,7 +135,12 @@ export default function WebhookDetail(props: Props) {
   const addressRef = useRef<HTMLInputElement>(null);
   const [focusTurnOn, setFocusTurnOn] = useState(false);
   const [reauthProviders, setReauthProviders] = useState<ReadonlyArray<{ id: string; label: string }>>([]);
-  const [redirecting, setRedirecting] = useState(false);
+  const [redirectingTo, setRedirectingTo] = useState<string | null>(null);
+  const firstProviderRef = useRef<HTMLButtonElement>(null);
+  // A start request still out when its confirm closes (or this view unmounts)
+  // must not navigate; closing bumps the attempt so a reopen doesn't revive it.
+  const attemptRef = useRef(0);
+  const mountedRef = useRef(true);
   // Read by the provider fetch below: a confirm closed meanwhile takes no late buttons.
   const openConfirmRef = useRef(confirm);
   openConfirmRef.current = confirm;
@@ -150,7 +160,8 @@ export default function WebhookDetail(props: Props) {
     if (confirm !== "reenable") {
       setPassword("");
       setReauthProviders([]);
-      setRedirecting(false);
+      setRedirectingTo(null);
+      attemptRef.current += 1;
       setExpiredOnServer(false);
     }
   }, [confirm]);
@@ -158,29 +169,54 @@ export default function WebhookDetail(props: Props) {
   // An SSO account needs a fresh provider sign-in to take over: offer the
   // round trip for each provider it is connected to (#2065). With none to
   // offer, or if the list can't be read, the sign-out instruction stands.
-  const offerReauth = (message: string) => {
-    setConfirmError(message === REAUTH_OFFER_COPY ? REAUTH_STALE_COPY : message);
+  const offerReauth = (returnMessage?: string) => {
+    // A return from the provider has its own message, shown at once. Otherwise
+    // which instruction is true depends on the list, so say nothing until then.
+    setConfirmError(returnMessage ?? null);
+    const settle = (linked: ReadonlyArray<{ id: string; label: string }>) => {
+      if (openConfirmRef.current !== "reenable") return;
+      setReauthProviders(linked);
+      if (!returnMessage) setConfirmError(linked.length > 0 ? REAUTH_OFFER_COPY : REAUTH_STALE_COPY);
+    };
     void Promise.all([listConnectedAccounts(), getAuthProviders().catch(() => null)])
-      .then(([accounts, providers]) => {
-        if (openConfirmRef.current !== "reenable") return;
-        const linked = accounts
-          .filter((a) => a.connected)
-          .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers?.oidc_name) }));
-        setReauthProviders(linked);
-        if (linked.length > 0) setConfirmError(message);
-      })
-      .catch(() => undefined);
+      .then(([accounts, providers]) => settle(accounts
+        .filter((a) => a.connected)
+        .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers?.oidc_name) }))))
+      .catch(() => settle([]));
   };
 
   // Declared after the effect above, which clears the error when the confirm opens.
   useEffect(() => {
-    if (confirm === "reenable" && props.reauthMismatch) offerReauth(REAUTH_MISMATCH_COPY);
-  }, [confirm, props.reauthMismatch]);
+    if (confirm === "reenable" && props.reauthError) offerReauth(REAUTH_RETURN_COPY[props.reauthError]);
+  }, [confirm, props.reauthError]);
+
+  useEffect(() => {
+    if (reauthProviders.length > 0) firstProviderRef.current?.focus();
+  }, [reauthProviders]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    // Back from the provider through the browser cache: the page is as it was
+    // left, so the busy button has to be re-armed.
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) setRedirectingTo(null);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
 
   const continueWithProvider = (provider: string) => {
-    setRedirecting(true);
-    startProviderReauth(provider, props.reauthReturnTo).catch(() => {
-      setRedirecting(false);
+    if (redirectingTo !== null) return; // aria-disabled needs its own guard
+    setConfirmError(null);
+    setRedirectingTo(provider);
+    const attempt = ++attemptRef.current;
+    const stillWanted = () => mountedRef.current && openConfirmRef.current === "reenable" && attemptRef.current === attempt;
+    startProviderReauth(provider, props.reauthReturnTo, stillWanted).catch(() => {
+      if (!stillWanted()) return;
+      setRedirectingTo(null);
       setConfirmError(REAUTH_START_FAILED_COPY);
     });
   };
@@ -273,7 +309,7 @@ export default function WebhookDetail(props: Props) {
           setPasswordError(code === "password_incorrect" ? "That password isn't right." : "Enter your current password.");
           passwordRef.current?.focus();
         } else if (code === "recent_login_required") {
-          offerReauth(REAUTH_OFFER_COPY);
+          offerReauth();
         } else if (code === "cursor_expired") {
           setExpiredOnServer(true);
           setConfirmError("The events it missed are gone, so it can only resume with new events.");
@@ -409,9 +445,16 @@ export default function WebhookDetail(props: Props) {
               <p role="alert" className={confirmError ? "text-xs text-danger" : "sr-only"}>{confirmError}</p>
               {takeOver && !currentUserHasPassword && reauthProviders.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {reauthProviders.map((p) => (
-                    <button key={p.id} type="button" onClick={() => continueWithProvider(p.id)} disabled={redirecting} className={SECONDARY_BTN}>
-                      Continue with {p.label}
+                  {reauthProviders.map((p, index) => (
+                    <button
+                      key={p.id}
+                      ref={index === 0 ? firstProviderRef : undefined}
+                      type="button"
+                      onClick={() => continueWithProvider(p.id)}
+                      aria-disabled={redirectingTo !== null || undefined}
+                      className={`${SECONDARY_BTN} ${INERT_WHEN_ARIA_DISABLED} max-w-full break-words`}
+                    >
+                      {redirectingTo === p.id ? `Opening ${p.label}…` : `Continue with ${p.label}`}
                     </button>
                   ))}
                 </div>

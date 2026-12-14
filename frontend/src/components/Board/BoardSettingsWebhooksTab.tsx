@@ -30,6 +30,7 @@ import WebhookDetail, { type WebhookConfirm } from "./webhooks/WebhookDetail";
 import WebhookSecretReveal, { type WebhookSecretRevealHandle } from "./webhooks/WebhookSecretReveal";
 import { DispatcherStaleNotice, WebhooksOffNotice } from "./webhooks/WebhookServiceNotice";
 import { focusSurvivor } from "../../utils/focusSurvivor";
+import type { ReauthError, WebhookTakeOverReturn } from "../../api/webhooks";
 
 /**
  * Escape priorities inside Board Settings (ModalWrapper 40; frontend/CLAUDE.md
@@ -156,7 +157,7 @@ interface Props {
    * #2065 — back from a provider re-authentication: open this webhook's
    * take-over confirm once. One-shot.
    */
-  takeOverReturn?: { webhookId: number; mismatch: boolean } | null;
+  takeOverReturn?: WebhookTakeOverReturn | null;
   /** False for an SSO-only account: take-over then uses a recent provider sign-in. */
   currentUserHasPassword?: boolean;
   /** Board settings registers this so Close, the backdrop and tab switches ask first. */
@@ -537,23 +538,25 @@ export default function BoardSettingsWebhooksTab({
 
   // Back from a provider re-authentication (#2065): reopen the confirm it left.
   const takeOverDoneRef = useRef(false);
-  const [mismatchId, setMismatchId] = useState<number | null>(null);
+  const [returnError, setReturnError] = useState<{ webhookId: number; error: ReauthError } | null>(null);
   useEffect(() => {
     if (!takeOverReturn || takeOverDoneRef.current || subs === null) return;
     takeOverDoneRef.current = true;
     const target = subs.find((s) => s.id === takeOverReturn.webhookId);
+    const eligible = !!target && !target.enabled && target.disabled_reason === "creator_lost_access";
+    if (!eligible) setLive("That webhook no longer needs taking over.");
     if (!target) {
       listHeadingRef.current?.focus();
       return;
     }
     setView({ kind: "detail", id: target.id });
-    if (!target.enabled && target.disabled_reason === "creator_lost_access") {
-      if (takeOverReturn.mismatch) setMismatchId(target.id);
+    if (eligible) {
+      if (takeOverReturn.error) setReturnError({ webhookId: target.id, error: takeOverReturn.error });
       setConfirm("reenable");
     }
   }, [takeOverReturn, subs]);
   useEffect(() => {
-    if (confirm === null) setMismatchId(null);
+    if (confirm === null) setReturnError(null);
   }, [confirm]);
 
   // Deep link: the first webhook that was turned off automatically, once.
@@ -887,7 +890,7 @@ export default function BoardSettingsWebhooksTab({
           }}
           currentUserHasPassword={currentUserHasPassword}
           reauthReturnTo={`/boards/${boardId}?settings=webhooks&webhook=${sub.id}&takeover=1`}
-          reauthMismatch={mismatchId === sub.id}
+          reauthError={returnError?.webhookId === sub.id ? returnError.error : null}
           reveal={reveal?.origin === "rotate" && reveal.subId === sub.id ? revealPanel : undefined}
           revealOpen={revealShown}
           onBack={() => {

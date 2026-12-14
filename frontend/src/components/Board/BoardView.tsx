@@ -200,6 +200,7 @@ import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
 import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
+import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -1795,7 +1796,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // re-authentication (#2065); without it this is the notification link.
         const webhookId = Number(searchParams.get("webhook"));
         if (searchParams.get("takeover") === "1" && Number.isInteger(webhookId) && webhookId > 0) {
-          setWebhookTakeOverReturn({ webhookId, mismatch: searchParams.get("reauth_error") === "identity_mismatch" });
+          setWebhookTakeOverReturn({ webhookId, error: parseReauthError(searchParams.get("reauth_error")) });
         } else {
           setWebhookDeepLink(true);
         }
@@ -1899,7 +1900,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
-  const [webhookTakeOverReturn, setWebhookTakeOverReturn] = useState<{ webhookId: number; mismatch: boolean } | null>(null);
+  const [webhookTakeOverReturn, setWebhookTakeOverReturn] = useState<WebhookTakeOverReturn | null>(null);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
     setSettingsInitialTab(undefined);

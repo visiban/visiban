@@ -573,11 +573,16 @@ describe('Webhooks tab — detail', () => {
       expect(screen.queryByRole('button', { name: /^Continue with/ })).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
       const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
-      expect(screen.getByRole('alert')).toHaveTextContent(/Continue with it to confirm it's you/)
+      expect(screen.getByRole('alert')).toHaveTextContent(/Continue with your provider to confirm it's you/)
       expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument()
       await user.click(go)
-      expect(startProviderReauth).toHaveBeenCalledWith('github', RETURN_TO)
-      expect(go).toBeDisabled()
+      expect(startProviderReauth).toHaveBeenCalledWith('github', RETURN_TO, expect.any(Function))
+      expect(go).toHaveAttribute('aria-disabled', 'true')
+      expect(go).not.toBeDisabled()
+      expect(go).toHaveTextContent('Opening GitHub…')
+      expect(go).toHaveFocus()
+      await user.click(go)
+      expect(startProviderReauth).toHaveBeenCalledTimes(1)
     })
 
     it('says so and re-arms the button when the round trip cannot start', async () => {
@@ -592,7 +597,84 @@ describe('Webhooks tab — detail', () => {
       const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
       await user.click(go)
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't start signing in/))
-      expect(go).not.toBeDisabled()
+      expect(go).not.toHaveAttribute('aria-disabled')
+      expect(go).toHaveTextContent('Continue with GitHub')
+    })
+
+    const lapseThenTakeOver = async (user: ReturnType<typeof setup>) => {
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
+      await renderTab({ currentUserHasPassword: false })
+      await openDetail(user)
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
+    }
+
+    it('labels only the clicked provider, and re-arms it after a back-forward restore', async () => {
+      const user = setup()
+      vi.mocked(listConnectedAccounts).mockResolvedValue(linked.map((a) => ({ ...a, connected: true })))
+      await lapseThenTakeOver(user)
+      const github = await screen.findByRole('button', { name: 'Continue with GitHub' })
+      expect(github).toHaveFocus()
+      await user.click(github)
+      const google = screen.getByRole('button', { name: 'Continue with Google' })
+      expect(google).toHaveAttribute('aria-disabled', 'true')
+      const restore = (persisted: boolean) => act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+      })
+      restore(false)
+      expect(github).toHaveTextContent('Opening GitHub…')
+      restore(true)
+      expect(github).toHaveTextContent('Continue with GitHub')
+      expect(google).not.toHaveAttribute('aria-disabled')
+    })
+
+    it('clears the last failure when trying a provider again', async () => {
+      const user = setup()
+      vi.mocked(startProviderReauth).mockRejectedValueOnce(new Error('502'))
+      await lapseThenTakeOver(user)
+      const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
+      await user.click(go)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't start/))
+      await user.click(go)
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    })
+
+    it.each(['Cancel', 'Escape', 'unmount'])('no longer wants the navigation after %s', async (how) => {
+      const user = setup()
+      await lapseThenTakeOver(user)
+      await user.click(await screen.findByRole('button', { name: 'Continue with GitHub' }))
+      const stillWanted = vi.mocked(startProviderReauth).mock.calls[0][2]
+      expect(stillWanted()).toBe(true)
+      if (how === 'Cancel') await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      else if (how === 'Escape') await user.keyboard('{Escape}')
+      else cleanup()
+      expect(stillWanted()).toBe(false)
+    })
+
+    it.each([
+      ['a linked provider', linked, /Continue with your provider to confirm/],
+      ['no linked provider', [], /Sign out, sign in again/],
+      ['an unreadable list', null, /Sign out, sign in again/],
+    ])('says nothing until the list resolves, then speaks once for %s', async (_name, rows, copy) => {
+      const user = setup()
+      let answer: (r: typeof linked) => void = () => {}
+      let fail: (e: Error) => void = () => {}
+      vi.mocked(listConnectedAccounts).mockReturnValue(new Promise((res, rej) => { answer = res; fail = rej }))
+      await lapseThenTakeOver(user)
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      await act(async () => { if (rows) answer(rows); else fail(new Error('500')) })
+      expect(screen.getByRole('alert')).toHaveTextContent(copy)
+    })
+
+    it.each([
+      ['canceled', /was canceled/],
+      ['failed', /didn't work/],
+    ] as const)('reports a sign-in that was %s', async (error, copy) => {
+      m.list.mockResolvedValue([lapsed()])
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error } })
+      expect(await screen.findByRole('button', { name: 'Continue with GitHub' })).toHaveFocus()
+      expect(screen.getByRole('alert')).toHaveTextContent(copy)
     })
 
     it('drops a provider list that arrives after the confirm was closed', async () => {
@@ -615,7 +697,7 @@ describe('Webhooks tab — detail', () => {
       const user = setup()
       m.list.mockResolvedValue([lapsed()])
       m.reenable.mockResolvedValue(sub())
-      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: false } })
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error: null } })
       const take = await screen.findByRole('button', { name: 'Take over and turn on' })
       expect(take).toHaveFocus()
       await user.click(take)
@@ -624,18 +706,20 @@ describe('Webhooks tab — detail', () => {
 
     it('reports a sign-in that came back as another provider account', async () => {
       m.list.mockResolvedValue([lapsed()])
-      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: true } })
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error: 'identity_mismatch' } })
       expect(await screen.findByRole('button', { name: 'Continue with GitHub' })).toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent(/different provider account/)
     })
 
     it('opens no confirm for a webhook that no longer needs a take-over, or is gone', async () => {
       m.list.mockResolvedValue([sub()])
-      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, mismatch: false } })
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error: null } })
       expect(screen.queryByRole('button', { name: 'Take over and turn on' })).not.toBeInTheDocument()
+      expect(await screen.findByText('That webhook no longer needs taking over.')).toBeInTheDocument()
       cleanup()
-      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 99, mismatch: false } })
+      await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 99, error: null } })
       expect(screen.queryByRole('button', { name: 'Take over and turn on' })).not.toBeInTheDocument()
+      expect(await screen.findByText('That webhook no longer needs taking over.')).toBeInTheDocument()
     })
   })
 

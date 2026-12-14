@@ -88,8 +88,14 @@ describe('startProviderConnect (#2233)', () => {
 
   it('navigates to the re-authentication URL with the return path (#2065)', async () => {
     mockStartReauth.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=r' })
-    await startProviderReauth('github', '/boards/3')
+    await startProviderReauth('github', '/boards/3', () => true)
     expect(mockStartReauth).toHaveBeenCalledWith('github', '/boards/3')
     expect(assign).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?state=r')
+  })
+
+  it('does not navigate when the re-authentication is no longer wanted (#2065)', async () => {
+    mockStartReauth.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=r' })
+    await startProviderReauth('github', '/boards/3', () => false)
+    expect(assign).not.toHaveBeenCalled()
   })
 })
