@@ -2,7 +2,7 @@ import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, act, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from '../components/Board/BoardSettingsWebhooksTab'
 import WebhookCreateForm from '../components/Board/webhooks/WebhookCreateForm'
 import { CREATE_UNCONFIRMED_COPY, FORM_GENERIC_COPY, ROTATE_UNCONFIRMED_COPY, SESSION_REQUIRED_COPY } from '../constants/webhooks'
@@ -258,7 +258,7 @@ describe('Webhooks tab — create and the acknowledged reveal', () => {
     let show: () => void = () => {}
     function Host() {
       const [open, setOpen] = useState(false)
-      show = () => setOpen(true)
+      useEffect(() => { show = () => setOpen(true) }, [])
       return open
         ? <WebhookCreateForm eventOptions={STATUS.subscribable_event_types} onSubmit={vi.fn()} onCancel={vi.fn()} />
         : null
@@ -2190,7 +2190,7 @@ describe('live updates across admin sessions (#2057)', () => {
     let setSocketStatus: (s: 'reconnecting' | 'connected') => void = () => {}
     function Host() {
       const [socketStatus, set] = useState<'reconnecting' | 'connected'>('reconnecting')
-      setSocketStatus = set
+      useEffect(() => { setSocketStatus = set }, [])
       return <BoardSettingsWebhooksTab boardId={3} socketStatus={socketStatus} />
     }
     render(<Host />)
