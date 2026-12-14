@@ -227,6 +227,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/CardParentSection.tsx', 'text-xs text-fg-muted break-words', 'text-xs text-fg-muted truncate'],
   ['components/Card/MentionTextarea.tsx', 'font-medium text-fg break-all', 'font-medium text-fg truncate'],
   ['components/Group/InviteLinkPanel.tsx', 'text-xs font-medium text-fg min-w-[8ch] break-words flex-1', 'text-xs font-medium text-fg truncate flex-1'],
+  ['components/Board/DimensionMatrixPeek.tsx', 'min-w-0 text-sm text-fg-secondary break-words">{description}', 'text-sm text-fg-secondary truncate">{description}'],
 ]
 
 
