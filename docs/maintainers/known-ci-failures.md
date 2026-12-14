@@ -654,8 +654,10 @@ the same result. Only a new pipeline rotates to another group.
 
 **Triage:**
 
-1. Open the latest `backend-test-pg-matrix-nightly` run (schedules only) and look at the same group
-   and major. It runs all 8 groups on every major, so a red there confirms a pre-existing
+1. Open the latest `backend-test-pg-matrix-nightly` run (schedules only) of that major and search
+   all its groups for the failing test's name (not just the same group: per-push groups split the
+   `not slow` selection, nightly groups split the full suite, so group N holds different tests). It
+   runs all 8 groups on every major, so a red there confirms a pre-existing
    failure; a green there points back at the MR.
 2. File a failure specific to one major (or one group) as its own issue, with the group, the major
    and the failing test names. Do not fix it inside an unrelated MR.

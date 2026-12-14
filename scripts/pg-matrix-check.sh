@@ -52,6 +52,12 @@ marker_args() {
   if [ -n "$markers" ]; then printf '%s\n' "-m" "$markers"; fi
 }
 
+# PG_TEST_MARKERS unset -> `not slow` (per-push); set to "" -> no -m (nightly,
+# full suite). Keyed on `+set` so a `:-` regression cannot pass unnoticed.
+resolve_markers() {
+  if [ -n "${PG_TEST_MARKERS+set}" ]; then printf '%s' "$PG_TEST_MARKERS"; else printf '%s' 'not slow'; fi
+}
+
 self_test() {
   local fails=0
   check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: want '$2', got '$3'" >&2; fails=$((fails + 1)); fi; }
@@ -70,6 +76,9 @@ self_test() {
   check "markers: default deselects slow" "-m|not slow" "$(marker_args 'not slow' | paste -sd'|' -)"
   check "markers: empty passes no -m" "" "$(marker_args '')"
   check "markers: custom expr kept whole" "-m|not slow and not migrations" "$(marker_args 'not slow and not migrations' | paste -sd'|' -)"
+  check "resolve: unset -> not slow" "not slow" "$(unset PG_TEST_MARKERS; resolve_markers)"
+  check "resolve: empty stays empty (nightly)" "" "$(PG_TEST_MARKERS=; export PG_TEST_MARKERS; resolve_markers)"
+  check "resolve: custom kept" "not slow and not x" "$(PG_TEST_MARKERS='not slow and not x'; export PG_TEST_MARKERS; resolve_markers)"
   if [ "$fails" -ne 0 ]; then echo "pg-matrix-check.sh --self-test: $fails failure(s)" >&2; return 1; fi
   echo "pg-matrix-check.sh --self-test: all passed"
 }
@@ -100,13 +109,14 @@ with connection.cursor() as c:
   python manage.py migrate --noinput
   python manage.py makemigrations --check --dry-run --verbosity=1
 
-  echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group})"
+  local markers
+  markers="$(resolve_markers)"
+  echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group}), markers: ${markers:-none (full suite)}"
   # least_duration, deliberately unlike backend-test (#2818): a pipeline runs
   # only one group, and with duration_based_chunks some groups are almost all
   # seed command tests, so those pipelines would check this major on little else.
-  # PG_TEST_MARKERS unset -> `not slow`; set to "" -> no -m (nightly, full suite).
   local -a marker_opts=()
-  while IFS= read -r line; do marker_opts+=("$line"); done < <(marker_args "${PG_TEST_MARKERS-not slow}")
+  while IFS= read -r line; do marker_opts+=("$line"); done < <(marker_args "$markers")
   python -m pytest \
     "${marker_opts[@]+"${marker_opts[@]}"}" \
     --splitting-algorithm least_duration \

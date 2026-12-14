@@ -63,6 +63,9 @@ DATABASE_URL=postgres://postgres:pw@localhost:55432/postgres \
   PG_MAJOR=16 PG_TEST_GROUP=3 bash scripts/pg-matrix-check.sh
 ```
 
+This reproduces a per-push leg (the `not slow` selection). To reproduce a nightly group, which splits
+the full suite, also set `PG_TEST_MARKERS=""`.
+
 ## Related
 
 - [Upgrading](../administration/upgrade.md#supported-postgresql-versions): the supported PostgreSQL range
