@@ -3175,7 +3175,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                                 type="button"
                                 onClick={() => setEditingCommentId(c.id)}
                                 aria-label="Edit comment"
-                                className="max-sm:min-h-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 px-1 rounded text-xs text-fg-muted hover:text-fg hover:bg-surface-active focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                                className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 px-1 rounded text-xs text-fg-muted hover:text-fg hover:bg-surface-active focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                               >
                                 Edit
                               </button>

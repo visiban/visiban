@@ -59,14 +59,14 @@ export default function CommentEditForm({ initialBody, onSave, onCancel }: Comme
         aria-label="Edit comment"
         maxLength={10000}
         rows={3}
-        className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis resize-y"
+        className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis resize-y"
       />
       <div className="flex items-center gap-2 text-xs">
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving || blank}
-          className="max-sm:min-h-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="max-sm:min-h-11 max-sm:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -74,7 +74,7 @@ export default function CommentEditForm({ initialBody, onSave, onCancel }: Comme
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="max-sm:min-h-11 px-2 py-1 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="max-sm:min-h-11 max-sm:min-w-11 px-2 py-1 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           Cancel
         </button>
