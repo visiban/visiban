@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getAuthProviders, listConnectedAccounts } from "../../../api/auth";
 import { startProviderReauth } from "../../../utils/oauth";
 import { providerLabel } from "../../Common/ProviderIcons";
@@ -145,16 +145,24 @@ export default function WebhookDetail(props: Props) {
   const openConfirmRef = useRef(confirm);
   openConfirmRef.current = confirm;
 
+  // Focus moves below run in layout effects, in the commit that removed the
+  // focused control (the Manage button, the confirm's trigger), so focus is
+  // never left on <body> past paint (#2608 rule; #2065: a return from the
+  // provider mounts this view with the confirm already open). Declared in this
+  // order so that open confirm, not the heading, ends up with focus.
   // Manage → focus the detail heading.
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The confirm replaced its trigger: move focus into it (the password
     // field when there is one, else the confirm's own button).
     if (confirm === "reenable") (passwordRef.current ?? turnOnConfirmRef.current)?.focus();
     if (confirm === "rotate") keepOldRef.current?.focus();
+  }, [confirm]);
+
+  useEffect(() => {
     setConfirmError(null);
     setPasswordError(null);
     if (confirm !== "reenable") {
@@ -192,7 +200,8 @@ export default function WebhookDetail(props: Props) {
     if (confirm === "reenable" && props.reauthError) offerReauth(REAUTH_RETURN_COPY[props.reauthError]);
   }, [confirm, props.reauthError]);
 
-  useEffect(() => {
+  // Layout, like the moves above: the buttons take focus in the commit that mounts them.
+  useLayoutEffect(() => {
     if (reauthProviders.length > 0) firstProviderRef.current?.focus();
   }, [reauthProviders]);
 
@@ -223,11 +232,12 @@ export default function WebhookDetail(props: Props) {
     });
   };
 
-  useEffect(() => {
+  // Layout effects, like the moves at the top: each target replaces the focused control.
+  useLayoutEffect(() => {
     if (editingAddress) addressRef.current?.focus();
   }, [editingAddress]);
   // The address form unmounts on Save and on Cancel: return to its trigger.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusChangeAddress && !editingAddress) {
       changeAddressRef.current?.focus();
       setFocusChangeAddress(false);
@@ -235,7 +245,7 @@ export default function WebhookDetail(props: Props) {
   }, [focusChangeAddress, editingAddress]);
 
   // Turn off success focuses Turn on again (spec Part 8 § Turn off · delete).
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusTurnOn && !sub.enabled) {
       turnOnRef.current?.focus();
       setFocusTurnOn(false);

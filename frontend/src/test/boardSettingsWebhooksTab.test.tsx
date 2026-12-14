@@ -637,8 +637,8 @@ describe('Webhooks tab — detail', () => {
       vi.mocked(getAuthProviders).mockResolvedValueOnce({ google: true, github: true, gitlab: false, oidc: false, oidc_name: null })
       await lapseThenTakeOver(user)
       const github = await screen.findByRole('button', { name: 'Continue with GitHub' })
-      // The button is in the DOM one passive effect before it is focused.
-      await waitFor(() => expect(github).toHaveFocus())
+      // Focused in the commit that mounts it (a layout effect), so no wait is needed.
+      expect(github).toHaveFocus()
       await user.click(github)
       const google = screen.getByRole('button', { name: 'Continue with Google' })
       expect(google).toHaveAttribute('aria-disabled', 'true')
@@ -697,8 +697,8 @@ describe('Webhooks tab — detail', () => {
       m.list.mockResolvedValue([lapsed()])
       await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error } })
       const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
-      // The button is in the DOM one passive effect before it is focused.
-      await waitFor(() => expect(go).toHaveFocus())
+      // Focused in the commit that mounts it (a layout effect), so no wait is needed.
+      expect(go).toHaveFocus()
       expect(screen.getByRole('alert')).toHaveTextContent(copy)
     })
 
@@ -712,7 +712,11 @@ describe('Webhooks tab — detail', () => {
       await openDetail(user)
       await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
       await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
-      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      // Cancel is disabled while the take-over runs; a click before its 403 settles does nothing.
+      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      await waitFor(() => expect(cancel).toBeEnabled())
+      await user.click(cancel)
+      expect(screen.getByRole('button', { name: 'Take over and turn on…' })).toBeInTheDocument()
       await act(async () => answer(linked))
       await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
       expect(screen.queryByRole('button', { name: /^Continue with/ })).not.toBeInTheDocument()
