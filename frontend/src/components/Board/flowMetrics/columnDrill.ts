@@ -102,7 +102,8 @@ export function buildColumnSelection(
     // A sample's swimlane comes from its card (FlowCard.swimlane, the card's current lane), the same
     // lane the heatmap row counts it under. The WIP limit, median and split are the whole column's,
     // so a lane drawer does not show them under the lane's name.
-    const laneOf = new Map((wipAge?.cards ?? []).map((c) => [c.uid, c.swimlane.id]));
+    // `?.`: a response that predates FlowCard.swimlane (#2283) lists none of its cards, rather than throwing.
+    const laneOf = new Map((wipAge?.cards ?? []).map((c) => [c.uid, c.swimlane?.id]));
     const inLane = samples.filter((s) => laneOf.get(s.card_uid) === lane.id);
     return {
       ...columnSelection(uid, name, inLane, names),

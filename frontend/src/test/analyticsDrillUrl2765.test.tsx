@@ -156,6 +156,47 @@ describe('the URL follows the drawer, and the drawer the URL (#2765)', () => {
   })
 })
 
+describe('a heatmap cell drawer stays out of the URL (#3132)', () => {
+  it('opens the cell\'s swimlane drawer with no a_drill and no Copy link, and a column drawer still links', async () => {
+    const lane = { id: 5, name: 'Platform' }
+    vi.mocked(getBoardAnalytics).mockResolvedValue({
+      days: 90, columns: ['Build'], done_columns: [],
+      swimlanes: [{ id: lane.id, name: lane.name, avg_days_per_column: {}, is_outlier: {}, age_avg_days_per_column: { Build: 8 },
+        throughput_avg_days_per_column: {}, throughput_card_count_per_column: {}, deal_velocity_days: null, stalled_cards: [] }],
+      stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50,
+    } as never)
+    vi.mocked(getFlowWipAge).mockResolvedValue({
+      definition: 'd', sample_size: 3, excluded_incomplete_history: 0, cycle_time_percentiles: none,
+      columns: [{ column_uid: 'build', column_name: 'Build', wip_count: 3 }],
+      samples: [sample('c1', 9), sample('c2', 8), sample('c3', 7)],
+      cards: [
+        { ...flowCard(11, 'c1', 'Oldest'), swimlane: lane },
+        { ...flowCard(12, 'c2', 'Second'), swimlane: { id: 6, name: 'Other' } },
+        { ...flowCard(13, 'c3', 'Third'), swimlane: lane },
+      ],
+    } as never)
+    render(<Harness initial="/b?view=analytics&a_days=30" />)
+    const flow = await screen.findByTestId('analytics-flow')
+    await userEvent.click(within(flow).getByRole('button', { name: 'table' }))
+    await userEvent.click(await within(flow).findByRole('button', { name: /open the cards in Build in Platform/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Build · Platform' })
+    // Only the lane's cards, and nothing that would link a column-wide drawer under the lane's name.
+    expect(within(dialog).getByText('2 cards in Platform in this column now')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /Third/ })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Second/ })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Copy link' })).toBeNull()
+    // Expanding a row writes a column drawer's card to the URL; a lane drawer's stays out.
+    await userEvent.click(within(dialog).getByRole('button', { name: /Third/ }))
+    expect(within(dialog).getByRole('button', { name: /Third/ })).toHaveAttribute('aria-expanded', 'true')
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(url().has('a_drill')).toBe(false)
+    expect(url().has('a_card')).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(url().has('a_drill')).toBe(false)
+  })
+})
+
 describe('Copy link (#2765)', () => {
   it('copies the shareable link to the open drill', async () => {
     const writeText = vi.fn((_text: string) => Promise.resolve())
