@@ -145,8 +145,8 @@ class HealthInlineCapTests(TestCase):
         self._bulk(self.board, 50, "few")
         # Throwaway load: Django's ContentType cache is per-process, so the first admin change
         # page in a cold process costs one extra ContentType query. Without this the measured
-        # q_few exceeded q_many by one whenever no earlier test had warmed the cache (it did in
-        # an isolated run and in PG-matrix shard ordering). Both measured loads must be warm.
+        # q_few exceeded q_many by one whenever no earlier test had warmed the cache (the test
+        # failed when run alone and in PG-matrix shard ordering). Both measured loads must be warm.
         self._page(self.board)
         r_few, q_few = self._page(self.board)
         self.assertContains(r_few, "few-0")
