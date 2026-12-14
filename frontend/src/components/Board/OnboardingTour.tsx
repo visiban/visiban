@@ -12,9 +12,11 @@ interface TourStep {
 
 const STEPS: TourStep[] = [
   {
+    // #3123: the tabs start the toolbar row; while the #2927 scroll rule folds them, Board ▾ in the same spot carries
+    // the same marker.
     selector: '[data-tour-step="view-tabs"]',
     title: "Switch between views",
-    body: "Board, Summary, and Analytics give you different lenses on the same data.",
+    body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot.",
   },
   {
     selector: '[data-tour-step="swimlane"]',
@@ -37,14 +39,17 @@ const STEPS: TourStep[] = [
     body: "Activity shows the latest moves. Its Full history button opens the complete audit trail of every card movement across the board.",
   },
   {
-    selector: '[data-tour-step="filter"]',
+    // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match in
+    // document order, so the quick filters win and Filters is the fallback where they are not drawn (children mode).
+    selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
     title: "Filter to focus",
-    body: "Use the filter bar to narrow the board by assignee, label, priority, or due date. The Filters button opens the filter panel; press F to toggle the filter bar.",
+    body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, priority, or due date; press F to toggle the filter bar.",
   },
   {
     selector: '[data-tour-step="live-indicator"]',
     title: "Real-time updates",
-    body: "The Live indicator shows your connection to the board. Changes from teammates appear instantly without a page reload.",
+    // #3122: Live sits in the board header, before Activity (on a phone it stays in the toolbar row).
+    body: "Live, in the board header next to Activity, shows your connection to the board. Changes from teammates appear instantly without a page reload.",
   },
   {
     selector: "",
@@ -254,6 +259,7 @@ export default function OnboardingTour({ onComplete }: Props) {
 
       {/* Spotlight border around the target element */}
       <div
+        data-testid="tour-spotlight"
         className="absolute border-2 border-info rounded-lg pointer-events-none"
         style={{
           top: targetRect.top - padding,

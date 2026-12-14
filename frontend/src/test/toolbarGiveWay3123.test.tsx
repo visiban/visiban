@@ -89,6 +89,8 @@ describe('give-way states of the counts and quick filters (#3123)', () => {
   it('without the step the quick filters show their word', () => {
     render(<ToolbarShowChips active={[]} counts={counts} onChange={() => {}} />)
     expect(screen.getByRole('button', { name: /^Overdue, 4 cards$/ }).querySelector('span:nth-child(2)')).not.toHaveClass('sr-only')
+    // The tour's "Filter to focus" step spotlights this group (#3123).
+    expect(screen.getByRole('group', { name: 'Quick filters' })).toHaveAttribute('data-tour-step', 'quick-filters')
   })
 
   it('each chip has its glyph, the group is "Quick filters", and a pressed chip adds a check (#3123)', () => {

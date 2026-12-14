@@ -179,7 +179,7 @@ describe('KeyboardShortcutsOverlay', () => {
 
   it('keeps the overflow-menu shortcut documented (#853)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.getByText('Open the Board actions menu (Full history, Keyboard shortcuts)')).toBeInTheDocument()
+    expect(screen.getByText('Open the Board actions menu (Rename board, Board settings, Export board, Full history, Keyboard shortcuts, as your role allows)')).toBeInTheDocument()
   })
 
   it('calls onClose when the close button is clicked', () => {

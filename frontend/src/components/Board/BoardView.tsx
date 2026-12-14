@@ -5168,7 +5168,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               className={`min-h-12 [@media(pointer:coarse)]:min-h-14 flex items-center gap-x-2 gap-y-1 px-3 py-1.5 ${giveWayStep >= GIVE_WAY_LAST_STEP ? "flex-wrap" : "flex-nowrap"}${tabsOwnLine ? " border-t border-line" : ""}`}
             >
               {chromeCollapsed ? (
-                <div data-testid="board-toolbar-board-menu" className="flex shrink-0">{boardMenu}</div>
+                <div data-testid="board-toolbar-board-menu" data-tour-step="view-tabs" className="flex shrink-0">{boardMenu}</div>
               ) : !tabsOwnLine && (
                 <div ref={setChromeEl} data-testid="board-toolbar" className="flex items-center shrink-0">{tabStrip}</div>
               )}

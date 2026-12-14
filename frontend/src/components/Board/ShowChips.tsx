@@ -142,7 +142,7 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
 }) {
   const list = showChipList(active);
   return (
-    <div role="group" aria-label="Quick filters" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
+    <div role="group" aria-label="Quick filters" data-testid="show-chips" data-tour-step="quick-filters" className="flex items-center gap-1.5 shrink-0">
       {TOOLBAR_SHOW_CHIP_ORDER.map((key) => {
         const on = list.includes(key);
         const glyph = CHIP_GLYPH[key];
