@@ -152,7 +152,6 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
             key={key}
             type="button"
             aria-pressed={on}
-            aria-label={`${SHOW_CHIP_LABEL[key]}, ${n} ${n === 1 ? "card" : "cards"}`}
             data-show-chip={key}
             onClick={() => onChange(toggleShowChip(list, key))}
             className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-7 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
@@ -162,8 +161,12 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
             }`}
           >
             <svg aria-hidden="true" data-chip-glyph={key} className={`w-3.5 h-3.5 shrink-0 ${glyph.color}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">{glyph.path}</svg>
-            <span className={compact ? "sr-only" : undefined}>{SHOW_CHIP_LABEL[key]}</span>
-            <span className="tabular-nums">{n}</span>
+            {/* The name is the content, one sr-only span reading "Overdue, 4 cards"; the visible label and count are
+                aria-hidden. Never an aria-label (axe label-content-name-mismatch), and never split sr-only pieces:
+                Chrome pads an absolutely positioned span with spaces, so the name read "Overdue , 4 cards". */}
+            <span aria-hidden="true" className={compact ? "sr-only" : undefined}>{SHOW_CHIP_LABEL[key]}</span>
+            <span aria-hidden="true" className="tabular-nums">{n}</span>
+            <span className="sr-only">{`${SHOW_CHIP_LABEL[key]}, ${n} ${n === 1 ? "card" : "cards"}`}</span>
             {/* The pressed state's non-color cue (#3123); aria-pressed carries it for assistive tech. */}
             {on && (
               <svg aria-hidden="true" data-testid={`show-chip-check-${key}`} className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

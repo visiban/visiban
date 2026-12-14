@@ -146,7 +146,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
           id={hintId}
           role="note"
           data-testid="board-chrome-hint"
-          className="absolute right-0 top-full mt-2 z-30 whitespace-nowrap rounded bg-sunken text-fg text-xs px-2 py-1 shadow-lg pointer-events-none"
+          className="absolute left-0 top-full mt-2 z-30 whitespace-nowrap rounded bg-sunken text-fg text-xs px-2 py-1 shadow-lg pointer-events-none"
         >
           {CHROME_HINT_TEXT}
         </div>
