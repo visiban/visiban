@@ -4502,14 +4502,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // them, and on the other tabs the toolbar held the view tabs alone.
   const tierOneButtons = (
     <>
-      {/* #2763: one name in both states, "Activity and history", since the drawer now holds the Full history
-          entry point; aria-pressed carries open/closed. It is also the tour's history step. */}
-      <Tooltip content={`Activity and history (${formatShortcut({ mod: true, key: "\\" })})`}>
+      {/* #2763, #3122: one name in both states, "Activity", matching its visible label; aria-pressed carries
+          open/closed. The drawer still holds the Full history entry point. It is also the tour's history step. */}
+      <Tooltip content={`Activity (${formatShortcut({ mod: true, key: "\\" })})`}>
         <button type="button"
           ref={activityButtonRef}
           onClick={() => setDrawerOpen((v) => !v)}
           aria-pressed={drawerOpen}
-          aria-label="Activity and history"
+          aria-label="Activity"
           aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
           data-tour-step="history"
           className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-[899px]:px-0 max-[899px]:w-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${

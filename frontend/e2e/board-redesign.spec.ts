@@ -137,7 +137,7 @@ test.describe('board redesign baseline', () => {
 
     test('activity drawer', async ({ page }) => {
       await openBoard(page, 'dark')
-      await page.getByRole('button', { name: 'Activity and history' }).click()
+      await page.getByRole('button', { name: 'Activity', exact: true }).click()
       await expect(page.getByRole('complementary', { name: 'Activity' })).toBeVisible()
       await expect(page.getByRole('complementary', { name: 'Activity' }).getByText(REDESIGN_MOVEMENTS[0].card_title)).toBeVisible()
       await page.mouse.move(720, 890) // off the toolbar, so no tooltip draws over the board

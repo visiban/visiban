@@ -292,7 +292,7 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
   for (const tab of TABS) {
     it(`on ${tab}: Activity opens the drawer, and its Full history button opens the history view`, async () => {
       mount(urlFor(tab))
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /Full history/ }))
       expect(new URLSearchParams(probe.loc.search).get('view')).toBe('history')
@@ -328,7 +328,7 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards_can_have_children: true }) })
     mount('/boards/1?show=children')
     expect(screen.getByTestId('children-mode-stub')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
     expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
     expect(screen.getByTestId('children-mode-stub')).toBeInTheDocument()
   })
@@ -342,12 +342,12 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
     expect(await screen.findByTestId('lens-view')).toBeInTheDocument()
     const tierOne = screen.getByTestId('board-toolbar')
     expect(within(tierOne).getByRole('button', { name: 'Lens' })).toHaveAttribute('aria-current', 'page')
-    for (const name of ['Activity and history', 'Board actions']) {
+    for (const name of ['Activity', 'Board actions']) {
       expect(within(tierOne).getByRole('button', { name })).toBeInTheDocument()
     }
     expect(within(tierOne).queryByRole('button', { name: 'Export' })).toBeNull()
     expect(screen.queryByTestId('board-controls')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
     expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
   })
 
@@ -357,7 +357,7 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       const { unmount } = render(<MemoryRouter initialEntries={[urlFor(tab)]}><BoardView /></MemoryRouter>)
       expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument()
       unmount()
     }
   })
@@ -373,7 +373,7 @@ describe('leaving a tab from an overlay or drawer (#2763)', () => {
   for (const tab of ['board', 'history'] as const) {
     it(`from ${tab}: the drawer's Full history button closes the drawer`, async () => {
       mount(urlFor(tab))
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       await screen.findByTestId('activity-drawer')
       fireEvent.click(screen.getByRole('button', { name: /Full history/ }))
       expect(screen.queryByTestId('activity-drawer')).toBeNull()
@@ -383,7 +383,7 @@ describe('leaving a tab from an overlay or drawer (#2763)', () => {
 
   it('the H key closes the drawer on the way to Full history', async () => {
     mount('/boards/1')
-    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
     await screen.findByTestId('activity-drawer')
     fireEvent.keyDown(document, { key: 'h' })
     expect(new URLSearchParams(probe.loc.search).get('view')).toBe('history')
@@ -423,13 +423,13 @@ describe('the two tiers (#2763)', () => {
     mount('/boards/1')
     const actions = screen.getByTestId('board-actions')
     const names = [...actions.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent?.trim())
-    const order = ['Activity and history', 'Board actions'].map((n) => names.findIndex((x) => x?.startsWith(n)))
+    const order = ['Activity', 'Board actions'].map((n) => names.findIndex((x) => x?.startsWith(n)))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(names.some((n) => n === 'Export' || n === 'Settings')).toBe(false)
     const status = actions.querySelector('[data-tour-step="live-indicator"]')!
     expect(status).not.toBeNull()
-    expect(status.compareDocumentPosition(screen.getByRole('button', { name: 'Activity and history' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(status.compareDocumentPosition(screen.getByRole('button', { name: 'Activity' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId('board-controls').contains(actions)).toBe(true)
   })
 
@@ -439,7 +439,7 @@ describe('the two tiers (#2763)', () => {
       document.body.appendChild(slot)
       const { unmount } = render(<MemoryRouter initialEntries={[url]}><BoardHeaderSlotContext.Provider value={slot}><BoardView /></BoardHeaderSlotContext.Provider></MemoryRouter>)
       const actions = within(slot).getByTestId('board-actions')
-      expect(within(actions).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      expect(within(actions).getByRole('button', { name: 'Activity' })).toBeInTheDocument()
       expect(within(actions).getByRole('button', { name: 'Board actions' })).toBeInTheDocument()
       expect(within(screen.getByRole('navigation', { name: 'Board toolbar' })).queryByTestId('board-actions')).toBeNull()
       unmount()
@@ -460,9 +460,9 @@ describe('the two tiers (#2763)', () => {
 
   it('Activity is borderless; Filters and View stay bordered in the toolbar row', () => {
     mount('/boards/1')
-    expect(screen.getByRole('button', { name: 'Activity and history' }).className).not.toMatch(/(^|\s)border(\s|$)/)
+    expect(screen.getByRole('button', { name: 'Activity' }).className).not.toMatch(/(^|\s)border(\s|$)/)
     // #3043: 44px on a coarse pointer at every width.
-    expect(screen.getByRole('button', { name: 'Activity and history' }).className).toContain('[@media(pointer:coarse)]:min-h-11')
+    expect(screen.getByRole('button', { name: 'Activity' }).className).toContain('[@media(pointer:coarse)]:min-h-11')
     expect(screen.getByRole('button', { name: 'Board actions' }).className).toContain('[@media(pointer:coarse)]:min-h-11')
     const tier2 = screen.getByTestId('board-controls')
     expect(within(tier2).getByRole('button', { name: /^Filters/ })).toBeInTheDocument()
@@ -487,7 +487,7 @@ describe('the two tiers (#2763)', () => {
       mount(`/boards/1?view=${tab}`)
       expect(screen.getByTestId('board-toolbar')).toBeInTheDocument()
       expect(screen.queryByTestId('board-actions')).toBeNull()
-      for (const name of ['Activity and history', 'Export', 'Settings', 'Board actions']) {
+      for (const name of ['Activity', 'Export', 'Settings', 'Board actions']) {
         expect(screen.queryByRole('button', { name })).toBeNull()
       }
     })

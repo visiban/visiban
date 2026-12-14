@@ -104,13 +104,12 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       const banner = page.getByRole('banner')
       await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
       const header: Record<string, Locator> = {
-        rename: banner.getByRole('button', { name: 'Rename board' }),
         star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
         health: banner.getByRole('button', { name: /^Health status/ }),
         boardName: banner.getByRole('button', { name: /switch board$/ }),
       }
-      // Phones show only the last crumb, and Home is reached from the drawer.
-      if (width >= 640) header.home = banner.getByRole('link', { name: 'Home' })
+      // Below 900px a board header shows only the last crumb (#3122); Boards is reached from the drawer.
+      if (width >= 900) header.boards = banner.getByRole('link', { name: 'Boards' })
       await expectHitAreas(header, 44)
 
       // The switcher's option rows (BoardSwitcher) take the same lift.
@@ -144,14 +143,13 @@ for (const width of [640, 767]) {
   test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
   test(`the board header controls are 44px at ${width}px with a coarse pointer`, async ({ page }) => {
     await routeAuth(page)
-    // A group-bearing board, so the breadcrumb has a Home link to measure.
+    // A group-bearing board, so the header carries its full crumb trail.
     await routeBoard(page, { ...BOARD_FULL, group: 7, group_name: 'Platform' } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const banner = page.getByRole('banner')
     await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
     await expectHitAreas({
-      home: banner.getByRole('link', { name: 'Home' }),
-      rename: banner.getByRole('button', { name: 'Rename board' }),
+      // The "Boards /" crumb is hidden below 900px (#3122), so it has no hit area to measure here.
       star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
       health: banner.getByRole('button', { name: /^Health status/ }),
       boardName: banner.getByRole('button', { name: /switch board$/ }),
@@ -213,11 +211,10 @@ test.describe('fine pointer at 1280px', () => {
       if (width !== null) expect.soft(Math.abs(b.width - width), `${name} width ${b.width}`).toBeLessThanOrEqual(0.5)
       expect.soft(Math.abs(b.height - height), `${name} height ${b.height}`).toBeLessThanOrEqual(0.5)
     }
-    await expectSize('rename', banner.getByRole('button', { name: 'Rename board' }), 28, 28)
     await expectSize('star', banner.getByRole('button', { name: /^(Star|Unstar) board/ }), null, 20)
     await expectSize('health', banner.getByRole('button', { name: /^Health status/ }), null, 24)
     await expectSize('boardName', banner.getByRole('button', { name: /switch board$/ }), null, 36)
-    await expectSize('home crumb', banner.getByRole('link', { name: 'Home' }), null, 20)
+    await expectSize('boards crumb', banner.getByRole('link', { name: 'Boards' }), null, 20)
     await expectSize('menu', banner.getByRole('button', { name: 'Open navigation' }), 62, 36)
 
     await banner.getByRole('button', { name: /switch board$/ }).click()

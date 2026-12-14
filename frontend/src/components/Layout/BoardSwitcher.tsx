@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useNavigate } from "react-router-dom";
@@ -16,14 +16,18 @@ import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
  * popover is a dialog holding a "Find a board" combobox that controls a
  * listbox; on phones the same list opens as a bottom sheet.
  */
-export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "name" | "group"> & { group_name?: string | null } }) {
+export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }: {
+  board: Pick<Board, "id" | "name" | "group"> & { group_name?: string | null };
+  /** The page focuses the trigger after an inline rename closes (#3122). */
+  triggerRef?: MutableRefObject<HTMLButtonElement | null>;
+}) {
   const data = useShellNavData();
   const navigate = useNavigate();
   const isPhone = useIsPhoneViewport();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const baseId = useId();
@@ -100,7 +104,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
   return (
     <span className="relative inline-flex min-w-0">
       <button
-        ref={triggerRef}
+        ref={(el) => { triggerRef.current = el; if (externalTriggerRef) externalTriggerRef.current = el; }}
         type="button"
         onClick={() => (open ? close() : openPanel())}
         aria-label={`${board.name}, switch board`}

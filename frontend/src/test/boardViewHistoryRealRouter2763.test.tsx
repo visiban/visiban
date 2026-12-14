@@ -368,6 +368,6 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
 
   it('the Activity toolbar button carries the history tour anchor (#2763)', () => {
     mount('/boards/1')
-    expect(screen.getByRole('button', { name: 'Activity and history' })).toHaveAttribute('data-tour-step', 'history')
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('data-tour-step', 'history')
   })
 })

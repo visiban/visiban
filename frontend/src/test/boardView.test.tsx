@@ -2128,11 +2128,11 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByTestId('card-detail')).toBeInTheDocument()
 
-      const toggle = screen.getByRole('button', { name: 'Activity and history' })
+      const toggle = screen.getByRole('button', { name: 'Activity' })
       fireEvent.click(toggle)
       expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
       expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Activity and history', pressed: true })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Activity', pressed: true })).toBeInTheDocument()
 
       act(() => {
         window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } }))
@@ -2155,7 +2155,7 @@ describe('BoardView', () => {
     it('a ?card= link arriving while the drawer is open shows only the card sheet', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [openCardFixture] }) })
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
       act(() => { mockLiveSetParams?.(new URLSearchParams("card=1")) })
       expect(screen.getByTestId('card-detail')).toBeInTheDocument()
@@ -2164,10 +2164,10 @@ describe('BoardView', () => {
 
     it('closing the drawer returns focus to the Activity button', () => {
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       expect(screen.getByRole('tab', { name: 'Recent' })).toHaveFocus()
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history', pressed: true }))
-      expect(screen.getByRole('button', { name: 'Activity and history' })).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Activity', pressed: true }))
+      expect(screen.getByRole('button', { name: 'Activity' })).toHaveFocus()
     })
 
     it('Y opens the drawer on its Archived tab and a second Y closes it', () => {
@@ -2185,7 +2185,7 @@ describe('BoardView', () => {
 
     it('the Activity button opens Recent and Cmd+\\ toggles the drawer', () => {
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute('aria-selected', 'true')
       fireEvent.keyDown(document, { key: '\\', metaKey: true })
       expect(screen.queryByRole('complementary', { name: 'Activity' })).not.toBeInTheDocument()
@@ -3686,7 +3686,7 @@ describe('BoardView', () => {
       expect(controls.querySelectorAll('.w-px')).toHaveLength(0)
       expect(controls).toContainElement(screen.getByTestId('board-toolbar'))
       expect(within(screen.getByTestId('board-toolbar')).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-      expect(within(screen.getByTestId('board-actions')).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      expect(within(screen.getByTestId('board-actions')).getByRole('button', { name: 'Activity' })).toBeInTheDocument()
       for (const name of [/^Filters/, 'View']) {
         expect(within(controls).getByRole('button', { name })).toBeInTheDocument()
       }
@@ -3727,7 +3727,7 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       // The Filter panel wraps its button in the tooltip's span so it can keep its own trigger ref.
       expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters (F shows the filter bar)')
-      expect(screen.getByLabelText('Activity and history').getAttribute('data-tooltip')).toBe('Activity and history (⌘\\)')
+      expect(screen.getByRole('button', { name: 'Activity' }).getAttribute('data-tooltip')).toBe('Activity (⌘\\)')
     })
 
     it('non-Mac platform renders Ctrl/Shift shortcut labels', () => {
@@ -3735,7 +3735,7 @@ describe('BoardView', () => {
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       expect(exportBtn()).toHaveTextContent('Ctrl+Shift+E')
-      expect(screen.getByLabelText('Activity and history').getAttribute('data-tooltip')).toBe('Activity and history (Ctrl+\\)')
+      expect(screen.getByRole('button', { name: 'Activity' }).getAttribute('data-tooltip')).toBe('Activity (Ctrl+\\)')
     })
 
     it('Live indicator has role=status', () => {
@@ -6260,7 +6260,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
 
     it('Open history keeps the lane sort params and only switches the view', () => {
       setup('view=board&lsort=name&lsort_dir=r')
-      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
       mockSetSearchParams.mockClear()
       fireEvent.click(screen.getByRole('button', { name: 'Full history' }))
       const write = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams

@@ -348,7 +348,7 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     const add = screen.getByRole('button', { name: 'Add column' })
     // + Column is the row's last control before the board-wide controls (no page header in this test).
     expect(buttons.indexOf(add)).toBeGreaterThan(buttons.indexOf(within(row).getByRole('button', { name: 'View' })))
-    expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity and history' })))
+    expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity' })))
   })
 
   it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {

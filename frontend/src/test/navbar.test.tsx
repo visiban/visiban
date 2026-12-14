@@ -397,6 +397,35 @@ describe('Navbar menu button and breadcrumb (#2473)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
+  it('the board header roots its crumb at "Boards /", hides the trail below 900px and reads "Search" at 900-1179px (#3122)', () => {
+    renderNavbar({
+      rootCrumbLabel: 'Boards',
+      breadcrumb: [{ label: 'Team', href: '/groups/2' }, { label: 'Roadmap' }],
+      afterBreadcrumb: <div data-testid="slot" />,
+    })
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    const boards = within(nav).getByRole('link', { name: 'Boards' })
+    expect(boards).toHaveAttribute('href', '/')
+    expect(within(nav).queryByRole('link', { name: 'Home' })).toBeNull()
+    // Every crumb but the board name is hidden below 900px, not only on phones.
+    expect(boards.parentElement).toHaveClass('max-[899px]:hidden')
+    expect(boards.parentElement).not.toHaveClass('max-sm:hidden')
+    expect(within(nav).getByRole('link', { name: 'Team' }).parentElement).toHaveClass('max-[899px]:hidden')
+    const search = screen.getByRole('button', { name: /^Search/ })
+    expect(search).toHaveClass('min-[900px]:max-[1179px]:max-w-[240px]')
+    const short = within(search).getByText('Search')
+    expect(short).toHaveClass('hidden', 'min-[900px]:max-[1179px]:inline')
+    // The full placeholder gives way to "Search" below 1180px.
+    expect(within(search).getByText(/^Search (boards|cards)/)).toHaveClass('max-[1179px]:hidden')
+  })
+
+  it('outside a board, the root crumb stays Home and hides only on phones', () => {
+    renderNavbar({ breadcrumb: [{ label: 'Team', href: '/groups/2' }, { label: 'Settings' }] })
+    const home = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Home' })
+    expect(home.parentElement).toHaveClass('max-sm:hidden')
+    expect(within(screen.getByRole('button', { name: /^Search/ })).queryByText('Search')).toBeNull()
+  })
+
   it('renders the page primary action in the header', () => {
     render(
       <MemoryRouter>

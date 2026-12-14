@@ -107,7 +107,7 @@ test.describe('save as board order', () => {
     })
 
     await page.goto(`/boards/${BOARD.id}`)
-    await page.getByRole('button', { name: 'Activity and history' }).click()
+    await page.getByRole('button', { name: 'Activity', exact: true }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeVisible()
     if (SHOTS) {

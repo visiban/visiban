@@ -58,7 +58,7 @@ for (const children of [false, true]) {
     // Tier 1 (#2763): the connection status leads the board-wide controls, so it comes before Activity, and
     // the ⋮ menu is the last thing drawn and the last Tab stop.
     const statusAt = stops.findIndex((s) => /Offline|Connect|connection/i.test(s.name))
-    const activity = stops.findIndex((s) => s.name === 'Activity and history')
+    const activity = stops.findIndex((s) => s.name === 'Activity')
     expect(statusAt).toBeGreaterThan(-1)
     expect(statusAt).toBeLessThan(activity)
     expect(stops.at(-1)!.name).toBe('Board actions')

@@ -20,7 +20,7 @@ import Navbar from "./components/Layout/Navbar";
 import NavDrawer from "./components/Layout/NavDrawer";
 import BoardSwitcher from "./components/Layout/BoardSwitcher";
 import ShortcutsHelpHost from "./components/Layout/ShortcutsHelpHost";
-import { MenuIcon, PencilIcon } from "./components/Layout/shellIcons";
+import { MenuIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
 import BoardView from "./components/Board/BoardView";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
@@ -383,15 +383,17 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // surfaces, rather than letting the click round-trip to a 403.
 
   const [renaming, setRenaming] = useState(false);
-  // #3122: Board actions ⋮ → Rename board turns the header name into the inline field, the same as the pencil.
+  // #3122: Board actions ⋮ → Rename board is the one rename path (the owner removed the pencil beside the
+  // name, 2026-12-13); it turns the header name into the inline field.
   const startRename = useCallback(() => setRenaming(true), []);
-  // After a rename closes (saved or canceled) focus goes back to the Rename button.
-  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  // After a rename closes (saved or canceled) focus goes to the board name, the switcher trigger, which is
+  // what the inline field turns back into: the Board actions menu that started the rename has closed.
+  const boardNameRef = useRef<HTMLButtonElement>(null);
   // A blur-commit (clicking or Tabbing elsewhere) must not steal focus back; InlineBoardName reports that.
   const restoreRenameFocus = useRef(false);
   const wasRenaming = useRef(false);
   useEffect(() => {
-    if (wasRenaming.current && !renaming && restoreRenameFocus.current) renameButtonRef.current?.focus();
+    if (wasRenaming.current && !renaming && restoreRenameFocus.current) boardNameRef.current?.focus();
     if (!renaming) restoreRenameFocus.current = false;
     wasRenaming.current = renaming;
   }, [renaming]);
@@ -467,7 +469,10 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
       }`}
       title={demoMode ? `${isStarred ? "Unstar board" : "Star board"}. ${DEMO_STAR_REASON}` : (isStarred ? "Unstar board" : "Star board")}
-      aria-label={demoMode ? `${isStarred ? "Unstar board" : "Star board"}. ${DEMO_STAR_REASON}` : (isStarred ? "Unstar board" : "Star board")}
+      // #3122: a toggle keeps one name and carries its state in aria-pressed, so a screen reader hears
+      // "Star board, pressed" rather than a name that flips under the user's focus.
+      aria-pressed={isStarred}
+      aria-label={demoMode ? `Star board. ${DEMO_STAR_REASON}` : "Star board"}
     >
       {isStarred ? "★" : "☆"}
     </button>
@@ -499,6 +504,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
         afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0" /> : undefined}
+        rootCrumbLabel="Boards"
         breadcrumb={[
           ...(board?.group ? [{ label: board.group_name ?? "Group", href: `/groups/${board.group}` }] : []),
           {
@@ -506,18 +512,6 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             // The star stays as it is; the health control follows it (#1133).
             suffix: board ? (
               <>
-                {isAdmin && !renaming && (
-                  <button
-                    ref={renameButtonRef}
-                    type="button"
-                    onClick={() => setRenaming(true)}
-                    aria-label="Rename board"
-                    title="Rename board"
-                    className="inline-flex items-center justify-center w-7 h-7 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 rounded text-fg-muted hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                  >
-                    <PencilIcon className="w-3.5 h-3.5" />
-                  </button>
-                )}
                 {starButton}
                 <HealthStatusControl
                   className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11 [@media(pointer:coarse)]:justify-center"
@@ -545,7 +539,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
               </>
             ) : null,
             // The h1 holds the board switcher (#2473). Admins rename through
-            // the Rename button beside it, which swaps in the inline editor.
+            // Board actions ⋮ → Rename board (#3122), which swaps in the inline editor.
             render: board ? (renaming && isAdmin ? (
               <InlineBoardName
                 name={board.name}
@@ -554,7 +548,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
                 onDone={(restoreFocus) => { restoreRenameFocus.current = restoreFocus; setRenaming(false); }}
                 onSave={async (name) => { await updateBoardSettings({ name }); }}
               />
-            ) : <BoardSwitcher board={board} />) : undefined,
+            ) : <BoardSwitcher board={board} triggerRef={boardNameRef} />) : undefined,
           },
         ]}
       />

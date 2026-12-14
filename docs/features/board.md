@@ -56,11 +56,11 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 <span class="vb-version" title="Changed in 1.3">1.3+</span> The board page has two rows of chrome, grouped by scope.
 
-**The board header** (the top bar) holds what acts on this board for everyone. After the board name (select it to switch boards), the star and the health status come:
+**The board header** (the top bar) holds what acts on this board for everyone. After the **Boards /** crumb (hidden below 900px) and the board name (select it to switch boards), the star and the health status come:
 
 - **Live**, the connection status: a dot and the word "Live", louder when the connection is not healthy
 - **Activity**, which opens the Activity drawer (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>); below 900px it shows only its icon
-- **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>)
+- **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Rename board** (board admins; the name turns into a text field), **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>). For a viewer the menu ends with "Rename and Board settings are for board admins."
 
 The header never tucks away. On a phone, Live, Activity and the menu stay in the toolbar row after the tabs, as before.
 
@@ -453,7 +453,7 @@ Each link opens that topic's section on its own page.
 
 ## The board toolbar
 
-On the Board tab the toolbar is one row at 1280px and wider. From left to right:
+On the Board tab the toolbar is one row. From left to right:
 
 - **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
@@ -467,7 +467,7 @@ On the Board tab the toolbar is one row at 1280px and wider. From left to right:
 
 1. The count shortens to **N cards** (point at it for the full text).
 2. *(Reserved for the View button's child-board hint.)*
-3. The quick filters show only their color square and count (point at one for its name).
+3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
 5. The count hides, and **+ Column** shows only its **+**.
 
@@ -481,7 +481,7 @@ On a long board you rarely need the view tabs while you work through cards, so o
 
 ![The board toolbar with the tabs row shown at the top of the board](images/board-tabs-expanded.png)
 
-![The same board after scrolling down: the tabs row is gone and the toolbar ends with Board ▾](images/board-tabs-collapsed.png)
+![The same board after scrolling down: the tabs are folded into Board ▾ at the start of the row](images/board-tabs-collapsed.png)
 
 While the tabs are folded, the toolbar row starts with **● Board ▾**. The dot is the live connection indicator. Its menu holds:
 
@@ -493,7 +493,7 @@ While the tabs are folded, the toolbar row starts with **● Board ▾**. The do
 
 The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Board tabs moved here". Nothing is saved to your account, and there is no setting for it.
 
-Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu or dialog is open, or while keyboard focus is in the row (clicking a tab with the mouse does not hold it open). While the Activity drawer is open the row shows. Whenever the connection is not live (connecting, reconnecting, offline or stale) the row also shows, so the connection status stays in view; **Board ▾** and its dot only appear while the connection is live. <kbd>⌘\\</kbd> and <kbd>.</kbd> bring the row back before they open the Activity drawer or the **⋮** menu. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
+Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu or dialog is open, or while keyboard focus is in the row (clicking a tab with the mouse does not hold it open). While the Activity drawer is open the row shows. Whenever the connection is not live (connecting, reconnecting, offline or stale) the row also shows, so the connection status stays in view; **Board ▾** and its dot only appear while the connection is live. <kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once, since the header never folds. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
 
 ## Column headers and sticky lane bands
 

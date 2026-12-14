@@ -73,7 +73,7 @@ test.describe('board header row (#3122)', () => {
     const header = page.getByRole('banner')
     const actions = header.getByTestId('board-header-actions')
     await expect(actions.getByText('Live', { exact: true })).toBeVisible()
-    await expect(actions.getByRole('button', { name: 'Activity and history' })).toBeVisible()
+    await expect(actions.getByRole('button', { name: 'Activity', exact: true })).toBeVisible()
     const kebab = actions.getByRole('button', { name: 'Board actions', exact: true })
     await expect(kebab).toHaveAttribute('aria-keyshortcuts', '.')
     // Board name, then the board's own controls, then the search: one header line.
@@ -181,7 +181,7 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
       await page.setViewportSize({ width, height: 844 })
       await openBoard(page)
       const boardTab = page.getByRole('button', { name: 'Board', exact: true }).filter({ visible: true }).first()
-      const activity = page.getByRole('button', { name: 'Activity and history' }).filter({ visible: true })
+      const activity = page.getByRole('button', { name: 'Activity', exact: true }).filter({ visible: true })
       const kebab = page.getByRole('button', { name: 'Board actions', exact: true }).filter({ visible: true })
       await expect(activity).toHaveCount(1)
       await expect(kebab).toHaveCount(1)

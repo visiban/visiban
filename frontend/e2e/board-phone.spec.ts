@@ -156,7 +156,7 @@ test.describe('board phone layout', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     // View has no button of its own on phones: the Filter button opens it (#2340).
     await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', 'Activity and history', 'Board actions']) {
+    for (const name of ['Filters and view options', 'Activity', 'Board actions']) {
       const btn = toolbar.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
@@ -371,7 +371,7 @@ test.describe('board phone layout', () => {
     expect(await smallControls(page, ['[role="group"][aria-label="Saved filters"]'])).toEqual([])
     await page.keyboard.press('Escape')
     // Activity drawer.
-    await page.getByRole('button', { name: 'Activity and history' }).click()
+    await page.getByRole('button', { name: 'Activity', exact: true }).click()
     await expect(page.getByTestId('activity-drawer')).toBeVisible()
     expect(await smallControls(page, ['[data-testid="activity-drawer"]'])).toEqual([])
     await page.getByTestId('activity-drawer').getByRole('button', { name: 'Close activity drawer' }).click()
