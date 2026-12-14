@@ -468,6 +468,8 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
               options={def.choices.map((c) => ({ value: c, label: laneValueLabel(def, c, fmt) }))}
               selected={r.value ? r.value : null}
               onChange={(v) => updateRule(r.id, { value: v ?? "" })}
+              // #3133: Lane lists every swimlane on the board, which can be many: let the reader search it.
+              searchLabel={r.field === "lane" ? "Search swimlanes" : undefined}
             />
           </div>
         )}

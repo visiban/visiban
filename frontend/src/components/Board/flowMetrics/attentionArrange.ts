@@ -11,34 +11,51 @@ export const SORT_OPTIONS: { value: AttentionSort; label: string }[] = [
   { value: "oldest", label: "Oldest first" },
   { value: "newest", label: "Newest first" },
 ];
+// The trigger reads "Group by: Column" (triggerPrefix), so the options are the bare nouns.
 export const GROUP_OPTIONS: { value: AttentionGroup; label: string }[] = [
-  { value: "none", label: "No grouping" },
-  { value: "column", label: "Group by column" },
-  { value: "swimlane", label: "Group by swimlane" },
-  { value: "owner", label: "Group by owner" },
+  { value: "none", label: "None" },
+  { value: "column", label: "Column" },
+  { value: "swimlane", label: "Swimlane" },
+  { value: "owner", label: "Owner" },
 ];
 
+/** A row's group: `key` is the column uid, swimlane id or owner id, never the name (names are not unique). */
+export interface AttentionGroupId {
+  key: string;
+  label: string;
+}
+
 /**
- * #3109: the items in display order, each with its group's label (null ungrouped). A stable sort,
- * so equal ages keep the service's order. Groups appear in the order of their first row under the
- * chosen sort (the group holding the oldest card first under Oldest first), rows keep that sort
- * inside a group, and a page cuts the grouped order, so a group can continue on the next page.
+ * #3109: the items in display order, each with its group (null ungrouped). A stable sort, so equal
+ * ages keep the service's order. Groups appear in the order of their first row under the chosen
+ * sort (the group holding the oldest card first under Oldest first), rows keep that sort inside a
+ * group, and a page cuts the grouped order, so a group can continue on the next page. Groups are
+ * keyed by id, so two lanes (or owners) that share a name stay two groups; their labels then get
+ * their position among that name, "Backend (2)", as the lane filter's Lane menu does (#3133).
  */
 export function arrangeAttention<T>(
   items: readonly T[],
   sort: AttentionSort,
   group: AttentionGroup,
   ageOf: (item: T) => number,
-  groupOf: (item: T, group: Exclude<AttentionGroup, "none">) => string,
-): { item: T; group: string | null }[] {
+  groupOf: (item: T, group: Exclude<AttentionGroup, "none">) => AttentionGroupId,
+): { item: T; group: AttentionGroupId | null }[] {
   const sorted = sort === "default" ? [...items] : [...items].sort((a, b) => (sort === "oldest" ? ageOf(b) - ageOf(a) : ageOf(a) - ageOf(b)));
   if (group === "none") return sorted.map((item) => ({ item, group: null }));
-  const groups = new Map<string, T[]>();
+  const groups = new Map<string, { id: AttentionGroupId; list: T[] }>();
   for (const item of sorted) {
-    const key = groupOf(item, group);
-    const list = groups.get(key) ?? [];
-    list.push(item);
-    groups.set(key, list);
+    const id = groupOf(item, group);
+    const entry = groups.get(id.key) ?? { id, list: [] };
+    entry.list.push(item);
+    groups.set(id.key, entry);
   }
-  return [...groups].flatMap(([key, list]) => list.map((item) => ({ item, group: key })));
+  const named = new Map<string, number>();
+  for (const { id } of groups.values()) named.set(id.label, (named.get(id.label) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return [...groups.values()].flatMap(({ id, list }) => {
+    const nth = (seen.get(id.label) ?? 0) + 1;
+    seen.set(id.label, nth);
+    const shown = (named.get(id.label) ?? 0) > 1 ? { key: id.key, label: `${id.label} (${nth})` } : id;
+    return list.map((item) => ({ item, group: shown }));
+  });
 }

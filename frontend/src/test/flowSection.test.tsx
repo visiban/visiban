@@ -519,8 +519,10 @@ describe('the column drawer (#2262)', () => {
     expect(buildColumnSelection('review', { cumulative, dwell, wipAge: capped, columns, lane: { id: 11, name: 'Lane 1' } }).laneSampled).toBe(true)
     const { unmount } = render(<FlowDrillDrawer boardId={1} selection={{ ...lane, laneSampled: true }} cards={new Map(cards.map((c) => [c.uid, c]))} onChange={() => {}} onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Review · Lane 1' })).toBeInTheDocument()
-    expect(screen.getByText('4 cards in Lane 1 in this column now')).toBeInTheDocument()
+    expect(screen.getByText('4 cards in this swimlane and column now')).toBeInTheDocument()
     expect(screen.getByText('In this swimlane')).toBeInTheDocument()
+    // The median is the whole column's, so a lane drawer leaves the figure out rather than show a dash.
+    expect(screen.queryByText('Median time')).toBeNull()
     expect(screen.getByText('A large column shows a sample, so this swimlane may have more cards than listed.')).toBeInTheDocument()
     expect(screen.queryByText(/not listed: no age yet/)).toBeNull()
     unmount()

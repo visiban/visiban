@@ -181,7 +181,7 @@ describe('a heatmap cell drawer stays out of the URL (#3132)', () => {
     await userEvent.click(await within(flow).findByRole('button', { name: /open the cards in Build in Platform/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Build · Platform' })
     // Only the lane's cards, and nothing that would link a column-wide drawer under the lane's name.
-    expect(within(dialog).getByText('2 cards in Platform in this column now')).toBeInTheDocument()
+    expect(within(dialog).getByText('2 cards in this swimlane and column now')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /Third/ })).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: /Second/ })).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'Copy link' })).toBeNull()

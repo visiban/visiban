@@ -404,7 +404,8 @@ function ColumnBody({
   const oldestSplit = oldest?.dwell.find((entry) => entry.uid === selection.uid)?.split;
   const figures: [string, string][] = [
     [selection.lane ? "In this swimlane" : "In column", selection.limit !== null ? `${selection.count} of ${selection.limit}` : String(selection.count)],
-    ["Median time", selection.medianTime !== null ? formatDays(selection.medianTime) : "—"],
+    // A lane drawer (#3132) has no median of its own (it is the whole column's), so it shows none rather than a dash for good.
+    ...(selection.lane ? [] : [["Median time", selection.medianTime !== null ? formatDays(selection.medianTime) : "—"] as [string, string]]),
     ["Past 85th percentile", selection.pastP85 !== null ? String(selection.pastP85) : "—"],
   ];
   return (
@@ -764,7 +765,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
             {selection.kind === "column" && (
               <p className="text-xs text-fg-tertiary">
                 {selection.lane
-                  ? `${pluralize(selection.count, "card")} in ${selection.lane.name} in this column now`
+                  ? `${pluralize(selection.count, "card")} in this swimlane and column now`
                   : `${pluralize(selection.count, "card")} in this column now${selection.limit !== null ? `, limit ${selection.limit}` : ""}`}
               </p>
             )}
