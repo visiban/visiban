@@ -432,14 +432,19 @@ export default function BoardSettingsWebhooksTab({
       setStateLive(PAUSED_LIVE_COPY);
     } else {
       setStateLive((prev) => (prev === PAUSED_LIVE_COPY ? "" : prev));
-      if (refreshHadFocusRef.current) {
-        refreshHadFocusRef.current = false;
-        setPendingFocus("landmark");
-      }
     }
     // `ready`: the loading branch renders its own (empty) slot, so the first
     // loaded render mounts a new one; write into it after it is mounted.
   }, [paused, ready]);
+  // The reconnect commit unmounts the banner and its focused Refresh (its ref
+  // callback records that before this runs), so the heading is asked for in a
+  // layout effect: requested from a passive one, the pendingFocus hop would
+  // leave focus on <body> until a later task (#2608, #3161).
+  useLayoutEffect(() => {
+    if (paused || !refreshHadFocusRef.current) return;
+    refreshHadFocusRef.current = false;
+    setPendingFocus("landmark");
+  }, [paused]);
 
   // A detail banner belongs to the webhook it was raised for.
   useEffect(() => {

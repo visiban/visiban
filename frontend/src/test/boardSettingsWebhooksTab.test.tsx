@@ -2154,7 +2154,7 @@ describe('live updates across admin sessions (#2057)', () => {
     expect(refresh).toHaveFocus()
     rerender(<BoardSettingsWebhooksTab boardId={3} socketStatus="connected" />)
     expect(screen.queryByTestId('webhooks-paused')).not.toBeInTheDocument()
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    // Moved in the reconnect commit (#3161), so it holds as soon as the banner is gone.
     expect(screen.getByRole('heading', { name: 'Webhooks' })).toHaveFocus()
   })
 
