@@ -18,6 +18,7 @@ import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
+import { isCompensatingScroll } from "../../utils/compensatingScroll";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, isCustomFieldFilterActive } from "./filterOptions";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -275,6 +276,8 @@ export default function FilterPanel({
       // scroll, and the modal sheet has a scrim for dismissal (#2697).
       if (isPhone) return;
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
+      // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
+      if (isCompensatingScroll(e.target)) return;
       close();
     };
     document.addEventListener("mousedown", onDown);

@@ -4,6 +4,7 @@ import type { SocketStatus } from "../../hooks/useBoardSocket";
 import { useIsStale } from "../../hooks/useIsStale";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { relativeTime } from "../../utils/relativeTime";
+import { isCompensatingScroll } from "../../utils/compensatingScroll";
 
 interface Props {
   status: SocketStatus;
@@ -96,6 +97,8 @@ export default function ConnectionStatus({
     };
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
+      // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
+      if (isCompensatingScroll(e.target)) return;
       dismiss();
     };
     window.addEventListener("resize", dismiss);

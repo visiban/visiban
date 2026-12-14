@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import BoardViewMenu from '../components/Board/BoardViewMenu'
 import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
+import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 function setup(overrides: Partial<React.ComponentProps<typeof BoardViewMenu>> = {}) {
   const props: React.ComponentProps<typeof BoardViewMenu> = {
@@ -236,6 +237,12 @@ describe('BoardViewMenu', () => {
     const user = userEvent.setup()
     await user.click(trigger())
     fireEvent.scroll(screen.getByRole('dialog'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    // #3122: the board's scrollTop compensation while its tabs row folds is not an outside scroll.
+    const board = document.body.appendChild(document.createElement('div'))
+    board.scrollTop = 40
+    noteCompensatingScroll(board, 40)
+    fireEvent.scroll(board)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.scroll(document.body)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

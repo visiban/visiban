@@ -9,6 +9,7 @@ import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useLiveAnnouncer, laneStateMessage, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
+import { isCompensatingScroll } from "../../utils/compensatingScroll";
 
 interface Props {
   /** Icon shown before the "View" label. */
@@ -125,6 +126,8 @@ export default function BoardViewMenu(props: Props) {
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
+      // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
+      if (isCompensatingScroll(e.target)) return;
       close();
     };
     document.addEventListener("mousedown", onDown);

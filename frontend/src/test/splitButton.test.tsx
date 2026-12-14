@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SplitButton from '../components/Common/SplitButton'
+import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 afterEach(() => {
   cleanup()
@@ -259,6 +260,12 @@ describe('SplitButton viewport dismissals (#1171)', () => {
   it('closes on a scroll outside the menu, not on one inside it', async () => {
     await openMenu()
     fireEvent.scroll(screen.getByRole('menu'))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    // #3122: the board's scrollTop compensation while its tabs row folds is not an outside scroll.
+    const board = document.body.appendChild(document.createElement('div'))
+    board.scrollTop = 40
+    noteCompensatingScroll(board, 40)
+    fireEvent.scroll(board)
     expect(screen.getByRole('menu')).toBeInTheDocument()
     fireEvent.scroll(document)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()

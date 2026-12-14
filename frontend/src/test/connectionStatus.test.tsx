@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConnectionStatus from '../components/Common/ConnectionStatus'
+import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -177,6 +178,12 @@ describe('ConnectionStatus viewport dismissals (#1171)', () => {
   it('closes on a scroll outside the panel, not on one inside it', async () => {
     await openPanel()
     fireEvent.scroll(screen.getByRole('dialog', { name: 'Connection status' }))
+    expect(screen.getByRole('dialog', { name: 'Connection status' })).toBeInTheDocument()
+    // #3122: the board's scrollTop compensation while its tabs row folds is not an outside scroll.
+    const board = document.body.appendChild(document.createElement('div'))
+    board.scrollTop = 40
+    noteCompensatingScroll(board, 40)
+    fireEvent.scroll(board)
     expect(screen.getByRole('dialog', { name: 'Connection status' })).toBeInTheDocument()
     fireEvent.scroll(document)
     expect(screen.queryByRole('dialog', { name: 'Connection status' })).not.toBeInTheDocument()
