@@ -293,6 +293,8 @@ class ColumnViewSet(viewsets.ModelViewSet):
                         "version": serializers.IntegerField(),
                         # Additive (#3116): true for an archived card.
                         "archived": serializers.BooleanField(required=False),
+                        # Additive (#3116): true when the card changed sub-column.
+                        "moved": serializers.BooleanField(required=False),
                     },
                 )),
             },
@@ -335,7 +337,8 @@ class ColumnViewSet(viewsets.ModelViewSet):
             "entry or a `not_applicable` `field_id` may be a string naming a `tracks_fields` "
             "`ref`, the id of the dimension dropdown the save creates. Optional `base` holds "
             "the values the client last read (`column`: field to serialized value; `stage`: "
-            "`sub_columns` as `[{id, name}]` and `tracks` as field ids); when one no longer "
+            "`sub_columns` as `[{id, name}]`, `tracks` as field ids and `not_applicable` as "
+            "`[{swimlane_id, field_id}]`); when one no longer "
             "matches, the response is a 409 with `code` `configuration_conflict` and each "
             "changed value as `{current, base}`, and nothing is written. A 400 is keyed by "
             "section (`column`, `stage`, `tracks_fields`, `base`), every message a list. "
@@ -374,6 +377,7 @@ class ColumnViewSet(viewsets.ModelViewSet):
                             "gates_passed": serializers.IntegerField(),
                             "version": serializers.IntegerField(),
                             "archived": serializers.BooleanField(),
+                            "moved": serializers.BooleanField(required=False),
                         },
                     )),
                 },

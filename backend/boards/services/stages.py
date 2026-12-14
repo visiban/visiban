@@ -451,10 +451,13 @@ def _save_stage_attempt(*, actor, board, column_id, data):
 def apply_stage(*, actor, board, column, cards, data):
     """Write the stage parts of ``data``; return ``(remapped, changed_lanes)``.
 
-    The caller holds ``lock_stage_rows`` in an open transaction, audits and
-    broadcasts. No broadcast here, so the column configuration save (#3116)
+    The caller holds ``lock_stage_rows`` in an open transaction, audits the
+    saved column and broadcasts; other columns whose lane exceptions this
+    changes are audited here. No broadcast here, so the column configuration save (#3116)
     sends one ``column.updated`` for the whole save.
     """
+    from .setting_changes import record_column_cascade_changes, snapshot_column_cascade
+
     old_subs = list(SubColumn.objects.filter(column=column).order_by("position", "id"))
     remapped = []
     if "sub_columns" in data:
@@ -558,6 +561,18 @@ def apply_stage(*, actor, board, column, cards, data):
                 swimlane__board=board, field_definition_id__in=track_ids,
             ).values_list("swimlane_id", "field_definition_id")
         )
+        # #3117: exceptions are keyed (swimlane, field) board-wide, so an edit
+        # here changes the audited stage of every other column tracking one of
+        # these fields. The caller audits only the saved column. Track changes
+        # above cannot reach another column: an exception is dropped with a
+        # track only when no stage tracks its field any more.
+        siblings = []
+        if current != pairs:
+            changed_fields = {field for _lane, field in current ^ pairs}
+            siblings = snapshot_column_cascade(list(
+                StageTrack.objects.filter(column__board=board, field_definition_id__in=changed_fields)
+                .exclude(column=column).values_list("column_id", flat=True).distinct()
+            ))
         for lane, field in current - pairs:
             SwimlaneTrackException.objects.filter(
                 swimlane_id=lane, field_definition_id=field,
@@ -568,6 +583,7 @@ def apply_stage(*, actor, board, column, cards, data):
                 swimlane_id=lane, field_definition_id=field, created_by=actor,
             )
             changed_lanes.add(lane)
+        record_column_cascade_changes(snapshot=siblings, actor=actor)
 
     return remapped, changed_lanes
 

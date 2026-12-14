@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards import broadcast as _broadcast
-from boards.admin import ColumnAdmin
+from boards.admin import ColumnAdmin, SwimlaneAdmin
 from boards.models import (
     Board, BoardMembership, BoardSettingChange, Card, CardGateTransition, Column,
     ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, StageTrack, SubColumn, Swimlane,
@@ -359,6 +359,89 @@ class OldEndpointAuditTests(_Fixture, TestCase):
         self.assertEqual(
             (row.setting, row.old_value, row.new_value), (f"column:{self.stage.uid}:stage", "Doing > Review > Ready", ""),
         )
+
+    def _shared_field(self):
+        """QA tracked by both columns: one exception list, two stages."""
+        qa = self.track_qa()
+        StageTrack.objects.create(column=self.done, field_definition=qa, position=0)
+        return qa
+
+    def _assert_both_stages_audited(self):
+        self.assertEqual(
+            sorted(self.settings()),
+            sorted([f"column:{self.stage.uid}:stage", f"column:{self.done.uid}:stage"]),
+        )
+        other = BoardSettingChange.objects.get(setting=f"column:{self.done.uid}:stage")
+        self.assertEqual(other.old_value, "plain · tracks: QA")
+        self.assertTrue(other.new_value.startswith("plain · tracks: QA · 1 lane exception "))
+        self.assertEqual(other.actor, self.user)
+
+    def test_exception_edit_audits_every_column_tracking_the_field(self):
+        """#3117: exceptions are per (lane, field), so the other column changes too."""
+        qa = self._shared_field()
+        body = {"not_applicable": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}]}
+        url = f"/api/v1/boards/{self.board.pk}/columns/{self.stage.pk}/stage/"
+        self.assertEqual(self.client.put(url, body, format="json").status_code, 200)
+        self._assert_both_stages_audited()
+        # The same set again changes neither.
+        self.client.put(url, body, format="json")
+        self.assertEqual(len(self.settings()), 2)
+
+    def test_configuration_exception_edit_audits_every_column_tracking_the_field(self):
+        qa = self._shared_field()
+        resp = self.client.put(
+            _url(self.board, self.stage),
+            {"column": {}, "stage": {"not_applicable": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}]}},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self._assert_both_stages_audited()
+
+    def test_admin_entry_enforcement_edit_audits_the_requirements(self):
+        staff = User.objects.create_superuser(username="staff3117e", password="pass", email="e3117@x.test")
+        request = RequestFactory().post("/")
+        request.user = staff
+        admin = ColumnAdmin(Column, AdminSite())
+        column = Column.objects.get(pk=self.done.pk)
+        column.entry_enforcement = "block"
+        admin.save_model(request, column, form=None, change=True)
+        row = BoardSettingChange.objects.get()
+        self.assertEqual(
+            (row.setting, row.old_value, row.actor),
+            (f"column:{self.done.uid}:entry_requirements", "", staff),
+        )
+        self.assertTrue(row.new_value.startswith("block · 0 requirements · "))
+        admin.save_model(request, Column.objects.get(pk=self.done.pk), form=None, change=True)
+        self.assertEqual(BoardSettingChange.objects.count(), 1)
+
+    def _admin_lane_delete(self, bulk):
+        qa = self.track_qa()
+        lane = Swimlane.objects.create(board=self.board, name="Ops", position=1)
+        SwimlaneTrackException.objects.create(swimlane=lane, field_definition=qa, created_by=self.user)
+        plain = Swimlane.objects.create(board=self.board, name="Plain", position=2)
+        staff = User.objects.create_superuser(username="staff3117d", password="pass", email="d3117@x.test")
+        request = RequestFactory().post("/")
+        request.user = staff
+        admin = SwimlaneAdmin(Swimlane, AdminSite())
+        if bulk:
+            admin.delete_queryset(request, Swimlane.objects.filter(pk__in=[lane.pk, plain.pk]))
+        else:
+            admin.delete_model(request, plain)
+            self.assertEqual(self.settings(), [])
+            admin.delete_model(request, lane)
+        self.assertFalse(Swimlane.objects.filter(pk__in=[lane.pk, plain.pk]).exists())
+        row = BoardSettingChange.objects.get()
+        self.assertEqual(
+            (row.setting, row.new_value, row.actor),
+            (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · tracks: QA", staff),
+        )
+        self.assertIn(" · 1 lane exception ", row.old_value)
+
+    def test_admin_swimlane_delete_audits_the_stage(self):
+        self._admin_lane_delete(bulk=False)
+
+    def test_admin_bulk_swimlane_delete_audits_the_stage(self):
+        self._admin_lane_delete(bulk=True)
 
     def test_entry_requirements_put_audits_the_requirements(self):
         field = CustomFieldDefinition.objects.create(board=self.board, name="Owner", field_type="text", position=0)
