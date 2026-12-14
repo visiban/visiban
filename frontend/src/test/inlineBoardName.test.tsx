@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import InlineBoardName from '../components/Board/InlineBoardName'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 
@@ -101,6 +102,46 @@ describe('InlineBoardName', () => {
     await user.clear(input)
     await user.type(input, 'New{Enter}')
     await waitFor(() => expect(screen.getByText(/failed to rename/i)).toBeTruthy())
+  })
+})
+
+describe('InlineBoardName — a caller that unmounts the field on close (#3122)', () => {
+  // The header (App.tsx) swaps the field back for the board switcher in onDone, so the editor must stay open
+  // until onSave settles, or a failed rename unmounts before its error can show.
+  function Host({ onSave }: { onSave: (name: string) => Promise<void> }) {
+    const [renaming, setRenaming] = useState(true)
+    return renaming
+      ? <InlineBoardName name="Old" canEdit initialEditing onSave={onSave} onDone={() => setRenaming(false)} />
+      : <button type="button">Old, switch board</button>
+  }
+
+  it('a failed rename keeps the field open with the error', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue(new Error('boom'))
+    render(<Host onSave={onSave} />)
+    const input = screen.getByRole('textbox', { name: /board name/i })
+    await user.clear(input)
+    await user.type(input, 'New{Enter}')
+    await waitFor(() => expect(screen.getByText('Failed to rename board. Please try again.')).toBeInTheDocument())
+    expect(screen.getByRole('textbox', { name: /board name/i })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Old, switch board' })).toBeNull()
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('the field stays open while the save is in flight and closes once it succeeds', async () => {
+    const user = userEvent.setup()
+    let resolve!: () => void
+    const onSave = vi.fn(() => new Promise<void>((r) => { resolve = r }))
+    render(<Host onSave={onSave} />)
+    const input = screen.getByRole('textbox', { name: /board name/i })
+    await user.clear(input)
+    await user.type(input, 'New{Enter}')
+    expect(screen.getByRole('textbox', { name: /board name/i })).toBeInTheDocument()
+    // A blur while the save is in flight is the same commit, not a second save.
+    await user.click(document.body)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    resolve()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Old, switch board' })).toBeInTheDocument())
   })
 })
 

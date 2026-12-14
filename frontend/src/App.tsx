@@ -463,12 +463,12 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
       onClick={handleStarToggle}
       disabled={!demoMode && starLoading}
       aria-disabled={demoMode ? true : undefined}
-      className={`text-sm ${isAdmin ? "" : "ml-1.5"} max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`text-sm ml-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         demoMode
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
       }`}
-      title={demoMode ? `${isStarred ? "Unstar board" : "Star board"}. ${DEMO_STAR_REASON}` : (isStarred ? "Unstar board" : "Star board")}
+      title={demoMode ? `Star board. ${DEMO_STAR_REASON}` : "Star board"}
       // #3122: a toggle keeps one name and carries its state in aria-pressed, so a screen reader hears
       // "Star board, pressed" rather than a name that flips under the user's focus.
       aria-pressed={isStarred}

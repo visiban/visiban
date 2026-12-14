@@ -143,6 +143,10 @@ describe('BoardPage star button — hosted demo (#1193)', () => {
     await user.click(btn)
     expect(mockStarBoard).toHaveBeenCalledWith(1)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Star board' })).toHaveAttribute('aria-pressed', 'true'))
+    // The tooltip does not flip either: the state is aria-pressed (and the filled glyph), not the label.
+    expect(screen.getByRole('button', { name: 'Star board' })).toHaveAttribute('title', 'Star board')
+    // The star keeps its gap after the name for every role (there is no pencil between them any more).
+    expect(screen.getByRole('button', { name: 'Star board' })).toHaveClass('ml-1.5')
   })
 
   it('in demo mode, the star button is aria-disabled, keyboard-reachable, explains why, and never calls the API', async () => {
