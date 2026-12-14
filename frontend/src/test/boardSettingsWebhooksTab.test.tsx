@@ -595,6 +595,22 @@ describe('Webhooks tab — detail', () => {
       expect(go).not.toBeDisabled()
     })
 
+    it('drops a provider list that arrives after the confirm was closed', async () => {
+      const user = setup()
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
+      let answer: (rows: typeof linked) => void = () => {}
+      vi.mocked(listConnectedAccounts).mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      await renderTab({ currentUserHasPassword: false })
+      await openDetail(user)
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await act(async () => answer(linked))
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      expect(screen.queryByRole('button', { name: /^Continue with/ })).not.toBeInTheDocument()
+    })
+
     it('reopens the take-over confirm on the way back, ready to complete', async () => {
       const user = setup()
       m.list.mockResolvedValue([lapsed()])

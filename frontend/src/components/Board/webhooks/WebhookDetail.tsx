@@ -131,6 +131,9 @@ export default function WebhookDetail(props: Props) {
   const [focusTurnOn, setFocusTurnOn] = useState(false);
   const [reauthProviders, setReauthProviders] = useState<ReadonlyArray<{ id: string; label: string }>>([]);
   const [redirecting, setRedirecting] = useState(false);
+  // Read by the provider fetch below: a confirm closed meanwhile takes no late buttons.
+  const openConfirmRef = useRef(confirm);
+  openConfirmRef.current = confirm;
 
   // Manage → focus the detail heading.
   useEffect(() => {
@@ -159,6 +162,7 @@ export default function WebhookDetail(props: Props) {
     setConfirmError(message === REAUTH_OFFER_COPY ? REAUTH_STALE_COPY : message);
     void Promise.all([listConnectedAccounts(), getAuthProviders().catch(() => null)])
       .then(([accounts, providers]) => {
+        if (openConfirmRef.current !== "reenable") return;
         const linked = accounts
           .filter((a) => a.connected)
           .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers?.oidc_name) }));
