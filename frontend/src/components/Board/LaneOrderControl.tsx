@@ -63,9 +63,10 @@ interface Props {
    * #2926 — "toolbar": the trigger sits in the board's one toolbar row (desktop) and reads
    * `Lanes (shared): <order>` or `Lanes (only you): <order>`; the status lines render into
    * `statusHost` (a line under the toolbar) only when there is something to say. "row"
-   * (default) is the phone row and bottom sheet (#2702), unchanged.
+   * (default) is the phone row and bottom sheet (#2702), unchanged. "menu" (#3124): the Lanes menu's
+   * "Sort lanes by" picker, a full-width button reading the order; otherwise as "toolbar" (status into `statusHost`).
    */
-  variant?: "row" | "toolbar";
+  variant?: "row" | "toolbar" | "menu";
   statusHost?: HTMLElement | null;
 }
 
@@ -90,7 +91,8 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * BoardView owns the dialog and the write.
  */
 export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder, live, variant = "row", statusHost = null }: Props) {
-  const toolbar = variant === "toolbar";
+  const menu = variant === "menu";
+  const toolbar = variant === "toolbar" || menu;
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -118,7 +120,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
 
   const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoOrder(null); if (refocus) triggerRef.current?.focus(); };
   const swipe = useSwipeDownDismiss(() => close(true));
-  useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef);
+  // Inside the Lanes menu (tier 25) the order popover is a tier above, so Escape closes it first (#3124).
+  useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef, menu ? 26 : 25);
   // Below sm the popover is a modal bottom sheet: Tab is trapped and focus returns to the Lanes control (#2702).
   useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
   // Escape goes through the stack so a nested dropdown (priority 26) closes before the sheet (24).
@@ -253,14 +256,20 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={open ? popoverId : undefined}
-      aria-label={toolbar
+      aria-label={menu
+        ? `Sort lanes by: ${summary.replace(/^Lanes: /, "")}${sort ? ", only you see this sort" : ", everyone on this board sees this order"}`
+        : toolbar
         ? sort
           ? `${laneOrderToolbarLabel(laneSortAccessibleName(sort, options, pinnedCount).replace(/ Change lane order$/, ""), true)}${frozenTime ? `, order from ${frozenTime}` : ""}, not saved as board order. Change lane order`
           : `${toolbarText}, everyone on this board sees this order. Change lane order`
         : `${laneSortAccessibleName(sort, options, pinnedCount)}${frozenTime ? `, order from ${frozenTime}` : ""}`}
       title={toolbar ? [toolbarText, rule].filter(Boolean).join(". ") : rule || undefined}
       onClick={() => setOpen((v) => !v)}
-      className={toolbar
+      className={menu
+        ? `w-full flex items-center justify-between gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 max-sm:min-h-11 px-2.5 text-sm rounded border transition motion-reduce:transition-none ${focusRing} ${
+          sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg hover:border-line-emphasis"
+        }`
+        : toolbar
         ? `inline-flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded border max-w-[16rem] shrink-0 transition motion-reduce:transition-none ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`
@@ -268,7 +277,12 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`}
     >
-      {toolbar ? (
+      {menu ? (
+        <>
+          <span className="min-w-0 truncate">{summary.replace(/^Lanes: /, "")}</span>
+          <svg aria-hidden="true" viewBox="0 0 12 12" className={`w-3 h-3 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 4.5l3 3 3-3" /></svg>
+        </>
+      ) : toolbar ? (
         <>
           {PeopleIcon}
           <span className="min-w-0 truncate">{toolbarText}</span>
@@ -328,7 +342,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const hasStatus = !!(sort || filterNotice || noticeText || liveLines.length > 0);
 
   return (
-    <div data-lane-order data-variant={variant} className={toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
+    <div data-lane-order data-variant={variant} className={menu ? "relative flex" : toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
       {toolbar ? (
         <>
           {triggerEl}
@@ -381,7 +395,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           tabIndex={-1}
           aria-labelledby={`${popoverId}-title`}
           aria-describedby={toolbar ? `${popoverId}-note` : undefined}
-          className={`absolute ${toolbar ? "left-0" : "left-3"} top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
+          className={`absolute ${menu ? "left-0 right-0" : toolbar ? "left-0 w-80" : "left-3 w-80"} top-full mt-1 z-40 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
         >
           <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}

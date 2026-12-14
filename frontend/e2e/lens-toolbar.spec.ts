@@ -3,8 +3,7 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, USER } from './fixtures/board'
 import { ANALYTICS, FLOW_OVERVIEW, LONG_CARD, LONG_LANE, MOVEMENTS, SUMMARY } from './fixtures/toolbar-views'
 
-// #2302: the Lens tab uses the Board tab's wrapping toolbar. #2308: the Show row
-// carries a Collapse all lanes button that drives the same lane state as the View menu.
+// #2302: the Lens tab uses the Board tab's wrapping toolbar. #2308 / #3124: Collapse all lanes lives in the Lanes menu.
 const LENS_CONNECTION = {
   id: 1,
   provider: 'gitlab',
@@ -213,16 +212,17 @@ test.describe('Lens toolbar at 1440px', () => {
   })
 })
 
-test.describe('Collapse all lanes button', () => {
-  test('toggles every lane and flips its label', async ({ page }) => {
+test.describe('Collapse all in the Lanes menu (#3124)', () => {
+  test('toggles every lane; the no-op half is disabled', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await setup(page)
     await page.goto(`/boards/${BOARD_FULL.id}?view=board`)
-    const collapse = page.getByRole('button', { name: 'Collapse all lanes' })
-    await expect(collapse).toBeVisible({ timeout: 10_000 })
-    await collapse.click()
-    await expect(page.getByRole('button', { name: 'Expand all lanes' })).toBeVisible()
-    await page.getByRole('button', { name: 'Expand all lanes' }).click()
-    await expect(page.getByRole('button', { name: 'Collapse all lanes' })).toBeVisible()
+    await page.getByTestId('lanes-menu-trigger').click({ timeout: 10_000 })
+    const menu = page.getByRole('dialog', { name: 'Lanes' })
+    await expect(menu.getByRole('button', { name: 'Expand all' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Collapse all' }).click()
+    await expect(menu.getByRole('button', { name: 'Collapse all' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Expand all' }).click()
+    await expect(menu.getByRole('button', { name: 'Expand all' })).toBeDisabled()
   })
 })

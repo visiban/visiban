@@ -103,7 +103,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneSortBandMeter, laneSortBandValue, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -182,8 +182,9 @@ import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter } from "../../utils/showChips";
-import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
+import ShowChips, { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
+import LanesMenu from "./LanesMenu";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -3625,6 +3626,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // Only while a card filter or quick filter is on: then a lane none of whose cards match says so.
         noMatch: filteredCardIds !== null && !cards.some((c) => filteredCardIds.has(c.id)),
         collapsed: collapsedSwimlaneIds.has(s.id),
+        // #3124: the Lanes menu draws each lane's color dot and card count.
+        color: s.color,
+        cardCount: cards.length,
       };
     });
   }, [laneJumpShown, renderedLanes, board.cards, board.columns, filteredCardIds, collapsedSwimlaneIds]);
@@ -5213,14 +5217,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onChange={handleGridOverlayChange}
                     />
                   }
-                  allSwimlanesCollapsed={allLanesCollapsed}
-                  allSwimlanesExpanded={allSwimlanesExpanded}
                   allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
                   allColumnsExpanded={allColumnsExpanded}
-                  laneCount={board.swimlanes.length}
                   columnCount={board.columns.length}
-                  onCollapseSwimlanes={onHideAllSwimlanes}
-                  onExpandSwimlanes={onShowAllSwimlanes}
                   onCollapseColumns={onHideAllColumns}
                   onExpandColumns={onShowAllColumns}
                   showArchived={showArchived}
@@ -5234,6 +5233,37 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </>
   );
   const filtersAndView = <>{filtersControl}{viewControl}</>;
+
+  // #3124 — the Lanes menu: one home for the lane controls. Shown on the Board tab of a board with columns and lanes
+  // in Cards and Matrix modes (Children mode has its own lane picker in View).
+  const lanesMenuShown = view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 0;
+  const lanesMenuLabel = laneSort.sort
+    ? laneOrderToolbarLabel(laneSortSummary(laneSort.sort, laneSort.options, laneSort.sort.pins.length), true)
+    : "Lanes";
+  const lanesMenu = (
+    <LanesMenu
+      label={lanesMenuLabel}
+      sortActive={!!laneSort.sort}
+      phone={isPhone}
+      laneCount={board.swimlanes.length}
+      cardCount={showChipCountsValue.all}
+      inProgress={commitmentInProgress}
+      renderJump={laneJumpShown ? (active) => (
+        <LaneJumpPicker inline active={active} touchRows={isPhone} entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />
+      ) : undefined}
+      onFilterByLane={childrenMode ? undefined : () => openLaneFilters()}
+      laneOrder={laneOrderShown ? (
+        <LaneOrderControl variant="menu" statusHost={isPhone ? null : laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+      ) : undefined}
+      isAdmin={isAdmin}
+      allCollapsed={allLanesCollapsed}
+      allExpanded={allSwimlanesExpanded}
+      onCollapseAll={onHideAllSwimlanes}
+      onExpandAll={onShowAllSwimlanes}
+      hideUnmatched={hideUnmatchedLanes}
+      onHideUnmatchedChange={(on) => { endFilterUndoRun(); setFilters({ ...effectiveFilters, laneFilter: withHideUnmatched(effectiveFilters.laneFilter, on) }); }}
+    />
+  );
 
   // #2926 — the column header row is a fixed height for the whole board: 56px when any column draws a
   // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
@@ -5346,16 +5376,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
               {quickFiltersShown && toolbarChips}
               <div className="flex items-center gap-2 shrink-0">{filtersControl}</div>
-              {/* The lane controls keep their places until the Lanes menu (#3124) takes them. */}
-              {laneOrderShown && (
-                <div className="flex items-center gap-2 shrink-0">
-                  <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
-                  {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
-                </div>
-              )}
-              {quickFiltersShown && (
-                <CollapseAllLanesButton allLanesCollapsed={allLanesCollapsed} laneCount={board.swimlanes.length} onToggle={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes} />
-              )}
+              {/* #3124: Go to lane, Sort lanes by, Collapse all and Hide lanes with no matching cards have one home, the
+                  Lanes menu, between Filters and View. */}
+              {lanesMenuShown && lanesMenu}
               <div className="flex items-center gap-2 shrink-0">{viewControl}</div>
               {/* The Cards / Children / Matrix switch keeps its place until View › Show as (#3125) takes it. */}
               {showModeControl}

@@ -3,7 +3,7 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
 // #3122 / #3123 / #3077 — the board header row holds this board's controls (Live, Activity, Board actions ⋮), and
-// the board toolbar's target is one row at 1280px and wider (the one-row test is test.fixme until #3124), giving way in a fixed order on measured overflow. Geometry, so
+// the board toolbar's target is one row at 1280px and wider (the one-row test is test.fixme until #3125), giving way in a fixed order on measured overflow. Geometry, so
 // it runs in a real browser.
 
 // Long lane names make the Lanes and Go to lane labels long, as the issue's test line asks.
@@ -93,12 +93,12 @@ test.describe('board header row (#3122)', () => {
 
 test.describe('board toolbar give-way (#3123)', () => {
   // The design's target: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440.
-  // It assumes children C and D have taken the lane order, Go to lane, Collapse all and the Cards / Children / Matrix
-  // switch out of the row; until C ships those four are still in it and the row is about 360px too wide, so at 1440
+  // It assumes children C and D have taken the lane order, Go to lane, Collapse all (C: the Lanes menu, done) and the
+  // Cards / Children / Matrix switch (D) out of the row; until D ships the switch is still in it, so at 1440
   // and 1280 the give-way order reaches step 4 (the tabs take their own line). Measured 2026-12-13, Linux fonts.
   for (const width of [1280, 1440]) {
     test(`one row at ${width}px with a long count and long lane labels`, async ({ page }) => {
-      test.fixme(true, 'SUPPRESSED-UNTIL(#3124): the lane order, Go to lane and Collapse all still sit in the toolbar row')
+      test.fixme(true, 'SUPPRESSED-UNTIL(#3125): the Cards / Children / Matrix switch still sits in the toolbar row')
       await page.setViewportSize({ width, height: 800 })
       await openBoard(page)
       await expectOneRow(page)

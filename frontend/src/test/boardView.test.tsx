@@ -3943,44 +3943,45 @@ describe('BoardView', () => {
   })
 
   // #853 — SplitButton + overflow kebab + responsive fold
-  describe('View menu collapse and expand (#853, #2269)', () => {
-    it('offers Collapse all / Expand all for swimlanes and Hide all / Show all for columns', () => {
+  describe('Lanes menu and View menu collapse and expand (#853, #2269, #3124)', () => {
+    const openLanesPanel = () => {
+      if (screen.getByTestId('lanes-menu-trigger').getAttribute('aria-expanded') !== 'true') fireEvent.click(screen.getByTestId('lanes-menu-trigger'))
+      return within(screen.getByRole('dialog', { name: 'Lanes' }))
+    }
+    it('offers Collapse all / Expand all for lanes in Lanes and Hide all / Show all for columns in View', () => {
       render(<BoardView {...defaultProps()} />)
-      const panel = openViewPanel()
-      for (const name of ['Collapse all', 'Expand all', 'Hide all', 'Show all']) {
-        expect(panel.getByRole('button', { name })).toBeInTheDocument()
-      }
+      for (const name of ['Hide all', 'Show all']) expect(openViewPanel().getByRole('button', { name })).toBeInTheDocument()
+      expect(openViewPanel().queryByRole('button', { name: 'Collapse all' })).toBeNull()
+      for (const name of ['Collapse all', 'Expand all']) expect(openLanesPanel().getByRole('button', { name })).toBeInTheDocument()
     })
 
     it('disables the no-op half of each pair (menu shape stays stable)', () => {
       render(<BoardView {...defaultProps()} />)
-      const panel = openViewPanel()
       // Default all-expanded state: the Expand/Show actions would do nothing.
-      expect(panel.getByRole('button', { name: 'Expand all' })).toBeDisabled()
-      expect(panel.getByRole('button', { name: 'Show all' })).toBeDisabled()
-      expect(panel.getByRole('button', { name: 'Collapse all' })).toBeEnabled()
+      expect(openViewPanel().getByRole('button', { name: 'Show all' })).toBeDisabled()
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
+      expect(openLanesPanel().getByRole('button', { name: 'Collapse all' })).toBeEnabled()
     })
 
     it('Collapse all then Expand all round-trips', async () => {
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(openViewPanel().getByRole('button', { name: 'Collapse all' }))
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
-      await user.click(openViewPanel().getByRole('button', { name: 'Expand all' }))
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
+      await user.click(openLanesPanel().getByRole('button', { name: 'Expand all' }))
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
     })
 
-    it('the View menu announces the live lane count (#2323)', async () => {
-      // Guards BoardView's laneCount={board.swimlanes.length} wiring: without it the
-      // menu falls back to the count-less "Collapsed all lanes".
+    it('the Lanes menu announces the live lane count (#2323, #3124)', async () => {
+      // Guards BoardView's laneCount={board.swimlanes.length} wiring.
       const base = makeBoard()
       mockBoardContextValue = defaultContext({
         board: makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }),
       })
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(openViewPanel().getByRole('button', { name: 'Collapse all' }))
-      await waitFor(() => expect(screen.getByTestId('view-menu-lanes-status')).toHaveTextContent('Collapsed all 2 lanes'))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await waitFor(() => expect(screen.getByTestId('lanes-menu-status')).toHaveTextContent('Collapsed all 2 lanes'))
     })
 
     it('the e shortcut announces lanes and columns through the page-level region (#2338)', async () => {
@@ -4000,10 +4001,12 @@ describe('BoardView', () => {
     it('the collapsed-lanes strip Expand all swimlanes announces, by mouse and keyboard (#2338)', async () => {
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await user.keyboard('{Escape}')
       await user.click(screen.getByRole('button', { name: 'Expand all swimlanes' }))
       await waitFor(() => expect(screen.getByTestId('bulk-lane-status')).toHaveTextContent('Expanded all 1 lane'))
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await user.keyboard('{Escape}')
       screen.getByRole('button', { name: 'Expand all swimlanes' }).focus()
       await user.keyboard('{Enter}')
       await waitFor(() => expect(screen.getByTestId('bulk-lane-status')).toHaveTextContent('Expanded all 1 lane'))
@@ -4020,19 +4023,16 @@ describe('BoardView', () => {
       await waitFor(() => expect(screen.getByTestId('view-menu-lanes-status')).toHaveTextContent(`Showed all ${n} ${word}`))
     })
 
-    it('the Show row button collapses and expands every lane, in step with the View menu (#2308)', async () => {
+    it('Collapse all has one home: no toolbar button and no View menu pair (#3124)', () => {
       render(<BoardView {...defaultProps()} />)
-      const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
-      expect(screen.getByRole('button', { name: 'Expand all lanes' })).toBeInTheDocument()
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
-      await user.click(screen.getByRole('button', { name: 'Expand all lanes' }))
-      expect(screen.getByRole('button', { name: 'Collapse all lanes' })).toBeInTheDocument()
+      expect(screen.queryByTestId('show-chips-toggle-lanes')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Collapse all lanes' })).toBeNull()
+      expect(openViewPanel().queryByRole('group', { name: 'Swimlanes' })).toBeNull()
     })
 
     it('controls carry a visible keyboard-focus ring', () => {
       render(<BoardView {...defaultProps()} />)
-      expect(openViewPanel().getByRole('button', { name: 'Collapse all' }).className).toMatch(/focus:ring-2 focus:ring-primary-emphasis/)
+      expect(openLanesPanel().getByRole('button', { name: 'Collapse all' }).className).toMatch(/focus:ring-2 focus:ring-primary-emphasis/)
     })
   })
 

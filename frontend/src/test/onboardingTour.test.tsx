@@ -587,14 +587,16 @@ describe('buildTourSteps copy (#3183)', () => {
   it('on a coarse pointer says Tap and drops the hover-and-C hint', () => {
     const steps = buildTourSteps({ canComment: false, canMoveCards: false, coarsePointer: true })
     const lane = steps.find((s) => s.id === 'swimlane')!
-    expect(lane.body).toMatch(/Tap a lane's chevron to collapse it\.$/)
+    expect(lane.body).toMatch(/Tap a lane's chevron to collapse it\. Open Lanes/)
+    // #3124: Collapse all, lane sort and Go to lane live in the Lanes menu.
+    expect(lane.body).toMatch(/Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one\.$/)
     expect(lane.body).not.toMatch(/press C/)
     expect(steps.find((s) => s.id === 'open-card')!.body).toMatch(/^After the tour, tap any card/)
   })
 
   it('with a mouse keeps the C hint', () => {
     const steps = buildTourSteps({ canComment: true, canMoveCards: true })
-    expect(steps.find((s) => s.id === 'swimlane')!.body).toMatch(/press C while hovering it\.$/)
+    expect(steps.find((s) => s.id === 'swimlane')!.body).toMatch(/press C while hovering it\. Open Lanes in the toolbar/)
     expect(steps.map((s) => s.id)).toEqual(['view-tabs', 'swimlane', 'open-card', 'comment-composer', 'history', 'filters', 'live-indicator', 'pan'])
   })
 })

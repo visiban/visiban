@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -340,8 +340,9 @@ describe('BoardView J / K lane stepping (#2928)', () => {
     expect(status()).toHaveTextContent('Lane Zeta, 3 of 3')
     key('k')
     await waitFor(() => expect(target(22)).toHaveFocus())
-    fireEvent.click(screen.getByTestId('lane-jump-trigger'))
-    const options = await screen.findAllByRole('option')
+    // #3124: Go to lane lives in the Lanes menu.
+    fireEvent.click(screen.getByTestId('lanes-menu-trigger'))
+    const options = within(screen.getByRole('listbox', { name: 'Lanes' })).getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual([expect.stringMatching(/^Alpha/), expect.stringMatching(/^Mid/), expect.stringMatching(/^Zeta/)])
   })
 

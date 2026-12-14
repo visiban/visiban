@@ -7,7 +7,7 @@ import ActiveMark from "../Common/ActiveMark";
 import Tooltip from "../Common/Tooltip";
 import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
-import { useLiveAnnouncer, laneStateMessage, columnStateMessage } from "../../hooks/useLiveAnnouncer";
+import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
 
@@ -24,17 +24,11 @@ interface Props {
   onCardLayoutChange: (l: "compact" | "expanded") => void;
   /** The Overlay picker (a SingleSelectDropdown). */
   overlayPicker: React.ReactNode;
-  // Swimlanes and columns
-  allSwimlanesCollapsed: boolean;
-  allSwimlanesExpanded: boolean;
+  // Columns. Collapse all / Expand all for lanes moved to the Lanes menu (#3124), its one home.
   allColumnsCollapsed: boolean;
   allColumnsExpanded: boolean;
-  /** Total lane count, for the "Collapsed all N lanes" announcement (#2323). */
-  laneCount?: number;
   /** Total column count, for the "Hid all N columns" announcement (#2338). */
   columnCount?: number;
-  onCollapseSwimlanes: () => void;
-  onExpandSwimlanes: () => void;
   onCollapseColumns: () => void;
   onExpandColumns: () => void;
   // Archived cards
@@ -95,11 +89,9 @@ export default function BoardViewMenu(props: Props) {
   // Where focus returns on close: the View button, or the Filter button on phones (#2340).
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // The panel stays open after Collapse all / Expand all, so say what happened (#2323);
+  // The panel stays open after Hide all / Show all, so say what happened (#2323);
   // same wording as the Show row. Rendered outside the panel so it survives closing.
   const { message: laneAnnouncement, announce } = useLiveAnnouncer();
-  const collapseLanes = () => { announce(laneStateMessage(true, props.laneCount)); props.onCollapseSwimlanes(); };
-  const expandLanes = () => { announce(laneStateMessage(false, props.laneCount)); props.onExpandSwimlanes(); };
   const hideColumns = () => { announce(columnStateMessage(true, props.columnCount)); props.onCollapseColumns(); };
   const showColumns = () => { announce(columnStateMessage(false, props.columnCount)); props.onExpandColumns(); };
   const id = useId();
@@ -152,13 +144,11 @@ export default function BoardViewMenu(props: Props) {
 
   // A button that disables itself on press (Collapse all) would drop focus to <body>;
   // hand it to the enabled sibling of the pair instead.
-  const collapseRef = useRef<HTMLButtonElement>(null)
-  const expandRef = useRef<HTMLButtonElement>(null)
   const hideRef = useRef<HTMLButtonElement>(null)
   const showRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    ;[[collapseRef, expandRef], [expandRef, collapseRef], [hideRef, showRef], [showRef, hideRef]].forEach(([from, to]) => {
+    ;[[hideRef, showRef], [showRef, hideRef]].forEach(([from, to]) => {
       const active = document.activeElement
       if ((active === document.body || active === from.current) && from.current?.disabled && !to.current?.disabled && lastFocusRef.current === from.current) to.current?.focus()
     })
@@ -274,14 +264,6 @@ export default function BoardViewMenu(props: Props) {
       <div>
         <span className={SECTION_LABEL}>Overlay</span>
         {props.overlayPicker}
-      </div>
-
-      <div role="group" aria-label="Swimlanes">
-        <span className={SECTION_LABEL}>Swimlanes <kbd className="ml-1 text-fg-secondary">E</kbd></span>
-        <div className="flex gap-2">
-          <button type="button" ref={collapseRef} className={BUTTON_CLASS} disabled={props.allSwimlanesCollapsed} onClick={collapseLanes}>Collapse all</button>
-          <button type="button" ref={expandRef} className={BUTTON_CLASS} disabled={props.allSwimlanesExpanded} onClick={expandLanes}>Expand all</button>
-        </div>
       </div>
 
       <div role="group" aria-label="Columns">

@@ -47,7 +47,7 @@ Click the chevron on the band to collapse a swimlane and save vertical space. Wh
 - While a filter is active, the strip counts only the matching cards, and a column with matches pulses (unless you prefer reduced motion).
 - A calm row-limit line is hidden, and an over-limit one stays.
 - The **⋮** menu, drag handle and focus-mode crosshair remain.
-- Click the chevron again to expand and restore full card visibility. Collapse state is saved per user per board, as before. **Collapse all** and **Expand all** for swimlanes live in the toolbar's **View** menu (**Collapse all** and **Expand all** under swimlanes), and the toolbar row has a matching [**Collapse all lanes** button](cards.md#show-chips).
+- Click the chevron again to expand and restore full card visibility. Collapse state is saved per user per board, as before. **Collapse all** and **Expand all** for swimlanes live in the toolbar's [**Lanes** menu](#the-lanes-menu) under **All lanes** *(1.3+; before, the View menu and a toolbar button)*. The one that would do nothing is disabled, and the line under them says why ("All lanes are open.").
 
 Admins can double-click the swimlane band, or choose **Edit swimlane…** from its **⋮** menu (the other roles see Focus lane and Copy link there), to open the Edit Swimlane modal.
 
@@ -74,11 +74,25 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
 - If the field you sort by is deleted, lanes go back to the board order and the control says so; a deleted tie-breaker just stops breaking ties. A link that sorts by a field you can't use opens in board order and says so.
 - While a sort is on, dragging a lane does not change the board order. Members and admins see the same popover; members see "Only board admins can change the board order for everyone." *(1.3+)* Pressing a lane's reorder handle while a sort is on opens "Lanes are sorted by Priority, so they can't be dragged. To move Partner API:" with **Pin to the top** and **Turn off the sort and reorder** ("Turning off the sort shows the board order. Dragging there changes it for everyone."). Nothing changes for anyone until you choose. <kbd>P</kbd> on a focused handle pins or unpins the lane.
 
+
+### The Lanes menu
+
+*(1.3+)* The board toolbar's **Lanes** menu, between **Filters** and **View**, is the one home for the lane controls. It opens attached to its button and lists, top to bottom:
+
+- A line with the board's lane, card and in-progress counts, for example "3 lanes · 29 cards · 12 in progress".
+- **Go to lane** (`J` / `K`): a **Find a lane** box and the lanes in the order the board draws them, each with its color and card count. See [Go to a lane](#go-to-a-lane).
+- **Filter by lane…** opens the **Filters** panel at the lane filters. The lane filter itself stays in Filters.
+- **Sort lanes by**: the [lane sort](#sort-swimlanes) picker. "Everyone on this board sees this order. Choose a field to sort lanes for yourself." Board admins also read "Admins can save a sort as the board order." While a sort of your own is on, the menu's button reads, for example, **Lanes (only you): Sorted by Priority ↓**, and the sort line with **Reset to board order** shows under the toolbar.
+- **All lanes** (`E`): **Collapse all** and **Expand all**. `C` collapses the lane under the pointer.
+- **Hide lanes with no matching cards**, the same setting as in the lane filters.
+
+Children mode has no Lanes menu: its lane picker is in **View**.
+
 ### Go to a lane
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a board with many lanes, the **Go to lane** button in the board toolbar (after **Lanes**; below 1440px wide it shows only its icon, and on a phone it sits at the end of the Lanes row) opens a list of the lanes in the order the board draws them, a [lane sort](#sort-swimlanes) included. Each lane shows its overdue and stale counts (the same counts its band shows), **Collapsed** when it is collapsed, and **Current** for the lane you are on. While a filter or quick filter is on, a lane none of whose cards match is still listed, marked **No matching cards**. Lanes hidden through **View**, by the lane filters, or by **Hide lanes with no matching cards** are not listed (they are not on the board to go to); a line at the bottom counts them and names the reason.
+On a board with many lanes, **Go to lane** at the top of the toolbar's [**Lanes** menu](#the-lanes-menu) (on a phone, below 600px wide, the **Go to lane** button at the end of the Lanes row) has a **Find a lane** box and a list of the lanes in the order the board draws them, a [lane sort](#sort-swimlanes) included. Each lane shows its color, its overdue and stale counts (the same counts its band shows), its card count, **Collapsed** when it is collapsed, and **Current** for the lane you are on. While a filter or quick filter is on, a lane none of whose cards match is still listed, marked **No matching cards**. Lanes hidden through **View**, by the lane filters, or by **Hide lanes with no matching cards** are not listed (they are not on the board to go to); a line at the bottom counts them and names the reason.
 
 Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button, and screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
 
@@ -217,4 +231,4 @@ The matrix is a third layout of the **Board** tab, beside **Cards** and **Childr
 
 ## Lane bands and Details
 
-Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one. The band stays pinned under the column headers while you scroll the lane, and the next lane's band pushes it away. **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded; it stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself). **Details** appears only when there is something to show, and not on a collapsed lane. **Collapse all** in the board toolbar collapses or expands every lane.
+Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one. The band stays pinned under the column headers while you scroll the lane, and the next lane's band pushes it away. **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded; it stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself). **Details** appears only when there is something to show, and not on a collapsed lane. **Collapse all** in the toolbar's **Lanes** menu collapses or expands every lane.

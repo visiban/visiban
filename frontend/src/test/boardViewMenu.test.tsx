@@ -19,12 +19,8 @@ function setup(overrides: Partial<React.ComponentProps<typeof BoardViewMenu>> = 
     onDensityChange: vi.fn(),
     cardLayout: 'expanded',
     onCardLayoutChange: vi.fn(),
-    allSwimlanesCollapsed: false,
-    allSwimlanesExpanded: true,
     allColumnsCollapsed: false,
     allColumnsExpanded: true,
-    onCollapseSwimlanes: vi.fn(),
-    onExpandSwimlanes: vi.fn(),
     onCollapseColumns: vi.fn(),
     onExpandColumns: vi.fn(),
     showArchived: false,
@@ -48,8 +44,8 @@ function HandoffHarness({ initialRequest = 0 }: { initialRequest?: number }) {
         presetPicker={<button type="button">Preset picker</button>}
         overlayPicker={<button type="button">Overlay picker</button>}
         density="standard" onDensityChange={vi.fn()} cardLayout="expanded" onCardLayoutChange={vi.fn()}
-        allSwimlanesCollapsed={false} allSwimlanesExpanded allColumnsCollapsed={false} allColumnsExpanded
-        onCollapseSwimlanes={vi.fn()} onExpandSwimlanes={vi.fn()} onCollapseColumns={vi.fn()} onExpandColumns={vi.fn()}
+        allColumnsCollapsed={false} allColumnsExpanded
+        onCollapseColumns={vi.fn()} onExpandColumns={vi.fn()}
         showArchived={false} onToggleArchived={vi.fn()}
         phoneHandoff={{ openRequest: req, anchorRef }}
       />
@@ -169,34 +165,30 @@ describe('BoardViewMenu', () => {
     expect(props.onCardLayoutChange).toHaveBeenCalledWith('compact')
   })
 
-  it('shows the E hint on both the swimlane and column groups (E toggles both)', async () => {
+  it('shows the E hint on the Columns group; the Swimlanes group moved to the Lanes menu (#3124)', async () => {
     setup()
     await userEvent.setup().click(trigger())
-    for (const group of ['Swimlanes', 'Columns']) {
-      expect(within(panel().getByRole('group', { name: group })).getByText('E')).toBeInTheDocument()
-    }
+    expect(within(panel().getByRole('group', { name: 'Columns' })).getByText('E')).toBeInTheDocument()
+    expect(panel().queryByRole('group', { name: 'Swimlanes' })).toBeNull()
   })
 
-  it('disables the no-op half of the swimlane and column pairs', async () => {
+  it('disables the no-op half of the column pair, and has no lane pair (#3124: lanes moved to the Lanes menu)', async () => {
     const props = setup()
     const user = userEvent.setup()
     await user.click(trigger())
-    expect(panel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
     expect(panel().getByRole('button', { name: 'Show all' })).toBeDisabled()
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
+    expect(panel().queryByRole('button', { name: 'Collapse all' })).toBeNull()
+    expect(panel().queryByRole('button', { name: 'Expand all' })).toBeNull()
     await user.click(panel().getByRole('button', { name: 'Hide all' }))
-    expect(props.onCollapseSwimlanes).toHaveBeenCalledTimes(1)
     expect(props.onCollapseColumns).toHaveBeenCalledTimes(1)
   })
 
-  it('enables Expand and Show when everything is collapsed', async () => {
-    const props = setup({ allSwimlanesCollapsed: true, allSwimlanesExpanded: false, allColumnsCollapsed: true, allColumnsExpanded: false })
+  it('enables Show all when every column is hidden', async () => {
+    const props = setup({ allColumnsCollapsed: true, allColumnsExpanded: false })
     const user = userEvent.setup()
     await user.click(trigger())
-    expect(panel().getByRole('button', { name: 'Collapse all' })).toBeDisabled()
-    await user.click(panel().getByRole('button', { name: 'Expand all' }))
+    expect(panel().getByRole('button', { name: 'Hide all' })).toBeDisabled()
     await user.click(panel().getByRole('button', { name: 'Show all' }))
-    expect(props.onExpandSwimlanes).toHaveBeenCalledTimes(1)
     expect(props.onExpandColumns).toHaveBeenCalledTimes(1)
   })
 
@@ -289,59 +281,16 @@ describe('BoardViewMenu', () => {
         <BoardViewMenu
           presetPicker={null} overlayPicker={null} density="standard" onDensityChange={() => {}}
           cardLayout="expanded" onCardLayoutChange={() => {}}
-          allSwimlanesCollapsed={collapsed} allSwimlanesExpanded={!collapsed}
-          allColumnsCollapsed={false} allColumnsExpanded
-          onCollapseSwimlanes={() => setCollapsed(true)} onExpandSwimlanes={() => setCollapsed(false)}
-          onCollapseColumns={() => {}} onExpandColumns={() => {}} showArchived={false} onToggleArchived={() => {}}
+          allColumnsCollapsed={collapsed} allColumnsExpanded={!collapsed}
+          onCollapseColumns={() => setCollapsed(true)} onExpandColumns={() => setCollapsed(false)} showArchived={false} onToggleArchived={() => {}}
         />
       )
     }
     const user = userEvent.setup()
     render(<Harness />)
     await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    expect(panel().getByRole('button', { name: 'Expand all' })).toHaveFocus()
-  })
-})
-
-describe('BoardViewMenu lane announcements (#2323)', () => {
-  const status = () => screen.getByTestId('view-menu-lanes-status')
-
-  it('announces Collapse all and Expand all by mouse, with the lane count', async () => {
-    const user = userEvent.setup()
-    setup({ laneCount: 3, allSwimlanesExpanded: false })
-    await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 3 lanes'))
-    await user.click(panel().getByRole('button', { name: 'Expand all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Expanded all 3 lanes'))
-  })
-
-  it('announces by keyboard, and re-announces an identical repeat', async () => {
-    const user = userEvent.setup()
-    setup({ laneCount: 1, allSwimlanesExpanded: false })
-    await user.click(trigger())
-    const collapse = panel().getByRole('button', { name: 'Collapse all' })
-    collapse.focus()
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 1 lane'))
-    // The same message again must be cleared then re-set so a screen reader speaks it twice.
-    const seen: string[] = []
-    const obs = new MutationObserver(() => seen.push(status().textContent ?? ''))
-    obs.observe(status(), { childList: true, characterData: true, subtree: true })
-    collapse.focus()
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 1 lane'))
-    obs.disconnect()
-    expect(seen).toContain('')
-  })
-
-  it('omits the count when unknown', async () => {
-    const user = userEvent.setup()
-    setup({ allSwimlanesExpanded: false })
-    await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all lanes'))
+    await user.click(panel().getByRole('button', { name: 'Hide all' }))
+    expect(panel().getByRole('button', { name: 'Show all' })).toHaveFocus()
   })
 })
 

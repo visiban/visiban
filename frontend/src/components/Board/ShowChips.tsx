@@ -261,27 +261,3 @@ export function BoardCountStatus({ active, drawn, total, laneCount, inProgress =
     </>
   );
 }
-
-/**
- * The toolbar's Collapse all / Expand all lanes button (#2308, moved into the toolbar by
- * #2926). Borderless; the visible label says what a click does, " lanes" is for screen
- * readers. The live region is always mounted so the result is announced.
- */
-export function CollapseAllLanesButton({ allLanesCollapsed, laneCount, onToggle }: { allLanesCollapsed: boolean; laneCount: number; onToggle: () => void }) {
-  const { message, announce } = useLiveAnnouncer();
-  return (
-    <>
-      {laneCount > 0 && (
-        <button
-          type="button"
-          data-testid="show-chips-toggle-lanes"
-          onClick={() => { announce(laneStateMessage(!allLanesCollapsed, laneCount)); onToggle(); }}
-          className={`inline-flex items-center h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 ${toolbarFocusRing}`}
-        >
-          {allLanesCollapsed ? "Expand all" : "Collapse all"}<span className="sr-only"> lanes</span>
-        </button>
-      )}
-      <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{message}</span>
-    </>
-  );
-}
