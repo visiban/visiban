@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import OverflowMenu from '../components/Layout/OverflowMenu'
-import { notchLeft, MENU_ATTACH_GAP } from '../components/Common/MenuNotch'
+import { notchLeft, MENU_ATTACH_GAP } from '../utils/menuNotch'
 
 // #3122: the board header's menus attach to their trigger: 8px below it, left-aligned, with a 10px notch, and the
 // trigger takes the open tint.

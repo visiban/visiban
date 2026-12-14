@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "./MenuNotch";
+import MenuNotch from "./MenuNotch";
+import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {

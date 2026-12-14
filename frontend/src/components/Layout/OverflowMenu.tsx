@@ -6,7 +6,8 @@ import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visi
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
 import { useTypeahead } from "../../hooks/useTypeahead";
-import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "../Common/MenuNotch";
+import MenuNotch from "../Common/MenuNotch";
+import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 
 const PANEL_MIN_WIDTH = 240;
 

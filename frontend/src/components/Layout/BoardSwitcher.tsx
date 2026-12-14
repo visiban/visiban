@@ -10,7 +10,8 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { formatShortcut } from "../../utils/platform";
 import { buildFlowIndex, buildSwitcherSections, homeGroupName } from "./shellNavModel";
 import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
-import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "../Common/MenuNotch";
+import MenuNotch from "../Common/MenuNotch";
+import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 
 /**
  * The board page's `h1` button and its "Switch board" popover (#2473). The
