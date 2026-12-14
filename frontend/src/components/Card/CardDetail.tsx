@@ -1163,7 +1163,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (e.key === "Enter" && !isImeComposing(e)) {
       e.preventDefault();
       (e.target as HTMLInputElement).blur(); // blur triggers save
-      if (closeEditorOnEnter) onClose();
+      if (closeEditorOnEnter) requestClose(); // #3128: a changed description still asks
     }
     // Escape is handled by the useEscapeStack registration (priority 43), not here (#2036).
   };

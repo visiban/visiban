@@ -1132,6 +1132,17 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(props.onClose).toHaveBeenCalledOnce()
   })
 
+  it('Enter in the title with "close on Enter" on waits for Discard', () => {
+    setViewport(1280)
+    const props = defaultProps()
+    render(<CardDetail {...props} closeEditorOnEnter />)
+    hold()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: /title/i }), { key: 'Enter' })
+    expect(props.onClose).not.toHaveBeenCalled()
+    discard()
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
   it('the phone "Board" back button waits for Discard', () => {
     setViewport(390)
     mountBoard()

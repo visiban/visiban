@@ -25,7 +25,7 @@ Every way out of an open, changed description asks first. Nothing is saved unles
 | What you do | What happens |
 |---|---|
 | **Escape** | Asks **Discard unsaved changes?** in the editor. **Discard** restores the saved text and leaves edit mode; the card stays open. |
-| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, or **‹ parent** | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
+| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, **‹ parent**, or Enter in the title when "close on Enter" is on | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
 | Pressing outside the card, on the board or on another control (a toolbar or navigation link) | Asks the same question, and that press does nothing else. **Discard** closes the card; press the control again if you still want it. |
 | The **Comments and history** or **Children** tab | Asks the same question. **Discard** switches tabs. |
 | Another card: **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, the command palette, a related card | Asks the same question. **Discard** opens the other card. |
