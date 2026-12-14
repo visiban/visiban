@@ -1360,7 +1360,7 @@ export default function FilterPanel({
     <>
       {/* Tooltip forwards its node to the child's own ref, so the trigger ref could sit on the span; it lives on the button inside it. */}
       <Tooltip content={tooltipText} disabled={open}>
-        <span className="inline-flex shrink-0">
+        <span className="inline-flex shrink-0 max-sm:flex-auto">
         <button
           ref={triggerRef}
           type="button"
@@ -1369,15 +1369,15 @@ export default function FilterPanel({
           aria-pressed={filterBarShown}
           onClick={toggle}
           onKeyDown={onTriggerKeyDown}
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:w-full max-sm:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-controls={open ? `${id}-panel` : undefined}
           aria-label={`${onOpenViewOptions ? "Filters and view options" : "Filters"}${activeCount > 0 ? `, ${activeCount} active` : ""}`}
         >
-          {icon}
-          {/* Icon-only on phones (#2333); the count badge stays. aria-label above names the button. */}
-          <span className="max-sm:sr-only">Filters</span>
+          {/* #3126: on phones a labeled button with no icon, beside Lanes and View; the count badge stays. */}
+          {!isPhone && icon}
+          <span>Filters</span>
           {activeCount > 0 && " "}
           {activeCount > 0 && (
             // Scales in once as the bar hides (#2696): keyed on the bar so it replays only on that change, and not at all

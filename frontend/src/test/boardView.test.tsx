@@ -2639,7 +2639,7 @@ describe('BoardView', () => {
       expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
     })
 
-    it('the toolbar button is not drawn on a phone (PhoneBoard has its own)', async () => {
+    it('on a phone the action row ends with a 44px "+" named Add column (#3126)', async () => {
       setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2649,7 +2649,9 @@ describe('BoardView', () => {
       try {
         render(<BoardView {...defaultProps()} />)
         await act(async () => {})
-        expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+        expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
+        expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
+        expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
       } finally {
         Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
@@ -5974,20 +5976,35 @@ describe('BoardView phone layout (#2277)', () => {
     expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
   })
 
-  it('one Filter button opens the View options on phones, and View keeps its own button above (#2340)', async () => {
+  it('on phones Filters, Lanes and View are labeled buttons, and View opens its own sheet (#3126)', async () => {
     mockPhone(true)
     mockSearchParams = new URLSearchParams()
     mockBoardContextValue = defaultContext({ board: makeBoard() })
     render(<BoardView currentUser={fakeUser} />)
-    const filter = screen.getByRole('button', { name: 'Filters and view options' })
-    expect(screen.getByRole('button', { name: 'View' })).toHaveClass('max-sm:hidden')
+    const row = screen.getByTestId('board-controls')
+    const filter = within(row).getByRole('button', { name: 'Filters' })
+    expect(filter).toHaveTextContent('Filters')
+    const view = within(row).getByTestId('view-menu-trigger')
+    expect(view).toHaveTextContent(/^View/)
+    expect(view).not.toHaveClass('max-sm:hidden')
+    // Filters no longer hands off to View: its sheet has no View options button.
     fireEvent.click(filter)
-    fireEvent.click(within(screen.getByTestId('filter-panel')).getByRole('button', { name: 'View options' }))
-    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
-    expect(await screen.findByRole('dialog', { name: 'View options' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('filter-panel')).queryByRole('button', { name: 'View options' })).not.toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument())
+    fireEvent.click(view)
+    const sheet = await screen.findByRole('dialog', { name: 'View options' })
+    expect(sheet).toHaveAttribute('data-variant', 'sheet')
+    expect(sheet).toHaveAttribute('aria-modal', 'true')
+    expect(within(sheet).getByRole('heading', { name: 'View' })).toBeInTheDocument()
+    expect(within(sheet).getByTestId('phone-sheet-handle')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'View options' })).not.toBeInTheDocument())
-    expect(filter).toHaveFocus()
+    expect(view).toHaveFocus()
+    fireEvent.click(view)
+    await screen.findByRole('dialog', { name: 'View options' })
+    fireEvent.click(screen.getByTestId('view-menu-scrim'))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'View options' })).not.toBeInTheDocument())
   })
 
   it('keeps the grid above phone width', () => {

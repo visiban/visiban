@@ -342,7 +342,7 @@ export function ViewToggle({
     >
       <button
         onClick={() => onChange(val)}
-        className={`text-sm px-3 h-10 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
+        className={`text-sm px-3 h-10 max-sm:h-11 max-sm:w-full max-sm:px-1 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
           view === val
             ? "text-fg font-bold border-primary"
             : muted
@@ -359,7 +359,8 @@ export function ViewToggle({
     </Tooltip>
   );
   return (
-    <div className="flex w-max items-center gap-1">
+    // #3126: on phones the tabs split the width equally (Board | Summary | Analytics), so none is ever clipped.
+    <div className="flex w-max items-center gap-1 max-sm:grid max-sm:grid-flow-col max-sm:auto-cols-fr max-sm:w-full max-sm:gap-0">
       {btn("Board", "board", "b", undefined, showLens && deemphasizeBoard)}
       {showLens && btn("Lens", "lens", "l")}
       {btn("Summary", "summary", "s")}
@@ -825,14 +826,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const isPhone = useIsPhoneViewport();
   const presetPickerRef = useRef<HTMLSpanElement>(null);
   const focusPresetTrigger = useCallback(() => {
-    // On phones the View button is `max-sm:hidden` (#2340), so a focus() on it would
-    // drop focus to <body>. The Filter trigger (a sibling in the same toolbar row)
-    // is the visible entry to the View panel there.
-    const filterTrigger = isPhone
-      ? presetPickerRef.current?.parentElement?.querySelector<HTMLButtonElement>('button[data-tour-step="filter"]')
-      : null;
-    (filterTrigger ?? presetPickerRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]"))?.focus();
-  }, [isPhone]);
+    // The View button is visible at every width now, phones included (#3126; before, Filters stood in, #2340).
+    presetPickerRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
+  }, []);
   const presetNotice = boardPreset.notice;
   const presetMenuActions = [
     ...(presetModified && activePreset
@@ -2195,14 +2191,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [overflowSeen, markOverflowSeen] = useOverflowSeenPref();
   const [overflowOpen, setOverflowOpen] = useState(false);
   const isLargeViewport = useIsLargeViewport();
-  // Phones (#2340): one Filter button opens both panels. Its "View options" button hands
-  // the Filter trigger to the View panel, which anchors to it and returns focus there.
-  const filterTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [viewOpenRequest, setViewOpenRequest] = useState(0);
-  const openViewFromFilter = useCallback((trigger: HTMLButtonElement) => {
-    filterTriggerRef.current = trigger;
-    setViewOpenRequest((n) => n + 1);
-  }, []);
   const [confirmDeleteColumn, setConfirmDeleteColumn] = useState<Column | null>(null);
   // A drop into a confirm-on-entry column waiting on its checklist (#1101).
   const [pendingPolicyMove, setPendingPolicyMove] = useState<{
@@ -5080,20 +5068,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     <>
               {childrenMode ? (
                 // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
-                // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
-                // options, as the design ruling says, and opens them directly.
-                isPhone && (
-                  <button
-                    type="button"
-                    data-filters-trigger
-                    aria-haspopup="dialog"
-                    aria-label="View options"
-                    onClick={(e) => openViewFromFilter(e.currentTarget)}
-                    className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                  >
-                    {FilterIcon}
-                  </button>
-                )
+                // its chips are absent (#2370 fix A8). On phones View is its own labeled button now (#3126).
+                null
               ) : (
               <FilterPanel
                 phoneOrder={isPhone}
@@ -5118,7 +5094,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 ignoredLaneRuleCount={ignoredLaneRuleCount}
                 onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
-                onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
               />
               )}
     </>
@@ -5128,7 +5103,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <span ref={presetPickerRef} className="contents">
                 <BoardViewMenu
                   icon={ViewMenuIcon}
-                  phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
+                  phone={isPhone}
                   showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
                   childBoards={childBoards}
                   childBoardsBadge={giveWayStep >= 2}
@@ -5242,7 +5217,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               </span>
     </>
   );
-  const filtersAndView = <>{filtersControl}{viewControl}</>;
 
   // #3124 — the Lanes menu: one home for the lane controls. Shown on the Board tab of a board with columns and lanes
   // in Cards and Matrix modes (Children mode has its own lane picker in View).
@@ -5263,7 +5237,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ) : undefined}
       onFilterByLane={childrenMode ? undefined : () => openLaneFilters()}
       laneOrder={laneOrderShown ? (
-        <LaneOrderControl variant="menu" statusHost={isPhone ? null : laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        <LaneOrderControl variant="menu" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       ) : undefined}
       isAdmin={isAdmin}
       allCollapsed={allLanesCollapsed}
@@ -5287,6 +5261,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // and maintenance mode (canEdit false) makes the toolbar read-only. It appends, as that empty state does.
   const openAddColumnAtEnd = () => { setInsertPosition(null); setShowAddColumn(true); };
   const addColumnShown = view === "board" && !isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
+  // #3126: the phone action row ends with "+" (Add column) for admins, under the same gate.
+  const phoneAddColumnShown = view === "board" && isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
   // #3026 — the same gate, plus at least one lane: with none, the empty state's "+ Add swimlane" is the control.
   const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
   const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
@@ -5342,14 +5318,38 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
-          // Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs. Unchanged by #3123.
+          // #3126 (fixes #3079): below 600px the toolbar is an equal-width tab bar, then an action row of labeled
+          // buttons that each open a bottom sheet (Filters, Lanes, View, then + for admins), the quick filters, and
+          // the counts as a caption. Every row wraps; nothing scrolls sideways. Phones never fold the tabs (#2927).
+          <>
           <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
-          <div data-testid="board-toolbar" className="min-h-10 flex flex-nowrap items-center gap-x-1 gap-y-1 px-3">
-            {tabStrip}
-            <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>
-            {tierOneRight}
-          </div>
+            <div data-testid="board-toolbar" className="min-h-11 flex items-center px-4 border-b border-line">{tabStrip}</div>
           </BoardTabsRowReveal>
+          <div ref={setControlsRowEl} data-testid="board-controls" className="flex flex-wrap items-center gap-1 px-4 pt-2 pb-2.5">
+            {!childrenMode && filtersControl}
+            {lanesMenuShown && lanesMenu}
+            {viewControl}
+            {phoneAddColumnShown && (
+              <button
+                type="button"
+                data-testid="toolbar-add-column"
+                aria-label="Add column"
+                onClick={openAddColumnAtEnd}
+                className="inline-flex items-center justify-center w-11 h-11 rounded border border-line-strong bg-surface text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <svg aria-hidden="true" data-testid="add-column-plus" className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+              </button>
+            )}
+            {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full pt-1">{toolbarChips}</div>}
+            {quickFiltersShown && (
+              <div data-testid="board-phone-caption" className="basis-full pt-1 text-[13px] text-fg-secondary">
+                <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
+              </div>
+            )}
+          </div>
+          <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-4 pb-1.5 empty:hidden" />
+          {tierOneRight}
+          </>
         ) : (
           <>
             {/* #3123 give-way step 4: the shown tabs take their own line above the row. This line is what the #2927
@@ -5546,16 +5546,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <button type="button" aria-label="Dismiss notice" onClick={dismissLaneNotice} className="w-6 h-6 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             <span aria-hidden="true">×</span>
           </button>
-        </div>
-      )}
-      {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
-          Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
-      {laneOrderShown && isPhone && (
-        <div data-testid="phone-lanes-row" className="flex items-center gap-2 pr-3 bg-surface border-b border-line shrink-0">
-        <div className="flex-1 min-w-0 [&>[data-lane-order]]:border-b-0">
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
-        </div>
-        {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
         </div>
       )}
       {laneReorder.prompt}

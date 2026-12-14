@@ -11,6 +11,8 @@ import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnounc
 import type { CardDensity } from "../../types";
 import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 
 interface Props {
   /** Icon shown before the "View" label. */
@@ -55,6 +57,11 @@ interface Props {
    * `anchorRef` (the Filter trigger), which also takes focus back on Escape or Tab-off.
    */
   phoneHandoff?: { openRequest: number; anchorRef: React.RefObject<HTMLButtonElement | null> };
+  /**
+   * #3126 — below 600px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
+   * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
+   */
+  phone?: boolean;
   /**
    * Children mode's options (#2370): Lanes, Show done cards, Blocked only, Planned. Passed only while Children is
    * shown, and drawn first, so they live in the View menu (and, on phones, behind Filters through the handoff).
@@ -128,9 +135,15 @@ export default function BoardViewMenu(props: Props) {
   // Popover tier 25; the pickers inside pass escapePriority={26} so Escape closes
   // an open picker menu first.
   useDropdownEscape(open, close, returnFocusRef, 25);
+  // #3126: a phone sheet dims the page, so it is modal: Tab stays inside, and focus goes back to the trigger.
+  const phone = props.phone === true;
+  // Phone copy (no M hint, "Applies on wider screens only") follows the sheet and the older Filters handoff alike.
+  const phoneCopy = phone || !!props.phoneHandoff;
+  useFocusTrap(panelRef, open && phone, () => returnFocusRef.current);
 
   useEffect(() => {
-    if (!open) return;
+    // The phone sheet closes from its scrim, Close and Escape; a scroll inside the page under it must not close it.
+    if (!open || phone) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
@@ -154,7 +167,7 @@ export default function BoardViewMenu(props: Props) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, phone]);
 
   const FOCUSABLE = 'button:not([disabled]),select:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])'
   const focusablesInPanel = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
@@ -162,9 +175,9 @@ export default function BoardViewMenu(props: Props) {
   // The panel is portaled to <body>, so move focus into it on open; otherwise
   // Tab from the View button would skip it entirely (keyboard parity, #2269).
   useEffect(() => {
-    if (open && anchor) focusablesInPanel()[0]?.focus()
+    if (open && (anchor || phone)) focusablesInPanel()[0]?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus once per open, not per render
-  }, [open, anchor !== null])
+  }, [open, anchor !== null || phone])
 
   // A button that disables itself on press (Collapse all) would drop focus to <body>;
   // hand it to the enabled sibling of the pair instead.
@@ -182,7 +195,7 @@ export default function BoardViewMenu(props: Props) {
   // Tab off either end of the panel closes it and hands focus back to the trigger,
   // so the order stays trigger -> panel -> next toolbar control.
   const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab") return
+    if (phone || e.key !== "Tab") return
     const items = focusablesInPanel()
     const edge = e.shiftKey ? items[0] : items[items.length - 1]
     if (items.length > 0 && document.activeElement !== edge) return
@@ -199,7 +212,7 @@ export default function BoardViewMenu(props: Props) {
 
   const openAt = (el: HTMLButtonElement | null) => {
     returnFocusRef.current = el;
-    const rect = el?.getBoundingClientRect();
+    const rect = phone ? undefined : el?.getBoundingClientRect();
     if (rect) setAnchor({ top: rect.bottom + 4, right: Math.max(POPOVER_VIEWPORT_MARGIN, Math.min(window.innerWidth - rect.right, window.innerWidth - PANEL_WIDTH - POPOVER_VIEWPORT_MARGIN)) });
     setOpen(true);
   };
@@ -239,25 +252,33 @@ export default function BoardViewMenu(props: Props) {
     </button>
   );
 
-  const panel = open && anchor ? (
+  const panel = open && (anchor || phone) ? (
+    <>
+    {phone && <div aria-hidden="true" data-testid="view-menu-scrim" className={PHONE_SHEET_SCRIM} onClick={() => { close(); returnFocusRef.current?.focus(); }} />}
     <div
       ref={panelRef}
       id={panelId}
       role="dialog"
       aria-label="View options"
+      aria-modal={phone || undefined}
       data-testid="view-menu-panel"
+      data-variant={phone ? "sheet" : "popover"}
       data-shortcut-scope="popover"
       onKeyDown={onPanelKeyDown}
       onFocusCapture={(e) => { lastFocusRef.current = e.target }}
-      style={{ position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
-      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"
+      style={phone || !anchor ? undefined : { position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
+      className={phone
+        ? `${PHONE_SHEET_PANEL} space-y-3 text-sm [&_button]:min-h-11 [&_label]:min-h-11`
+        : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"}
     >
-      <h2 className="text-sm font-semibold text-fg">View</h2>
+      {phone
+        ? <PhoneSheetHeader title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
+        : <h2 className="text-sm font-semibold text-fg">View</h2>}
 
       {props.showAs && (
         // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.
-        <div role="group" aria-label="Show as" aria-keyshortcuts={props.phoneHandoff ? undefined : "M"} data-testid="show-mode">
-          <span className={SECTION_LABEL}>Show as{!props.phoneHandoff && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
+        <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy ? undefined : "M"} data-testid="show-mode">
+          <span className={SECTION_LABEL}>Show as{!phoneCopy && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
           <div className="flex border border-line-strong rounded overflow-hidden">
             {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0))}
           </div>
@@ -289,7 +310,7 @@ export default function BoardViewMenu(props: Props) {
         {/* The one-line Compact card ignores density, so say so while it is on. Phones (`phoneHandoff`)
             ignore the layout pref (PhoneBoard passes no `compact`), so density always applies there. */}
         <p id={`${id}-density-hint`} className={SECTION_HINT}>
-          {cardLayout === "compact" && !props.phoneHandoff ? "No visible change while the layout is Compact." : "How much each card shows."}
+          {cardLayout === "compact" && !phoneCopy ? "No visible change while the layout is Compact." : "How much each card shows."}
         </p>
       </div>
 
@@ -300,7 +321,7 @@ export default function BoardViewMenu(props: Props) {
           {segment("Compact", cardLayout === "compact", () => onCardLayoutChange("compact"), false)}
         </div>
         <p id={`${id}-layout-hint`} className={SECTION_HINT}>
-          {props.phoneHandoff ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
+          {phoneCopy ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
         </p>
       </div>
 
@@ -364,6 +385,7 @@ export default function BoardViewMenu(props: Props) {
 
       </>)}
     </div>
+    </>
   ) : null;
 
   const hint = props.childBoards ?? null;
@@ -382,13 +404,14 @@ export default function BoardViewMenu(props: Props) {
         // #3125: with a child-board hint the name says so in every form ("View options, this board has 4 child boards").
         aria-label={hint ? viewTriggerName(hint) : undefined}
         data-tour-step="view-menu"
-        className={`${props.phoneHandoff ? "max-sm:hidden " : ""}inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        data-testid="view-menu-trigger"
+        className={`${phone ? "flex-auto h-11 px-2 " : `${props.phoneHandoff ? "max-sm:hidden " : ""}h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
         }`}
       >
-        {props.icon}
-        {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
-        <span className="max-sm:sr-only">View</span>
+        {/* #3126: on phones a labeled button with no icon; before, icon-only (#2333). */}
+        {!phone && props.icon}
+        <span className={phone ? undefined : "max-sm:sr-only"}>View</span>
         {hint && (
           // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
           // never the active-filter tint).
@@ -400,9 +423,9 @@ export default function BoardViewMenu(props: Props) {
             </span>
           </>
         )}
-        <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        {!phone && <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        </svg>}
       </button>
       </Tooltip>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="view-menu-lanes-status">{laneAnnouncement}</span>

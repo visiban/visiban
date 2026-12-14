@@ -7,6 +7,7 @@ import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
 import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 import MenuNotch from "../Common/MenuNotch";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import Tooltip from "../Common/Tooltip";
 
 /** The canvas's Lanes panel width (#3124). */
@@ -128,7 +129,7 @@ export default function LanesMenu(props: Props) {
 
   const panel = (
     <>
-      {phone && open && <div aria-hidden="true" data-testid="lanes-menu-scrim" className="fixed inset-0 z-40 bg-backdrop/60" onClick={() => { close(); triggerRef.current?.focus(); }} />}
+      {phone && open && <div aria-hidden="true" data-testid="lanes-menu-scrim" className={PHONE_SHEET_SCRIM} onClick={() => { close(); triggerRef.current?.focus(); }} />}
       {!phone && open && anchor && <MenuNotch top={anchor.top} left={anchor.notch} />}
       <div
         ref={panelRef}
@@ -147,17 +148,11 @@ export default function LanesMenu(props: Props) {
         onClickCapture={(e) => { if ((e.target as Element).closest?.("[data-save-board-order-open]")) close(); }}
         style={phone ? undefined : { position: "fixed", top: anchor?.top ?? 0, left: anchor?.left ?? 0, width: LANES_PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
         className={phone
-          ? `fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl bg-surface border-t border-line-strong shadow-xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`
+          ? `${PHONE_SHEET_PANEL} ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`
           : `z-50 overflow-y-auto bg-surface border border-line-strong rounded-lg shadow-lg p-3 ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`}
       >
         {phone ? (
-          <div className="pt-2">
-            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-line-strong" />
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-fg">Lanes</h2>
-              <button type="button" aria-label="Close" onClick={() => { close(); triggerRef.current?.focus(); }} className={`min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center ${focusRing}`}><span aria-hidden="true">×</span></button>
-            </div>
-          </div>
+          <PhoneSheetHeader title="Lanes" onClose={() => { close(); triggerRef.current?.focus(); }} />
         ) : (
           <h2 className="text-sm font-semibold text-fg">Lanes</h2>
         )}
@@ -233,7 +228,7 @@ export default function LanesMenu(props: Props) {
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => (open ? close() : openMenu())}
-          className={`inline-flex items-center justify-center gap-1.5 ${phone ? "h-11 px-3" : "h-9 px-3 [@media(pointer:coarse)]:min-h-11"} max-w-[18rem] text-sm rounded border transition motion-reduce:transition-none shrink-0 ${focusRing} ${
+          className={`inline-flex items-center justify-center gap-1.5 ${phone ? "h-11 px-2 flex-auto" : "h-9 px-3 [@media(pointer:coarse)]:min-h-11 max-w-[18rem]"} text-sm rounded border transition motion-reduce:transition-none shrink-0 ${focusRing} ${
             open ? "text-info-on-tint bg-info/10 border-info/40" : props.sortActive ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "text-fg border-line-strong hover:bg-surface-hover"
           }`}
         >

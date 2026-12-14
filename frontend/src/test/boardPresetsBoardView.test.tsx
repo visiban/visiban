@@ -433,7 +433,7 @@ describe('BoardView — board presets (#1146)', () => {
       expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
     })
 
-    it('returns focus to the Filter button on phones, where View is hidden (#2344)', async () => {
+    it('returns focus to the View button on phones, where View is its own labeled button (#2344, #3126)', async () => {
       const user = userEvent.setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -444,10 +444,10 @@ describe('BoardView — board presets (#1146)', () => {
         renderBoard()
         await choosePreset(user, 'Default')
         await user.click(within(screen.getByTestId('preset-notice')).getByRole('button', { name: 'Undo' }))
-        expect(screen.getByRole('button', { name: /^Filters and view options/ })).toHaveFocus()
+        expect(screen.getByTestId('view-menu-trigger')).toHaveFocus()
         await choosePreset(user, 'Classic')
         await user.click(screen.getByRole('button', { name: 'Dismiss notification' }))
-        expect(screen.getByRole('button', { name: /^Filters and view options/ })).toHaveFocus()
+        expect(screen.getByTestId('view-menu-trigger')).toHaveFocus()
       } finally {
         Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
