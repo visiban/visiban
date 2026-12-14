@@ -4,8 +4,13 @@ import { isCustomFieldFilterValueActive as isCustomFieldFilterActive } from "./c
 import { isDimensionField } from "./stages";
 import { isDimensionFilterActive, type DimensionFilterResolution } from "./dimensionFilter";
 import type { MatrixDimensionFilter } from "./dimensionMatrix";
-import { isDueRangeActive } from "./dueRangeFilter";
-import { cardJoinDimensionCount } from "./filterCards";
+import { isLaneFilterActive } from "./laneFilter";
+
+/** The most lane ids the matrix endpoint's `lane` parameter takes (`dimension_matrix._MAX_LIST`). */
+export const MATRIX_MAX_LANE_IDS = 100;
+
+/** The note's name for a lane filter past that cap; the one left-out filter that `join=or` never widens. */
+export const MATRIX_LANE_CAP_NOTE = "lane filter (keeps more than 100 lanes)";
 
 /**
  * How the Filter panel's dimension filters (#2653) reach the matrix (#2746). A dimension's Resolution, Unassigned and
@@ -91,23 +96,50 @@ export function matrixLockedDimensionIds(
     .map((d) => d.id);
 }
 
-/** Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924, #2746). */
+/**
+ * The due-date params for the matrix. "Today" and "this week" are read against the board's `todayStr` (the user's
+ * time zone), so they go out as an explicit `dueFrom` / `dueTo` range, narrowed by a Custom range if both are stored,
+ * and Cards and Matrix return the same cards. "Overdue" stays a preset: both views use the instance's date for it
+ * (#2313). The bounds are inclusive, so "this week" (today and the next 6 days) ends at today + 6.
+ */
+export function matrixDueParams(
+  dueDate: FilterState["dueDate"] | undefined,
+  dueRange: FilterState["dueRange"],
+  todayStr: string,
+): { due: FilterState["dueDate"]; dueFrom?: string; dueTo?: string } {
+  let due = dueDate ?? null;
+  let from = dueRange?.from;
+  let to = dueRange?.to;
+  if (due === "today" || due === "this_week") {
+    const end = new Date(Date.parse(`${todayStr}T00:00:00Z`) + (due === "today" ? 0 : 6) * 86_400_000).toISOString().slice(0, 10);
+    from = from !== undefined && from > todayStr ? from : todayStr;
+    to = to !== undefined && to < end ? to : end;
+    due = null;
+  }
+  return { due, ...(from ? { dueFrom: from } : {}), ...(to ? { dueTo: to } : {}) };
+}
+
+/**
+ * Active Filter-panel filters the matrix does not apply, each with its reason, named in the matrix's one-line note
+ * (#1924, #2746). Since #3075 the endpoint applies due date, blocked only, planned, match any, the labels' All / Any
+ * and the lane filter (as the lanes it keeps); what is left needs data or rules only the browser has.
+ */
 export function matrixIgnoredFilterNames(
   filters: FilterState,
   defs: Pick<CustomFieldDefinition, "id" | "field_type" | "is_dimension">[],
+  { laneFilterApplied = true }: { laneFilterApplied?: boolean } = {},
 ): string[] {
   const out: string[] = [];
-  if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
-  if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields");
-  if (filters.blockedOnly) out.push("blocked only");
-  // The matrix endpoint ANDs assignee, label and priority; say so when the user asked for "any".
-  if (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) out.push("match any");
-  if (filters.subColumnIds?.length) out.push("sub-columns");
-  if (filters.trackStates?.length) out.push("track states");
-  if (filters.laneFilter?.items?.length) out.push("lane filter");
-  if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
-  if (filters.parentLaneFilter != null) out.push("parent lane");
-  if (filters.plannedFilter) out.push("planned");
-  if (filters.entryFilter !== undefined) out.push("entry requirements");
+  // Operators (wildcards, relative dates, number ranges, "has all of") are matched by browser-side rules per field type.
+  if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields (this condition works only in Cards)");
+  // Sub-column and track state read the stage structure of each card's column, built in the browser.
+  if (filters.subColumnIds?.length) out.push("sub-columns (works only in Cards)");
+  if (filters.trackStates?.length) out.push("track states (works only in Cards)");
+  if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push(MATRIX_LANE_CAP_NOTE);
+  // A parent on a board you cannot open is hidden from you; only your own board view knows which.
+  if (filters.parentFilter !== undefined && filters.parentFilter !== "any") out.push("parent (depends on which boards you can open)");
+  if (filters.parentLaneFilter != null) out.push("parent lane (depends on which boards you can open)");
+  // Unmet entry requirements are counted over every card field and lane field set, in the browser.
+  if (filters.entryFilter !== undefined) out.push("entry requirements (works only in Cards)");
   return out;
 }

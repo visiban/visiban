@@ -533,6 +533,16 @@ describe('FilterPanel Active rows (#2315, #2692)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...active, blockedOnly: false })
   })
 
+  it('removing the Label row also drops its Any, so picking two labels again matches all (#3048)', async () => {
+    const u = userEvent.setup()
+    const { onChange } = setup({ filters: { ...active, labelJoin: 'or' }, onSaveFilter: vi.fn() })
+    await open(u)
+    await u.click(within(screen.getByTestId('filter-panel-active')).getByRole('button', { name: 'Remove Label filter' }))
+    const next = onChange.mock.calls.at(-1)![0] as FilterState
+    expect(next.labelIds).toEqual([])
+    expect(next).not.toHaveProperty('labelJoin')
+  })
+
   it('Clear all resets to the empty filter', async () => {
     const u = userEvent.setup()
     const { onChange } = setup({ filters: active, onSaveFilter: vi.fn() })

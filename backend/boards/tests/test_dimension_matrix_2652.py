@@ -13,7 +13,8 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition,
+    Board, BoardMembership, Card, CardDimensionPlan, CardParentLink, CardRelation, Column, ColumnEntryRequirement,
+    CustomFieldDefinition, Label,
     CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
 from boards.serializers import DimensionMatrixSerializer
@@ -454,6 +455,169 @@ class DimensionMatrixQueryCountTests(_Base):
         self.card("P")
         self.assertEqual(self._count(), 10)
         self.assertEqual(self.get().data["rows"][0]["child_count"], 0)
+
+
+class DimensionMatrixFilterParity3075Tests(_Base):
+    """#3075 — the rest of the Filter panel: due date, blocked, planned, label match and the join."""
+
+    def test_label_match_all_and_absent_stays_any(self):
+        bug = Label.objects.create(board=self.board, name="Bug", color="#f00")
+        ui = Label.objects.create(board=self.board, name="UI", color="#0f0")
+        both = self.card("Both")
+        both.labels.add(bug, ui)
+        one = self.card("One")
+        one.labels.add(bug)
+        self.card("None")
+        ids = f"{bug.pk},{ui.pk}"
+        self.assertEqual(self.ids(self.get(label=ids)), [both.pk, one.pk])  # absent: any (API unchanged)
+        self.assertEqual(self.ids(self.get(label=ids, label_match="any")), [both.pk, one.pk])
+        self.assertEqual(self.ids(self.get(label=ids, label_match="all")), [both.pk])
+
+    def test_due_presets_and_range(self):
+        from boards.card_signals import signal_today
+
+        today = signal_today()
+        past = self.card("Past")
+        past_done = self.card("Past, done", column=self.done)
+        self.done.is_done = True
+        self.done.save(update_fields=["is_done"])
+        due_today = self.card("Today")
+        later = self.card("In 3 days")
+        far = self.card("In 30 days")
+        nodue = self.card("No due")
+        last_day = self.card("In 6 days")
+        next_week = self.card("In 7 days")
+        for c, d in ((past, -2), (past_done, -2), (due_today, 0), (later, 3), (far, 30), (last_day, 6), (next_week, 7)):
+            c.due_date = today + timedelta(days=d)
+            c.save(update_fields=["due_date"])
+        self.assertEqual(self.ids(self.get(due="overdue")), [past.pk])
+        self.assertEqual(self.ids(self.get(due="today")), [due_today.pk])
+        self.assertEqual(self.ids(self.get(due="this_week")), [due_today.pk, later.pk, last_day.pk])
+        self.assertEqual(self.ids(self.get(due="none")), [nodue.pk])
+        r = self.get(due_from=(today + timedelta(days=1)).isoformat(), due_to=(today + timedelta(days=30)).isoformat())
+        self.assertEqual(self.ids(r), [later.pk, far.pk, last_day.pk, next_week.pk])
+        self.assertEqual(self.ids(self.get(due_to=today.isoformat())), [past.pk, due_today.pk, past_done.pk])
+
+    def test_blocked_manual_and_by_relation(self):
+        manual = self.card("Manual")
+        manual.blocked_at = timezone.now()
+        manual.save(update_fields=["blocked_at"])
+        blocker = self.card("Blocker")
+        by_rel = self.card("By relation")
+        CardRelation.objects.create(from_card=blocker, to_card=by_rel, relation_type=CardRelation.Type.BLOCKS)
+        self.assertEqual(self.ids(self.get(blocked="true")), [manual.pk, by_rel.pk])
+        self.assertEqual(len(self.ids(self.get(blocked="false"))), 3)
+
+    def test_planned_hide_and_only(self):
+        parent = self.card("Parent")
+        child = self.card("Planned child")
+        CardParentLink.objects.create(parent=parent, child=child, needed_at_column=self.demo)
+        self.assertEqual(self.ids(self.get(planned="only")), [child.pk])
+        self.assertEqual(self.ids(self.get(planned="hide")), [parent.pk])
+
+    def test_join_or_across_card_dimensions_and_fields(self):
+        urgent = self.card("Urgent")
+        urgent.priority = "urgent"
+        urgent.save(update_fields=["priority"])
+        sec_done = self.card("Sec done", sec=("Approved", None))
+        neither = self.card("Neither", sec=("Pending", None))
+        seg = f"{self.sec.pk}:done"
+        self.assertEqual(self.ids(self.get(priority="urgent", seg=seg)), [])
+        r = self.get(priority="urgent", seg=seg, join="or")
+        self.assertEqual(self.ids(r), [urgent.pk, sec_done.pk])
+        self.assertEqual(r.data["total"], 2)
+        # Card dimensions only, and field dimensions only, each under or.
+        self.assertEqual(self.ids(self.get(priority="urgent", blocked="true", join="or")), [urgent.pk])
+        owner = User.objects.create_user(username="own3075", password="pass")
+        for c in (sec_done, neither):
+            CardDimensionPlan.objects.create(card=c, field_definition=self.fit, owner=owner)
+        # Sec done OR Fit unassigned: "Neither" has a Fit owner and Sec pending, so it fails both.
+        r = self.get(seg=seg, unassigned=str(self.fit.pk), join="or")
+        self.assertEqual(self.ids(r), [urgent.pk, sec_done.pk])
+        # Search still narrows under or.
+        self.assertEqual(self.ids(self.get(priority="urgent", seg=seg, join="or", search="Sec")), [sec_done.pk])
+
+    def test_join_or_counts_still_ignore_the_fields_own_seg(self):
+        urgent = self.card("Urgent", sec=("Pending", None))
+        urgent.priority = "urgent"
+        urgent.save(update_fields=["priority"])
+        self.card("Sec done", sec=("Approved", None))
+        self.card("Pending", sec=("Pending", None))
+        self.card("Skipped", sec=("Skip", None))
+        r = self.get(priority="urgent", seg=f"{self.sec.pk}:done", join="or")
+        self.assertEqual(r.data["total"], 2)
+        # Every Security segment shows what selecting it would add, as under join=and.
+        self.assertEqual(r.data["counts"][str(self.sec.pk)], {"open": 2, "done": 1, "na": 1, "unset": 0})
+        # Fit has no seg of its own: only the matching cards count.
+        self.assertEqual(r.data["counts"][str(self.fit.pk)], {"open": 0, "done": 0, "na": 0, "unset": 2})
+        # Sec's Unassigned filter still applies to its own counts under or.
+        owner = User.objects.create_user(username="own3075c", password="pass")
+        pending = Card.objects.get(board=self.board, title="Pending")
+        CardDimensionPlan.objects.create(card=pending, field_definition=self.sec, owner=owner)
+        r = self.get(priority="urgent", seg=f"{self.sec.pk}:done", unassigned=str(self.sec.pk), join="or")
+        self.assertEqual(r.data["counts"][str(self.sec.pk)]["open"], 1)
+
+    def test_other_boards_lane_and_label_ids_match_nothing(self):
+        other = _make_board(self.admin)
+        other_lane = Swimlane.objects.create(board=other, name="X", position=0)
+        other_label = Label.objects.create(board=other, name="Theirs", color="#00f")
+        mine = Label.objects.create(board=self.board, name="Mine", color="#f00")
+        tagged = self.card("Tagged")
+        tagged.labels.add(mine)
+        self.card("Plain")
+        self.assertEqual(self.ids(self.get(lane=str(other_lane.pk))), [])
+        for match in ("any", "all"):
+            with self.subTest(label_match=match):
+                self.assertEqual(self.ids(self.get(label=str(other_label.pk), label_match=match)), [])
+        self.assertEqual(self.ids(self.get(label=str(other_label.pk), join="or", priority="urgent")), [])
+        both = f"{mine.pk},{other_label.pk}"
+        self.assertEqual(self.ids(self.get(label=both, label_match="any")), [tagged.pk])
+        self.assertEqual(self.ids(self.get(label=both, label_match="all")), [])
+
+    def test_query_count_flat_with_and_join(self):
+        bug = Label.objects.create(board=self.board, name="Bug", color="#f00")
+        ui = Label.objects.create(board=self.board, name="UI", color="#0f0")
+        params = {"due": "overdue", "blocked": "true", "planned": "hide", "label": f"{bug.pk},{ui.pk}",
+                  "label_match": "all", "lane": f"{self.lane.pk},{self.lane_b.pk}"}
+
+        def count():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.get(**params).status_code, 200)
+            return len(ctx.captured_queries)
+
+        self.card("seed")
+        small = count()
+        for i in range(20):
+            self.card(f"N{i}").labels.add(bug, ui)
+        self.assertEqual(count(), small)
+
+    def test_invalid_values_are_400(self):
+        for params in ({"due": "soon"}, {"due": ""}, {"due_from": "2026-13-01"}, {"due_to": "tomorrow"},
+                       {"due_from": ""}, {"blocked": "yes"}, {"planned": "any"}, {"join": "xor"},
+                       {"label_match": "every"}):
+            with self.subTest(params=params):
+                r = self.get(**params)
+                self.assertEqual(r.status_code, 400)
+                self.assertEqual(r.data["code"], "invalid_query_param")
+
+    def test_query_count_flat_with_every_new_filter(self):
+        bug = Label.objects.create(board=self.board, name="Bug", color="#f00")
+        params = {"due": "this_week", "due_from": "2026-01-01", "blocked": "true", "planned": "hide",
+                  "label": str(bug.pk), "label_match": "all", "priority": "medium", "join": "or",
+                  "seg": f"{self.sec.pk}:open"}
+
+        def count():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.get(**params).status_code, 200)
+            return len(ctx.captured_queries)
+
+        self.card("seed", sec=("Pending", timezone.now()))
+        small = count()
+        # Same 9 as the unfiltered read: every filter is part of the one cards query.
+        self.assertEqual(small, 9)
+        for i in range(20):
+            self.card(f"N{i}", sec=("Pending", timezone.now())).labels.add(bug)
+        self.assertEqual(count(), small)
 
 
 class DimensionMatrixSchemaTests(_Base):

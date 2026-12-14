@@ -161,3 +161,10 @@ describe("filterCards — match any (#1309)", () => {
     expect(normalizeFiltersForSave({ ...EMPTY_FILTER, cardJoin: "or" }).cardJoin).toBe("or");
   });
 });
+
+describe('normalizeFiltersForSave and the label join (#3048)', () => {
+  it('keeps Any only while a label is picked', () => {
+    expect(normalizeFiltersForSave({ ...EMPTY_FILTER, labelJoin: "or" })).not.toHaveProperty("labelJoin");
+    expect(normalizeFiltersForSave({ ...EMPTY_FILTER, labelIds: [1], labelJoin: "or" }).labelJoin).toBe("or");
+  });
+});

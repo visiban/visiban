@@ -727,13 +727,14 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
  * the pressed one carries the ActiveMark check (#2185) and is bold as well as
  * tinted, so the state is never conveyed by color alone.
  */
-export function JoinToggle({ label, join, onChange }: { label: string; join: FieldRuleJoin; onChange: (j: FieldRuleJoin) => void }) {
+/** #3048 — `texts` relabels the two segments (the Label filter reads "All" / "Any"); the values stay "and" / "or". */
+export function JoinToggle({ label, join, onChange, texts = { and: "And", or: "Or" } }: { label: string; join: FieldRuleJoin; onChange: (j: FieldRuleJoin) => void; texts?: { and: string; or: string } }) {
   const btn = (j: FieldRuleJoin, text: string, extra = "") => (
     <button
       type="button"
       aria-pressed={join === j}
       onClick={() => onChange(j)}
-      className={`inline-flex items-center justify-center gap-1 min-h-6 max-sm:min-h-11 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
+      className={`inline-flex items-center justify-center gap-1 min-h-6 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
         join === j ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-tertiary font-normal hover:text-fg-secondary hover:bg-surface-hover"
       }`}
     >
@@ -743,8 +744,8 @@ export function JoinToggle({ label, join, onChange }: { label: string; join: Fie
   );
   return (
     <div role="group" aria-label={label} className="inline-flex self-start rounded overflow-hidden border border-line-strong">
-      {btn("and", "And", "border-r border-line-strong")}
-      {btn("or", "Or")}
+      {btn("and", texts.and, "border-r border-line-strong")}
+      {btn("or", texts.or)}
     </div>
   );
 }

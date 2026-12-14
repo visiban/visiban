@@ -928,6 +928,21 @@ class SavedFilterCustomFieldOperatorStateTests(TestCase):
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
 
+    def test_label_join(self):
+        """#3048 — labelJoin takes cardJoin's values; absent stays valid (every older saved filter)."""
+        for i, join in enumerate(("and", "or")):
+            r = self._post({"kind": "text", "query": ""}, name=f"LJ{i}", labelIds=[1, 2], labelJoin=join)
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+            self.assertEqual(r.data["state_json"]["labelJoin"], join)
+        r = self._post({"kind": "text", "query": ""}, name="LJabsent", labelIds=[1, 2])
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertNotIn("labelJoin", r.data["state_json"])
+        for i, bad in enumerate(("OR", "any", "all", "", None, 1, True, [], {}, ["or"])):
+            with self.subTest(bad=bad):
+                r = self._post({"kind": "text", "query": ""}, name=f"LJbad{i}", labelJoin=bad)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
 
 class SavedFilterDimensionFilterStateTests(TestCase):
     """#2653 — choice entries accept resolutions/unassigned/stale additively."""

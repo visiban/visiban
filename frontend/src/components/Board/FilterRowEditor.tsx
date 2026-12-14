@@ -15,6 +15,7 @@ import NumberFilterEditor from "./NumberFilterEditor";
 import { DateFilterEditor, ListFilterEditor, TextFilterEditor } from "./CustomFieldOperatorEditor";
 import { listFilterChoices, switchChoiceFilterOp, switchMultiFilterOp, withListFilterChoices, type ChoiceFilterOp, type MultiFilterOp } from "../../utils/customFieldFilter";
 import { DueDateEditor } from "./DueDateEditor";
+import { JoinToggle } from "./LaneFilterPopover";
 import type { CustomFieldDefinition } from "../../types";
 import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 
@@ -189,7 +190,20 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
         ]);
       case "label":
         if (board.labels.length === 0) return <div role="group" aria-label="Label"><p className="px-2 py-1 text-sm text-fg-secondary">No labels on this board.</p></div>;
-        return checklist("Label", board.labels.map((l) => ({ key: String(l.id), label: l.name, checked: filters.labelIds.includes(l.id), onToggle: () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), dot: l.color, count: counts.label.get(String(l.id)) ?? 0 })));
+        return (
+          <>
+            {/* #3048 — the #1309 join control, within one dimension. It shows whenever the board has 2+ labels, so
+                checking the second label never pushes the list down under the pointer; it applies with 2+ picked. */}
+            {board.labels.length >= 2 && (
+              <div data-fp-label-join="" className="flex flex-wrap items-center gap-2 px-2 py-1">
+                <span aria-hidden="true" className="text-xs text-fg-secondary">Match labels</span>
+                <JoinToggle label="Match labels" texts={{ and: "All", or: "Any" }} join={filters.labelJoin ?? "and"} onChange={(j) => { const { labelJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, labelJoin: "or" } : rest); }} />
+                {filters.labelIds.length < 2 && <span className="text-xs text-fg-secondary">applies with 2+ labels</span>}
+              </div>
+            )}
+            {checklist("Label", board.labels.map((l) => ({ key: String(l.id), label: l.name, checked: filters.labelIds.includes(l.id), onToggle: () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), dot: l.color, count: counts.label.get(String(l.id)) ?? 0 })))}
+          </>
+        );
       case "priority":
         return checklist("Priority", PRIORITY_OPTIONS.map((o) => ({ key: o.value, label: o.label, checked: filters.priorities.includes(o.value), onToggle: () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), dot: o.color, count: counts.priority.get(o.value) ?? 0 })));
       case "blocked":

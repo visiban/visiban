@@ -9,6 +9,7 @@
     "dueRange",
     "entryFilter",
     "labelIds",
+    "labelJoin",
     "laneFilter",
     "parentFilter",
     "parentLaneFilter",

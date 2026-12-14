@@ -3,7 +3,8 @@ import type { BoardFull } from "../../types";
 import AnchoredMenuPanel from "../Common/AnchoredMenuPanel";
 import type { MenuAnchor } from "../../utils/menuAnchor";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import FilterRowEditor, { EDITOR_FOCUSABLE } from "./FilterRowEditor";
+import FilterRowEditor from "./FilterRowEditor";
+import { firstEditorFocusable } from "./filterEditorFocus";
 import { focusFiltersTrigger } from "./HideFilterBarButton";
 import type { FilterState } from "./FilterBar";
 
@@ -72,7 +73,7 @@ export default function FilterChipEditor({ board, request, filters, onChange, on
   const focusFirst = useCallback(() => {
     // A radio group opens on its checked value: focusing the first one would let Space drop the filter.
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>('input[type="radio"]:checked') ?? panel?.querySelector<HTMLElement>(EDITOR_FOCUSABLE))?.focus();
+    (panel?.querySelector<HTMLElement>('input[type="radio"]:checked') ?? firstEditorFocusable(panel))?.focus();
   }, []);
   // A scroll or resize leaves the popover detached from its chip; focus inside it must not drop to <body>.
   const dismiss = useCallback(() => {

@@ -140,6 +140,15 @@ export interface FilterState {
    * from before the switch.
    */
   cardJoin?: "and" | "or";
+  /**
+   * #3048 — how the picked labels combine within the Label filter: "and" (the
+   * card has every picked label; also what absent means, so every filter saved
+   * before this key existed keeps its results) or "or" (any one of them).
+   * Same vocabulary as `cardJoin`. Optional and absent from EMPTY_FILTER;
+   * normalizeFiltersForSave drops "and". Assignees have no such key: a card has
+   * one assignee, so "all of two people" could never match and they stay "any".
+   */
+  labelJoin?: "and" | "or";
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -476,6 +485,24 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               onEdit={onOpenJoin}
               expanded={null}
               onDismiss={() => dismissWithUndo("Matching any removed", () => { const { cardJoin: _drop, ...rest } = filters; onChange(rest); })}
+            />
+          ),
+        }]
+      : []),
+    // #3048 — the labels' Any changes what the label chips mean, so it shows as a chip of its own ahead of them
+    // whenever it applies (2+ labels), including when it arrived from the URL or a saved filter.
+    ...(filters.labelJoin === "or" && filters.labelIds.length >= 2
+      ? [{
+          key: "label-join",
+          sig: "label-join=or",
+          rowId: "label",
+          node: (
+            <FilterChip
+              label="Any of these labels"
+              field="Match labels"
+              onEdit={onEditChip ? (el) => onEditChip("label", el, "label-join") : undefined}
+              expanded={editingChipKey === "label-join"}
+              onDismiss={() => dismissWithUndo("Matching any label removed", () => { const { labelJoin: _drop, ...rest } = filters; onChange(rest); })}
             />
           ),
         }]

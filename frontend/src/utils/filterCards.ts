@@ -290,7 +290,11 @@ export function filterCards(
     tests.push((card) => filters.assigneeIds.some((id) => (id === -1 ? card.assignee === null : card.assignee?.id === id)));
   }
   if (filters.labelIds.length > 0) {
-    tests.push((card) => filters.labelIds.every((id) => card.labels.some((l) => l.id === id)));
+    // #3048 — "and" (the default, also absent) needs every picked label; "or" any one.
+    const hasLabel = (card: Card, id: number) => card.labels.some((l) => l.id === id);
+    tests.push(filters.labelJoin === "or"
+      ? (card) => filters.labelIds.some((id) => hasLabel(card, id))
+      : (card) => filters.labelIds.every((id) => hasLabel(card, id)));
   }
   if (filters.priorities.length > 0) {
     tests.push((card) => filters.priorities.includes(card.priority));

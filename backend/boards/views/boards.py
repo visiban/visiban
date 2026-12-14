@@ -1628,11 +1628,39 @@ class BoardViewSet(
             ),
             OpenApiParameter(
                 "label", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
-                description='Comma list of label ids (a card with any of them).',
+                description='Comma list of label ids (a card with any of them, or all of them with `label_match=all`).',
+            ),
+            OpenApiParameter(
+                "label_match", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False, enum=["any", "all"],
+                description='How `label` matches (#3048, #3075): `any` (default) or `all` (a card with every listed label).',
             ),
             OpenApiParameter(
                 "priority", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
                 description='Comma list of priorities.',
+            ),
+            OpenApiParameter(
+                "due", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False, enum=["overdue", "today", "this_week", "none"],
+                description='Due date preset (#3075). `overdue` is past due on an open card, planned children excluded; `today` and `this_week` (today and the next 6 days) use the instance date; `none` has no due date.',
+            ),
+            OpenApiParameter(
+                "due_from", OpenApiTypes.DATE, OpenApiParameter.QUERY, required=False,
+                description='Due date on or after this `YYYY-MM-DD` date (#3075, the Custom range).',
+            ),
+            OpenApiParameter(
+                "due_to", OpenApiTypes.DATE, OpenApiParameter.QUERY, required=False,
+                description='Due date on or before this `YYYY-MM-DD` date (#3075, the Custom range).',
+            ),
+            OpenApiParameter(
+                "blocked", OpenApiTypes.BOOL, OpenApiParameter.QUERY, required=False,
+                description='`true`: only blocked cards, manually or by an active blocker (#3075).',
+            ),
+            OpenApiParameter(
+                "planned", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False, enum=["hide", "only"],
+                description='Planned children (#3075): `hide` them or show `only` them.',
+            ),
+            OpenApiParameter(
+                "join", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False, enum=["and", "or"],
+                description='How the card filters combine (#3075): `and` (default) or `or`, a card matching any of `assignee`, `label`, `priority`, `due`/`due_from`/`due_to`, `blocked`, `planned` and each field\'s `seg`/`unassigned`/`stale`. `search`, `column`, `lane` and `outstanding` always narrow.',
             ),
             OpenApiParameter(
                 "search", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,

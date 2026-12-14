@@ -13,7 +13,8 @@ import { formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/cus
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
 import LaneFilterPopover, { JoinToggle } from "./LaneFilterPopover";
 import FilterResultCount from "./FilterResultCount";
-import FilterRowEditor, { EDITOR_FOCUSABLE, useFilterOptions } from "./FilterRowEditor";
+import FilterRowEditor, { useFilterOptions } from "./FilterRowEditor";
+import { firstEditorFocusable } from "./filterEditorFocus";
 import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
@@ -126,7 +127,7 @@ const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swiml
 const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
 /** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
 const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
-  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate", "dueRange"], planned: ["plannedFilter"],
+  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds", "labelJoin"], priority: ["priorities"], dueDate: ["dueDate", "dueRange"], planned: ["plannedFilter"],
   blocked: ["blockedOnly"], parent: ["parentFilter"], parentLane: ["parentLaneFilter"], subColumn: ["subColumnIds"], trackState: ["trackStates"], lanes: ["laneFilter"],
 };
 /** "A, B +1": the first two values, then a count of the rest. */
@@ -246,7 +247,7 @@ export default function FilterPanel({
     if (expanded === null) return;
     const row = rowButton(expanded);
     if (document.activeElement !== row) return;
-    panelRef.current?.querySelector<HTMLElement>(`[data-fp-editor="${expanded}"]`)?.querySelector<HTMLElement>(EDITOR_FOCUSABLE)?.focus();
+    firstEditorFocusable(panelRef.current?.querySelector<HTMLElement>(`[data-fp-editor="${expanded}"]`))?.focus();
   }, [expanded]);
   // Popover tier 25, like the View menu. Escape clears a typed query first (#2437), then closes.
   useEscapeStack(() => {
@@ -419,7 +420,8 @@ export default function FilterPanel({
   rows.push({
     id: "label",
     label: "Label",
-    value: filters.labelIds.length ? namesOrCount(filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "")) : null,
+    // #3048 — "any of" is spelled out on the row when two or more labels match any.
+    value: filters.labelIds.length ? `${filters.labelJoin === "or" && filters.labelIds.length >= 2 ? "Any of " : ""}${namesOrCount(filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? ""))}` : null,
     parts: filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "").filter(Boolean),
   });
   rows.push({

@@ -91,3 +91,23 @@ describe('buildFilterChips — number operators (#2357)', () => {
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTER, customFields: { 9: { kind: 'number', equals: '' } } })
   })
 })
+
+describe('buildFilterChips — removing label chips (#3048)', () => {
+  const labels = [{ id: 1, name: 'Bug', color: '#000' }, { id: 2, name: 'UI', color: '#111' }]
+  const dismiss = (labelIds: number[]) => {
+    const onChange = vi.fn()
+    const chips = buildFilterChips({ ...board, labels } as unknown as BoardFull, { ...EMPTY_FILTER, labelIds, labelJoin: 'or' }, onChange, 'MM/DD/YYYY')
+    chips.find((c) => c.key === 'label:1')!.onDismiss()
+    return onChange.mock.calls[0][0]
+  }
+
+  it('drops Any with the last label, so it never lingers hidden', () => {
+    const next = dismiss([1])
+    expect(next.labelIds).toEqual([])
+    expect(next).not.toHaveProperty('labelJoin')
+  })
+
+  it('keeps Any while a label is left', () => {
+    expect(dismiss([1, 2])).toMatchObject({ labelIds: [2], labelJoin: 'or' })
+  })
+})

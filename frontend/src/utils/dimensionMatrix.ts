@@ -31,7 +31,19 @@ export interface MatrixQuery {
   /** Member ids; the Filter panel stores Unassigned as -1, which goes out as `none` (the endpoint's spelling). */
   assignees?: number[];
   labels?: number[];
+  /** #3075: how `labels` match; the endpoint's default is "any", so the Filter panel's default (all) is sent. */
+  labelMatch?: "any" | "all";
   priorities?: string[];
+  /** #3075: the Filter panel's Due date preset and Custom range (YYYY-MM-DD bounds). */
+  due?: "overdue" | "today" | "this_week" | "none" | null;
+  dueFrom?: string;
+  dueTo?: string;
+  blocked?: boolean;
+  planned?: "hide" | "only";
+  /** #3075: the Filter panel's Match filters with (#1309); "and" is the endpoint default and is not sent. */
+  join?: "and" | "or";
+  /** #3075: the lanes the lane filter keeps; an empty list means it hides every lane. */
+  lanes?: number[];
 }
 
 /** The server pages 50 rows; "Show 50 more" reads the next cursor (#1924 "Large boards"). */
@@ -76,7 +88,16 @@ export function matrixQueryParams(q: MatrixQuery, cursor?: string | null, pageSi
   if (q.search?.trim()) p.set("search", q.search.trim());
   if (q.assignees?.length) p.set("assignee", q.assignees.map((n) => (n < 0 ? "none" : String(n))).join(","));
   if (q.labels?.length) p.set("label", q.labels.join(","));
+  if (q.labels?.length && q.labelMatch === "all") p.set("label_match", "all");
   if (q.priorities?.length) p.set("priority", q.priorities.join(","));
+  if (q.due) p.set("due", q.due);
+  if (q.dueFrom) p.set("due_from", q.dueFrom);
+  if (q.dueTo) p.set("due_to", q.dueTo);
+  if (q.blocked) p.set("blocked", "true");
+  if (q.planned) p.set("planned", q.planned);
+  if (q.join === "or") p.set("join", "or");
+  // Lane ids are positive, so 0 matches no lane: the lane filter hid them all.
+  if (q.lanes) p.set("lane", q.lanes.length ? q.lanes.join(",") : "0");
   if (cursor) p.set("cursor", cursor);
   p.set("page_size", String(pageSize));
   return p;

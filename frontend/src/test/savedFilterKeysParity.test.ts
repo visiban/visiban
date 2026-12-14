@@ -38,6 +38,7 @@ const FILTER_STATE_KEYS: Record<keyof FilterState, true> = {
   entryFilter: true,
   dueRange: true,
   cardJoin: true,
+  labelJoin: true,
 }
 
 describe('FilterState keys parity with backend', () => {
