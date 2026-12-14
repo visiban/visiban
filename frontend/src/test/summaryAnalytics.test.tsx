@@ -88,7 +88,7 @@ describe('SummaryView', () => {
   it.each([
     ['a button', () => {}],
     ['text', undefined],
-  ])('pins the name column, header included, and wraps a long name as %s (#3145)', async (_, onOpenSwimlane) => {
+  ])('pins the name column, header included, and caps a long name as %s (#3145)', async (_, onOpenSwimlane) => {
     const name = 'x'.repeat(60)
     mockGetBoardSummary.mockResolvedValue({
       swimlanes: [{
@@ -97,7 +97,7 @@ describe('SummaryView', () => {
       }],
     } as never)
     render(<SummaryView boardId={1} columns={['To Do']} onOpenSwimlane={onOpenSwimlane} />)
-    expect(await screen.findByText(name)).toHaveClass('[overflow-wrap:anywhere]', 'min-w-[8ch]')
+    expect(await screen.findByText(name)).toHaveClass('break-words', 'max-w-[min(16rem,45vw)]')
     const region = screen.getByRole('group', { name: 'Swimlane summary table' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region).toHaveClass('overflow-x-auto', 'p-0.5')

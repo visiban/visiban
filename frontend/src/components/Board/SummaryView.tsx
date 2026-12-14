@@ -104,6 +104,8 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
               return (
                 <tr key={row.id} className="border-b border-line hover:bg-surface/50">
                   <td className="py-2 pr-4 sticky left-0 bg-sunken">
+                    {/* The name's max-width caps an unbroken token; `break-words` keeps the column's
+                        min-content at the longest word, so ordinary words are never split (#3145). */}
                     <div className="flex items-center gap-2">
                       <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
                       {onOpenSwimlane ? (
@@ -113,12 +115,12 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                           onClick={() => onOpenSwimlane(row.id)}
                           aria-label={`Show ${row.name} on the board`}
                           title={`Show ${row.name} on the board`}
-                          className="font-medium text-info text-left [overflow-wrap:anywhere] min-w-[8ch] min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
+                          className="font-medium text-info text-left break-words max-w-[min(16rem,45vw)] min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
                         >
                           {row.name}
                         </button>
                       ) : (
-                        <span className="font-medium text-fg [overflow-wrap:anywhere] min-w-[8ch]">{row.name}</span>
+                        <span className="font-medium text-fg break-words max-w-[min(16rem,45vw)]">{row.name}</span>
                       )}
                     </div>
                   </td>
