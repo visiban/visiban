@@ -407,6 +407,22 @@ def _broadcast_after_commit(board_id, event, payload, actor_id=None):
     _broadcast.record_board_event(board_id, event, payload, actor_id=actor_id)
 
 
+def record_card_updated_frames(board, card_ids, actor_id, render_many):
+    """Record one ``card.updated`` per card in ``card_ids`` on ``board``, rendered in one pass.
+
+    The second half of ``update_card(deferred_card_updates=...)`` (#3080).
+    ``render_many(board, ids)`` returns one payload per card it finds on the
+    board (``boards.views._helpers.render_card_payloads``), in one prefetch
+    pass; the frames carry the same payload a per-card render would.
+    Call inside the writes' transaction, like ``_broadcast_after_commit``.
+    """
+    ids = list(card_ids)
+    if not ids:
+        return
+    for payload in render_many(board, ids):
+        _broadcast_after_commit(board.pk, _broadcast.EVT_CARD_UPDATED, payload, actor_id)
+
+
 def _blocked_peer_ids(card):
     """Ids of the cards ``card`` actively blocks (#449).
 
@@ -1463,6 +1479,7 @@ def update_card(
     override_reason=None,
     expected_version=None,
     notify_assignee=True,
+    deferred_card_updates=None,
 ):
     """Apply a field update, recording a ``CardActivity`` row per changed field.
 
@@ -1495,6 +1512,15 @@ def update_card(
     for an assignee change; everything else (activity row, version bump,
     webhook, broadcast) is unchanged. Only a bulk restore sets it: a large
     operation never sends a notification per card (#3032).
+
+    ``deferred_card_updates`` (a list) defers the ``card.updated`` frame: the
+    card's id is appended instead of calling ``render`` and recording the
+    event, and the result's ``payload`` is ``None``. The caller must then
+    render every collected card in one pass and record one ``card.updated``
+    each, inside the same transaction (``record_card_updated_frames``). Only
+    a bulk writer under a lock sets it (the group move's "Unassign now",
+    #3080), where rendering each card separately cost one prefetch pass per
+    card while the lock was held.
 
     The whole sequence — save, activity rows, notification, deferred broadcast
     registration — is one transaction, so a failure at any step rolls back
@@ -1714,8 +1740,13 @@ def update_card(
         if activities:
             CardActivity.objects.bulk_create(activities)
 
-        payload = render(card)
-        _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
+        if deferred_card_updates is not None:
+            # Collected at the end of the block, below, so a later step that
+            # raises leaves no id behind for a write that rolled back.
+            payload = None
+        else:
+            payload = render(card)
+            _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
         # A parent's title shows on each of its children (#1104): ping their
         # boards, ids only. No query on a board that cannot have children.
         if old_title != card.title:
@@ -1734,6 +1765,8 @@ def update_card(
                 assignment_notifications,
                 context={"previous_assignee_name": old_assignee_name},
             )
+        if deferred_card_updates is not None:
+            deferred_card_updates.append(card.pk)
     return CardMutationResult(card=card, payload=payload)
 
 

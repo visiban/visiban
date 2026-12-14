@@ -113,6 +113,47 @@ class GroupGoneUnitTests(TestCase):
         self.assertFalse(GroupMembership.objects.filter(user=newcomer).exists())
 
 
+class JoinAnswersFromItsOwnTransactionTests(TransactionTestCase):
+    """A group delete that lands right after the join commits still answers 201 (#3134).
+
+    The join re-read the group for its response after its transaction ended,
+    so a delete queued on the group lock could remove the group in between
+    and the re-read raised ``Group.DoesNotExist`` (a 500). This runs the
+    delete in an ``on_commit`` hook of the join itself, which is exactly that
+    gap, so it is deterministic and needs no row locks (runs on SQLite).
+    """
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.sender = User.objects.create_user(username="s3134", password="p", is_site_admin=True)
+        self.joiner = User.objects.create_user(username="j3134", password="p", email="j3134@example.com")
+        self.group = Group.objects.create(name="G3134", owner=self.sender)
+        GroupMembership.objects.create(group=self.group, user=self.sender, role=GroupMembership.Role.ADMIN)
+        self.link, self.raw = generate_invite(
+            GroupInviteLink, group=self.group, created_by=self.sender, role=GroupInviteLink.Role.MEMBER,
+            expires_at=timezone.now() + timedelta(days=7), single_use=False,
+        )
+
+    def test_group_deleted_right_after_the_join_commits(self):
+        real = _views.direct_member_frame
+        group_id = self.group.pk
+
+        def frame_then_queue_delete(membership):
+            transaction.on_commit(lambda: Group.objects.filter(pk=group_id).delete())
+            return real(membership)
+
+        client = APIClient()
+        client.force_authenticate(self.joiner)
+        with patch("groups.broadcast.broadcast_group_event"), patch.object(
+            _views, "direct_member_frame", side_effect=frame_then_queue_delete,
+        ):
+            response = client.post(f"/api/v1/groups/join/{self.raw}/")
+        self.assertEqual(response.status_code, 201, response.content[:300])
+        self.assertEqual(response.data["id"], group_id)
+        self.assertFalse(Group.objects.filter(pk=group_id).exists())
+
+
 class _ErrorRecords(logging.Handler):
     def __init__(self):
         super().__init__(level=logging.ERROR)

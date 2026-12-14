@@ -200,7 +200,7 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         rendered = json.loads(JSONRenderer().render(payload))
         self.assertEqual(rendered, row)
 
-    def test_nearer_source_below_the_removed_group_gets_no_frame(self):
+    def test_nearer_source_below_the_removed_group_gets_no_inherited_row_frame(self):
         # A direct row on Grandchild keeps Grandchild listing it directly and
         # Great inheriting from Grandchild, so neither listing changes.
         GroupMembership.objects.create(group=self.grandchild, user=self.member, role="viewer")
@@ -210,7 +210,12 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
             [(self.child.pk, "member.removed"), (self.grandchild.pk, "member.updated"),
-             # ... and its custom_direct_count may change with it (#3070).
+             # ... Root, which lists Child, whose own count the removal changes,
+             # Child, which lists Grandchild with that count (#3081), and
+             # Grandchild, whose custom_direct_count may change with it (#3070).
+             # The group.updated frames come from one read in pk order, and each
+             # goes to its own group's channel, so their relative order is moot.
+             (self.root.pk, "group.updated"), (self.child.pk, "group.updated"),
              (self.grandchild.pk, "group.updated")],
         )
 
@@ -222,7 +227,9 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
             [(self.root.pk, "member.removed"), (self.child.pk, "member.updated"),
-             (self.child.pk, "group.updated")],  # #3070
+             # Root lists Child with that count (#3081); Child's own (#3070).
+             # pk order, one channel each (see the test above).
+             (self.root.pk, "group.updated"), (self.child.pk, "group.updated")],
         )
 
     def test_removed_row_with_an_unknown_role_sends_no_update(self):

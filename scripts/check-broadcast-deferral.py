@@ -352,6 +352,21 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "caller runs post-commit (transaction.on_commit). Bounded by "
         "INHERITED_ROW_FANOUT_MAX and the depth cap; frames are built before the loop."
     ),
+    "backend/groups/broadcast.py::broadcast_move_parents_updated": (
+        "One group.updated to each of a moved group's old and new parent (#3081). "
+        "The loop iterates at most two distinct group channels, and each frame "
+        "carries that parent's own payload (its subgroup_count changed), so they "
+        "cannot be collapsed into one. reparent_group registers it with "
+        "transaction.on_commit; frames are built in one read before the loop."
+    ),
+    "backend/boards/services/cards.py::record_card_updated_frames": (
+        "One card.updated per card a bulk writer changed on one board (#3080, the "
+        "group move's Unassign now and its undo), the frame update_card would "
+        "have recorded per card, rendered in one pass before the loop. Each frame "
+        "is that card's own CardSerializer payload, the per-card contract every "
+        "client merges by id. record_board_event() defers each publish with "
+        "on_commit. Bounded by UNASSIGN_MAX_CARDS."
+    ),
     "backend/boards/services/card_links.py::announce_parent_changed": (
         "One card.parent_changed per child board that holds children of the "
         "changed parent card (#1104). The loop iterates child boards (distinct "

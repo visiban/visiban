@@ -223,6 +223,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // Incremented on an invite_link.revoked/created socket event so InviteLinkPanel
   // (which owns its own link state) refetches in real time (#1051).
   const [inviteReloadKey, setInviteReloadKey] = useState(0);
+  // Bumped on the frames that can add a History row here (#3081): a move of
+  // this group or of a subgroup to or from it (group.updated) and a member
+  // role change (member.*). An open History tab refetches on it.
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const [movingBoard, setMovingBoard] = useState<Board | null>(null);
   const [showCreateSubgroup, setShowCreateSubgroup] = useState(false);
@@ -759,7 +763,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       refetchGroup();
       // A health status change (#1133) also changes what the subgroups and
       // boards listed here inherit; their effective values come from the server.
+      // The subgroup refetch also carries their "Custom (+N direct)" counts
+      // after a move or a member role change (#3081).
       refreshHealthListings();
+      setHistoryReloadKey((k) => k + 1);
     } else if (evt.event === "group.created") {
       // A subgroup was created under this group (the parent channel also
       // receives this event). Refetch the subgroup list so it appears live.
@@ -788,6 +795,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       // member.removed is emitted on the group channel when an admin removes a
       // member, so the panel converges in real time for other admins (#1051).
       refetchMembers();
+      // A role change records a History row on this group (#3032, #3081).
+      setHistoryReloadKey((k) => k + 1);
     } else if (evt.event === "invite_link.revoked" || evt.event === "invite_link.created") {
       // invite_link.created ({id}) is emitted when another admin emails an
       // invite (#731); like revoked, it only needs the panel to refetch.
@@ -2294,7 +2303,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               </>
             }
           >
-            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} />
+            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} reloadSignal={historyReloadKey} />
             {movingBack && (
               <MoveGroupDialog
                 group={group}

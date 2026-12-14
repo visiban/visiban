@@ -251,3 +251,18 @@ describe("useUndoMoveToast", () => {
     expect(result.current.undoLive).toBe(false);
   });
 });
+
+describe("GroupHistoryTab reloadSignal (#3081)", () => {
+  it("refetches the first page when the page bumps the signal, and not otherwise", async () => {
+    api.getGroupHistory.mockResolvedValue({ results: [ROLE], has_more: false });
+    const { rerender } = render(<GroupHistoryTab groupId={7} reloadSignal={0} />);
+    await waitFor(() => expect(api.getGroupHistory).toHaveBeenCalledTimes(1));
+    api.getGroupHistory.mockResolvedValue({ results: [entry(), ROLE], has_more: false });
+    rerender(<GroupHistoryTab groupId={7} reloadSignal={0} />);
+    expect(api.getGroupHistory).toHaveBeenCalledTimes(1);
+    rerender(<GroupHistoryTab groupId={7} reloadSignal={1} />);
+    await waitFor(() => expect(api.getGroupHistory).toHaveBeenCalledTimes(2));
+    expect(api.getGroupHistory).toHaveBeenLastCalledWith(7);
+    expect(await screen.findByTestId("group-history-entry-1")).toBeInTheDocument();
+  });
+});

@@ -447,31 +447,53 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
     (+N direct)") changes too. The payload is built like the admin ownership
     transfer's (``annotate_group_counts``, full detail for the group's own
     channel, no viewer fields), one per group, within the same frame cap.
+    Each such group's parent gets its own ``group.updated`` too (#3081): it
+    lists that group among its subgroups with the same count, and its page
+    refetches them, and its History tab, on that frame. So does the parent
+    of ``group_id`` itself, even when ``group_id`` has no subgroups: the
+    change is on ``group_id``'s own membership, so its own count, which that
+    parent lists, can change as well. A top-level ``group_id`` has no parent
+    and sends no such frame. That parent is listed first, so the cap never
+    drops it in favor of a deeper group.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
     from .serializers import direct_member_frame
 
     try:
+        own_parent_id = Group.objects.filter(pk=group_id).values_list("parent_id", flat=True).first()
         seen = {group_id}
+        parent_of = {}
         frontier = [group_id]
         for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
-            level = [
-                gid for gid in Group.objects.filter(parent_id__in=frontier).values_list("id", flat=True)
-                if gid not in seen
-            ]
+            level = []
+            for gid, pid in Group.objects.filter(parent_id__in=frontier).values_list("id", "parent_id"):
+                if gid not in seen:
+                    level.append(gid)
+                    parent_of[gid] = pid
             if not level:
                 break
             seen.update(level)
             frontier = level
         seen.discard(group_id)
-        if not seen:
-            return
         memberships = list(
             GroupMembership.objects.filter(user_id=user_id, group_id__in=seen)
             .select_related("user", "group").order_by("group_id")[:INHERITED_ROW_FANOUT_MAX]
-        )
+        ) if seen else []
         frames = [(m.group_id, direct_member_frame(m)) for m in memberships]
-        group_frames = _descendant_group_frames(sorted({gid for gid, _ in frames}))
+        changed = sorted({gid for gid, _ in frames})
+        # Each changed group's parent lists it among its subgroups with the
+        # same count (#3081): its page refetches them on its own
+        # group.updated. A parent already in ``changed`` gets that frame
+        # anyway; the cap bounds the rest like the frames above.
+        parents = sorted({parent_of[gid] for gid in changed} - set(changed))
+        # ``group_id``'s own parent lists ``group_id`` with its own count,
+        # which this membership change can alter (#3081). It is an ancestor,
+        # so never in ``changed`` or ``parents`` (both lie at or below
+        # ``group_id``): no channel gets two frames. First, so the cap keeps it.
+        head = [own_parent_id] if own_parent_id is not None else []
+        group_frames = _descendant_group_frames(
+            (head + changed + parents)[:INHERITED_ROW_FANOUT_MAX]
+        )
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
         logger.warning(
             "group member direct-row fan-out dropped: group_id=%s error=%s", group_id, type(exc).__name__,
@@ -480,6 +502,36 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
     for gid, frame in frames:
         broadcast_group_event(gid, EVT_MEMBER_UPDATED, frame, actor_id=actor_id)
     for gid, payload in group_frames:
+        broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
+
+
+def broadcast_move_parents_updated(
+    old_parent_id: int | None, new_parent_id: int | None, *, actor_id: int | None = None,
+) -> None:
+    """Publish ``group.updated`` to the old and the new parent of a moved group (#3081).
+
+    Each parent's page lists the moved group among its subgroups, with its
+    "Custom (+N direct)" count, and shows the move in its History tab (the
+    History reads rows whose ``from_parent`` or ``to_parent`` is the group).
+    The frame is each parent's own payload (its ``subgroup_count`` changed),
+    built like the descendants' frames of #3070: full detail for the group's
+    own channel, no viewer fields. A top-level side (``None``) sends nothing.
+    The moved group's own frame is sent by ``reparent_group``'s caller
+    (#3031). Groups deeper in the moved subtree get no frame, though the
+    counts they list for their own subgroups can change: those refresh on
+    reload until #3149.
+    Call post-commit (``reparent_group`` registers it with ``on_commit``);
+    best-effort, like the other post-commit fan-outs here.
+    """
+    ids = sorted({gid for gid in (old_parent_id, new_parent_id) if gid is not None})
+    if not ids:
+        return
+    try:
+        frames = _descendant_group_frames(ids)
+    except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
+        logger.warning("group move parent frames dropped: group_ids=%s error=%s", ids, type(exc).__name__)
+        return
+    for gid, payload in frames:
         broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
 
 

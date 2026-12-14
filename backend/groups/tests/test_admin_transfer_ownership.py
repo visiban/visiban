@@ -195,6 +195,31 @@ class AdminTransferOwnershipTests(TestCase):
         self.assertEqual(bc.call_args.args[0], self.group.pk)
         self.assertEqual(bc.call_args.args[2]["owner"]["id"], self.heir.pk)
 
+    def test_leaf_subgroup_transfer_refreshes_the_parent_after_commit(self):
+        """#3081: the admin path sends the parent one group.updated per re-roled user."""
+        parent = Group.objects.create(name="Parent team", owner=self.root)
+        self.group.parent = parent
+        self.group.save(update_fields=["parent"])
+        with mock.patch("groups.broadcast.broadcast_group_event") as bc:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                self._action(
+                    step="confirm",
+                    expected_owner=self.departed.pk,
+                    new_owner=self.heir.pk,
+                )
+            bc.assert_not_called()
+            for cb in callbacks:
+                cb()
+        parent_frames = [
+            c.args[2] for c in bc.call_args_list
+            if c.args[:2] == (parent.pk, "group.updated")
+        ]
+        # The new owner (member -> admin) and the previous owner (stays admin).
+        self.assertEqual(len(parent_frames), 2)
+        for payload in parent_frames:
+            self.assertEqual(payload["id"], parent.pk)
+            self.assertIs(payload["is_starred"], False)
+
     def test_user_deletion_refusal_clears_after_transfer(self):
         delete_url = reverse("admin:accounts_user_delete", args=[self.departed.pk])
         r = self.client.post(delete_url, {"post": "yes"}, follow=True)

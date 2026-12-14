@@ -1101,8 +1101,11 @@ class GroupViewSet(viewsets.ModelViewSet):
             return None
         return Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=target.pk)
 
-    def _move_preview_input(self, request):
+    def _move_preview_input(self, request, *, people_only=False):
         """Authorize, then return ``(group, target, diff)`` for the preview reads.
+
+        ``people_only`` (See who, #3080) computes only the people sets, not
+        the card, depth and link reads the summary needs.
 
         Order: the visibility-scoped lookup, group admin, the move rules on
         the target, then the computation. ``parent`` is required (#1075):
@@ -1124,7 +1127,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=group.pk)
         if (target.pk if target else None) == fresh.parent_id:
             raise ValidationError({"parent": [MOVE_SAME_PARENT_MESSAGE]}, code=MOVE_SAME_PARENT_CODE)
-        return fresh, target, compute_access_diff(fresh, target)
+        return fresh, target, compute_access_diff(fresh, target, people_only=people_only)
 
     @extend_schema(
         summary="Preview the access impact of moving a group",
@@ -1164,7 +1167,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 "lost": len(diff.lost_user_ids), "gained": len(diff.gained_user_ids),
                 "role_changed": len(diff.role_changed_user_ids), "unchanged": diff.unchanged_count,
             },
-            "cards_assigned_to_losers": len(diff.unassign_card_ids),
+            "cards_assigned_to_losers": diff.unassign_card_count,
             "unassign_max": UNASSIGN_MAX_CARDS,
             "subgroups_at_max_depth": diff.subgroups_at_max_depth,
             "links_revoked": {"invite": diff.invite_links_revoked, "share": diff.share_links_revoked},
@@ -1197,7 +1200,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
         # Authorize first (#3031 threat model): a bad ``change`` is only
         # answered once the caller has passed the group and target checks.
-        _group, _target, diff = self._move_preview_input(request)
+        _group, _target, diff = self._move_preview_input(request, people_only=True)
         change = request.query_params.get("change")
         ids_by_change = {
             "lost": diff.lost_user_ids, "gained": diff.gained_user_ids,
@@ -3330,6 +3333,34 @@ class JoinGroupView(APIView):
 
                 transaction.on_commit(_broadcast_member_added)
 
+            # Still inside the transaction, holding the group lock taken
+            # above (#3134): a group delete queued behind this join waits on
+            # that lock, and once the join commits it may remove the group
+            # before a re-fetch outside the transaction runs, which raised
+            # Group.DoesNotExist (a 500). Reading and serializing the group
+            # here answers the join from the state it committed.
+            # Re-fetch the group with the same annotations that GroupViewSet.get_queryset()
+            # applies so GroupSerializer.get_member_count / board_count / subgroup_count
+            # and get_is_starred() read from annotated attributes instead of issuing up to
+            # 4 extra subqueries against the bare instance (#722).
+            # The full parent chain (six levels, as in _annotated_groups) so the
+            # can_place_boards admin check walks loaded rows at any depth (#1692).
+            annotated_group = annotate_group_counts(
+                Group.objects.select_related(
+                    "owner", *["__".join(["parent"] * d) for d in range(1, 7)],
+                ).prefetch_related("labels")
+            ).annotate(
+                _is_starred=Exists(
+                    GroupFavorite.objects.filter(user=request.user, group=OuterRef("pk"))
+                ),
+            ).get(pk=link.group_id)
+            # The caller holds a direct membership on this group (get_or_create
+            # above), so nothing is withheld; saying so skips the ancestor walk
+            # GroupSerializer would otherwise run.
+            group_data = GroupSerializer(
+                annotated_group, context={"request": request, "group_access": full_group_access},
+            ).data
+
         logger.info(
             "Invite token redeemed. token=%s group_id=%s user_id=%s new_member=%s ip=%s outcome=success",
             link.prefix,
@@ -3338,25 +3369,4 @@ class JoinGroupView(APIView):
             created,
             ip,
         )
-        # Re-fetch the group with the same annotations that GroupViewSet.get_queryset()
-        # applies so GroupSerializer.get_member_count / board_count / subgroup_count
-        # and get_is_starred() read from annotated attributes instead of issuing up to
-        # 4 extra subqueries against the bare instance (#722).
-        # The full parent chain (six levels, as in _annotated_groups) so the
-        # can_place_boards admin check walks loaded rows at any depth (#1692).
-        annotated_group = annotate_group_counts(
-            Group.objects.select_related(
-                "owner", *["__".join(["parent"] * d) for d in range(1, 7)],
-            ).prefetch_related("labels")
-        ).annotate(
-            _is_starred=Exists(
-                GroupFavorite.objects.filter(user=request.user, group=OuterRef("pk"))
-            ),
-        ).get(pk=link.group_id)
-        # The caller holds a direct membership on this group (get_or_create
-        # above), so nothing is withheld; saying so skips the ancestor walk
-        # GroupSerializer would otherwise run.
-        group_data = GroupSerializer(
-            annotated_group, context={"request": request, "group_access": full_group_access},
-        ).data
         return Response(group_data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

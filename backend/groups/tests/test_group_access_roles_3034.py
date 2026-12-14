@@ -377,7 +377,9 @@ class DescendantDirectRowBroadcastTests(_Tree):
         GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
         with mock.patch("groups.broadcast.broadcast_group_event") as sent:
             group_broadcast.broadcast_member_descendant_direct_rows(self.team.pk, self.alice.pk)
-        self.assertEqual(sent.call_count, 0)
+        # No descendant rows; only Platform's parent, which lists Platform's
+        # own count (#3081).
+        self.assertEqual([c.args[:2] for c in sent.call_args_list], [(self.eng.pk, "group.updated")])
 
 
 class EveryWriterRefreshesDescendantDirectRowsTests(_Tree):

@@ -90,8 +90,10 @@ function UndoButton({ left, onUndo, busy }: { left: number; onUndo: () => void; 
  * after it, "Move back…" (a new move with its own confirmation) when the
  * page provides one.
  */
-export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
+export default function GroupHistoryTab({ groupId, onMoveBack, headingRef, reloadSignal = 0 }: {
   groupId: number;
+  /** Bumped by the page on a frame that can add a row here (#3081); a change refetches the first page. */
+  reloadSignal?: number;
   /** Opens the move dialog with the old parent preselected. Without it, no Move back… action is shown. */
   onMoveBack?: (entry: GroupHistoryEntry) => void;
   headingRef?: React.Ref<HTMLHeadingElement>;
@@ -108,7 +110,8 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
       .then((page) => { setRows(page.results); setHasMore(page.has_more); })
       .catch(() => { setRows([]); setStatus("Couldn't load the history. Reload to try again."); });
   }, [groupId]);
-  useEffect(load, [load]);
+  // reloadSignal is a dependency only so a page frame refetches (#3081).
+  useEffect(() => { load(); }, [load, reloadSignal]);
 
   const loadMore = () => {
     if (!rows) return;
