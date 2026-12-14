@@ -107,7 +107,7 @@ if python3 "$SCRIPT" --test-report "$WORK/report2.json" --collected "$WORK/colle
      --output "$WORK/out2.json" 2>/dev/null \
    && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d=={'boards/tests/test_a.py::ATests::test_one':1.0,'boards/tests/test_s.py::SlowTests::test_slow':40.0}, d" "$WORK/out2.json"; then
   ok "default reads both backend-test and backend-test-slow"; else bad "default reads both suites"; fi
-# #2816: backend-test-slow is `parallel: 2`. GitLab reports one suite under the
+# #2816: backend-test-slow was `parallel: 2` (now 3, #3157). GitLab reports one suite under the
 # base name; should it ever report one suite per shard under that name, every
 # shard's rows must still be kept.
 cat > "$WORK/collected4.txt" <<'EOF'
