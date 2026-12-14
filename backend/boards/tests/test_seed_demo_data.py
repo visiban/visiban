@@ -1224,7 +1224,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
 
         ET = CardActivity.EventType
         plans = list(CardDimensionPlan.objects.select_related("card", "field_definition", "owner"))
-        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Legal review", "Security review"])
+        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Design review", "Legal review", "Security review"])  # Design review: Product Roadmap (#2774)
         for plan in plans:
             rows = CardActivity.objects.filter(card=plan.card, item_text=plan.field_definition.name)
             self.assertEqual(
