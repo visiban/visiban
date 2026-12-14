@@ -2567,7 +2567,9 @@ describe('BoardView', () => {
       const btn = screen.getByRole('button', { name: 'Add column' })
       expect(btn).toHaveAttribute('type', 'button')
       expect(btn).not.toHaveAttribute('title') // the shared Tooltip names it (#3041)
-      expect(btn).toHaveTextContent('+Column')
+      expect(btn).toHaveTextContent('Column')
+      // #3123: the plus is a stroke SVG, not a text "+".
+      expect(within(btn).getByTestId('add-column-plus')).toBeInTheDocument()
       // In tier 2 of the board toolbar, after View, never in the column grid.
       expect(screen.getByTestId('board-controls')).toContainElement(btn)
       expect(screen.getByTestId('board-header-row')).not.toContainElement(btn)

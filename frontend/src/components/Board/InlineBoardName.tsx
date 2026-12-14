@@ -6,7 +6,7 @@ interface Props {
   name: string;
   canEdit: boolean;
   onSave: (name: string) => Promise<void>;
-  /** Open straight into the editor (#2473: the header's Rename button swaps the board switcher for it). */
+  /** Open straight into the editor (#2473: Board actions > Rename board (#3122) swaps the board switcher for it). */
   initialEditing?: boolean;
   /**
    * Called once the editor closes, saved or canceled. `restoreFocus` is true only for Enter/Escape;
