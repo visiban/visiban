@@ -176,7 +176,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
 
   return (
     <>
-      <header role="banner" className="h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 max-[899px]:gap-1 shrink-0">
+      <header role="banner" className={`h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1" : "max-sm:gap-1"} shrink-0`}>
         {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
             Home is reached from the breadcrumb root and the drawer. */}
         {drawer && (
@@ -222,11 +222,11 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
               </span>
             );
             return (
-              <span key={i} className={`flex items-center min-w-0${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
+              <span key={i} className={`flex items-center ${i > 0 && !isLast && afterBreadcrumb ? "min-w-16 shrink-[100]" : "min-w-0"}${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
                 {i > 0 && <span className="text-fg-faint mx-1.5 select-none max-sm:hidden" aria-hidden="true">/</span>}
                 {/* The last crumb is the page's only h1 (#2473). */}
                 {isLast ? <h1 className="min-w-0 flex items-center text-sm">{body}</h1> : body}
-                {item.suffix && <span className="flex items-center max-sm:shrink-0">{item.suffix}</span>}
+                {item.suffix && <span className={`flex items-center ${afterBreadcrumb ? "shrink-0" : "max-sm:shrink-0"}`}>{item.suffix}</span>}
               </span>
             );
           })}

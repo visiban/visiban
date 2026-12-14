@@ -227,7 +227,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the toolbar row):
 
-- **Healthy** — quiet: a small dot with the word "Live" (visible at wider viewports)
+- **Healthy** — quiet: a small dot with the word "Live" (on a phone, a healthy connection shows nothing)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
 
 Board state updates automatically when other users move cards or make changes. See [Real-time Updates](realtime.md).

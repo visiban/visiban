@@ -337,7 +337,7 @@ export function ViewToggle({
     >
       <button
         onClick={() => onChange(val)}
-        className={`text-sm px-3 h-10 max-sm:h-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
+        className={`text-sm px-3 h-10 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
           view === val
             ? "text-fg font-bold border-primary"
             : muted
@@ -363,7 +363,7 @@ export function ViewToggle({
           `h` still open it. While it is open this marker says where you are: styled like the current tab, after
           the tabs so none of them moves, not a button, and absent on every other view. */}
       {view === "history" && (
-        <span aria-current="page" data-testid="history-location" className="inline-flex items-center text-sm px-3 h-10 max-sm:h-11 border-b-2 text-fg font-bold border-primary">
+        <span aria-current="page" data-testid="history-location" className="inline-flex items-center text-sm px-3 h-10 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 text-fg font-bold border-primary">
           History
         </span>
       )}
@@ -4693,7 +4693,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
-        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
+        {/* From 640px this row matches the Board view's (padding and height), so the tabs do not move between views. */}
+        <div data-testid="board-toolbar" className={`min-h-10 sm:min-h-12 sm:[@media(pointer:coarse)]:min-h-14 sm:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>

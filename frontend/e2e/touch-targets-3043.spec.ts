@@ -1,6 +1,6 @@
 import type { Page, Locator } from '@playwright/test'
 import { test, expect } from './fixtures/test'
-import { BOARD_FULL, BOARD_LIST_ITEM } from './fixtures/board'
+import { BOARD_FULL, BOARD_LIST_ITEM, CARD, SWIMLANE } from './fixtures/board'
 import { routeAuth, routeBoard } from './helpers'
 
 // #3043: dialogs, the palette, the board header, breadcrumbs and drawer rows have a 44px hit area
@@ -163,6 +163,73 @@ for (const width of [640, 767]) {
       boardActions: banner.getByRole('button', { name: 'Board actions', exact: true }),
     }, 44)
   })
+  })
+}
+
+// #3122: the toolbar row's own controls on a touch tablet, with the tabs shown and then folded into Board ▾.
+test.describe('toolbar row at 1024px with a coarse pointer', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+
+  test('tabs, Filters, View and the Board menu are 44px', async ({ page }) => {
+    const lanes = Array.from({ length: 12 }, (_, i) => ({ ...SWIMLANE, id: i + 1, uid: `lane${String(i + 1).padStart(6, '0')}x`, name: `Lane ${i + 1}`, position: i }))
+    const cards = lanes.map((lane, i) => ({ ...CARD, id: 1000 + i, uid: `c${String(i).padStart(10, '0')}`, title: `Card ${i + 1}`, swimlane: lane.id }))
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD_FULL, swimlanes: lanes, cards } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText('Card 1', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const nav = page.getByRole('navigation', { name: 'Board toolbar' })
+    await expectHitAreas({
+      boardTab: nav.getByRole('button', { name: 'Board', exact: true }),
+      summaryTab: nav.getByRole('button', { name: 'Summary', exact: true }),
+      filters: nav.locator('[data-filters-trigger]'),
+      view: nav.getByRole('button', { name: 'View', exact: true }),
+    }, 44)
+
+    const scroll = (await page.locator('[data-board-scroll]').boundingBox())!
+    await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
+    await page.mouse.wheel(0, 600)
+    await expectHitAreas({ boardMenu: nav.getByRole('button', { name: 'Board menu' }) }, 44)
+  })
+})
+
+// #3122: from 640px a long board name keeps at least 12 characters, without pushing the header out of line.
+for (const width of [768, 900]) {
+  test.describe(`long board name at ${width}px with a coarse pointer`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
+
+    test(`the name keeps 12 characters and the header does not overflow at ${width}px`, async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        name: 'Sales Pipeline Q4 Roadmap Enterprise Accounts',
+        group: 7,
+        group_name: 'Platform Engineering and Customer Operations',
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const banner = page.getByRole('banner')
+      const name = banner.getByRole('button', { name: /switch board$/ })
+      await expect(name).toBeVisible({ timeout: 10_000 })
+      // The text box itself, against 12 "0" widths in its own font.
+      const { shown, floor } = await name.locator('span').first().evaluate((el) => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display:inline-block;width:12ch'
+        el.parentElement!.appendChild(probe)
+        const floor = probe.getBoundingClientRect().width
+        probe.remove()
+        return { shown: el.getBoundingClientRect().width, floor }
+      })
+      expect(shown).toBeGreaterThanOrEqual(floor - 0.5)
+      expect(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const boxes = []
+      const controls = banner.locator('a:visible, button:visible')
+      for (let i = 0; i < await controls.count(); i++) boxes.push((await controls.nth(i).boundingBox())!)
+      boxes.sort((a, b) => a.x - b.x)
+      for (let i = 1; i < boxes.length; i++) {
+        expect.soft(boxes[i].x, `header control ${i} overlaps the one before it`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5)
+      }
+      expect(boxes[boxes.length - 1].x + boxes[boxes.length - 1].width).toBeLessThanOrEqual(width)
+    })
   })
 }
 

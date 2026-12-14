@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useNavigate } from "react-router-dom";
@@ -101,6 +101,19 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
     else if (e.key === "Tab" && !isPhone) { close(false); }
   };
 
+  // #3122: from 768px the name keeps 12 characters, or all of it when it is shorter (so it gains no empty space);
+  // a group crumb gives way first (Navbar). Below 768px the header's 44px controls leave no room for a floor.
+  // CSS cannot say "no wider than the text", so the text's full width is measured (33px: padding, border, gap, chevron).
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const [nameWidth, setNameWidth] = useState(0);
+  useLayoutEffect(() => {
+    let live = true;
+    const measure = () => { if (live && nameRef.current) setNameWidth(nameRef.current.scrollWidth); };
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => { live = false; };
+  }, [board.name]);
+
   const palette = formatShortcut({ mod: true, key: "K" });
   // Each section's first index in `flat`, for the active-option highlight.
   const offsets = sections.map((_, si) => sections.slice(0, si).reduce((sum, s) => sum + s.options.length, 0));
@@ -114,9 +127,10 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-label={`${board.name}, switch board`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex items-center gap-1 min-w-0 max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
+        style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
+        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
-        <span className="truncate">{board.name}</span>
+        <span ref={nameRef} className="truncate">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
       {open && createPortal(

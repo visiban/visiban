@@ -185,7 +185,7 @@ The avatar-triggered account menu (`UserMenu.tsx`, #2473) is the single entry po
 
 `ConnectionStatus` (`src/components/Common/ConnectionStatus.tsx`) is the single canonical component for surfacing WebSocket state. Do not re-introduce a second `LiveIndicator`, and do not render a bare `●ᅠLive` in feature components.
 
-- **Prominence rule — quiet when healthy, loud when degraded.** Connected state is a bare success dot with the word "Live" shown only at `lg+` viewports (`labelClass: "hidden lg:inline"`). Every other state — `connecting`, `reconnecting`, `stale`, `failed` — always shows its label with an amber or red pill background so Maya/Jordan can see degraded state at a glance.
+- **Prominence rule — quiet when healthy, loud when degraded.** Connected state is a bare success dot with the word "Live". In the board header (`hideWhenHealthyOnPhone`) the word shows wherever the indicator does, from 640px up (#3122); a phone hides the whole healthy indicator. Elsewhere (GroupDetail) the word shows only at `lg+` (`hidden lg:inline`). Every other state — `connecting`, `reconnecting`, `stale`, `failed` — always shows its label with an amber or red pill background so Maya/Jordan can see degraded state at a glance.
 - **Pulse and reduced motion.** The healthy dot stays static per the prominence rule (a pulse was proposed in #199 and declined in favor of #851). Degraded-state dot pulses follow the general reduced-motion rule in § Motion and reduced motion.
 - **Five states:**
   - `connected` → `text-success` dot, no background

@@ -418,7 +418,7 @@ describe('BoardView — grid overlay slot (#1147)', () => {
 
   it('keeps the picker out of the overflow kebab — a menu item carries an action, not a selection', async () => {
     render(<BoardView />)
-    await userEvent.click(screen.getByRole('button', { name: /More actions|More/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Board actions' }))
     expect(screen.queryByRole('menuitem', { name: /Overlay/ })).not.toBeInTheDocument()
   })
 })

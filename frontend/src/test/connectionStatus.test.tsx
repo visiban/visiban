@@ -193,6 +193,13 @@ describe('ConnectionStatus on phones (#2348)', () => {
     expect(screen.getByRole('button', { name: 'Live, real-time updates active' })).not.toHaveClass('max-sm:hidden')
   })
 
+  it('spells "Live" from 640px in the board header, and only at lg+ elsewhere (#3122)', () => {
+    const { rerender } = render(<ConnectionStatus status="connected" lastEventAt={Date.now()} hideWhenHealthyOnPhone />)
+    expect(screen.getByText('Live')).not.toHaveClass('hidden')
+    rerender(<ConnectionStatus status="connected" lastEventAt={Date.now()} />)
+    expect(screen.getByText('Live')).toHaveClass('hidden', 'lg:inline')
+  })
+
   it('iconOnlyOnPhone hides the word below 640px but keeps the accessible name (#2907)', () => {
     const { rerender } = render(<ConnectionStatus status="failed" lastEventAt={null} iconOnlyOnPhone />)
     const btn = screen.getByRole('button', { name: /^Offline/ })

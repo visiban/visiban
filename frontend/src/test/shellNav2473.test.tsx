@@ -89,6 +89,15 @@ describe('BoardSwitcher (#2473)', () => {
     expect(trigger).toHaveClass('text-info-on-tint', 'bg-info/10', 'border-primary-soft')
   })
 
+  it('floors the name at its own width or 12 characters, whichever is less, from 768px (#3122)', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(231)
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Alpha, switch board' })
+    expect(trigger.style.getPropertyValue('--name-w')).toBe('231px')
+    expect(trigger).toHaveClass('min-w-0', 'md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))]')
+    width.mockRestore()
+  })
+
   it('lives in the h1, opens a Switch board dialog with a combobox controlling a listbox', () => {
     renderSwitcher()
     const trigger = within(screen.getByRole('heading', { level: 1 })).getByRole('button', { name: 'Alpha, switch board' })
