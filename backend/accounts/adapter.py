@@ -602,6 +602,32 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
 
         self._handle_email_collision(request, sociallogin)
 
+    def on_authentication_error(
+        self, request, provider, error=None, exception=None, extra_context=None
+    ):
+        """Send a failed or canceled re-authentication back to the SPA (#2065).
+
+        ``pre_social_login`` is never reached for these, and allauth would
+        show its own server page, which a signed-in user has no way back from.
+        Only a state this server stashed with the re-authentication marker is
+        redirected, so ``next`` was validated before it was stored; every
+        other flow keeps allauth's behavior.
+        """
+        from allauth.socialaccount.providers.base import AuthError, AuthProcess
+
+        from .social_connect import REAUTH_STATE_KEY
+
+        state = (extra_context or {}).get("state")
+        if not isinstance(state, dict) or state.get("process") != AuthProcess.REDIRECT:
+            return
+        data = state.get("data")
+        target = state.get("next")
+        if not isinstance(data, dict) or not data.get(REAUTH_STATE_KEY) or not target:
+            return
+        code = "canceled" if error == AuthError.CANCELLED else "failed"
+        separator = "&" if "?" in target else "?"
+        raise ImmediateHttpResponse(HttpResponseRedirect(f"{target}{separator}reauth_error={code}"))
+
     def _record_reauthentication(self, request, sociallogin):
         """Record a provider re-authentication for the signed-in user (#2065).
 

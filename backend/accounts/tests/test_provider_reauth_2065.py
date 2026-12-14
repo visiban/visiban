@@ -159,3 +159,43 @@ class ReauthCallbackTests(TestCase):
         request, response = self._run(user=self.user, data={})
         self.assertEqual(response["Location"], SPA + RETURN_TO)
         self.assertEqual(list(get_authentication_records(request)), [])
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, FRONTEND_URL=SPA)
+class ReauthProviderErrorTests(TestCase):
+    """A canceled or failed provider sign-in comes back to the SPA."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_login(_sso_user())
+
+    def _callback(self, query):
+        start = self.client.post(reauth_url("github"), {"return_to": RETURN_TO}, format="json")
+        state = parse_qs(urlparse(start.json()["authorization_url"]).query)["state"][0]
+        return self.client.get("/accounts/github/login/callback/", {"state": state, **query})
+
+    def test_cancel_and_error_return_to_the_spa_with_a_code(self):
+        for query, code in (
+            ({"error": "access_denied"}, "canceled"),
+            ({"error": "server_error"}, "failed"),
+        ):
+            with self.subTest(code=code):
+                response = self._callback(query)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"], f"{SPA}{RETURN_TO}&reauth_error={code}"
+                )
+
+    def test_states_without_the_marker_or_missing_keep_allauth_behavior(self):
+        adapter = get_adapter()
+        for extra in (
+            None,
+            {},
+            {"state": {"process": "login", "next": SPA, "data": {REAUTH_STATE_KEY: True}}},
+            {"state": {"process": "redirect", "next": SPA}},
+            {"state": {"process": "redirect", "data": {REAUTH_STATE_KEY: True}}},
+        ):
+            with self.subTest(extra=extra):
+                self.assertIsNone(
+                    adapter.on_authentication_error(None, None, extra_context=extra)
+                )

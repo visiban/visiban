@@ -529,7 +529,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 
 A connect round trip (see [Connected accounts](#connected-accounts)) reports back to the SPA's `/settings` page instead: `?connected=<provider>` on success, `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account, or `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
 
-A [provider re-authentication](#connected-accounts-reauth) (1.3, #2065) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
+A [provider re-authentication](#connected-accounts-reauth) (1.3, #2065) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
 
 ---
 
@@ -997,7 +997,7 @@ Re-authenticate with a provider the caller's account is already connected to, th
 
 If a different provider account comes back, nothing is recorded and the browser returns to `return_to` with `reauth_error=identity_mismatch` appended to the query string.
 
-The callback doesn't return to `return_to` in every case. If the session is no longer signed in, the browser gets the `oauth_failed` [auth error redirect](#auth-error-redirects). If the account has since been deactivated or has a forced change pending, it goes to `FRONTEND_URL`. If the user cancels at the provider, or the provider reports an error, the backend's own sign-in cancelled or error page is shown. None of these records anything.
+The callback doesn't return to `return_to` in every case. If the session is no longer signed in, the browser gets the `oauth_failed` [auth error redirect](#auth-error-redirects). If the account has since been deactivated or has a forced change pending, it goes to `FRONTEND_URL`. If the user cancels at the provider, the browser returns to `return_to` with `reauth_error=canceled`; if the provider reports an error, with `reauth_error=failed`. A callback whose sign-in state is missing or expired shows the backend's own error page. None of these records anything.
 
 | Status | Reason |
 |---|---|
