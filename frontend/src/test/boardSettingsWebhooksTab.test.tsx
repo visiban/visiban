@@ -2,7 +2,9 @@ import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, act, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect, useState } from 'react'
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from '../components/Board/BoardSettingsWebhooksTab'
+import WebhookCreateForm from '../components/Board/webhooks/WebhookCreateForm'
 import { CREATE_UNCONFIRMED_COPY, FORM_GENERIC_COPY, ROTATE_UNCONFIRMED_COPY, SESSION_REQUIRED_COPY } from '../constants/webhooks'
 import type { WebhookStatus, WebhookSubscription } from '../types'
 
@@ -91,6 +93,34 @@ async function openDetail(user: ReturnType<typeof userEvent.setup>, host = 'hook
 }
 
 const setup = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+// A confirm's alert slot is mounted empty (#2232), so findByRole('alert') resolves on
+// the empty slot before the request answers. Wait for the alert that says it (#3161).
+const findAlert = (text: string | RegExp) => screen.findByText(text, { selector: '[role="alert"]' })
+
+/**
+ * What has focus at the commit where `done` first holds. `change` runs outside act(), which would otherwise
+ * flush passive effects before anything could look. A MutationObserver callback runs right after that commit's
+ * DOM writes and before any later task, so a focus move left to a passive effect is still on <body> (#3161).
+ * `change` must be a plain state update: React flushes passive effects synchronously after a click.
+ */
+async function focusedAtCommit(change: () => void, done: () => boolean) {
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const previous = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = false
+  try {
+    return await new Promise<Element | null>((resolve) => {
+      const mo = new MutationObserver(() => {
+        if (!done()) return
+        mo.disconnect()
+        resolve(document.activeElement)
+      })
+      mo.observe(document.body, { childList: true, subtree: true })
+      change()
+    })
+  } finally {
+    env.IS_REACT_ACT_ENVIRONMENT = previous
+  }
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
@@ -222,6 +252,20 @@ describe('Webhooks tab — create and the acknowledged reveal', () => {
     expect(screen.queryByDisplayValue('whsec_abc')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add webhook' })).toHaveFocus())
     expect(screen.getByText("Secret hidden. It can't be shown again.")).toBeInTheDocument()
+  })
+
+  it('the URL field has focus in the commit that mounts the form (#3161)', async () => {
+    let show: () => void = () => {}
+    function Host() {
+      const [open, setOpen] = useState(false)
+      useEffect(() => { show = () => setOpen(true) }, [])
+      return open
+        ? <WebhookCreateForm eventOptions={STATUS.subscribable_event_types} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        : null
+    }
+    render(<Host />)
+    const focused = await focusedAtCommit(() => show(), () => !!screen.queryByLabelText('Endpoint URL'))
+    expect(focused).toBe(screen.getByLabelText('Endpoint URL'))
   })
 
   it('the modal close guard asks first; Confirm closes and drops the secret', async () => {
@@ -496,9 +540,12 @@ describe('Webhooks tab — detail', () => {
     await openDetail(user, 'b.example')
     await user.click(screen.getByRole('button', { name: 'Turn on again' }))
     await user.click(screen.getByRole('button', { name: 'Turn on' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/can only resume with new events/)
+    expect(await findAlert(/can only resume with new events/)).toBeInTheDocument()
     // After the server's 409 the visible prompt swaps to the expired copy; the announcement follows it.
-    expect(announced()).toBe(screen.getByText(/Events from the gap won't be sent/).textContent)
+    // useConfirmAnnouncement writes its region in a passive effect, after the commit that drew the alert,
+    // so the region is read once that effect has run, not in the same tick as the alert (#3161).
+    const expiredPrompt = screen.getByText(/Events from the gap won't be sent/).textContent
+    await waitFor(() => expect(announced()).toBe(expiredPrompt))
     await user.click(screen.getByRole('button', { name: 'Turn on from now' }))
     expect(m.reenable).toHaveBeenLastCalledWith(3, 2, 'latest', undefined)
   })
@@ -547,7 +594,7 @@ describe('Webhooks tab — detail', () => {
     expect(screen.getByRole('button', { name: 'Take over and turn on' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
     expect(m.reenable).toHaveBeenCalledWith(3, 1, 'cursor', undefined)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/sign in again with it, then take the webhook over/)
+    expect(await findAlert(/sign in again with it, then take the webhook over/)).toBeInTheDocument()
   })
 
   describe('SSO re-authentication round trip (#2065)', () => {
@@ -887,7 +934,7 @@ describe('Webhooks tab — detail', () => {
     await openDetail(user)
     await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
     await user.click(screen.getByRole('button', { name: REVOKE_OLD }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(ROTATE_UNCONFIRMED_COPY)
+    expect(await findAlert(ROTATE_UNCONFIRMED_COPY)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: REVOKE_OLD })).toHaveFocus()
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByText(ROTATE_UNCONFIRMED_COPY)).not.toBeInTheDocument())
@@ -901,7 +948,7 @@ describe('Webhooks tab — detail', () => {
     await openDetail(user)
     await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
     await user.click(screen.getByRole('button', { name: KEEP_OLD }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Failed to rotate the secret. Please try again.")
+    expect(await findAlert("Failed to rotate the secret. Please try again.")).toBeInTheDocument()
   })
 
   it('a rotate with no response refetches, so the until line shows a rotation that landed', async () => {
@@ -913,7 +960,7 @@ describe('Webhooks tab — detail', () => {
     await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
     m.list.mockResolvedValue([sub({ previous_secret_expires_at: new Date(NOW + 86400_000).toISOString() })])
     await user.click(screen.getByRole('button', { name: KEEP_OLD }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/may have gone through/)
+    expect(await findAlert(/may have gone through/)).toBeInTheDocument()
     expect(screen.getByText(/Old secret still signed until/)).toBeInTheDocument()
     // Retrying now retires the secret the receiver holds: the confirm says so.
     expect(screen.getByText(/older secret from your last rotation stops being signed either way, so update your receiver/)).toBeInTheDocument()
@@ -988,7 +1035,7 @@ describe('Webhooks tab — detail', () => {
     await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
     m.list.mockRejectedValue(axiosError(502))
     await user.click(screen.getByRole('button', { name: REVOKE_OLD }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/may have gone through/)
+    expect(await findAlert(/may have gone through/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'hooks.zapier.com/…/k3f9' })).toBeInTheDocument()
   })
 
@@ -1054,7 +1101,7 @@ describe('Webhooks tab — detail', () => {
       await openDetail(user)
       await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
       await user.click(screen.getByRole('button', { name: KEEP_OLD }))
-      await screen.findByRole('alert')
+      await findAlert(ROTATE_UNCONFIRMED_COPY)
       expect(guard!(vi.fn())).toBe(false)
     })
 
@@ -1200,7 +1247,7 @@ describe('Webhooks tab — detail', () => {
     await openDetail(user)
     await user.click(screen.getByRole('button', { name: 'Rotate secret…' }))
     await user.click(screen.getByRole('button', { name: KEEP_OLD }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(SESSION_REQUIRED_COPY)
+    expect(await findAlert(SESSION_REQUIRED_COPY)).toBeInTheDocument()
   })
 
   it('revoke old rotates with no overlap and opens no until line', async () => {
@@ -1328,7 +1375,7 @@ describe('Webhooks tab — detail', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('button', { name: 'Rotating…' })).toBeInTheDocument()
     fail(axiosError(500))
-    expect(await screen.findByRole('alert')).toHaveTextContent(ROTATE_UNCONFIRMED_COPY)
+    expect(await findAlert(ROTATE_UNCONFIRMED_COPY)).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('button', { name: KEEP_OLD })).not.toBeInTheDocument())
   })
@@ -2140,16 +2187,24 @@ describe('live updates across admin sessions (#2057)', () => {
   it('Refresh had focus when the connection came back: focus moves to the heading, not <body>', async () => {
     const user = setup()
     m.list.mockResolvedValue([sub()])
-    const { rerender } = render(<BoardSettingsWebhooksTab boardId={3} socketStatus="reconnecting" />)
+    let setSocketStatus: (s: 'reconnecting' | 'connected') => void = () => {}
+    function Host() {
+      const [socketStatus, set] = useState<'reconnecting' | 'connected'>('reconnecting')
+      useEffect(() => { setSocketStatus = set }, [])
+      return <BoardSettingsWebhooksTab boardId={3} socketStatus={socketStatus} />
+    }
+    render(<Host />)
     await screen.findByText('Webhooks')
     const refresh = within(screen.getByTestId('webhooks-paused')).getByRole('button', { name: 'Refresh' })
     await user.click(refresh)
     act(() => { refresh.focus() })
     expect(refresh).toHaveFocus()
-    rerender(<BoardSettingsWebhooksTab boardId={3} socketStatus="connected" />)
-    expect(screen.queryByTestId('webhooks-paused')).not.toBeInTheDocument()
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
-    expect(screen.getByRole('heading', { name: 'Webhooks' })).toHaveFocus()
+    // Read at the commit that removes the banner, not after it (#3161).
+    const focused = await focusedAtCommit(
+      () => setSocketStatus('connected'),
+      () => !screen.queryByTestId('webhooks-paused'),
+    )
+    expect(focused).toBe(screen.getByRole('heading', { name: 'Webhooks' }))
   })
 
   it('each reconnect diff stands alone: an old away count does not return', async () => {

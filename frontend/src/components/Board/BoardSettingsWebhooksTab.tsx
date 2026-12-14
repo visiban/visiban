@@ -432,14 +432,19 @@ export default function BoardSettingsWebhooksTab({
       setStateLive(PAUSED_LIVE_COPY);
     } else {
       setStateLive((prev) => (prev === PAUSED_LIVE_COPY ? "" : prev));
-      if (refreshHadFocusRef.current) {
-        refreshHadFocusRef.current = false;
-        setPendingFocus("landmark");
-      }
     }
     // `ready`: the loading branch renders its own (empty) slot, so the first
     // loaded render mounts a new one; write into it after it is mounted.
   }, [paused, ready]);
+  // The reconnect commit unmounts the banner and its focused Refresh (its ref
+  // callback records that before this runs), so the heading is asked for in a
+  // layout effect: requested from a passive one, the pendingFocus hop would
+  // leave focus on <body> until a later task (#2608, #3161).
+  useLayoutEffect(() => {
+    if (paused || !refreshHadFocusRef.current) return;
+    refreshHadFocusRef.current = false;
+    setPendingFocus("landmark");
+  }, [paused]);
 
   // A detail banner belongs to the webhook it was raised for.
   useEffect(() => {
@@ -498,7 +503,8 @@ export default function BoardSettingsWebhooksTab({
   // focus. Only focus that was in this tab or already lost moves; the user
   // may be working elsewhere in Board settings.
   const detailGone = view.kind === "detail" && subs !== null && !subs.some((s) => s.id === view.id);
-  useEffect(() => {
+  // A layout effect: the commit that drops the detail drops its focused control (#2608).
+  useLayoutEffect(() => {
     if (!detailGone) {
       // Cleared on the way out, so the next deletion is a change and is read.
       setNoticeLive((prev) => (prev === DELETED_ELSEWHERE_COPY ? "" : prev));
@@ -509,8 +515,12 @@ export default function BoardSettingsWebhooksTab({
     if (active === null || active === document.body || rootRef.current?.contains(active)) goneRef.current?.focus();
   }, [detailGone]);
 
-  // Focus targets resolve after the render that mounts them.
-  useEffect(() => {
+  // Focus targets resolve after the render that mounts them. A layout effect, so
+  // focus moves in the commit that removes the control that had it (#2608, #3161).
+  // A child's layout effect runs before this one, so a control the same commit
+  // mounts and focuses (the reveal's Copy) has claimed focus by the time
+  // "landmark-if-lost" checks for it.
+  useLayoutEffect(() => {
     if (pendingFocus === null) return;
     const target = pendingFocus;
     setPendingFocus(null);
@@ -530,7 +540,7 @@ export default function BoardSettingsWebhooksTab({
   }, [pendingFocus]);
 
   // Counts successful re-enables. The commit that closes the confirm drops its focused button, so the status
-  // heading takes focus in that same commit (#2608); the pendingFocus hop above is a passive effect.
+  // heading takes focus in that same commit (#2608).
   const [reenabled, setReenabled] = useState(0);
   useLayoutEffect(() => {
     if (reenabled > 0) rootRef.current?.querySelector<HTMLElement>("[data-webhook-status-heading]")?.focus();
@@ -559,8 +569,10 @@ export default function BoardSettingsWebhooksTab({
     if (confirm === null) setReturnError(null);
   }, [confirm]);
 
-  // Deep link: the first webhook that was turned off automatically, once.
-  useEffect(() => {
+  // Deep link: the first webhook that was turned off automatically, once. A layout
+  // effect, so the row's focus and its highlight land in the commit that mounts
+  // the list, together, and never a frame apart (#3161).
+  useLayoutEffect(() => {
     if (!focusFirstStopped || deepLinkDoneRef.current || subs === null) return;
     deepLinkDoneRef.current = true;
     const stopped = subs.find((s) => !s.enabled && s.disabled_reason !== "manual");
