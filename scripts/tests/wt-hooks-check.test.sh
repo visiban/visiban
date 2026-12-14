@@ -34,6 +34,10 @@ WT_SCRIPT="${WT_SCRIPT:-$REPO_ROOT/scripts/wt}"
 cmd_new_body="$(sed -n '/^cmd_new()/,/^}/p' "$WT_SCRIPT")"
 check "cmd_new body extracted" -n "$cmd_new_body"
 check "cmd_new calls warn_if_hooks_missing" -n "$(grep 'warn_if_hooks_missing' <<<"$cmd_new_body")"
+# #3152: `wt doctor` reports a clone that lacks a hook too.
+cmd_doctor_body="$(sed -n '/^cmd_doctor()/,/^}/p' "$WT_SCRIPT")"
+check "cmd_doctor body extracted" -n "$cmd_doctor_body"
+check "cmd_doctor calls warn_if_hooks_missing" -n "$(grep 'warn_if_hooks_missing' <<<"$cmd_doctor_body")"
 
 # (i) predates --check: never executed
 mkstub old.sh 'touch "'"$TMP"'/old-ran"; echo installing'

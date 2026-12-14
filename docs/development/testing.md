@@ -604,7 +604,7 @@ Run `scripts/setup-hooks.sh` once per clone to install the push-time collision c
 scripts/setup-hooks.sh
 ```
 
-This installs a `pre-push` hook and a `pre-commit` hook. Every `scripts/wt` worktree of this clone shares them, since hooks live in the git common dir, so there's no need to re-run per worktree.
+This installs a `pre-push` hook, a `pre-commit` hook and a `prepare-commit-msg` hook (the `Claude-Session` trailer). Every `scripts/wt` worktree of this clone shares them, since hooks live in the git common dir, so there's no need to re-run per worktree.
 
 Before each push, on a branch named `(feat|fix|chore|docs)/<issue>-...`, the `pre-push`
 hook:
@@ -629,6 +629,6 @@ The `pre-commit` hook runs `scripts/gitleaks-precommit.sh`, blocking a commit th
 - It no-ops with a warning if `gitleaks` isn't installed locally. The merge-blocking `gitleaks-scan` CI job is the hard gate; this hook is just the earliest possible local catch.
 - Install gitleaks with `brew install gitleaks` (or see [gitleaks releases](https://github.com/gitleaks/gitleaks/releases)).
 
-`setup-hooks.sh` is idempotent and never clobbers a hook it doesn't manage (e.g. a hand-written lint hook) for either `pre-push` or `pre-commit`. It prints the line to add manually so the two can be chained instead. Run `scripts/setup-hooks.sh --check` to verify, with no side effects, that both hooks are installed and managed: it exits 1 naming each missing, unmanaged, or non-executable hook (a legacy frontend-lint-only `pre-push` is called out with replace/chain advice; a legacy hook that already invokes the managed script on a non-comment line counts as chained and passes), and when `core.hooksPath` points git at a different directory than the one the hooks were installed in, and `scripts/wt new` runs it as a non-fatal warning. Run `scripts/check-issue-collision.sh --self-test` to exercise the issue-collision check offline against stubbed forge responses.
+`setup-hooks.sh` is idempotent and never clobbers a hook it doesn't manage (e.g. a hand-written lint hook) for any of the three. It prints the line to add manually so they can be chained instead. Run `scripts/setup-hooks.sh --check` to verify, with no side effects, that all three hooks are installed and managed: it exits 1 naming each missing, unmanaged, or non-executable hook (a legacy frontend-lint-only `pre-push` is called out with replace/chain advice; a legacy hook that already invokes the managed script on a non-comment line counts as chained and passes), and when `core.hooksPath` points git at a different directory than the one the hooks were installed in, and `scripts/wt new` and `scripts/wt doctor` run it, installing any missing managed hook and warning (never failing) if one is still missing. Run `scripts/check-issue-collision.sh --self-test` to exercise the issue-collision check offline against stubbed forge responses.
 
-**Yes, but:** Both hooks are local, best-effort checks. `gitleaks-scan` is the CI job that blocks a merge; `check-issue-collision.sh` has no CI counterpart (see [CI gate self-tests](ci-gates.md#known-gaps-and-deferred-work)).
+**Yes, but:** These hooks are local, best-effort checks. `gitleaks-scan` is the CI job that blocks a merge; `check-issue-collision.sh` has no CI counterpart (see [CI gate self-tests](ci-gates.md#known-gaps-and-deferred-work)).

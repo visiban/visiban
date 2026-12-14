@@ -269,6 +269,8 @@ def cost_figures(mr) -> dict:
         "est_cost_usd": None,
         "record_tokens": None,
         "records": 0,
+        "has_record": False,   # the MR has a trusted `## Cost of this MR` record (#3152)
+        "swept": False,        # ... and one of them carries the sweep's `Posted by: sweep` line: the hook missed
         "exclusion": None,
         "malformed": bool(cost_lines.check_body(desc)),
     }
@@ -281,6 +283,8 @@ def cost_figures(mr) -> dict:
     if fig["state"] != "disabled":
         got, why = mr_cost_records(mr)
         if why is None:
+            fig["has_record"] = bool(got[0])
+            fig["swept"] = any((o.get("rec") or {}).get("posted_by") for o in got[0])
             fig["est_cost_usd"], fig["record_tokens"], fig["records"], why = record_cost(*got)
         fig["exclusion"] = why
     return fig
@@ -384,6 +388,9 @@ def analyze_cost(figs, gate_runs) -> dict:
         "malformed": sorted((f["iid"] for f in figs if f["malformed"] and f["iid"] is not None), key=_iid_key),
         "state": _cost_state(figs),
         "est_costed": len(usd),
+        # PostToolUse hook misses (#3152, from macrodream/blueprint#500): MRs whose record the sweep posted.
+        "with_record": sum(1 for f in figs if f.get("has_record")),
+        "swept": sum(1 for f in figs if f.get("swept")),
         # Recorded MRs left out of every cost mean, by reason code -> MR ids (#2154). Never read as 0.
         "excluded": {code: sorted((f["iid"] for f in figs if f["exclusion"] == code), key=_iid_key)
                      for code in EXCLUSION_TEXT if any(f["exclusion"] == code for f in figs)},
@@ -792,6 +799,13 @@ def cost_buckets_total(cost) -> int:
     return cost["est_costed"] + sum(len(v) for v in cost["excluded"].values()) + cost["disabled"]
 
 
+def hook_miss_line(cost) -> str:
+    """How often the PostToolUse hook missed (#3152): MRs with a trusted record that carries the sweep's
+    `Posted by: sweep` line, out of the MRs with any trusted record."""
+    return (f"Hook misses: {cost.get('swept', 0)} of {cost.get('with_record', 0)} MRs with a record got it from the "
+            "sweep (hook missed; `Posted by: sweep`), not the PostToolUse hook")
+
+
 def render_cost(cost) -> list:
     """The cost section of the text report. A disabled ledger is its own state, never 0."""
     out = ["## Cost — per-MR cost is the sum of the MR's windowed cost records; a list-price estimate, not a billed amount (docs/development/cost-ledger.md)", ""]
@@ -822,6 +836,7 @@ def render_cost(cost) -> list:
         "`est-cost-usd:` snapshot, whose orchestrator share every MR of a wave repeats. "
         f"Costed from records: {cost['est_costed']} of {cost['mrs'] - cost['disabled']} MRs with the ledger on."
     )
+    out.append(hook_miss_line(cost))
     for code, iids in cost["excluded"].items():
         out.append(f"Excluded from every cost mean, {EXCLUSION_TEXT[code]}: {len(iids)} MR(s), "
                    + ", ".join("!%s" % i for i in iids[:10]) + (", ..." if len(iids) > 10 else ""))
@@ -1069,6 +1084,13 @@ def self_test() -> int:
         ("a multi-record MR sums its records (3.00), not its 99.00 snapshot", math.isclose(cc["by_class"]["fix"]["mean_est_cost_usd"], 3.0)),
         ("a legacy record is excluded, not read as 0 or 20.00", cc["excluded"].get("legacy_record") == [33]),
         # #3152: a sweep pointer record alone is excluded; beside record 2 it keeps K=1 and record 2 is summed.
+        ("hook misses: a sweep-posted record counts as swept, a hook record does not",
+         (lambda a, b: a["swept"] == 1 and a["with_record"] == 1 and b["swept"] == 0 and b["with_record"] == 1
+          and "Hook misses: 1 of 1 MRs with a record got it from the sweep" in hook_miss_line(a))(
+             analyze([cmr(60, "feat/60", "5.00", note(40, "\n".join(ct.comment_lines(
+                 "## Gates\nsubagent-tokens: 100\norchestrator-tokens: 900\nest-cost-usd: 1.00\n", 1, t(9), None,
+                 record=1, since=t(8), posted_by="0a1b2c3d"))))])["cost"],
+             analyze([cmr(61, "feat/61", "5.00", note(41, r1))])["cost"])),
         ("a pointer-only MR is excluded as pointer_record", record_cost([{"rec": _ptr}])[3] == "pointer_record"),
         ("a pointer plus record 2 sums record 2 only", record_cost([{"rec": _ptr}, {"rec": dict(_r2k, k=2)}])[:3]
          == (float(_r2k["total"][("usd", "all")]), _r2k["total"][("tok", "all")], 1)),

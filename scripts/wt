@@ -985,6 +985,9 @@ cmd_doctor() {
   say "Worktree health — $REPO_NAME"
   say "============================"
   say ""
+  # #3152: a clone that never ran setup-hooks.sh lacks prepare-commit-msg (and its Claude-Session trailers).
+  warn_if_hooks_missing "$REPO_ROOT/scripts/setup-hooks.sh" || true
+  say ""
 
   local here="$CURRENT_TOPLEVEL"
   if [[ "$here" == "$REPO_ROOT" ]]; then
