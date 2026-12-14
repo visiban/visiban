@@ -280,7 +280,10 @@ class RestContainerDeleteVsCardEntryTests(_EntryRaceBase, TransactionTestCase):
         UPDATE, then the entry columns in one pk-ordered FOR NO KEY UPDATE,
         then a plain re-read: board -> card -> column, the documented order.
         The two unlocked link-peer reads (#2409) bracket the card lock: one
-        decides which peers join the card statement, one re-checks them."""
+        decides which peers join the card statement, one re-checks them. Each
+        is two statements since #3137: parent links, then relations (a card
+        removal writes a ``relation_removed`` row on each surviving relation
+        peer, so those peers join the lock too)."""
         with transaction.atomic(), CaptureQueriesContext(connection) as ctx:
             card_services.lock_cards_for_cascade(
                 Card.objects.filter(board=self.board),
@@ -291,10 +294,14 @@ class RestContainerDeleteVsCardEntryTests(_EntryRaceBase, TransactionTestCase):
             q["sql"] for q in ctx.captured_queries
             if not q["sql"].upper().startswith(("SAVEPOINT", "RELEASE"))
         ]
-        self.assertEqual(len(sqls), 6, sqls)
-        boards_sql, peers_sql, cards_sql, columns_sql, reread_sql, peers_reread_sql = sqls
+        self.assertEqual(len(sqls), 8, sqls)
+        (boards_sql, peers_sql, relation_peers_sql, cards_sql, columns_sql, reread_sql,
+         peers_reread_sql, relation_peers_reread_sql) = sqls
         for peer_read in (peers_sql, peers_reread_sql):
             self.assertIn('FROM "card_parent_links"', peer_read)
+            self.assertNotIn(" FOR ", peer_read)
+        for peer_read in (relation_peers_sql, relation_peers_reread_sql):
+            self.assertIn('FROM "card_relations"', peer_read)
             self.assertNotIn(" FOR ", peer_read)
         # Board row first, FOR NO KEY UPDATE: conflicts with column create and
         # reorder, but not with the FOR KEY SHARE a card insert needs (#1602).

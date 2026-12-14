@@ -1114,11 +1114,16 @@ def _announce_relations_removal(cards, actor):
     """Write ``relation_removed`` on each surviving end of a relation the delete cascades (#3137).
 
     Told from the survivor's side with the removed card's title as
-    ``item_text``, like the REST unlink. Relations are same-board, so a
-    survivor shares the board of the removed card and that board's
-    ``card.deleted`` / container event already reaches its clients. One read
-    and one ``bulk_create``, however many cards go. A relation whose two ends
-    are both removed is skipped: nothing survives to read it.
+    ``item_text``, like the REST unlink. This writes history only and
+    broadcasts nothing. The API only creates same-board relations, but the
+    Django admin card form can move a card to another board with its
+    relations (see ``services.cards.blocked_peer_ids_by_board``), so a survivor
+    may sit on another board; its row is still correct, and any frame a
+    survivor needs (a blocker leaving) is sent by the blocked-peer broadcast,
+    which groups peers by their own board. Constant cost however many cards
+    go: one relation read, and when any exist one read of the removed pks and
+    one ``bulk_create``. A relation whose two ends are both removed is
+    skipped: nothing survives to read it.
     """
     rows = list(
         CardRelation.objects.filter(Q(from_card__in=cards) | Q(to_card__in=cards))
