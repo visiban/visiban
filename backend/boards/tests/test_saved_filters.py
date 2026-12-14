@@ -1355,6 +1355,40 @@ class SavedFilterLaneFilterStateTests(TestCase):
                 self.assertIn("NUL", r.data["detail"])
 
 
+    def test_lane_id_rules_round_trip(self):
+        """#3133 — the Lane built-in names one swimlane by id: is / is not over a digit string."""
+        lane_filter = {
+            "items": [
+                _lane_rule(1, field="lane", op="is", value="42"),
+                _lane_rule(2, join="or", field="lane", op="is_not", value="7"),
+                # A half-built rule (no value picked yet) saves, like every other dropdown rule.
+                _lane_rule(3, field="lane", op="is", value=""),
+            ]
+        }
+        state = {**EMPTY_FILTER_STATE, "laneFilter": lane_filter}
+        r = self._post(state)
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["state_json"], state)
+
+    def test_lane_id_rules_reject_other_shapes(self):
+        lane = {"field": "lane"}
+        cases = {
+            "name not id": _lane_rule(op="is", value="Backend", **lane),
+            "negative": _lane_rule(op="is", value="-1", **lane),
+            "past max id": _lane_rule(op="is", value=str(2**31), **lane),
+            "huge digit string": _lane_rule(op="is", value="9" * 5000, **lane),
+            "non-ascii digits": _lane_rule(op="is", value="\u0664\u0662", **lane),
+            "int not str": _lane_rule(op="is", value=42, **lane),
+            "text op": _lane_rule(op="contains", value="4", **lane),
+            "between": {k: v for k, v in _lane_rule(op="between", min="1", **lane).items() if k != "value"},
+            "is_set": {k: v for k, v in _lane_rule(op="is_set", **lane).items() if k != "value"},
+            "several values": {k: v for k, v in _lane_rule(op="is", values=["1", "2"], **lane).items() if k != "value"},
+        }
+        for label, rule in cases.items():
+            with self.subTest(label):
+                self._assert_400({"items": [rule]})
+
+
 class SavedFilterStageFilterStateTests(TestCase):
     """#2367 — subColumnIds / trackStates accepted, bounded and type-checked."""
 

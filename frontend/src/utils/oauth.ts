@@ -3,7 +3,7 @@
  *
  * These are real navigations, not API calls: the provider has to be visited.
  */
-import { startConnectedAccount } from "../api/auth";
+import { startConnectedAccount, startProviderReauthentication } from "../api/auth";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -46,6 +46,22 @@ export function providerLoginUrl(provider: string): string {
  */
 export async function startProviderConnect(provider: string): Promise<void> {
   const { authorization_url: authorizationUrl } = await startConnectedAccount(provider);
+  navigateToProvider(authorizationUrl);
+}
+
+/**
+ * Sign in again with a connected `provider`, then come back to `returnTo`
+ * (#2065). Nobody is signed out: the backend only records the fresh sign-in.
+ * Rejects like `startProviderConnect`. `stillWanted` is asked once the backend
+ * answers: false (the user canceled meanwhile) means don't navigate.
+ */
+export async function startProviderReauth(provider: string, returnTo: string, stillWanted: () => boolean): Promise<void> {
+  const { authorization_url: authorizationUrl } = await startProviderReauthentication(provider, returnTo);
+  if (!stillWanted()) return;
+  navigateToProvider(authorizationUrl);
+}
+
+function navigateToProvider(authorizationUrl: string): void {
   const url = new URL(authorizationUrl);
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new Error("Refusing to navigate to a non-http(s) provider URL");

@@ -60,10 +60,10 @@ def _ci_job(name):
 
 
 @pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
-def test_ci_slow_job_is_split_into_two_shards_with_distinct_outputs():
+def test_ci_slow_job_is_split_into_three_shards_with_distinct_outputs():
     """#2816: every shard runs its own slice and writes its own files."""
     job = _ci_job("backend-test-slow")
-    assert re.search(r"^  parallel: 2$", job, re.M)
+    assert re.search(r"^  parallel: 3$", job, re.M)
     for flag in (
         "--splitting-algorithm least_duration",
         "--durations-path .test_durations",
@@ -112,3 +112,14 @@ def test_pg_matrix_groups_stay_a_mix_of_the_suite():
 def test_ci_coverage_job_still_optionally_needs_the_slow_job():
     needs = _ci_job("backend-test-coverage")
     assert re.search(r"^    - job: backend-test-slow\n      optional: true$", needs, re.M)
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_pg_matrix_legs_pin_marker_selection():
+    """#3156: per-push pg-matrix legs skip slow tests; the nightly keeps the full suite.
+
+    The nightly is the only run of the slow tests on every non-default major,
+    so it must set an empty PG_TEST_MARKERS (no -m) rather than inherit the default.
+    """
+    assert 'PG_TEST_MARKERS: "not slow"' in _ci_job("backend-test-pg-matrix")
+    assert 'PG_TEST_MARKERS: ""' in _ci_job("backend-test-pg-matrix-nightly")

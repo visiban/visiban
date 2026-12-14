@@ -15,6 +15,9 @@
 #      successive pipelines rotate through the whole suite on every major
 #      without paying for the full ~110-minute suite three times per pipeline.
 #      The log names the group; re-run it with PG_TEST_GROUP=<n>.
+#      Per-push legs deselect the `slow` seed suites (PG_TEST_MARKERS, default
+#      `not slow`, #3156); backend-test-slow runs them on the default major.
+#      The nightly job sets PG_TEST_MARKERS="" to run the full suite.
 #
 # Usage: (from the repo root, DATABASE_URL etc. set as for backend-test)
 #   PG_MAJOR=16 bash scripts/pg-matrix-check.sh
@@ -42,6 +45,19 @@ pick_group() {
   echo $(( iid % splits + 1 ))
 }
 
+# marker_args <markers> — one `-m <expr>` pair per line, or nothing when the
+# expression is empty (the nightly full suite passes no -m at all, #3156).
+marker_args() {
+  local markers="$1"
+  if [ -n "$markers" ]; then printf '%s\n' "-m" "$markers"; fi
+}
+
+# PG_TEST_MARKERS unset -> `not slow` (per-push); set to "" -> no -m (nightly,
+# full suite). Keyed on `+set` so a `:-` regression cannot pass unnoticed.
+resolve_markers() {
+  if [ -n "${PG_TEST_MARKERS+set}" ]; then printf '%s' "$PG_TEST_MARKERS"; else printf '%s' 'not slow'; fi
+}
+
 self_test() {
   local fails=0
   check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: want '$2', got '$3'" >&2; fails=$((fails + 1)); fi; }
@@ -57,6 +73,12 @@ self_test() {
   check "override > splits rejected" "" "$(pick_group 9 1 8 || true)"
   check "override 0 rejected" "" "$(pick_group 0 1 8 || true)"
   check "missing iid -> group 1" 1 "$(pick_group '' '' 8)"
+  check "markers: default deselects slow" "-m|not slow" "$(marker_args 'not slow' | paste -sd'|' -)"
+  check "markers: empty passes no -m" "" "$(marker_args '')"
+  check "markers: custom expr kept whole" "-m|not slow and not migrations" "$(marker_args 'not slow and not migrations' | paste -sd'|' -)"
+  check "resolve: unset -> not slow" "not slow" "$(unset PG_TEST_MARKERS; resolve_markers)"
+  check "resolve: empty stays empty (nightly)" "" "$(PG_TEST_MARKERS=; export PG_TEST_MARKERS; resolve_markers)"
+  check "resolve: custom kept" "not slow and not x" "$(PG_TEST_MARKERS='not slow and not x'; export PG_TEST_MARKERS; resolve_markers)"
   if [ "$fails" -ne 0 ]; then echo "pg-matrix-check.sh --self-test: $fails failure(s)" >&2; return 1; fi
   echo "pg-matrix-check.sh --self-test: all passed"
 }
@@ -87,11 +109,16 @@ with connection.cursor() as c:
   python manage.py migrate --noinput
   python manage.py makemigrations --check --dry-run --verbosity=1
 
-  echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group})"
+  local markers
+  markers="$(resolve_markers)"
+  echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group}), markers: ${markers:-none (full suite)}"
   # least_duration, deliberately unlike backend-test (#2818): a pipeline runs
   # only one group, and with duration_based_chunks some groups are almost all
   # seed command tests, so those pipelines would check this major on little else.
+  local -a marker_opts=()
+  while IFS= read -r line; do marker_opts+=("$line"); done < <(marker_args "$markers")
   python -m pytest \
+    "${marker_opts[@]+"${marker_opts[@]}"}" \
     --splitting-algorithm least_duration \
     --durations-path .test_durations \
     --splits "$splits" --group "$group" \

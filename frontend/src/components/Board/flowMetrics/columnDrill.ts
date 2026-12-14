@@ -1,6 +1,6 @@
-import type { Column, FlowAgeDwell, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
+import type { Column, FlowAgeDwell, FlowAgeSample, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
 import { effectiveLimit, subColumnsOf, wipCount } from "./flowRowData";
-import type { DrillDwell, DrillSelection } from "./FlowDrillDrawer";
+import type { ColumnDrillCard, DrillDwell, DrillSelection } from "./FlowDrillDrawer";
 
 /**
  * A card's time per column for the drawer (#2292), with a gated stage's own work/wait split
@@ -68,7 +68,7 @@ export function resolveDrillLink(
  */
 export function buildColumnSelection(
   uid: string,
-  { cumulative, dwell, wipAge, columns, days, fromDate, toDate }: {
+  { cumulative, dwell, wipAge, columns, days, fromDate, toDate, lane }: {
     cumulative: FlowCumulativeFlow | undefined;
     dwell: FlowDwell | undefined;
     wipAge: FlowWipAge | undefined;
@@ -78,6 +78,11 @@ export function buildColumnSelection(
     /** #3105: the explicit window the dwell figures were fetched for. */
     fromDate?: string;
     toDate?: string;
+    /**
+     * #3132: a heatmap cell's swimlane. The drawer then lists only that swimlane's cards in the column,
+     * the cards the cell's Current figure averages, and leaves out the column-wide figures.
+     */
+    lane?: { id: number; name: string };
   },
   filtered = false,
 ): Extract<DrillSelection, { kind: "column" }> {
@@ -93,6 +98,24 @@ export function buildColumnSelection(
   const column = wipAge?.columns.find((c) => c.column_uid === uid);
   const aged = column?.sample_count ?? samples.length;
   const dwellColumn = dwell?.columns.find((c) => c.column_uid === uid);
+  if (lane) {
+    // A sample's swimlane comes from its card (FlowCard.swimlane, the card's current lane), the same
+    // lane the heatmap row counts it under. The WIP limit, median and split are the whole column's,
+    // so a lane drawer does not show them under the lane's name.
+    // `?.`: a response that predates FlowCard.swimlane (#2283) lists none of its cards, rather than throwing.
+    const laneOf = new Map((wipAge?.cards ?? []).map((c) => [c.uid, c.swimlane?.id]));
+    const inLane = samples.filter((s) => laneOf.get(s.card_uid) === lane.id);
+    return {
+      ...columnSelection(uid, name, inLane, names),
+      lane,
+      limit: null,
+      count: inLane.length,
+      medianTime: null,
+      pastP85: p85 === null ? null : inLane.filter((s) => s.value_days > p85).length,
+      // A downsampled column (#2429) may leave out some of this lane's cards: say so, without a count.
+      ...(aged > samples.length && { laneSampled: true }),
+    };
+  }
   return {
     kind: "column",
     uid,
@@ -115,13 +138,22 @@ export function buildColumnSelection(
     ...(fromDate && toDate && { fromDate, toDate }),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
-    cards: samples.map((s) => ({
-      uid: s.card_uid,
-      days: s.value_days,
-      inColumnDays: s.dwell_by_column.find((d) => d.column_uid === uid)?.value_days ?? 0,
-      blocked: s.is_blocked,
-      blockedDays: s.blocked_days,
-      dwell: dwellEntries(s.dwell_by_column, names),
-    })),
+    cards: drillCards(uid, samples, names),
   };
+}
+
+function drillCards(uid: string, samples: readonly FlowAgeSample[], names: Map<string, string>): ColumnDrillCard[] {
+  return samples.map((s) => ({
+    uid: s.card_uid,
+    days: s.value_days,
+    inColumnDays: s.dwell_by_column.find((d) => d.column_uid === uid)?.value_days ?? 0,
+    blocked: s.is_blocked,
+    blockedDays: s.blocked_days,
+    dwell: dwellEntries(s.dwell_by_column, names),
+  }));
+}
+
+/** The fields a lane-scoped column drill (#3132) shares with the column's own. */
+function columnSelection(uid: string, name: string, samples: readonly FlowAgeSample[], names: Map<string, string>) {
+  return { kind: "column" as const, uid, name, notSampled: 0, cards: drillCards(uid, samples, names) };
 }

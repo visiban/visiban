@@ -13,6 +13,7 @@ import ParentCardPicker from "../components/Card/ParentCardPicker";
 import CardItem from "../components/Card/CardItem";
 import { CARD_PARENT_REFETCH_EVENT, LINKED_CARD_HIDDEN, candidateDisabledReason, linkErrorCopy } from "../components/Card/cardParent";
 import { carryParent } from "../hooks/useBoard";
+import { registerDescriptionDraftGuard } from "../components/Card/descriptionDraftGuard";
 import type { BoardFull, Card, CardParentVisible, ParentCandidate } from "../types";
 
 vi.mock("@dnd-kit/core", () => ({
@@ -132,6 +133,54 @@ describe("CardParentSection (#1104)", () => {
     await userEvent.setup().click(link);
     expect(await screen.findByText("at /boards/12?card=41")).toBeInTheDocument();
   });
+
+  it("a changed card description holds the parent link, and Discard follows it (#3128)", async () => {
+    function Where() { const l = useLocation(); return <p>at {l.pathname}{l.search}</p>; }
+    render(
+      <MemoryRouter initialEntries={["/boards/20"]}>
+        <Routes>
+          <Route path="/boards/20" element={<CardParentSection board={childBoard} card={makeCard({ parent: visibleParent })} canEdit />} />
+          <Route path="/boards/12" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // Stands in for the description editor: holds the exit until Discard, then lets it through.
+    let proceed: (() => void) | null = null;
+    let discarded = false;
+    const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true; });
+    try {
+      fireEvent.click(screen.getByRole("link", { name: "Initech: security review" }));
+      expect(proceed).not.toBeNull();
+      expect(screen.queryByText(/^at /)).not.toBeInTheDocument();
+      act(() => { discarded = true; proceed!(); });
+      expect(await screen.findByText("at /boards/12?card=41")).toBeInTheDocument();
+    } finally {
+      unregister();
+    }
+  });
+
+  it.each([["Cmd", { metaKey: true }], ["Ctrl", { ctrlKey: true }], ["Shift", { shiftKey: true }], ["Alt", { altKey: true }], ["middle button", { button: 1 }]])(
+    "a %s-click on the parent link is left to the browser, with no prompt (#3128)",
+    (_name, mods) => {
+      render(
+        <MemoryRouter initialEntries={["/boards/20"]}>
+          <CardParentSection board={childBoard} card={makeCard({ parent: visibleParent })} canEdit />
+        </MemoryRouter>,
+      );
+      let proceed: (() => void) | null = null;
+      const unregister = registerDescriptionDraftGuard((p) => { proceed = p; return true; });
+      try {
+        let guardCanceled: boolean | null = null;
+        // Runs after React's root handler: records whether the guard prevented the default, then stops jsdom navigating.
+        document.addEventListener("click", (e) => { guardCanceled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+        fireEvent.click(screen.getByRole("link", { name: "Initech: security review" }), mods);
+        expect(proceed).toBeNull();
+        expect(guardCanceled).toBe(false);
+      } finally {
+        unregister();
+      }
+    },
+  );
 
   it("shows the server's sibling count, and nothing for an only child or an older server (#2443)", () => {
     const { rerender } = render(

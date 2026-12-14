@@ -358,8 +358,8 @@ export default function FilterPanel({
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
   const isBoardAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   const laneFields = useMemo(
-    () => laneFilterFields(board.swimlane_custom_field_definitions ?? [], isBoardAdmin),
-    [board.swimlane_custom_field_definitions, isBoardAdmin],
+    () => laneFilterFields(board.swimlane_custom_field_definitions ?? [], isBoardAdmin, board.swimlanes),
+    [board.swimlane_custom_field_definitions, isBoardAdmin, board.swimlanes],
   );
 
   // #2692 — Recent: what an entry reads as ("Assignee: Laura Bennett"), or null when its value is gone from

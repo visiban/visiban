@@ -75,6 +75,7 @@ import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import CardDetail from "../Card/CardDetail";
+import { descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
@@ -200,6 +201,7 @@ import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
 import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
+import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -1790,10 +1792,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!isRouteBoard) return;
     if (isAdmin && !demoMode) {
       setSettingsInitialTab(target);
-      if (target === "webhooks") setWebhookDeepLink(true);
+      if (target === "webhooks") {
+        // `&webhook=<id>&takeover=1` is the way back from a provider
+        // re-authentication (#2065); without it this is the notification link.
+        const webhookId = Number(searchParams.get("webhook"));
+        if (searchParams.get("takeover") === "1" && Number.isInteger(webhookId) && webhookId > 0) {
+          setWebhookTakeOverReturn({ webhookId, error: parseReauthError(searchParams.get("reauth_error")) });
+        } else {
+          setWebhookDeepLink(true);
+        }
+      }
       setShowSettings(true);
     }
-    setSearchParams((prev) => { prev.delete("settings"); return prev; }, { replace: true });
+    setSearchParams((prev) => {
+      for (const key of ["settings", "webhook", "takeover", "reauth_error"]) prev.delete(key);
+      return prev;
+    }, { replace: true });
   }, [isAdmin, demoMode, isRouteBoard, searchParams, setSearchParams]);
 
   // Auto-open card from ?card= query param (e.g. from notification deep-link).
@@ -1803,34 +1817,44 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const cardId = Number(searchParams.get("card"));
     if (!cardId || !isRouteBoard) return;
     const card = board.cards.find((c) => c.id === cardId);
+    const clearDeepLink = () => setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
     if (card) {
-      // `&tab=comments|history|details` (#967) overrides the session's
-      // remembered card tab; an unknown value keeps it, silently.
-      const deepLinkTab = parseCardDetailTab(searchParams.get("tab"));
-      if (deepLinkTab) {
-        rememberCardDetailTab(deepLinkTab);
-        setTabRequest((r) => ({ tab: deepLinkTab, n: (r?.n ?? 0) + 1 }));
-      }
-      // Children tab round trip (#2209): `from_parent` names the parent whose Children tab opened this
-      // card, so its header offers "‹ <parent>"; `focus_child` is the child that link returns focus to.
-      const fromParent = Number(searchParams.get("from_parent")) || null;
-      const focusChild = Number(searchParams.get("focus_child")) || null;
-      // `from_scroll` (#2740) is the parent board's scroll position, handed back through "‹ parent" as `restore_scroll`.
-      const rawScroll = searchParams.get("from_scroll");
-      const fromScroll = parseScrollParam(rawScroll) ? rawScroll : null;
-      setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild, fromScroll } : null);
-      setSelectedCard(card);
-      setHighlightedCardId(cardId);
-      if (highlightedCardTimerRef.current !== null) {
-        clearTimeout(highlightedCardTimerRef.current);
-      }
-      highlightedCardTimerRef.current = setTimeout(() => {
-        setHighlightedCardId(null);
-        highlightedCardTimerRef.current = null;
-      }, 1500);
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      // Read before clearDeepLink: the router hands its own params object to the updater, which edits it.
+      const linkParams = new URLSearchParams(searchParams);
+      const openFromLink = () => {
+        // `&tab=comments|history|details` (#967) overrides the session's
+        // remembered card tab; an unknown value keeps it, silently.
+        const deepLinkTab = parseCardDetailTab(linkParams.get("tab"));
+        if (deepLinkTab) {
+          rememberCardDetailTab(deepLinkTab);
+          setTabRequest((r) => ({ tab: deepLinkTab, n: (r?.n ?? 0) + 1 }));
+        }
+        // Children tab round trip (#2209): `from_parent` names the parent whose Children tab opened this
+        // card, so its header offers "‹ <parent>"; `focus_child` is the child that link returns focus to.
+        const fromParent = Number(linkParams.get("from_parent")) || null;
+        const focusChild = Number(linkParams.get("focus_child")) || null;
+        // `from_scroll` (#2740) is the parent board's scroll position, handed back through "‹ parent" as `restore_scroll`.
+        const rawScroll = linkParams.get("from_scroll");
+        const fromScroll = parseScrollParam(rawScroll) ? rawScroll : null;
+        setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild, fromScroll } : null);
+        setSelectedCard(card);
+        setHighlightedCardId(cardId);
+        if (highlightedCardTimerRef.current !== null) {
+          clearTimeout(highlightedCardTimerRef.current);
+        }
+        highlightedCardTimerRef.current = setTimeout(() => {
+          setHighlightedCardId(null);
+          highlightedCardTimerRef.current = null;
+        }, 1500);
+      };
+      clearDeepLink();
+      // #3128: a link to another card on this board (a notification opened by keyboard, the
+      // Parent link) swaps the open card, so a changed description asks first and Discard opens it.
+      // A link that left this board has already unmounted the sheet: its draft is kept instead.
+      if (selectedCardIdRef.current != null && selectedCardIdRef.current !== card.id && descriptionDraftBlocks(openFromLink)) return;
+      openFromLink();
     } else {
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      clearDeepLink();
       // Check whether the card is archived so we can show a contextual message.
       getCardStatus(board.id, cardId)
         .then((status) => {
@@ -1887,6 +1911,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
+  const [webhookTakeOverReturn, setWebhookTakeOverReturn] = useState<WebhookTakeOverReturn | null>(null);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
     setSettingsInitialTab(undefined);
@@ -1894,6 +1919,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsInitialSetting(undefined);
     setSummaryWidgetsOpen({});
     setWebhookDeepLink(false);
+    setWebhookTakeOverReturn(null);
   }, []);
   // #2388 — the View menu's "On the card: ... Change" opens Board settings on Card fields.
   const openCardFields = useCallback(() => {
@@ -2119,9 +2145,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Structural exclusion with the card sheet (#2274): the drawer is never open
   // while a card is selected, whatever order the two states change in.
   const drawerOpen = drawerView !== null && selectedCard === null;
+  // #3128: the drawer and the card sheet never show together, so opening the drawer closes an open sheet
+  // (the effect below). That is an exit like any other: with a changed description held, ask first and open
+  // the drawer only after Discard. Guarded here, where the drawer is requested, not in the effect, which
+  // cannot ask. With no card open (or nothing held) this is the plain setter.
   const setDrawerOpen = useCallback(
-    (v: boolean | ((p: boolean) => boolean)) =>
-      setDrawerView((cur) => ((typeof v === "function" ? v(cur !== null) : v) ? (cur ?? "recent") : null)),
+    (v: boolean | ((p: boolean) => boolean)) => {
+      const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur !== null) : v) ? (cur ?? "recent") : null));
+      // With a card open the drawer is closed, so the request is "open" exactly when v(false) is true.
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      apply();
+    },
     [],
   );
   const [activityFeed, setActivityFeed] = useState<ActivityEntry[]>([]);
@@ -2132,8 +2166,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [showShortcuts, setShowShortcuts] = useState(false);
   const showArchived = drawerView === "archived" && selectedCard === null;
   const setShowArchived = useCallback(
-    (v: boolean | ((p: boolean) => boolean)) =>
-      setDrawerView((cur) => ((typeof v === "function" ? v(cur === "archived") : v) ? "archived" : cur === "archived" ? null : cur)),
+    (v: boolean | ((p: boolean) => boolean)) => {
+      const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur === "archived") : v) ? "archived" : cur === "archived" ? null : cur));
+      // #3128: the same guard as setDrawerOpen (the archive toast's "View in Archived" lands here).
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      apply();
+    },
     [],
   );
   const [showExport, setShowExport] = useState(false);
@@ -2434,6 +2472,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A useCallback because every BoardCell takes it as a prop (#2955): a new function per BoardView
   // render would defeat the cells' memo and re-render all of them on each drag target change.
   const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
+    // #3128: swapping the open card unmounts its sheet; a changed description asks first.
+    if (selectedCard && selectedCard.id !== card.id && descriptionDraftBlocks(() => handleCardClick(card, opts))) return;
     clearSelection();
     if (selectedCard) { setSelectedCard(card); return; }
     setDrawerOpen(false);
@@ -2479,6 +2519,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       case "why-stale":
       case "block":
       case "unblock": {
+        // #3128: on a search result (`detail.cardIds`) the target can be a card other than the open
+        // one; swapping unmounts the sheet, so a changed description asks and Discard reruns this.
+        const openNow = cardActionStateRef.current.selectedCard;
+        if (openNow && openNow.id !== cards[0].id && descriptionDraftBlocks(() => { void runCardActionRef.current(cardIds, action, value); })) return;
         clearSelection();
         setSelectedCard(cards[0]);
         // Only the board and analytics views render the card sheet.
@@ -2848,6 +2892,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const detail = (ev as CustomEvent<{ cardId: number; via?: "previous" | "next" }>).detail;
       if (!detail) return;
       const card = boardRef.current?.cards.find((c) => c.id === detail.cardId);
+      // #3128: Previous / Next, Alt+arrows, the command palette and a relation link all swap the open
+      // card here; a changed description asks first and Discard replays this event.
+      if (card && card.id !== selectedCardIdRef.current && descriptionDraftBlocks(() => openCard(ev))) return;
       if (card) {
         // Previous / Next (#2905): the remounted sheet restores focus to the button that stepped.
         setSheetStep(detail.via === "previous" || detail.via === "next" ? { cardId: card.id, via: detail.via } : null);
@@ -2862,7 +2909,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFiltersRef.current({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
-    const showHistory = () => setViewRef.current("history");
+    // #3128: Full history unmounts the open card sheet, so a held description asks first.
+    const showHistory = () => {
+      if (selectedCardIdRef.current != null && descriptionDraftBlocks(() => setViewRef.current("history"))) return;
+      setViewRef.current("history");
+    };
     const openSettings = () => setShowSettings(true);
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);
@@ -2963,7 +3014,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2205 — the swimlane fields this viewer may rule on; a lane rule on any
   // other field (deleted, or admin-only for a non-admin) is pruned the same way.
   const swimlaneFieldDefs = board.swimlane_custom_field_definitions;
-  const laneFields = useMemo(() => laneFilterFields(swimlaneFieldDefs ?? [], isAdmin), [swimlaneFieldDefs, isAdmin]);
+  // #3133 — the board's lanes too: they are the Lane built-in's choices, so a Lane rule is never pruned here.
+  const laneFields = useMemo(() => laneFilterFields(swimlaneFieldDefs ?? [], isAdmin, board.swimlanes), [swimlaneFieldDefs, isAdmin, board.swimlanes]);
   const pruneFilters = useCallback((raw: typeof filters) => {
     const pruned = pruneStaleFilters(raw, {
       labels: boardLabels,
@@ -3650,7 +3702,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [showFilters]);
   // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
   // read. Each value the slice carries REPLACES its board counterpart: a swimlane replaces the lane
-  // rules (with one "Lane name is" rule), a label replaces the selected labels, a parent replaces the
+  // rules (with one "Lane is" rule on its id, #3133: names are not unique, so a name rule showed
+  // every lane of that name), a label replaces the selected labels, a parent replaces the
   // Parent filter. A value the slice does not carry leaves its counterpart alone, and every other
   // filter stays. Replacing a filter the reader had set raises the shared Undo toast.
   // The control that was used unmounts with its view: focus lands on the board, never <body>.
@@ -3670,7 +3723,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ...current,
       ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
       ...(slice?.parentId != null && { parentFilter: slice.parentId }),
-      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
+      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "lane", op: "is", value: String(lane.id) }]) }),
     };
     const replaced = (had: boolean, before: unknown, after: unknown) => had && JSON.stringify(before) !== JSON.stringify(after);
     if (replaced(current.labelIds.length > 0, current.labelIds, next.labelIds)
@@ -4597,6 +4650,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         initialEntryColumnId={settingsEntryColumnId}
         initialSetting={settingsInitialSetting}
         focusFirstStoppedWebhook={webhookDeepLink}
+        webhookTakeOverReturn={webhookTakeOverReturn}
         webhookChange={webhookChange}
         webhookReconnectSignal={socketReconnectSeq}
         webhookSocketStatus={socketStatus}
@@ -4806,7 +4860,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onEditThresholds={isAdmin && !demoMode ? openStalenessSetting : undefined}
             onOpenCard={(cardId) => {
               const card = board.cards.find((c) => c.id === cardId);
-              if (card) { clearSelection(); setSelectedCard(card); }
+              if (!card) return;
+              const open = () => { clearSelection(); setSelectedCard(card); };
+              if (card.id !== selectedCard?.id && descriptionDraftBlocks(open)) return;
+              open();
             }}
             swimlanes={board.swimlanes}
             labels={board.labels}

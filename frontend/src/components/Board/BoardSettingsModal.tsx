@@ -68,6 +68,7 @@ import { LOCKED_MEMBERSHIP_NOTE } from "../../constants/membership";
 import { resolveCommitmentColumn } from "../../utils/commitment";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
 import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
+import type { WebhookTakeOverReturn } from "../../api/webhooks";
 
 // Chip tooltip and accessible description for a member whose all-content access
 // overrides their board role (#1301).
@@ -118,6 +119,8 @@ interface Props {
   webhookSocketStatus?: SocketStatus;
   /** #863 — false for an SSO-only account: a webhook take-over then needs a recent provider sign-in, not a password. */
   currentUserHasPassword?: boolean;
+  /** #2065 — back from a provider re-authentication for a webhook take-over (mount-only). */
+  webhookTakeOverReturn?: WebhookTakeOverReturn | null;
   onBoardDeleted?: () => void;
   /** Fired just before the delete request, so the owner can tell its own deletion's socket echo from another user's (#2041). */
   onBoardDeleting?: () => void;
@@ -281,7 +284,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -365,13 +368,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       setTab(next);
       afterSwitch?.();
       // The notification deep link is one-shot: leaving the tab spends it.
-      if (tab === "webhooks") setWebhookDeepLinkLive(false);
+      if (tab === "webhooks") {
+        setWebhookDeepLinkLive(false);
+        setTakeOverReturnLive(null);
+      }
     };
     if (tab === "webhooks" && webhookCloseGuardRef.current?.(go)) return;
     if (tab === "field-sets" && fieldSetGuardRef.current?.(go)) return;
     go();
   };
   const [webhookDeepLinkLive, setWebhookDeepLinkLive] = useState(focusFirstStoppedWebhook);
+  const [takeOverReturnLive, setTakeOverReturnLive] = useState(webhookTakeOverReturn);
   // Focus the selected tab button only when a caller deep-linked a tab (#1458);
   // the default Members open keeps its existing focus behavior.
   const activeTabRef = useRef<HTMLButtonElement>(null);
@@ -2443,6 +2450,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             <BoardSettingsWebhooksTab
               boardId={board.id}
               focusFirstStopped={webhookDeepLinkLive}
+              takeOverReturn={takeOverReturnLive}
               currentUserHasPassword={currentUserHasPassword}
               registerCloseGuard={registerWebhookCloseGuard}
               onRequestClose={closeAfterWebhookGuard}
