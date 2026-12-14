@@ -5,7 +5,7 @@ import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import AddColumnModal from '../components/Board/AddColumnModal'
 import type { Column } from '../types'
 
-vi.mock('../api/boards', () => ({ updateColumn: vi.fn(), createColumn: vi.fn() }))
+vi.mock('../api/boards', () => ({ updateColumn: vi.fn(), saveColumnConfiguration: vi.fn(), createColumn: vi.fn() }))
 
 const column = (o: Partial<Column> = {}): Column => ({
   id: 1, uid: 'u1', name: 'Backlog', position: 0, color: '#6B7280', wip_limit: null,

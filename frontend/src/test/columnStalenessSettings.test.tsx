@@ -16,6 +16,7 @@ import type { BoardFull, BoardSettingChange, Card, Column } from "../types";
 const api = vi.hoisted(() => ({
   getStalenessChanges: vi.fn(),
   updateColumn: vi.fn(),
+  saveColumnConfiguration: vi.fn(),
 }));
 vi.mock("../api/boards", () => api);
 
@@ -86,6 +87,8 @@ beforeEach(() => {
   phone.value = false;
   api.getStalenessChanges.mockResolvedValue([]);
   api.updateColumn.mockResolvedValue(column(1, "Discovery"));
+  // #3116: Column settings saves through the configuration PUT; its `column` section holds the fields.
+  api.saveColumnConfiguration.mockResolvedValue({ column: column(1, "Discovery"), remapped: [] });
   onSaveBoardDays.mockResolvedValue(undefined);
   onSaveColumn.mockResolvedValue(undefined);
 });
@@ -373,8 +376,8 @@ describe("concurrent changes by another admin", () => {
     rerender(<ColumnSettingsDialog initialSection="general" {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
     await user.type(screen.getByRole("textbox", { name: "Name *" }), "B");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("staleness_threshold_days");
-    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("never_stale");
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).not.toHaveProperty("staleness_threshold_days");
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).not.toHaveProperty("never_stale");
   });
 
   it("typing a value and restoring it leaves nothing to save", async () => {
@@ -399,7 +402,7 @@ describe("Column settings › Limits & aging: Stale after", () => {
     await user.click(screen.getByRole("button", { name: "Use board default (14 days)" }));
     expect(screen.getByTestId("column-staleness-tag")).toHaveTextContent("Board default");
     await user.click(saveColumn());
-    expect(api.updateColumn.mock.calls[0][2]).toMatchObject({ staleness_threshold_days: null });
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).toMatchObject({ staleness_threshold_days: null });
   });
 
   it("Never disables the field, keeps its value and sends only never_stale", async () => {
@@ -410,7 +413,7 @@ describe("Column settings › Limits & aging: Stale after", () => {
     expect(field()).toHaveValue("42");
     expect(screen.getByTestId("column-staleness-tag")).toHaveTextContent("Never");
     await user.click(saveColumn());
-    const sent = api.updateColumn.mock.calls[0][2];
+    const sent = api.saveColumnConfiguration.mock.calls[0][2].column;
     expect(sent.never_stale).toBe(true);
     expect(sent).not.toHaveProperty("staleness_threshold_days");
   });
@@ -422,7 +425,7 @@ describe("Column settings › Limits & aging: Stale after", () => {
     await user.type(field(), "9");
     await user.click(screen.getByRole("checkbox", { name: "Never goes stale" }));
     await user.click(saveColumn());
-    expect(api.updateColumn.mock.calls[0][2]).toMatchObject({ never_stale: true, staleness_threshold_days: 9 });
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).toMatchObject({ never_stale: true, staleness_threshold_days: 9 });
   });
 
   it("rejects an invalid value typed before Never was checked and focuses the box", async () => {
@@ -432,7 +435,7 @@ describe("Column settings › Limits & aging: Stale after", () => {
     const box = screen.getByRole("checkbox", { name: "Never goes stale" });
     await user.click(box);
     await user.click(saveColumn());
-    expect(api.updateColumn).not.toHaveBeenCalled();
+    expect(api.saveColumnConfiguration).not.toHaveBeenCalled();
     expect(box).toHaveFocus();
     expect(box).toHaveAccessibleDescription(M.zero);
     expect(field()).toHaveAccessibleDescription(expect.stringContaining(M.zero));
@@ -445,9 +448,13 @@ describe("Column settings › Limits & aging: Stale after", () => {
   it("sends no staleness field when nothing about it changed", async () => {
     const user = userEvent.setup();
     open(column(1, "Discovery"));
+    // An unrelated edit, so Save sends a request (#3116: with no changes it sends nothing and closes).
+    await user.click(screen.getByRole("tab", { name: /General/ }));
+    await user.type(screen.getByLabelText("Name *"), " 2");
     await user.click(saveColumn());
-    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("staleness_threshold_days");
-    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("never_stale");
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).toEqual({ name: "Discovery 2" });
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).not.toHaveProperty("staleness_threshold_days");
+    expect(api.saveColumnConfiguration.mock.calls[0][2].column).not.toHaveProperty("never_stale");
   });
 
   it("shows the message on blur and Save focuses the field", async () => {
@@ -459,11 +466,11 @@ describe("Column settings › Limits & aging: Stale after", () => {
     await user.click(saveColumn());
     expect(field()).toHaveFocus();
     expect(field()).toHaveAttribute("aria-invalid", "true");
-    expect(api.updateColumn).not.toHaveBeenCalled();
+    expect(api.saveColumnConfiguration).not.toHaveBeenCalled();
   });
 
   it("shows the server's message under the field", async () => {
-    api.updateColumn.mockRejectedValue({ response: { status: 400, data: { staleness_threshold_days: [M.tooMany] } } });
+    api.saveColumnConfiguration.mockRejectedValue({ response: { status: 400, data: { column: { staleness_threshold_days: [M.tooMany] } } } });
     const user = userEvent.setup();
     open(column(1, "Discovery"));
     await user.type(field(), "5");

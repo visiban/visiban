@@ -12,9 +12,10 @@ import {
 // Explicit column policies (#1101): the header affordance, the popover, the
 // editor tab and the confirm-on-entry checklist.
 
-vi.mock('../api/boards', () => ({ updateColumn: vi.fn() }))
-import { updateColumn } from '../api/boards'
-const mockUpdateColumn = vi.mocked(updateColumn)
+vi.mock('../api/boards', () => ({ updateColumn: vi.fn(), saveColumnConfiguration: vi.fn() }))
+import { saveColumnConfiguration } from '../api/boards'
+// #3116: Column settings saves through the configuration PUT; the column fields are its `column` section.
+const mockSave = vi.mocked(saveColumnConfiguration)
 
 const POLICY: ColumnPolicy = { v: 1, entry: ['Has an owner', 'Tests pass', 'Spec linked'], done: ['Reviewed', 'Docs updated'], mode: 'confirm' }
 
@@ -230,8 +231,8 @@ describe('Column settings policy sections: Entering and Completion (#1101, #3115
 
   it('adds, edits, reorders and removes criteria, then saves the normalized policy', async () => {
     const user = userEvent.setup()
-    mockUpdateColumn.mockResolvedValue(makeColumn())
-    const props = renderModal(makeColumn(), 'policy')
+    mockSave.mockResolvedValue({ column: makeColumn(), remapped: [] })
+    renderModal(makeColumn(), 'policy')
     await user.click(screen.getByRole('button', { name: 'Add criterion to Entry criteria' }))
     // Synchronous on purpose: focus moves in a layout effect, not a frame callback (#2632).
     expect(screen.getByRole('textbox', { name: 'Entry criterion 1' })).toHaveFocus()
@@ -255,23 +256,24 @@ describe('Column settings policy sections: Entering and Completion (#1101, #3115
     await user.click(screen.getByRole('button', { name: 'Remove done criterion 2' }))
     expect(screen.getByText('Done criterion 2 removed.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(mockUpdateColumn).toHaveBeenCalled())
-    expect(mockUpdateColumn.mock.calls[0][2]).toMatchObject({
+    await waitFor(() => expect(mockSave).toHaveBeenCalled())
+    expect(mockSave.mock.calls[0][2].column).toMatchObject({
       policy: { v: 1, entry: ['Second', 'First'], done: ['Approved'], mode: 'confirm' },
     })
-    expect(props.onUpdated).toHaveBeenCalled()
+    // The dialog stays open after a save (#3116); the board gets the column on close.
+    expect(await screen.findByText(/^Saved$/)).toBeInTheDocument()
   })
 
   it('removing the last criterion of both lists saves policy: null', async () => {
     const user = userEvent.setup()
-    mockUpdateColumn.mockResolvedValue(makeColumn())
+    mockSave.mockResolvedValue({ column: makeColumn(), remapped: [] })
     renderModal(makeColumn({ policy: { v: 1, entry: ['Only'], done: [], mode: 'advisory' } }), 'policy')
     await user.click(screen.getByRole('button', { name: 'Remove entry criterion 1' }))
     // Focus falls back to the list's Add button when the list empties.
     expect(screen.getByRole('button', { name: 'Add criterion to Entry criteria' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(mockUpdateColumn).toHaveBeenCalled())
-    expect(mockUpdateColumn.mock.calls[0][2]).toMatchObject({ policy: null })
+    await waitFor(() => expect(mockSave).toHaveBeenCalled())
+    expect(mockSave.mock.calls[0][2].column).toMatchObject({ policy: null })
   })
 
   it('stops at eight criteria with a reason on the Add button', async () => {
@@ -299,19 +301,19 @@ describe('Column settings policy sections: Entering and Completion (#1101, #3115
     await user.clear(screen.getByLabelText('Name *'))
     await user.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(mockUpdateColumn).not.toHaveBeenCalled()
+    expect(mockSave).not.toHaveBeenCalled()
   })
 
   it('a save that never touched the policy does not send it', async () => {
     // Another admin may have changed it since this modal opened (#1101).
     const user = userEvent.setup()
-    mockUpdateColumn.mockResolvedValue(makeColumn())
+    mockSave.mockResolvedValue({ column: makeColumn(), remapped: [] })
     renderModal(makeColumn({ policy: POLICY }))
     await user.type(screen.getByLabelText('Name *'), ' 2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(mockUpdateColumn).toHaveBeenCalled())
-    expect(mockUpdateColumn.mock.calls[0][2]).not.toHaveProperty('policy')
-    expect(mockUpdateColumn.mock.calls[0][2]).toMatchObject({ name: 'Review 2' })
+    await waitFor(() => expect(mockSave).toHaveBeenCalled())
+    expect(mockSave.mock.calls[0][2].column).not.toHaveProperty('policy')
+    expect(mockSave.mock.calls[0][2].column).toMatchObject({ name: 'Review 2' })
   })
 
   it('says why Save is off when the name is blank, even from the Policy tab', async () => {
@@ -333,10 +335,13 @@ describe('Column settings policy sections: Entering and Completion (#1101, #3115
 
   it('shows the save error in the footer status region', async () => {
     const user = userEvent.setup()
-    mockUpdateColumn.mockRejectedValue(new Error('nope'))
+    mockSave.mockRejectedValue(new Error('nope'))
     renderModal(makeColumn({ policy: POLICY }), 'policy')
+    // An edit to save (#3116: Save with no changes sends nothing and closes).
+    await user.click(screen.getByRole('tab', { name: /General/ }))
+    await user.type(screen.getByLabelText('Name *'), ' 2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Failed to save column. Please try again.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing was saved. Check your connection and try again. Your edits are kept.')).toBeInTheDocument()
   })
 })
 
