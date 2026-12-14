@@ -4488,12 +4488,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </div>
   );
 
-  // #3123: the desktop Board-tab toolbar's measured give-way step (0 = nothing given up). Called before the per-tab
+  // #3123: the desktop Board-tab toolbar's measured give-way step (0 = nothing given up). The key carries the quick-filter
+  // set too: turning a chip on widens the count ("Showing X of N · Clear"), and Clear must let the recorded widths go. Called before the per-tab
   // early returns; only the Board tab on a desktop draws the measured row, so every other state reads 0.
   const giveWayStep = useToolbarGiveWay(
     controlsRowEl,
     view === "board" && !isPhone,
-    `${view}|${childrenMode}|${matrixMode}|${chromeCollapsed}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}`,
+    `${view}|${childrenMode}|${matrixMode}|${chromeCollapsed}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}|${showChips.join(",")}`,
   );
   // #2763 tier 1: the board-wide controls render on EVERY tab (Board, Lens, Summary, Analytics and the full
   // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are

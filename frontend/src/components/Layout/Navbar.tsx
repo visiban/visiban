@@ -174,7 +174,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
 
   return (
     <>
-      <header role="banner" className="h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 max-sm:gap-1 shrink-0">
+      <header role="banner" className="h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 max-[899px]:gap-1 shrink-0">
         {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
             Home is reached from the breadcrumb root and the drawer. */}
         {drawer && (

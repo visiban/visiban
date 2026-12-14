@@ -154,7 +154,7 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
             aria-pressed={on}
             data-show-chip={key}
             onClick={() => onChange(toggleShowChip(list, key))}
-            className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-7 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
+            className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-8 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
               on
                 ? "border-info bg-primary/20 text-fg font-semibold"
                 : "border-line bg-surface-hover text-fg-secondary font-normal hover:text-fg hover:border-line-strong"
@@ -245,7 +245,7 @@ export function BoardCountStatus({ active, drawn, total, laneCount, inProgress =
       {text && !hideText && !shortened && !clearable && inProgress !== null && (
         <span className="text-xs text-fg-secondary tabular-nums shrink-0" data-testid="board-count-in-progress"><InProgressSegment n={inProgress} /></span>
       )}
-      {text && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}
+      {text && !hideText && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}
       {clearable && (
         <button
           type="button"
