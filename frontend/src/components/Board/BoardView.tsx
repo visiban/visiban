@@ -3177,7 +3177,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3122: on a desktop board page, Live, Activity and Board actions ⋮ are portaled into the board header row,
   // which never collapses; on a phone (and with no page header) they stay in the toolbar row.
   const boardHeaderSlot = useContext(BoardHeaderSlotContext);
-  const actionsInHeader = boardHeaderSlot !== null && !isPhone;
+  // #3126: on phones too, where the two-line header places each control by flex order (Navbar).
+  const actionsInHeader = boardHeaderSlot !== null;
   // #3123: the desktop toolbar row, measured for the give-way order (useToolbarGiveWay).
   const [controlsRowEl, setControlsRowEl] = useState<HTMLDivElement | null>(null);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
@@ -4676,6 +4677,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     <>
       {/* #2763, #3122: one name in both states, "Activity", matching its visible label; aria-pressed carries
           open/closed. The drawer still holds the Full history entry point. It is also the tour's history step. */}
+      {/* #3126: on a phone the header places Activity at the end of line 2 and ⋮ at the end of line 1. */}
+      <span className="contents max-sm:flex max-sm:order-10 max-sm:-mr-2">
       <Tooltip content={`Activity (${formatShortcut({ mod: true, key: "\\" })})`}>
         <button type="button"
           ref={activityButtonRef}
@@ -4693,8 +4696,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <span className="max-[899px]:sr-only">Activity</span>
         </button>
       </Tooltip>
+      </span>
+      <span className="contents max-sm:flex max-sm:order-4 max-sm:-mr-2">
       <OverflowMenu
-        items={overflowItems}
+        // #3126: no Keyboard shortcuts item on phones (no keyboard to use them with).
+        items={isPhone ? overflowItems.filter((item) => item.id !== "shortcuts") : overflowItems}
         showDot={!overflowSeen}
         onDismissDot={markOverflowSeen}
         externalOpen={overflowOpen}
@@ -4706,15 +4712,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         triggerAriaKeyshortcuts="."
         footer={isAdmin ? "Opens with . from anywhere on the board." : "Rename and Board settings are for board admins."}
       />
+      </span>
     </>
   );
   const liveStatus = (
       <ConnectionStatus
         hideWhenHealthyOnPhone
-        iconOnlyOnPhone
+        // #3126: in the phone header's line 2, Live is always drawn, dot and word.
+        keepHealthyOnPhone={actionsInHeader}
+        iconOnlyOnPhone={!actionsInHeader}
         // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
-        className="sm:mr-1 max-sm:contents"
+        className={actionsInHeader ? "sm:mr-1 max-sm:order-7" : "sm:mr-1 max-sm:contents"}
         status={socketStatus}
         lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
@@ -4851,7 +4860,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // actions ⋮ (#3122): portaled into the board header on a desktop board page, after the tabs on a phone (where Live
   // shows only when the connection is not healthy, hideWhenHealthyOnPhone) or when there is no page header.
   const tierOneControls = (
-    <div data-testid="board-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0">
+    <div data-testid="board-actions" className={`flex items-center gap-1 max-[899px]:gap-0.5 shrink-0${actionsInHeader ? " max-sm:contents" : ""}`}>
       {liveStatus}
       {tierOneButtons}
     </div>
@@ -4871,7 +4880,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <div className="flex-1 max-sm:hidden" />
           {/* On a phone the tab's own controls take a full row under tier 1, so they come last in the DOM too (#2861). */}
           {!isPhone && tabControls}
-          {withTierOne && tierOneRight}
+          {(withTierOne || actionsInHeader) && tierOneRight}
           {isPhone && tabControls}
         </div>
       </nav>

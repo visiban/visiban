@@ -214,7 +214,7 @@ export default function App() {
       ) : user ? (
         <>
           <Route path="/*" element={
-              <SignedInShell user={user} starVersion={starVersion} navDrawer={navDrawer}>
+              <SignedInShell user={user} starVersion={starVersion} navDrawer={navDrawer} onLogout={logout}>
                 <ThemeServerSync user={user} onUserUpdated={updateUser} />
                 <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                   {/* Instance-wide maintenance notice (#783). First child of the
@@ -281,8 +281,9 @@ export default function App() {
  * navigation drawer and the keyboard shortcuts help, which every signed-in
  * route shares. Loads the drawer's and board switcher's data once.
  */
-function SignedInShell({ user, starVersion, navDrawer, children }: {
+function SignedInShell({ user, starVersion, navDrawer, onLogout, children }: {
   user: User;
+  onLogout: () => void;
   starVersion: number;
   navDrawer: NavDrawerValue;
   children: React.ReactNode;
@@ -293,7 +294,7 @@ function SignedInShell({ user, starVersion, navDrawer, children }: {
       <ShellNavDataContext.Provider value={navData}>
         <div className="flex h-screen overflow-hidden">
           {children}
-          <NavDrawer user={user} />
+          <NavDrawer user={user} onLogout={onLogout} />
           <ShortcutsHelpHost />
         </div>
       </ShellNavDataContext.Provider>
@@ -503,7 +504,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
         user={user}
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
-        afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0" /> : undefined}
+        afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0 max-sm:contents" /> : undefined}
         rootCrumbLabel="Boards"
         breadcrumb={[
           ...(board?.group ? [{ label: board.group_name ?? "Group", href: `/groups/${board.group}` }] : []),

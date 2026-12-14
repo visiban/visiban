@@ -22,6 +22,8 @@ interface Props {
   hideWhenHealthyOnPhone?: boolean;
   /** #2907: below 640px a non-healthy status drops its word and keeps the dot, so the Board toolbar's view tab strip keeps its width. The accessible name (aria-label) is unchanged. */
   iconOnlyOnPhone?: boolean;
+  /** #3126: with hideWhenHealthyOnPhone's label, but drawn on phones while healthy too (the phone board header). */
+  keepHealthyOnPhone?: boolean;
   /**
    * #2927 — where the one `role="status"` live region is rendered. Omitted: next to the trigger. Given (even as
    * `null` before it mounts): portaled into that element, which the caller keeps outside any `aria-hidden` or
@@ -51,6 +53,7 @@ export default function ConnectionStatus({
   tourStep,
   hideWhenHealthyOnPhone = false,
   iconOnlyOnPhone = false,
+  keepHealthyOnPhone = false,
   liveRegionHost,
 }: Props) {
   const isStale = useIsStale(status, lastEventAt);
@@ -185,7 +188,7 @@ export default function ConnectionStatus({
         aria-expanded={open}
         aria-label={variant.aria}
         data-tour-step={tourStep}
-        className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
+        className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && !keepHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />
         {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}`}>{variant.label}</span>}

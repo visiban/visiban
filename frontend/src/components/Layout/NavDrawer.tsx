@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { Board, User } from "../../types";
+import { userDisplayName } from "../../types";
 import { StatusDot } from "../Page";
 import type { SidebarTreeNode } from "../../utils/groupTree";
 import { buildSidebarTree } from "../../utils/groupTree";
@@ -73,7 +74,7 @@ function SkeletonRows() {
  * back to the menu button on close. The backdrop takes clicks but is hidden
  * from assistive tech; Escape and the X are the keyboard ways out.
  */
-export default function NavDrawer({ user }: { user: User }) {
+export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: () => void }) {
   const drawer = useNavDrawer();
   const { loading, groups, boards, starredBoards, flows, flowsStatus, flowsFromPoll, reloadFlows } = useShellNavData();
   const { pathname } = useLocation();
@@ -409,6 +410,15 @@ export default function NavDrawer({ user }: { user: User }) {
                 <span className="flex-1">Settings</span>
               </Link>
             </li>
+            {/* #3126 (epic #3121 decision 2): below 600px the account menu lives here, not in the board header. */}
+            {onLogout && (
+              <li className="sm:hidden" data-testid="drawer-account">
+                <p className="px-3 pt-2 pb-1 text-xs text-fg-tertiary truncate">Signed in as {userDisplayName(user) || user.username}</p>
+                <button type="button" onClick={() => { drawer?.setOpen(false); onLogout(); }} className={`${ROW} ${ROW_IDLE} w-full text-left`}>
+                  <span className="flex-1">Sign out</span>
+                </button>
+              </li>
+            )}
           </ul>
           <p className="px-3 pt-2 text-xs text-fg-tertiary">
             Press <kbd className="font-mono px-1 rounded border border-line-strong bg-surface">[</kbd> to toggle this drawer

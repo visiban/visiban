@@ -147,6 +147,16 @@ Spec: `docs/development/board-redesign.md` § Toolbar and header and § Menus (s
 - **The live region** (`show-chip-status`) is always mounted and speaks only when the set of chips that are on changes, never when the data does; with several on it names them all ("Showing 9 of 114 cards, overdue or stale", #2934).
 - **The Lanes trigger names who sees the order** in its visible label; its popover opens with "Everyone on this board sees this order." (or "Only you see this sort...") as visible text, never a tooltip. Its status lines (lane-filter notice, sort fallback notices, live re-sort messages, the personal-sort line with Reset) portal into a line under the toolbar, only when there is something to say.
 
+### Phone board header and toolbar (#3126)
+
+Below 600px (`max-sm`) a board page's header is two lines with 16px gutters, and the toolbar under it is a stack:
+
+- **Header line 1:** menu (44), the board name as the switcher trigger filling the line (16px semibold, wraps to two lines and clamps with an ellipsis, `line-clamp-2`, the full name staying the button's text and so its accessible name), Search (44), Board actions ⋮ (44). **Line 2:** star (44), health pill (44 tall), Live (dot and word, always drawn), a spacer, Notifications (44, from 360px; below 360px it joins line 1 before ⋮), Activity (44, named "Activity").
+- **The header places portaled controls by flex `order`, not by DOM position.** BoardView portals Live, Activity and ⋮ into the header slot at every width; on a phone the slot, the breadcrumb `nav`, the last crumb and the right-hand group are `display: contents`, and each control carries its `max-sm:order-*` (menu 1, name 2, Search 3, ⋮ 4, line break 5, star and health 6, Live 7, spacer 8, Notifications 9, Activity 10). A new header control picks its order from this list; it must not depend on where its portal lands in the DOM.
+- **The account menu is in the navigation drawer on a phone board page** (epic #3121 decision 2), as "Signed in as …" and Sign out after Settings.
+- **Toolbar:** an equal-width tab bar (`grid-flow-col auto-cols-fr`, 44px), then one wrapping action row (gap 4px) of labeled buttons with no icons: Filters (count badge), Lanes, View (child-board badge), then a 44px "+" named "Add column" for admins. Quick filters (44px) and the counts caption ("29 cards · 3 lanes · 12 in progress") follow inside the same wrapping row, each on its own line. Nothing scrolls sideways. Phones never fold the tabs (#2927).
+- **Toolbar menus are bottom sheets on a phone:** grab handle, the trigger's label as the title, a 44px Close, 44px rows, no shortcut hints. Lanes and View share `components/shared/PhoneSheetHeader.tsx` (`PhoneSheetHeader`, `PHONE_SHEET_PANEL`, `PHONE_SHEET_SCRIM`); a new toolbar sheet uses it rather than drawing its own handle and Close. The Filters sheet keeps its draggable handle (#2697). A sheet dismisses from its scrim, Close and Escape, not from an outside scroll, so it needs no `utils/compensatingScroll.ts` check.
+
 ### Tabs row collapse (#2927)
 
 Phase 2 of the board chrome rework (owner sign-off 2026-12-06 to change the § Top chrome skeleton). Spec: `docs/development/board-redesign.md` § Toolbar and header (#2926) and the "Board Toolbar Options" canvas, Stack 5d (Flow-1 to Flow-4).

@@ -1361,3 +1361,135 @@ test.describe('phone ModalWrapper modals, remaining sites (#2407)', () => {
     })
   }
 })
+
+// #3126 (fixes #3079): the two-line phone header and the labeled toolbar, at 390 and 320 with a long board name.
+// One phone-position assertion per moved control (frontend/CLAUDE.md § Phones and tablets).
+for (const width of [390, 320]) {
+  test.describe(`phone header and toolbar at ${width} (#3126, #3079)`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true })
+    const name = 'Enterprise Customer Onboarding · EMEA'
+
+    test.beforeEach(async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD_FULL, name } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
+    })
+
+    test('header: name, Search and ⋮ on line 1; star, health, Live and Activity on line 2; account in the drawer', async ({ page }) => {
+      const banner = page.getByRole('banner')
+      // The full name stays the switcher's accessible name however the visible text clamps.
+      const nameBtn = banner.getByRole('button', { name: `${name}, switch board` })
+      const box = async (l: Locator) => { await expect(l).toBeVisible(); return (await l.boundingBox())! }
+      const nameBox = await box(nameBtn)
+      const line1 = [banner.getByRole('button', { name: 'Open navigation' }), nameBtn, banner.getByRole('button', { name: /^Search/ }), banner.getByRole('button', { name: 'Board actions' })]
+      const line2 = [banner.getByRole('button', { name: 'Star board' }), banner.getByRole('button', { name: /^Health status/ }), banner.getByText('Live', { exact: true }), banner.getByRole('button', { name: 'Activity' })]
+      const mid = (b: { y: number; height: number }) => b.y + b.height / 2
+      let prevRight = -1
+      for (const l of line1) {
+        const b = await box(l)
+        expect(Math.abs(mid(b) - mid(nameBox))).toBeLessThanOrEqual(nameBox.height / 2)
+        expect(b.x).toBeGreaterThanOrEqual(prevRight - 1)
+        prevRight = b.x + b.width
+      }
+      expect(prevRight).toBeLessThanOrEqual(width - 4)
+      const line1Bottom = nameBox.y + nameBox.height
+      prevRight = -1
+      for (const l of line2) {
+        const b = await box(l)
+        expect(b.y).toBeGreaterThanOrEqual(line1Bottom - 1)
+        expect(b.x).toBeGreaterThanOrEqual(prevRight - 1)
+        prevRight = b.x + b.width
+      }
+      expect(prevRight).toBeLessThanOrEqual(width)
+      // Activity ends line 2; ⋮ ends line 1 (16px gutters, the 44px targets' own padding taking 8px of each).
+      const activity = await box(banner.getByRole('button', { name: 'Activity' }))
+      expect(width - (activity.x + activity.width)).toBeLessThanOrEqual(10)
+      // Notifications: line 2 from 360px, line 1 below it.
+      const bell = await box(banner.getByRole('button', { name: /^Notifications/ }))
+      if (width >= 360) expect(bell.y).toBeGreaterThanOrEqual(line1Bottom - 1)
+      else expect(Math.abs(mid(bell) - mid(nameBox))).toBeLessThanOrEqual(nameBox.height / 2)
+      // #3079: at least 12 characters of the name are drawn inside the clamped box, on at most two lines.
+      const visible = await nameBtn.getByTestId('board-name-text').evaluate((el) => {
+        const text = el.firstChild as Text
+        const r = document.createRange()
+        r.setStart(text, 0)
+        r.setEnd(text, 12)
+        const bottom = el.getBoundingClientRect().bottom
+        return Array.from(r.getClientRects()).every((rect) => rect.bottom <= bottom + 0.5)
+      })
+      expect(visible).toBe(true)
+      expect(await nameBtn.getByTestId('board-name-text').evaluate((el) => getComputedStyle(el).webkitLineClamp)).toBe('2')
+      // The account menu is not in the header; it is in the navigation drawer.
+      await expect(banner.getByRole('button', { name: /Account menu/ })).toBeHidden()
+      await banner.getByRole('button', { name: 'Open navigation' }).click()
+      await expect(page.getByTestId('drawer-account').getByRole('button', { name: 'Sign out' })).toBeVisible()
+      expect(await overlappingControls(page)).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    })
+
+    test('toolbar: equal tabs none clipped, one action row of labeled buttons, quick filters and the caption below', async ({ page }) => {
+      const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
+      const tabs = page.getByTestId('view-tab-strip').getByRole('button')
+      const n = await tabs.count()
+      expect(n).toBeGreaterThanOrEqual(3)
+      const widths: number[] = []
+      for (let i = 0; i < n; i++) {
+        const b = (await tabs.nth(i).boundingBox())!
+        expect(b.x).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width).toBeLessThanOrEqual(width)
+        expect(b.height).toBeGreaterThanOrEqual(43.5)
+        // No tab's own text is cut off.
+        expect(await tabs.nth(i).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+        widths.push(b.width)
+      }
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+      const row = page.getByTestId('board-controls')
+      const actions = [row.getByRole('button', { name: /^Filters/ }), row.getByTestId('lanes-menu-trigger'), row.getByTestId('view-menu-trigger'), row.getByRole('button', { name: 'Add column' })]
+      const first = (await actions[0].boundingBox())!
+      for (const [i, l] of actions.entries()) {
+        await expect(l).toBeVisible()
+        const b = (await l.boundingBox())!
+        // With tabs shown the action row is one line, even at 320.
+        expect(Math.abs(b.y - first.y)).toBeLessThanOrEqual(1)
+        expect(b.height).toBeGreaterThanOrEqual(43.5)
+        expect(b.x + b.width).toBeLessThanOrEqual(width - 15)
+        if (i < 3) await expect(l).not.toHaveText('')
+      }
+      await expect(actions[0]).toContainText('Filters')
+      await expect(actions[1]).toHaveText('Lanes')
+      await expect(actions[2]).toContainText('View')
+      // Quick filters and the caption sit under the action row.
+      const quick = (await page.getByTestId('board-phone-quick-filters').boundingBox())!
+      expect(quick.y).toBeGreaterThanOrEqual(first.y + first.height)
+      const caption = (await page.getByTestId('board-phone-caption').boundingBox())!
+      expect(caption.y).toBeGreaterThanOrEqual(quick.y + quick.height - 1)
+      await expect(page.getByTestId('board-phone-caption')).toContainText(/cards/)
+      // The old phone lane row is gone: Go to lane and sorting live in the Lanes sheet.
+      await expect(page.getByTestId('phone-lanes-row')).toHaveCount(0)
+      expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    })
+
+    test('Lanes and View open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
+      for (const [trigger, title] of [['lanes-menu-trigger', 'Lanes'], ['view-menu-trigger', 'View']] as const) {
+        await page.getByTestId(trigger).click()
+        const sheet = page.getByRole('dialog', { name: title === 'View' ? 'View options' : 'Lanes' })
+        await expect(sheet).toBeVisible()
+        await expect(sheet.getByRole('heading', { name: title })).toBeVisible()
+        await expect(sheet.getByTestId('phone-sheet-handle')).toBeVisible()
+        const sb = (await sheet.boundingBox())!
+        expect(sb.x).toBeLessThanOrEqual(0.5)
+        expect(Math.abs(sb.width - width)).toBeLessThanOrEqual(1)
+        expect(sb.y + sb.height).toBeGreaterThanOrEqual(843)
+        const close = sheet.getByRole('button', { name: 'Close' })
+        const cb = (await close.boundingBox())!
+        expect(Math.min(cb.width, cb.height)).toBeGreaterThanOrEqual(43.5)
+        // No shortcut hints in a phone sheet.
+        await expect(sheet.locator('kbd')).toHaveCount(0)
+        await close.click()
+        await expect(sheet).toBeHidden()
+        await expect(page.getByTestId(trigger)).toBeFocused()
+      }
+    })
+  })
+}

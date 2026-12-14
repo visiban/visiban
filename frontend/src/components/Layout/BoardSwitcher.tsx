@@ -128,9 +128,10 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-haspopup="dialog"
         aria-expanded={open}
         style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
-        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
+        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:max-w-none max-sm:w-full max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:text-left max-sm:text-base [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
-        <span ref={nameRef} className="truncate">{board.name}</span>
+        {/* #3126 (fixes #3079): on a phone the name wraps to two lines and clamps; the full name stays the accessible name. */}
+        <span ref={nameRef} data-testid="board-name-text" className="truncate max-sm:whitespace-normal max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] max-sm:leading-tight">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
       {open && createPortal(

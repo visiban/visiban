@@ -62,7 +62,17 @@ Card creation requires the column's *Allow card creation* setting and at least t
 - **Activity**, which opens the Activity drawer (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>); below 900px it shows only its icon
 - **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Rename board** (board admins; the name turns into a text field), **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>). For a viewer the menu ends with "Rename and Board settings are for board admins."
 
-The header never tucks away. On a phone, Live, Activity and the menu stay in the toolbar row after the tabs, as before.
+The header never tucks away.
+
+**On a phone** (below 600 px) the header is two lines. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Notifications moves up beside Search. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
+
+Under the header, the phone toolbar is:
+
+- The **Board | Summary | Analytics** tabs, each taking an equal share of the width, so none is ever cut off.
+- A row of labeled buttons: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins). The row wraps onto a second line rather than scrolling sideways.
+- The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
+
+Filters, Lanes and View each open a sheet from the bottom of the screen, titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in the **Lanes** sheet (before, they were a row of their own under the toolbar). Show as, density and the other display options are in the **View** sheet (before, they were reached through Filters). Lane value filters are in the **Filters** sheet.
 
 **The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
