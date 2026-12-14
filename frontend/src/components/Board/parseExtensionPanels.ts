@@ -41,7 +41,19 @@ export interface TablePanel extends PanelBase {
   rows: Record<string, PanelCell>[];
 }
 
-export type ExtensionPanel = StatsPanel | TablePanel;
+export interface SeriesLine {
+  label: string;
+  /** One entry per point label; `null` is a gap in the line. */
+  values: (number | null)[];
+}
+
+export interface SeriesPanel extends PanelBase {
+  type: "series";
+  labels: string[];
+  series: SeriesLine[];
+}
+
+export type ExtensionPanel = StatsPanel | TablePanel | SeriesPanel;
 
 export const LIMITS = {
   maxPanels: 20,
@@ -55,6 +67,10 @@ export const LIMITS = {
   columnsMax: 12,
   keyMax: 64,
   rowsMax: 200,
+  seriesMax: 4,
+  pointsMax: 60,
+  pointLabelMax: 40,
+  seriesValueAbsMax: 1e15,
 } as const;
 
 const warned = new Set<string>();
@@ -146,6 +162,32 @@ function parseTable(base: PanelBase, data: Record<string, unknown>): TablePanel 
   return { ...base, type: "table", columns, rows };
 }
 
+function parseSeries(base: PanelBase, data: Record<string, unknown>): SeriesPanel {
+  const rawLabels = data.labels;
+  if (!Array.isArray(rawLabels) || rawLabels.length < 1 || rawLabels.length > LIMITS.pointsMax) {
+    fail("invalid labels");
+  }
+  const labels = rawLabels.map((l) => str(l, 1, LIMITS.pointLabelMax, "point label"));
+  const rawSeries = data.series;
+  if (!Array.isArray(rawSeries) || rawSeries.length < 1 || rawSeries.length > LIMITS.seriesMax) {
+    fail("invalid series");
+  }
+  const series = rawSeries.map((s): SeriesLine => {
+    if (!isRecord(s)) fail("invalid series entry");
+    const label = str(s.label, 1, LIMITS.labelMax, "series label");
+    // Each series lines up with the shared labels; a ragged series is a producer bug, not a short line.
+    if (!Array.isArray(s.values) || s.values.length !== labels.length) fail("series length mismatch");
+    const values = s.values.map((v): number | null => {
+      if (v === null) return null;
+      // The cap keeps axis math finite: a value near 1e308 makes the tick step Infinity.
+      if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMITS.seriesValueAbsMax) return v;
+      return fail("invalid series value");
+    });
+    return { label, values };
+  });
+  return { ...base, type: "series", labels, series };
+}
+
 function parseOne(entry: unknown, seenIds: Set<string>): ExtensionPanel {
   if (!isRecord(entry)) fail("not an object");
   const id = str(entry.id, 1, LIMITS.idMax, "id");
@@ -156,10 +198,14 @@ function parseOne(entry: unknown, seenIds: Set<string>): ExtensionPanel {
   if (entry.description !== undefined && entry.description !== null) {
     base.description = str(entry.description, 0, LIMITS.descriptionMax, "description");
   }
-  if (entry.type !== "stats" && entry.type !== "table") fail("unsupported type");
+  if (entry.type !== "stats" && entry.type !== "table" && entry.type !== "series") fail("unsupported type");
   if (!isRecord(entry.data)) fail("invalid data");
   const panel =
-    entry.type === "stats" ? parseStats(base, entry.data) : parseTable(base, entry.data);
+    entry.type === "stats"
+      ? parseStats(base, entry.data)
+      : entry.type === "table"
+        ? parseTable(base, entry.data)
+        : parseSeries(base, entry.data);
   seenIds.add(id);
   return panel;
 }

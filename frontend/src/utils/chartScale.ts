@@ -32,7 +32,7 @@ export const neutralTint = (alpha: number) => `rgb(var(--border-strong) / ${alph
 export const warningTint = (alpha: number) => `rgb(var(--warning) / ${alpha})`;
 
 /** Second encodings for overlapping lines, so they read without color. */
-export const LINE_DASH = { dashed: "6 4", dotted: "1.5 3.5" } as const;
+export const LINE_DASH = { dashed: "6 4", dotted: "1.5 3.5", dashDot: "10 3 2 3" } as const;
 
 export type Scale = (value: number) => number;
 
@@ -55,10 +55,26 @@ export function niceCeil(value: number): number {
 
 /** Evenly spaced ticks from 0 to `max`, with at most `count` steps of a readable size. */
 export function axisTicks(max: number, count = 4): number[] {
+  if (!Number.isFinite(max) || max <= 0) return [0];
   const step = niceCeil(max / count);
+  if (!Number.isFinite(step) || step <= 0) return [0];
   const ticks: number[] = [];
   for (let tick = 0; tick <= max + step / 1000; tick += step) ticks.push(tick);
   return ticks;
+}
+
+/**
+ * Ticks across a domain that may dip below zero. Mixed-sign data takes ONE step
+ * from the larger side and uses it on both, so ticks stay evenly spaced
+ * (a step per side piled three labels within 2px at -1..100).
+ */
+export function domainTicks(lo: number, hi: number): number[] {
+  if (lo >= 0) return hi > 0 ? axisTicks(niceCeil(hi)) : [0];
+  const step = axisTicks(niceCeil(Math.max(-lo, hi)))[1];
+  if (!(step > 0)) return [0];
+  const below = Math.ceil(-lo / step - 1e-9);
+  const above = hi > 0 ? Math.ceil(hi / step - 1e-9) : 0;
+  return Array.from({ length: below + above + 1 }, (_, i) => +((i - below) * step).toFixed(10));
 }
 
 /**

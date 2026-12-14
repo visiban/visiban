@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { ExtensionPanel, PanelCell } from "./parseExtensionPanels";
+import SeriesPanelChart from "./SeriesPanelChart";
 
 /**
  * Renders parsed `extension_panels` below the Summary table (#1770).
@@ -29,6 +30,8 @@ function Panel({ panel }: { panel: ExtensionPanel }) {
             </div>
           ))}
         </dl>
+      ) : panel.type === "series" ? (
+        <SeriesPanelChart panel={panel} headingId={hid} />
       ) : (
         <div className="mt-3 overflow-x-auto">
           <table aria-labelledby={hid} className="w-full text-sm border-collapse">
