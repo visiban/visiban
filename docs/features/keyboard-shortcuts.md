@@ -282,10 +282,10 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | Chord | Also used by | If it does not reach Visiban |
 |---|---|---|
 | <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Browser search bar | Click the page first |
-| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use the **Settings** button |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use **Board settings** in the **Board actions ⋮** menu |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Password manager autofill (for example 1Password) | Use the **Activity** button |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
-| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use **Export board** in the **Board actions ⋮** menu |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Scrolling the page (macOS Option+arrow); Visiban prevents that default while the card sheet has focus. No known browser default in Chrome, Firefox or Edge | Use the **Previous card** and **Next card** buttons in the sheet header |

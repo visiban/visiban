@@ -8,7 +8,7 @@ Download a board as CSV or JSON, or create a board from a file.
 
 ### Export
 
-Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
+Choose **Export board** in the **Board actions ⋮** menu in the board header (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
 
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
 - **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the last column, **Sub-column**, names the [sub-column](sub-columns.md) a card is in (empty for a column without any); CSV import ignores it. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
@@ -20,7 +20,7 @@ Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to d
 
 By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold (the `export_min_role` board setting) limits only the export action and file formats; it does not change what members can read on the board.
 
-Below the threshold, the **Export** button is hidden and direct API calls return `403 export_restricted`. The export endpoints are:
+Below the threshold, **Export board** is not in the menu and direct API calls return `403 export_restricted`. The export endpoints are:
 
 - `GET /api/v1/boards/{id}/export/` — CSV
 - `GET /api/v1/boards/{id}/export/?format=json` — JSON

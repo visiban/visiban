@@ -65,7 +65,7 @@ To monitor how many GitHub/GitLab API calls the lens makes on your instance, see
 
 Only **board admins** can configure the lens.
 
-1. Open the board and click **Settings** in the board toolbar (or press ⌘, on macOS, Ctrl+, elsewhere).
+1. Open the board and choose **Board settings** in the **Board actions ⋮** menu in the board header (or press ⌘, on macOS, Ctrl+, elsewhere).
 2. Select **Issue lens** under Integrations.
 3. Choose the **Provider**: GitHub or GitLab.
 4. Enter the repository in `owner/repo` format, for example `acme/backend` or `torvalds/linux`.
