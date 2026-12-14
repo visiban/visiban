@@ -131,14 +131,14 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
 | **Legal & Compliance** | practice area; also the gallery's Legal & Compliance sample |
 | **Team Board** | team or workstream; also the gallery's Simple Kanban sample (not the one-lane Simple Kanban above) |
-| **Product Roadmap** | product area; also the gallery's Product Roadmap sample |
-| **Infrastructure & DevOps** | system; also the gallery's Infrastructure & DevOps sample |
-| **Hiring & Recruiting** | department; also the gallery's Hiring & Recruiting sample |
-| **Content Production** | channel; also the gallery's Content Production sample |
-| **Project Delivery** | project; also the gallery's Project Delivery sample |
-| **Customer Success** | segment; also the gallery's Customer Success sample |
-| **Customer Support** | customer account; also the gallery's Customer Support sample |
 | **Sales Pipeline** | region; also the gallery's Sales Pipeline sample |
+| **Customer Support** | customer account; also the gallery's Customer Support sample |
+| **Customer Success** | segment; also the gallery's Customer Success sample |
+| **Project Delivery** | project; also the gallery's Project Delivery sample |
+| **Content Production** | channel; also the gallery's Content Production sample |
+| **Hiring & Recruiting** | department; also the gallery's Hiring & Recruiting sample |
+| **Infrastructure & DevOps** | system; also the gallery's Infrastructure & DevOps sample |
+| **Product Roadmap** | product area; also the gallery's Product Roadmap sample |
 
 - **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13, Software Development id 14, Legal & Compliance id 15, Team Board id 16, then Sales Pipeline 17, Customer Support 18, Customer Success 19, Project Delivery 20, Content Production 21, Hiring & Recruiting 22, Infrastructure & DevOps 23 and Product Roadmap 24. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
 - **List order:** Sales Territory (Overlay) is listed first.

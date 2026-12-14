@@ -67,7 +67,7 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
-    "sha256": "ea544c7431f774684786c095fc331d57cbe9a205be3b0ccc26eadfea88b75f9d",
+    "sha256": "10dc439ff294d17696260abc8b8ad609d4558c39d772ae4bcdeb794b44bcc8a5",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -85,7 +85,7 @@
     ],
     "file": "product_roadmap.json",
     "order": 5,
-    "sha256": "cbfe36c9f83ea1e927d3cc9f35008747f76d20ed8dcfcf7401e89c76040cb73b",
+    "sha256": "cf9fbcef75e5e8db6d90ef2e5b4f1e4d93639c80830a3e50b537ff9e6a24ec61",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -103,7 +103,7 @@
     ],
     "file": "customer_support.json",
     "order": 6,
-    "sha256": "a2695cc2bad32de53bf29893db52b202726aae37c6a8837c2ab274ea24cb4173",
+    "sha256": "9f1095d058711e3e909c68ad5d16827d074cc0d30a8489557e29179c8c83a4ce",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -112,7 +112,7 @@
     "title": "Customer Success",
     "description": "Watch account health, adoption and renewals by segment.",
     "swimlane_theme": "segment",
-    "card_count": 129,
+    "card_count": 126,
     "includes": [
       "labels",
       "checklists",
@@ -121,7 +121,7 @@
     ],
     "file": "customer_success.json",
     "order": 7,
-    "sha256": "c45b0c338b814a3c946dab7a9441a4ecf85b6d547dca3c541ef1759ceb31cb22",
+    "sha256": "9fe7d0245bb0d893124cdea61b0b4773669959bfb94ce07cb5fe57c2dd4b3f7e",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -139,7 +139,7 @@
     ],
     "file": "project_delivery.json",
     "order": 8,
-    "sha256": "b81b3c690efba06b53a29b60a079c0d0d0784ad1fe87a87a1b7ad2c4cd191f7c",
+    "sha256": "07075b71f2a4e18c2087bb47400e38cedf8e538f9eefbffff99c46cb912544e9",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -157,7 +157,7 @@
     ],
     "file": "content_production.json",
     "order": 9,
-    "sha256": "2858a567e86fcbfde3b2ec1fca3516e91f958e965e8b0ca217eb881dd379901e",
+    "sha256": "5cb0ea2a03f49dffd428b9b2e36b72c5966bba268e6f75df6eab8f74da785b94",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -175,7 +175,7 @@
     ],
     "file": "hiring_recruiting.json",
     "order": 10,
-    "sha256": "e45ed24f2047bdb5b5ecd8c2cb9b103d4a1e5c638d826c4e477c02fa2028a2d0",
+    "sha256": "b1029a8a4cdedaa49e0d7b4f58ce3f476f5b36454b1baed4406a7938711c06df",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -193,7 +193,7 @@
     ],
     "file": "infra_devops.json",
     "order": 11,
-    "sha256": "43b51e3e0192fe525cdbc881fe759f213aed9b559b456ef511e111df3b2f32c2",
+    "sha256": "7bff8e57569fd21fc63f5fad96bfc8fa1532b4de068aae288ca4946d9eb8a950",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },

@@ -2332,6 +2332,13 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (15, "Legal & Compliance"),
         (16, "Team Board"),
         (17, "Sales Pipeline"),
+        (18, "Customer Support"),
+        (19, "Customer Success"),
+        (20, "Project Delivery"),
+        (21, "Content Production"),
+        (22, "Hiring & Recruiting"),
+        (23, "Infrastructure & DevOps"),
+        (24, "Product Roadmap"),
     ]
 
     @pytest.mark.slow

@@ -20,7 +20,7 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 |
 | `product_roadmap.json` | Product Roadmap | Product area | 119 |
 | `customer_support.json` | Customer Support | Customer account | 109 |
-| `customer_success.json` | Customer Success | Segment | 129 |
+| `customer_success.json` | Customer Success | Segment | 126 |
 | `project_delivery.json` | Project Delivery | Project | 119 |
 | `content_production.json` | Content Production | Channel | 119 |
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 |

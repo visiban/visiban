@@ -18,7 +18,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 | Deal value, forecast category, win probability, competitors |
 | `product_roadmap.json` | Product Roadmap | Product area | 119 | RICE score, target quarter, platforms, design review dimension, GitHub issue links |
 | `customer_support.json` | Customer Support | Customer account | 109 | Severity, SLA due, affected components, support plan per account |
-| `customer_success.json` | Customer Success | Segment | 129 | Health score, ARR at stake, risk driver, products adopted |
+| `customer_success.json` | Customer Success | Segment | 126 | Health score, ARR at stake, risk driver, products adopted |
 | `project_delivery.json` | Project Delivery | Project | 119 | RAG status, percent complete, budget, sponsor per project |
 | `content_production.json` | Content Production | Channel | 119 | Content type, publish date, word count, channels |
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 | Level, source, interview loop, admin-only comp budget |
