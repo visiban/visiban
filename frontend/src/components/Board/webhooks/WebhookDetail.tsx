@@ -3,7 +3,7 @@ import { getAuthProviders, listConnectedAccounts } from "../../../api/auth";
 import { startProviderReauth } from "../../../utils/oauth";
 import { providerLabel } from "../../Common/ProviderIcons";
 import type { ReauthError, WebhookResumeFrom } from "../../../api/webhooks";
-import type { WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
+import type { ProviderId, WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
 import { useConfirmFocusReturn } from "../../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../../hooks/useConfirmAnnouncement";
 import { relativeTime } from "../../../utils/relativeTime";
@@ -167,8 +167,9 @@ export default function WebhookDetail(props: Props) {
   }, [confirm]);
 
   // An SSO account needs a fresh provider sign-in to take over: offer the
-  // round trip for each provider it is connected to (#2065). With none to
-  // offer, or if the list can't be read, the sign-out instruction stands.
+  // round trip for each provider it is connected to that this instance still
+  // offers (#2065); the start call 404s for any other. With none to offer, or
+  // if either list can't be read, the sign-out instruction stands.
   const offerReauth = (returnMessage?: string) => {
     // A return from the provider has its own message, shown at once. Otherwise
     // which instruction is true depends on the list, so say nothing until then.
@@ -178,10 +179,11 @@ export default function WebhookDetail(props: Props) {
       setReauthProviders(linked);
       if (!returnMessage) setConfirmError(linked.length > 0 ? REAUTH_OFFER_COPY : REAUTH_STALE_COPY);
     };
-    void Promise.all([listConnectedAccounts(), getAuthProviders().catch(() => null)])
+    void Promise.all([listConnectedAccounts(), getAuthProviders()])
       .then(([accounts, providers]) => settle(accounts
-        .filter((a) => a.connected)
-        .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers?.oidc_name) }))))
+        // Keyed by provider id; the OIDC app's id is "oidc".
+        .filter((a) => a.connected && providers[a.provider as ProviderId] === true)
+        .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers.oidc_name) }))))
       .catch(() => settle([]));
   };
 

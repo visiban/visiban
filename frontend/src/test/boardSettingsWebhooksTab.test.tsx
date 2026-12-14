@@ -29,7 +29,7 @@ import {
   disableWebhook, reenableWebhook, rotateWebhookSecret, testWebhook,
 } from '../api/webhooks'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
-import { listConnectedAccounts } from '../api/auth'
+import { getAuthProviders, listConnectedAccounts } from '../api/auth'
 import { startProviderReauth } from '../utils/oauth'
 
 const m = {
@@ -563,6 +563,15 @@ describe('Webhooks tab — detail', () => {
       vi.mocked(startProviderReauth).mockReset().mockResolvedValue(undefined)
     })
 
+    const lapseThenTakeOver = async (user: ReturnType<typeof setup>) => {
+      m.list.mockResolvedValue([lapsed()])
+      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
+      await renderTab({ currentUserHasPassword: false })
+      await openDetail(user)
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
+      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
+    }
+
     it('offers Continue with each connected provider when the sign-in is not recent', async () => {
       const user = setup()
       m.list.mockResolvedValue([lapsed()])
@@ -585,6 +594,27 @@ describe('Webhooks tab — detail', () => {
       expect(startProviderReauth).toHaveBeenCalledTimes(1)
     })
 
+    it('offers only linked providers the instance still has configured', async () => {
+      const user = setup()
+      vi.mocked(listConnectedAccounts).mockResolvedValue(['github', 'gitlab', 'oidc'].map((provider) => ({ provider, connected: true, email: null, connected_at: null })))
+      vi.mocked(getAuthProviders).mockResolvedValueOnce({ google: false, github: false, gitlab: true, oidc: true, oidc_name: 'Acme SSO' })
+      await lapseThenTakeOver(user)
+      expect(await screen.findByRole('button', { name: 'Continue with GitLab' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Continue with Acme SSO' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Continue with GitHub' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['no linked provider is still configured', () => Promise.resolve({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })],
+      ['the configured providers cannot be read', () => Promise.reject(new Error('500'))],
+    ])('shows the sign-out text and no button when %s', async (_name, providers) => {
+      const user = setup()
+      vi.mocked(getAuthProviders).mockImplementationOnce(providers)
+      await lapseThenTakeOver(user)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Sign out, sign in again/))
+      expect(screen.queryByRole('button', { name: /^Continue with/ })).not.toBeInTheDocument()
+    })
+
     it('says so and re-arms the button when the round trip cannot start', async () => {
       const user = setup()
       m.list.mockResolvedValue([lapsed()])
@@ -601,18 +631,10 @@ describe('Webhooks tab — detail', () => {
       expect(go).toHaveTextContent('Continue with GitHub')
     })
 
-    const lapseThenTakeOver = async (user: ReturnType<typeof setup>) => {
-      m.list.mockResolvedValue([lapsed()])
-      m.reenable.mockRejectedValue(axiosError(403, 'recent_login_required'))
-      await renderTab({ currentUserHasPassword: false })
-      await openDetail(user)
-      await user.click(screen.getByRole('button', { name: 'Take over and turn on…' }))
-      await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
-    }
-
     it('labels only the clicked provider, and re-arms it after a back-forward restore', async () => {
       const user = setup()
       vi.mocked(listConnectedAccounts).mockResolvedValue(linked.map((a) => ({ ...a, connected: true })))
+      vi.mocked(getAuthProviders).mockResolvedValueOnce({ google: true, github: true, gitlab: false, oidc: false, oidc_name: null })
       await lapseThenTakeOver(user)
       const github = await screen.findByRole('button', { name: 'Continue with GitHub' })
       expect(github).toHaveFocus()
