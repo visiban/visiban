@@ -1203,6 +1203,7 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(comments).not.toHaveFocus()
     discard()
     expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveFocus()
   })
 
   it('a tab request from the board waits for Discard', () => {

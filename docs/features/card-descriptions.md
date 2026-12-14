@@ -16,7 +16,7 @@ Click anywhere on the description area. A toolbar appears and the cursor lands a
 - **Pencil icon (✎):** appears at the top right on hover. Clicking it also enters edit mode.
 - **Save:** select **Save**. The editor closes and shows the formatted result immediately.
 - **Cancel:** select **Cancel** to discard your changes and restore the saved text. It does not ask.
-- **Escape:** with no changes, Escape leaves edit mode. With unsaved changes it asks **Discard unsaved changes?** **Discard** restores the saved text; **Cancel**, or Escape again, keeps you editing.
+- **Escape:** with no changes, Escape leaves edit mode. With unsaved changes it asks **Discard unsaved changes?** **Discard** restores the saved text; **Keep editing**, or Escape again, keeps you editing.
 
 ### Leaving the card with unsaved changes *(1.3+)*
 
@@ -25,14 +25,14 @@ Every way out of an open, changed description asks first. Nothing is saved unles
 | What you do | What happens |
 |---|---|
 | **Escape** | Asks **Discard unsaved changes?** in the editor. **Discard** restores the saved text and leaves edit mode; the card stays open. |
-| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, or **‹ parent** | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Cancel** keeps you editing and the card stays open. |
+| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, or **‹ parent** | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
 | Pressing outside the card, on the board or on another control (a toolbar or navigation link) | Asks the same question, and that press does nothing else. **Discard** closes the card; press the control again if you still want it. |
 | The **Comments and history** or **Children** tab | Asks the same question. **Discard** switches tabs. |
 | Another card: **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, the command palette, a related card | Asks the same question. **Discard** opens the other card. |
 | Reload, close the browser tab, or leave the site | The browser asks whether to leave the page. |
 | Anything that leaves without a chance to ask, such as the browser's Back button | Your draft is kept for this browser tab. The next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it. |
 
-While the question is showing, trying another way out moves you back to it rather than asking twice.
+While the question is showing, trying another way out moves you back to it rather than asking twice, and **Discard** then does the last thing you tried.
 
 !!! tip
     Drag the description area's bottom edge to resize it vertically. This helps with long descriptions that would otherwise scroll inside the editor.

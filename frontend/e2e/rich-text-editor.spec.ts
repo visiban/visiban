@@ -475,7 +475,7 @@ test.describe('rich text editor', () => {
   })
 
   // #3096: real focus handling of the discard prompt, which jsdom's mocked editor cannot show.
-  test('Escape on a changed description asks, keeps the draft on Cancel, and discards on Discard', async ({ page }) => {
+  test('Escape on a changed description asks, keeps the draft on Keep editing, and discards on Discard', async ({ page }) => {
     await routeCardWithPatchCapture(page, {})
     const { dialog, editor } = await openDescriptionEditor(page)
     await editor.click()
@@ -485,7 +485,7 @@ test.describe('rich text editor', () => {
     await page.keyboard.press('Escape')
     const prompt = dialog.getByRole('group', { name: 'Discard' })
     await expect(prompt).toContainText('Discard unsaved changes?')
-    await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await prompt.getByRole('button', { name: 'Keep editing' }).click()
     await expect(prompt).toHaveCount(0)
     await expect(editor).toBeFocused()
     await expect(editor).toContainText('long draft')
@@ -495,5 +495,25 @@ test.describe('rich text editor', () => {
     await expect(editor).toHaveCount(0)
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('long draft')).toHaveCount(0)
+  })
+
+  // #3128: closing the card (and every other exit that unmounts the editor) asks the same question.
+  test('Close on a changed description asks, keeps the card open on Keep editing, and closes on Discard', async ({ page }) => {
+    const { dialog, editor } = await openDescriptionEditor(page)
+    await editor.click()
+    await page.keyboard.press(END_OF_LINE)
+    await page.keyboard.type(' close draft')
+
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    const prompt = dialog.getByRole('group', { name: 'Discard' })
+    await expect(prompt).toContainText('Discard unsaved changes?')
+    await expect(prompt.getByRole('button', { name: 'Keep editing' })).toBeFocused()
+    await prompt.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(dialog).toBeVisible()
+    await expect(editor).toContainText('close draft')
+
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await prompt.getByRole('button', { name: 'Discard' }).click()
+    await expect(dialog).toHaveCount(0)
   })
 })

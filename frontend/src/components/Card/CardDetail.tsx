@@ -288,7 +288,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
   // False when a changed description held the switch for its Discard prompt (#3128).
   const selectTab = (t: CardDetailTab): boolean => {
-    if (t !== tab && descriptionDraftBlocks(() => selectTab(t))) return false;
+    // After Discard, focus goes to the tab asked for, not left on the panel.
+    if (t !== tab && descriptionDraftBlocks(() => { if (selectTab(t)) tabRefs.current[t]?.focus(); })) return false;
     if (t !== tab && bodyScrollRef.current) {
       bodyScrollRef.current.scrollTop = 0;
       // Scroll tracking ignores this reset on another tab, so the current chip follows it here.

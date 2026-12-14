@@ -1347,14 +1347,14 @@ describe('RichTextEditor discard prompt', () => {
     expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
   })
 
-  it('asks first on a changed draft, and Cancel keeps editing with focus back on the editor', () => {
+  it('asks first on a changed draft, and Keep editing keeps editing with focus back on the editor', () => {
     const { commands } = open(true)
     press()
     const prompt = screen.getByRole('group', { name: 'Discard' })
     expect(prompt).toHaveTextContent('Discard unsaved changes?')
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     commands.focus.mockClear()
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep editing' }))
     expect(commands.focus).toHaveBeenCalled()
     expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
     expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
@@ -1383,7 +1383,7 @@ describe('RichTextEditor discard prompt', () => {
   it('without Save and Cancel buttons, focus leaving the prompt saves like any press outside', () => {
     const { onSave } = open(true, vi.fn(), false)
     press()
-    fireEvent.blur(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Cancel' }))
+    fireEvent.blur(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Keep editing' }))
     expect(onSave).toHaveBeenCalledWith('original plus a long draft')
   })
 })
@@ -1430,11 +1430,11 @@ describe('RichTextEditor exit guard (#3128)', () => {
     expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
   })
 
-  it('Cancel keeps the draft and drops the exit; Escape then Discard does not replay it', () => {
+  it('Keep editing keeps the draft and drops the exit; Escape then Discard does not replay it', () => {
     open()
     const proceed = vi.fn()
     act(() => { descriptionDraftBlocks(proceed) })
-    fireEvent.click(within(prompt()).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(prompt()).getByRole('button', { name: 'Keep editing' }))
     expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
     act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
     fireEvent.click(within(prompt()).getByRole('button', { name: 'Discard' }))
@@ -1444,7 +1444,7 @@ describe('RichTextEditor exit guard (#3128)', () => {
   it('a second exit while the prompt shows moves focus back to it', () => {
     open()
     act(() => { descriptionDraftBlocks(vi.fn()) })
-    const cancel = within(prompt()).getByRole('button', { name: 'Cancel' })
+    const cancel = within(prompt()).getByRole('button', { name: 'Keep editing' })
     cancel.blur()
     act(() => { descriptionDraftBlocks(vi.fn()) })
     expect(cancel).toHaveFocus()
@@ -1496,7 +1496,7 @@ describe('RichTextEditor exit guard (#3128)', () => {
     render(<RichTextEditor value="original" onSave={onSave} showActions draftKey="card-7" />)
     expect(fake.commands.setContent).toHaveBeenCalledWith('kept draft')
     expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes restored')
+    expect(screen.getByText('Unsaved changes restored')).toBeInTheDocument()
     expect(sessionStorage.getItem(KEY)).toBeNull()
     fake.editor.storage.markdown.getMarkdown.mockReturnValue('kept draft')
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Save' }))

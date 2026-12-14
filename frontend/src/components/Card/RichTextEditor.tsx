@@ -820,7 +820,9 @@ export default function RichTextEditor({
     handleCancel();
   }, 31);
 
-  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : null);
+  // The restored-draft note mounts with its text, so it is announced through the same standing
+  // live region as the prompt rather than its own role="status" (#3128).
+  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : isEditing && restoredDraft ? "Unsaved changes restored" : null);
 
   // Same as the editor's onBlur save, for a press outside the editor while the custom
   // color panel (which holds focus) is open: onBlur cannot fire then (#2097).
@@ -1024,6 +1026,9 @@ export default function RichTextEditor({
           <InlineConfirm
             message="Discard unsaved changes?"
             actionLabel="Discard"
+            // "Keep editing", not "Cancel" (#3128): the prompt now answers a close, a tab or a card
+            // swap too, where "Cancel" would sit beside the editor's own Cancel, which discards.
+            cancelLabel="Keep editing"
             onConfirm={discard}
             onCancel={keepEditing}
           />
@@ -1034,7 +1039,7 @@ export default function RichTextEditor({
         <div className="flex justify-end items-center gap-3 pt-1">
           {restoredDraft && (
             // #3128: the draft came back from an exit that could not ask (browser Back).
-            <p role="status" className="mr-auto text-xs text-fg-tertiary">Unsaved changes restored</p>
+            <p className="mr-auto text-xs text-fg-secondary">Unsaved changes restored</p>
           )}
           <button
             type="button"
