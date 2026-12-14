@@ -770,6 +770,95 @@ class ConnectedAccountStartView(APIView):
         return Response({"authorization_url": response["Location"]})
 
 
+REAUTH_PROVIDER_NOT_AVAILABLE_MESSAGE = "That sign-in provider isn't connected to your account."
+REAUTH_START_FAILED_MESSAGE = "Couldn't start signing in with that provider. Please try again."
+REAUTH_RETURN_TO_MESSAGE = "Enter a path on this site, starting with a single slash."
+
+
+class ProviderReauthStartView(APIView):
+    """Start a provider re-authentication round trip (#2065).
+
+    ``POST /auth/me/connected-accounts/<provider>/reauth/`` with
+    ``{"return_to": "/..."}``. Answers ``{"authorization_url": ...}``; the SPA
+    navigates there, and the callback returns the browser to ``return_to`` on
+    the SPA (``FRONTEND_URL``) after recording the authentication in this
+    session. Nobody is signed in or out and nothing is linked
+    (``SocialRegistrationAdapter._record_reauthentication``).
+
+    This proves nothing by itself: the gate that needs a recent sign-in (a
+    webhook take-over) checks the session record again when it is called.
+
+    Interactive session only, for the same reason as the connect start. Only a
+    provider this instance offers *and* this account is already linked to.
+    """
+
+    @extend_schema(
+        # Session only: advertise the cookie scheme, not tokenAuth.
+        auth=[{"cookieAuth": []}],
+        request=inline_serializer(
+            name="ProviderReauth",
+            fields={"return_to": drf_serializers.CharField()},
+        ),
+        responses={
+            200: inline_serializer(
+                name="ProviderReauthStart",
+                fields={"authorization_url": drf_serializers.URLField()},
+            ),
+            400: OpenApiResponse(description="`return_to` is missing or not a relative path."),
+            403: OpenApiResponse(
+                description="Authenticated with a token rather than an interactive session."
+            ),
+            404: OpenApiResponse(description="That provider isn't connected to this account."),
+            502: OpenApiResponse(description="The provider round trip couldn't be started."),
+        },
+    )
+    def post(self, request, provider):
+        from allauth.core.exceptions import ImmediateHttpResponse
+        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
+        from allauth.socialaccount.models import SocialAccount
+        from allauth.socialaccount.providers.base.constants import AuthProcess
+
+        from .social_connect import REAUTH_STATE_KEY, configured_provider_ids, safe_return_path
+
+        if not credentials.request_is_interactive_session(request):
+            return Response(
+                {"detail": credentials.PROVIDER_CONNECT_SESSION_REQUIRED_MESSAGE},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if (
+            provider not in configured_provider_ids()
+            or not SocialAccount.objects.filter(user_id=request.user.pk, provider=provider).exists()
+        ):
+            return Response(
+                {"detail": REAUTH_PROVIDER_NOT_AVAILABLE_MESSAGE},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        body = request.data if isinstance(request.data, dict) else {}
+        return_to = safe_return_path(body.get("return_to"))
+        if return_to is None:
+            return Response(
+                {"return_to": [REAUTH_RETURN_TO_MESSAGE]}, status=status.HTTP_400_BAD_REQUEST
+            )
+        django_request = request._request
+        try:
+            prov = get_social_adapter().get_provider(django_request, provider)
+            response = prov.redirect(
+                django_request,
+                process=AuthProcess.REDIRECT,
+                next_url=settings.FRONTEND_URL.rstrip("/") + return_to,
+                data={REAUTH_STATE_KEY: True},
+            )
+        except (ImmediateHttpResponse, OSError):
+            # As in ConnectedAccountStartView: an unreachable discovery
+            # document is a 502, not a 500.
+            response = None
+        if not isinstance(response, HttpResponseRedirect):
+            return Response(
+                {"detail": REAUTH_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
+            )
+        return Response({"authorization_url": response["Location"]})
+
+
 EMAIL_IN_USE_MESSAGE = (
     "This email address is already in use by another account, so it can't be "
     "confirmed for this one."

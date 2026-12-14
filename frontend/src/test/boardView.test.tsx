@@ -240,6 +240,7 @@ vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
 // Captures the props BoardView hands the settings modal (#1290).
 let capturedSettingsProps: {
   currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; focusFirstStoppedWebhook?: boolean
+  webhookTakeOverReturn?: { webhookId: number; error: string | null } | null
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
   bandSlots?: number
@@ -2018,6 +2019,25 @@ describe('BoardView', () => {
     // Closing resets the deep-link flag so a later open lands on Members.
     await userEvent.setup().click(screen.getByText('MockSettingsClose'))
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['', null],
+    ['&reauth_error=identity_mismatch', 'identity_mismatch'],
+    ['&reauth_error=canceled', 'canceled'],
+    ['&reauth_error=failed', 'failed'],
+    ['&reauth_error=bogus', null],
+  ])('hands a re-authentication return to the Webhooks tab and strips its params (#2065) %s', async (extra, error) => {
+    const query = `settings=webhooks&webhook=7&takeover=1${extra}`
+    mockSearchParams = new URLSearchParams(query)
+    mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'admin' }) })
+    render(<BoardView {...defaultProps()} />)
+    expect(await screen.findByTestId('settings-modal')).toBeInTheDocument()
+    expect(capturedSettingsProps.webhookTakeOverReturn).toEqual({ webhookId: 7, error })
+    expect(capturedSettingsProps.focusFirstStoppedWebhook).toBe(false)
+    const call = mockSetSearchParams.mock.calls.find((c) => typeof c[0] === 'function')
+    expect((call?.[0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams(query)).toString()).toBe('')
+    await userEvent.setup().click(screen.getByText('MockSettingsClose'))
   })
 
   it('?settings=rules opens Board settings on Rules for an admin without the webhook focus (#2448)', async () => {

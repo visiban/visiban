@@ -160,7 +160,9 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     are an identity linked to *user*: an account with no usable password can
     only sign in through a provider. The records belong to the session, not
     to an account: allauth's provider flow signs a signed-in user out before
-    it writes one, but a record written while the session was anonymous (for
+    it writes one, except on the re-authentication round trip
+    (``ProviderReauthStartView``, #2065), which writes one and leaves the user
+    signed in. Also, a record written while the session was anonymous (for
     example by a provider sign-in that stopped part way) is kept when the
     session then signs in by another route, such as the REST login, because
     Django keeps session data across a login. Matching the identity keeps such
@@ -207,8 +209,10 @@ def request_is_interactive_session(request) -> bool:
     rules that require one (``first_password_requires_session`` above,
     ``email_change_requires_session`` and ``username_change_requires_session``
     below, and ``accounts.views.ConnectedAccountDetailView.delete``,
-    ``ConnectedAccountStartView.post``, ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
-    call this directly), so they all move together.
+    ``ConnectedAccountStartView.post``, ``ProviderReauthStartView.post``,
+    ``PendingEmailView.delete``, ``PendingEmailResendView.post`` and
+    ``ChooseUsernameView.post``, which call this directly), so they all move
+    together.
 
     The check is positive. On a DRF request the authenticator that accepted
     the credentials (``request.successful_authenticator``) must be a

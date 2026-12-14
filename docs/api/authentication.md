@@ -419,7 +419,7 @@ Tokens created before 1.2 retain the old behavior here and can still mint and re
 
 ### Session-only account-security endpoints
 
-A few account-security operations ignore token scopes: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794), and so is `POST /api/v1/auth/me/connected-accounts/{provider}/connect/` (1.3, #2233); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
+A few account-security operations ignore token scopes: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794), and so is `POST /api/v1/auth/me/connected-accounts/{provider}/connect/` (1.3, #2233) and `POST /api/v1/auth/me/connected-accounts/{provider}/reauth/` (1.3, #2065); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
 
 ### Legacy tokens
 
@@ -528,6 +528,8 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 | `account_exists_provider` | **Added in 1.2** (#1314) — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. Only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent. |
 
 A connect round trip (see [Connected accounts](#connected-accounts)) reports back to the SPA's `/settings` page instead: `?connected=<provider>` on success, `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account, or `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
+
+A [provider re-authentication](#connected-accounts-reauth) (1.3, #2065) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
 
 ---
 
@@ -974,6 +976,37 @@ The recent-authentication rule above still applies at the callback. An account w
 | `403 Forbidden` | Authenticated with a token rather than an interactive session: `{"detail": "Connecting a sign-in provider is available from an interactive session only."}`. Checked before the provider is looked up, so the answer is the same for every provider. Also returned when the CSRF token or trusted origin check fails, or a forced change is pending. |
 | `404 Not Found` | No such provider, or it isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
 | `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched): `{"detail": "Couldn't start connecting that account. Please try again."}` |
+
+<a id="connected-accounts-reauth"></a>
+
+### `POST /api/v1/auth/me/connected-accounts/{provider}/reauth/`
+
+Re-authenticate with a provider the caller's account is already connected to, then come back to a page in the web app. Added in 1.3 (#2065). It is for actions that need a recent provider sign-in from an account without a password, such as [taking over a webhook](webhooks.md). The backend starts an allauth round trip and returns the provider's authorization URL; send the browser there with a top-level `GET`. When the provider account that comes back is the one connected to the signed-in user, the authentication is recorded in this session. Nobody is signed out or in, no account is created and nothing is connected. The recorded authentication counts for the same window as a sign-in (`ACCOUNT_REAUTHENTICATION_TIMEOUT`, 300 seconds by default), and the action that needs it checks it again when you call it.
+
+**Permission:** Requires authentication. **Interactive session only**, like the connect start above.
+
+**Path parameter:** `provider`: a provider that is configured on the instance and connected to the caller's account.
+
+**Request body**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `return_to` | string | yes | A path on the web app to come back to, such as `/boards/5?settings=webhooks`. It must start with exactly one `/`, contain no backslash, `#`, space or control character, and be at most 512 characters. Full URLs are refused. The browser returns to `FRONTEND_URL` followed by this path. |
+
+**Response** `200 OK`: `{ "authorization_url": "https://..." }`
+
+If a different provider account comes back, nothing is recorded and the browser returns to `return_to` with `reauth_error=identity_mismatch` appended to the query string.
+
+The callback doesn't return to `return_to` in every case. If the session is no longer signed in, the browser gets the `oauth_failed` [auth error redirect](#auth-error-redirects). If the account has since been deactivated or has a forced change pending, it goes to `FRONTEND_URL`. If the user cancels at the provider, the browser returns to `return_to` with `reauth_error=canceled`; if the provider reports an error, with `reauth_error=failed`. A callback whose sign-in state is missing or expired shows the backend's own error page. None of these records anything.
+
+| Status | Reason |
+|---|---|
+| `400 Bad Request` | `{"return_to": ["Enter a path on this site, starting with a single slash."]}` |
+| `401 Unauthorized` | Request is not authenticated |
+| `403 Forbidden` | Authenticated with a token rather than an interactive session: `{"detail": "Connecting a sign-in provider is available from an interactive session only."}` (the message is shared with the connect start). Checked before the provider is looked up. Also returned when the CSRF token or trusted origin check fails, or a forced change is pending. |
+| `404 Not Found` | The provider isn't configured, or isn't connected to this account: `{"detail": "That sign-in provider isn't connected to your account."}` |
+| `429 Too Many Requests` | The general per-user API rate limit (5000 requests per hour by default) is used up |
+| `502 Bad Gateway` | The authorization URL couldn't be built: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
 ### `DELETE /api/v1/auth/me/connected-accounts/{provider}/`
 

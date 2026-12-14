@@ -17,6 +17,7 @@ import time
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.utils.http import url_has_allowed_host_and_scheme
 
 # Session key holding the provider a collided OAuth attempt tried to use.
 # Server-owned on purpose: the prompt it drives is "shown once", and only a
@@ -50,6 +51,35 @@ def configured_provider_ids() -> list[str]:
     if oidc_apps and oidc_apps[0].get("client_id"):
         ids.append(oidc_apps[0].get("provider_id", "oidc"))
     return ids
+
+
+# Marks an allauth ``redirect``-process round trip as a re-authentication
+# (#2065), in the state's application ``data``.
+REAUTH_STATE_KEY = "visiban_reauth"
+
+# Longest ``return_to`` a re-authentication accepts.
+RETURN_TO_MAX_LENGTH = 512
+
+
+def safe_return_path(value) -> str | None:
+    """``value`` if it is a same-origin relative path, else None (#2065).
+
+    Only a path on the SPA itself: one leading slash, no ``//`` or backslash
+    (browsers read both as another host), no spaces or control characters, and
+    no ``#`` (the callback appends a query parameter, which must not land in a
+    fragment).
+    Anything else, including an absent value, is refused rather than replaced
+    with a default, so the caller learns its target was not used.
+    """
+    if not isinstance(value, str) or not value or len(value) > RETURN_TO_MAX_LENGTH:
+        return None
+    if not value.startswith("/") or value.startswith("//") or "\\" in value or "#" in value:
+        return None
+    if any(ord(c) <= 0x20 or ord(c) == 0x7F for c in value):
+        return None
+    if not url_has_allowed_host_and_scheme(value, allowed_hosts=None):
+        return None
+    return value
 
 
 def find_accounts_for_email(email: str):

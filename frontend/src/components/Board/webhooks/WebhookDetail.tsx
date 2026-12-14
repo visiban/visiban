@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { WebhookResumeFrom } from "../../../api/webhooks";
-import type { WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { getAuthProviders, listConnectedAccounts } from "../../../api/auth";
+import { startProviderReauth } from "../../../utils/oauth";
+import { providerLabel } from "../../Common/ProviderIcons";
+import type { ReauthError, WebhookResumeFrom } from "../../../api/webhooks";
+import type { ProviderId, WebhookStatus, WebhookSubscription, WebhookTestResult } from "../../../types";
 import { useConfirmFocusReturn } from "../../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../../hooks/useConfirmAnnouncement";
 import { relativeTime } from "../../../utils/relativeTime";
@@ -24,6 +27,16 @@ import WebhookStatusPill from "./WebhookStatusPill";
 import { axiosResponse, outcomeUnknown, urlInputClass } from "./webhookFormUtils";
 import { CheckIcon } from "../../Common/StatusIcons";
 
+const REAUTH_STALE_COPY = "You haven't signed in with your provider recently. Sign out, sign in again with it, then take the webhook over within a few minutes.";
+const REAUTH_OFFER_COPY = "You haven't signed in with your provider recently. Continue with your provider to confirm it's you, then take the webhook over.";
+const REAUTH_MISMATCH_COPY = "That sign-in was for a different provider account than the one connected to your Visiban account. Check which account you're signed in to, then try again.";
+const REAUTH_RETURN_COPY: Record<ReauthError, string> = {
+  identity_mismatch: REAUTH_MISMATCH_COPY,
+  canceled: "Signing in with your provider was canceled. Continue with your provider to try again.",
+  failed: "Signing in with your provider didn't work. Please try again.",
+};
+const REAUTH_START_FAILED_COPY = "Couldn't start signing in with that provider. Please try again.";
+
 export type WebhookConfirm = "delete" | "disable" | "reenable" | "rotate";
 type InFlightKind = WebhookConfirm | "test" | "address";
 
@@ -39,6 +52,10 @@ interface Props {
   /** A one-time secret is on screen: rotating again would overwrite it unseen. */
   revealOpen?: boolean;
   currentUserHasPassword: boolean;
+  /** Where a provider re-authentication comes back to: this webhook's take-over confirm (#2065). */
+  reauthReturnTo: string;
+  /** This open followed a re-authentication that did not succeed. */
+  reauthError?: ReauthError | null;
   onBack: () => void;
   onTest: () => Promise<WebhookTestResult>;
   onDisable: () => Promise<void>;
@@ -117,30 +134,110 @@ export default function WebhookDetail(props: Props) {
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const [focusTurnOn, setFocusTurnOn] = useState(false);
+  const [reauthProviders, setReauthProviders] = useState<ReadonlyArray<{ id: string; label: string }>>([]);
+  const [redirectingTo, setRedirectingTo] = useState<string | null>(null);
+  const firstProviderRef = useRef<HTMLButtonElement>(null);
+  // A start request still out when its confirm closes (or this view unmounts)
+  // must not navigate; closing bumps the attempt so a reopen doesn't revive it.
+  const attemptRef = useRef(0);
+  const mountedRef = useRef(true);
+  // Read by the provider fetch below: a confirm closed meanwhile takes no late buttons.
+  const openConfirmRef = useRef(confirm);
+  openConfirmRef.current = confirm;
 
+  // Focus moves below run in layout effects, in the commit that removed the
+  // focused control (the Manage button, the confirm's trigger), so focus is
+  // never left on <body> past paint (#2608 rule; #2065: a return from the
+  // provider mounts this view with the confirm already open). Declared in this
+  // order so that open confirm, not the heading, ends up with focus.
   // Manage → focus the detail heading.
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The confirm replaced its trigger: move focus into it (the password
     // field when there is one, else the confirm's own button).
     if (confirm === "reenable") (passwordRef.current ?? turnOnConfirmRef.current)?.focus();
     if (confirm === "rotate") keepOldRef.current?.focus();
+  }, [confirm]);
+
+  useEffect(() => {
     setConfirmError(null);
     setPasswordError(null);
     if (confirm !== "reenable") {
       setPassword("");
+      setReauthProviders([]);
+      setRedirectingTo(null);
+      attemptRef.current += 1;
       setExpiredOnServer(false);
     }
   }, [confirm]);
 
+  // An SSO account needs a fresh provider sign-in to take over: offer the
+  // round trip for each provider it is connected to that this instance still
+  // offers (#2065); the start call 404s for any other. With none to offer, or
+  // if either list can't be read, the sign-out instruction stands.
+  const offerReauth = (returnMessage?: string) => {
+    // A return from the provider has its own message, shown at once. Otherwise
+    // which instruction is true depends on the list, so say nothing until then.
+    setConfirmError(returnMessage ?? null);
+    const settle = (linked: ReadonlyArray<{ id: string; label: string }>) => {
+      if (openConfirmRef.current !== "reenable") return;
+      setReauthProviders(linked);
+      if (!returnMessage) setConfirmError(linked.length > 0 ? REAUTH_OFFER_COPY : REAUTH_STALE_COPY);
+    };
+    void Promise.all([listConnectedAccounts(), getAuthProviders()])
+      .then(([accounts, providers]) => settle(accounts
+        // Keyed by provider id; the OIDC app's id is "oidc".
+        .filter((a) => a.connected && providers[a.provider as ProviderId] === true)
+        .map((a) => ({ id: a.provider, label: providerLabel(a.provider, providers.oidc_name) }))))
+      .catch(() => settle([]));
+  };
+
+  // Declared after the effect above, which clears the error when the confirm opens.
   useEffect(() => {
+    if (confirm === "reenable" && props.reauthError) offerReauth(REAUTH_RETURN_COPY[props.reauthError]);
+  }, [confirm, props.reauthError]);
+
+  // Layout, like the moves above: the buttons take focus in the commit that mounts them.
+  useLayoutEffect(() => {
+    if (reauthProviders.length > 0) firstProviderRef.current?.focus();
+  }, [reauthProviders]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    // Back from the provider through the browser cache: the page is as it was
+    // left, so the busy button has to be re-armed.
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) setRedirectingTo(null);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
+
+  const continueWithProvider = (provider: string) => {
+    if (redirectingTo !== null) return; // aria-disabled needs its own guard
+    setConfirmError(null);
+    setRedirectingTo(provider);
+    const attempt = ++attemptRef.current;
+    const stillWanted = () => mountedRef.current && openConfirmRef.current === "reenable" && attemptRef.current === attempt;
+    startProviderReauth(provider, props.reauthReturnTo, stillWanted).catch(() => {
+      if (!stillWanted()) return;
+      setRedirectingTo(null);
+      setConfirmError(REAUTH_START_FAILED_COPY);
+    });
+  };
+
+  // Layout effects, like the moves at the top: each target replaces the focused control.
+  useLayoutEffect(() => {
     if (editingAddress) addressRef.current?.focus();
   }, [editingAddress]);
   // The address form unmounts on Save and on Cancel: return to its trigger.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusChangeAddress && !editingAddress) {
       changeAddressRef.current?.focus();
       setFocusChangeAddress(false);
@@ -148,7 +245,7 @@ export default function WebhookDetail(props: Props) {
   }, [focusChangeAddress, editingAddress]);
 
   // Turn off success focuses Turn on again (spec Part 8 § Turn off · delete).
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusTurnOn && !sub.enabled) {
       turnOnRef.current?.focus();
       setFocusTurnOn(false);
@@ -224,7 +321,7 @@ export default function WebhookDetail(props: Props) {
           setPasswordError(code === "password_incorrect" ? "That password isn't right." : "Enter your current password.");
           passwordRef.current?.focus();
         } else if (code === "recent_login_required") {
-          setConfirmError("You haven't signed in with your provider recently. Sign out, sign in again with it, then take the webhook over within a few minutes.");
+          offerReauth();
         } else if (code === "cursor_expired") {
           setExpiredOnServer(true);
           setConfirmError("The events it missed are gone, so it can only resume with new events.");
@@ -358,6 +455,22 @@ export default function WebhookDetail(props: Props) {
               )}
               {/* Always-mounted failure slot (#2232): the text changes, the region stays mounted. */}
               <p role="alert" className={confirmError ? "text-xs text-danger" : "sr-only"}>{confirmError}</p>
+              {takeOver && !currentUserHasPassword && reauthProviders.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {reauthProviders.map((p, index) => (
+                    <button
+                      key={p.id}
+                      ref={index === 0 ? firstProviderRef : undefined}
+                      type="button"
+                      onClick={() => continueWithProvider(p.id)}
+                      aria-disabled={redirectingTo !== null || undefined}
+                      className={`${SECONDARY_BTN} ${INERT_WHEN_ARIA_DISABLED} max-w-full break-words`}
+                    >
+                      {redirectingTo === p.id ? `Opening ${p.label}…` : `Continue with ${p.label}`}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => onConfirmChange(null)} disabled={busy("reenable")} className={QUIET_BTN}>
                   Cancel

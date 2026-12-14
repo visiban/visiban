@@ -520,7 +520,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         person who already has an account is never told they need an invite
         to create one.
 
-        Two processes are handled; allauth's ``redirect`` process is left alone:
+        Two processes are handled here; allauth's ``redirect`` process is left
+        alone unless it is a re-authentication (``_record_reauthentication``):
 
         - ``connect`` (an authenticated user adding a provider from Settings or
           the post-login prompt): refuse an inactive account or one with a
@@ -538,7 +539,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         """
         from allauth.socialaccount.providers.base import AuthProcess
 
-        from .social_connect import get_pending_connect_data, clear_pending_connect
+        from .social_connect import REAUTH_STATE_KEY, get_pending_connect_data, clear_pending_connect
 
         process = sociallogin.state.get("process")
         provider = sociallogin.account.provider
@@ -590,10 +591,75 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 ))
             return
 
-        if process == AuthProcess.REDIRECT or sociallogin.is_existing:
+        if process == AuthProcess.REDIRECT:
+            data = sociallogin.state.get("data")
+            if isinstance(data, dict) and data.get(REAUTH_STATE_KEY):
+                self._record_reauthentication(request, sociallogin)
+            return
+
+        if sociallogin.is_existing:
             return
 
         self._handle_email_collision(request, sociallogin)
+
+    def on_authentication_error(
+        self, request, provider, error=None, exception=None, extra_context=None
+    ):
+        """Send a failed or canceled re-authentication back to the SPA (#2065).
+
+        ``pre_social_login`` is never reached for these, and allauth would
+        show its own server page, which a signed-in user has no way back from.
+        Only a state this server stashed with the re-authentication marker is
+        redirected, so ``next`` was validated before it was stored; every
+        other flow keeps allauth's behavior.
+        """
+        from allauth.socialaccount.providers.base import AuthError, AuthProcess
+
+        from .social_connect import REAUTH_STATE_KEY
+
+        state = (extra_context or {}).get("state")
+        if not isinstance(state, dict) or state.get("process") != AuthProcess.REDIRECT:
+            return
+        data = state.get("data")
+        target = state.get("next")
+        if not isinstance(data, dict) or not data.get(REAUTH_STATE_KEY) or not target:
+            return
+        code = "canceled" if error == AuthError.CANCELLED else "failed"
+        separator = "&" if "?" in target else "?"
+        raise ImmediateHttpResponse(HttpResponseRedirect(f"{target}{separator}reauth_error={code}"))
+
+    def _record_reauthentication(self, request, sociallogin):
+        """Record a provider re-authentication for the signed-in user (#2065).
+
+        ``ProviderReauthStartView`` starts an allauth ``redirect``-process round
+        trip, which signs nobody in or out and creates nothing. All it does is
+        add the ``socialaccount`` authentication record that
+        ``credentials.session_recently_signed_in_by_provider`` reads, and only
+        when the provider account that came back is already linked to the user
+        this session is signed in as, and that user is still active with no
+        forced change pending. Every other outcome records nothing.
+
+        The record is judged on the stored ``SocialAccount`` row, not on
+        ``sociallogin.is_existing``, which an email match can also set.
+        """
+        from allauth.socialaccount.internal.flows.login import record_authentication
+
+        if not request.user.is_authenticated:
+            self._redirect_with_error(request, "oauth_failed")
+        fresh = type(request.user).objects.filter(pk=request.user.pk).first()
+        if fresh is None or account_state_denial(fresh) is not None:
+            raise ImmediateHttpResponse(HttpResponseRedirect(django_settings.FRONTEND_URL))
+        account = sociallogin.account
+        if account.pk is None or account.user_id != fresh.pk:
+            # A different provider account than the linked one: send the user
+            # back where they started, saying so. The target was validated
+            # before it was put in the session-held state.
+            target = sociallogin.state.get("next") or django_settings.FRONTEND_URL
+            separator = "&" if "?" in target else "?"
+            raise ImmediateHttpResponse(HttpResponseRedirect(
+                f"{target}{separator}reauth_error=identity_mismatch"
+            ))
+        record_authentication(request, sociallogin)
 
     def _handle_email_collision(self, request, sociallogin):
         """Send a new OAuth identity whose email is already taken back to login.
