@@ -131,6 +131,7 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
 | **Legal & Compliance** | practice area; also the gallery's Legal & Compliance sample |
 | **Team Board** | team or workstream; also the gallery's Simple Kanban sample (not the one-lane Simple Kanban above) |
+| **Sales Pipeline** | region; also the gallery's Sales Pipeline sample |
 
 - **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13, Software Development id 14, Legal & Compliance id 15 and Team Board id 16. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
 - **List order:** Sales Territory (Overlay) is listed first.
