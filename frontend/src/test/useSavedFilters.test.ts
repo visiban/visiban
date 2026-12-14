@@ -159,6 +159,21 @@ describe('useSavedFilters', () => {
       expect(result.current.hydrateFilter(junk)).not.toHaveProperty('cardJoin')
     })
 
+    it('loads a saved labels-match-any, and an old filter without it keeps match all (#3048)', async () => {
+      vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
+      const { result } = renderHook(() => useSavedFilters(1))
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      const any = makeFilter(1, 'Any')
+      any.state_json = { labelIds: [1, 2], labelJoin: 'or' }
+      expect(result.current.hydrateFilter(any).labelJoin).toBe('or')
+      const old = makeFilter(2, 'Old')
+      old.state_json = { labelIds: [1, 2] }
+      expect(result.current.hydrateFilter(old)).not.toHaveProperty('labelJoin')
+      const junk = makeFilter(3, 'Junk')
+      junk.state_json = { labelIds: [1, 2], labelJoin: 'any' }
+      expect(result.current.hydrateFilter(junk)).not.toHaveProperty('labelJoin')
+    })
+
     it('reads a Custom due range, drops a malformed bound, and omits it from an old filter without one (#2742)', async () => {
       vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
       const { result } = renderHook(() => useSavedFilters(1))

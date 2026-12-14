@@ -74,6 +74,8 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
       ...(entryFilter !== undefined ? { entryFilter } : {}),
       // #1309 — absent (and "and") in state persisted before the switch existed.
       ...(parsed.cardJoin === "or" ? { cardJoin: "or" as const } : {}),
+      // #3048 — absent (and "and") in state persisted before the label any/all choice.
+      ...(parsed.labelJoin === "or" ? { labelJoin: "or" as const } : {}),
       search: typeof parsed.search === "string" ? parsed.search : "",
       assigneeIds: Array.isArray(parsed.assigneeIds) ? (parsed.assigneeIds as number[]) : [],
       labelIds: Array.isArray(parsed.labelIds) ? (parsed.labelIds as number[]) : [],

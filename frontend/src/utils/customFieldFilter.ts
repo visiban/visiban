@@ -429,13 +429,14 @@ function legacyEmpty(v: CustomFieldFilterValue): CustomFieldFilterValue {
  *   editor keeps in live state, but the server rejects it. It collapses to the
  *   inactive legacy shape. Legacy entries pass through untouched (#2357).
  * - `cardJoin: "and"` is the default, so it is dropped (#1309): an "and" filter
- *   saves exactly as one from before the switch existed.
+ *   saves exactly as one from before the switch existed. `labelJoin` (#3048)
+ *   likewise: only "or" is kept.
  */
 export function normalizeFiltersForSave(filters: FilterState): FilterState {
   const customFields: FilterState["customFields"] = {};
   for (const [id, cf] of Object.entries(filters.customFields ?? {})) {
     customFields[Number(id)] = cf.op !== undefined && !isCustomFieldFilterValueActive(cf) ? legacyEmpty(cf) : cf;
   }
-  const { cardJoin, ...rest } = filters;
-  return { ...rest, ...(cardJoin === "or" ? { cardJoin } : {}), customFields };
+  const { cardJoin, labelJoin, ...rest } = filters;
+  return { ...rest, ...(cardJoin === "or" ? { cardJoin } : {}), ...(labelJoin === "or" ? { labelJoin } : {}), customFields };
 }

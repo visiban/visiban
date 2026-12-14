@@ -1136,6 +1136,17 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     expect(lastParams().has('f_join')).toBe(false)
   })
 
+  it('reads f_label_join=or from the URL on mount, and writes it back only while Any is set (#3048)', async () => {
+    renderBoard(makeBoard(), '?f_labels=2&f_label_join=or')
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(barProps.current!.filters.labelJoin).toBe('or')
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, labelIds: [2], search: 'x' }) })
+    expect(lastParams().get('f_label_join')).toBe('or')
+    act(() => { const { labelJoin: _drop, ...rest } = barProps.current!.filters; barProps.current!.onChange(rest) })
+    expect(lastParams().has('f_label_join')).toBe(false)
+  })
+
   it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,

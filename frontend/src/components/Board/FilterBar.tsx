@@ -140,6 +140,15 @@ export interface FilterState {
    * from before the switch.
    */
   cardJoin?: "and" | "or";
+  /**
+   * #3048 — how the picked labels combine within the Label filter: "and" (the
+   * card has every picked label; also what absent means, so every filter saved
+   * before this key existed keeps its results) or "or" (any one of them).
+   * Same vocabulary as `cardJoin`. Optional and absent from EMPTY_FILTER;
+   * normalizeFiltersForSave drops "and". Assignees have no such key: a card has
+   * one assignee, so "all of two people" could never match and they stay "any".
+   */
+  labelJoin?: "and" | "or";
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion

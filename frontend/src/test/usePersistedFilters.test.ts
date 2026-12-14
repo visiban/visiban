@@ -37,6 +37,15 @@ describe('usePersistedFilters', () => {
     expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('cardJoin')
   })
 
+  it('round-trips labels match any and ignores a garbage value (#3048)', () => {
+    const store = makeLocalStorageMock()
+    Object.defineProperty(globalThis, 'localStorage', { value: store, writable: true, configurable: true })
+    store.setItem('board:9:filters', JSON.stringify({ labelIds: [1, 2], labelJoin: 'or' }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters.labelJoin).toBe('or')
+    store.setItem('board:9:filters', JSON.stringify({ labelIds: [1, 2], labelJoin: 'all' }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('labelJoin')
+  })
+
   it('loads a Custom due range from localStorage and drops a malformed one (#2742)', () => {
     const store = makeLocalStorageMock()
     Object.defineProperty(globalThis, 'localStorage', { value: store, writable: true, configurable: true })

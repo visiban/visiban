@@ -419,7 +419,8 @@ export default function FilterPanel({
   rows.push({
     id: "label",
     label: "Label",
-    value: filters.labelIds.length ? namesOrCount(filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "")) : null,
+    // #3048 — "any of" is spelled out on the row when two or more labels match any.
+    value: filters.labelIds.length ? `${filters.labelJoin === "or" && filters.labelIds.length >= 2 ? "Any of " : ""}${namesOrCount(filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? ""))}` : null,
     parts: filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "").filter(Boolean),
   });
   rows.push({

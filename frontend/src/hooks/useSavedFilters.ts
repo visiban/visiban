@@ -107,6 +107,8 @@ export function useSavedFilters(boardId: number) {
     return {
       // #1309 — absent (and "and") in a filter saved before the switch existed.
       ...(s["cardJoin"] === "or" ? { cardJoin: "or" as const } : {}),
+      // #3048 — absent (and "and") in a filter saved before the label any/all choice: labels match all.
+      ...(s["labelJoin"] === "or" ? { labelJoin: "or" as const } : {}),
       search: typeof s["search"] === "string" ? s["search"] : EMPTY_FILTER.search,
       assigneeIds: Array.isArray(s["assigneeIds"])
         ? (s["assigneeIds"] as number[])

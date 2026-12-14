@@ -7518,8 +7518,11 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
-        "parentLaneFilter", "entryFilter", "dueRange", "cardJoin",
+        "parentLaneFilter", "entryFilter", "dueRange", "cardJoin", "labelJoin",
     }
+    # labelJoin (#3048) is additive and optional, with cardJoin's values: how the
+    # picked labels combine within the Label filter. "and" (also what an absent
+    # key means, so every filter saved before it keeps its results) or "or".
     # cardJoin (#1309) is additive and optional: "and" (the default, also what
     # an absent key means) or "or", how the card filter dimensions combine.
     # Search and lane filters always AND. Mirrored in
@@ -7628,7 +7631,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange, cardJoin}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange, cardJoin, labelJoin}."
         ),
     )
 
@@ -7663,6 +7666,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
             isinstance(value["cardJoin"], str) and value["cardJoin"] in self._CARD_JOIN_VALUES
         ):
             raise serializers.ValidationError('state_json.cardJoin must be "and" or "or".')
+        if "labelJoin" in value and not (
+            isinstance(value["labelJoin"], str) and value["labelJoin"] in self._CARD_JOIN_VALUES
+        ):
+            raise serializers.ValidationError('state_json.labelJoin must be "and" or "or".')
         if "search" in value:
             self._reject_nul(value["search"], "state_json.search")
         for list_key in ("assigneeIds", "labelIds"):

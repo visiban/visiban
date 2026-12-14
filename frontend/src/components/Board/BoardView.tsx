@@ -1995,10 +1995,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const fTracks = searchParams.get("f_tracks");
     // #1309 — "Match any" travels as f_join=or ("and" is the default and is never written).
     const fJoin = searchParams.get("f_join");
+    // #3048 — labels matching any travels as f_label_join=or ("and" is the default and is never written).
+    const fLabelJoin = searchParams.get("f_label_join");
+    const joins = { ...(fJoin === "or" ? { cardJoin: "or" as const } : {}), ...(fLabelJoin === "or" ? { labelJoin: "or" as const } : {}) };
     // f_join alone is not a filter: custom-field filters never travel in the URL, so letting it count
     // would replace every stored filter with an empty set on reload.
     const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null || fSub !== null || fTracks !== null;
-    if (!hasUrlFilters) return fJoin === "or" ? { ...persistedFilters, cardJoin: "or" as const } : persistedFilters;
+    if (!hasUrlFilters) return fJoin === "or" || fLabelJoin === "or" ? { ...persistedFilters, ...joins } : persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
@@ -2012,7 +2015,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       && !p.search && p.assigneeIds.length === 0 && p.labelIds.length === 0 && p.priorities.length === 0 && p.dueDate === null && !p.blockedOnly
       && !p.laneFilter && p.parentFilter === undefined && p.parentLaneFilter === undefined && !p.dueRange;
     if (onlyStage && String(subColumnIds ?? "") === String(p.subColumnIds ?? "") && String(trackStates ?? "") === String(p.trackStates ?? "")
-      && (p.cardJoin === "or") === (fJoin === "or")) {
+      && (p.cardJoin === "or") === (fJoin === "or") && (p.labelJoin === "or") === (fLabelJoin === "or")) {
       return p;
     }
     const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
@@ -2041,7 +2044,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       customFields: {},
       visibleCustomFieldFilterIds: persistedFilters.visibleCustomFieldFilterIds,
       blockedOnly: fBlocked === "1",
-      ...(fJoin === "or" ? { cardJoin: "or" as const } : {}),
+      ...joins,
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only run on mount; searchParams and persistedFilters are stable on first render
   }, []);
@@ -2090,6 +2093,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       if (next.cardJoin === "or") prev.set("f_join", "or");
       else prev.delete("f_join");
+      if (next.labelJoin === "or" && next.labelIds.length > 0) prev.set("f_label_join", "or");
+      else prev.delete("f_label_join");
       const lanes = serializeLaneFilterParam(next.laneFilter);
       if (lanes) prev.set("f_lanes", lanes);
       else prev.delete("f_lanes");
