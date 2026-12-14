@@ -386,7 +386,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           {!split && visibleCards.map((card) => renderCard(card))}
           {split && (
             // One well, a dashed vertical divider between sub-columns (spec § Cells).
-            <div data-testid="cell-sub-columns" className="grid gap-0" style={{ gridTemplateColumns: `repeat(${subColumns.length}, minmax(0, 1fr))` }}>
+            <div data-testid="cell-sub-columns" className={`grid gap-0 ${compact ? "col-span-2" : ""}`} style={{ gridTemplateColumns: `repeat(${subColumns.length}, minmax(0, 1fr))` }}>
               {subColumns.map((sub, i) => (
                 <SubColumnDrop
                   key={sub.id}
@@ -397,10 +397,11 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
                   dragging={isDraggingCard}
                   over={dragOverId === `${id}:${i}`}
                   namePill={!blockedBy && entryCriteria.length === 0}
+                  compact={compact}
                 >
                   {(bySub[i] ?? []).map((card) => renderCard(card))}
                   {/* A quiet marker so an empty sub-column reads as empty, not missing, and names itself (#2531). aria-hidden: the group's aria-label already names it. */}
-                  {(bySub[i]?.length ?? 0) === 0 && cards.length > 0 && <p data-testid="sub-column-empty" title={sub.name} aria-hidden="true" className="px-1 py-2 text-xs text-fg-muted truncate">{sub.name}</p>}
+                  {(bySub[i]?.length ?? 0) === 0 && cards.length > 0 && <p data-testid="sub-column-empty" title={sub.name} aria-hidden="true" className={`px-1 py-2 text-xs text-fg-muted truncate ${compact ? "col-span-2" : ""}`}>{sub.name}</p>}
                 </SubColumnDrop>
               ))}
             </div>
@@ -549,7 +550,7 @@ const DropRegistrar = memo(function DropRegistrar({ id, connectRef, nodeRef, dis
  * here sends `gates_passed` = its index through the one Move path. The
  * dashed left edge is the spec's divider between sub-columns.
  */
-function SubColumnDrop({ id, label, name, first, dragging, over, namePill, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; over: boolean; namePill: boolean; children: React.ReactNode }) {
+function SubColumnDrop({ id, label, name, first, dragging, over, namePill, compact, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; over: boolean; namePill: boolean; compact?: boolean; children: React.ReactNode }) {
   const nodeRef = useRef<HTMLDivElement | null>(null);
   const connectDrop = useRef<DropConnect>(null);
   const setRef = useCallback((el: HTMLDivElement | null) => { nodeRef.current = el; connectDrop.current?.(el); }, []);
@@ -561,7 +562,8 @@ function SubColumnDrop({ id, label, name, first, dragging, over, namePill, child
       aria-label={label}
       // The card detail and peek sheets anchor to this sub-column's edges on a split cell (#2540); renaming breaks placement.
       data-sub-column-drop={id}
-      className={`relative flex min-w-0 min-h-10 flex-col gap-1.5 rounded-md ${first ? "pr-1" : "border-l border-dashed border-line-boundary pl-1"} ${
+      // A sub-column is one column wide, so Compact keeps its two across here too (#3131).
+      className={`relative min-w-0 min-h-10 gap-1.5 rounded-md ${compact ? "grid grid-cols-2 content-start" : "flex flex-col"} ${first ? "pr-1" : "border-l border-dashed border-line-boundary pl-1"} ${
         dragging && isOver ? "bg-primary/20 outline-dashed outline-1 outline-info" : ""
       }`}
     >

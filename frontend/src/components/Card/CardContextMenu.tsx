@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible, getVisibleViewport } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useTypeahead, type TypeaheadItem } from "../../hooks/useTypeahead";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import type { BoardFull, Column } from "../../types";
 import { forecastChipLabel, moveRefusalVerdict } from "../../utils/dropForecast";
@@ -94,6 +95,9 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   const [subLeft, setSubLeft] = useState<number | null>(null);
   const baseId = useId();
   const submenuId = `${baseId}-submenu`;
+  // One buffer per level, so letters typed in the menu never carry into its submenu.
+  const typeahead = useTypeahead({ wordsOnly: true });
+  const subTypeahead = useTypeahead({ wordsOnly: true });
   const graceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelGrace = useCallback(() => {
     if (graceTimer.current !== null) { clearTimeout(graceTimer.current); graceTimer.current = null; }
@@ -197,7 +201,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
     onAction(entry.id);
   };
 
-  const roving = (refs: (HTMLButtonElement | null)[], count: number, idx: number, e: React.KeyboardEvent, labels: string[]) => {
+  const roving = (refs: (HTMLButtonElement | null)[], match: ReturnType<typeof useTypeahead>, items: readonly TypeaheadItem[], idx: number, e: React.KeyboardEvent) => {
+    const count = items.length;
     const go = (i: number) => { e.preventDefault(); refs[(i + count) % count]?.focus(); return true; };
     if (e.key === "ArrowDown") return go(idx + 1);
     if (e.key === "ArrowUp") return go(idx - 1);
@@ -205,20 +210,14 @@ export default function CardContextMenu({ anchor, label, header, entries, column
     if (e.key === "End") return go(count - 1);
     if (e.key === "Tab") { onClose("tab"); return true; }
     // Typeahead: letters act only while the menu has focus, never globally.
-    if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const ch = e.key.toLowerCase();
-      for (let step = 1; step <= count; step++) {
-        const i = (idx + step) % count;
-        if (labels[i]?.toLowerCase().startsWith(ch)) { go(i); break; }
-      }
-      e.preventDefault();
-      return true;
-    }
-    return false;
+    const hit = match(e, items, idx);
+    if (hit === null) return false;
+    if (hit >= 0) refs[hit]?.focus();
+    return true;
   };
 
   const onItemKeyDown = (e: React.KeyboardEvent, entry: CardActionEntry, idx: number) => {
-    if (roving(itemRefs.current, flat.length, idx, e, flat.map((f) => f.label))) return;
+    if (roving(itemRefs.current, typeahead, flat.map((f) => ({ label: f.label, disabled: !f.enabled })), idx, e)) return;
     if (e.key === "ArrowRight" && SUBMENU_IDS.has(entry.id)) {
       e.preventDefault();
       if (entry.enabled) openSubmenu(entry.id as Submenu, idx);
@@ -229,7 +228,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   const currentSubItems = submenu ? subItems(submenu.id) : [];
   const onSubKeyDown = (e: React.KeyboardEvent, idx: number) => {
     if (e.key === "ArrowLeft") { e.preventDefault(); closeSubmenu(); return; }
-    roving(subItemRefs.current, currentSubItems.length, idx, e, currentSubItems.map((s) => s.label));
+    roving(subItemRefs.current, subTypeahead, currentSubItems, idx, e);
   };
 
   let rendered = 0;

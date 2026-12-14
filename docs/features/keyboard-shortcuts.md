@@ -295,6 +295,6 @@ Visiban claims a chord only while its page has focus. These are known default bi
 
 ## Accessibility
 
-In a drop-down list, and in the **⋮**, account, split-button and picker menus (<span class="vb-version" title="Added in 1.3">1.3+</span> for these menus), type the first letters of an item to move to it. Press the same letter again to move to the next item that starts with it; a pause starts a new search. A picker with a search box filters as you type instead. If an item in one of these menus shows a key beside it, that key runs the item. The card context menu jumps on the first letter only, and the menus in the bulk action toolbar do not jump.
+In a drop-down list, and in the **⋮**, account, split-button, picker, card context and bulk action toolbar menus (<span class="vb-version" title="Added in 1.3">1.3+</span> for these menus), type the first letters of an item to move to it. Press the same letter again to move to the next item that starts with it; a pause starts a new search. A picker with a search box filters as you type instead. If an item in one of these menus shows a key beside it, that key runs the item.
 
 Every toolbar affordance with a single-key or single-modifier shortcut carries an `aria-keyshortcuts` attribute, so screen readers announce the binding when the control gains focus. Two-modifier chords (like <kbd>⌘⇧L</kbd>) stay in this overlay and the tooltip only, because exposing every chord via ARIA would overwhelm assistive technology without adding value.

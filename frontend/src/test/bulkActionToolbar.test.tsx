@@ -132,6 +132,36 @@ describe('BulkActionToolbar', () => {
     expect(screen.getByText('To Do').parentElement?.querySelector('.color-dot')).not.toBeNull()
   })
 
+  it.each([
+    ['Move to...', 'd', 'Done'],
+    ['Assign to...', 'j', 'Jane Doe'],
+    ['Priority...', 'h', 'high'],
+  ])('%s menu has type-to-jump, from the trigger and from an item (#3129)', async (trigger, key, target) => {
+    const docKeys: string[] = []
+    const onDoc = (e: KeyboardEvent) => { docKeys.push(e.key) }
+    document.addEventListener('keydown', onDoc)
+    try {
+      render(
+        <BulkActionToolbar board={makeBoard()} selectedCardIds={selectedIds} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} />,
+      )
+      const user = userEvent.setup()
+      await user.click(screen.getByText(trigger))
+      await user.keyboard(key)
+      const match = screen.getByRole('menuitem', { name: target })
+      expect(match).toHaveFocus()
+      // A second menu item keydown goes through the same handler.
+      screen.getAllByRole('menuitem')[0].focus()
+      await user.keyboard('{End}')
+      expect(screen.getAllByRole('menuitem').at(-1)).toHaveFocus()
+      await user.keyboard('zz')
+      expect(screen.getAllByRole('menuitem').at(-1)).toHaveFocus()
+      expect(docKeys).not.toContain(key)
+      expect(docKeys).not.toContain('z')
+    } finally {
+      document.removeEventListener('keydown', onDoc)
+    }
+  })
+
   it('offline: a Move dropdown opened before the socket dropped sends nothing (#2325)', async () => {
     const board = makeBoard()
     const props = { board, selectedCardIds: selectedIds, onCardsUpdated: vi.fn(), onCardsDeleted: vi.fn(), onCardsArchived: vi.fn(), onClearSelection: vi.fn() }

@@ -25,6 +25,7 @@ const dragOf = (a: { id: string; rect?: { current: { initial: { height: number }
 vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   verticalListSortingStrategy: {},
+  rectSortingStrategy: {},
 }))
 
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
@@ -775,5 +776,22 @@ describe("BoardCell hands the lane's not-applicable marks to its cards (#3092)",
   it('passes swimlane.not_applicable_field_ids', () => {
     render(<BoardCell {...defaultProps()} swimlane={{ ...swimlane, not_applicable_field_ids: [41, 42] }} cards={[makeCard()]} />)
     expect(screen.getByTestId('card-1')).toHaveAttribute('data-lane-na', '41,42')
+  })
+})
+
+describe('BoardCell sub-column well in Compact layout (#3131)', () => {
+  const split: Column = { ...column, sub_columns: [{ id: 1, uid: 's1', position: 0, name: 'Doing' }, { id: 2, uid: 's2', position: 1, name: 'Ready' }] }
+
+  it('spans both Compact grid tracks and lays each sub-column two across', () => {
+    render(<BoardCell {...defaultProps()} column={split} cards={[makeCard()]} compact />)
+    expect(screen.getByTestId('cell-sub-columns')).toHaveClass('col-span-2')
+    for (const sub of screen.getAllByRole('group', { name: /^To Do:/ })) expect(sub).toHaveClass('grid', 'grid-cols-2')
+    expect(screen.getByTestId('sub-column-empty')).toHaveClass('col-span-2')
+  })
+
+  it('stacks cards in a sub-column in Expanded layout', () => {
+    render(<BoardCell {...defaultProps()} column={split} cards={[makeCard()]} />)
+    expect(screen.getByTestId('cell-sub-columns')).not.toHaveClass('col-span-2')
+    for (const sub of screen.getAllByRole('group', { name: /^To Do:/ })) expect(sub).toHaveClass('flex', 'flex-col')
   })
 })

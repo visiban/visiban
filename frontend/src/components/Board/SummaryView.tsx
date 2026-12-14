@@ -76,105 +76,108 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
   } else if (data) {
     body = (
       <>
-      <table className="w-full text-sm border-collapse">
-        <thead>
-          <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
-            {/* Row 1: Section headers */}
-            <th className="pb-2 pr-4 font-medium text-left" rowSpan={2}>Swimlane</th>
-            <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Cards</th>
-            {/* #1149 — blocked now, manual or relation (the card's is_blocked). */}
-            <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Blocked</th>
-            <th className="pb-2 pr-6 font-medium" rowSpan={2}>Stage Distribution</th>
-            <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (7d)</th>
-            <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (30d)</th>
-            <th className="pb-2 font-medium text-center border-l border-line pl-4" colSpan={2}>
-              Metrics (30d)
-            </th>
-          </tr>
-          <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
-            <th className="pb-2 font-medium text-right border-l border-line pl-4">Active</th>
-            <th className="pb-2 font-medium text-right pl-4">Avg cycle (days)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.swimlanes.map((row) => {
-            const total = row.total_cards || 1;
-            return (
-              <tr key={row.id} className="border-b border-line hover:bg-surface/50">
-                <td className="py-2 pr-4 sticky left-0 bg-sunken">
-                  <div className="flex items-center gap-2">
-                    <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
-                    {onOpenSwimlane ? (
-                      // #3103: a row leads to its cards: the board, narrowed to this swimlane.
-                      <button
-                        type="button"
-                        onClick={() => onOpenSwimlane(row.id)}
-                        aria-label={`Show ${row.name} on the board`}
-                        title={`Show ${row.name} on the board`}
-                        className="font-medium text-info text-left min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
-                      >
-                        {row.name}
-                      </button>
-                    ) : (
-                      <span className="font-medium text-fg">{row.name}</span>
-                    )}
-                  </div>
-                </td>
-                <td className="py-2 pr-4 text-right font-mono text-fg-secondary">{row.total_cards}</td>
-                <td className="py-2 pr-4 text-right font-mono" data-testid="summary-blocked-count">
-                  {(row.blocked_cards ?? 0) > 0
-                    ? <span className="text-danger font-semibold">{row.blocked_cards}</span>
-                    : <span className="text-fg-muted">—</span>}
-                </td>
-                <td className="py-2 pr-6">
-                  <div className="flex h-5 rounded overflow-hidden gap-px min-w-[120px]" style={{ width: 200 }}>
-                    {columns.map((col, idx) => {
-                      const count = row.stage_distribution[col] ?? 0;
-                      const pct = (count / total) * 100;
-                      const initials = col.slice(0, 2).toUpperCase();
-                      // text-xs (12px) needs more horizontal room than the old text-[8px]
-                      // did, so the reveal threshold moves up too — below it the segment
-                      // stays unlabeled (title still carries the "{column}: {count}" name)
-                      // rather than clipping bold initials against the segment edge.
-                      const showInitials = pct >= 12;
-                      return (
-                        <div
-                          key={col}
-                          title={`${col}: ${count}`}
-                          className="bg-primary-soft first:rounded-l last:rounded-r overflow-hidden flex items-center justify-center text-xs font-bold text-on-primary/80 leading-none"
-                          style={{
-                            width: `${pct}%`,
-                            opacity: 0.4 + (idx / columns.length) * 0.6,
-                          }}
+      {/* The table scrolls in its own box, so on a phone it never drags the notices and panels sideways (#3145). */}
+      <div role="region" aria-label="Swimlane summary table" tabIndex={0} className="overflow-x-auto rounded focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
+              {/* Row 1: Section headers */}
+              <th className="pb-2 pr-4 font-medium text-left" rowSpan={2}>Swimlane</th>
+              <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Cards</th>
+              {/* #1149 — blocked now, manual or relation (the card's is_blocked). */}
+              <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Blocked</th>
+              <th className="pb-2 pr-6 font-medium" rowSpan={2}>Stage Distribution</th>
+              <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (7d)</th>
+              <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (30d)</th>
+              <th className="pb-2 font-medium text-center border-l border-line pl-4" colSpan={2}>
+                Metrics (30d)
+              </th>
+            </tr>
+            <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
+              <th className="pb-2 font-medium text-right border-l border-line pl-4">Active</th>
+              <th className="pb-2 font-medium text-right pl-4">Avg cycle (days)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.swimlanes.map((row) => {
+              const total = row.total_cards || 1;
+              return (
+                <tr key={row.id} className="border-b border-line hover:bg-surface/50">
+                  <td className="py-2 pr-4 sticky left-0 bg-sunken">
+                    <div className="flex items-center gap-2">
+                      <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
+                      {onOpenSwimlane ? (
+                        // #3103: a row leads to its cards: the board, narrowed to this swimlane.
+                        <button
+                          type="button"
+                          onClick={() => onOpenSwimlane(row.id)}
+                          aria-label={`Show ${row.name} on the board`}
+                          title={`Show ${row.name} on the board`}
+                          className="font-medium text-info text-left min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
                         >
-                          {showInitials ? initials : ""}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </td>
-                <td className="py-2 pr-4 text-right font-mono">
-                  <span className={row.velocity_7d > 0 ? "text-success font-semibold" : "text-fg-tertiary"}>
-                    {row.velocity_7d}
-                  </span>
-                </td>
-                <td className="py-2 pr-4 text-right font-mono">
-                  <span className={row.velocity_30d > 0 ? "text-success font-semibold" : "text-fg-tertiary"}>
-                    {row.velocity_30d}
-                  </span>
-                </td>
-                {/* New #342 metrics columns */}
-                <td className="py-2 text-right font-mono text-fg-secondary border-l border-line pl-4">
-                  {row.active_cards > 0 ? row.active_cards : <span className="text-fg-muted">—</span>}
-                </td>
-                <td className="py-2 text-right font-mono text-fg-secondary pl-4">
-                  {row.avg_cycle_days != null ? row.avg_cycle_days : <span className="text-fg-muted">—</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                          {row.name}
+                        </button>
+                      ) : (
+                        <span className="font-medium text-fg">{row.name}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-4 text-right font-mono text-fg-secondary">{row.total_cards}</td>
+                  <td className="py-2 pr-4 text-right font-mono" data-testid="summary-blocked-count">
+                    {(row.blocked_cards ?? 0) > 0
+                      ? <span className="text-danger font-semibold">{row.blocked_cards}</span>
+                      : <span className="text-fg-muted">—</span>}
+                  </td>
+                  <td className="py-2 pr-6">
+                    <div className="flex h-5 rounded overflow-hidden gap-px min-w-[120px]" style={{ width: 200 }}>
+                      {columns.map((col, idx) => {
+                        const count = row.stage_distribution[col] ?? 0;
+                        const pct = (count / total) * 100;
+                        const initials = col.slice(0, 2).toUpperCase();
+                        // text-xs (12px) needs more horizontal room than the old text-[8px]
+                        // did, so the reveal threshold moves up too — below it the segment
+                        // stays unlabeled (title still carries the "{column}: {count}" name)
+                        // rather than clipping bold initials against the segment edge.
+                        const showInitials = pct >= 12;
+                        return (
+                          <div
+                            key={col}
+                            title={`${col}: ${count}`}
+                            className="bg-primary-soft first:rounded-l last:rounded-r overflow-hidden flex items-center justify-center text-xs font-bold text-on-primary/80 leading-none"
+                            style={{
+                              width: `${pct}%`,
+                              opacity: 0.4 + (idx / columns.length) * 0.6,
+                            }}
+                          >
+                            {showInitials ? initials : ""}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-4 text-right font-mono">
+                    <span className={row.velocity_7d > 0 ? "text-success font-semibold" : "text-fg-tertiary"}>
+                      {row.velocity_7d}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-4 text-right font-mono">
+                    <span className={row.velocity_30d > 0 ? "text-success font-semibold" : "text-fg-tertiary"}>
+                      {row.velocity_30d}
+                    </span>
+                  </td>
+                  {/* New #342 metrics columns */}
+                  <td className="py-2 text-right font-mono text-fg-secondary border-l border-line pl-4">
+                    {row.active_cards > 0 ? row.active_cards : <span className="text-fg-muted">—</span>}
+                  </td>
+                  <td className="py-2 text-right font-mono text-fg-secondary pl-4">
+                    {row.avg_cycle_days != null ? row.avg_cycle_days : <span className="text-fg-muted">—</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <ExtensionPanels panels={panels} />
       </>
     );

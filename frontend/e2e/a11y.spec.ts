@@ -43,6 +43,7 @@ type StateName =
   | 'analytics drill drawer'
   | 'analytics swimlanes'
   | 'summary with widgets'
+  | 'summary with series panel'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -376,6 +377,44 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await expect(page.getByTestId('summary-filter-notice')).toBeVisible()
     await scan(page, 'summary with widgets')
   })
+
+  // #3145 — a `series` extension panel (#1774): direct labels on a wide frame, legend only on a phone,
+  // and no sideways scroll at either phone width.
+  for (const [width, direct] of [[1600, true], [390, false], [320, false]] as const) {
+    test(`summary with series panel, ${width}px`, async ({ page }) => {
+      const panel = {
+        id: 'trend', type: 'series', title: 'Weekly trend',
+        data: {
+          labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+          series: [{ label: 'Completed', values: [3, 5, 4, 8] }, { label: 'Started', values: [6, 4, 7, 5] }],
+        },
+      }
+      await page.setViewportSize({ width, height: 900 })
+      await routeAuth(page)
+      await routeBoard(page)
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ swimlanes: [], extension_panels: [panel] }) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
+
+      const chart = page.getByRole('img', { name: /Weekly trend/ })
+      await expect(chart).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByRole('list', { name: 'Weekly trend legend' }).getByRole('listitem')).toHaveCount(2)
+      await expect(chart.locator('text', { hasText: 'Completed' })).toHaveCount(direct ? 1 : 0)
+      // The app shell is overflow-hidden, so a page-level scrollWidth check cannot fail: measure the
+      // chart against the panel that holds it, and every scrolling ancestor of the panel.
+      await expect.poll(() => chart.evaluate((svg) => {
+        const host = svg.closest('[role="group"]') as HTMLElement
+        const overflows: string[] = []
+        if (svg.getBoundingClientRect().right > host.getBoundingClientRect().right) overflows.push('chart')
+        for (let el: HTMLElement | null = host; el; el = el.parentElement) {
+          if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible') overflows.push(el.className)
+        }
+        if (host.getBoundingClientRect().right > window.innerWidth) overflows.push('panel past viewport')
+        return overflows
+      })).toEqual([])
+      await scan(page, 'summary with series panel')
+    })
+  }
 
   test('member management modal', async ({ page }) => {
     await openBoard(page)

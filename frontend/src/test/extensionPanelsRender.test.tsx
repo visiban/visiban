@@ -113,6 +113,27 @@ describe('series panel (#1774)', () => {
     ],
   }
 
+  it.each([
+    [300, 0],
+    [600, 3],
+  ])('at a %spx frame draws %s direct labels and always the legend (#3145)', (measured, labels) => {
+    vi.stubGlobal('ResizeObserver', class {
+      cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: measured } } as ResizeObserverEntry], this as unknown as ResizeObserver) }
+      disconnect() {}
+    })
+    try {
+      render(<ExtensionPanels panels={[chart]} />)
+      const img = screen.getByRole('img', { name: /Throughput trend/ })
+      expect(img).toHaveAttribute('width', String(measured))
+      expect([...img.querySelectorAll('text')].filter((t) => ['Done', 'Started', 'Only one'].includes(t.textContent ?? ''))).toHaveLength(labels)
+      expect(within(screen.getByRole('list', { name: 'Throughput trend legend' })).getAllByRole('listitem')).toHaveLength(3)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('draws an image named by the title and a text summary, with a legend per series', () => {
     render(<ExtensionPanels panels={[chart]} />)
     const img = screen.getByRole('img', { name: /Throughput trend/ })
