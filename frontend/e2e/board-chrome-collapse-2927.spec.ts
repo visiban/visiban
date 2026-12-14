@@ -69,11 +69,15 @@ test.describe('tabs row collapse (#2927)', () => {
 
     await wheel(page, 400)
     await expectTabsFolded(page)
-    // A tabs line the give-way order split off is hidden from focus and gives its height to the board.
-    if (await tabsRow(page).count()) {
+    // A tabs line the give-way order split off (step 4 and up) is hidden from focus and gives its height to the
+    // board; below step 4 there is no such line, Board ▾ replaces the tabs in the row. Step 4 itself, with the
+    // compensation, is the dedicated test below.
+    if (Number(await page.getByTestId('board-controls').getAttribute('data-give-way')) >= 4) {
       await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
       await expect(tabsRow(page)).toHaveAttribute('inert', '')
       await expect.poll(async () => (await tabsRow(page).boundingBox())!.height).toBeLessThan(1)
+    } else {
+      await expect(tabsRow(page)).toHaveCount(0)
     }
     await expect(page.getByRole('note')).toHaveText('Board tabs moved here')
     // Board ▾ is the first control of the toolbar row, in the tabs' spot.
@@ -93,6 +97,41 @@ test.describe('tabs row collapse (#2927)', () => {
     await expectTabsFolded(page)
     await wheel(page, -20_000)
     await expectTabsShown(page)
+  })
+
+  // #3123: at give-way step 4 the tabs are a line of their own above the row, and that line is what collapses. The
+  // collapse must keep step 4 (no content-key change) and give the line's height back through the scrollTop
+  // compensation, so the cards do not jump. The width that reaches step 4 depends on the fonts, so it is searched for.
+  test('at give-way step 4 the tabs line collapses with scrollTop compensation: the cards do not jump (#3123)', async ({ page }) => {
+    await openBoard(page)
+    const controls = page.getByTestId('board-controls')
+    let width = 0
+    for (let w = 1280; w >= 640; w -= 10) {
+      await page.setViewportSize({ width: w, height: 900 })
+      await expect.poll(() => controls.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 || el.getAttribute('data-give-way') === '5')).toBe(true)
+      if ((await controls.getAttribute('data-give-way')) === '4') { width = w; break }
+    }
+    expect(width, 'a viewport width that reaches give-way step 4').toBeGreaterThan(0)
+    await expect(tabsRow(page)).toBeVisible()
+    const lineHeight = (await tabsRow(page).boundingBox())!.height
+    expect(lineHeight).toBeGreaterThan(20)
+    // A real wheel marks the input, then the scroll lands at a known offset; the card's y is read in the same task,
+    // before the collapse can commit.
+    await wheel(page, 10)
+    await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0) // the wheel has landed
+    const yBefore = await scroller(page).evaluate((el) => {
+      el.scrollTop = 400
+      const card = Array.from(el.querySelectorAll('*')).find((e) => e.childElementCount === 0 && e.textContent === 'Lane 4 card 1')!
+      return card.getBoundingClientRect().y
+    })
+    await expectTabsFolded(page)
+    await expect.poll(async () => (await tabsRow(page).boundingBox())!.height).toBeLessThan(1)
+    await expect(controls).toHaveAttribute('data-give-way', '4')
+    const yAfter = await scroller(page).evaluate((el) => {
+      const card = Array.from(el.querySelectorAll('*')).find((e) => e.childElementCount === 0 && e.textContent === 'Lane 4 card 1')!
+      return card.getBoundingClientRect().y
+    })
+    expect(Math.abs(yAfter - yBefore), `the card moved ${yAfter - yBefore}px across a ${lineHeight}px collapse`).toBeLessThanOrEqual(2)
   })
 
   test('a scroll with no wheel, touch or scrollbar input (focus, scrollIntoView) never collapses it', async ({ page }) => {

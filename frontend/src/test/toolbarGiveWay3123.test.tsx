@@ -1,25 +1,38 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { render, screen, act } from '@testing-library/react'
 import { useState } from 'react'
 import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from '../hooks/useToolbarGiveWay'
 import { BoardCountStatus, ToolbarShowChips } from '../components/Board/ShowChips'
 
 // #3123 — the give-way order is measured, not set by breakpoint. jsdom lays nothing out, so the row's widths are
 // stubbed: `scrollWidth` reads the content width each step needs, `clientWidth` the room the row has.
-const room = { avail: 0, needs: [0, 0, 0, 0, 0, 0] }
+const room: { avail: number; needs: number[]; onMeasure?: () => void } = { avail: 0, needs: [0, 0, 0, 0, 0, 0] }
+// A controllable ResizeObserver: the hook re-measures on a resize tick, which is how a same-key change (the #2927
+// scroll collapse swapping the tabs for Board ▾) reaches it. jsdom has none of its own.
+const observers = new Set<ResizeObserverCallback>()
+class FakeResizeObserver {
+  cb: ResizeObserverCallback
+  constructor(cb: ResizeObserverCallback) { this.cb = cb; observers.add(cb) }
+  observe() {}
+  unobserve() {}
+  disconnect() { observers.delete(this.cb) }
+}
+beforeAll(() => { vi.stubGlobal('ResizeObserver', FakeResizeObserver) })
+afterAll(() => { vi.unstubAllGlobals() })
 
-function Row({ contentKey, enabled = true }: { contentKey: string; enabled?: boolean }) {
+// `contentNonce` re-renders the row without touching the hook's key, so a same-key re-measure really runs.
+function Row({ contentKey, enabled = true, contentNonce = 0 }: { contentKey: string; enabled?: boolean; contentNonce?: number }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
   const step = useToolbarGiveWay(el, enabled, contentKey)
   const ref = (node: HTMLDivElement | null) => {
     if (node && !('stubbed' in node.dataset)) {
       node.dataset.stubbed = ''
       Object.defineProperty(node, 'clientWidth', { configurable: true, get: () => room.avail })
-      Object.defineProperty(node, 'scrollWidth', { configurable: true, get: () => room.needs[Number(node.dataset.step ?? 0)] })
+      Object.defineProperty(node, 'scrollWidth', { configurable: true, get: () => { room.onMeasure?.(); return room.needs[Number(node.dataset.step ?? 0)] } })
     }
     setEl(node)
   }
-  return <div ref={ref} data-testid="row" data-step={step} />
+  return <div ref={ref} data-testid="row" data-step={step} data-nonce={contentNonce} />
 }
 
 const stepOf = () => Number(screen.getByTestId('row').getAttribute('data-step'))
@@ -63,14 +76,36 @@ describe('useToolbarGiveWay (#3123)', () => {
   it('a scroll collapse at step 4 keeps the tabs on their own line: no key change, so no step back (#3123)', () => {
     // Step 4 is where the tabs line exists; stepping back to 3 on collapse would unmount it mid-animation and drop
     // the #2927 scrollTop compensation with it. BoardView leaves the collapse state out of the content key.
-    room.needs = [1500, 1450, 1450, 1300, 1200, 1100]
+    const expanded = [1500, 1450, 1450, 1300, 1200, 1100]
+    // Collapsed: at step 4 Board ▾ joins the row (it widens a little); below step 4 it replaces the wider tabs, so
+    // step 3 would now fit the 1250px row. Only the hook's step-back memory (room for the 1300px step 3 overflowed
+    // at) keeps it at 4.
+    const collapsed = [1440, 1390, 1390, 1240, 1240, 1100]
     room.avail = 1250
+    room.needs = expanded
     const { rerender } = render(<Row contentKey="k" />)
     expect(stepOf()).toBe(4)
-    // Collapsed: Board ▾ joins the row and it widens a little; the row is measured again with the same key.
-    room.needs = [1500, 1450, 1450, 1300, 1240, 1100]
-    rerender(<Row contentKey="k" />)
+    // The collapse reaches the hook only as a resize of the row (same key), so fire the observer: the row is
+    // measured again, and the step must hold at 4.
+    room.needs = collapsed
+    const measured = { n: 0 }
+    const before = Number(screen.getByTestId('row').getAttribute('data-step'))
+    room.onMeasure = () => { measured.n += 1 }
+    act(() => { for (const cb of observers) cb([], {} as ResizeObserver) })
+    rerender(<Row contentKey="k" contentNonce={1} />)
+    expect(measured.n).toBeGreaterThan(0)
+    expect(before).toBe(4)
     expect(stepOf()).toBe(4)
+  })
+
+  it('a key change at that moment would step back to 3, which is why the collapse is not in the key (#3123)', () => {
+    room.avail = 1250
+    room.needs = [1500, 1450, 1450, 1300, 1200, 1100]
+    const { rerender } = render(<Row contentKey="k" />)
+    expect(stepOf()).toBe(4)
+    room.needs = [1440, 1390, 1390, 1240, 1240, 1100]
+    rerender(<Row contentKey="k|collapsed" />)
+    expect(stepOf()).toBe(3)
   })
 
   it('stops at the last step when nothing fits (the caller lets the row wrap there)', () => {
