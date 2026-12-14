@@ -243,3 +243,61 @@ describe('Needs attention owner (#3102)', () => {
     expect(row).toHaveTextContent('Review · Mobile')
   })
 })
+
+describe('Needs attention sort and group (#3109)', () => {
+  // Service order: 2, 9, 4 (not by age), across two lanes and two columns.
+  const items = [
+    item(2, { swimlane_id: 2, column_uid: 'c-doing' }),
+    item(9),
+    item(4, { swimlane_id: 2 }),
+  ]
+  const titles = () => within(screen.getByRole('list', { name: 'Cards that need attention' })).getAllByRole('button').map((b) => b.textContent?.match(/Card \d+/)?.[0])
+  const pick = async (user: ReturnType<typeof userEvent.setup>, control: string, option: string) => {
+    await user.click(screen.getByRole('button', { name: (n) => n.includes(control) }))
+    await user.click(screen.getByRole('menuitemradio', { name: option }))
+  }
+
+  it('keeps the service order by default and sorts by age either way', async () => {
+    const user = userEvent.setup()
+    renderIt(items, () => {})
+    expect(titles()).toEqual(['Card 2', 'Card 9', 'Card 4'])
+    expect(screen.getByText(/in progress first, oldest first\./)).toBeInTheDocument()
+    await pick(user, 'Sort cards that need attention', 'Oldest first')
+    expect(titles()).toEqual(['Card 9', 'Card 4', 'Card 2'])
+    await pick(user, 'Sort cards that need attention', 'Newest first')
+    expect(titles()).toEqual(['Card 2', 'Card 4', 'Card 9'])
+    expect(screen.getByText(/newest first\./)).toBeInTheDocument()
+  })
+
+  it('groups by swimlane, column and owner with a heading and count per group', async () => {
+    const user = userEvent.setup()
+    renderIt(items, () => {})
+    await pick(user, 'Group cards that need attention', 'Group by swimlane')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Platform · 2', 'Mobile · 1'])
+    expect(titles()).toEqual(['Card 2', 'Card 4', 'Card 9'])
+    expect(screen.getByText(/grouped by swimlane\./)).toBeInTheDocument()
+    await pick(user, 'Sort cards that need attention', 'Oldest first')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Mobile · 1', 'Platform · 2'])
+    expect(titles()).toEqual(['Card 9', 'Card 4', 'Card 2'])
+    await pick(user, 'Group cards that need attention', 'Group by column')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Review · 2', 'In progress · 1'])
+    await pick(user, 'Group cards that need attention', 'Group by owner')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Unassigned · 3'])
+    await pick(user, 'Group cards that need attention', 'No grouping')
+    expect(screen.queryByTestId('attention-group')).not.toBeInTheDocument()
+  })
+
+  it('offers no controls for a single card, and resets to the first page on a change', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderIt([item(1)])
+    expect(screen.queryByRole('button', { name: /Sort cards that need attention/ })).not.toBeInTheDocument()
+    unmount()
+    renderIt(many(30), () => {})
+    await user.click(screen.getByRole('button', { name: 'All 30 cards' }))
+    await user.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(screen.getByText('26–30 of 30')).toBeInTheDocument()
+    await pick(user, 'Sort cards that need attention', 'Oldest first')
+    expect(screen.getByText('1–25 of 30')).toBeInTheDocument()
+    expect(titles()[0]).toBe('Card 30')
+  })
+})

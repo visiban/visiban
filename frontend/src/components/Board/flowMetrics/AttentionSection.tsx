@@ -1,4 +1,6 @@
 import HelpLink from "../../Common/HelpLink";
+import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
+import { arrangeAttention, GROUP_OPTIONS, SORT_OPTIONS, type AttentionGroup, type AttentionSort } from "./attentionArrange";
 import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
@@ -7,6 +9,7 @@ import type { Result } from "./useAnalyticsOverviewData";
 
 const PREVIEW_ROWS = 5;
 const PAGE_SIZE = 25;
+
 
 interface Props {
   /** Undefined until the first answer. */
@@ -71,14 +74,25 @@ function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Pr
 function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "attention"> & { data: FlowAttention; columns: NonNullable<Props["columns"]> }) {
   const [expanded, setExpanded] = useState(false);
   const [requestedPage, setPage] = useState(1);
+  const [sort, setSort] = useState<AttentionSort>("default");
+  const [group, setGroup] = useState<AttentionGroup>("none");
   const lanes = new Map(swimlanes.map((s) => [s.id, s.name]));
   const colNames = new Map(columns.map((c) => [c.uid, c.name ?? ""]));
   const cards = new Map(data.cards.map((c) => [c.uid, c]));
   const p85 = data.cycle_time_percentiles.p85;
   const age = (i: FlowAttentionItem) => i.age_days ?? i.unmoved_days ?? 0;
-  // Membership and order come from one backend service (the spec: #1358 reuses it), so the list
-  // renders in the service's order and never re-sorts on the client.
-  const sorted = data.items;
+  // Membership and the default order come from one backend service (the spec: #1358 reuses it);
+  // #3109 re-arranges only what it returned, for this list (arrangeAttention).
+  const ownerOf = (i: FlowAttentionItem): string | undefined => {
+    const card = cards.get(i.card_uid);
+    // #3102: a card nobody owns says so, as the drill drawer does, rather than leaving the slot out.
+    return card?.assignee ? card.assignee.display_name || card.assignee.username : card ? "Unassigned" : undefined;
+  };
+  const groupOf = (i: FlowAttentionItem, g: Exclude<AttentionGroup, "none">): string =>
+    (g === "column" ? colNames.get(i.column_uid) : g === "swimlane" ? lanes.get(i.swimlane_id) : ownerOf(i)) || (g === "owner" ? "Unassigned" : `Unknown ${g}`);
+  const sorted = arrangeAttention(data.items, sort, group, age, groupOf);
+  const groupSizes = new Map<string, number>();
+  for (const r of sorted) if (r.group !== null) groupSizes.set(r.group, (groupSizes.get(r.group) ?? 0) + 1);
   const total = sorted.length;
   // A capped response (#2429) lists the oldest items and states how many there are in all.
   const overall = data.items_total ?? total;
@@ -88,8 +102,31 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
 
   return (
     <section aria-labelledby="analytics-attention-heading" className="bg-surface border border-line rounded-lg p-4 flex flex-col gap-3 min-w-0" data-testid="analytics-attention">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><h2 id="analytics-attention-heading" className="text-sm font-semibold text-fg">Needs attention</h2><HelpLink topic="analytics.attention" /></div>
+        {/* #3109: offered once there is something to arrange; a page change would hide the moved rows, so each resets to page 1. */}
+        {total > 1 && (
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+            <SingleSelectDropdown<AttentionSort>
+              label="Sort"
+              ariaLabel="Sort cards that need attention"
+              className="justify-between max-sm:flex-1 max-sm:min-h-11"
+              options={SORT_OPTIONS}
+              selected={sort}
+              onChange={(v) => { setSort(v ?? "default"); setPage(1); }}
+              optionRole="menuitemradio"
+            />
+            <SingleSelectDropdown<AttentionGroup>
+              label="Group"
+              ariaLabel="Group cards that need attention"
+              className="justify-between max-sm:flex-1 max-sm:min-h-11"
+              options={GROUP_OPTIONS}
+              selected={group}
+              onChange={(v) => { setGroup(v ?? "none"); setPage(1); }}
+              optionRole="menuitemradio"
+            />
+          </div>
+        )}
         {total > PREVIEW_ROWS && (
           <button
             type="button"
@@ -109,13 +146,15 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
         <p className="text-sm text-fg-tertiary">No card is blocked, stalled or older than most finished cards.</p>
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Cards that need attention">
-          {rows.map((item) => {
+          {rows.map(({ item, group: groupLabel }, index) => {
             const card = cards.get(item.card_uid);
+            // #3109: a group's heading opens its first row on this page; the list stays one list of rows.
+            const heading = groupLabel !== null && (index === 0 || rows[index - 1].group !== groupLabel) ? groupLabel : null;
             const title = card?.title ?? item.card_uid;
             const columnName = colNames.get(item.column_uid);
             // #3102: who to ask, first, so it survives the truncation a long reason gets. A card
             // nobody owns says so, as the drill drawer does, rather than leaving the slot out.
-            const owner = card?.assignee ? card.assignee.display_name || card.assignee.username : card ? "Unassigned" : undefined;
+            const owner = ownerOf(item);
             const where = [owner, columnName, lanes.get(item.swimlane_id), reasonText(item, p85, item.unmoved_days, columnName)]
               .filter(Boolean)
               .join(" · ");
@@ -140,6 +179,11 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             const id = card?.id;
             return (
               <li key={item.card_uid}>
+                {heading !== null && (
+                  <h3 className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mt-1 mb-1.5 break-words" data-testid="attention-group">
+                    {heading} <span className="font-normal normal-case">· {groupSizes.get(heading)}</span>
+                  </h3>
+                )}
                 {onOpenCard && id !== undefined ? (
                   <button
                     type="button"
@@ -182,7 +226,7 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
           </div>
         </div>
       )}
-      <p className="text-xs text-fg-tertiary">One list for blocked, stalled and long-running cards, oldest first.</p>
+      <p className="text-xs text-fg-tertiary">One list for blocked, stalled and long-running cards, {sort === "newest" ? "newest first" : sort === "oldest" ? "oldest first" : "in progress first, oldest first"}{group === "none" ? "" : `, grouped by ${group}`}.</p>
     </section>
   );
 }
