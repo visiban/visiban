@@ -3044,7 +3044,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3123 — the one toolbar row: the chips sit in line at every desktop width and give way on measured overflow
   // (useToolbarGiveWay), never at a breakpoint. The lane-order status host is a line under the toolbar that
   // LaneOrderControl portals into only when it has something to say.
-  // #2927 — tier 1 collapses into `● Board ▾` while the user scrolls deep into the board (useBoardChromeCollapse).
+  // #2927, #3123 — the tabs fold into `● Board ▾` while the user scrolls deep into the board (useBoardChromeCollapse).
   // A drag (mouse or keyboard: dnd-kit sets the active item for both) freezes it; open menus and dialogs, Move to
   // among them, are found by the hook's DOM probe. Only the Board tab on a desktop can collapse, and a degraded
   // connection or the Activity drawer keeps the row shown.
@@ -5134,11 +5134,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
-      {/* Toolbar (#2269, #2763): tier 1 is the tabs on the left and, on the right, the connection status first, then
-          Activity, Export, Settings and the overflow menu (`tierOneRight`); Filter and View are tier 2 on desktop.
-          Nothing folds by viewport: the row wraps instead, so no control is ever hidden and the page never scrolls
-          sideways. On a phone the status is drawn only when not healthy, see below. */}
-      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity, Export, Settings and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
+      {/* Toolbar (#2269, #3122, #3123): on a desktop board page Live, Activity and Board actions (`tierOneRight`) are
+          portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
+          viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
+      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Live, Activity and Board actions after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">

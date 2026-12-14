@@ -141,9 +141,9 @@ export function showChipCardIds(
 export const TOOLBAR_SHOW_CHIP_ORDER: readonly Exclude<ShowChipKey, "all">[] = ["overdue", "stale", "due_soon"];
 
 /**
- * Viewport width (px) from which the board toolbar is one row with the tabs in it (#2926, #3123). Nothing
- * switches at this width any more: the row gives way on measured overflow (useToolbarGiveWay), and this is
- * the design's target that the e2e tests hold it to (one row at 1280 and 1440, whatever the fonts).
+ * Viewport width (px) from which the board toolbar's target is one row with the tabs in it (#2926, #3123). Nothing
+ * switches at this width any more: the row gives way on measured overflow (useToolbarGiveWay). The target is not
+ * met until #3124/#3125 shorten the row; the e2e one-row test at 1280 and 1440 is a test.fixme until then.
  */
 export const BOARD_TOOLBAR_WIDE_PX = 1280;
 

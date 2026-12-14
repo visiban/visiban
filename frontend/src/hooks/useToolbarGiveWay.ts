@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * #3123 — the board toolbar's give-way order. The toolbar is one row (`flex-nowrap`); when its controls are wider
+ * #3123 — the board toolbar's give-way order. The toolbar is one measured row (`flex-nowrap`); when its controls are wider
  * than the row, they give way one step at a time, in this fixed order, never by breakpoint:
  *
  * 1. Counts shorten to "29 cards" (the full text moves to the tooltip and the accessible name).
