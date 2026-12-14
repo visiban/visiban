@@ -625,8 +625,9 @@ class LensBoardRenderTests(TestCase):
         slug — minting a fresh 12-fetch budget for the cost of one request. A ceiling
         scoped on a value the caller chooses the cardinality of is no ceiling, so a
         second per-user budget across all repos backstops it. This matters most for
-        GitLab, whose reads are anonymous and charged to the instance's own IP
-        (#1067 security-review)."""
+        GitLab, whose reads never use the viewer's account: anonymous reads are
+        charged to the instance's own IP, and an operator instance token (#1645) is
+        one shared rate limit (#1067 security-review)."""
         conn = self._connect("gitlab")
         calls = {"n": 0}
 

@@ -2,7 +2,8 @@
 
 A provider is a pure callable ``(token, repo, config) -> LensData``. It fetches
 a single public repository's issues using the caller's own credentials (GitHub:
-the user's OAuth token; GitLab: anonymous for public projects) and normalizes
+the user's OAuth token; GitLab: anonymous, or the operator's optional instance
+token for public projects only, see gitlab_fetch) and normalizes
 them onto the provider-neutral shapes in ``git_lens.types``.
 
 Strict boundary (keeps this an OSS read-lens, never a TruePPM-style sync hub):
@@ -14,21 +15,24 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import re
 import time
 from dataclasses import dataclass
 from typing import Callable
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 from visiban import tls_trust
 from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 
 from . import fuzz_stub, metrics
+from .gitlab_url import InvalidGitLabURL, normalize_gitlab_base_url
 from .types import (
     LensAxis,
     LensConfig,
@@ -39,6 +43,8 @@ from .types import (
     NormalizedIssue,
     PipelineEvidence,
 )
+
+logger = logging.getLogger("git_lens")
 
 # --- tuning ---------------------------------------------------------------
 PER_PAGE = 100  # already both providers' per-page maximum
@@ -87,7 +93,12 @@ CLOSED_PAGES = 1
 # the open-MR set, so a low cap keeps the extra outbound calls bounded.
 MAX_AUX_PAGES = 2  # ≤ 200 branches and ≤ 200 open MRs considered for pipeline linking
 REQUEST_TIMEOUT = 10  # seconds
-GITLAB_BASE = "https://gitlab.com"  # v1: gitlab.com only (self-managed is a later tier)
+# The gitlab.com default. The live base is gitlab_base(), which reads the
+# operator's GIT_LENS_GITLAB_URL (#1645); unset, it is this value.
+GITLAB_BASE = "https://gitlab.com"
+# How long the instance-token visibility verdict for one project is cached (#1645).
+# The verdict is a property of the project, not of any viewer, so it is shared.
+GITLAB_VISIBILITY_CACHE_TTL = 300
 
 _STATUS_PREFIXES = ("status::", "status:")
 _NO_STATUS = "__nostatus__"
@@ -279,6 +290,7 @@ _OUTCOME_BY_ERROR = (
 )
 
 
+@sensitive_variables("headers", "token")
 def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
     """The ONE place the lens makes an outbound HTTP request (#1061).
 
@@ -300,6 +312,12 @@ def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
     and this helper otherwise only observes. ``repo`` is the board-admin-configured
     public slug. The token lives only inside ``headers``, which are never logged.
     """
+    if "Authorization" in headers and provider == "gitlab" and not _is_gitlab_api_url(url):
+        # Defense in depth for the instance token (#1645): every GitLab URL is built
+        # from gitlab_base(), so this never fires today. If a later leg ever builds
+        # one from upstream data (a web_url, a next-page link), the token must not
+        # follow it to another host. The request itself still goes out anonymously.
+        headers = {k: v for k, v in headers.items() if k != "Authorization"}
     started = time.monotonic()
     status_code = None
     outcome = "ok"
@@ -338,6 +356,7 @@ def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
         )
 
 
+@sensitive_variables("headers", "token")
 def _paginate(url, headers, base_params, raise_for, *, provider, kind, repo, cap=MAX_AUX_PAGES) -> list[dict]:
     """Fetch a paginated list endpoint up to ``cap`` pages, raising on upstream
     errors via the provider's ``raise_for``. Shared by the branch/MR aux fetches."""
@@ -600,6 +619,7 @@ def _github_issue(raw: dict) -> NormalizedIssue:
     )
 
 
+@sensitive_variables("headers", "token")
 def _github_milestone_map(repo_path: str, headers: dict, token: str | None, repo: str = "") -> tuple[dict[str, int], bool]:
     """Return ``(title -> number, roster_is_complete)`` for the repo's milestones.
 
@@ -677,6 +697,7 @@ def _github_milestone_map(repo_path: str, headers: dict, token: str | None, repo
 
 
 @register("github")
+@sensitive_variables("headers", "token")
 def github_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -789,6 +810,7 @@ def github_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
     return _finalize(issues, truncated, "github", repo, source_url, config, closed_limit, closed_truncated)
 
 
+@sensitive_variables("headers", "token")
 def _enrich_github_pipeline(issues, repo_path, headers, repo="") -> None:
     """Fetch the repo's branches and open PRs and link them to issues so the
     pipeline columns can place Doing (has branch) / Review (open PR)."""
@@ -855,16 +877,189 @@ def _gitlab_issue(raw: dict) -> NormalizedIssue:
     )
 
 
+def gitlab_base() -> str:
+    """The GitLab base URL the lens reads, from ``GIT_LENS_GITLAB_URL`` (#1645).
+
+    Re-validated on every call (it is cheap) so a value that reaches settings by
+    another route than ``settings.py``'s boot check is still refused.
+    """
+    return normalize_gitlab_base_url(getattr(settings, "GIT_LENS_GITLAB_URL", ""))
+
+
+@sensitive_variables("value")
+def gitlab_instance_token() -> str | None:
+    """The operator's ``GIT_LENS_GITLAB_TOKEN``, or None when unset (#1645)."""
+    value = getattr(settings, "GIT_LENS_GITLAB_TOKEN", "") or ""
+    value = value.strip() if isinstance(value, str) else ""
+    return value or None
+
+
+def gitlab_auth_mode() -> str:
+    """``"token"`` when an instance GitLab token is configured, else ``"anonymous"``."""
+    return "token" if gitlab_instance_token() else "anonymous"
+
+
+def _is_gitlab_api_url(url: str) -> bool:
+    """True only for a URL under the configured base's ``/api/v4/`` path.
+
+    Compared on the parsed scheme, host and port plus a path prefix, never a
+    string prefix, so ``https://gitlab.com.evil.example`` does not pass for
+    ``https://gitlab.com``.
+    """
+    try:
+        base = urlsplit(gitlab_base())
+        target = urlsplit(url)
+        same_origin = (
+            target.scheme == base.scheme
+            and (target.hostname or "") == (base.hostname or "")
+            and target.port == base.port
+        )
+    except (InvalidGitLabURL, ValueError):
+        return False
+    return (
+        same_origin
+        and not target.username
+        and not target.password
+        and target.path.startswith(f"{base.path}/api/v4/")
+    )
+
+
+@sensitive_variables("token")
+def _drop_confidential(batch, token):
+    """Token mode only: drop confidential issues even if upstream ignored the filter.
+
+    The ``confidential=false`` request param is the primary guard, but a bot account
+    that can see confidential issues on a self-managed GitLab that mishandles the
+    param would otherwise put them in the shared board cache (#1645). Anonymous
+    reads are unchanged.
+
+    An item is kept only when ``confidential`` is exactly ``False``: a missing,
+    null or non-boolean field is dropped, because a guard on a possibly-absent
+    input denies when it is absent (#1075). GitLab's issues API always sends the
+    field, so this costs nothing on a well-behaved instance.
+    """
+    if not token:
+        return batch
+    return [raw for raw in batch if isinstance(raw, dict) and raw.get("confidential") is False]
+
+
+def _access_open(level) -> bool:
+    # GitLab's feature access levels: "enabled"/"public" = everyone who can see the
+    # project; "private" = members only; "disabled" = off. Anything else, or a
+    # missing field, is treated as not open (#1075: absent input denies).
+    return level in ("enabled", "public")
+
+
+@sensitive_variables("headers", "token")
+def _require_public_gitlab_project(project_base: str, headers: dict, repo: str, *, needs_pipeline: bool) -> None:
+    """Refuse a token-authorized read of anything an anonymous caller could not read.
+
+    Without a token the lens can only ever see public projects, so a board admin
+    who sets ``repo_slug`` can only show the board what the whole internet can
+    see. The instance token can see whatever its account can, and the GitLab board
+    cache is shared by every member of every board on that repo. Without this gate
+    any board admin could read a private project through the bot (#1645). The rule
+    is therefore: the token is used only when the project is ``public`` and the
+    features the fetch reads (issues; plus repository and merge requests for the
+    pipeline columns) are open to everyone. Otherwise the answer is the same
+    ``LensNotFound`` an anonymous read gets for a private project.
+
+    The verdict is cached for ``GITLAB_VISIBILITY_CACHE_TTL`` so the check costs at
+    most one call per fetch. That call is counted in views' worst-case formula: it
+    takes the slot the GitHub milestone-roster call takes, and a fetch is one
+    provider or the other.
+    """
+    key = "git_lens:gitlab_public:" + hashlib.sha256(project_base.encode()).hexdigest()
+    verdict = None
+    try:
+        verdict = cache.get(key)
+    except CACHE_OUTAGE_ERRORS as exc:
+        log_cache_outage("the git lens GitLab visibility cache read", exc)
+    if not isinstance(verdict, dict):
+        try:
+            resp = _provider_get(
+                project_base,
+                headers=headers,
+                params={},
+                raise_for=_raise_for_gitlab,
+                provider="gitlab",
+                # Counted as part of the issues read it gates: adding a "projects" kind
+                # would change the admin usage report's frozen outbound_by_kind shape.
+                kind="issues",
+                repo=repo,
+            )
+        except LensNotFound:
+            # Cache the refusal too: otherwise a 404 stays slow on every request
+            # while a non-public verdict answers fast, and a board admin could tell
+            # from latency that a guessed path exists (#1645).
+            try:
+                cache.set(key, {"public": False}, GITLAB_VISIBILITY_CACHE_TTL)
+            except CACHE_OUTAGE_ERRORS as exc:
+                log_cache_outage("the git lens GitLab visibility cache write", exc)
+            raise
+        raw = resp.json()
+        raw = raw if isinstance(raw, dict) else {}
+        verdict = {
+            "public": raw.get("visibility") == "public",
+            "issues": _access_open(raw.get("issues_access_level")),
+            "repository": _access_open(raw.get("repository_access_level")),
+            "merge_requests": _access_open(raw.get("merge_requests_access_level")),
+        }
+        try:
+            cache.set(key, verdict, GITLAB_VISIBILITY_CACHE_TTL)
+        except CACHE_OUTAGE_ERRORS as exc:
+            log_cache_outage("the git lens GitLab visibility cache write", exc)
+    allowed = verdict.get("public") is True and verdict.get("issues") is True
+    if allowed and needs_pipeline:
+        allowed = verdict.get("repository") is True and verdict.get("merge_requests") is True
+    if not allowed:
+        raise LensNotFound("Project not found or not public.")
+
+
 @register("gitlab")
+@sensitive_variables("headers", "token")
 def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
+    """Read one GitLab project's issues; see ``_gitlab_fetch``.
+
+    A 401/403 answered to the operator's instance token means that token expired
+    or was revoked, not that the viewer must connect an account. ``LensAuthError``
+    would send every viewer of every GitLab lens to a "connect your account"
+    prompt they cannot satisfy (409 ``auth_required``), so in token mode it is
+    reported as an upstream failure instead, with an operator-facing warning that
+    names neither the token nor the repository's contents (#1645).
+    """
+    instance_mode = token is None and gitlab_instance_token() is not None
+    try:
+        return _gitlab_fetch(token, repo, config, filters)
+    except LensAuthError:
+        if not instance_mode:
+            raise
+        logger.warning(
+            "git_lens: GitLab rejected GIT_LENS_GITLAB_TOKEN (401/403); "
+            "rotate the token. GitLab lenses fail until then."
+        )
+        raise LensError("GitLab rejected the instance token.") from None
+
+
+@sensitive_variables("headers", "token")
+def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     # Public GitLab projects are readable anonymously, which sidesteps the
-    # read_api-scope gap on Visiban's existing login-only OAuth tokens. We send
-    # the token only if one was supplied (raises the rate limit when present).
+    # read_api-scope gap on Visiban's existing login-only OAuth tokens, so the
+    # views never pass a viewer token here. The operator's instance token
+    # (GIT_LENS_GITLAB_TOKEN, #1645) raises the rate limit when configured; unset,
+    # the request is the same anonymous one as before.
+    try:
+        gitlab_url = gitlab_base()
+    except InvalidGitLabURL:
+        raise LensError("The GitLab base URL is misconfigured.") from None
+    token = token or gitlab_instance_token()
     headers = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     project = quote(repo, safe="")
-    base = f"{GITLAB_BASE}/api/v4/projects/{project}"
+    base = f"{gitlab_url}/api/v4/projects/{project}"
+    if token:
+        _require_public_gitlab_project(base, headers, repo, needs_pipeline=config.column_dim == "pipeline")
 
     # Every filter is applied server-side so it reaches issues outside the fetch
     # budget. GitLab's milestone param takes the title directly; the literal
@@ -884,6 +1079,10 @@ def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
         base_params["labels"] = ",".join(filters.labels)
     if filters.assignee:
         base_params["assignee_username"] = filters.assignee
+    if token:
+        # A token whose account is a project member can see confidential issues;
+        # an anonymous reader never can, and the board cache is shared (#1645).
+        base_params["confidential"] = "false"
 
     issues: list[NormalizedIssue] = []
     truncated = False
@@ -900,7 +1099,7 @@ def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
         batch = resp.json()
         if not batch:
             break
-        issues.extend(_gitlab_issue(raw) for raw in batch)
+        issues.extend(_gitlab_issue(raw) for raw in _drop_confidential(batch, token))
         if len(batch) < PER_PAGE:
             break
     else:
@@ -922,17 +1121,18 @@ def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
         )
         batch = resp.json() or []
         closed_truncated = len(batch) >= closed_limit
-        _merge_closed(issues, [_gitlab_issue(raw) for raw in batch])
+        _merge_closed(issues, [_gitlab_issue(raw) for raw in _drop_confidential(batch, token)])
 
     if config.column_dim == "pipeline":
         _enrich_gitlab_pipeline(issues, base, headers, repo)
 
     return _finalize(
-        issues, truncated, "gitlab", repo, f"{GITLAB_BASE}/{repo}", config,
+        issues, truncated, "gitlab", repo, f"{gitlab_url}/{repo}", config,
         closed_limit, closed_truncated,
     )
 
 
+@sensitive_variables("headers", "token")
 def _enrich_gitlab_pipeline(issues, project_base, headers, repo="") -> None:
     """Fetch the project's branches and open MRs and link them to issues so the
     pipeline columns can place Doing (has branch) / Review (open MR)."""
