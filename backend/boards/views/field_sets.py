@@ -280,8 +280,14 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
                 ColumnEntryRequirement.objects.filter(field_set=instance)
                 .values_list("column_id", flat=True)
             ))
+            # #3117: the set-complete requirements go with the set; audit
+            # each column's entry requirements like a save would.
+            from ..services.setting_changes import record_column_cascade_changes, snapshot_column_cascade
+
+            column_audit = snapshot_column_cascade(requirement_column_ids)
             # SET_NULL ungroups the fields; their values are untouched.
             instance.delete()
+            record_column_cascade_changes(snapshot=column_audit, actor=self.request.user)
             _broadcast.record_board_event(
                 board.id, _broadcast.EVT_FIELD_SET_DELETED,
                 {"field_set_uid": set_uid},

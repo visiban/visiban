@@ -279,6 +279,21 @@ def stage_card_counts(*, board, column_id):
     return out
 
 
+def stage_lane_exceptions(field_ids):
+    """The sorted ``(swimlane_id, field_id)`` exceptions of these track fields.
+
+    Exceptions are keyed (swimlane, field), not by stage, so a stage's are the
+    ones naming its tracks. One query; the configuration save's ``base`` and
+    the stage audit row read the same set (#3116, #3117).
+    """
+    if not field_ids:
+        return []
+    return sorted(
+        SwimlaneTrackException.objects.filter(field_definition_id__in=field_ids)
+        .values_list("swimlane_id", "field_definition_id")
+    )
+
+
 def clear_orphan_lane_exceptions(field_ids):
     """Delete lane exceptions of fields no stage tracks any more; return the lane ids.
 
@@ -490,6 +505,10 @@ def apply_stage(*, actor, board, column, cards, data):
             remapped.append({
                 "id": card.pk, "gates_passed": new, "version": card.version,
                 "archived": card.archived_at is not None,
+                # ``moved`` (#3116): the card's own sub-column was removed and
+                # it now sits in another. False for a pure re-index, which
+                # keeps the card in its sub-column at a new position.
+                "moved": fell_back,
             })
         if transitions:
             CardGateTransition.objects.bulk_create(transitions)

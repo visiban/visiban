@@ -271,7 +271,13 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                     Q(field_id=instance.pk) | Q(group_field_id=instance.pk)
                 ).values_list("id", "uid")
             )
+            # #3117: the cascade changes those columns' stage (tracks and lane
+            # exceptions) and entry requirements; audit them like a save would.
+            from ..services.setting_changes import record_column_cascade_changes, snapshot_column_cascade
+
+            column_audit = snapshot_column_cascade(track_column_ids)
             instance.delete()
+            record_column_cascade_changes(snapshot=column_audit, actor=self.request.user)
             # record_board_event, not a bare on_commit broadcast: it persists a
             # BoardEvent row so a client replaying /events/?after= learns about
             # schema changes it missed while disconnected (#1134).

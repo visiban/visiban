@@ -14,7 +14,8 @@ from boards import broadcast as _broadcast
 from boards.admin import ColumnAdmin
 from boards.models import (
     Board, BoardMembership, BoardSettingChange, Card, CardGateTransition, Column,
-    CustomFieldDefinition, StageTrack, SubColumn, Swimlane, SwimlaneTrackException,
+    ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, StageTrack, SubColumn, Swimlane,
+    SwimlaneTrackException,
 )
 from boards.tests.conftest import _make_board
 from boards.tests.lock_wait import assert_blocked_on_lock
@@ -45,6 +46,15 @@ class _Fixture:
             created_by=self.user, position=1, gates_passed=1,
         )
         Card.objects.filter(pk=self.archived.pk).update(archived_at="2026-12-01T00:00:00Z")
+
+    def track_qa(self, column=None):
+        """A dimension field tracked by the stage, marked not applicable in the lane."""
+        qa = CustomFieldDefinition.objects.create(
+            board=self.board, name="QA", field_type="dropdown", choices_json=["Done", "Not applicable"],
+            is_dimension=True, position=0,
+        )
+        StageTrack.objects.create(column=column or self.stage, field_definition=qa, position=0)
+        return qa
 
     def full_body(self):
         return {
@@ -112,7 +122,9 @@ class ColumnConfigurationTests(_Fixture, TestCase):
         self.assertEqual(settings, {f"column:{col.uid}:stage", f"column:{col.uid}:policy"})
         stage_row = BoardSettingChange.objects.get(setting=f"column:{col.uid}:stage")
         self.assertEqual(stage_row.old_value, "Doing > Review > Ready")
-        self.assertEqual(stage_row.new_value, "Doing > Ready · tracks: QA")
+        self.assertTrue(stage_row.new_value.startswith("Doing > Ready · tracks: QA · 1 lane exception "), stage_row.new_value)
+        # Both cards' own sub-column was removed: each really moved (#3116).
+        self.assertEqual({r["moved"] for r in resp.data["remapped"]}, {True})
 
     def test_errors_from_every_section_come_back_together_as_lists(self):
         before = self.snapshot()
@@ -214,6 +226,59 @@ class ColumnConfigurationTests(_Fixture, TestCase):
         self.assertEqual(resp.data["stage"]["sub_columns"], ["Reorder and remove sub-columns in separate saves"])
         self.assertEqual(self.snapshot(), before)
 
+    def test_base_lane_exceptions_mismatch_is_a_409(self):
+        """A save replaces every lane exception, so ``base`` covers them (#3116)."""
+        qa = self.track_qa()
+        other = Swimlane.objects.create(board=self.board, name="Other", position=1)
+        SwimlaneTrackException.objects.create(swimlane=self.lane, field_definition=qa, created_by=self.user)
+        before = self.snapshot()
+        # Another admin marked Lane not applicable after this client read the stage.
+        resp = self.put({
+            "column": {}, "stage": {"not_applicable": [{"swimlane_id": other.pk, "field_id": qa.pk}]},
+            "base": {"stage": {"not_applicable": []}},
+        })
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(
+            resp.data["conflicts"]["stage"]["not_applicable"],
+            {"current": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}], "base": []},
+        )
+        self.assertEqual(self.snapshot(), before)
+        # A matching base saves, in any order.
+        SwimlaneTrackException.objects.create(swimlane=other, field_definition=qa, created_by=self.user)
+        seen = [{"swimlane_id": other.pk, "field_id": qa.pk}, {"swimlane_id": self.lane.pk, "field_id": qa.pk}]
+        resp = self.put({
+            "column": {}, "stage": {"not_applicable": []}, "base": {"stage": {"not_applicable": seen}},
+        })
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertFalse(SwimlaneTrackException.objects.exists())
+        for bad in ("x", [{"swimlane_id": "1", "field_id": qa.pk}], [{"swimlane_id": 1}]):
+            resp = self.put({"column": {}, "base": {"stage": {"not_applicable": bad}}})
+            self.assertEqual(resp.status_code, 400, bad)
+            self.assertIn("not_applicable", resp.data["base"]["stage"])
+
+    def test_reorder_only_moves_no_card(self):
+        """A pure reorder re-indexes cards but none changes sub-column (#3116)."""
+        a, b, c = self.subs
+        resp = self.put({"column": {}, "stage": {"sub_columns": [
+            {"id": b.pk, "name": b.name}, {"id": a.pk, "name": a.name}, {"id": c.pk, "name": c.name},
+        ]}})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(len(resp.data["remapped"]), 2)
+        self.assertEqual({(r["gates_passed"], r["moved"]) for r in resp.data["remapped"]}, {(0, False)})
+
+    def test_lane_exception_edit_alone_writes_a_stage_row(self):
+        """#3117: lane exceptions are part of the audited stage."""
+        qa = self.track_qa()
+        resp = self.put({"column": {}, "stage": {"not_applicable": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}]}})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        row = BoardSettingChange.objects.get()
+        self.assertEqual(row.setting, f"column:{self.stage.uid}:stage")
+        self.assertEqual(row.old_value, "Doing > Review > Ready · tracks: QA")
+        self.assertRegex(row.new_value, r"^Doing > Review > Ready · tracks: QA · 1 lane exception [0-9a-f]{8}$")
+        # The same exceptions again is no change.
+        self.put({"column": {}, "stage": {"not_applicable": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}]}})
+        self.assertEqual(BoardSettingChange.objects.count(), 1)
+
     def test_is_done_audit_and_the_commitment_case_writes_one_row(self):
         resp = self.put({"column": {"is_done": True}}, column=self.done)
         self.assertEqual(resp.status_code, 200, resp.data)
@@ -306,6 +371,46 @@ class OldEndpointAuditTests(_Fixture, TestCase):
         self.assertTrue(row.new_value.startswith("warn · 1 requirement · "))
         # The same list again is no change.
         self.client.put(url, {"requirements": [{"field_uid": field.uid, "operator": "filled"}]}, format="json")
+        self.assertEqual(BoardSettingChange.objects.count(), 1)
+
+    def test_dimension_field_delete_audits_the_columns_it_changes(self):
+        """#3117: the delete cascades into tracks, lane exceptions and requirements."""
+        qa = self.track_qa()
+        SwimlaneTrackException.objects.create(swimlane=self.lane, field_definition=qa, created_by=self.user)
+        ColumnEntryRequirement.objects.create(column=self.done, field_definition=qa, operator="satisfied")
+        Column.objects.filter(pk=self.done.pk).update(entry_enforcement="warn")
+        resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/custom-fields/{qa.pk}/")
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(
+            sorted(self.settings()),
+            sorted([f"column:{self.stage.uid}:stage", f"column:{self.done.uid}:entry_requirements"]),
+        )
+        stage = BoardSettingChange.objects.get(setting=f"column:{self.stage.uid}:stage")
+        self.assertTrue(stage.old_value.startswith("Doing > Review > Ready · tracks: QA · 1 lane exception "))
+        self.assertEqual(stage.new_value, "Doing > Review > Ready")
+        req = BoardSettingChange.objects.get(setting=f"column:{self.done.uid}:entry_requirements")
+        self.assertTrue(req.old_value.startswith("warn · 1 requirement · "))
+        self.assertTrue(req.new_value.startswith("warn · 0 requirements · "))
+        self.assertEqual(req.actor, self.user)
+
+    def test_field_set_delete_audits_the_requirements_it_removes(self):
+        field_set = CustomFieldSet.objects.create(board=self.board, name="Release", position=0)
+        ColumnEntryRequirement.objects.create(column=self.done, field_set=field_set, operator="set_complete")
+        resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/field-sets/{field_set.pk}/")
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(self.settings(), [f"column:{self.done.uid}:entry_requirements"])
+
+    def test_swimlane_delete_audits_the_stage_its_exceptions_leave(self):
+        qa = self.track_qa()
+        lane = Swimlane.objects.create(board=self.board, name="Ops", position=1)
+        SwimlaneTrackException.objects.create(swimlane=lane, field_definition=qa, created_by=self.user)
+        resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{lane.pk}/")
+        self.assertEqual(resp.status_code, 204)
+        row = BoardSettingChange.objects.get()
+        self.assertEqual((row.setting, row.new_value), (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · tracks: QA"))
+        # A lane with no exceptions writes nothing.
+        plain = Swimlane.objects.create(board=self.board, name="Plain", position=2)
+        self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{plain.pk}/")
         self.assertEqual(BoardSettingChange.objects.count(), 1)
 
 

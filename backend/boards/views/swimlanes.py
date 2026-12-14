@@ -495,7 +495,15 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
             # Parent/child links CASCADE too (#1104): record the unlink on each
             # surviving peer and ping its board, while the link rows still exist.
             announce_cards_removal(Card.objects.filter(swimlane_id=instance.pk), actor=self.request.user)
+            # #3117: the lane's "not applicable" exceptions CASCADE with it, a
+            # change to each stage that tracks one of those fields.
+            from ..services.setting_changes import (
+                lane_exception_column_ids, record_column_cascade_changes, snapshot_column_cascade,
+            )
+
+            column_audit = snapshot_column_cascade(lane_exception_column_ids(board_id, [instance.pk]))
             instance.delete()
+            record_column_cascade_changes(snapshot=column_audit, actor=self.request.user)
             _broadcast.record_board_event(board_id, _broadcast.EVT_SWIMLANE_DELETED, {"swimlane_uid": swimlane_uid}, actor_id=self.request.user.id)
             # The lane's cards cascaded away, so child-board column counts on
             # parents' Children mode dropped (#2849), throttled.

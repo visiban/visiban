@@ -223,32 +223,44 @@ def column_requirements_value(column):
 
 
 def column_stage_state(column):
-    """``(key, text)`` for a column's stage: sub-columns and tracks, in order.
+    """``(key, text)`` for a column's stage: sub-columns, tracks and lane exceptions.
 
-    ``key`` compares by sub-column names and track field ids, so renaming a
-    track's field is not a stage change; ``text`` names both for the reader.
-    Lane exceptions are not part of it (they are rows of their own per lane).
+    ``key`` compares by sub-column names, track field ids and the
+    ``(swimlane_id, field_id)`` "not applicable" pairs of this stage's tracks,
+    so renaming a track's field is not a stage change but adding or removing a
+    lane exception is. ``text`` names the sub-columns and tracks for the
+    reader and counts the exceptions, with a digest of the pairs so two
+    different sets of exceptions never read the same.
     """
     from ..models import StageTrack, SubColumn
+    from .stages import stage_lane_exceptions
 
     subs = list(SubColumn.objects.filter(column_id=column.pk).order_by("position", "id").values_list("name", flat=True))
     tracks = list(
         StageTrack.objects.filter(column_id=column.pk).order_by("position", "id")
         .values_list("field_definition_id", "field_definition__name")
     )
-    key = (tuple(subs), tuple(t[0] for t in tracks))
+    pairs = stage_lane_exceptions([t[0] for t in tracks])
+    key = (tuple(subs), tuple(t[0] for t in tracks), tuple(pairs))
     if not subs and not tracks:
         return key, ""
     text = " > ".join(subs) if subs else "plain"
     if tracks:
         text += " · tracks: " + ", ".join(name for _id, name in tracks)
-    if len(text) > VALUE_MAX:
-        text = f"{text[:VALUE_MAX - 10]}… {_digest(key)}"
-    return key, text
+    suffix = ""
+    if pairs:
+        noun = "lane exception" if len(pairs) == 1 else "lane exceptions"
+        suffix = f" · {len(pairs)} {noun} {_digest(pairs)}"
+    if len(text) + len(suffix) > VALUE_MAX:
+        text = f"{text[:VALUE_MAX - 10 - len(suffix)]}… {_digest(key)}"
+    return key, text + suffix
 
 
 def record_column_stage_change(*, column, actor, before):
     """One ``column:<uid>:stage`` row when the stage changed (#3117).
+
+    Lane exceptions are part of the stage (see :func:`column_stage_state`), so
+    an exception edit alone writes a row too.
 
     ``before`` is :func:`column_stage_state` read under the stage locks before
     the save; call this after it, in the same transaction.
@@ -309,3 +321,43 @@ def record_column_setting_changes(*, column, actor, before):
     if rows:
         BoardSettingChange.objects.bulk_create(rows)
     return rows
+
+
+def snapshot_column_cascade(column_ids):
+    """Stage and entry requirement audit values of columns a cascade will change.
+
+    A delete that cascades into columns (a dimension field taking its stage
+    tracks, lane exceptions and entry requirements; a field set taking its
+    set-complete requirements) writes no column row of its own, so the caller
+    reads this before the delete, in the same transaction, and passes it to
+    :func:`record_column_cascade_changes` after it (#3117).
+    """
+    from ..models import Column
+
+    if not column_ids:
+        return []
+    return [
+        (column, column_stage_state(column), column_requirements_value(column))
+        for column in Column.objects.filter(pk__in=column_ids).order_by("position", "pk")
+    ]
+
+
+def lane_exception_column_ids(board_id, lane_ids):
+    """The board's columns whose stage tracks a field these lanes mark not applicable."""
+    from ..models import StageTrack, SwimlaneTrackException
+
+    return list(
+        StageTrack.objects.filter(
+            column__board_id=board_id,
+            field_definition_id__in=SwimlaneTrackException.objects.filter(
+                swimlane_id__in=lane_ids,
+            ).values("field_definition_id"),
+        ).values_list("column_id", flat=True).distinct()
+    )
+
+
+def record_column_cascade_changes(*, snapshot, actor):
+    """``column:<uid>:stage`` and ``column:<uid>:entry_requirements`` rows for a cascade."""
+    for column, stage_before, requirements_before in snapshot:
+        record_column_stage_change(column=column, actor=actor, before=stage_before)
+        record_column_requirements_change(column=column, actor=actor, old_value=requirements_before)

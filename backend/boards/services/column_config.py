@@ -93,8 +93,9 @@ def save_configuration(*, actor, board, column_id, data, context):
     ``ref``. ``tracks_fields`` lists ``{"ref", "name"}`` dimension dropdowns to
     create and ``{"id", "name"}`` track fields to rename. ``base`` holds the
     values the client last saw, ``{"column": {field: value}, "stage":
-    {"sub_columns": [{"id", "name"}], "tracks": [ids]}}``; one that no longer
-    matches is a 409 and nothing is written.
+    {"sub_columns": [{"id", "name"}], "tracks": [ids], "not_applicable":
+    [{"swimlane_id", "field_id"}]}}``, every key optional (``not_applicable``
+    in any order); one that no longer matches is a 409 and nothing is written.
 
     Authorization is the caller's (board admin only). ``context`` is the
     view's serializer context (``board`` for the column name checks).
@@ -183,16 +184,36 @@ def _check_stage_refs(stage, refs):
 
 
 def _current_stage(column):
+    tracks = list(
+        StageTrack.objects.filter(column=column).order_by("position", "id")
+        .values_list("field_definition_id", flat=True)
+    )
     return {
         "sub_columns": [
             {"id": pk, "name": name}
             for pk, name in SubColumn.objects.filter(column=column).order_by("position", "id").values_list("id", "name")
         ],
-        "tracks": list(
-            StageTrack.objects.filter(column=column).order_by("position", "id")
-            .values_list("field_definition_id", flat=True)
-        ),
+        "tracks": tracks,
+        # The lane exceptions of this stage's tracks: a save sends them all and
+        # replaces them all, so without them in ``base`` it would silently undo
+        # another admin's exception edit.
+        "not_applicable": [
+            {"swimlane_id": lane, "field_id": field} for lane, field in _stages.stage_lane_exceptions(tracks)
+        ],
     }
+
+
+def _seen_exceptions(seen):
+    """``base.stage.not_applicable`` sorted as :func:`_current_stage` reads it; order is not meaningful."""
+    if not isinstance(seen, list) or not all(
+        isinstance(p, dict) and set(p) == {"swimlane_id", "field_id"}
+        and all(isinstance(v, int) and not isinstance(v, bool) for v in p.values())
+        for p in seen
+    ):
+        raise ConfigurationInvalid({"base": {"stage": {"not_applicable": [
+            "A list of {swimlane_id, field_id} objects with integer ids.",
+        ]}}})
+    return sorted(seen, key=lambda p: (p["swimlane_id"], p["field_id"]))
 
 
 def _check_base(column, base, serializer_cls):
@@ -220,6 +241,8 @@ def _check_base(column, base, serializer_cls):
         for key, seen in stage_seen.items():
             if key not in now:
                 raise ConfigurationInvalid({"base": {"stage": {key: ["Unknown key."]}}})
+            if key == "not_applicable":
+                seen = _seen_exceptions(seen)
             if now[key] != seen:
                 conflicts.setdefault("stage", {})[key] = {"current": now[key], "base": seen}
     if conflicts:
