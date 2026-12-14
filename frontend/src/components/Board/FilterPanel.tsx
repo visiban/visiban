@@ -829,7 +829,7 @@ export default function FilterPanel({
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
         className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
-        <span className="flex items-center gap-1.5 min-w-0">
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
           {search && <ScopeTag scope={rowScope(row)} />}
           <span className="min-w-[8ch] break-words">{search ? hl(row.label, nameNeedle) : row.label}</span>
