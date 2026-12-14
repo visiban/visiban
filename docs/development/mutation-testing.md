@@ -250,7 +250,7 @@ The last three shared a line with mutants that tests *do* kill (the setting name
 
 Triaged and re-measured on 2026-10-08 (#1502): see [Head re-measure](#head-re-measure-2026-10-08-1502) above. The 2026-10-05 paired figures above predate #1496, #1507 and the other import fixes that grew the head, so they are kept as history, not as a baseline for the current code.
 
-The tests mostly pin exact error bodies, the 500/50/100 import cap boundaries, JSON key sets and order, and the movement-history cell format. The survivors of the current head code were triaged in full in the Head re-measure section above: all 34 are equivalent or redundant.
+The tests mostly pin exact error bodies, the card/column/swimlane import cap boundaries (500/50/100 then; the card cap is 5,000 since #3164), JSON key sets and order, and the movement-history cell format. The survivors of the current head code were triaged in full in the Head re-measure section above: all 34 are equivalent or redundant.
 
 ### Import/export: `_import_csv`, `export`, `export_history` after #1484 (27 survivors of 492)
 

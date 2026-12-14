@@ -292,11 +292,11 @@ class ImportItemCountCeilingTests(TestCase):
             "cards": [],
         }
 
-    def test_json_rejects_over_500_cards(self):
+    def test_json_rejects_over_5000_cards(self):
         data = self._base_data()
         data["cards"] = [
             {"title": f"Card {i}", "column": "Col", "swimlane": "Lane"}
-            for i in range(501)
+            for i in range(5001)
         ]
         r = self.client.post(
             "/api/v1/boards/import/",
@@ -304,8 +304,8 @@ class ImportItemCountCeilingTests(TestCase):
             format="multipart",
         )
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("501", r.data["detail"])
-        self.assertIn("500", r.data["detail"])
+        self.assertIn("5001", r.data["detail"])
+        self.assertIn("5000", r.data["detail"])
 
     def test_json_rejects_over_50_columns(self):
         data = self._base_data()
@@ -329,11 +329,13 @@ class ImportItemCountCeilingTests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("101", r.data["detail"])
 
-    def test_json_accepts_exactly_500_cards(self):
+    def test_json_accepts_501_cards(self):
+        # 501 was refused under the old 500-card cap (#219); since #3164 the
+        # cap is 5,000 (both sides pinned in test_import_export_mutation_gaps).
         data = self._base_data()
         data["cards"] = [
             {"title": f"Card {i}", "column": "Col", "swimlane": "Lane"}
-            for i in range(500)
+            for i in range(501)
         ]
         r = self.client.post(
             "/api/v1/boards/import/",
@@ -353,15 +355,15 @@ class ImportItemCountCeilingTests(TestCase):
         f.name = filename
         return f
 
-    def test_csv_rejects_over_500_rows(self):
-        rows = [{"Title": f"Card {i}", "Column": "Backlog", "Swimlane": "General"} for i in range(501)]
+    def test_csv_rejects_over_5000_rows(self):
+        rows = [{"Title": f"Card {i}", "Column": "Backlog", "Swimlane": "General"} for i in range(5001)]
         r = self.client.post(
             "/api/v1/boards/import/",
             {"file": self._make_csv_file(rows)},
             format="multipart",
         )
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("501", r.data["detail"])
+        self.assertIn("5001", r.data["detail"])
 
     def test_csv_rejects_over_50_columns(self):
         rows = [{"Title": f"Card {i}", "Column": f"Col{i}", "Swimlane": "General"} for i in range(51)]

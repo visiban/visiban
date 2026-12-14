@@ -7,7 +7,7 @@ message strings, defaults and ``>`` vs ``>=`` on the import caps survived.
 Every assertion here pins a value a client or a downstream tool can observe:
 
 * the exact ``detail`` of every import rejection,
-* both sides of each import cap (500 cards, 50 columns, 100 swimlanes),
+* both sides of each import cap (5,000 cards since #3164, 50 columns, 100 swimlanes),
 * the key set and key ORDER of the JSON export and of each nested object,
 * the sort order of cards, comments, checklist items, movements, activities,
 * the CSV header row and the formatting of the Movement History cell,
@@ -498,15 +498,15 @@ class ImportCapTests(ImportBase):
     def _cards(self, n):
         return [_card(f"c{i}") for i in range(n)]
 
-    def test_cards_500_accepted(self):
-        resp = self.post(_minimal(cards=self._cards(500)))
+    def test_cards_5000_accepted(self):
+        resp = self.post(_minimal(cards=self._cards(5000)))
         self.assertEqual(resp.status_code, 201, resp.content[:300])
-        self.assertEqual(Card.objects.count(), 500)
+        self.assertEqual(Card.objects.count(), 5000)
 
-    def test_cards_501_rejected(self):
+    def test_cards_5001_rejected(self):
         self.assert_400(
-            self.post(_minimal(cards=self._cards(501))),
-            "Import contains 501 cards, which exceeds the limit of 500.",
+            self.post(_minimal(cards=self._cards(5001))),
+            "Import contains 5001 cards, which exceeds the limit of 5000.",
         )
         self.assertEqual(Board.objects.count(), 0)
 
@@ -533,23 +533,23 @@ class ImportCapTests(ImportBase):
         )
 
     def test_caps_are_checked_before_required_fields(self):
-        data = _minimal(cards=self._cards(501))
+        data = _minimal(cards=self._cards(5001))
         del data["name"]
         self.assert_400(
             self.post(data),
-            "Import contains 501 cards, which exceeds the limit of 500.",
+            "Import contains 5001 cards, which exceeds the limit of 5000.",
         )
 
-    def test_csv_rows_500_accepted_501_rejected(self):
+    def test_csv_rows_5000_accepted_5001_rejected(self):
         head = "Title,Column,Swimlane\n"
-        ok = head + "".join(f"t{i},A,B\n" for i in range(500))
+        ok = head + "".join(f"t{i},A,B\n" for i in range(5000))
         resp = self.post_csv(ok)
         self.assertEqual(resp.status_code, 201, resp.content[:300])
-        self.assertEqual(Card.objects.count(), 500)
-        over = head + "".join(f"t{i},A,B\n" for i in range(501))
+        self.assertEqual(Card.objects.count(), 5000)
+        over = head + "".join(f"t{i},A,B\n" for i in range(5001))
         self.assert_400(
             self.post_csv(over),
-            "Import contains 501 rows, which exceeds the card limit of 500.",
+            "Import contains 5001 rows, which exceeds the card limit of 5000.",
         )
 
     def test_csv_columns_50_accepted_51_rejected(self):

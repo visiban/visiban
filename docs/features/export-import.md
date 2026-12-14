@@ -149,10 +149,12 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
 
     | Resource | Limit |
     |----------|-------|
-    | Cards | 500 |
+    | Cards | 5,000 (500 before 1.3) |
     | Columns | 50 |
     | Swimlanes | 100 |
     | File size | 10 MB |
+
+    The file size is usually the limit a board with history reaches first. A JSON export carries every card's movement history, activity, comments and checklist, so a board with typical history fills 10 MB at about 2,000 cards; 5,000 cards fit when they carry little history. The error names the limit that was hit.
 
     A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000). See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
 

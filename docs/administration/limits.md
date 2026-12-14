@@ -19,10 +19,20 @@ Every limit on this page has a default that works out of the box; change one onl
 - Helm: `backend.settings.importMaxSizeBytes`.
 - Deprecated alias: `VISIBAN_IMPORT_MAX_SIZE` (see [Deprecated names](configuration.md#deprecated-environment-variable-names)).
 
+**Per-import count limits.** Besides the byte limits, every import is capped by count. These are fixed in code, not settings; a file over any of them is refused with `400` and code `limit_exceeded`, and the message names the limit.
+
+| Import | Cards | Columns / lists | Swimlanes | Rows written | File size |
+|---|---|---|---|---|---|
+| Native JSON | 5,000 (500 before 1.3) | 50 | 100 | 50,000 | `MAX_UPLOAD_SIZE_BYTES` (10 MB) |
+| Native CSV | 5,000 rows | 50 | 100 | — | `MAX_UPLOAD_SIZE_BYTES` (10 MB) |
+| Trello | 5,000 | 50 lists | — | — | `IMPORT_MAX_SIZE_BYTES` (25 MB) |
+
+A native JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport). The 50,000-row limit bounds the work of one import: on PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds (#3164). For a native JSON export the 10 MB file limit is usually reached first: typical history fills it at about 1,900 cards.
+
 !!! warning "Every proxy in front must accept the upload"
     The import runs synchronously inside the request, so every hop in front of Django must accept a body this large and wait long enough for the board to be created.
 
-- **Docker Compose nginx** (`nginx/*.conf.template`): `client_max_body_size` is `35M` (25 MB + 10 MB multipart headroom). Raise it if you raise `IMPORT_MAX_SIZE_BYTES`. `proxy_read_timeout` on `/api/` is `90s`, well above the few seconds a capped import takes.
+- **Docker Compose nginx** (`nginx/*.conf.template`): `client_max_body_size` is `35M` (25 MB + 10 MB multipart headroom). Raise it if you raise `IMPORT_MAX_SIZE_BYTES`. `proxy_read_timeout` on `/api/` is `90s`, well above the few seconds a capped import takes (about 8 seconds for a native import at its 5,000-card and 50,000-row limits on PostgreSQL).
 - **Helm**: nginx `client_max_body_size` and the ingress `proxy-body-size` annotation are derived automatically from the larger of `maxUploadSizeBytes` and `importMaxSizeBytes`.
 - **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least `IMPORT_MAX_SIZE_BYTES` + 10 MB.
 - The application server (daphne) and the web client set no request timeout of their own.

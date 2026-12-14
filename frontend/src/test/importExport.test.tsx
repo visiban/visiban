@@ -34,6 +34,20 @@ describe('ImportBoardModal', () => {
     expect(screen.getByText('Cancel')).toBeInTheDocument()
   })
 
+  it('states the import limits the server enforces (#3164)', () => {
+    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+
+    const notice = screen.getByText(/Imports are limited to/)
+    expect(notice).toHaveTextContent(
+      'Imports are limited to 5,000 cards, 50 columns, 100 swimlanes, and a 10 MB file. '
+      + 'A board with a long history reaches the file size limit sooner, at about 2,000 cards. '
+      + 'For larger boards, split into smaller boards before importing.',
+    )
+    expect(within(notice).getByText('5,000 cards').tagName).toBe('STRONG')
+    expect(within(notice).getByText('10 MB').tagName).toBe('STRONG')
+    expect(notice).not.toHaveTextContent('500 cards,')
+  })
+
   it('shows the Trello link only when onSwitchToTrello is provided', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
