@@ -3,7 +3,7 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
 // #3122 / #3123 / #3077 — the board header row holds this board's controls (Live, Activity, Board actions ⋮), and
-// the board toolbar is one row at 1280px and wider, giving way in a fixed order on measured overflow. Geometry, so
+// the board toolbar's target is one row at 1280px and wider (the one-row test is test.fixme until #3124), giving way in a fixed order on measured overflow. Geometry, so
 // it runs in a real browser.
 
 // Long lane names make the Lanes and Go to lane labels long, as the issue's test line asks.
