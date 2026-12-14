@@ -133,18 +133,22 @@ export default function LanesMenu(props: Props) {
       <div
         ref={panelRef}
         id={panelId}
-        role="dialog"
-        aria-label="Lanes"
-        aria-modal={phone || undefined}
+        // Closed, the panel stays mounted (`hidden`) but is no dialog: document-wide "is an overlay open?" probes
+        // (the tabs-row collapse, the live lane order, keyboard.ts's aria-modal check) must not see it (#3124).
+        role={open ? "dialog" : undefined}
+        aria-label={open ? "Lanes" : undefined}
+        aria-modal={(phone && open) || undefined}
         hidden={!open}
         // `display: flex` would override the hidden attribute, so the closed panel also drops `flex` for `hidden`.
         data-testid="lanes-menu-panel"
         data-shortcut-scope="popover"
         onKeyDown={onPanelKeyDown}
+        // "Save as board order…" opens a modal dialog: the menu closes under it rather than sit over it (z-50).
+        onClickCapture={(e) => { if ((e.target as Element).closest?.("[data-save-board-order-open]")) close(); }}
         style={phone ? undefined : { position: "fixed", top: anchor?.top ?? 0, left: anchor?.left ?? 0, width: LANES_PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
         className={phone
           ? `fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl bg-surface border-t border-line-strong shadow-xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`
-          : `z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`}
+          : `z-50 overflow-y-auto bg-surface border border-line-strong rounded-lg shadow-lg p-3 ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`}
       >
         {phone ? (
           <div className="pt-2">

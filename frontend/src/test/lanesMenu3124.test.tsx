@@ -126,4 +126,28 @@ describe('LanesMenu (#3124)', () => {
     await user.click(panel().getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Lanes' })).toBeNull()
   })
+
+  // #3124 e2e regression: the closed panel stays mounted under `hidden`. As a dialog (or, on phones, aria-modal) it
+  // froze the #2927 tabs-row collapse and would have blocked every single-key shortcut (utils/keyboard.ts).
+  it.each([false, true])('closed, the kept-mounted panel is no dialog and never aria-modal (phone: %s)', async (phone) => {
+    const user = userEvent.setup()
+    setup({ phone })
+    const el = screen.getByTestId('lanes-menu-panel')
+    expect(el).toHaveAttribute('hidden')
+    expect(el).not.toHaveAttribute('role')
+    expect(document.querySelector('[role="dialog"], [aria-modal="true"]')).toBeNull()
+    await user.click(trigger())
+    expect(el).toHaveAttribute('role', 'dialog')
+    await user.keyboard('{Escape}')
+    expect(el).not.toHaveAttribute('role')
+    expect(el).not.toHaveAttribute('aria-modal')
+  })
+
+  it('closes under the modal that "Save as board order…" opens, so the menu never sits over it', async () => {
+    const user = userEvent.setup()
+    setup({ laneOrder: <button type="button" data-save-board-order-open>Save as board order…</button> })
+    await user.click(trigger())
+    await user.click(panel().getByRole('button', { name: 'Save as board order…' }))
+    expect(screen.getByTestId('lanes-menu-panel')).toHaveAttribute('hidden')
+  })
 })

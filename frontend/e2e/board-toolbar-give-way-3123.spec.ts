@@ -41,7 +41,7 @@ function rowControls(page: Page, withTabs: boolean) {
       ...(withTabs ? [controls.getByTestId('board-toolbar').getByRole('button', { name: 'Board', exact: true })] : []),
       controls.getByRole('group', { name: 'Quick filters', exact: true }),
       controls.locator('[data-filters-trigger]'),
-      controls.getByRole('button', { name: /^Lanes \(shared\)/ }),
+      controls.getByRole('button', { name: 'Lanes', exact: true }),
       controls.getByRole('button', { name: 'View', exact: true }),
       controls.getByTestId('board-count'),
       controls.getByRole('button', { name: 'Add column', exact: true }),
@@ -150,7 +150,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       seen.push(step)
       // What each step gives up, and what never goes.
       await expect(controls.locator('[data-filters-trigger]')).toBeVisible()
-      await expect(controls.getByRole('button', { name: /^Lanes \(shared\)/ })).toBeVisible()
+      await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
       await expect(controls.getByRole('button', { name: 'View', exact: true })).toBeVisible()
       const count = controls.getByTestId('board-count')
       if (step >= 5) await expect(count).toHaveCount(0)

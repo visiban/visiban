@@ -164,8 +164,15 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const reorderBlocked = !!sort;
   // #2699 — admins only, only while a sort is on, never in the phone reorder list.
   const canSave = isAdmin && !!sort && !!onSaveAsBoardOrder && mode !== "reorder";
+  // The save dialog is modal, so the Lanes menu (#3124) closes under it and this trigger goes `hidden` with the menu:
+  // focus then returns to the control that opens that menu (the one whose aria-controls names it), never to <body>.
+  const saveReturnFocus = () => {
+    const el = triggerRef.current;
+    const host = el?.closest<HTMLElement>("[hidden]");
+    return host?.id ? document.querySelector<HTMLElement>(`[aria-controls="${host.id}"]`) ?? el : el;
+  };
   const saveButton = canSave ? (
-    <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(() => triggerRef.current); }}>Save as board order…</button>
+    <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(saveReturnFocus); }}>Save as board order…</button>
   ) : null;
   const startReorder = () => {
     if (reorderBlocked) return;
@@ -395,7 +402,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           tabIndex={-1}
           aria-labelledby={`${popoverId}-title`}
           aria-describedby={toolbar ? `${popoverId}-note` : undefined}
-          className={`absolute ${menu ? "left-0 right-0" : toolbar ? "left-0 w-80" : "left-3 w-80"} top-full mt-1 z-40 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
+          // Inside the Lanes menu (#3124) the order opens in flow, so the menu scrolls to it: an absolute popover hung
+          // off a fixed panel ran past the bottom of the viewport where nothing could scroll it into view.
+          className={`${menu ? "relative w-full" : `absolute ${toolbar ? "left-0 w-80" : "left-3 w-80"} top-full z-40`} mt-1 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
         >
           <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
