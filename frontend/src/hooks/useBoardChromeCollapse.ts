@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { clearCompensatingScroll, isCompensatingScroll, noteCompensatingScroll } from "../utils/compensatingScroll";
 
 /** Collapse once the board has been scrolled past this many pixels by the user (#2927). */
 export const CHROME_COLLAPSE_AT = 120;
@@ -64,10 +65,6 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
   const pendingRef = useRef(false);
   // After expand() (Show board tabs, the drawer, `.`), the row stays until the user is back near the top.
   const latchRef = useRef(false);
-  // The scroll our own scrollTop compensation causes is never a user scroll. Kept as the position it wrote, not a
-  // "skip the next event" flag: several writes in one frame coalesce into one scroll event, and a leftover flag
-  // would swallow the user's next real scroll. Any new input mark clears it.
-  const compensatedTop = useRef<number | null>(null);
   const frozenRef = useRef(frozen);
   frozenRef.current = frozen;
   const forceRef = useRef(forceExpanded);
@@ -105,7 +102,9 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
 
   useEffect(() => {
     if (!scrollEl) return;
-    const mark = () => { lastInputAt.current = performance.now(); compensatedTop.current = null; };
+    // The scroll our own scrollTop compensation causes is never a user scroll (utils/compensatingScroll, shared with
+    // every anchored menu, which must not close on it either, #3122). Any new input mark ends the record.
+    const mark = () => { lastInputAt.current = performance.now(); clearCompensatingScroll(scrollEl); };
     // A press on the element itself, past its client box, is a press on its scrollbar.
     const onPointerDown = (e: PointerEvent) => {
       if (e.target !== scrollEl) return;
@@ -117,10 +116,7 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
     };
     const onPointerUp = () => { scrollbarDrag.current = false; };
     const onScroll = () => {
-      if (compensatedTop.current !== null && Math.abs(scrollEl.scrollTop - compensatedTop.current) < 1) {
-        compensatedTop.current = null;
-        return;
-      }
+      if (isCompensatingScroll(scrollEl)) return;
       const t = performance.now();
       const fromUser = scrollbarDrag.current || t - lastInputAt.current <= USER_SCROLL_WINDOW_MS;
       if (!fromUser || forceRef.current) return;
@@ -203,7 +199,7 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
       const next = Math.max(0, scrollEl.scrollTop + delta);
       if (next === scrollEl.scrollTop) return;
       scrollEl.scrollTop = next;
-      compensatedTop.current = scrollEl.scrollTop;
+      noteCompensatingScroll(scrollEl, scrollEl.scrollTop);
     });
     ro.observe(chromeEl);
     return () => ro.disconnect();

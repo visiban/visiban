@@ -216,7 +216,8 @@ test.describe('tabs row collapse (#2927)', () => {
   })
 
   // #3122: Board actions ⋮ lives in the header row, which never collapses, so `.` opens it at once while the tabs are
-  // folded, with no expand first; it stays open (no scrollTop compensation scroll follows to close it).
+  // folded, with no expand first. It stays open: `.` lands while the row is still folding, and the scrollTop
+  // compensation frames that follow are not outside scrolls (utils/compensatingScroll; this flaked 4 in 12 before).
   for (const motion of ['no-preference', 'reduce'] as const) {
     test(`\`.\` opens Board actions in the header while the tabs are folded (reduced motion: ${motion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion })
