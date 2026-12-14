@@ -20,6 +20,7 @@ from boards.models import (
     AppendOnlyViolation, BoardMembership, Card, CardGateTransition, SubColumn,
 )
 from boards.services.cards import build_gate_transitions, write_gate_transitions
+from boards.tests.query_budget import warm_maintenance_state
 from boards.tests.test_stages import _StageBase
 
 
@@ -49,6 +50,9 @@ class StageSaveBulkRemapTests(_StageBase):
         return len(ctx.captured_queries)
 
     def test_stage_save_query_count_does_not_grow_with_cards(self):
+        # The first request in a cold process pays the maintenance-mode cache fill (site_settings
+        # get_or_create); without this `few` exceeded `many` when the test ran alone.
+        warm_maintenance_state()
         few = self._count_save_queries(2)
         # Reset the stage: a fresh three-sub-column layout and no cards.
         Card.objects.filter(column=self.stage).delete()

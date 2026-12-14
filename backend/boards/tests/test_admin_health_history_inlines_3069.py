@@ -143,6 +143,11 @@ class HealthInlineCapTests(TestCase):
     def test_inline_is_capped_per_parent_and_query_count_is_constant(self):
         self._bulk(self.other, 130, "other")  # a busier sibling must not eat this board's window
         self._bulk(self.board, 50, "few")
+        # Throwaway load: Django's ContentType cache is per-process, so the first admin change
+        # page in a cold process costs one extra ContentType query. Without this the measured
+        # q_few exceeded q_many by one whenever no earlier test had warmed the cache (the test
+        # failed when run alone and in PG-matrix shard ordering). Both measured loads must be warm.
+        self._page(self.board)
         r_few, q_few = self._page(self.board)
         self.assertContains(r_few, "few-0")
         self.assertContains(r_few, "few-49")
