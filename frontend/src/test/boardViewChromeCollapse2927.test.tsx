@@ -346,6 +346,9 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(row.firstElementChild).toBe(screen.getByTestId('board-toolbar'))
     const buttons = within(row).getAllByRole('button')
     const add = screen.getByRole('button', { name: 'Add column' })
+    // #3123: a stroke-plus icon, not a text "+", so the visible text is just "Column".
+    expect(within(add).getByTestId('add-column-plus').tagName.toLowerCase()).toBe('svg')
+    expect(add.textContent).toBe('Column')
     // + Column is the row's last control before the board-wide controls (no page header in this test).
     expect(buttons.indexOf(add)).toBeGreaterThan(buttons.indexOf(within(row).getByRole('button', { name: 'View' })))
     expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity' })))

@@ -5210,7 +5210,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   onClick={openAddColumnAtEnd}
                   className="inline-flex items-center justify-center gap-1 h-9 min-w-9 px-2.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  <span aria-hidden="true">+</span>
+                  {/* #3123: the canvas's stroke plus, not a text "+"; the name stays "Add column". */}
+                  <svg aria-hidden="true" data-testid="add-column-plus" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                   <span className={giveWayStep >= GIVE_WAY_LAST_STEP ? "sr-only" : undefined}>Column</span>
                 </button>
                 </Tooltip>

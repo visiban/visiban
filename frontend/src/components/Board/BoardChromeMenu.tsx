@@ -47,8 +47,6 @@ export interface BoardChromeMenuProps {
   onExport?: () => void;
   onSettings?: () => void;
   onShortcuts?: () => void;
-  /** #3025: the toolbar's "+ Column" while tier 1 is collapsed (Board ▾ takes its end slot). Omitted: no item. */
-  onAddColumn?: () => void;
   onShowTabs: () => void;
   /** Controlled open state, so BoardView can freeze the collapse while the menu is open. */
   open: boolean;
@@ -105,7 +103,6 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
     ...(props.onActivity ? [{ id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity }] : []),
     ...(canExport && props.onExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
     ...(isAdmin && props.onSettings ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
-    ...(props.onAddColumn ? [{ id: "add-column", label: "Add column", onSelect: props.onAddColumn }] : []),
     ...(props.onActivity ? [{ id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") }] : []),
     ...(props.onShortcuts ? [{ id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts }] : []),
     { id: "show-tabs", label: "Show board tabs", separatorBefore: true, onSelect: props.onShowTabs },

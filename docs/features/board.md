@@ -469,7 +469,7 @@ On the Board tab the toolbar is one row. From left to right:
 2. *(Reserved for the View button's child-board hint.)*
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
-5. The count hides, and **+ Column** shows only its **+**.
+5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").
 
 **Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar.
 
