@@ -176,6 +176,16 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // A 409's server values become the next save's `base`: Save again means "replace theirs with mine".
   const [baseOverride, setBaseOverride] = useState<ConflictMap | null>(null);
   const [savedLine, setSavedLine] = useState<string | null>(null);
+  // Optimistic-concurrency base, captured when it was seen, never re-read from live props at save time (#3116): a
+  // board update that lands after an edit must not become that edit's `base`, or Save would overwrite the other
+  // admin's value instead of answering 409. Column fields are captured at their first edit; the stage when the panel
+  // was seeded (mount, a save, or a re-seed of a clean panel).
+  const latestColumnRef = useRef<Column>(column);
+  latestColumnRef.current = pendingStage ?? column;
+  const editBaseRef = useRef<Record<string, unknown>>({});
+  const stageSeedRef = useRef<Column>(column);
+  // The edit signature at the last failed save: the next edit clears "Nothing was saved" and the Not saved marks.
+  const failSigRef = useRef<string | null>(null);
 
   const uid = useId();
   const tabRefs = useRef(new Map<ColumnSettingsSection, HTMLButtonElement>());
@@ -259,6 +269,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // A remount (after a save, or a re-seed from a change elsewhere) clears the stage's changed-elsewhere warning.
   useLayoutEffect(() => {
     setStageConflict(false);
+    if (stageKey > 0) stageSeedRef.current = latestColumnRef.current;
   }, [stageKey]);
 
   const validateStale = () => (isDone ? null : parseStaleDays(limits.staleDays, true).error);
@@ -269,6 +280,36 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   };
 
   const stageInvalid = stageDirty && stageDraft !== null && !stageDraft.valid;
+
+  /** The column fields the user changed: the draft's saved values against the base's. */
+  function changedPatch(): Partial<Column> {
+    const next = columnFields(draft);
+    const prev = columnFields(base);
+    const patch: Partial<Column> = {};
+    for (const key of Object.keys(next) as (keyof Column)[]) {
+      if (JSON.stringify(next[key]) !== JSON.stringify(prev[key])) (patch as Record<string, unknown>)[key] = next[key];
+    }
+    // A done column keeps its staleness days unsent: the field is hidden and its value is not the user's edit.
+    if (isDone || limits.staleDays.trim() === base.limits.staleDays) delete patch.staleness_threshold_days;
+    return patch;
+  }
+  const changedKeys = Object.keys(changedPatch()).join(",");
+  // First edit of a field: remember the value the user edited from (the column as shown then).
+  useEffect(() => {
+    const keys = changedKeys ? changedKeys.split(",") : [];
+    const seen = editBaseRef.current;
+    for (const k of Object.keys(seen)) if (!keys.includes(k)) delete seen[k];
+    for (const k of keys) if (!(k in seen)) seen[k] = (latestColumnRef.current as unknown as Record<string, unknown>)[k] ?? null;
+  }, [changedKeys]);
+  // After a failed save, the next edit clears its message and marks: they describe the draft that failed.
+  const editSig = JSON.stringify([columnFields(draft), stageDraft?.stage ?? null, stageDraft?.tracks_fields ?? null]);
+  useEffect(() => {
+    if (failSigRef.current === null || failSigRef.current === editSig) return;
+    failSigRef.current = null;
+    setError(null);
+    setConflictLines(null);
+    setNotSaved([]);
+  }, [editSig]);
 
   /**
    * The one Save (#3116): every edited section in one all-or-nothing `PUT .../configuration/`. Only changed column
@@ -281,30 +322,24 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     const staleChanged = limits.staleDays.trim() !== base.limits.staleDays;
     const invalid = staleChanged ? validateStale() : null;
     if (invalid) { showStaleError(invalid); return; }
-    const next = columnFields(draft);
-    const prev = columnFields(base);
-    const patch: Partial<Column> = {};
-    for (const key of Object.keys(next) as (keyof Column)[]) {
-      if (JSON.stringify(next[key]) !== JSON.stringify(prev[key])) (patch as Record<string, unknown>)[key] = next[key];
-    }
-    // A done column keeps its staleness days unsent: the field is hidden and its value is not the user's edit.
-    if (isDone || !staleChanged) delete patch.staleness_threshold_days;
+    const patch = changedPatch();
     const sendStage = stageDirty && stageDraft !== null;
     if (Object.keys(patch).length === 0 && !sendStage) { finish(); return; }
     const current = pendingStage ?? column;
+    const seed = stageSeedRef.current;
     const baseColumn: Record<string, unknown> = {};
     for (const key of Object.keys(patch)) {
       baseColumn[key] = baseOverride?.column && key in baseOverride.column
         ? baseOverride.column[key].current
-        : (current as unknown as Record<string, unknown>)[key] ?? null;
+        : key in editBaseRef.current ? editBaseRef.current[key] : (current as unknown as Record<string, unknown>)[key] ?? null;
     }
     const body: ColumnConfigurationBody = { column: patch, base: { column: baseColumn as Partial<Column> } };
     if (sendStage) {
       body.stage = stageDraft.stage;
       if (stageDraft.tracks_fields.length) body.tracks_fields = stageDraft.tracks_fields;
       const seen = {
-        sub_columns: stageSubColumns(current).map((sc) => ({ id: sc.id, name: sc.name })),
-        tracks: [...(current.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.field_id),
+        sub_columns: stageSubColumns(seed).map((sc) => ({ id: sc.id, name: sc.name })),
+        tracks: [...(seed.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.field_id),
       };
       body.base!.stage = {
         sub_columns: (baseOverride?.stage?.sub_columns?.current as typeof seen.sub_columns | undefined) ?? seen.sub_columns,
@@ -324,6 +359,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       if (sendStage || stageSignature(res.column) !== stageSignature(current)) setStageKey((k) => k + 1);
       setNotSaved([]);
       setBaseOverride(null);
+      editBaseRef.current = {};
       setSavedLine(savedMovesLine(res.remapped ?? [], res.column));
     } catch (err) {
       const response = (err as { response?: { status?: number; data?: unknown } })?.response;
@@ -332,25 +368,31 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         const lines: string[] = [];
         const sections = new Set<ColumnSettingsSection>();
         const fieldName = (id: number) => (customFieldDefinitions ?? boardCtx?.custom_field_definitions)?.find((d) => d.id === id)?.name;
+        // Yours, by the names the panel shows: a new track's ref and a renamed track's id resolve through tracks_fields.
+        const draftName = (v: number | string) => stageDraft?.tracks_fields.find((f) => ("ref" in f ? f.ref === v : f.id === v))?.name
+          ?? (typeof v === "number" ? fieldName(v) ?? `field ${v}` : String(v));
         for (const [field, v] of Object.entries(data.conflicts.column ?? {})) {
           (FIELD_SECTIONS[field] ?? []).forEach((sec) => { if (editedSections.includes(sec)) sections.add(sec); });
           lines.push(`${CONFIGURATION_FIELD_LABEL[field] ?? field}: theirs ${configurationValueText(field, v.current)}, yours ${configurationValueText(field, (patch as Record<string, unknown>)[field])}.`);
         }
         for (const [field, v] of Object.entries(data.conflicts.stage ?? {})) {
           sections.add("stage");
-          const mine = field === "sub_columns" ? stageDraft?.stage.sub_columns : stageDraft?.stage.tracks;
+          const mine = field === "sub_columns" ? stageDraft?.stage.sub_columns : stageDraft?.stage.tracks?.map((v) => draftName(v));
           lines.push(`${CONFIGURATION_FIELD_LABEL[field] ?? field}: theirs ${configurationValueText(field, v.current, fieldName)}, yours ${configurationValueText(field, mine, fieldName)}.`);
         }
         setConflictLines(lines);
         setNotSaved([...sections]);
         setBaseOverride(data.conflicts);
+        failSigRef.current = editSig;
         return;
       }
       setNotSaved(editedSections);
+      failSigRef.current = editSig;
       const stale = firstMessage((data?.column as Record<string, unknown> | undefined)?.staleness_threshold_days);
       if (stale) showStaleError(stale);
       const detail = response?.status === 400 ? firstMessage(data) : null;
-      setError(`Nothing was saved. ${detail ?? (data?.code ? stageErrorMessage(err) : "Check your connection and try again.")} Your edits are kept.`);
+      const why = detail ?? (data?.code ? stageErrorMessage(err) : response ? "Something went wrong. Try again." : "Check your connection and try again.");
+      setError(`Nothing was saved. ${why} Your edits are kept.`);
     } finally {
       setSaving(false);
     }
@@ -681,9 +723,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
           : unsaved > 0 ? plural(unsaved, "unsaved change") : savedLine ?? "");
   const statusIsError = !saving && (!!error || !!conflictStatus || !general.name.trim() || stageInvalid);
   const stageMoves = stageDirty && stageDraft ? stageDraft.moving + stageDraft.movingArchived : 0;
+  // After a 409, Save replaces their value with yours until a save lands: the label says so, with the card count.
   const saveLabel = saving ? "Saving…"
-    : conflictLines ? "Save again"
-      : stageMoves > 0 ? `Save and move ${plural(stageMoves, "card")}` : "Save";
+    : `${baseOverride ? "Save again" : "Save"}${stageMoves > 0 ? ` and move ${plural(stageMoves, "card")}` : ""}`;
 
   return (
     <ModalWrapper
@@ -721,8 +763,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       </div>
       {/* The member's form has no footer: ModalWrapper's Close is its one way out, so no second "Close" button. */}
       {!readOnly && (
-      <div className="flex gap-3 px-6 max-sm:px-4 py-3 border-t border-line items-center justify-end shrink-0">
-        <p id={`${uid}-status`} className="text-xs flex-1 min-w-0" role="status" aria-live="polite" aria-atomic="true" data-testid="column-settings-status">
+      <div className="flex max-sm:flex-wrap gap-3 max-sm:gap-y-2 px-6 max-sm:px-4 py-3 border-t border-line items-center justify-end shrink-0">
+        {/* On a phone the status takes its own row above the buttons, so a long 409 line is never squeezed. */}
+        <p id={`${uid}-status`} className="text-xs flex-1 min-w-0 max-sm:basis-full break-words" role="status" aria-live="polite" aria-atomic="true" data-testid="column-settings-status">
           <span className={statusIsError ? "text-danger" : "text-fg-tertiary"}>{status}</span>
         </p>
         <button type="button" onClick={close} className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 max-sm:min-h-11 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>

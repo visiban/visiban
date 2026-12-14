@@ -36,6 +36,8 @@ async function insideViewport(page: Page, testId: string, width: number) {
   const box = (await page.getByTestId(testId).boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(-0.5)
   expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5)
+  // On a phone the status has its own row (#3116 ux-review): never squeezed beside the buttons.
+  if (width < 640) expect(box.width).toBeGreaterThanOrEqual(width - 40)
 }
 
 for (const [width, phone] of [[1440, false], [768, false], [390, true], [320, true]] as const) {

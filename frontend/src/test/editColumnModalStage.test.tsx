@@ -155,7 +155,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Nothing was saved. Check your connection and try again. Your edits are kept.'))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Nothing was saved. Something went wrong. Try again. Your edits are kept.'))
     expect(screen.getByTestId('column-settings-not-saved-general')).toHaveTextContent('Not saved')
     expect(screen.getByTestId('column-settings-not-saved-stage')).toHaveTextContent('Not saved')
     expect(screen.queryByTestId('column-settings-not-saved-limits')).not.toBeInTheDocument()
@@ -196,6 +196,52 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
       column: { name: 'Theirs' },
       stage: { sub_columns: [{ id: 11, name: 'Triage' }, { id: 12, name: 'Ready' }], tracks: [41] },
     })
+  })
+
+  it('a network failure blames the connection, and the next edit clears the failure', async () => {
+    save.mockReset().mockRejectedValue(new Error('Network Error'))
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const status = screen.getByTestId('column-settings-status')
+    await waitFor(() => expect(status).toHaveTextContent('Nothing was saved. Check your connection and try again. Your edits are kept.'))
+    expect(screen.getByTestId('column-settings-not-saved-general')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 3' } })
+    expect(status).toHaveTextContent('1 unsaved change')
+    expect(screen.queryByTestId('column-settings-not-saved-general')).not.toBeInTheDocument()
+    expect(screen.getByTestId('column-settings-edited-general')).toBeInTheDocument()
+  })
+
+  it('a board update after an edit does not become its base, so the save can still conflict (#3116)', async () => {
+    save.mockReset().mockResolvedValue({ column: { ...column, name: 'Mine' }, remapped: [] })
+    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    // Another admin renames the column and its first sub-column after these edits.
+    const theirs = { ...column, name: 'Theirs', sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
+    rerender(<ColumnSettingsDialog boardId={9} column={theirs} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByTestId('column-settings-conflict')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    expect(save.mock.calls[0][2].base).toEqual({
+      column: { name: 'Discovery' },
+      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41] },
+    })
+  })
+
+  it('a tracks conflict names a new track and a renamed one as the panel shows them; Save again keeps the card count (#3116)', async () => {
+    vi.mocked(getStageCardCounts).mockResolvedValueOnce([{ id: 11, cards: 0, archived_cards: 0 }, { id: 12, cards: 1, archived_cards: 0 }])
+    save.mockReset().mockRejectedValueOnce(conflict409({ stage: { tracks: { current: [], base: [41] } } }))
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    await waitFor(() => expect(getStageCardCounts).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText('Track 1 name'), { target: { value: 'Tech' } })
+    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Security' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save and move 1 card' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Tracks: theirs none, yours Tech, Security.'))
+    expect(screen.getByRole('button', { name: 'Save again and move 1 card' })).toBeInTheDocument()
   })
 
   it('blocks Save while the stage draft is invalid and says why', () => {

@@ -49,10 +49,10 @@ export const CONFIGURATION_FIELD_LABEL: Record<string, string> = {
   allow_card_creation: "Allow card creation",
   wip_limit: "WIP limit",
   weight_limit: "Weight limit",
-  never_stale: "Never stale",
+  never_stale: "Never goes stale",
   staleness_threshold_days: "Stale after (days)",
   is_done: "Count as completed",
-  policy: "Guidance and definition of done",
+  policy: "Guidance or definition of done",
   sub_columns: "Sub-columns",
   tracks: "Tracks",
 };
@@ -68,8 +68,10 @@ export function configurationValueText(field: string, value: unknown, fieldName:
     return value.length ? value.map((v) => (typeof v === "number" ? fieldName(v) ?? `field ${v}` : String(v))).join(", ") : "none";
   }
   if (field === "policy" && typeof value === "object") {
-    const p = value as { entry?: string[]; done?: string[] };
-    return `${(p.entry ?? []).length} entry and ${(p.done ?? []).length} done criteria`;
+    const p = value as { entry?: string[]; done?: string[]; mode?: string };
+    const n = (k: number, one: string) => `${k} ${one} ${k === 1 ? "criterion" : "criteria"}`;
+    const quoted = [...(p.entry ?? []), ...(p.done ?? [])].map((t) => `"${t}"`).join(", ");
+    return `${n((p.entry ?? []).length, "entry")}, ${n((p.done ?? []).length, "done")}${quoted ? ` (${quoted})` : ""}${p.mode === "confirm" ? ", mover confirms" : ""}`;
   }
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
