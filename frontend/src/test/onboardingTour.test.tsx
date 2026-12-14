@@ -307,6 +307,8 @@ describe('OnboardingTour — retargeted steps (#3122, #3123)', () => {
       render(<OnboardingTour onComplete={() => {}} />)
       await waitFor(() => expect(screen.getByText('Switch between views')).toBeTruthy())
       expect(screen.getByText(/at the start of the toolbar.*fold into Board ▾ in the same spot/)).toBeTruthy()
+      // #3125: Cards / Children / Matrix moved into View › Show as, with M.
+      expect(screen.getByText(/View › Show as switches between them, or press M\.$/)).toBeTruthy()
       fireEvent.click(screen.getByText('Next'))
       await waitFor(() => expect(screen.getByText('Real-time updates')).toBeTruthy())
       expect(screen.getByText(/^Live, in the board header next to Activity, shows your connection/)).toBeTruthy()

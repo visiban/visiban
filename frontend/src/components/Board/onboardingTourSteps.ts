@@ -42,7 +42,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "view-tabs",
       selector: '[data-tour-step="view-tabs"]',
       title: "Switch between views",
-      body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot.",
+      body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot. Where a board offers Cards, Children, or Matrix, View › Show as switches between them, or press M.",
     },
     {
       // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label. #3124: Collapse

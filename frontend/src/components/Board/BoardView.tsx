@@ -47,7 +47,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
+import type { BoardMembership, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
@@ -200,8 +200,8 @@ import type { MatrixDimensionFilter } from "../../utils/dimensionMatrix";
 import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
-import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
-import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
+import { useChildrenLaneCountsFrom, useChildrenLaneRollups } from "../../hooks/useChildrenLaneCounts";
+import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
@@ -934,6 +934,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   allExpandedRef.current = allExpanded;
   // Children mode (#2370 fix A9): the grid's collapse and filter-bar shortcuts act on a hidden grid, so they are off.
   const childrenModeRef = useRef(false);
+  // M (#3125): the offered Show as modes, the current one and the setter, read by the keydown handler.
+  const showAsRef = useRef<{ modes: BoardShowMode[]; current: BoardShowMode; set: (m: BoardShowMode) => void } | null>(null);
 
 
   const {
@@ -2813,6 +2815,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         setViewRef.current("lens");
         return;
+      } else if (e.key === "m" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // M (#3125) cycles View › Show as: Cards → Children → Matrix, skipping modes this board doesn't offer.
+        const showAs = showAsRef.current;
+        const next = showAs && viewRef.current === "board" ? nextShowMode(showAs.modes, showAs.current) : null;
+        if (!showAs || !next) return;
+        e.preventDefault();
+        showAs.set(next);
+        return;
       } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
         // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
         return;
@@ -3197,7 +3207,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [showChips, setShowChips]);
 
   // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
-  // children; BoardView never renders on a public share link, so a shared board has no Show control.
+  // children; BoardView never renders on a public share link, so a shared board has no Show as.
   const childrenModeAvailable = board.cards_can_have_children === true;
   const showParam = searchParams.get("show");
   // The remembered mode is restored by the effect below; until it lands, this render is already Children mode, so
@@ -3215,7 +3225,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [board.id, childrenMode, view, scheduleChildrenRecheck]);
   // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
   // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
-  // phone: there the switch takes its own toolbar row, and a board with no dimensions has nothing to show in it.
+  // phone for a board with no dimensions: there is nothing to show in it.
   const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
@@ -3270,7 +3280,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A `?lane=` that names no lane the viewer was served (deleted, another board's) is simply absent (#2370 item 1).
   const childrenLane = resolveLaneParam(searchParams.get("lane"), board.swimlanes.map((l) => l.id));
   // The Children lane action's counts (#2370 way in 1), read only in Cards mode on the Board tab.
-  const childrenLaneCounts = useChildrenLaneCounts(board.id, childrenModeAvailable && !childrenMode && view === "board", null, childrenViewTick);
+  const childrenLaneRollups = useChildrenLaneRollups(board.id, childrenModeAvailable && !childrenMode && view === "board", null, childrenViewTick);
+  const childrenLaneCounts = useChildrenLaneCountsFrom(childrenLaneRollups);
+  // #3125: Children mode reports its own lane rollups (it reads no counts_only, #2370 fix A12). The hint keeps the
+  // last lanes either source served for this board, so a mode switch never drops it for the frame in between.
+  const [childrenModeLanes, setChildrenModeLanes] = useState<ChildrenViewLane[] | null>(null);
+  const [hintLanes, setHintLanes] = useState<{ boardId: number; lanes: ChildrenViewLane[] } | null>(null);
+  useEffect(() => {
+    const fresh = childrenMode ? childrenModeLanes : childrenLaneRollups.length > 0 ? childrenLaneRollups : null;
+    if (fresh) setHintLanes({ boardId: board.id, lanes: fresh });
+  }, [board.id, childrenMode, childrenModeLanes, childrenLaneRollups]);
+  const childBoards = childrenModeAvailable && hintLanes?.boardId === board.id ? childBoardHint(hintLanes.lanes) : null;
+  // The lane action quoted under Show as: the first lane with a count, as its band shows it.
+  const laneExampleCount = (hintLanes?.boardId === board.id ? hintLanes.lanes : []).find((l) => l.in_progress > 0)?.in_progress ?? null;
   const [childrenEditLaneId, setChildrenEditLaneId] = useState<number | null>(null);
   const [childrenTotal, setChildrenTotalState] = useState<number | null>(null);
   // "none blocked" / "3 blocked" / "All blocked" for tier 2's board-wide count (#2763).
@@ -4656,7 +4678,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // step 4 a scroll collapse stepped back to 3 and unmounted the tabs' own line mid-collapse, which tore down the
     // #2927 scrollTop compensation with it and the cards jumped by the line's height. Board ▾ is narrower than the
     // tabs it replaces, and a widening on expand is caught by the ResizeObserver, so the step needs no key change.
-    `${view}|${childrenMode}|${matrixMode}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}|${showChips.join(",")}`,
+    `${view}|${childrenMode}|${matrixMode}|${childBoards ? childBoards.count ?? "some" : "none"}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}|${showChips.join(",")}`,
   );
   // #2763 tier 1: the board-wide controls render on EVERY tab (Board, Lens, Summary, Analytics and the full
   // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are
@@ -4819,6 +4841,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         showLens={showLensTab}
         canOpenSettings={isAdmin}
         canExport={canExport}
+        canSwitchShowAs={!isPhone && boardLayouts.length > 1}
       />
     )}
   
@@ -5046,27 +5069,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
-  // Tier 2's Cards / Children / Matrix switch (#2763): equal w-24 segments with the label centered, the active one
-  // shown by fill alone, so switching never changes the control's width. No visible "Show" label; the group keeps
-  // its name. On a phone it is its own row above the view tabs, rendered there so DOM order follows what is on
-  // screen and the toolbar never uses CSS `order` (WCAG 2.4.3, #2861).
-  const showModeControl = boardLayouts.length > 1 && view === "board" && (
-    <div role="group" aria-label="Show on board" data-testid="show-mode" className="flex max-sm:basis-full max-sm:pt-1">
-      <div className="inline-flex rounded-md border border-line-boundary p-0.5 gap-0.5">
-        {boardLayouts.map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={m === currentLayout}
-            onClick={() => setShowMode(m)}
-            className={`w-24 inline-flex items-center justify-center text-sm rounded h-11 sm:[@media(pointer:fine)]:h-7 ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-          >
-            {m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  // View › Show as (#3125): Cards / Children / Matrix left the toolbar for the View menu's first section; it is
+  // offered only where the board has more than one mode, and only on the Board tab. M cycles it from anywhere.
+  const showAsModes = view === "board" && boardLayouts.length > 1 ? boardLayouts : null;
+  showAsRef.current = showAsModes ? { modes: showAsModes, current: currentLayout, set: setShowMode } : null;
 
   // Filters and View open panels over the board, so they stay bordered and live in tier 2 (#2763); on a phone they
   // stay in the one toolbar row (#2348).
@@ -5123,6 +5129,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <BoardViewMenu
                   icon={ViewMenuIcon}
                   phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
+                  showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
+                  childBoards={childBoards}
+                  childBoardsBadge={giveWayStep >= 2}
+                  laneExampleCount={laneExampleCount}
                   childrenOptions={childrenMode ? (
                     <div role="group" aria-label="Children" className="space-y-2">
                       <div>
@@ -5327,16 +5337,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Live, Activity and Board actions after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
-      {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
-          beside five action buttons it would squeeze the view tabs to nothing. */}
+      {/* Show as (Cards / Children / Matrix) lives in View (#3125); on a phone, Filters hands off to it. */}
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
           // Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs. Unchanged by #3123.
           <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
-          <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-1 gap-y-1 px-3 ${showModeControl ? "" : "flex-nowrap"}`}>
-            {showModeControl}
+          <div data-testid="board-toolbar" className="min-h-10 flex flex-nowrap items-center gap-x-1 gap-y-1 px-3">
             {tabStrip}
             <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>
             {tierOneRight}
@@ -5380,8 +5388,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   Lanes menu, between Filters and View. */}
               {lanesMenuShown && lanesMenu}
               <div className="flex items-center gap-2 shrink-0">{viewControl}</div>
-              {/* The Cards / Children / Matrix switch keeps its place until View › Show as (#3125) takes it. */}
-              {showModeControl}
               <div className="flex-1 min-w-0" />
               {quickFiltersShown && <div className="flex items-center shrink-0">{toolbarCount}</div>}
               {addColumnShown && (
@@ -5663,6 +5669,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             boardName={board.name}
             stalenessDays={board.staleness_threshold_days ?? 14}
             onBoardTotal={setChildrenTotal}
+            onLanes={setChildrenModeLanes}
             onFocusLane={setChildrenFocus}
             onEditLane={isAdmin ? setChildrenEditLaneId : undefined}
             onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}

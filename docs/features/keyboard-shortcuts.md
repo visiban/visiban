@@ -75,6 +75,7 @@ In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd>
 | <kbd>H</kbd> | Open **Full history** (the full movement table; also in the Activity drawer footer and the **⋮** menu) |
 | <kbd>A</kbd> | Switch to **Analytics** view |
 | <kbd>L</kbd> | Switch to the [Issue Board Lens](issue-board-lens.md) view (only when a lens is configured on the board) |
+| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any mode the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 

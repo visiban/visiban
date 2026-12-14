@@ -54,6 +54,21 @@ async function setup(page: Page) {
   )
 }
 
+// #3125: Show as is View's first section. Desktop opens View from its button; a phone has no View button, so Show as is
+// in the View options, which Filters opens (directly while Children is shown, through the Filter panel otherwise).
+async function openShowAs(page: Page, phone: boolean) {
+  const show = page.getByTestId('show-mode')
+  if (await show.isVisible()) return show
+  if (!phone) await page.locator('[data-tour-step="view-menu"]').click()
+  else if (await page.getByTestId('children-mode').isVisible()) await page.locator('[data-filters-trigger]').click()
+  else {
+    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('filter-panel').getByRole('button', { name: 'View options' }).click()
+  }
+  await expect(show).toBeVisible()
+  return show
+}
+
 for (const width of [390, 1440]) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`Children mode survives reload and link at ${width}px, ${scheme}`, async ({ page }) => {
@@ -61,8 +76,15 @@ for (const width of [390, 1440]) {
       await page.emulateMedia({ colorScheme: scheme })
       await setup(page)
       await page.goto(`/boards/${BOARD.id}`)
-      const show = page.getByTestId('show-mode')
-      await expect(show).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible({ timeout: 10_000 })
+      // The toolbar has no Show as switch any more (#3125).
+      await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByTestId('show-mode')).toHaveCount(0)
+      const show = await openShowAs(page, width === 390)
+      // Phone position (#3125): Show as is the first section of the View options sheet, above everything else in it.
+      const viewPanel = page.getByRole('dialog', { name: 'View options' })
+      await expect(viewPanel.getByTestId('show-mode')).toBeVisible()
+      await expect(show).toBeInViewport()
+      expect(await viewPanel.evaluate((p) => p.querySelector('h2')?.nextElementSibling?.getAttribute('data-testid'))).toBe('show-mode')
       await show.getByRole('button', { name: 'Children' }).click()
       await expect(page).toHaveURL(/show=children/)
       const mode = page.getByTestId('children-mode')
@@ -101,12 +123,12 @@ for (const width of [390, 1440]) {
           const box = await target.boundingBox()
           if (box) expect(box.height, await target.innerText()).toBeGreaterThanOrEqual(44)
         }
-        const toggle = page.getByTestId('show-mode').getByRole('button', { name: 'Children' })
+        const toggle = (await openShowAs(page, true)).getByRole('button', { name: 'Children' })
         expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       }
 
       // Back to Cards clears the mode and the lane.
-      await page.getByTestId('show-mode').getByRole('button', { name: 'Cards' }).click()
+      await (await openShowAs(page, width === 390)).getByRole('button', { name: 'Cards' }).click()
       await expect(page).not.toHaveURL(/show=children/)
       await expect(page).not.toHaveURL(/lane=/)
     })

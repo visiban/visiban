@@ -9,6 +9,7 @@ import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
+import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
 
 interface Props {
@@ -59,6 +60,29 @@ interface Props {
    * shown, and drawn first, so they live in the View menu (and, on phones, behind Filters through the handoff).
    */
   childrenOptions?: React.ReactNode;
+  /**
+   * View › Show as (#3125), the first section: Cards / Children / Matrix. Passed only where the board offers more
+   * than one mode, on the Board tab.
+   */
+  showAs?: { modes: BoardShowMode[]; current: BoardShowMode; onChange: (mode: BoardShowMode) => void };
+  /** The child-board hint on the trigger (#3125); `null` or absent on a board with no child boards. */
+  childBoards?: ChildBoardHint | null;
+  /** Give-way step 2 (#3123): the hint shortens to the badge (glyph and count). Phones always show the badge. */
+  childBoardsBadge?: boolean;
+  /** A lane's in-progress count to quote under Show as ("Children 12 in progress"); null quotes no number. */
+  laneExampleCount?: number | null;
+}
+
+const SHOW_AS_LABEL: Record<BoardShowMode, string> = { cards: "Cards", children: "Children", matrix: "Matrix" };
+
+/** The child-board glyph: a board with a smaller board under it. Decorative; the trigger's name carries the count. */
+function ChildBoardGlyph() {
+  return (
+    <svg aria-hidden="true" data-testid="child-board-glyph" className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <rect x="1.75" y="1.75" width="8.5" height="6.5" rx="1" />
+      <path d="M6 8.25v3.5a1 1 0 0 0 1 1h6.25a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1h-3" />
+    </svg>
+  );
 }
 
 const PANEL_WIDTH = 320
@@ -230,6 +254,25 @@ export default function BoardViewMenu(props: Props) {
     >
       <h2 className="text-sm font-semibold text-fg">View</h2>
 
+      {props.showAs && (
+        // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.
+        <div role="group" aria-label="Show as" aria-keyshortcuts={props.phoneHandoff ? undefined : "M"} data-testid="show-mode">
+          <span className={SECTION_LABEL}>Show as{!props.phoneHandoff && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
+          <div className="flex border border-line-strong rounded overflow-hidden">
+            {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0))}
+          </div>
+          <dl data-testid="show-as-definitions" className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+            {props.showAs.modes.map((m) => (
+              <div key={m} className="contents">
+                <dt className="font-semibold text-fg-secondary">{SHOW_AS_LABEL[m]}</dt>
+                <dd className="m-0 text-fg-secondary">{m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Lanes against a dimension, as a grid."}</dd>
+              </div>
+            ))}
+          </dl>
+          {props.showAs.modes.includes("children") && <p className={SECTION_HINT}>{laneWayInLine(props.laneExampleCount ?? null)}</p>}
+        </div>
+      )}
+
       {/* Children mode: only the options it honors; the Cards-only controls are absent (#2370). */}
       {props.childrenOptions ?? (<>
 
@@ -289,6 +332,20 @@ export default function BoardViewMenu(props: Props) {
         </label>
       )}
 
+      {/* Canvas order (#3125): Show archived before the On the card line. */}
+      <div className="border-t border-line pt-2">
+        <button
+          type="button"
+          aria-pressed={props.showArchived}
+          aria-keyshortcuts="Y"
+          onClick={props.onToggleArchived}
+          className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
+        >
+          <ActiveMark active={props.showArchived} />
+          <span className="flex-1 text-left">{props.showArchived ? "Hide archived cards" : "Show archived cards"}</span>
+          <kbd aria-hidden="true" className="text-xs text-fg-secondary">Y</kbd>
+        </button>
+      </div>
       <div className="flex items-start justify-between gap-2 border-t border-line pt-2">
         <p className="min-w-0 text-xs text-fg-secondary break-words" data-testid="view-menu-card-fields">
           On the card:{" "}
@@ -305,27 +362,15 @@ export default function BoardViewMenu(props: Props) {
         )}
       </div>
 
-      <div className="border-t border-line pt-2">
-        <button
-          type="button"
-          aria-pressed={props.showArchived}
-          aria-keyshortcuts="Y"
-          onClick={props.onToggleArchived}
-          className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
-        >
-          <ActiveMark active={props.showArchived} />
-          <span className="flex-1 text-left">{props.showArchived ? "Hide archived cards" : "Show archived cards"}</span>
-          <kbd aria-hidden="true" className="text-xs text-fg-secondary">Y</kbd>
-        </button>
-      </div>
       </>)}
     </div>
   ) : null;
 
+  const hint = props.childBoards ?? null;
   return (
     <>
       {/* #3041: the label is sr-only on phones, so the shared Tooltip names the icon (focus and hover); no native title. */}
-      <Tooltip content="View" disabled={open}>
+      <Tooltip content={viewTriggerTooltip(hint)} disabled={open}>
       <button
         ref={triggerRef}
         type="button"
@@ -334,6 +379,8 @@ export default function BoardViewMenu(props: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
+        // #3125: with a child-board hint the name says so in every form ("View options, this board has 4 child boards").
+        aria-label={hint ? viewTriggerName(hint) : undefined}
         data-tour-step="view-menu"
         className={`${props.phoneHandoff ? "max-sm:hidden " : ""}inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
@@ -342,6 +389,17 @@ export default function BoardViewMenu(props: Props) {
         {props.icon}
         {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
         <span className="max-sm:sr-only">View</span>
+        {hint && (
+          // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
+          // never the active-filter tint).
+          <>
+            <span aria-hidden="true" data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-sm:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
+            <span aria-hidden="true" data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-sm:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
+              <ChildBoardGlyph />
+              {hint.count != null && hint.count}
+            </span>
+          </>
+        )}
         <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>

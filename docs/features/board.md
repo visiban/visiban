@@ -66,7 +66,7 @@ The header never tucks away. On a phone, Live, Activity and the menu stay in the
 
 **The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
-**View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
+**View menu:** a panel with the display controls, in order: **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one, with a line defining each; <kbd>M</kbd> cycles them), **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), **Show archived cards**, and an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only). **Collapse all** / **Expand all** for swimlanes are in the Lanes menu. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
 **Board actions menu (⋮):** see the header list above. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
@@ -318,20 +318,20 @@ A JSON [export](export-import.md#board-settings-in-a-json-export) carries the sw
 
 ## The board toolbar
 
-On the Board tab the toolbar is one measured row that gives way step by step (below) instead of wrapping. From left to right:
+On the Board tab the toolbar is one measured row that gives way step by step (below) instead of wrapping. It fits on one row at 1280px and wider; a narrower window or a wider system font makes it give way, and only past the last step does it wrap. From left to right:
 
 - **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
 - **Filters**, which opens the [Filter panel](filtering.md#filter-panel), with a count while any filter is on.
 - **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning. **Go to lane** and **Collapse all** (or **Expand all**) follow it.
-- **View**, which opens the View menu, then **Cards / Children / Matrix** when the board offers more than one.
+- **View**, which opens the View menu. Its first section, **Show as**, switches **Cards / Children / Matrix** when the board offers more than one (<kbd>M</kbd> cycles them). On a board whose cards have children the button reads **View · 4 child boards**, or **View · Child boards** when more than one lane draws from child boards and no exact count is known.
 - The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
 - **+ Column** (board admins) appends a column.
 
 **When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
 
 1. The count shortens to **N cards** (point at it for the full text).
-2. *(Reserved for the View button's child-board hint.)*
+2. The View button's child-board hint shortens to a badge: the child-board glyph and the count (just the glyph when there is no exact count).
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
 5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").
