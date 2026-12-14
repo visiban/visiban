@@ -56,7 +56,7 @@ async function openNewBoard(page: Page) {
   await expect(page.getByRole('dialog')).toBeVisible()
 }
 
-for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
+for (const [width, height] of [[1024, 768], [768, 1024], [390, 844], [320, 700]] as const) {
   test.describe(`touch targets at ${width}px`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
 
@@ -110,6 +110,11 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       }
       // Below 900px a board header shows only the last crumb (#3122); Boards is reached from the drawer.
       if (width >= 900) header.boards = banner.getByRole('link', { name: 'Boards' })
+      // #3122: Live, Activity and Board actions are in the header row from 640px, after the tabs on a phone. A
+      // healthy Live dot is not drawn on a phone (it shows only when degraded), so it is measured from 640px.
+      if (width >= 640) header.live = banner.getByRole('button', { name: /^Live, / })
+      header.activity = page.getByRole('button', { name: 'Activity', exact: true })
+      header.boardActions = page.getByRole('button', { name: 'Board actions', exact: true })
       await expectHitAreas(header, 44)
 
       // The switcher's option rows (BoardSwitcher) take the same lift.
@@ -153,6 +158,9 @@ for (const width of [640, 767]) {
       star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
       health: banner.getByRole('button', { name: /^Health status/ }),
       boardName: banner.getByRole('button', { name: /switch board$/ }),
+      live: banner.getByRole('button', { name: /^Live, / }),
+      activity: banner.getByRole('button', { name: 'Activity', exact: true }),
+      boardActions: banner.getByRole('button', { name: 'Board actions', exact: true }),
     }, 44)
   })
   })
