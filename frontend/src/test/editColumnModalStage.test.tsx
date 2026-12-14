@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 
@@ -13,10 +13,11 @@ vi.mock('../api/boards', () => ({
   updateColumn: vi.fn(),
   createCustomFieldDefinition: vi.fn(),
   saveColumnStage: vi.fn(),
+  saveColumnConfiguration: vi.fn(),
   updateCustomFieldDefinition: vi.fn(),
   getStageCardCounts: vi.fn(() => Promise.resolve([])),
 }))
-import { saveColumnStage, updateColumn } from '../api/boards'
+import { createCustomFieldDefinition, getStageCardCounts, saveColumnConfiguration, saveColumnStage, updateCustomFieldDefinition } from '../api/boards'
 
 const column: Column = {
   id: 5, uid: 'c5', name: 'Discovery', position: 1, color: '#000', wip_limit: null, weight_limit: null,
@@ -27,7 +28,10 @@ const column: Column = {
 const lanes = [{ id: 3, name: 'APAC', not_applicable_field_ids: [41] }] as unknown as Swimlane[]
 const defs = [{ id: 41, name: 'Technical', is_dimension: true }] as unknown as CustomFieldDefinition[]
 
-const SAVED_NOTE = 'Stage saved. Your other changes are not saved yet.'
+const save = vi.mocked(saveColumnConfiguration)
+const conflict409 = (conflicts: unknown) => Object.assign(new Error('409'), {
+  response: { status: 409, data: { code: 'configuration_conflict', detail: 'Nothing was saved: someone else changed the same setting.', conflicts } },
+})
 const renderModal = (over: Partial<Parameters<typeof ColumnSettingsDialog>[0]> = {}) => render(
   <ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} {...over} />,
 )
@@ -47,87 +51,238 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     expect(screen.getByRole('button', { name: 'Cancel' }).className).toContain('max-sm:min-h-11')
   })
 
-  it('seeds lane exceptions from the lanes the caller passes, with Save in the fixed footer', () => {
+  it('seeds lane exceptions from the lanes the caller passes, with no Save stage of its own (#3116)', () => {
     renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     expect(screen.getByText('APAC: Technical is not applicable')).toBeInTheDocument()
-    expect(screen.getByTestId('stage-footer')).toContainElement(screen.getByRole('button', { name: 'Save stage' }))
+    expect(screen.queryByRole('button', { name: /Save stage/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stage-saves-alone')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stage-settings-footer')).not.toBeInTheDocument()
   })
 
-  it('keeps Stage drafts across tab switches and warns about other tabs (G2)', () => {
+  it('keeps Stage drafts across tab switches and counts them in the one Save (G2, #3116)', () => {
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
     fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
-    expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('2 unsaved changes')
     fireEvent.click(screen.getByRole('tab', { name: /^General/ }))
-    expect(screen.queryByRole('button', { name: 'Save stage' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
   })
 
-  it('closes after Save stage when no other tab has unsaved edits', async () => {
-    const saved = { ...column, name: 'Discovery' }
-    vi.mocked(saveColumnStage).mockResolvedValue({ column: saved, remapped: [{ id: 1, gates_passed: 0, version: 2 }] })
-    const onUpdated = vi.fn(); const onClose = vi.fn()
-    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
-    expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
-    fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(onUpdated).toHaveBeenCalledWith({ ...saved, remapped: [{ id: 1, gates_passed: 0, version: 2 }] })
-  })
-
-  it('keeps Settings drafts when Save stage runs, then hands the board the stage on Save (#2368)', async () => {
-    const stageSaved = { ...column, sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Building' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] }
-    const remapped = [{ id: 7, gates_passed: 0, version: 3 }]
-    vi.mocked(saveColumnStage).mockResolvedValue({ column: stageSaved, remapped })
-    vi.mocked(updateColumn).mockResolvedValue({ ...stageSaved, name: 'Discovery 2' } as Column)
+  it('saves every section in one configuration PUT with only changed fields and their base, and stays open (#3116)', async () => {
+    const saved = { ...column, name: 'Discovery 2', sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Building' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
+    const remapped = [{ id: 7, gates_passed: 0, version: 3 }, { id: 8, gates_passed: 0, version: 4, archived: true }]
+    save.mockReset().mockResolvedValue({ column: saved, remapped })
     const onUpdated = vi.fn(); const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
     fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    screen.getByRole('button', { name: 'Save stage' }).focus()
-    // Focus as of the DOM change that first shows the notice (#2609): the remount has just destroyed the
-    // focused Save stage button, so a focus move left to a passive effect is still on <body> here.
-    let focusedWithNotice: Element | null = null
-    const observer = new MutationObserver(() => {
-      if (!focusedWithNotice && screen.queryByText(SAVED_NOTE)) focusedWithNotice = document.activeElement
-    })
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    expect(await screen.findByText(SAVED_NOTE)).toBeInTheDocument()
-    observer.disconnect()
-    expect(focusedWithNotice).toBe(screen.getByRole('tab', { name: /^Stage/ }))
-    expect(onClose).not.toHaveBeenCalled()
-    expect(onUpdated).not.toHaveBeenCalled()
-    expect(screen.getByRole('tab', { name: /^Stage/ })).toHaveFocus()
-    // The panel reseeds from the saved stage, so a second save sends its rows.
-    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    fireEvent.click(screen.getByRole('tab', { name: /^General/ }))
-    expect(screen.getByLabelText('Name *')).toHaveValue('Discovery 2')
+    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Security' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    fireEvent.change(screen.getByLabelText('Track 1 name'), { target: { value: 'Tech' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(onUpdated).toHaveBeenCalledWith({ ...stageSaved, name: 'Discovery 2', remapped })
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saving…')
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saved · 1 card and 1 archived card moved to Building'))
+    expect(save).toHaveBeenCalledTimes(1)
+    const [boardId, colId, body] = save.mock.calls[0]
+    expect([boardId, colId]).toEqual([9, 5])
+    expect(body.column).toEqual({ name: 'Discovery 2' })
+    expect(body.base).toEqual({
+      column: { name: 'Discovery' },
+      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
+    })
+    const ref = (body.stage!.tracks as (number | string)[])[1]
+    expect(typeof ref).toBe('string')
+    expect(body.stage).toEqual({
+      sub_columns: [{ id: 11, name: 'Building' }, { id: 12, name: 'Ready' }],
+      tracks: [41, ref],
+      not_applicable: [{ swimlane_id: 3, field_id: 41 }],
+    })
+    expect(body.tracks_fields).toEqual([{ ref, name: 'Security' }, { id: 41, name: 'Tech' }])
+    // Nothing is created, renamed or saved outside the one request.
+    expect(createCustomFieldDefinition).not.toHaveBeenCalled()
+    expect(updateCustomFieldDefinition).not.toHaveBeenCalled()
+    expect(saveColumnStage).not.toHaveBeenCalled()
+    // The dialog stays open; the draft re-bases and the board gets the column (and every remap) on close.
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('column-settings-edited-general')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('column-settings-edited-stage')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onUpdated).toHaveBeenCalledWith({ ...saved, remapped })
+    expect(onClose).toHaveBeenCalled()
   })
 
-  it('hands a saved stage to the board when the modal is canceled afterward (#2368)', async () => {
-    const remapped = [{ id: 7, gates_passed: 0, version: 3 }]
-    vi.mocked(saveColumnStage).mockClear()
-    vi.mocked(saveColumnStage).mockResolvedValue({ column, remapped })
-    const onUpdated = vi.fn(); const onClose = vi.fn()
-    renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
+  it('a second save reads its base from the column the first save returned (#3116)', async () => {
+    const saved = { ...column, name: 'Discovery 2' } as Column
+    save.mockReset().mockResolvedValue({ column: saved, remapped: [] })
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent(/^Saved$/))
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][2]).toEqual({ column: { name: 'Discovery 3' }, base: { column: { name: 'Discovery 2' } } })
+  })
+
+  it('Save with nothing changed closes without a request', () => {
+    save.mockReset()
+    const onClose = vi.fn()
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onClose })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('names the card count on Save when a stage edit moves cards, active and archived apart (#3116)', async () => {
+    vi.mocked(getStageCardCounts).mockResolvedValueOnce([{ id: 11, cards: 0, archived_cards: 0 }, { id: 12, cards: 2, archived_cards: 1 }])
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    await waitFor(() => expect(getStageCardCounts).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save and move 3 cards' })).toBeInTheDocument())
+    expect(screen.getByTestId('stage-consequences')).toHaveTextContent('2 cards and 1 archived card will move from Ready back to the plain Discovery column.')
+  })
+
+  it('a failed save marks each edited section Not saved and keeps the draft (#3116)', async () => {
+    save.mockReset().mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500, data: {} } }))
+    const onClose = vi.fn()
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
     fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    await screen.findByText('Stage saved. Your other changes are not saved yet.')
-    // A second Save stage while still dirty accumulates the remap.
-    fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    await waitFor(() => expect(saveColumnStage).toHaveBeenCalledTimes(2))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    // #3115: the unsaved Name edit asks first; Discard still hands the board the saved stage.
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(onUpdated).toHaveBeenCalledWith({ ...column, remapped: [...remapped, ...remapped] })
-    expect(onClose).toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Nothing was saved. Something went wrong. Try again. Your edits are kept.'))
+    expect(screen.getByTestId('column-settings-not-saved-general')).toHaveTextContent('Not saved')
+    expect(screen.getByTestId('column-settings-not-saved-stage')).toHaveTextContent('Not saved')
+    expect(screen.queryByTestId('column-settings-not-saved-limits')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    expect(onClose).not.toHaveBeenCalled()
+    // Focus stays on Save (busy, never disabled), so a retry is one key away.
+    expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled()
+  })
+
+  it('a 400 names the server message, section-keyed', async () => {
+    save.mockReset().mockRejectedValue(Object.assign(new Error('400'), { response: { status: 400, data: { stage: { sub_columns: ['Sub-column names must be different.'] } } } }))
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Nothing was saved. Sub-column names must be different. Your edits are kept.'))
+  })
+
+  it('a 409 names their value and yours, marks the section, keeps the draft, and Save again sends their value as base (#3116)', async () => {
+    save.mockReset().mockRejectedValueOnce(conflict409({
+      column: { name: { current: 'Theirs', base: 'Discovery' } },
+      stage: { sub_columns: { current: [{ id: 11, name: 'Triage' }, { id: 12, name: 'Ready' }], base: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }] } },
+    })).mockResolvedValueOnce({ column: { ...column, name: 'Mine' }, remapped: [] })
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const status = screen.getByTestId('column-settings-status')
+    await waitFor(() => expect(status).toHaveTextContent('Nothing was saved: someone else changed the same setting.'))
+    expect(status).toHaveTextContent('Name: theirs Theirs, yours Mine.')
+    expect(status).toHaveTextContent('Sub-columns: theirs Triage, Ready, yours Building, Ready.')
+    expect(screen.getByTestId('column-settings-not-saved-general')).toBeInTheDocument()
+    expect(screen.getByTestId('column-settings-not-saved-stage')).toBeInTheDocument()
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    fireEvent.click(screen.getByRole('button', { name: 'Save again' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][2].base).toEqual({
+      column: { name: 'Theirs' },
+      stage: { sub_columns: [{ id: 11, name: 'Triage' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
+    })
+  })
+
+  it('a network failure blames the connection, and the next edit clears the failure', async () => {
+    save.mockReset().mockRejectedValue(new Error('Network Error'))
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const status = screen.getByTestId('column-settings-status')
+    await waitFor(() => expect(status).toHaveTextContent('Nothing was saved. Check your connection and try again. Your edits are kept.'))
+    expect(screen.getByTestId('column-settings-not-saved-general')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 3' } })
+    expect(status).toHaveTextContent('1 unsaved change')
+    expect(screen.queryByTestId('column-settings-not-saved-general')).not.toBeInTheDocument()
+    expect(screen.getByTestId('column-settings-edited-general')).toBeInTheDocument()
+  })
+
+  it('a board update after an edit does not become its base, so the save can still conflict (#3116)', async () => {
+    save.mockReset().mockResolvedValue({ column: { ...column, name: 'Mine' }, remapped: [] })
+    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    // Another admin renames the column and its first sub-column after these edits.
+    const theirs = { ...column, name: 'Theirs', sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
+    rerender(<ColumnSettingsDialog boardId={9} column={theirs} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByTestId('column-settings-conflict')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    expect(save.mock.calls[0][2].base).toEqual({
+      column: { name: 'Discovery' },
+      stage: { sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }], tracks: [41], not_applicable: [{ swimlane_id: 3, field_id: 41 }] },
+    })
+  })
+
+  it('a lane exception changed elsewhere raises the banner over a dirty Stage, keeps the seen base, and a 409 names it (#3116)', async () => {
+    save.mockReset().mockRejectedValueOnce(conflict409({
+      stage: { not_applicable: { current: [], base: [{ swimlane_id: 3, field_id: 41 }] } },
+    })).mockResolvedValueOnce({ column, remapped: [] })
+    const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    // Another admin removes APAC's exception: only the lanes change, the column does not.
+    const cleared = [{ id: 3, name: 'APAC', not_applicable_field_ids: [] }] as unknown as Swimlane[]
+    rerender(<ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={cleared} customFieldDefinitions={defs} />)
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Stage.')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    expect(save.mock.calls[0][2].base?.stage?.not_applicable).toEqual([{ swimlane_id: 3, field_id: 41 }])
+    expect(save.mock.calls[0][2].stage?.not_applicable).toEqual([{ swimlane_id: 3, field_id: 41 }])
+    const status = screen.getByTestId('column-settings-status')
+    await waitFor(() => expect(status).toHaveTextContent('Lane exceptions: theirs none, yours 1 exception.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save again' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][2].base?.stage?.not_applicable).toEqual([])
+  })
+
+  it('an edit made while the save is in flight survives it and stays unsaved (#3116)', async () => {
+    let resolve: (v: Awaited<ReturnType<typeof saveColumnConfiguration>>) => void = () => {}
+    save.mockReset().mockReturnValueOnce(new Promise((r) => { resolve = r }))
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine too' } })
+    await act(async () => { resolve({ column: { ...column, name: 'Mine' } as Column, remapped: [] }) })
+    expect(screen.getByLabelText('Name *')).toHaveValue('Mine too')
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('1 unsaved change')
+  })
+
+  it('a tracks conflict names a new track and a renamed one as the panel shows them; Save again keeps the card count (#3116)', async () => {
+    vi.mocked(getStageCardCounts).mockResolvedValueOnce([{ id: 11, cards: 0, archived_cards: 0 }, { id: 12, cards: 1, archived_cards: 0 }])
+    save.mockReset().mockRejectedValueOnce(conflict409({ stage: { tracks: { current: [], base: [41] } } }))
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    await waitFor(() => expect(getStageCardCounts).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText('Track 1 name'), { target: { value: 'Tech' } })
+    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Security' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save and move 1 card' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Tracks: theirs none, yours Tech, Security.'))
+    expect(screen.getByRole('button', { name: 'Save again and move 1 card' })).toBeInTheDocument()
+  })
+
+  it('blocks Save while the stage draft is invalid and says why', () => {
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Ready' } })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Stage: Sub-column names must be different.')
   })
 })
 
@@ -153,57 +308,6 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
     mockBoard = null
   })
 
-  it('footer Save with unsaved Stage edits saves the other sections and stays open, holding the column until close (#3115)', async () => {
-    const updated = { ...column, name: 'Discovery 2', version: 7 } as Column
-    vi.mocked(updateColumn).mockClear().mockResolvedValue(updated)
-    const onUpdated = vi.fn(); const onClose = vi.fn()
-    renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
-    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
-    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(updateColumn).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent("Saved. Save doesn't include Stage."))
-    expect(onClose).not.toHaveBeenCalled()
-    expect(onUpdated).not.toHaveBeenCalled()
-    // The Stage edit survives, and the draft is re-based: General is no longer edited.
-    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    expect(screen.queryByTestId('column-settings-edited-general')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
-    // Closing (Stage still dirty) asks; Discard hands the board the saved column.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(onUpdated).toHaveBeenCalledWith({ ...updated, remapped: [] })
-    expect(onClose).toHaveBeenCalled()
-  })
-
-  it('footer Save clears the changed-elsewhere banner for edits it just saved (#3115)', async () => {
-    vi.mocked(updateColumn).mockClear().mockResolvedValue({ ...column, name: 'Mine', version: 8 } as Column)
-    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
-    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
-    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    rerender(<ColumnSettingsDialog boardId={9} column={{ ...column, name: 'Theirs' }} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
-    expect(screen.getByTestId('column-settings-conflict')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saved.'))
-    expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
-  })
-
-  it.each([['seen before the footer Save', true], ['first seen in the Save response', false]])('a Stage change from elsewhere, %s, still warns after the footer Save (#3115)', async (_, broadcastFirst) => {
-    const theirs = [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }]
-    vi.mocked(updateColumn).mockClear().mockResolvedValue({ ...column, name: 'Mine', sub_columns: theirs, version: 8 } as Column)
-    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
-    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
-    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    if (broadcastFirst) rerender(<ColumnSettingsDialog boardId={9} column={{ ...column, sub_columns: theirs } as Column} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saved.'))
-    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save stage would replace the other change to Stage.')
-    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-  })
-
   it('a change to Stage elsewhere re-seeds a clean Stage panel without moving focus (#3115)', () => {
     const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Doing')
@@ -220,7 +324,7 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
     const changed = { ...column, sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
     rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save stage would replace the other change to Stage.')
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Stage.')
     // An unrelated change (the name) never touches Stage.
     rerender(<ColumnSettingsDialog boardId={9} column={{ ...changed, name: 'Renamed' }} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
@@ -241,7 +345,7 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
       expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Stage' }))
       fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
       fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
-      expect(screen.getByTestId('stage-saves-alone').closest('[hidden]')).not.toBeNull()
+      expect(screen.getByTestId('stage-section').closest('[hidden]')).not.toBeNull()
       expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Stage/ }))
       expect(screen.getByTestId('column-settings-edited-stage')).toHaveTextContent('Edited')
       fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))

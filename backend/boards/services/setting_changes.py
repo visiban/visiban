@@ -162,3 +162,202 @@ def record_column_staleness_change(*, column, actor, old_value):
         setting=f"column:{column.uid}:staleness",
         old_value=old_value, new_value=new_value,
     )
+
+
+# ── Column configuration (#3117) ────────────────────────────────────────────
+#
+# Stage, Count as completed (``is_done``), policy and entry requirement changes
+# were unaudited: a column save left only a ``column.updated`` feed row, with
+# no old value, pruned after ``BOARD_EVENT_RETENTION_DAYS``. ``is_done`` matters
+# most because it re-buckets past flow metrics. Each setting is one row named
+# ``column:<uid>:<setting>`` (the uid survives a rename), like staleness.
+#
+# ``BoardSettingChange`` values are at most 100 characters, so a list-valued
+# setting is stored as a short readable summary plus an 8-character digest of
+# the full value: two different lists never read as the same value, and the
+# summary still says what kind of change it was.
+
+VALUE_MAX = 100
+
+
+def _digest(value):
+    import hashlib
+    import json
+
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()[:8]
+
+
+def _fit(text):
+    return text if len(text) <= VALUE_MAX else f"{text[:VALUE_MAX - 1]}…"
+
+
+def column_policy_value(column):
+    """The audited text of ``column.policy``: ``""`` when it has none."""
+    policy = column.policy
+    if not policy:
+        return ""
+    entry = policy.get("entry") or []
+    done = policy.get("done") or []
+    mode = policy.get("mode") or "advisory"
+    return _fit(f"{mode} · entry {len(entry)} · done {len(done)} · {_digest(policy)}")
+
+
+def column_requirements_value(column):
+    """The audited text of a column's entry requirements and their mode.
+
+    ``""`` when it has neither. Read from the database, so call it under the
+    column lock before the save and again after it.
+    """
+    from ..models import Column, ColumnEntryRequirement
+
+    rows = list(
+        ColumnEntryRequirement.objects.filter(column_id=column.pk).order_by("position", "id")
+        .values_list("field_definition_id", "field_set_id", "operator", "operand")
+    )
+    mode = Column.objects.filter(pk=column.pk).values_list("entry_enforcement", flat=True).first()
+    if not rows and not mode:
+        return ""
+    noun = "requirement" if len(rows) == 1 else "requirements"
+    return _fit(f"{mode or 'off'} · {len(rows)} {noun} · {_digest(rows)}")
+
+
+def column_stage_state(column):
+    """``(key, text)`` for a column's stage: sub-columns, tracks and lane exceptions.
+
+    ``key`` compares by sub-column names, track field ids and the
+    ``(swimlane_id, field_id)`` "not applicable" pairs of this stage's tracks,
+    so renaming a track's field is not a stage change but adding or removing a
+    lane exception is. ``text`` names the sub-columns and tracks for the
+    reader and counts the exceptions, with a digest of the pairs so two
+    different sets of exceptions never read the same.
+    """
+    from ..models import StageTrack, SubColumn
+    from .stages import stage_lane_exceptions
+
+    subs = list(SubColumn.objects.filter(column_id=column.pk).order_by("position", "id").values_list("name", flat=True))
+    tracks = list(
+        StageTrack.objects.filter(column_id=column.pk).order_by("position", "id")
+        .values_list("field_definition_id", "field_definition__name")
+    )
+    pairs = stage_lane_exceptions([t[0] for t in tracks])
+    key = (tuple(subs), tuple(t[0] for t in tracks), tuple(pairs))
+    if not subs and not tracks:
+        return key, ""
+    text = " > ".join(subs) if subs else "plain"
+    if tracks:
+        text += " · tracks: " + ", ".join(name for _id, name in tracks)
+    suffix = ""
+    if pairs:
+        noun = "lane exception" if len(pairs) == 1 else "lane exceptions"
+        suffix = f" · {len(pairs)} {noun} {_digest(pairs)}"
+    if len(text) + len(suffix) > VALUE_MAX:
+        text = f"{text[:VALUE_MAX - 10 - len(suffix)]}… {_digest(key)}"
+    return key, text + suffix
+
+
+def record_column_stage_change(*, column, actor, before):
+    """One ``column:<uid>:stage`` row when the stage changed (#3117).
+
+    Lane exceptions are part of the stage (see :func:`column_stage_state`), so
+    an exception edit alone writes a row too.
+
+    ``before`` is :func:`column_stage_state` read under the stage locks before
+    the save; call this after it, in the same transaction.
+    """
+    key, text = column_stage_state(column)
+    if key == before[0]:
+        return None
+    return BoardSettingChange.objects.create(
+        board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:stage",
+        old_value=before[1], new_value=text,
+    )
+
+
+def record_column_requirements_change(*, column, actor, old_value):
+    """One ``column:<uid>:entry_requirements`` row when they changed (#3117)."""
+    new_value = column_requirements_value(column)
+    if new_value == old_value:
+        return None
+    return BoardSettingChange.objects.create(
+        board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:entry_requirements",
+        old_value=old_value, new_value=new_value,
+    )
+
+
+def snapshot_column_settings(column):
+    """The audited column-row values (``is_done``, policy) as they are now."""
+    return {"is_done": column.is_done, "policy": column_policy_value(column)}
+
+
+def record_column_setting_changes(*, column, actor, before):
+    """Audit ``is_done`` and policy changes on one column (#3117).
+
+    ``before`` is :func:`snapshot_column_settings` of the row read under the
+    column lock; call this after the save, in the same transaction.
+
+    Marking the commitment column done already writes the #2968 row (the
+    commitment point reads as unset from then on). That row is the record of
+    this change, so no ``is_done`` row is written beside it: one action, one
+    row. Every other ``is_done`` flip, including un-marking the commitment
+    column, writes ``column:<uid>:is_done``.
+    """
+    rows = []
+    if column.is_done != before["is_done"]:
+        lost = None
+        if column.is_done:
+            lost = record_commitment_column_lost(board_id=column.board_id, column=column, actor=actor)
+        if lost is None:
+            rows.append(BoardSettingChange(
+                board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:is_done",
+                old_value=_as_text(before["is_done"]), new_value=_as_text(column.is_done),
+            ))
+    policy = column_policy_value(column)
+    if policy != before["policy"]:
+        rows.append(BoardSettingChange(
+            board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:policy",
+            old_value=before["policy"], new_value=policy,
+        ))
+    if rows:
+        BoardSettingChange.objects.bulk_create(rows)
+    return rows
+
+
+def snapshot_column_cascade(column_ids):
+    """Stage and entry requirement audit values of columns a cascade will change.
+
+    A delete that cascades into columns (a dimension field taking its stage
+    tracks, lane exceptions and entry requirements; a field set taking its
+    set-complete requirements) writes no column row of its own, so the caller
+    reads this before the delete, in the same transaction, and passes it to
+    :func:`record_column_cascade_changes` after it (#3117).
+    """
+    from ..models import Column
+
+    if not column_ids:
+        return []
+    return [
+        (column, column_stage_state(column), column_requirements_value(column))
+        for column in Column.objects.filter(pk__in=column_ids).order_by("position", "pk")
+    ]
+
+
+def lane_exception_column_ids(board_id, lane_ids):
+    """The board's columns whose stage tracks a field these lanes mark not applicable."""
+    from ..models import StageTrack, SwimlaneTrackException
+
+    return list(
+        StageTrack.objects.filter(
+            column__board_id=board_id,
+            field_definition_id__in=SwimlaneTrackException.objects.filter(
+                swimlane_id__in=lane_ids,
+            ).values("field_definition_id"),
+        ).values_list("column_id", flat=True).distinct()
+    )
+
+
+def record_column_cascade_changes(*, snapshot, actor):
+    """``column:<uid>:stage`` and ``column:<uid>:entry_requirements`` rows for a cascade."""
+    for column, stage_before, requirements_before in snapshot:
+        record_column_stage_change(column=column, actor=actor, before=stage_before)
+        record_column_requirements_change(column=column, actor=actor, old_value=requirements_before)

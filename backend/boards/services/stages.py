@@ -12,10 +12,11 @@ column. As in ``move_card`` (#1567), the card set is re-read once the column
 row is held, since a move may have committed a card into the column while
 this save waited; the attempt is retried when that happens.
 
-A save that sends ``tracks`` takes the board row before anything else
-(``FOR NO KEY UPDATE``, #2891), so the Dimensions switch it reads cannot be
-turned off under it: board, then cards, then the column, the order every
-board-scoped write takes.
+Every save takes the board row before anything else (``FOR NO KEY UPDATE``,
+#2891; every save, not only one that sends ``tracks``, since #3116), so the
+Dimensions switch it reads cannot be turned off under it: board, then cards,
+then the column, the order every board-scoped write takes
+(``lock_stage_rows``).
 
 When the save changes tracks, the definition rows of the old and new track
 fields come next (``lock_track_fields``, #2835): **cards, then the column, then
@@ -278,6 +279,21 @@ def stage_card_counts(*, board, column_id):
     return out
 
 
+def stage_lane_exceptions(field_ids):
+    """The sorted ``(swimlane_id, field_id)`` exceptions of these track fields.
+
+    Exceptions are keyed (swimlane, field), not by stage, so a stage's are the
+    ones naming its tracks. One query; the configuration save's ``base`` and
+    the stage audit row read the same set (#3116, #3117).
+    """
+    if not field_ids:
+        return []
+    return sorted(
+        SwimlaneTrackException.objects.filter(field_definition_id__in=field_ids)
+        .values_list("swimlane_id", "field_definition_id")
+    )
+
+
 def clear_orphan_lane_exceptions(field_ids):
     """Delete lane exceptions of fields no stage tracks any more; return the lane ids.
 
@@ -390,136 +406,186 @@ def _refuse_new_tracks_while_dimensions_off(*, board, column, fields):
         raise StageValidationError({"tracks": [DIMENSIONS_OFF_TRACK_MSG]})
 
 
+def lock_stage_rows(*, board, column_id):
+    """Lock board, the column's cards, then the column; return ``(column, cards)``.
+
+    The order every board-scoped write takes (board -> cards -> column). The
+    board row is taken on every stage save, not only one that sends
+    ``tracks`` (#2891), so this save, the column configuration save (#3116)
+    and the column PATCH (board, then column) share one order. The cards are
+    in pk order, archived included: they carry ``gates_passed`` too. Raises
+    ``_CellGainedCard`` when a card committed into the column while this
+    waited; the caller retries the attempt. Call inside ``transaction.atomic``.
+    """
+    if Board.objects.select_for_update(no_key=True).filter(pk=board.pk).first() is None:
+        raise ColumnNotFound()
+    locked_ids = list(
+        Card.objects.filter(board=board, column_id=column_id)
+        .select_for_update(of=("self",)).order_by("pk").values_list("pk", flat=True)
+    )
+    column = (
+        Column.objects.select_for_update(no_key=True)
+        .filter(board=board, pk=column_id).first()
+    )
+    if column is None:
+        raise ColumnNotFound()
+    cards = list(Card.objects.filter(board=board, column=column).order_by("pk"))
+    if {c.pk for c in cards} - set(locked_ids):
+        raise _CellGainedCard()
+    return column, cards
+
+
 def _save_stage_attempt(*, actor, board, column_id, data):
+    from .setting_changes import column_stage_state, record_column_stage_change
+
     with transaction.atomic():
-        if "tracks" in data:
-            # Board row first (#2891), the order every board-scoped write
-            # takes (board -> cards -> column), so the Dimensions switch read
-            # below cannot change until this commits.
-            if Board.objects.select_for_update(no_key=True).filter(pk=board.pk).first() is None:
-                raise ColumnNotFound()
-        # Cards first (pk order, archived included: they carry gates_passed too).
-        locked_ids = list(
-            Card.objects.filter(board=board, column_id=column_id)
-            .select_for_update(of=("self",)).order_by("pk").values_list("pk", flat=True)
-        )
-        column = (
-            Column.objects.select_for_update(no_key=True)
-            .filter(board=board, pk=column_id).first()
-        )
-        if column is None:
-            raise ColumnNotFound()
-        cards = list(Card.objects.filter(board=board, column=column).order_by("pk"))
-        if {c.pk for c in cards} - set(locked_ids):
-            raise _CellGainedCard()
-
-        old_subs = list(SubColumn.objects.filter(column=column).order_by("position", "id"))
-        remapped = []
-        if "sub_columns" in data:
-            plan = _clean_sub_columns(column, data["sub_columns"], old_subs)
-            changes = _remap(cards, old_subs, plan)
-            kept = {e.pk for e, _ in plan if e is not None}
-            SubColumn.objects.filter(column=column).exclude(pk__in=kept).delete()
-            # Two passes, like CustomFieldDefinition reorders: move kept rows
-            # off every final (position, name) first, then write the finals.
-            for existing, _name in plan:
-                if existing is not None:
-                    SubColumn.objects.filter(pk=existing.pk).update(
-                        position=existing.position + 100, name=f"~{existing.uid}",
-                    )
-            new_subs = []
-            for idx, (existing, name) in enumerate(plan):
-                if existing is None:
-                    new_subs.append(SubColumn.objects.create(column=column, position=idx, name=name))
-                else:
-                    SubColumn.objects.filter(pk=existing.pk).update(position=idx, name=name)
-                    existing.position, existing.name = idx, name
-                    new_subs.append(existing)
-            # Bulk writes (#2362): one INSERT for every transition and one
-            # UPDATE per target sub-column for the remapped cards, so the column lock is held for a
-            # constant number of queries however many cards the stage holds.
-            # The cards were locked first above, so lock order is unchanged.
-            transitions, updated = [], []
-            for card in cards:
-                if card.pk not in changes:
-                    continue
-                new, fell_back = changes[card.pk]
-                # A re-index passes no gate, so it writes no row (flow
-                # metrics would count a phantom pass); only a card whose own
-                # sub-column was removed falls back and is recorded.
-                if fell_back:
-                    transitions.extend(build_gate_transitions(
-                        card=card, column=column, sub_columns=new_subs,
-                        from_index=card.gates_passed, to_index=new, actor=actor,
-                        cause=CardGateTransition.Cause.STAGE_EDITED,
-                    ))
-                # The card rows are locked, so the version read above is
-                # current and +1 is the value the UPDATE writes.
-                card.gates_passed = new
-                card.version += 1
-                updated.append(card)
-                remapped.append({"id": card.pk, "gates_passed": new, "version": card.version})
-            if transitions:
-                CardGateTransition.objects.bulk_create(transitions)
-            # One conditional UPDATE per target index rather than bulk_update's
-            # CASE chain (a statement that grows with the card count, and that
-            # SQLite splits at its parameter limit). Every remapped card's
-            # version goes up by one, so only gates_passed differs, and a stage
-            # has at most four sub-columns: at most four UPDATEs.
-            by_target = {}
-            for card in updated:
-                by_target.setdefault(card.gates_passed, []).append(card.pk)
-            for new, pks in sorted(by_target.items()):
-                Card.objects.filter(pk__in=pks).update(gates_passed=new, version=F("version") + 1)
-
-        changed_lanes = set()
-        if "tracks" in data:
-            raw_tracks = _check_track_ids(data["tracks"])
-            # Old and new track fields, locked before tracks or is_dimension
-            # are read (#2835). The column is held, so its own tracks cannot
-            # change between this read and the lock.
-            lock_track_fields([board.pk], [
-                *StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True),
-                *raw_tracks,
-            ])
-            fields = _clean_tracks(board, raw_tracks)
-            _refuse_new_tracks_while_dimensions_off(board=board, column=column, fields=fields)
-            dropped = StageTrack.objects.filter(column=column).exclude(
-                field_definition__in=fields,
-            )
-            dropped_field_ids = list(dropped.values_list("field_definition_id", flat=True))
-            dropped.delete()
-            changed_lanes |= clear_orphan_lane_exceptions(dropped_field_ids)
-            existing = {t.field_definition_id: t for t in StageTrack.objects.filter(column=column)}
-            for idx, field in enumerate(fields):
-                if field.pk in existing:
-                    StageTrack.objects.filter(pk=existing[field.pk].pk).update(position=idx)
-                else:
-                    StageTrack.objects.create(column=column, field_definition=field, position=idx)
-
-        if "not_applicable" in data:
-            track_ids = set(
-                StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True)
-            )
-            pairs = _clean_exceptions(board, data["not_applicable"], track_ids)
-            current = set(
-                SwimlaneTrackException.objects.filter(
-                    swimlane__board=board, field_definition_id__in=track_ids,
-                ).values_list("swimlane_id", "field_definition_id")
-            )
-            for lane, field in current - pairs:
-                SwimlaneTrackException.objects.filter(
-                    swimlane_id=lane, field_definition_id=field,
-                ).delete()
-                changed_lanes.add(lane)
-            for lane, field in pairs - current:
-                SwimlaneTrackException.objects.create(
-                    swimlane_id=lane, field_definition_id=field, created_by=actor,
-                )
-                changed_lanes.add(lane)
-
+        column, cards = lock_stage_rows(board=board, column_id=column_id)
+        before = column_stage_state(column)
+        remapped, changed_lanes = apply_stage(actor=actor, board=board, column=column, cards=cards, data=data)
+        # #3117: one audit row when the sub-columns or tracks changed.
+        record_column_stage_change(column=column, actor=actor, before=before)
         _broadcast_stage(board, column, remapped, changed_lanes, actor)
     return column, remapped, changed_lanes
+
+
+def apply_stage(*, actor, board, column, cards, data):
+    """Write the stage parts of ``data``; return ``(remapped, changed_lanes)``.
+
+    The caller holds ``lock_stage_rows`` in an open transaction, audits the
+    saved column and broadcasts; other columns whose lane exceptions this
+    changes are audited here. No broadcast here, so the column configuration save (#3116)
+    sends one ``column.updated`` for the whole save.
+    """
+    from .setting_changes import record_column_cascade_changes, snapshot_column_cascade
+
+    old_subs = list(SubColumn.objects.filter(column=column).order_by("position", "id"))
+    remapped = []
+    if "sub_columns" in data:
+        plan = _clean_sub_columns(column, data["sub_columns"], old_subs)
+        changes = _remap(cards, old_subs, plan)
+        kept = {e.pk for e, _ in plan if e is not None}
+        SubColumn.objects.filter(column=column).exclude(pk__in=kept).delete()
+        # Two passes, like CustomFieldDefinition reorders: move kept rows
+        # off every final (position, name) first, then write the finals.
+        for existing, _name in plan:
+            if existing is not None:
+                SubColumn.objects.filter(pk=existing.pk).update(
+                    position=existing.position + 100, name=f"~{existing.uid}",
+                )
+        new_subs = []
+        for idx, (existing, name) in enumerate(plan):
+            if existing is None:
+                new_subs.append(SubColumn.objects.create(column=column, position=idx, name=name))
+            else:
+                SubColumn.objects.filter(pk=existing.pk).update(position=idx, name=name)
+                existing.position, existing.name = idx, name
+                new_subs.append(existing)
+        # Bulk writes (#2362): one INSERT for every transition and one
+        # UPDATE per target sub-column for the remapped cards, so the column lock is held for a
+        # constant number of queries however many cards the stage holds.
+        # The cards were locked first above, so lock order is unchanged.
+        transitions, updated = [], []
+        for card in cards:
+            if card.pk not in changes:
+                continue
+            new, fell_back = changes[card.pk]
+            # A re-index passes no gate, so it writes no row (flow
+            # metrics would count a phantom pass); only a card whose own
+            # sub-column was removed falls back and is recorded.
+            if fell_back:
+                transitions.extend(build_gate_transitions(
+                    card=card, column=column, sub_columns=new_subs,
+                    from_index=card.gates_passed, to_index=new, actor=actor,
+                    cause=CardGateTransition.Cause.STAGE_EDITED,
+                ))
+            # The card rows are locked, so the version read above is
+            # current and +1 is the value the UPDATE writes.
+            card.gates_passed = new
+            card.version += 1
+            updated.append(card)
+            # ``archived`` (#3116) lets the editor say how many of the
+            # moved cards are archived ones, which the board never shows.
+            remapped.append({
+                "id": card.pk, "gates_passed": new, "version": card.version,
+                "archived": card.archived_at is not None,
+                # ``moved`` (#3116): the card's own sub-column was removed and
+                # it now sits in another. False for a pure re-index, which
+                # keeps the card in its sub-column at a new position.
+                "moved": fell_back,
+            })
+        if transitions:
+            CardGateTransition.objects.bulk_create(transitions)
+        # One conditional UPDATE per target index rather than bulk_update's
+        # CASE chain (a statement that grows with the card count, and that
+        # SQLite splits at its parameter limit). Every remapped card's
+        # version goes up by one, so only gates_passed differs, and a stage
+        # has at most four sub-columns: at most four UPDATEs.
+        by_target = {}
+        for card in updated:
+            by_target.setdefault(card.gates_passed, []).append(card.pk)
+        for new, pks in sorted(by_target.items()):
+            Card.objects.filter(pk__in=pks).update(gates_passed=new, version=F("version") + 1)
+
+    changed_lanes = set()
+    if "tracks" in data:
+        raw_tracks = _check_track_ids(data["tracks"])
+        # Old and new track fields, locked before tracks or is_dimension
+        # are read (#2835). The column is held, so its own tracks cannot
+        # change between this read and the lock.
+        lock_track_fields([board.pk], [
+            *StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True),
+            *raw_tracks,
+        ])
+        fields = _clean_tracks(board, raw_tracks)
+        _refuse_new_tracks_while_dimensions_off(board=board, column=column, fields=fields)
+        dropped = StageTrack.objects.filter(column=column).exclude(
+            field_definition__in=fields,
+        )
+        dropped_field_ids = list(dropped.values_list("field_definition_id", flat=True))
+        dropped.delete()
+        changed_lanes |= clear_orphan_lane_exceptions(dropped_field_ids)
+        existing = {t.field_definition_id: t for t in StageTrack.objects.filter(column=column)}
+        for idx, field in enumerate(fields):
+            if field.pk in existing:
+                StageTrack.objects.filter(pk=existing[field.pk].pk).update(position=idx)
+            else:
+                StageTrack.objects.create(column=column, field_definition=field, position=idx)
+
+    if "not_applicable" in data:
+        track_ids = set(
+            StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True)
+        )
+        pairs = _clean_exceptions(board, data["not_applicable"], track_ids)
+        current = set(
+            SwimlaneTrackException.objects.filter(
+                swimlane__board=board, field_definition_id__in=track_ids,
+            ).values_list("swimlane_id", "field_definition_id")
+        )
+        # #3117: exceptions are keyed (swimlane, field) board-wide, so an edit
+        # here changes the audited stage of every other column tracking one of
+        # these fields. The caller audits only the saved column. Track changes
+        # above cannot reach another column: an exception is dropped with a
+        # track only when no stage tracks its field any more.
+        siblings = []
+        if current != pairs:
+            changed_fields = {field for _lane, field in current ^ pairs}
+            siblings = snapshot_column_cascade(list(
+                StageTrack.objects.filter(column__board=board, field_definition_id__in=changed_fields)
+                .exclude(column=column).values_list("column_id", flat=True).distinct()
+            ))
+        for lane, field in current - pairs:
+            SwimlaneTrackException.objects.filter(
+                swimlane_id=lane, field_definition_id=field,
+            ).delete()
+            changed_lanes.add(lane)
+        for lane, field in pairs - current:
+            SwimlaneTrackException.objects.create(
+                swimlane_id=lane, field_definition_id=field, created_by=actor,
+            )
+            changed_lanes.add(lane)
+        record_column_cascade_changes(snapshot=siblings, actor=actor)
+
+    return remapped, changed_lanes
 
 
 def _broadcast_stage(board, column, remapped, changed_lanes, actor):

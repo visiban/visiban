@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
-import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
+import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type ColumnConfigurationStage, type ColumnConfigurationTrackField, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
 import { cardSubColumnIndex, stageSubColumns } from "../../utils/stages";
 import HelpLink from "../Common/HelpLink";
 import { NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, reappliedRequirementLine, requirementsReappliedByTrackRemoval, stageErrorMessage } from "../../utils/stageSettings";
 import { WarningIcon } from "../Common/StatusIcons";
+import { movedCardsPhrase } from "../../utils/columnSettings";
 
 /**
  * Stage settings (#2278, spec § Stage settings): sub-columns in order, tracks
@@ -26,7 +27,29 @@ import { WarningIcon } from "../Common/StatusIcons";
  * sub-column it is in and needs no consequence line. A track's name is its
  * dimension field's name (#2382): renaming one PATCHes the field before the
  * stage save, so card values and lane exceptions, keyed by field id, keep.
+ *
+ * Embedded (#3116, `onDraftChange` set): Column settings saves the stage with
+ * every other section in one all-or-nothing `PUT .../configuration/`. The
+ * panel then saves nothing and renders no footer; it reports its draft as the
+ * configuration body's `stage` and `tracks_fields` sections instead. A new
+ * track is a `tracks_fields` ref (its row key) the server creates inside the
+ * same transaction, and a renamed one an `{id, name}` entry, so no field is
+ * created or renamed unless the whole save lands.
  */
+
+/** What an embedded panel reports (#3116): the configuration body's sections and the cards Save moves. */
+export interface StageDraft {
+  stage: ColumnConfigurationStage;
+  tracks_fields: ColumnConfigurationTrackField[];
+  /** Active cards the save moves out of a removed sub-column. */
+  moving: number;
+  /** Archived cards it moves (the server remaps them too, #2368). */
+  movingArchived: number;
+  /** False while a message below a section blocks the save. */
+  valid: boolean;
+  /** The first blocking message, for the host's footer. */
+  error: string | null;
+}
 
 interface SubRow { key: string; id?: number; name: string }
 /** `savedName` is the field's name on the server; a row whose `name` differs is renamed on Save (#2382). */
@@ -46,9 +69,13 @@ interface Props {
   fieldSets?: CustomFieldSet[];
   /** Cards on the board (or in this column), for the "N cards will move" summary. */
   cards?: Pick<Card, "column" | "gates_passed">[];
-  /** Called with the saved column (and the server's `remapped` list) on success. */
-  onSaved: (column: Column & { remapped?: { id: number; gates_passed: number; version: number }[] }) => void;
-  onCancel: () => void;
+  /** Called with the saved column (and the server's `remapped` list) on success. Unused when embedded. */
+  onSaved?: (column: Column & { remapped?: { id: number; gates_passed: number; version: number }[] }) => void;
+  onCancel?: () => void;
+  /** #3116: embedded in Column settings, which saves the stage itself. Set, the panel saves nothing and renders no footer. */
+  onDraftChange?: (draft: StageDraft) => void;
+  /** #3116: the host is saving; the panel's controls are disabled meanwhile. */
+  busy?: boolean;
   /** #3115: false when the host dialog's footer already has a Cancel, so the section shows Save stage alone. */
   showCancel?: boolean;
   /** #3115: told whether the stage holds unsaved edits, for Column settings' discard guard and footer note. */
@@ -66,7 +93,8 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, showCancel = true }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, onDraftChange, busy = false, showCancel = true }: Props) {
+  const embedded = onDraftChange !== undefined;
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
   const [subs, setSubs] = useState<SubRow[]>(() => initialSubs.map((s) => ({ key: nextKey(), id: s.id, name: s.name })));
@@ -242,15 +270,16 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   // sub-column makes the column plain.
   const consequenceSummary = useMemo(() => {
     let moving = 0;
+    let movingArchived = 0;
     const keptIds = new Set(subs.filter((s) => s.id !== undefined).map((s) => s.id));
-    if (initialSubs.length === 0) return { lines: [] as string[], moving };
+    if (initialSubs.length === 0) return { lines: [] as string[], moving, movingArchived };
     // Server counts first (archived included, #2368); else the caller's cards.
     const byId = new Map((serverCounts ?? []).map((c) => [c.id, c]));
     const counts = initialSubs.map(() => 0);
     const archived = initialSubs.map(() => 0);
     if (serverCounts) {
       initialSubs.forEach((sub, i) => {
-        counts[i] = (byId.get(sub.id)?.cards ?? 0) + (byId.get(sub.id)?.archived_cards ?? 0);
+        counts[i] = byId.get(sub.id)?.cards ?? 0;
         archived[i] = byId.get(sub.id)?.archived_cards ?? 0;
       });
     } else if (cards) {
@@ -258,7 +287,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     }
     const lines: string[] = [];
     initialSubs.forEach((sub, i) => {
-      if (keptIds.has(sub.id) || counts[i] === 0) return;
+      if (keptIds.has(sub.id) || counts[i] + archived[i] === 0) return;
       let target: string;
       if (subs.length === 0) {
         target = `the plain ${column.name} column`;
@@ -267,16 +296,16 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         const row = before ? subs.find((r) => r.id === before.id) : subs[0];
         target = row?.name.trim() || "the first sub-column";
       }
-      const noun = counts[i] === 1 ? "card" : "cards";
-      const arch = archived[i] > 0 ? ` (${archived[i]} archived)` : "";
-      lines.push(`${counts[i]} ${noun}${arch} will move from ${sub.name} back to ${target}.`);
+      // #3116: active and archived cards are counted apart, as the saved footer reports them.
+      lines.push(`${movedCardsPhrase(counts[i], archived[i])} will move from ${sub.name} back to ${target}.`);
       moving += counts[i];
+      movingArchived += archived[i];
     });
-    return { lines, moving };
+    return { lines, moving, movingArchived };
   }, [cards, column, initialSubs, subs, serverCounts]);
   const consequences = consequenceSummary.lines;
   // #3115: Save stage names the cards it moves, so the stage's own Save is never mistaken for the dialog's.
-  const movingCards = consequenceSummary.moving;
+  const movingCards = consequenceSummary.moving + consequenceSummary.movingArchived;
 
   // Removing a field's last track deletes its lane exceptions on the server (#2832), so a
   // Block or Hard "is satisfied" requirement starts to apply in those lanes: say so before Save (#2836).
@@ -292,6 +321,31 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   const reappliedId = `${uid}-reapplied`;
 
   const canSave = subError === null && trackError === null && !saving;
+  // Embedded (#3116): the configuration body's sections, reported up on every change. A new track is named by its
+  // row key as a `tracks_fields` ref; the server creates its field inside the same transaction.
+  const draftJson = embedded ? JSON.stringify({
+    stage: {
+      sub_columns: subs.map((s) => (s.id !== undefined ? { id: s.id, name: s.name.trim() } : { name: s.name.trim() })),
+      tracks: tracks.map((t) => t.fieldId ?? t.key),
+      not_applicable: exceptions.flatMap((e) => {
+        const t = tracks.find((r) => r.key === e.fieldKey);
+        return t ? [{ swimlane_id: e.swimlaneId, field_id: t.fieldId ?? t.key }] : [];
+      }),
+    },
+    tracks_fields: [
+      ...tracks.filter((t) => t.fieldId === undefined).map((t) => ({ ref: t.key, name: t.name.trim() })),
+      ...tracks.filter((t) => t.fieldId !== undefined && t.name.trim() !== t.savedName).map((t) => ({ id: t.fieldId!, name: t.name.trim() })),
+    ],
+    moving: consequenceSummary.moving,
+    movingArchived: consequenceSummary.movingArchived,
+    valid: subError === null && trackError === null && !(removalPending && reorderPending),
+    error: subError ?? trackError ?? (removalPending && reorderPending ? "Reorder and remove sub-columns in separate saves." : null),
+  } satisfies StageDraft) : "";
+  const draftCallbackRef = useRef(onDraftChange);
+  draftCallbackRef.current = onDraftChange;
+  useEffect(() => {
+    if (draftJson) draftCallbackRef.current?.(JSON.parse(draftJson) as StageDraft);
+  }, [draftJson]);
   // Unsaved edits, by value against what the panel was seeded with (rows' client keys are ignored).
   const stageSnapshot = JSON.stringify([subs.map((r) => [r.id ?? null, r.name.trim()]), tracks.map((t) => [t.fieldId ?? null, t.name.trim()]), exceptions.map((e) => `${e.swimlaneId}:${e.fieldKey}`).sort()]);
   const [seededSnapshot] = useState(stageSnapshot);
@@ -350,7 +404,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           .map((e) => ({ swimlane_id: e.swimlaneId, field_id: ids.get(e.fieldKey)! })),
       };
       const res = await saveColumnStage(boardId, column.id, body);
-      onSaved({ ...res.column, remapped: res.remapped });
+      onSaved?.({ ...res.column, remapped: res.remapped });
     } catch (err) {
       // A rename is its own request and has already landed: say so.
       setError(renamedAny ? `Track names were saved. ${stageErrorMessage(err)}` : stageErrorMessage(err));
@@ -372,7 +426,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         <p className="text-danger" role="alert">{error ?? ""}</p>
         <p className="text-fg-secondary" role="status" aria-live="polite" aria-atomic="true">{saving ? "Saving the stage…" : ""}</p>
       </div>
-      {showCancel && <button type="button" onClick={onCancel} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>}
+      {showCancel && <button type="button" onClick={() => onCancel?.()} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>}
       <button
         type="button"
         ref={saveRef}
@@ -385,10 +439,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   );
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-5" data-testid="stage-settings-panel" aria-busy={saving}>
+    <div ref={rootRef} className="flex flex-col gap-5" data-testid="stage-settings-panel" aria-busy={saving || busy}>
       {/* #2543: "stage" is defined once, here and in sub-columns.md and board.md; the tab and menu item keep their names. */}
       <p className="text-xs text-fg-muted" data-testid="stage-definition">A stage is a column. This section holds its sub-columns and tracks.</p>
-      <fieldset disabled={saving} className="contents">
+      <fieldset disabled={saving || busy} className="contents">
         {/* #2542: the hint at this point of choice says it applies to every card in the column. */}
         <section aria-labelledby={`${uid}-subs`}>
           <div className="flex items-center gap-1.5">
@@ -571,7 +625,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
       </fieldset>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
 
-      {footerTarget === undefined
+      {embedded ? null : footerTarget === undefined
         ? <div className="flex justify-end">{footer}</div>
         : footerTarget
           ? createPortal(footer, footerTarget)
@@ -579,3 +633,4 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     </div>
   );
 }
+

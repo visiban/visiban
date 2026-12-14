@@ -207,6 +207,14 @@ NO_BROADCAST_BY_DESIGN: dict[str, str] = {
 # Fan-outs that legitimately call an emit function inside a loop, because the
 # loop iterates over *channels* rather than over rows on one channel.
 LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
+    "backend/boards/services/column_config.py::_record_track_field_events": (
+        "One custom_field.created / custom_field.updated per track field the column "
+        "configuration save created or renamed (#3116), at most 10 (TRACKS_FIELDS_MAX), "
+        "each with that definition's own payload: the per-definition events every client "
+        "already applies, as the custom-field endpoints send them. There is no list-valued "
+        "field event, and adding one would be a new event type. record_board_event() defers "
+        "each to on_commit."
+    ),
     "backend/boards/views/boards.py::BoardViewSet._broadcast_limit_rows": (
         "One column.updated / swimlane.updated per column or lane whose limit a "
         "weight-limits switch or removal changed (#2894), each with that row's own "

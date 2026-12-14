@@ -903,7 +903,7 @@ export default function PhoneBoard({
           column={column}
           boardColors={boardColors}
           isIntakeColumn={column.id === intakeColumnId}
-          // Hidden lanes included: Save stage replaces every lane exception it sends (#2278).
+          // Hidden lanes included: the stage save replaces every lane exception it sends (#2278).
           swimlanes={allSwimlanes}
           customFieldDefinitions={customFieldDefinitions}
           cards={columnCards}

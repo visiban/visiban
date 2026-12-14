@@ -75,7 +75,9 @@ class StageSaveBulkRemapTests(_StageBase):
         self.assertEqual({c.pk: c.version for c in cards}, {pk: v + 1 for pk, v in before.items()})
         remapped = {r["id"]: r for r in resp.data["remapped"]}
         self.assertEqual(
-            remapped, {c.pk: {"id": c.pk, "gates_passed": c.gates_passed, "version": c.version} for c in cards},
+            remapped, {c.pk: {"id": c.pk, "gates_passed": c.gates_passed, "version": c.version, "archived": c.archived_at is not None,
+                     # Review's cards moved to Doing; Ready's only re-indexed (#3116).
+                     "moved": c.gates_passed == 0} for c in cards},
         )
         rows = CardGateTransition.objects.filter(cause="stage_edited").order_by("id")
         # Only the cards whose own sub-column (Review) was removed fall back.

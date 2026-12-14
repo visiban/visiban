@@ -6,11 +6,13 @@ import type { Column } from '../types'
 
 vi.mock('../api/boards', () => ({
   updateColumn: vi.fn(),
+  saveColumnConfiguration: vi.fn(),
 }))
 
-import { updateColumn } from '../api/boards'
+import { saveColumnConfiguration } from '../api/boards'
 
-const mockUpdateColumn = updateColumn as ReturnType<typeof vi.fn>
+// #3116: Column settings saves through the configuration PUT.
+const mockUpdateColumn = saveColumnConfiguration as ReturnType<typeof vi.fn>
 
 function makeColumn(overrides: Partial<Column> = {}): Column {
   return {
@@ -74,7 +76,7 @@ describe('ColumnSettingsDialog', () => {
 
   it('toggling is_done checkbox and saving sends is_done=true in the request', async () => {
     const updatedColumn = makeColumn({ is_done: true })
-    mockUpdateColumn.mockResolvedValue(updatedColumn)
+    mockUpdateColumn.mockResolvedValue({ column: updatedColumn, remapped: [] })
 
     render(
       <ColumnSettingsDialog initialSection="completion"
@@ -96,9 +98,13 @@ describe('ColumnSettingsDialog', () => {
     expect(mockUpdateColumn).toHaveBeenCalledWith(
       1,
       1,
-      expect.objectContaining({ is_done: true })
+      expect.objectContaining({ column: { is_done: true }, base: { column: { is_done: false } } })
     )
-    expect(onUpdated).toHaveBeenCalledWith(updatedColumn)
+    // The dialog stays open after a save (#3116); Cancel hands the board the saved column.
+    await screen.findByText(/^Saved$/)
+    expect(onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onUpdated).toHaveBeenCalledWith({ ...updatedColumn, remapped: [] })
     expect(onClose).toHaveBeenCalled()
   })
 
@@ -115,9 +121,9 @@ describe('ColumnSettingsDialog', () => {
     expect(screen.getByText(/Cards moved into this column count as completed/)).toBeInTheDocument()
   })
 
-  it('includes is_done=false when saving without toggling', async () => {
+  it('sends nothing and closes when Save has no changes (#3116: only changed fields are sent)', async () => {
     const updatedColumn = makeColumn({ is_done: false })
-    mockUpdateColumn.mockResolvedValue(updatedColumn)
+    mockUpdateColumn.mockResolvedValue({ column: updatedColumn, remapped: [] })
 
     render(
       <ColumnSettingsDialog
@@ -130,11 +136,8 @@ describe('ColumnSettingsDialog', () => {
 
     await userEvent.setup().click(screen.getByRole('button', { name: /Save/ }))
 
-    expect(mockUpdateColumn).toHaveBeenCalledWith(
-      1,
-      1,
-      expect.objectContaining({ is_done: false })
-    )
+    expect(mockUpdateColumn).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
   })
 
   it('color swatch buttons have aria-label', () => {

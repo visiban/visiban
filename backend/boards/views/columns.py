@@ -22,12 +22,14 @@ from .. import broadcast as _broadcast
 from ..models import Board, BoardMembership, Card, Column
 from ..permissions import SITE_ADMIN
 from ..serializers import ColumnSerializer, entry_requirements_prefetch as _entry_requirements_prefetch
+from ..services import column_config
 from ..services.setting_changes import (
-    column_staleness_value, record_column_staleness_change, record_commitment_column_lost,
+    column_requirements_value, record_column_requirements_change, record_column_staleness_change,
+    record_commitment_column_lost,
 )
 from ..services.card_links import (
     announce_cards_removal, announce_child_board_shown_changed, announce_column_rollup_changed,
-    column_rollup_state, CHILD_COLUMN_SHOWN_FIELDS,
+    column_rollup_state,
 )
 from ._helpers import (
     CONTAINER_CHANGED_409, blocked_peers_of, get_board_for_user, lock_board_and_row_or_404,
@@ -160,50 +162,12 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 # instance predates the lock, so a rename that queued behind
                 # a reorder would write the old position back.
                 serializer.instance.refresh_from_db()
-                old_name = serializer.instance.name
-                was_done = serializer.instance.is_done
-                # is_done buckets a child in its parent's rollup (#2500), so
-                # snapshot only when the body writes it; a rename or color edit
-                # costs nothing extra. (Position is rejected here: reorder.)
-                rollup_before = (
-                    column_rollup_state(board) if "is_done" in serializer.validated_data else None
+                # The side effects (audits #2913/#2968/#3117, health recompute,
+                # rollup, Children-mode and parent-rename pings) live in one
+                # service shared with the configuration save (#3116).
+                column = column_config.update_column_fields(
+                    actor=self.request.user, board=board, serializer=serializer,
                 )
-                shown_before = {f: getattr(serializer.instance, f) for f in CHILD_COLUMN_SHOWN_FIELDS}
-                # Read from the locked, reloaded row (#2913 AC-6), not the body.
-                old_staleness = column_staleness_value(serializer.instance)
-                column = serializer.save()
-                # One audit row when the encoded setting changed; on an
-                # auto-health board the stored health answered to the old
-                # threshold, so recompute it (AC-4 k), as
-                # apply_auto_health_change does for the board value.
-                if record_column_staleness_change(
-                    column=column, actor=self.request.user, old_value=old_staleness,
-                ) is not None:
-                    from ..services.health_compute import recompute_after_column_staleness_change
-
-                    recompute_after_column_staleness_change(board)
-                # A done column cannot be the commitment point, so marking it
-                # done makes the stored uid read as unset (#2968).
-                if column.is_done and not was_done:
-                    record_commitment_column_lost(board_id=board.pk, column=column, actor=self.request.user)
-                # One bounded, ids-only ping per parent board, on commit, and
-                # only when a child's bucket actually changed (#2500).
-                pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
-                # The column's name, color and WIP limit show in each parent
-                # board's Children mode (#2654). Only when one changed, so an
-                # entry-requirement or sub-column edit pings nothing, and never
-                # a board the rollup ping above already reached.
-                if any(getattr(column, f) != v for f, v in shown_before.items()):
-                    announce_child_board_shown_changed(
-                        board, actor_id=self.request.user.id, already_pinged=pinged,
-                    )
-                # A parent's column name shows on each child (#2416): one
-                # coalesced, ids-only ping per child board, on commit.
-                if column.name != old_name:
-                    from ..services.card_links import announce_parent_container_renamed
-                    announce_parent_container_renamed(
-                        board, column_id=column.pk, actor_id=self.request.user.id,
-                    )
                 prefetch_related_objects([column], "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch())
                 column_data = ColumnSerializer(column).data
                 board_id = column.board_id
@@ -327,6 +291,10 @@ class ColumnViewSet(viewsets.ModelViewSet):
                         "id": serializers.IntegerField(),
                         "gates_passed": serializers.IntegerField(),
                         "version": serializers.IntegerField(),
+                        # Additive (#3116): true for an archived card.
+                        "archived": serializers.BooleanField(required=False),
+                        # Additive (#3116): true when the card changed sub-column.
+                        "moved": serializers.BooleanField(required=False),
                     },
                 )),
             },
@@ -358,6 +326,98 @@ class ColumnViewSet(viewsets.ModelViewSet):
         fresh = Column.objects.prefetch_related(
             "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
         ).get(pk=column.pk)
+        return Response({"column": ColumnSerializer(fresh).data, "remapped": remapped})
+
+    @extend_schema(
+        summary="Save a column's configuration all or nothing",
+        description=(
+            "Board admins only (#3116). One transaction: the column's fields (`column`, the "
+            "column PATCH's fields, partial), its stage (`stage`, the stage PUT's keys) and "
+            "new or renamed track fields (`tracks_fields`) are all saved or none is. A `tracks` "
+            "entry or a `not_applicable` `field_id` may be a string naming a `tracks_fields` "
+            "`ref`, the id of the dimension dropdown the save creates. Optional `base` holds "
+            "the values the client last read (`column`: field to serialized value; `stage`: "
+            "`sub_columns` as `[{id, name}]`, `tracks` as field ids and `not_applicable` as "
+            "`[{swimlane_id, field_id}]`); when one no longer "
+            "matches, the response is a 409 with `code` `configuration_conflict` and each "
+            "changed value as `{current, base}`, and nothing is written. A 400 is keyed by "
+            "section (`column`, `stage`, `tracks_fields`, `base`), every message a list. "
+            "Emits one `column.updated` carrying `remapped`, plus `swimlane.updated` per "
+            "changed lane and `custom_field.created` / `custom_field.updated` per track field. "
+            "The column PATCH, stage PUT and field endpoints are unchanged."
+        ),
+        request=inline_serializer(
+            name="ColumnConfiguration",
+            fields={
+                "column": serializers.DictField(),
+                "stage": serializers.DictField(required=False),
+                "tracks_fields": serializers.ListField(
+                    child=inline_serializer(
+                        name="ColumnConfigurationTrackField",
+                        fields={
+                            "ref": serializers.CharField(required=False, max_length=64),
+                            "id": serializers.IntegerField(required=False),
+                            "name": serializers.CharField(),
+                        },
+                    ),
+                    required=False,
+                ),
+                "base": serializers.DictField(required=False),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name="ColumnConfigurationResponse",
+                fields={
+                    "column": ColumnSerializer(),
+                    "remapped": serializers.ListField(child=inline_serializer(
+                        name="ColumnConfigurationRemapped",
+                        fields={
+                            "id": serializers.IntegerField(),
+                            "gates_passed": serializers.IntegerField(),
+                            "version": serializers.IntegerField(),
+                            "archived": serializers.BooleanField(),
+                            "moved": serializers.BooleanField(required=False),
+                        },
+                    )),
+                },
+            ),
+            409: OpenApiTypes.OBJECT,
+        },
+    )
+    @action(detail=True, methods=["put"], url_path="configuration", pagination_class=None)
+    def configuration(self, request, board_pk=None, pk=None):
+        """Column settings' one Save (#3116): every section or none.
+
+        Board admin only, the role every column-settings write requires,
+        checked before the body is read. The column is resolved on the URL's
+        board under the lock, so another board's column is a 404.
+        """
+        from ..services.errors import CardServiceError
+
+        board, role = self._board_and_role()
+        if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            raise PermissionDenied
+        data = require_json_object(request)
+        try:
+            column, remapped = column_config.save_configuration(
+                actor=request.user, board=board, column_id=pk, data=data,
+                context=self.get_serializer_context(),
+            )
+        except column_config.ConfigurationInvalid as exc:
+            return Response(exc.errors, status=400)
+        except column_config.ConfigurationConflict as exc:
+            return Response(exc.body(), status=exc.status)
+        except CardServiceError as exc:
+            return Response(exc.body(), status=exc.status)
+        except IntegrityError:
+            # The check-then-write gap behind unique_together(board, name), as
+            # on the PATCH; the transaction has rolled back.
+            return Response(
+                {"column": {"name": ["A column with this name already exists on this board."]}},
+                status=400,
+            )
+        fresh = column_config.fresh_column(column.pk)
         return Response({"column": ColumnSerializer(fresh).data, "remapped": remapped})
 
     @extend_schema(
@@ -411,10 +471,13 @@ class ColumnViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             lock_board_and_row_or_404(board, Column, pk)
             column = Column.objects.get(pk=pk, board=board)
+            requirements_before = column_requirements_value(column)
             try:
                 entry_services.save_requirements(board=board, column=column, data=data)
             except entry_services.EntryRequirementsInvalid as exc:
                 raise ValidationError(exc.errors) from None
+            # #3117: one audit row when the requirements or their mode changed.
+            record_column_requirements_change(column=column, actor=request.user, old_value=requirements_before)
             fresh = Column.objects.prefetch_related(
                 "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
             ).get(pk=column.pk)

@@ -232,7 +232,7 @@ Screenshot: `stages-settings.png` (the panel at the bottom).
 Opens from the column menu. Three groups:
 
 - **Sub-columns, in order:** numbered name inputs, ↑ / ↓ reorder buttons (#2368; not in the image, a card follows its sub-column), remove buttons, "Add sub-column". Note: one WIP limit covers the whole stage; time in the last sub-column is recorded as waiting.
-- **Tracks, any order:** name inputs (a rename PATCHes the dimension field before the stage save, #2382), remove buttons, "Add track". Note: each track is open, done or not applicable and shows as a chip on the card.
+- **Tracks, any order:** name inputs (a rename is saved with the stage: Column settings sends it in the configuration save's `tracks_fields`, in the same transaction, #3116), remove buttons, "Add track". Note: each track is open, done or not applicable and shows as a chip on the card.
 - **Rules and exceptions:** "Every track must be done to reach \<last sub-column\>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
 
 Save stage (primary) and Cancel. Composite editor rules in § Composite inline editors apply.
@@ -431,7 +431,7 @@ Classification: **fix** (fixed in this MR), **record** (needs a design call or i
 | Stage settings | 1440 dark; light checked against light tokens (no light reference, owner-accepted 2026-12-13) | "Add sub-column" and "Add track" are text buttons; the artboard draws bordered buttons | intentional | Owner decision 2026-12-13: they stay text buttons |
 | Stage settings | 1440 dark; light checked against light tokens (no light reference, owner-accepted 2026-12-13) | No "Every track must be done to reach Ready for demo" checkbox; the third group is "Swimlane exceptions" with lane and track selects | intentional | The rule is "not built yet, #1920" (§ Stage settings); enforcement moved to Entry requirements (the column menu's "Entry requirements…") |
 | Stage settings | 1440 dark; light checked against light tokens (no light reference, owner-accepted 2026-12-13) | Hint copy longer than the artboard (#2542 point-of-choice hints, the sub-column minimum, what removal does) | intentional | #2542, #2832 |
-| Stage settings | 1440 dark; light checked against light tokens (no light reference, owner-accepted 2026-12-13) | Footer is Cancel then Save stage, right-aligned; the artboard draws Save stage first, left | intentional | The app's modal footer: right-aligned, the Quiet Cancel then the primary (`ModalWrapper` dialogs; `frontend/ui-conventions/overlays-and-menus.md`) |
+| Stage settings | 1440 dark; light checked against light tokens (no light reference, owner-accepted 2026-12-13) | Footer is Cancel then Save (the dialog's one save since #3116), right-aligned; the artboard draws Save stage first, left | intentional | The app's modal footer: right-aligned, the Quiet Cancel then the primary (`ModalWrapper` dialogs; `frontend/ui-conventions/overlays-and-menus.md`) |
 | Split column header | 1440 dark, light | Sub-header reads "In discovery 5 · Ready for demo 3 waiting" on one line; the artboard reads "5 working" and draws the count on a second line | intentional | #2926: stats share the name line; "working" stays in the accessible sentence (`ColumnHeader.tsx`) |
 | Split column header | 1440 dark, light | Over-limit count is "⚠ 8/6", not "8 / 6 over" | intentional | #2926 |
 | Split cells | 1440 dark, light | Dashed divider in every lane, both sub-column cells aligned with the header | match | — |

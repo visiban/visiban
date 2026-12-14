@@ -339,7 +339,7 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     await waitFor(() => expect(mockCounts).toHaveBeenCalledWith(9, 5))
     fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
     await waitFor(() => expect(screen.getByTestId('stage-consequences')).toHaveTextContent(
-      '3 cards (2 archived) will move from Ready back to the plain Discovery column.',
+      '1 card and 2 archived cards will move from Ready back to the plain Discovery column.',
     ))
     expect(screen.getByTestId('stage-consequences')).toHaveTextContent('4 cards will move from Doing back to the plain Discovery column.')
   })

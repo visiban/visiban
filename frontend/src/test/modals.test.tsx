@@ -22,6 +22,7 @@ vi.mock('../api/boards', () => ({
   moveBoardToGroup: vi.fn(),
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
+  saveColumnConfiguration: vi.fn(),
   updateSwimlane: vi.fn(),
   deleteSwimlane: vi.fn(),
   createSwimlane: vi.fn(),
@@ -74,13 +75,12 @@ vi.mock('../api/auth', () => ({
 
 import { createGroup, listAllGroups } from '../api/groups'
 import { changePassword } from '../api/auth'
-import { createColumn, updateColumn, moveBoardToGroup, createSwimlane } from '../api/boards'
+import { createColumn, moveBoardToGroup, createSwimlane, saveColumnConfiguration } from '../api/boards'
 
 const mockCreateGroup = createGroup as ReturnType<typeof vi.fn>
 const mockChangePassword = changePassword as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockCreateColumn = createColumn as ReturnType<typeof vi.fn>
-const mockUpdateColumn = updateColumn as ReturnType<typeof vi.fn>
 const mockMoveBoardToGroup = moveBoardToGroup as ReturnType<typeof vi.fn>
 
 const fakeUser: User = {
@@ -705,11 +705,11 @@ describe('ColumnSettingsDialog (was EditColumnModal)', () => {
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
-  // #1373 — handleSave's updateColumn() call used to be a floating promise:
+  // #1373 — handleSave's save call used to be a floating promise:
   // pressing Enter on a failed save left the modal open with no error and no
   // indication the save had failed.
-  it('shows an error and keeps the modal open when updateColumn fails (Enter key)', async () => {
-    mockUpdateColumn.mockRejectedValueOnce(new Error('network error'))
+  it('shows an error and keeps the modal open when the save fails (Enter key)', async () => {
+    vi.mocked(saveColumnConfiguration).mockRejectedValueOnce(new Error('network error'))
     const onUpdated = vi.fn()
     const onClose = vi.fn()
     render(
@@ -725,7 +725,7 @@ describe('ColumnSettingsDialog (was EditColumnModal)', () => {
     await user.clear(nameInput)
     await user.type(nameInput, 'Doing{Enter}')
 
-    expect(await screen.findByText('Failed to save column. Please try again.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing was saved. Check your connection and try again. Your edits are kept.')).toBeInTheDocument()
     expect(onUpdated).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })

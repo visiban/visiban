@@ -682,6 +682,8 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{board_pk}/columns/": {"board_pk": "board_pk"},
     "/api/v1/boards/{board_pk}/columns/reorder/": {"board_pk": "board_pk"},
     "/api/v1/boards/{board_pk}/columns/{id}/": {"board_pk": "board_pk", "id": "column_id"},
+    # #3116: the all-or-nothing configuration save, on the seeded column.
+    "/api/v1/boards/{board_pk}/columns/{id}/configuration/": {"board_pk": "board_pk", "id": "column_id"},
     "/api/v1/boards/{board_pk}/labels/": {"board_pk": "board_pk"},
     "/api/v1/boards/{board_pk}/labels/{id}/": {"board_pk": "board_pk", "id": "label_id"},
     "/api/v1/boards/{board_pk}/swimlanes/": {"board_pk": "board_pk"},
