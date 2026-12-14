@@ -71,6 +71,15 @@ class ValidateBundleTests(SimpleTestCase):
         self.assertEqual([c.subject for c in certs], [first.certificate.subject, second.certificate.subject])
 
 
+class ClientContextTests(SimpleTestCase):
+    def test_client_context_verifies_certificates_and_hostnames(self):
+        root = make_ca("Client Context Root")
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=root.cert_path):
+            context = tls_trust.client_context()
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertIs(context.check_hostname, True)
+
+
 class UnsetTests(SimpleTestCase):
     """Unset (or empty), every client keeps its previous behavior."""
 

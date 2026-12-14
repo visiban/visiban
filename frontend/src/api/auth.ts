@@ -131,24 +131,36 @@ export const revokeToken = (id: number) =>
 export const listConnectedAccounts = () =>
   client.get<ConnectedAccount[]>("/api/v1/auth/me/connected-accounts/").then((r) => r.data);
 
+// Allowlist matching the backend route (`[a-z0-9_-]{1,64}`, accounts/urls.py),
+// so a provider id can never reshape the request path (#2233).
+const PROVIDER_ID = /^[a-z0-9_-]{1,64}$/i;
+
+/** Throws unless `provider` is a plausible allauth provider id. */
+export function assertProviderId(provider: string): void {
+  if (!PROVIDER_ID.test(provider)) {
+    throw new Error(`Invalid provider id: ${JSON.stringify(provider)}`);
+  }
+}
+
 /**
  * Start connecting `provider` (#2233). The backend stores the round trip's
  * state in this session and answers the provider URL to navigate to. A normal
  * API write (CORS fetch + X-CSRFToken), so it works when VITE_API_URL is
  * another origin whatever the SPA host's Referrer-Policy.
  */
-export const startConnectedAccount = (provider: string) =>
-  client
-    .post<ConnectedAccountStart>(
-      `/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/connect/`,
-    )
-    .then((r) => r.data);
+export const startConnectedAccount = async (provider: string) => {
+  assertProviderId(provider);
+  const r = await client.post<ConnectedAccountStart>(
+    `/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/connect/`,
+  );
+  return r.data;
+};
 
 // Answers 204 with no body (#2005): refetch listConnectedAccounts() for the new state.
-export const disconnectAccount = (provider: string): Promise<void> =>
-  client
-    .delete(`/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/`)
-    .then(() => undefined);
+export const disconnectAccount = async (provider: string): Promise<void> => {
+  assertProviderId(provider);
+  await client.delete(`/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/`);
+};
 
 // "Not now" on the post-login connect prompt — clears pending_connect_provider.
 // Answers 204 with no body (#2005).

@@ -117,6 +117,7 @@ describe("GroupedNumberInput (#3018)", () => {
     ["25%", "25", "25"],
     [" -$1,000 ", "-1000", "-1,000"],
     ["+7", "7", "7"],
+    ["+1,234", "1234", "1,234"],
   ])("normalizes a pasted %s", (text, stored, shown) => {
     const onValue = vi.fn();
     render(<Harness onValue={onValue} />);

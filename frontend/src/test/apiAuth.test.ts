@@ -165,9 +165,18 @@ describe('pending email change API (#1293)', () => {
 
   it('startConnectedAccount POSTs to the provider connect start and returns the URL (#2233)', async () => {
     mockPost.mockResolvedValue({ data: { authorization_url: 'https://github.com/login/oauth/authorize' } })
-    const result = await startConnectedAccount('a/b')
-    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/me/connected-accounts/a%2Fb/connect/')
+    const result = await startConnectedAccount('openid_connect')
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/me/connected-accounts/openid_connect/connect/')
     expect(result).toEqual({ authorization_url: 'https://github.com/login/oauth/authorize' })
+  })
+
+  it.each(['../x', 'a/b', '', 'a b'])('connected-account calls reject provider %j without calling the client', async (bad) => {
+    mockPost.mockClear()
+    mockDelete.mockClear()
+    await expect(startConnectedAccount(bad)).rejects.toThrow('Invalid provider id')
+    await expect(disconnectAccount(bad)).rejects.toThrow('Invalid provider id')
+    expect(mockPost).not.toHaveBeenCalled()
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 
   it('dismissPendingConnect calls DELETE /api/v1/auth/me/pending-connect/ and resolves with no body (204, #2005)', async () => {

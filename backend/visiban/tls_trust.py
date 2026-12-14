@@ -190,7 +190,10 @@ def client_context() -> ssl.SSLContext | None:
         return None
     from urllib3.util.ssl_ import create_urllib3_context
 
-    context = create_urllib3_context(cert_reqs=ssl.CERT_REQUIRED)
+    # urllib3 defaults to CERT_REQUIRED + check_hostname; set it explicitly so
+    # verification never depends on that default.
+    context = create_urllib3_context()
+    context.verify_mode = ssl.CERT_REQUIRED
     context.load_verify_locations(cafile=combined)
     return context
 
