@@ -83,7 +83,7 @@ Visiban moves a sample's dates so the board looks current. The CSV files are the
 !!! note "Changed in 1.2"
     Before #1949, only the in-app gallery moved a sample's dates. A sample file chosen from disk or downloaded with `curl` kept the dates it was generated with (around March 2026).
 
-**How it works:** The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing. That covers due dates, date custom fields, card creation, comments, moves, and history. It happens however the JSON reaches Visiban: the gallery, **Import** with a downloaded file, or an API upload.
+**How it works:** The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing. That covers due dates, date custom fields, card creation, comments (including when they were edited), moves, and history. It happens however the JSON reaches Visiban: the gallery, **Import** with a downloaded file, or an API upload.
 
 **Yes, but:**
 

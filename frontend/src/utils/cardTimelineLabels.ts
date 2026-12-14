@@ -59,6 +59,12 @@ export function movementEntryNote(m: Pick<CardMovement, "entry_unmet">): string 
   return n > 0 ? `${n} entry requirement${n === 1 ? "" : "s"} not met` : null;
 }
 
+/** "blocks" / "blocked_by" / "relates_to" as words, capitalized to lead a label. */
+function relationPhrase(side: string, lead: boolean): string {
+  const words = side === "blocks" ? "blocks" : side === "blocked_by" ? "blocked by" : side === "relates_to" ? "relates to" : "related to";
+  return lead ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+}
+
 /** One-line description of a timeline activity entry (the history timeline's row text). */
 export function activityLabel(
   event_type: string,
@@ -84,6 +90,16 @@ export function activityLabel(
       return `Next action: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
     case "comment_added":
       return "Comment added";
+    // #3136 / #3137: neither row stores the comment's text.
+    case "comment_edited":
+      return "Comment edited";
+    case "comment_deleted":
+      return "Comment deleted";
+    // #3137: told from this card's side; item_text is the other card's title.
+    case "relation_added":
+      return `${relationPhrase(d.to_value, true)}: ${d.item_text ? cappedName(d.item_text) : "a card"}`;
+    case "relation_removed":
+      return `No longer ${relationPhrase(d.from_value, false)}: ${d.item_text ? cappedName(d.item_text) : "a card"}`;
     case "attachment_added":
       return `Attached: ${d.to_value || "file"}`;
     case "attachment_deleted":

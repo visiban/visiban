@@ -30,7 +30,7 @@ import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
 import { useLinkRemoval } from "./useLinkRemoval";
-import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
+import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "../../utils/stages";
@@ -40,6 +40,7 @@ import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 import ActivityTabPanel from "./ActivityTabPanel";
+import CommentEditForm from "./CommentEditForm";
 import { NextActionPanel } from "./NextActionPanel";
 import { resolveNextAction } from "./nextAction";
 import { CARD_DETAIL_TAB_LABELS, HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
@@ -271,6 +272,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const focusBlockButtonNext = useRef(false);
   // In-flight + error state for the inline comment-delete confirm (#1421).
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
+  // #3136: the comment being edited inline (your own only).
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentDeleteError, setCommentDeleteError] = useState<string | null>(null);
   const [commentBody, setCommentBody] = useState("");
   // Opens on the tab chosen last this session, or a deep link's (#967).
@@ -1636,6 +1639,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // The hosted-demo visitor (a plain member) may tick/remove any checklist
     // item server-side (demo-data.md), so mirror it like card reassignment.
     canModifyInDemo;
+
+  // #3136: only the author may edit, with no moderator override (server-enforced too).
+  const canEditComment = (c: CardComment): boolean =>
+    !demoMode && c.author !== null && currentUser !== null && c.author.id === currentUser.id;
+
+  const handleEditComment = async (commentId: number, body: string) => {
+    const updated = await editComment(board.id, card.id, commentId, body);
+    setComments((prev) => prev.map((x) => (x.id === commentId ? updated : x)));
+    setEditingCommentId(null);
+  };
 
   const handleDeleteComment = async (commentId: number) => {
     // Re-entry guard: the disabled Confirm covers clicks, this covers a
@@ -3096,6 +3109,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                             {imported && (
                               <span className="text-xs text-fg-muted min-w-0 break-words" title={imported}>{imported}</span>
                             )}
+                            {c.edited_at && (
+                              <span className="text-xs text-fg-muted shrink-0" title={`Edited ${formatDateTimeUser(c.edited_at, currentUser)}`}>edited</span>
+                            )}
                             {canDeleteComment(c) && (
                               // #1193: comment DELETE is not on DEMO_ALLOWED_WRITES.
                               // Refuse up front with the fixed lead, never open the
@@ -3153,7 +3169,25 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                                 </button>
                               )
                             )}
+                            {/* After Delete, whose ml-auto pushes both to the right (#3136). */}
+                            {canEditComment(c) && editingCommentId !== c.id && confirmDeleteCommentId !== c.id && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingCommentId(c.id)}
+                                aria-label="Edit comment"
+                                className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 px-1 rounded text-xs text-fg-muted hover:text-fg hover:bg-surface-active focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                              >
+                                Edit
+                              </button>
+                            )}
                           </div>
+                          {editingCommentId === c.id ? (
+                            <CommentEditForm
+                              initialBody={c.body}
+                              onSave={(body) => handleEditComment(c.id, body)}
+                              onCancel={() => setEditingCommentId(null)}
+                            />
+                          ) : (
                           <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed">
                             {c.body.split(/(@[\w.+-]+)/g).map((part, i) => // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
                               /^@[\w.+-]+$/.test(part) // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
@@ -3161,6 +3195,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                                 : part
                             )}
                           </div>
+                          )}
                         </div>
                       </div>
                     );

@@ -1878,7 +1878,14 @@ export type CardActivityEventType =
   | "reference_changed"
   | "attachment_changed"
   /** #2893: the typed Next action changed; from/to are the old and new text ("" = none). */
-  | "next_action_change";
+  | "next_action_change"
+  // #3136 / #3137: comment edits and deletions (no text stored).
+  | "comment_edited"
+  | "comment_deleted"
+  // #3137: same-board relations; item_text is the other card's title, the
+  // value (to_value added, from_value removed) this card's side.
+  | "relation_added"
+  | "relation_removed";
 
 export interface CardActivity {
   id: number;
@@ -1942,6 +1949,8 @@ export interface CardComment {
    * through `utils/importedHistory.ts`, never as a user.
    */
   imported_from_username: string | null;
+  /** When the author last edited the body (#3136); `null` if never edited. */
+  edited_at: string | null;
 }
 
 export interface GroupBrief {

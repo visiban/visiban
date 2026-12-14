@@ -78,6 +78,7 @@ Five roles control access at the group, board, and site level; the tables below 
 | Link / unlink related cards | ✓ | ✓ | ✓ | — | — |
 | **Collaboration** | | | | | |
 | Comment on cards | ✓ | ✓ | ✓ | ✓ | — |
+| Edit own comment (1.3+) | ✓ | ✓ | ✓ | ✓ | — |
 | Delete own comment | ✓ | ✓ | ✓ | ✓ | — |
 | Delete any comment | ✓ | ✓ | mod† | — | — |
 | Upload attachments | ✓ | ✓ | ✓ | ✓ | — |

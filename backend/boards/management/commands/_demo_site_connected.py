@@ -40,6 +40,7 @@ from boards.models import (
     CardActivity,
     CardBlock,
     CardChecklist,
+    CardComment,
     CardDimensionPlan,
     CardOverride,
     CardParentLink,
@@ -644,6 +645,13 @@ def add_card_states(spec, cards, users, anchor):
         overrides        [(card, actor, (kind, ...), reason)]
         next_actions     {card: (text, actor)}
         checklist_plans  {card: (item_text, assignee, due_days_from_anchor)}
+        comment_and_relation_history
+                         True to write the #3136/#3137 rows: ``relation_added``
+                         on both cards of every spec relation, a ``relates_to``
+                         added and later removed between the first blocked card
+                         and another card, one comment edited by its author
+                         and one ``comment_deleted`` row. Cards are picked by
+                         title order, so no spec card is named twice.
     """
     ET = CardActivity.EventType
     acts = _Activities()
@@ -670,7 +678,48 @@ def add_card_states(spec, cards, users, anchor):
         acts.add(card, ET.CHECKLIST_ITEM_ASSIGNED, at, users["admin"], "", users[assignee].username, item_text=item_text)
         acts.add(card, ET.CHECKLIST_ITEM_DUE_CHANGED, at, users["admin"], "", item.due_date.isoformat(),
                  item_text=item_text)
+    if spec.get("comment_and_relation_history"):
+        _comment_and_relation_history(acts, spec, cards, users)
     acts.flush()
+
+
+def _comment_and_relation_history(acts, spec, cards, users):
+    """History rows for relations and comment edits and deletions (#3136, #3137).
+
+    The shapes the REST endpoints write: relation rows on both cards, told from
+    each card's side, with the other card's title in ``item_text``; comment rows
+    with nothing about the comment.
+    """
+    ET = CardActivity.EventType
+    inverse = {"blocks": "blocked_by", "relates_to": "relates_to"}
+
+    def pair(event_type, a, kind, b, actor, frac):
+        at = max(_at(a, frac), _at(b, frac))
+        added = event_type == ET.RELATION_ADDED
+        for card, side, other in ((a, kind, b), (b, inverse[kind], a)):
+            acts.add(card, event_type, at, actor, "" if added else side, side if added else "",
+                     item_text=other.title)
+
+    for from_title, kind, to_title in spec["relations"]:
+        a, b = cards[from_title], cards[to_title]
+        pair(ET.RELATION_ADDED, a, kind, b, a.assignee or users["admin"], 0.55)
+    blocked = cards[next(to for _, kind, to in spec["relations"] if kind == "blocks")]
+    related = {t for rel in spec["relations"] for t in (rel[0], rel[2])}
+    other = cards[min(t for t in cards if t not in related and cards[t].archived_at is None)]
+    pair(ET.RELATION_ADDED, blocked, "relates_to", other, users["admin"], 0.5)
+    pair(ET.RELATION_REMOVED, blocked, "relates_to", other, users["admin"], 0.7)
+
+    commented = sorted(
+        (c for c in CardComment.objects.filter(card__in=cards.values(), author__isnull=False)
+         .select_related("card", "author").order_by("card__title", "created_at", "pk")),
+        key=lambda c: (c.card.title, c.created_at, c.pk),
+    )
+    firsts = list({c.card_id: c for c in reversed(commented)}.values())
+    edited, deleted = sorted(firsts, key=lambda c: (c.card.title, c.pk))[:2]
+    edited.edited_at = edited.created_at + datetime.timedelta(minutes=5)
+    edited.save(update_fields=["edited_at"])
+    acts.add(edited.card, ET.COMMENT_EDITED, edited.edited_at, edited.author)
+    acts.add(deleted.card, ET.COMMENT_DELETED, _at(deleted.card, 0.95), deleted.author)
 
 
 def seed_connected(cmd, seeded, users, anchor):

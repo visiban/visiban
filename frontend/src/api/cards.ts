@@ -76,6 +76,12 @@ export const getCardComments = (boardId: number, cardId: number) =>
 export const addCardComment = (boardId: number, cardId: number, body: string) =>
   client.post<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/`, { body }).then((r) => r.data);
 
+/** Edit your own comment (#3136); the server refuses anyone but its author. */
+export const editComment = (boardId: number, cardId: number, commentId: number, body: string) =>
+  client
+    .patch<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/${commentId}/`, { body })
+    .then((r) => r.data);
+
 export const deleteComment = (boardId: number, cardId: number, commentId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/comments/${commentId}/`);
 

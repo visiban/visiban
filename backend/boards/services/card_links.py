@@ -416,6 +416,12 @@ def link_peer_pks(cards):
         Q(parent_id__in=cards) | Q(child_id__in=cards)
     ).values_list("parent_id", "child_id"):
         pks.update((parent_id, child_id))
+    # Relation peers too (#3137): a card removal writes a ``relation_removed``
+    # row on each surviving relation peer, which takes a key-share lock on it.
+    for from_id, to_id in CardRelation.objects.filter(
+        Q(from_card_id__in=cards) | Q(to_card_id__in=cards)
+    ).values_list("from_card_id", "to_card_id"):
+        pks.update((from_id, to_id))
     return pks
 
 
@@ -1104,6 +1110,46 @@ def _record_count(card_id, event_type, actor, count):
     CardActivity.objects.create(card_id=card_id, event_type=event_type, actor=actor, to_value=str(count))
 
 
+def _announce_relations_removal(cards, actor):
+    """Write ``relation_removed`` on each surviving end of a relation the delete cascades (#3137).
+
+    Told from the survivor's side with the removed card's title as
+    ``item_text``, like the REST unlink. This writes history only and
+    broadcasts nothing. The API only creates same-board relations, but the
+    Django admin card form can move a card to another board with its
+    relations (see ``services.cards.blocked_peer_ids_by_board``), so a survivor
+    may sit on another board; its row is still correct, and any frame a
+    survivor needs (a blocker leaving) is sent by the blocked-peer broadcast,
+    which groups peers by their own board. Constant cost however many cards
+    go: one relation read, and when any exist one read of the removed pks and
+    one ``bulk_create``. A relation whose two ends are both removed is
+    skipped: nothing survives to read it.
+    """
+    rows = list(
+        CardRelation.objects.filter(Q(from_card__in=cards) | Q(to_card__in=cards))
+        .values_list("from_card_id", "from_card__title", "to_card_id", "to_card__title", "relation_type")
+        .order_by("pk")
+    )
+    if not rows:
+        return
+    deleted = set(cards.values_list("pk", flat=True))
+    out = []
+    for from_id, from_title, to_id, to_title, relation_type in rows:
+        if from_id in deleted and to_id not in deleted:
+            # The survivor is the to_card: "blocked_by" for a directional type.
+            survivor, title = to_id, from_title
+            side = relation_type if relation_type in CardRelation.SYMMETRIC_TYPES else "blocked_by"
+        elif to_id in deleted and from_id not in deleted:
+            survivor, title, side = from_id, to_title, relation_type
+        else:
+            continue
+        out.append(CardActivity(
+            card_id=survivor, event_type=CardActivity.EventType.RELATION_REMOVED, actor=actor,
+            from_value=side, to_value="", item_text=title,
+        ))
+    CardActivity.objects.bulk_create(out)
+
+
 def announce_cards_removal(cards, *, actor=None, reason=None):
     """Record what deleting the ``cards`` queryset does to their links, before the delete.
 
@@ -1143,6 +1189,7 @@ def announce_cards_removal(cards, *, actor=None, reason=None):
     """
     actor_id = getattr(actor, "id", None)
     board_deleted = reason == REASON_BOARD_DELETED
+    _announce_relations_removal(cards, actor)
     links = list(
         CardParentLink.objects.filter(Q(child__in=cards) | Q(parent__in=cards))
         .values_list("parent_id", "parent__board_id", "child_id", "child__board_id")

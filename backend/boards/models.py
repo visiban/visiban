@@ -1637,6 +1637,16 @@ class CardComment(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # #3136: when the author last edited the body, NULL if never edited.
+    # Separate from ``updated_at`` (auto_now), which any save touches and an
+    # import backfill also moves: ``edited_at`` is set only by the author's
+    # edit, so "edited" in the UI means a person changed the words. Nullable
+    # so the column adds without a table rewrite and every existing row reads
+    # as never edited.
+    edited_at = models.DateTimeField(
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
 
     class Meta:
         db_table = "card_comments"
@@ -1810,6 +1820,24 @@ class CardActivity(models.Model):
         # new text ("" = none typed); the text is the card's own data, at most
         # 200 characters, like a title change.
         NEXT_ACTION_CHANGE = "next_action_change", "Next action changed"
+        # #3136: the author edited their comment. from/to are blank: the
+        # comment itself carries the text, and history keeps no copy of the
+        # old wording (a typo fix should not be preserved in the audit trail).
+        COMMENT_EDITED = "comment_edited", "Comment edited"
+        # #3137: a comment was deleted. No body is stored (from/to blank);
+        # the row records only that, when and by whom.
+        COMMENT_DELETED = "comment_deleted", "Comment deleted"
+        # #3137: a same-board relation (``CardRelation``, #449) was added or
+        # removed. Written on BOTH cards. ``item_text`` is the other card's
+        # title at write time; the added row carries this card's side of the
+        # relation in ``to_value``, the removed row in ``from_value``:
+        # ``blocks``, ``blocked_by`` or ``relates_to``. Storing the title is
+        # safe where the #1104 parent/child rows store nothing: relations are
+        # only made and removed between cards on the same board (#2229), so
+        # every reader of either card's history could open the other card at
+        # the moment the row was written.
+        RELATION_ADDED = "relation_added", "Relation added"
+        RELATION_REMOVED = "relation_removed", "Relation removed"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
@@ -1817,6 +1845,8 @@ class CardActivity(models.Model):
     # timeline endpoint sends ``item_text`` and
     # JSON import keeps it only for these; defined once so the copies can't drift.
     ITEM_TEXT_EVENT_TYPES = frozenset({
+        EventType.RELATION_ADDED,
+        EventType.RELATION_REMOVED,
         EventType.ATTACHMENT_ADDED,
         EventType.ATTACHMENT_DELETED,
         EventType.ATTACHMENT_CHANGED,

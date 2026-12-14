@@ -789,6 +789,19 @@ class CardResourceTests(McpTestCase):
         swimlane = _make_swimlane(board, name="Lane", order=0)
         return _make_card(column, swimlane, title="Detailed", position=0)
 
+    def test_comment_carries_edited_at_null_until_edited(self):
+        """``edited_at`` (#3136) is null on a fresh comment and an ISO string once edited."""
+        card = self._setup_card()
+        fresh = CardComment.objects.create(card=card, author=self.user, body="first")
+        edited = CardComment.objects.create(
+            card=card, author=self.user, body="second", edited_at=timezone.now(),
+        )
+        self.assertIsNone(tools._serialize_comment(fresh)["edited_at"])
+        self.assertEqual(tools._serialize_comment(edited)["edited_at"], edited.edited_at.isoformat())
+        by_body = {c["body"]: c for c in self._read_card(card.id)["comments"]}
+        self.assertIsNone(by_body["first"]["edited_at"])
+        self.assertEqual(by_body["second"]["edited_at"], edited.edited_at.isoformat())
+
     def test_detail_shape_and_content(self):
         card = self._setup_card()
         CardChecklist.objects.create(card=card, text="Write tests", position=0)

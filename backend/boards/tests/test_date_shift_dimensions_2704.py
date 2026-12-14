@@ -63,3 +63,20 @@ class ShiftDimensionDatesTests(SimpleTestCase):
         data = {"cards": [{"dimension_plans": ["x"], "custom_field_values_changed_at": "x"}, {}]}
         shift_board_dates(data, 3)
         self.assertEqual(data["cards"][0], {"dimension_plans": ["x"], "custom_field_values_changed_at": "x"})
+
+
+class ShiftCommentEditedAtTests(SimpleTestCase):
+    """#3136: ``edited_at`` moves with ``created_at`` so it never reads as earlier."""
+
+    def test_edited_at_moves_by_the_same_delta_and_null_stays_null(self):
+        data = {"cards": [{"comments": [
+            {"created_at": "2026-01-02T09:00:00+00:00", "edited_at": "2026-01-02T09:05:00+00:00"},
+            {"created_at": "2026-01-03T09:00:00+00:00", "edited_at": None},
+            {"created_at": "2026-01-04T09:00:00+00:00"},
+        ]}]}
+        edited, never, absent = shift_board_dates(data, 10)["cards"][0]["comments"]
+        self.assertEqual(edited["created_at"], "2026-01-12T09:00:00+00:00")
+        self.assertEqual(edited["edited_at"], "2026-01-12T09:05:00+00:00")
+        self.assertGreaterEqual(edited["edited_at"], edited["created_at"])
+        self.assertIsNone(never["edited_at"])
+        self.assertNotIn("edited_at", absent)

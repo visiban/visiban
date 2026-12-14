@@ -601,13 +601,15 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -781,13 +783,15 @@
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -1270,13 +1274,15 @@
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -1470,13 +1476,15 @@
           "author": "demo2",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-02-23T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -1856,13 +1864,15 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -2061,13 +2071,15 @@
           "author": "demo2",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-02-25T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -2232,13 +2244,15 @@
           "author": "demo3",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-18T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-02-19T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -2468,13 +2482,15 @@
           "author": "demo2",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -2618,13 +2634,15 @@
           "author": "demo1",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-02-28T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-01T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -3040,13 +3058,15 @@
           "author": "demo2",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -3226,13 +3246,15 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-08T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -3467,13 +3489,15 @@
           "author": "demo1",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -3619,13 +3643,15 @@
           "author": "demo3",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -3997,6 +4023,17 @@
           "created_at": "2026-02-26T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "relates_to",
+          "actor": "demo1",
+          "created_at": "2026-03-11T13:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Migration guide from Trello to Visiban",
           "assigned_by": null,
           "column_name": null
         }
@@ -4666,7 +4703,8 @@
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-14T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -4835,13 +4873,15 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-14T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -5118,13 +5158,15 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -5288,13 +5330,15 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-07T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -5445,7 +5489,8 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-02-21T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -6111,13 +6156,15 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -6363,7 +6410,8 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -6474,7 +6522,8 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -6857,6 +6906,28 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "relates_to",
+          "actor": "demo3",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "API reference overhaul with interactive examples",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "relation_removed",
+          "from_value": "relates_to",
+          "to_value": "",
+          "actor": "demo3",
+          "created_at": "2026-03-09T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": "API reference overhaul with interactive examples",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -7193,13 +7264,15 @@
           "author": "demo1",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-02-27T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-27T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -7437,7 +7510,8 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -7620,7 +7694,8 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -7787,13 +7862,15 @@
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-16T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-02-17T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -7943,7 +8020,8 @@
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-17T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -8092,7 +8170,8 @@
           "author": "demo3",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -8285,13 +8364,15 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-07T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -8499,6 +8580,17 @@
           "to_value": "",
           "actor": "demo2",
           "created_at": "2026-03-06T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "comment_deleted",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo2",
+          "created_at": "2026-03-06T06:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -8728,13 +8820,15 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-07T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -8893,7 +8987,8 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -9030,7 +9125,8 @@
           "author": "demo3",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-02-25T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -9318,13 +9414,15 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -9940,7 +10038,8 @@
           "author": "demo3",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -10123,7 +10222,8 @@
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -10560,13 +10660,15 @@
           "author": "demo3",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-02T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-02T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -10703,7 +10805,8 @@
           "author": "demo1",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -11086,13 +11189,15 @@
           "author": "demo3",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-14T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -11253,13 +11358,15 @@
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-20T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-02-21T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -11764,13 +11871,15 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -11931,7 +12040,8 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-05T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -12047,13 +12157,15 @@
           "author": "demo3",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -12324,7 +12436,8 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -12488,7 +12601,8 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-14T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -12638,7 +12752,8 @@
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-02-16T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -13217,6 +13332,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "blocks",
+          "actor": "demo1",
+          "created_at": "2026-03-11T18:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "API reference overhaul with interactive examples",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -13748,13 +13874,15 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -14180,7 +14308,8 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-07T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -14415,13 +14544,15 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-08T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": "2026-03-08T00:05:00+00:00"
         },
         {
           "author": "demo3",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -14518,6 +14649,17 @@
           "column_name": null
         },
         {
+          "event_type": "comment_edited",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo1",
+          "created_at": "2026-03-08T00:05:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -14569,7 +14711,8 @@
           "author": "demo2",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -14923,13 +15066,15 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-02T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-03T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -15324,13 +15469,15 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -15699,13 +15846,15 @@
           "author": "demo1",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-02-22T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-02-23T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -16039,13 +16188,15 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-02-28T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo3",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-02-28T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -17222,7 +17373,8 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-03T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -17452,6 +17604,17 @@
           "created_at": "2026-03-11T03:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "relates_to",
+          "actor": "demo1",
+          "created_at": "2026-03-11T13:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Database backup verification cron job",
           "assigned_by": null,
           "column_name": null
         }
@@ -17773,13 +17936,15 @@
           "author": "demo1",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-02-21T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-02-22T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -17955,13 +18120,15 @@
           "author": "demo3",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -18563,7 +18730,8 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -19464,7 +19632,8 @@
           "author": "demo3",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -19590,13 +19759,15 @@
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-08T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -20025,7 +20196,8 @@
           "author": "demo2",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -20213,13 +20385,15 @@
           "author": "demo1",
           "body": "Found an edge case during testing -- fixing now.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -20524,13 +20698,15 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "Blocked on upstream API change. Following up.",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -20689,13 +20865,15 @@
           "author": "demo3",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -21120,13 +21298,15 @@
           "author": "demo1",
           "body": "Refactored to reduce complexity. Much cleaner.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -21587,7 +21767,8 @@
           "author": "demo1",
           "body": "Tests are passing. Ready for staging deploy.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [
@@ -22524,13 +22705,15 @@
           "author": "demo1",
           "body": "PR submitted. Waiting for review.",
           "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         },
         {
           "author": "demo2",
           "body": "Merged and deployed. Monitoring for regressions.",
           "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "edited_at": null
         }
       ],
       "checklist": [],
@@ -22590,6 +22773,28 @@
           "column_name": null
         },
         {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "relates_to",
+          "actor": "demo3",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "A/B test framework for onboarding flow experiments",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "relation_removed",
+          "from_value": "relates_to",
+          "to_value": "",
+          "actor": "demo3",
+          "created_at": "2026-03-09T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": "A/B test framework for onboarding flow experiments",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -22608,6 +22813,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "relation_added",
+          "from_value": "",
+          "to_value": "blocked_by",
+          "actor": "demo1",
+          "created_at": "2026-03-11T18:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Loading state skeleton design tokens",
           "assigned_by": null,
           "column_name": null
         }

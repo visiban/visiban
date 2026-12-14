@@ -10,7 +10,7 @@ The retained history of deleted cards (``deleted_card_history``, #1796/#2413)
 moves with the rest (#2580), so Board History shows one timeline.
 
 Shifted: card ``due_date``, ``archived_at``, ``created_at`` and
-``blocked_at``; checklist item ``due_date`` (#445); comment, movement, activity and gate transition timestamps (#1102); each block's
+``blocked_at``; checklist item ``due_date`` (#445); comment (``created_at`` and ``edited_at``, #3136), movement, activity and gate transition timestamps (#1102); each block's
 ``blocked_at`` and ``unblocked_at`` (#1149); the ``from_value`` / ``to_value`` of
 ``due_date_change`` and ``checklist_item_due_changed`` activities (so history agrees with the shifted card), the ``to_value`` of ``planned_released`` activities (the child's due date, #2371), and of ``custom_field_changed`` activities on ``date`` fields (#1921), and of ``dimension_target_date_changed`` activities (#2703);
 values of ``date`` custom fields on cards and swimlanes; each card's dimension plan ``target_date``
@@ -102,7 +102,8 @@ def _shift_history(owner, card_date_fields, delta):
                 if block.get(key):
                     block[key] = _shift_datetime(block[key], delta)
     for child, key in (
-        ("comments", "created_at"), ("movements", "moved_at"), ("activities", "created_at"),
+        ("comments", "created_at"), ("comments", "edited_at"),  # #3136: stays after created_at
+        ("movements", "moved_at"), ("activities", "created_at"),
         ("gate_transitions", "created_at"),  # #1102
     ):
         items = owner.get(child)

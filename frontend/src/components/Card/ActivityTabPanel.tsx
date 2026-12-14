@@ -136,6 +136,8 @@ function dotColor(entry: CardTimelineEntry | ChecklistGroup): string {
   // activity kind
   switch (entry.event_type) {
     case "comment_added":
+    case "comment_edited":
+    case "comment_deleted":
       return "bg-activity-date";
     case "attachment_added":
     case "attachment_deleted":
