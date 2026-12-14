@@ -29,3 +29,44 @@ export function registerDescriptionDraftGuard(ask: DescriptionDraftAsk): () => v
 export function descriptionDraftBlocks(proceed: () => void): boolean {
   return current ? current(proceed) : false;
 }
+
+/**
+ * Where a description draft that left without a chance to ask (browser Back) is kept for this tab.
+ * The editor appends its `draftKey`, which the card sheet scopes by user id, so another account
+ * signing in to this tab after a session expiry never sees the previous account's draft.
+ */
+export const DESCRIPTION_DRAFT_STORAGE_PREFIX = "visiban:description-draft:";
+
+/** Logout drops every kept draft, with the other per-user client stores (`useAuth`). */
+export function clearDescriptionDrafts(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith(DESCRIPTION_DRAFT_STORAGE_PREFIX)) keys.push(key);
+    }
+    keys.forEach((key) => sessionStorage.removeItem(key));
+  } catch { /* storage blocked: nothing was kept */ }
+}
+
+/**
+ * The kept value: the draft and the server description it was started from (`base`), so a restore
+ * can tell the user when the description changed elsewhere since. A plain string is the earlier
+ * format (draft only): its base is unknown and no warning is shown.
+ */
+export interface KeptDescriptionDraft { draft: string; base: string | null }
+
+export function encodeKeptDraft(draft: string, base: string): string {
+  return JSON.stringify({ v: 2, draft, base });
+}
+
+export function decodeKeptDraft(raw: string): KeptDescriptionDraft {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      const { v, draft, base } = parsed as { v?: unknown; draft?: unknown; base?: unknown };
+      if (v === 2 && typeof draft === "string") return { draft, base: typeof base === "string" ? base : null };
+    }
+  } catch { /* not JSON: the earlier plain-string format */ }
+  return { draft: raw, base: null };
+}

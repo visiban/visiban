@@ -2489,7 +2489,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   }}
                   readOnly={!canEditContent}
                   showActions={canEditContent}
-                  draftKey={`card-${card.id}`}
+                  // Scoped by user (#3128): a draft kept in this tab is never restored to another account.
+                  draftKey={`user-${currentUser?.id ?? "none"}:card-${card.id}`}
                   placeholder="Add a description…"
                   minHeight="min-h-32"
                   members={board.members}

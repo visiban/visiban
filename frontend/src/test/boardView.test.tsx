@@ -6505,6 +6505,52 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
   })
 
+  it('holds the Analytics open-card callback until Discard', async () => {
+    mockSearchParams = new URLSearchParams('view=analytics')
+    try {
+      render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+      openCardEvent(2)
+      expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
+      hold()
+      // The Analytics mock always opens card 1.
+      fireEvent.click(screen.getByTestId('open-card-btn'))
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+      discard()
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    } finally {
+      mockSearchParams = new URLSearchParams()
+    }
+  })
+
+  it.each(['open', 'why-stale', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    // A search result names its own card ids, so the target can be a card other than the open one.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action } })) })
+    expect(proceed).not.toBeNull()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    await waitFor(() => expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card'))
+  })
+
+  it('holds a ?card= link to another card on this board until Discard', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    act(() => { mockLiveSetParams!(new URLSearchParams('card=2&tab=comments')) })
+    expect(proceed).not.toBeNull()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+    // The link's tab was read before the params were cleared.
+    expect(getRememberedCardDetailTab()).toBe('comments')
+    rememberCardDetailTab('details')
+  })
+
   it('swaps at once with nothing unsaved', async () => {
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     openCardEvent(1)

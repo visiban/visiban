@@ -120,6 +120,7 @@ async function removeAndCommit(title: string) {
   }
 }
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
@@ -357,6 +358,24 @@ describe('CardDetail', () => {
       fireEvent.click(screen.getByTestId('card-detail-parent-chip'))
       expect(await screen.findByRole('tab', { name: /^Children/ })).toHaveAttribute('aria-selected', 'true')
       rememberCardDetailTab('details')
+    })
+
+    it('the Parent chip waits for Discard while the description holds a changed draft (#3128)', async () => {
+      const card = makeCard({ children_rollup: { visible: true, total: 2, done: 0, doing: 0, todo: 2, blocked: 0, last_moved_at: null } })
+      render(<CardDetail {...defaultProps()} card={card} board={makeBoard({ cards_can_have_children: true })} />)
+      let proceed: (() => void) | null = null
+      let discarded = false
+      const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true })
+      try {
+        fireEvent.click(screen.getByTestId('card-detail-parent-chip'))
+        expect(proceed).not.toBeNull()
+        expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+        act(() => { discarded = true; proceed!() })
+        expect(await screen.findByRole('tab', { name: /^Children/ })).toHaveAttribute('aria-selected', 'true')
+      } finally {
+        unregister()
+        rememberCardDetailTab('details')
+      }
     })
 
     it('opens Card when a remembered Children tab has no tab on this board (#2209)', () => {

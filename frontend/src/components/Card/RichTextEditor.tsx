@@ -21,7 +21,7 @@ import MentionList from "./MentionList";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import { InlineConfirm } from "../Page";
-import { registerDescriptionDraftGuard } from "./descriptionDraftGuard";
+import { DESCRIPTION_DRAFT_STORAGE_PREFIX, decodeKeptDraft, encodeKeptDraft, registerDescriptionDraftGuard } from "./descriptionDraftGuard";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomColorPanel from "../Common/CustomColorPanel";
@@ -117,8 +117,6 @@ interface Props {
    */
   draftKey?: string;
 }
-
-const DRAFT_STORAGE_PREFIX = "visiban:description-draft:";
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
 // Stored as inline HTML spans in markdown. ProseMirror serializes the style from
@@ -459,6 +457,10 @@ export default function RichTextEditor({
   // The draft as of the last edit, readable in the unmount cleanup, after the editor is gone.
   const latestDraftRef = useRef<string | null>(null);
   const [restoredDraft, setRestoredDraft] = useState(false);
+  // The server description the open draft was started from, kept with the draft (#3128) so a
+  // restore can say the description changed elsewhere since, rather than overwrite it silently.
+  const draftBaseRef = useRef(value);
+  const [restoredOverChange, setRestoredOverChange] = useState(false);
   // Set by every deliberate exit (Escape, Cancel, Save) so the focus move to the
   // enclosing dialog does not fire the blur-save with stale content (#2182).
   const exitingRef = useRef(false);
@@ -685,6 +687,7 @@ export default function RichTextEditor({
     setConfirmingDiscard(false);
     pendingExitRef.current = null;
     latestDraftRef.current = null;
+    draftBaseRef.current = value;
     exitingRef.current = false;
     setIsEditing(true);
     setTimeout(() => editor?.commands.focus("end"), 0);
@@ -697,6 +700,7 @@ export default function RichTextEditor({
     exitingRef.current = true;
     setConfirmingDiscard(false);
     setRestoredDraft(false);
+    setRestoredOverChange(false);
     if (containerRef.current) focusEnclosingDialog(containerRef.current);
     setIsEditing(false);
   }, []);
@@ -774,7 +778,7 @@ export default function RichTextEditor({
     return () => {
       const draft = latestDraftRef.current;
       if (!isEditingRef.current || exitingRef.current || draft === null || draft === baselineRef.current) return;
-      try { sessionStorage.setItem(DRAFT_STORAGE_PREFIX + draftKey, draft); } catch { /* storage full or blocked: nothing more to do */ }
+      try { sessionStorage.setItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey, encodeKeptDraft(draft, draftBaseRef.current)); } catch { /* storage full or blocked: nothing more to do */ }
     };
   }, [draftKey]);
 
@@ -783,13 +787,17 @@ export default function RichTextEditor({
   useEffect(() => {
     if (!draftKey || !editor || readOnly || restoreCheckedRef.current) return;
     restoreCheckedRef.current = true;
-    let draft: string | null = null;
+    let raw: string | null = null;
     try {
-      draft = sessionStorage.getItem(DRAFT_STORAGE_PREFIX + draftKey);
-      sessionStorage.removeItem(DRAFT_STORAGE_PREFIX + draftKey);
+      raw = sessionStorage.getItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey);
+      sessionStorage.removeItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey);
     } catch { return; }
-    if (draft === null) return;
+    if (raw === null) return;
+    const { draft, base } = decodeKeptDraft(raw);
     originalValueRef.current = value;
+    // An unknown base (a draft kept in the earlier format) shows no warning. A known one is carried
+    // forward, so a draft kept again after this restore still compares with where it began.
+    draftBaseRef.current = base ?? value;
     baselineRef.current = editor.storage.markdown?.getMarkdown() ?? value;
     if (draft === baselineRef.current) return;
     editor.commands.setContent(draft);
@@ -797,6 +805,7 @@ export default function RichTextEditor({
     exitingRef.current = false;
     setIsEditing(true);
     setRestoredDraft(true);
+    setRestoredOverChange(base !== null && base !== value);
   }, [draftKey, editor, readOnly, value]);
 
   // Priority 31 — fires after ColorPicker (33) but before CardDetail panel-close (30).
@@ -820,9 +829,15 @@ export default function RichTextEditor({
     handleCancel();
   }, 31);
 
+  // Never overwrite silently: when the description changed since the draft began, the note says so
+  // and the user decides (Save replaces the other change, Cancel drops the draft). #3128, after the
+  // column settings' "This column changed elsewhere".
+  const restoredNote = restoredOverChange
+    ? "Unsaved changes restored. This description changed elsewhere since; Save replaces that change."
+    : "Unsaved changes restored";
   // The restored-draft note mounts with its text, so it is announced through the same standing
   // live region as the prompt rather than its own role="status" (#3128).
-  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : isEditing && restoredDraft ? "Unsaved changes restored" : null);
+  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : isEditing && restoredDraft ? restoredNote : null);
 
   // Same as the editor's onBlur save, for a press outside the editor while the custom
   // color panel (which holds focus) is open: onBlur cannot fire then (#2097).
@@ -1039,7 +1054,7 @@ export default function RichTextEditor({
         <div className="flex justify-end items-center gap-3 pt-1">
           {restoredDraft && (
             // #3128: the draft came back from an exit that could not ask (browser Back).
-            <p className="mr-auto text-xs text-fg-secondary">Unsaved changes restored</p>
+            <p className="mr-auto text-xs text-fg-secondary" data-testid="description-draft-restored">{restoredNote}</p>
           )}
           <button
             type="button"

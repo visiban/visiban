@@ -1475,7 +1475,8 @@ describe('RichTextEditor exit guard (#3128)', () => {
   it('keeps a changed draft for this tab when it unmounts without asking (browser Back)', () => {
     const { unmount } = open()
     unmount()
-    expect(sessionStorage.getItem(KEY)).toBe('original plus a draft')
+    // Kept with the server description it began from, so a restore can tell it changed since.
+    expect(JSON.parse(sessionStorage.getItem(KEY)!)).toEqual({ v: 2, draft: 'original plus a draft', base: 'original' })
   })
 
   it('keeps nothing after Discard or with an unchanged draft', () => {
@@ -1488,7 +1489,7 @@ describe('RichTextEditor exit guard (#3128)', () => {
     expect(sessionStorage.getItem(KEY)).toBeNull()
   })
 
-  it('restores a kept draft in edit mode with a note, and Save writes it', () => {
+  it('restores a kept draft (earlier plain-string format: base unknown, no warning) in edit mode with a note, and Save writes it', () => {
     sessionStorage.setItem(KEY, 'kept draft')
     const fake = makeFakeEditor('original')
     vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
@@ -1496,12 +1497,44 @@ describe('RichTextEditor exit guard (#3128)', () => {
     render(<RichTextEditor value="original" onSave={onSave} showActions draftKey="card-7" />)
     expect(fake.commands.setContent).toHaveBeenCalledWith('kept draft')
     expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
-    expect(screen.getByText('Unsaved changes restored')).toBeInTheDocument()
+    expect(screen.getByTestId('description-draft-restored')).toHaveTextContent(/^Unsaved changes restored$/)
     expect(sessionStorage.getItem(KEY)).toBeNull()
     fake.editor.storage.markdown.getMarkdown.mockReturnValue('kept draft')
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Save' }))
     expect(onSave).toHaveBeenCalledWith('kept draft')
     expect(screen.queryByText('Unsaved changes restored')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the description is unchanged since the draft began', 'original', false],
+    ['the description changed elsewhere since the draft began', 'older text', true],
+  ])('restores a kept draft over the current description, warning only when %s', (_when, base, warns) => {
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, draft: 'kept draft', base }))
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    const onSave = vi.fn()
+    const { unmount } = render(<RichTextEditor value="original" onSave={onSave} showActions draftKey="card-7" />)
+    // Never overwritten silently: the draft stays in the editor and the user decides.
+    expect(fake.commands.setContent).toHaveBeenCalledWith('kept draft')
+    expect(onSave).not.toHaveBeenCalled()
+    const note = screen.getByTestId('description-draft-restored')
+    if (warns) expect(note).toHaveTextContent('Unsaved changes restored. This description changed elsewhere since; Save replaces that change.')
+    else expect(note).toHaveTextContent(/^Unsaved changes restored$/)
+    // Kept again (browser Back) after the restore, it still compares with where it began.
+    fake.editor.storage.markdown.getMarkdown.mockReturnValue('kept draft')
+    act(() => fake.editor.emit('update'))
+    unmount()
+    expect(JSON.parse(sessionStorage.getItem(KEY)!)).toEqual({ v: 2, draft: 'kept draft', base })
+  })
+
+  it("never restores another user's kept draft (a different user-scoped key)", () => {
+    sessionStorage.setItem('visiban:description-draft:user-1:card-7', JSON.stringify({ v: 2, draft: 'kept draft', base: 'original' }))
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    render(<RichTextEditor value="original" onSave={vi.fn()} showActions draftKey="user-2:card-7" />)
+    expect(fake.commands.setContent).not.toHaveBeenCalledWith('kept draft')
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('visiban:description-draft:user-1:card-7')).not.toBeNull()
   })
 
   it('drops a kept draft equal to the saved text, and never restores into a read-only editor', () => {

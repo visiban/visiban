@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 import { getCardParent, getParentBoards, unlinkCardParent } from "../../api/cards";
 import type { BoardFull, Card, CardParent, ParentBoardOption } from "../../types";
 import LockGlyph from "./LockGlyph";
+import { descriptionDraftBlocks } from "./descriptionDraftGuard";
 import ParentCardPicker from "./ParentCardPicker";
 import { parentSingular } from "../../utils/parentItemNames";
 import { LINKED_CARD_HIDDEN, LINKED_CARD_HIDDEN_DETAIL, requestCardParentRefetch } from "./cardParent";
@@ -167,9 +168,15 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
             {(() => {
               const to = `/boards/${parent.board_id}?card=${parent.id}`;
               const cls = `block text-sm text-info hover:underline truncate rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${parent.archived ? "line-through" : ""}`;
+              // #3128: opening the parent swaps the open card; a changed description holds the link
+              // for its Discard prompt, and Discard follows it (the same as "‹ parent").
+              const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+                const link = e.currentTarget;
+                if (descriptionDraftBlocks(() => link.click())) e.preventDefault();
+              };
               return inRouter
-                ? <Link to={to} title={parent.title} className={cls}>{parent.title}</Link>
-                : <a href={to} title={parent.title} className={cls}>{parent.title}</a>;
+                ? <Link to={to} title={parent.title} className={cls} onClick={onClick}>{parent.title}</Link>
+                : <a href={to} title={parent.title} className={cls} onClick={onClick}>{parent.title}</a>;
             })()}
             <span className="block text-xs text-fg-muted break-words">
               {parent.board_name} › {parent.column_name}{parent.archived ? " · Archived" : ""}

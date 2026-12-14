@@ -47,7 +47,7 @@ vi.mock('../components/Card/ActivityTabPanel', () => ({
   default: () => <div data-testid="activity-tab-panel">Activity</div>,
 }))
 vi.mock('../components/Card/RichTextEditor', () => ({
-  default: ({ value }: { value: string }) => <div data-testid="rich-text-editor">{value}</div>,
+  default: ({ value, draftKey }: { value: string; draftKey?: string }) => <div data-testid="rich-text-editor" data-draft-key={draftKey}>{value}</div>,
 }))
 
 import { getCardComments, getCardAttachments, getChecklist } from '../api/cards'
@@ -1153,6 +1153,15 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(props.onClose).not.toHaveBeenCalled()
     discard()
     expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('keys the kept description draft by user, so another account in this tab never restores it', () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} currentUser={{ id: 1 } as never} />)
+    const key = screen.getByTestId('rich-text-editor').getAttribute('data-draft-key')
+    expect(key).toBe(`user-1:card-${props.card.id}`)
+    rerender(<CardDetail {...props} currentUser={{ id: 2 } as never} />)
+    expect(screen.getByTestId('rich-text-editor').getAttribute('data-draft-key')).toBe(`user-2:card-${props.card.id}`)
   })
 
   it('closes at once when nothing is unsaved', () => {
