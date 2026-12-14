@@ -4425,8 +4425,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // the menu is where they live. Same gating as the toolbar buttons: canExport, isAdmin.
     // #3122: Board actions ⋮ holds the board-wide actions at every width, now that the toolbar's labeled Export and
     // Settings buttons are gone: Board settings (admins), Export board (when export is allowed), then Full history and
-    // Keyboard shortcuts. Rename board (admins) comes first; the header's pencil beside the name stays as a second
-    // way in (see the MR's deviations).
+    // Keyboard shortcuts. Rename board (admins) comes first, and it is the only rename path (the pencil beside the
+    // name was removed by owner decision, 2026-12-13).
     if (isAdmin && onRenameBoard) {
       items.push({
         id: "rename-board",

@@ -27,7 +27,7 @@ Templates apply once, at creation. Afterward you can rename, reorder, add, or re
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Board admins can rename a board without opening the settings modal: click the board name in the top-left breadcrumb to enter an inline edit field. Press **Enter** to confirm, **Escape** to cancel. Non-admins see the board name as plain text and cannot click to edit it.
+Board admins can rename a board without opening the settings modal: choose **Board actions ⋮ → Rename board** in the board header, and the name turns into an inline edit field (selecting the name itself opens the board switcher). Press **Enter** to confirm, **Escape** to cancel. Non-admins see the board name as plain text and cannot click to edit it.
 
 **API:** `PATCH /api/v1/boards/{id}/` with `{ "name": "New name" }`
 
