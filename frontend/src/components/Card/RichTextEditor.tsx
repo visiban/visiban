@@ -21,6 +21,7 @@ import MentionList from "./MentionList";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import { InlineConfirm } from "../Page";
+import { registerDescriptionDraftGuard } from "./descriptionDraftGuard";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomColorPanel from "../Common/CustomColorPanel";
@@ -108,7 +109,16 @@ interface Props {
   minHeight?: string;
   /** When true, shows explicit Save + Cancel buttons instead of blur-to-save */
   showActions?: boolean;
+  /**
+   * The card description (#3128): while a changed draft is open, every exit that would unmount the
+   * editor asks first through the shared guard in `descriptionDraftGuard.ts`, a reload asks through
+   * the browser, and a draft lost to an exit nothing can stop (browser Back) is kept in this tab's
+   * sessionStorage under this key and restored the next time the editor opens.
+   */
+  draftKey?: string;
 }
+
+const DRAFT_STORAGE_PREFIX = "visiban:description-draft:";
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
 // Stored as inline HTML spans in markdown. ProseMirror serializes the style from
@@ -431,14 +441,24 @@ export default function RichTextEditor({
   members,
   minHeight = "min-h-32",
   showActions = false,
+  draftKey,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
+  const isEditingRef = useRef(false);
+  isEditingRef.current = isEditing;
   const containerRef = useRef<HTMLDivElement>(null);
   // Captures the committed value at the moment the user clicks to edit,
   // so Cancel can restore it without calling onSave.
   const originalValueRef = useRef(value);
   const baselineRef = useRef("");
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  // The exit waiting on the prompt (#3128): run on Discard, dropped on Keep editing. Null for
+  // Escape, whose Discard only leaves the editor.
+  const pendingExitRef = useRef<(() => void) | null>(null);
+  const promptRef = useRef<HTMLDivElement>(null);
+  // The draft as of the last edit, readable in the unmount cleanup, after the editor is gone.
+  const latestDraftRef = useRef<string | null>(null);
+  const [restoredDraft, setRestoredDraft] = useState(false);
   // Set by every deliberate exit (Escape, Cancel, Save) so the focus move to the
   // enclosing dialog does not fire the blur-save with stale content (#2182).
   const exitingRef = useRef(false);
@@ -663,6 +683,8 @@ export default function RichTextEditor({
     // normalizes does not count as an unsaved change (#3096).
     baselineRef.current = editor?.storage.markdown?.getMarkdown() ?? value;
     setConfirmingDiscard(false);
+    pendingExitRef.current = null;
+    latestDraftRef.current = null;
     exitingRef.current = false;
     setIsEditing(true);
     setTimeout(() => editor?.commands.focus("end"), 0);
@@ -674,6 +696,7 @@ export default function RichTextEditor({
   const exitEdit = useCallback(() => {
     exitingRef.current = true;
     setConfirmingDiscard(false);
+    setRestoredDraft(false);
     if (containerRef.current) focusEnclosingDialog(containerRef.current);
     setIsEditing(false);
   }, []);
@@ -691,9 +714,90 @@ export default function RichTextEditor({
 
   // Focus goes back to the editor before the prompt (and its focused button) unmounts.
   const keepEditing = useCallback(() => {
+    pendingExitRef.current = null;
     editor?.commands.focus();
     setConfirmingDiscard(false);
   }, [editor]);
+
+  // Discard drops the draft, then carries on with the exit that asked (#3128): the sheet closes,
+  // the tab switches, the other card opens. From Escape there is no pending exit.
+  const discard = useCallback(() => {
+    const proceed = pendingExitRef.current;
+    pendingExitRef.current = null;
+    handleCancel();
+    proceed?.();
+  }, [handleCancel]);
+
+  const isDirty = useCallback(
+    () => !!editor && !editor.isDestroyed && (editor.storage.markdown?.getMarkdown() ?? "") !== baselineRef.current,
+    [editor],
+  );
+
+  useEffect(() => {
+    if (!editor) return;
+    const track = () => { latestDraftRef.current = editor.storage.markdown?.getMarkdown() ?? ""; };
+    editor.on("update", track);
+    return () => { editor.off("update", track); };
+  }, [editor]);
+
+  // #3128: the shared guard every unmounting exit asks. A changed draft shows the Escape prompt and
+  // holds the exit; a second exit while it shows only moves focus back to it.
+  useEffect(() => {
+    if (!draftKey || !isEditing) return;
+    return registerDescriptionDraftGuard((proceed) => {
+      if (exitingRef.current || !isDirty()) return false;
+      pendingExitRef.current = proceed;
+      if (confirmingDiscard) promptRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      else setConfirmingDiscard(true);
+      return true;
+    });
+  }, [draftKey, isEditing, isDirty, confirmingDiscard]);
+
+  // A reload, closing the tab or leaving the site: the browser's own "Leave site?" prompt.
+  useEffect(() => {
+    if (!draftKey || !isEditing) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (exitingRef.current || !isDirty()) return;
+      e.preventDefault();
+      // Older browsers show the prompt only when returnValue is set.
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [draftKey, isEditing, isDirty]);
+
+  // An unmount no exit could ask about (browser Back, an in-app route change): keep the draft for
+  // this tab instead of dropping it. An exit that went through Discard, Save or Cancel has set
+  // exitingRef, so it keeps nothing.
+  useEffect(() => {
+    if (!draftKey) return;
+    return () => {
+      const draft = latestDraftRef.current;
+      if (!isEditingRef.current || exitingRef.current || draft === null || draft === baselineRef.current) return;
+      try { sessionStorage.setItem(DRAFT_STORAGE_PREFIX + draftKey, draft); } catch { /* storage full or blocked: nothing more to do */ }
+    };
+  }, [draftKey]);
+
+  // ...and restore it the next time this editor opens, in edit mode, unfocused, with a note.
+  const restoreCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!draftKey || !editor || readOnly || restoreCheckedRef.current) return;
+    restoreCheckedRef.current = true;
+    let draft: string | null = null;
+    try {
+      draft = sessionStorage.getItem(DRAFT_STORAGE_PREFIX + draftKey);
+      sessionStorage.removeItem(DRAFT_STORAGE_PREFIX + draftKey);
+    } catch { return; }
+    if (draft === null) return;
+    originalValueRef.current = value;
+    baselineRef.current = editor.storage.markdown?.getMarkdown() ?? value;
+    if (draft === baselineRef.current) return;
+    editor.commands.setContent(draft);
+    latestDraftRef.current = draft;
+    exitingRef.current = false;
+    setIsEditing(true);
+    setRestoredDraft(true);
+  }, [draftKey, editor, readOnly, value]);
 
   // Priority 31 — fires after ColorPicker (33) but before CardDetail panel-close (30).
   // With an unchanged draft, the first Escape cancels the edit and the second closes
@@ -708,7 +812,8 @@ export default function RichTextEditor({
     if (confirmingDiscard) { keepEditing(); return; }
     // #3096: Escape never drops a changed draft without asking. The Cancel button
     // is an explicit discard and does not ask.
-    if ((editor?.storage.markdown?.getMarkdown() ?? "") !== baselineRef.current && editor) {
+    if (isDirty()) {
+      pendingExitRef.current = null;
       setConfirmingDiscard(true);
       return;
     }
@@ -910,6 +1015,7 @@ export default function RichTextEditor({
         // mousedown preventDefault: a press on the prompt's text must not move focus out of
         // the editor's container. Without showActions, focus leaving it saves, as elsewhere.
         <div
+          ref={promptRef}
           role="presentation"
           className="pt-1"
           onMouseDown={(e) => e.preventDefault()}
@@ -918,7 +1024,7 @@ export default function RichTextEditor({
           <InlineConfirm
             message="Discard unsaved changes?"
             actionLabel="Discard"
-            onConfirm={handleCancel}
+            onConfirm={discard}
             onCancel={keepEditing}
           />
         </div>
@@ -926,6 +1032,10 @@ export default function RichTextEditor({
 
       {showActions && !confirmingDiscard && (
         <div className="flex justify-end items-center gap-3 pt-1">
+          {restoredDraft && (
+            // #3128: the draft came back from an exit that could not ask (browser Back).
+            <p role="status" className="mr-auto text-xs text-fg-tertiary">Unsaved changes restored</p>
+          )}
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); handleCancel(); }}

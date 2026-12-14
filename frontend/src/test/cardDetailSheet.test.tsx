@@ -53,6 +53,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 import { getCardComments, getCardAttachments, getChecklist } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 
@@ -1100,5 +1101,117 @@ describe('Back to parent from the Children tab (#2209)', () => {
     r2.unmount()
     render(<CardDetail {...defaultProps()} card={makeCard({ parent })} />)
     expect(screen.queryByTestId('back-to-parent')).not.toBeInTheDocument()
+  })
+})
+
+// #3128: every exit that unmounts the description editor asks the shared guard first. The editor
+// side (the prompt itself) is covered in richTextEditor.test.tsx; this stub stands in for it.
+describe('CardDetail sheet — exits ask before dropping a changed description (#3128)', () => {
+  let proceed: (() => void) | null = null
+  let discarded = false
+  let unregister: (() => void) | null = null
+  const hold = () => {
+    discarded = false
+    unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true })
+  }
+  const discard = () => act(() => { discarded = true; proceed!() })
+  afterEach(() => { unregister?.(); unregister = null; proceed = null })
+
+  it.each([
+    ['Close', () => screen.getByRole('button', { name: 'Close' })],
+    ['the swimlane breadcrumb', () => screen.getByTitle('Customer A')],
+    ['the column breadcrumb', () => screen.getByTitle('To Do')],
+  ])('%s waits for Discard', (_name, control) => {
+    setViewport(1280)
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    hold()
+    fireEvent.click(control())
+    expect(props.onClose).not.toHaveBeenCalled()
+    discard()
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('the phone "Board" back button waits for Discard', () => {
+    setViewport(390)
+    mountBoard()
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    hold()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
+    expect(props.onClose).not.toHaveBeenCalled()
+    discard()
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('closes at once when nothing is unsaved', () => {
+    setViewport(1280)
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    unregister = registerDescriptionDraftGuard(() => false)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('a press outside waits, and an outside control does not act on the held press', () => {
+    setViewport(1280)
+    mountBoard()
+    const filters = document.createElement('button')
+    const opened = vi.fn()
+    filters.addEventListener('click', opened)
+    document.querySelector('nav[aria-label="Board toolbar"]')!.appendChild(filters)
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    hold()
+    fireEvent.pointerDown(filters, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.click(filters, { clientX: 10, clientY: 10 })
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+    discard()
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('the Back to parent link waits, and Discard follows it', () => {
+    const parent = {
+      hidden: false as const, id: 900, title: 'Initech: security review', board_id: 3, board_name: 'Pipeline',
+      column_id: 1, column_name: 'Qualify', swimlane_id: 1, swimlane_name: 'Lane', archived: false, board_parent_name_singular: '',
+    }
+    render(<CardDetail {...defaultProps()} card={makeCard({ parent })} backToParentId={900} />)
+    const link = screen.getByRole('link', { name: 'Back to Initech: security review' })
+    const followed = vi.fn((e: Event) => e.preventDefault())
+    hold()
+    const held = !fireEvent.click(link)
+    expect(held).toBe(true)
+    document.addEventListener('click', followed)
+    try {
+      discard()
+      expect(followed).toHaveBeenCalledOnce()
+    } finally {
+      document.removeEventListener('click', followed)
+    }
+  })
+
+  it('switching to another tab waits, by click and by arrow key, and Discard switches', () => {
+    setViewport(1280)
+    render(<CardDetail {...defaultProps()} />)
+    hold()
+    const comments = screen.getByRole('tab', { name: /^Comments and history/ })
+    fireEvent.click(comments)
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Card' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+    expect(comments).not.toHaveFocus()
+    discard()
+    expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('a tab request from the board waits for Discard', () => {
+    setViewport(1280)
+    const { rerender } = render(<CardDetail {...defaultProps()} tabRequest={{ tab: 'details', n: 1 }} />)
+    hold()
+    rerender(<CardDetail {...defaultProps()} tabRequest={{ tab: 'comments', n: 2 }} />)
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+    discard()
+    expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
   })
 })

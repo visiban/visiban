@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { stubVisualViewport, clearVisualViewport } from './visualViewportStub'
-import { render, screen, fireEvent, act, within } from '@testing-library/react'
+import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react'
 import type { Element as HastElement, Root } from 'hast'
 import { useEditor, ReactRenderer } from '@tiptap/react'
 import MentionExtension from '@tiptap/extension-mention'
 import RichTextEditor from '../components/Card/RichTextEditor'
+import { descriptionDraftBlocks } from '../components/Card/descriptionDraftGuard'
 import { editColorPluginKey } from '../components/Card/richTextEditColor'
 import ColorSpan from '../components/Card/RichTextColorSpan'
 import { COLOR_STYLE_PATTERN } from '../utils/richTextSanitize'
@@ -237,6 +238,8 @@ describe('RichTextEditor', () => {
         storage: { markdown: { getMarkdown: () => 'text' } },
         chain: () => ({ focus: () => ({ toggleBold: () => ({ run: () => {} }) }) }),
         commands: { focus: () => {}, setContent: () => {} },
+        on: () => {},
+        off: () => {},
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal fake editor surface for this one test
       } as any)
       try {
@@ -405,7 +408,11 @@ function makeChainTracker() {
 function makeFakeEditor(markdown = 'current markdown', textColor = '') {
   const { chain, calls } = makeChainTracker()
   const commands = { focus: vi.fn(), setContent: vi.fn() }
+  const handlers: Record<string, () => void> = {}
   const editor = {
+    on: vi.fn((event: string, handler: () => void) => { handlers[event] = handler }),
+    off: vi.fn(),
+    emit: (event: string) => handlers[event]?.(),
     isActive: vi.fn(() => false),
     getAttributes: vi.fn(() => (textColor ? { color: textColor } : {})),
     storage: { markdown: { getMarkdown: vi.fn(() => markdown) } },
@@ -1378,5 +1385,136 @@ describe('RichTextEditor discard prompt', () => {
     press()
     fireEvent.blur(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Cancel' }))
     expect(onSave).toHaveBeenCalledWith('original plus a long draft')
+  })
+})
+
+// #3128: with a draftKey (the card description), every exit that would unmount the editor asks the
+// shared guard, which shows the Escape prompt (#3096) and runs the exit only on Discard.
+describe('RichTextEditor exit guard (#3128)', () => {
+  const KEY = 'visiban:description-draft:card-7'
+
+  function open({ dirty = true, draftKey = 'card-7' as string | null } = {}) {
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    const onSave = vi.fn()
+    const view = render(<RichTextEditor value="original" onSave={onSave} showActions draftKey={draftKey ?? undefined} />)
+    fireEvent.click(screen.getByTitle('Edit description'))
+    if (dirty) {
+      fake.editor.storage.markdown.getMarkdown.mockReturnValue('original plus a draft')
+      act(() => fake.editor.emit('update'))
+    }
+    return { ...fake, onSave, ...view }
+  }
+  const prompt = () => screen.getByRole('group', { name: 'Discard' })
+
+  afterEach(() => {
+    // Unmount first: a still-dirty editor keeps its draft on unmount, which would leak into the next test.
+    cleanup()
+    sessionStorage.clear()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the mocked module types useEditor as always returning Editor; the real mock returns null
+    vi.mocked(useEditor).mockReturnValue(null as any)
+  })
+
+  it('holds an exit on a changed draft and runs it after Discard, without saving', () => {
+    const { commands, onSave } = open()
+    const proceed = vi.fn()
+    let held = false
+    act(() => { held = descriptionDraftBlocks(proceed) })
+    expect(held).toBe(true)
+    expect(prompt()).toHaveTextContent('Discard unsaved changes?')
+    expect(proceed).not.toHaveBeenCalled()
+    fireEvent.click(within(prompt()).getByRole('button', { name: 'Discard' }))
+    expect(commands.setContent).toHaveBeenCalledWith('original')
+    expect(proceed).toHaveBeenCalledOnce()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+  })
+
+  it('Cancel keeps the draft and drops the exit; Escape then Discard does not replay it', () => {
+    open()
+    const proceed = vi.fn()
+    act(() => { descriptionDraftBlocks(proceed) })
+    fireEvent.click(within(prompt()).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
+    act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+    fireEvent.click(within(prompt()).getByRole('button', { name: 'Discard' }))
+    expect(proceed).not.toHaveBeenCalled()
+  })
+
+  it('a second exit while the prompt shows moves focus back to it', () => {
+    open()
+    act(() => { descriptionDraftBlocks(vi.fn()) })
+    const cancel = within(prompt()).getByRole('button', { name: 'Cancel' })
+    cancel.blur()
+    act(() => { descriptionDraftBlocks(vi.fn()) })
+    expect(cancel).toHaveFocus()
+  })
+
+  it('lets an exit through when nothing changed', () => {
+    open({ dirty: false })
+    expect(descriptionDraftBlocks(vi.fn())).toBe(false)
+  })
+
+  it('registers no guard without a draftKey', () => {
+    open({ draftKey: null })
+    expect(descriptionDraftBlocks(vi.fn())).toBe(false)
+    expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+  })
+
+  it('asks the browser before a reload drops a changed draft, and not otherwise', () => {
+    const { editor } = open()
+    const dirty = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(dirty)
+    expect(dirty.defaultPrevented).toBe(true)
+    editor.storage.markdown.getMarkdown.mockReturnValue('original')
+    const clean = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+  })
+
+  it('keeps a changed draft for this tab when it unmounts without asking (browser Back)', () => {
+    const { unmount } = open()
+    unmount()
+    expect(sessionStorage.getItem(KEY)).toBe('original plus a draft')
+  })
+
+  it('keeps nothing after Discard or with an unchanged draft', () => {
+    const first = open()
+    act(() => { descriptionDraftBlocks(vi.fn()) })
+    fireEvent.click(within(prompt()).getByRole('button', { name: 'Discard' }))
+    first.unmount()
+    expect(sessionStorage.getItem(KEY)).toBeNull()
+    open({ dirty: false }).unmount()
+    expect(sessionStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('restores a kept draft in edit mode with a note, and Save writes it', () => {
+    sessionStorage.setItem(KEY, 'kept draft')
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    const onSave = vi.fn()
+    render(<RichTextEditor value="original" onSave={onSave} showActions draftKey="card-7" />)
+    expect(fake.commands.setContent).toHaveBeenCalledWith('kept draft')
+    expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes restored')
+    expect(sessionStorage.getItem(KEY)).toBeNull()
+    fake.editor.storage.markdown.getMarkdown.mockReturnValue('kept draft')
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledWith('kept draft')
+    expect(screen.queryByText('Unsaved changes restored')).not.toBeInTheDocument()
+  })
+
+  it('drops a kept draft equal to the saved text, and never restores into a read-only editor', () => {
+    sessionStorage.setItem(KEY, 'original')
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    const { unmount } = render(<RichTextEditor value="original" onSave={vi.fn()} showActions draftKey="card-7" />)
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem(KEY)).toBeNull()
+    unmount()
+    sessionStorage.setItem(KEY, 'kept draft')
+    render(<RichTextEditor value="original" onSave={vi.fn()} readOnly draftKey="card-7" />)
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem(KEY)).toBe('kept draft')
   })
 })

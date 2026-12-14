@@ -75,6 +75,7 @@ import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import CardDetail from "../Card/CardDetail";
+import { descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
@@ -2449,6 +2450,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A useCallback because every BoardCell takes it as a prop (#2955): a new function per BoardView
   // render would defeat the cells' memo and re-render all of them on each drag target change.
   const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
+    // #3128: swapping the open card unmounts its sheet; a changed description asks first.
+    if (selectedCard && selectedCard.id !== card.id && descriptionDraftBlocks(() => handleCardClick(card, opts))) return;
     clearSelection();
     if (selectedCard) { setSelectedCard(card); return; }
     setDrawerOpen(false);
@@ -2863,6 +2866,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const detail = (ev as CustomEvent<{ cardId: number; via?: "previous" | "next" }>).detail;
       if (!detail) return;
       const card = boardRef.current?.cards.find((c) => c.id === detail.cardId);
+      // #3128: Previous / Next, Alt+arrows, the command palette and a relation link all swap the open
+      // card here; a changed description asks first and Discard replays this event.
+      if (card && card.id !== selectedCardIdRef.current && descriptionDraftBlocks(() => openCard(ev))) return;
       if (card) {
         // Previous / Next (#2905): the remounted sheet restores focus to the button that stepped.
         setSheetStep(detail.via === "previous" || detail.via === "next" ? { cardId: card.id, via: detail.via } : null);
@@ -4824,7 +4830,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onEditThresholds={isAdmin && !demoMode ? openStalenessSetting : undefined}
             onOpenCard={(cardId) => {
               const card = board.cards.find((c) => c.id === cardId);
-              if (card) { clearSelection(); setSelectedCard(card); }
+              if (!card) return;
+              const open = () => { clearSelection(); setSelectedCard(card); };
+              if (card.id !== selectedCard?.id && descriptionDraftBlocks(open)) return;
+              open();
             }}
             swimlanes={board.swimlanes}
             labels={board.labels}

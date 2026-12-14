@@ -56,6 +56,7 @@ import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import MentionTextarea from "./MentionTextarea";
 import RichTextEditor from "./RichTextEditor";
+import { descriptionDraftBlocks } from "./descriptionDraftGuard";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
@@ -285,7 +286,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const visibleTabs = cardDetailTabsFor(board, card);
   const tab: CardDetailTab = visibleTabs.includes(rawTab) ? rawTab : "details";
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
-  const selectTab = (t: CardDetailTab) => {
+  // False when a changed description held the switch for its Discard prompt (#3128).
+  const selectTab = (t: CardDetailTab): boolean => {
+    if (t !== tab && descriptionDraftBlocks(() => selectTab(t))) return false;
     if (t !== tab && bodyScrollRef.current) {
       bodyScrollRef.current.scrollTop = 0;
       // Scroll tracking ignores this reset on another tab, so the current chip follows it here.
@@ -293,14 +296,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     setTab(t);
     rememberCardDetailTab(t);
+    return true;
   };
   // The mount already honors the request (the remembered tab was set with it), so only later ones switch.
   const handledTabRequest = useRef(tabRequest?.n);
   useEffect(() => {
     if (!tabRequest || handledTabRequest.current === tabRequest.n) return;
     handledTabRequest.current = tabRequest.n;
-    setTab(tabRequest.tab);
-  }, [tabRequest]);
+    const switchTab = () => setTab(tabRequest.tab);
+    if (tabRequest.tab !== tab && descriptionDraftBlocks(switchTab)) return;
+    switchTab();
+  }, [tabRequest, tab]);
   const tabRefs = useRef<Partial<Record<CardDetailTab, HTMLButtonElement | null>>>({});
   // First unfiltered History page, fetched on open (#967, architect R1): it
   // gives the Comments and history tab its count and the Card tab its Last activity
@@ -423,6 +429,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const markPointerInside = (e: React.PointerEvent) => { insidePointerEvents.current.add(e.nativeEvent); };
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // Every close control (×, phone "Board", the breadcrumbs, a press outside) asks first while the
+  // description holds a changed draft, and closes only on Discard (#3128). Escape asks in the editor.
+  const requestClose = useCallback(() => {
+    if (descriptionDraftBlocks(() => onCloseRef.current())) return;
+    onCloseRef.current();
+  }, []);
   useEffect(() => {
     // `consume`: the dismissing click is swallowed and the press keeps focus
     // where it is. True for board space (an empty cell's "+ Add card" must not
@@ -465,17 +477,23 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       const p = pending;
       pending = null;
       if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
-      if (p.consume) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      if (!p.closes) return;
       // The press kept focus in the sheet, so a save-on-blur field (the title)
       // has not blurred, and React runs no onBlur on a node it unmounts: blur
       // it now so its edit is saved before the sheet closes.
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && panelRef.current?.contains(active)) active.blur();
-      onCloseRef.current();
+      const close = () => {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && panelRef.current?.contains(active)) active.blur();
+        onCloseRef.current();
+      };
+      // #3128: a changed description holds the close for its Discard prompt, and the press is
+      // consumed so an outside control (a nav link) does not act either.
+      const held = p.closes && descriptionDraftBlocks(close);
+      if (p.consume || held) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (!p.closes || held) return;
+      close();
     };
     const onCancel = () => { pending = null; };
     // A press that may dismiss must not move focus first (mousedown's default
@@ -1895,7 +1913,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // line's jump focuses that comment in the thread; otherwise the newest entry the timeline shows.
   const [focusNewestComment, setFocusNewestComment] = useState(false);
   const goToLatestHistory = () => {
-    selectTab("comments");
+    if (!selectTab("comments")) return;
     if (lastHistoryEntry?.event_type === "comment") setFocusNewestComment(true);
     else setFocusFirstHistoryEntry(true);
   };
@@ -1917,8 +1935,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       : null;
     if (!next) return;
     e.preventDefault();
-    selectTab(next);
-    tabRefs.current[next]?.focus();
+    if (selectTab(next)) tabRefs.current[next]?.focus();
   };
   // Geometry per mode (#1914). Anchored: 540px beside the column, below the
   // board toolbar, rounded and elevated. Docked: full height at the right
@@ -1956,7 +1973,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 after the column name so it reads as part of the same affordance. */}
             <div className="flex items-center gap-0.5 mt-1 px-1 min-w-0">
               <button
-                onClick={onClose}
+                onClick={requestClose}
                 className="max-sm:min-h-11 max-sm:min-w-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded truncate max-w-[10rem]"
                 title={swimlane?.name}
               >
@@ -1964,7 +1981,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </button>
               <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
               <button
-                onClick={onClose}
+                onClick={requestClose}
                 className="max-sm:min-h-11 max-sm:min-w-11 flex items-center truncate text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
               >
@@ -2108,6 +2125,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}${backScroll ? `&restore_scroll=${backScroll}` : ""}`}
               aria-label={`Back to ${backParent.title}`}
               data-testid="back-to-parent"
+              // #3128: a changed description holds the link; Discard follows it.
+              onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
               className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               <span aria-hidden="true">‹</span><span className="truncate">{backParent.title}</span>
@@ -2118,7 +2137,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             // It closes the sheet like Close and Escape do.
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               // Distinct from the toolbar's "Board" view tab; still contains the visible text (label-in-name).
               aria-label="Back to board"
               className="h-11 -my-2 -ml-2 px-2 flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -2180,7 +2199,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           )}
           <button type="button"
             ref={closeButtonRef}
-            onClick={onClose}
+            onClick={requestClose}
             className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} ${fullscreen && !(canBlock && !manuallyBlocked) ? "ml-auto" : ""} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             title="Close"
             aria-label="Close"
@@ -2469,6 +2488,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   }}
                   readOnly={!canEditContent}
                   showActions={canEditContent}
+                  draftKey={`card-${card.id}`}
                   placeholder="Add a description…"
                   minHeight="min-h-32"
                   members={board.members}
@@ -3457,6 +3477,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 }
 
 /** Router navigation inside a router; a bare render with no router (a unit test) keeps an anchor. */
-function BackLink({ inRouter, to, children, ...rest }: { inRouter: boolean; to: string; children: React.ReactNode; className: string; "aria-label": string; "data-testid": string }) {
+function BackLink({ inRouter, to, children, ...rest }: { inRouter: boolean; to: string; children: React.ReactNode; className: string; "aria-label": string; "data-testid": string; onClick?: React.MouseEventHandler<HTMLAnchorElement> }) {
   return inRouter ? <Link to={to} {...rest}>{children}</Link> : <a href={to} {...rest}>{children}</a>;
 }
