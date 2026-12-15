@@ -2024,7 +2024,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   )}
                   <button
                     ref={moveButtonRef}
-                    onClick={toggleMovePopover}
+                    // Pressing ends the tooltip, so it cannot hold Escape after the popover closes under a resting pointer.
+                    onClick={() => { setMoveTip("dismissed"); toggleMovePopover(); }}
                     aria-disabled={movesPaused || undefined}
                     aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
                     // On coarse pointers (touch) this is the non-drag way to move a card,
