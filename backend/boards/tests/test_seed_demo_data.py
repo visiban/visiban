@@ -2270,7 +2270,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from django.db.models import Exists, OuterRef
         from rest_framework.test import APIClient
 
-        from boards.models import CardActivity
+        from boards.models import CardActivity, CardGateTransition
         from boards.views.cards import CardViewSet
 
         groups = CardViewSet._TIMELINE_ACTIVITY_GROUPS
@@ -2314,10 +2314,16 @@ class DemoSiteHistoryReconciliationTests(TestCase):
                     # itself, which holds the card's whole history at limit 200.
                     self.assertEqual({g: r.data["counts"][g] for g in groups}, stored)
                     self.assertEqual(r.data["counts"]["move"], stored_moves)
+                    # Movement-less gate rows are entries of their own (#2365).
+                    stored_gates = CardGateTransition.objects.filter(card_id=card_id, movement__isnull=True).count()
+                    self.assertEqual(r.data["counts"]["gate"], stored_gates)
                     kinds = Counter(e["kind"] for e in r.data["results"])
+                    self.assertEqual(r.data["count"], sum(stored.values()) + stored_moves + stored_gates)
+                    self.assertLessEqual(r.data["count"], 200, "the page must hold the whole history")
                     self.assertEqual(len(r.data["results"]), r.data["count"])
                     self.assertEqual(kinds["activity"], sum(stored.values()))
                     self.assertEqual(kinds["move"], stored_moves)
+                    self.assertEqual(kinds["gate"], stored_gates)
                     self.assertLessEqual({"move", "activity"}, set(kinds))
 
     def test_every_board_with_moves_has_recent_moves_for_the_activity_drawer(self):
