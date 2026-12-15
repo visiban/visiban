@@ -340,7 +340,7 @@ describe('ChildrenModeView', () => {
     unmount()
     getChildrenView.mockRejectedValueOnce(new Error('boom'))
     render(<ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Children didn't load")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Children didn't load"))
   })
 
   it('says once when no card on the board has children (#2370 fix A6)', async () => {

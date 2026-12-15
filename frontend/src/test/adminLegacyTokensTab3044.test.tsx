@@ -65,7 +65,7 @@ describe('LegacyTokensTab (#3044)', () => {
   it('shows the load error and retries', async () => {
     mockList.mockRejectedValueOnce(new Error('boom'))
     render(<LegacyTokensTab />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load legacy tokens.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load legacy tokens.'))
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('No legacy tokens.')).toBeInTheDocument()
   })

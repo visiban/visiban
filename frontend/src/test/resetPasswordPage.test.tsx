@@ -205,7 +205,7 @@ describe('ResetPasswordPage', () => {
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'NewPassword9876' } })
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'NewPassword9876' } })
     fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong'))
     expect(screen.queryByText('Link expired or invalid')).not.toBeInTheDocument()
     expect(screen.getByLabelText('New password')).toBeInTheDocument()
   })

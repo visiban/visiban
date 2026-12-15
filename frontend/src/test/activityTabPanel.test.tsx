@@ -244,7 +244,7 @@ describe("ActivityTabPanel", () => {
       mockGetTimeline.mockRejectedValueOnce(new Error("boom"));
       mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
       render(<ActivityTabPanel boardId={1} cardId={1} />);
-      expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load history. Please try again.");
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Failed to load history. Please try again."));
       await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
       await waitFor(() => screen.getByText("To Do → In Progress"));
       expect(screen.queryByRole("alert")).toBeNull();

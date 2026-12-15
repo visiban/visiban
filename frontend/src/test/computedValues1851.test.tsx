@@ -257,7 +257,7 @@ describe("Swimlane values section", () => {
     expect(rowLabels()).toEqual(["2", "1"]);
     post.mockRejectedValueOnce({ response: { data: { detail: "Nope." } } });
     await userEvent.click(screen.getByRole("button", { name: "Move Seats total up" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nope.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Nope."));
     expect(reload).toHaveBeenCalled();
   });
 
@@ -285,9 +285,9 @@ describe("Swimlane values section", () => {
     reload.mockClear();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(post).toHaveBeenLastCalledWith("/api/v1/boards/7/computed-values/reorder/", { order: [9, 2] });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(
       "Restored Seats total at the end of the list, but couldn't move it back to its place. Nope.",
-    );
+    ));
     expect(screen.queryByText(/Couldn't restore/)).not.toBeInTheDocument();
     expect(rowLabels()).toEqual(["2", "9"]);
     expect(reload).toHaveBeenCalledTimes(1);
@@ -300,7 +300,7 @@ describe("Swimlane values section", () => {
     render(<Harness initial={three.slice(0, 2)} />);
     await userEvent.click(screen.getByRole("button", { name: "Remove Seats total" }));
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't restore Seats total.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't restore Seats total."));
     expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 
@@ -333,7 +333,7 @@ describe("Swimlane values section", () => {
     await userEvent.click(within(form).getByRole("checkbox", { name: "Doing" }));
     await userEvent.click(within(form).getByRole("button", { name: "Save value" }));
     expect(patch).toHaveBeenCalledWith("/api/v1/boards/7/computed-values/1/", expect.objectContaining({ label: "My seats", card_scope: "columns", scope_column_ids: [10] }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("Only number fields can be aggregated.");
+    await waitFor(() => expect(within(form).getByRole("alert")).toHaveTextContent("Only number fields can be aggregated."));
     await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Edit My seats" })).toHaveFocus();
   });

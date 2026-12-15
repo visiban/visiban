@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import { changedAgo, planEditFor, shortDate } from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
+import { findFilledAlert } from './findAlert'
 
 /**
  * #2617 remainder: the concurrent-edit notice (Keep mine / Use theirs; a draft is never overwritten),
@@ -216,7 +217,7 @@ describe("Retry on reconnect", () => {
     const box = screen.getByLabelText("Next action");
     fireEvent.change(box, { target: { value: "Later" } });
     fireEvent.blur(box);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here."));
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -238,7 +239,7 @@ describe("retry after a teammate's newer change", () => {
     const control = screen.getByLabelText(label);
     fireEvent.change(control, { target: { value } });
     if (label !== "Owner") fireEvent.blur(control);
-    await screen.findByRole("alert");
+    await findFilledAlert();
     return control;
   };
   const retry = () => fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -309,7 +310,7 @@ describe("retry after a teammate's newer change", () => {
     const box = screen.getByLabelText("Next action");
     fireEvent.change(box, { target: { value: "Mine" } });
     fireEvent.blur(box);
-    await screen.findByRole("alert");
+    await findFilledAlert();
     const fresh = theirs({ next_action: "Theirs" });
     fetchCard.mockResolvedValue(fresh);
     retry();
@@ -532,7 +533,7 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     const control = screen.getByLabelText(label);
     fireEvent.change(control, { target: { value } });
     if (label !== "Owner") fireEvent.blur(control);
-    await screen.findByRole("alert");
+    await findFilledAlert();
     act(() => push(at(2, same)));
     act(() => push(at(3, back)));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -549,7 +550,7 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     const box = screen.getByLabelText("Next action");
     fireEvent.change(box, { target: { value: "Mine" } });
     fireEvent.blur(box);
-    await screen.findByRole("alert");
+    await findFilledAlert();
   };
 
   it("reads again when the retry's read is older than the card", async () => {
@@ -588,7 +589,7 @@ describe("history read states", () => {
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Dimension history didn't load.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Dimension history didn't load."));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

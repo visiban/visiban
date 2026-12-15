@@ -312,7 +312,7 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     mockSave.mockRejectedValue({ response: { status: 400, data: { sub_columns: ['Reorder and remove sub-columns in separate saves'] } } })
     renderPanel({ column: three })
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Reorder and remove sub-columns in separate saves')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Reorder and remove sub-columns in separate saves'))
   })
 
   it('reorders by keyboard', async () => {

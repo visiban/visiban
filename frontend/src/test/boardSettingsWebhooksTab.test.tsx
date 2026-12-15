@@ -33,6 +33,7 @@ import {
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 import { getAuthProviders, listConnectedAccounts } from '../api/auth'
 import { startProviderReauth } from '../utils/oauth'
+import { findAlert } from './findAlert'
 
 const m = {
   status: getWebhookStatus as ReturnType<typeof vi.fn>,
@@ -93,9 +94,6 @@ async function openDetail(user: ReturnType<typeof userEvent.setup>, host = 'hook
 }
 
 const setup = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-// A confirm's alert slot is mounted empty (#2232), so findByRole('alert') resolves on
-// the empty slot before the request answers. Wait for the alert that says it (#3161).
-const findAlert = (text: string | RegExp) => screen.findByText(text, { selector: '[role="alert"]' })
 
 /**
  * What has focus at the commit where `done` first holds. `change` runs outside act(), which would otherwise

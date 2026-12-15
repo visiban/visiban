@@ -14,6 +14,7 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).f
 import { getBoardAnalytics } from '../api/boards'
 import { getFlowCycleTime, getFlowThroughput } from '../api/flowMetrics'
 import type { FlowFilters } from '../api/flowMetrics'
+import { findFilledAlert } from './findAlert'
 
 const analyticsMock = vi.mocked(getBoardAnalytics)
 const OFF: FlowFilters = { days: 90, swimlaneId: null, labelId: null }
@@ -86,7 +87,7 @@ describe('Exclude external blocks on the Overview (#3020)', () => {
     await screen.findByTestId('analytics-blocked-empty')
     vi.mocked(getFlowThroughput).mockRejectedValue(new Error('offline'))
     rerender(view(ON))
-    expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 
   it('does not export table rows that were fetched without the option', async () => {
@@ -99,7 +100,7 @@ describe('Exclude external blocks on the Overview (#3020)', () => {
     analyticsMock.mockClear()
     analyticsMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ...rows, swimlanes: [] } as never)
     rerender(view(ON))
-    await screen.findByRole('alert')
+    await findFilledAlert()
     await user.click(screen.getByRole('button', { name: 'Export CSV' }))
     await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
     expect(analyticsMock.mock.calls[1][3]).toMatchObject({ excludeExternalBlocks: true })

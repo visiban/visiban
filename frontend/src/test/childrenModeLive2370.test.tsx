@@ -139,7 +139,7 @@ describe('Children mode Move (#2370 item 11)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Move Scope' })
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Done' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't move Scope. Try again.")
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Couldn't move Scope. Try again."))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.getByRole('link', { name: /^Scope/ })).toHaveFocus())
   })

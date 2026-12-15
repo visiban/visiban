@@ -14,6 +14,7 @@ vi.mock('../api/flowMetrics', async () => ({
 
 import { getBoardAnalytics } from '../api/boards'
 import { getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowSwimlanes, getFlowThroughput } from '../api/flowMetrics'
+import { findFilledAlert } from './findAlert'
 
 const none = { p50: null, p85: null, p95: null }
 const finished = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString()
@@ -87,7 +88,7 @@ describe('a failed Overview refetch (#2786)', () => {
     const titleRow = screen.getByText(/Roadmap/).textContent
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await pickDays(user, 'Last 30 days')
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Could not refresh analytics. The numbers below are from the last load. They do not reflect your latest filter change.')
     // The charts are still drawn, and the period named is the one they were computed for.
     expect(screen.getByRole('button', { name: /^Old card/ })).toBeInTheDocument()
@@ -115,7 +116,7 @@ describe('a failed Overview refetch (#2786)', () => {
     await screen.findByRole('button', { name: /^Old card/ })
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await pickDays(user, 'Last 30 days')
-    await screen.findByRole('alert')
+    await findFilledAlert()
     await user.click(screen.getAllByRole('button', { name: 'table' }).find((b) => b.closest('[role="group"]')?.getAttribute('aria-label') === 'How work flows view')!)
     await waitFor(() => expect(getBoardAnalytics).toHaveBeenCalled())
     expect(vi.mocked(getBoardAnalytics).mock.calls.at(-1)?.[1]).toBe(90)
@@ -129,7 +130,7 @@ describe('a failed Overview refetch (#2786)', () => {
   it('has nothing to keep on a first load: each panel fails in its own frame', async () => {
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     render(<AnalyticsView {...props} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Some panels failed to load.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Some panels failed to load.'))
     expect(screen.queryByRole('button', { name: /^Old card/ })).toBeNull()
   })
 })
@@ -156,7 +157,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     await screen.findByTestId('flow-no-match')
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await pick(user, /, Swimlane$/, 'Growth')
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     return { user, alert }
   }
 
@@ -180,7 +181,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     await screen.findByRole('button', { name: /^Old card/ })
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Break down by swimlane' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 
   it.each([
@@ -193,7 +194,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     await screen.findByTestId('swimlanes-finding')
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('network'))
     await pick(user, control, option)
-    expect(await screen.findByRole('alert')).toHaveTextContent('The numbers below are from the last load. They do not reflect your latest filter change.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The numbers below are from the last load. They do not reflect your latest filter change.'))
   })
 
   it('keeps the table rows when only their refetch fails, with Retry', async () => {
@@ -207,7 +208,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     const toggle = await within(flow).findByRole('button', { name: 'In period' })
     vi.mocked(getBoardAnalytics).mockRejectedValue(new Error('network'))
     await pickDays(user, 'Last 30 days')
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent("Could not refresh analytics. The table's rows are from the last load. They do not reflect your latest filter change.")
     expect(toggle).toBeInTheDocument()
     // A retry keeps the rows while it runs and after it fails again.

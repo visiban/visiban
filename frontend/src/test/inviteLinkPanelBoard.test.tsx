@@ -115,7 +115,7 @@ describe('InviteLinkPanel — board scope (#1444)', () => {
   it('load failure shows the error and Try again refetches', async () => {
     mockList.mockRejectedValueOnce(new Error('boom'))
     renderBoard()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load invites.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load invites.'))
     mockList.mockResolvedValueOnce([invite()])
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Emailed invite')).toBeInTheDocument()

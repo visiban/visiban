@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import { getSampleBoardFile, listSampleBoards } from '../api/boards'
 import type { ImportOptions, SampleBoardSummary } from '../types'
+import { findFilledAlert } from './findAlert'
 
 vi.mock('../api/boards', () => ({
   listSampleBoards: vi.fn(),
@@ -405,7 +406,7 @@ describe('SampleGallery — errors', () => {
     const { user } = await renderModal()
     await user.click(card('Sales Overlay'))
 
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Couldn’t load this sample.')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     const retry = screen.getByRole('button', { name: /Try again, Sales Overlay sample/ })
@@ -426,7 +427,7 @@ describe('SampleGallery — errors', () => {
     mockFile.mockRejectedValueOnce(new Error('network'))
     const { user } = await renderModal()
     await user.click(card('Sales Overlay'))
-    await screen.findByRole('alert')
+    await findFilledAlert()
     expect(screen.queryByText(/Import failed/)).not.toBeInTheDocument()
   })
 

@@ -1580,7 +1580,7 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     await userEvent.click(band)
     expect(mockApi.updateSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Details' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Lane details hold 6 fields')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Lane details hold 6 fields'))
     expect(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Band' })).toHaveAttribute('aria-checked', 'true')
   })
 

@@ -149,7 +149,7 @@ describe("NextActionPanel (#2893)", () => {
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "New" } });
     fireEvent.blur(input);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save the next action. Please try again.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save the next action. Please try again."));
     // The editor stays open with the draft, tied to the error, which clears on typing.
     expect(input).toHaveValue("New");
     expect(input).toHaveAttribute("aria-describedby");

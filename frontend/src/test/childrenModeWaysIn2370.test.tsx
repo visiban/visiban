@@ -83,7 +83,7 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
   it('a 404 with no lane is still an error', async () => {
     getChildrenView.mockRejectedValueOnce({ response: { status: 404 } })
     render(<ChildrenModeView {...base} laneId={null} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Children didn't load")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Children didn't load"))
   })
 
   it('heads each child board with the parent board, links the child board, and draws whole-column meters', async () => {

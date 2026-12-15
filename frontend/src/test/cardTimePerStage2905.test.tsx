@@ -67,7 +67,7 @@ describe('CardTimePerStage (#2905)', () => {
   it('shows a failed read with Retry, never an empty list, and Retry reads again', async () => {
     mockGet.mockRejectedValueOnce(new Error('down'))
     render(<CardTimePerStage boardId={1} card={card()} columns={columns} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load time per stage. Please try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load time per stage. Please try again.'))
     expect(screen.queryByText('No movement recorded yet.')).not.toBeInTheDocument()
     mockGet.mockResolvedValueOnce([move({})])
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))

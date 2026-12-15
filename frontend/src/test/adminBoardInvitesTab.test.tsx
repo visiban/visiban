@@ -273,7 +273,7 @@ describe('BoardInvitesTab — gate fixes (#439)', () => {
     const user = userEvent.setup()
     mockList.mockRejectedValueOnce(new Error('boom'))
     render(<BoardInvitesTab />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load board invites.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load board invites.'))
     mockList.mockResolvedValueOnce(page([row()]))
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Launch Plan')).toBeInTheDocument()

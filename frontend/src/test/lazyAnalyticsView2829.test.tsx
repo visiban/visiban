@@ -9,6 +9,7 @@ import { CHUNK_RELOAD_KEY } from '../utils/chunkReload'
 const state = vi.hoisted(() => ({ failLoads: 0, renderThrows: false, loads: 0 }))
 
 import SectionErrorBoundary from '../components/SectionErrorBoundary'
+import { findFilledAlert } from './findAlert'
 
 // A fresh module per test: the lazy component caches its first import for the page's lifetime.
 async function freshView() {
@@ -64,7 +65,7 @@ describe('LazyAnalyticsView (#2829)', () => {
     state.failLoads = 1
     const LazyView = await freshView()
     render(<LazyView {...props} />)
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent("Analytics couldn't load")
     expect(alert).toHaveTextContent('If it keeps failing, reload the page.')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
@@ -76,9 +77,9 @@ describe('LazyAnalyticsView (#2829)', () => {
     state.failLoads = 2
     const LazyView = await freshView()
     render(<LazyView {...props} />)
-    await screen.findByRole('alert')
+    await findFilledAlert()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await findFilledAlert()).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
   })

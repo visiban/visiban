@@ -224,7 +224,7 @@ describe("CardDimensionsSection (#2617)", () => {
     const box = screen.getAllByLabelText("Next action")[0] as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Draft text" } });
     fireEvent.blur(box);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here."));
     expect(box.value).toBe("Draft text");
     putPlan.mockResolvedValueOnce(makeCard({}, [plan(1, { next_action: "Draft text" })]));
     fetchCard.mockResolvedValueOnce(makeCard({}));
@@ -239,7 +239,7 @@ describe("CardDimensionsSection (#2617)", () => {
     const select = screen.getAllByLabelText("Owner")[0] as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(["Unassigned", "Marcus Hale", "Priya Raman"]);
     fireEvent.change(select, { target: { value: "2" } });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't change owner to Priya Raman, so it is back to Marcus Hale.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Priya Raman, so it is back to Marcus Hale."));
     expect(select.value).toBe("1");
   });
 
@@ -404,7 +404,7 @@ describe("a refused plan save (#3089)", () => {
     putPlan.mockRejectedValueOnce(refusal({ detail: "You can only edit cards you created." }));
     renderSection(makeCard({}, [plan(1, { owner: user(1, "Marcus Hale") })]));
     const box = typeAndLeave();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Only the card's creator or an admin can edit this.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Only the card's creator or an admin can edit this."));
     expect(box.value).toBe("Draft text");
     expect(box.readOnly).toBe(true);
     expect(screen.getAllByLabelText("Owner")[0]).toBeDisabled();

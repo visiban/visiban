@@ -232,9 +232,9 @@ describe('FlowMetricsDashboard states', () => {
     mockAll()
     cycleMock.mockRejectedValueOnce({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
     render(<FlowMetricsDashboard {...props} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
       'This board has more history than this server is set up to analyze. Try a shorter period, or ask your administrator.',
-    )
+    ))
     expect(screen.queryByText('Some panels failed to load.')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
@@ -243,9 +243,9 @@ describe('FlowMetricsDashboard states', () => {
     mockAll()
     cycleMock.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
     render(<FlowMetricsDashboard {...props} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
       'This took longer than the server allows. Try a shorter period, or ask your administrator.',
-    )
+    ))
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
@@ -257,7 +257,7 @@ describe('FlowMetricsDashboard states', () => {
       cycleMock.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy)
       render(<FlowMetricsDashboard {...props} />)
       await vi.advanceTimersByTimeAsync(1_500)
-      expect(await screen.findByRole('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.')
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.'))
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
       expect(cycleMock).toHaveBeenCalledTimes(2)
     } finally {
@@ -269,7 +269,7 @@ describe('FlowMetricsDashboard states', () => {
     mockAll()
     cycleMock.mockRejectedValueOnce(new Error('no'))
     render(<FlowMetricsDashboard {...props} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Some panels failed to load.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Some panels failed to load.'))
     // The charts come in one request (#2426), so they fail together, each saying so in its own frame.
     expect(screen.queryByTestId('flow-throughput')).not.toBeInTheDocument()
     expect(screen.getAllByText('Could not load this panel.').length).toBeGreaterThan(1)
@@ -823,7 +823,7 @@ describe('the drill-down drawer', () => {
     await renderLoaded()
     await userEvent.click(within(screen.getByTestId('flow-cumulative')).getByRole('button', { name: /1 card$/ }))
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Failed to load these cards.')
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('Failed to load these cards.'))
     await userEvent.click(dialog.getByRole('button', { name: 'Retry' }))
     expect(await dialog.findByText('No cards.')).toBeInTheDocument()
   })
@@ -833,7 +833,7 @@ describe('the drill-down drawer', () => {
     await renderLoaded()
     await userEvent.click(within(screen.getByTestId('flow-cumulative')).getByRole('button', { name: /1 card$/ }))
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
-    expect(await dialog.findByRole('alert')).toHaveTextContent("so these cards can't be listed here. Ask your administrator.")
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent("so these cards can't be listed here. Ask your administrator."))
     expect(dialog.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
@@ -842,7 +842,7 @@ describe('the drill-down drawer', () => {
     await renderLoaded()
     await userEvent.click(within(screen.getByTestId('flow-cumulative')).getByRole('button', { name: /1 card$/ }))
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
-    expect(await dialog.findByRole('alert')).toHaveTextContent("so these cards can't be listed here. Ask your administrator.")
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent("so these cards can't be listed here. Ask your administrator."))
     expect(dialog.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
@@ -851,7 +851,7 @@ describe('the drill-down drawer', () => {
     await renderLoaded()
     await userEvent.click(within(screen.getByTestId('flow-wip-age')).getByRole('button', { name: /^Fix the login/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Fix the login' }))
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Failed to load transitions.')
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('Failed to load transitions.'))
     await userEvent.click(dialog.getByRole('button', { name: 'Retry' }))
     expect(await dialog.findByText('No recorded transitions.')).toBeInTheDocument()
   })

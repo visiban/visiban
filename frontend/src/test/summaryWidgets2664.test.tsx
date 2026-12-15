@@ -9,6 +9,7 @@ import type { BoardFull, ComputedValueDefinition, ComputedValueGroupResult, Comp
 import {
   computedValueGroupKey, computedValueGroupName, computedValueSuffix, previewGroups, summaryWidgetMeta, summaryWidgetTotal,
 } from "../utils/computedValues";
+import { findFilledAlert } from './findAlert'
 
 const getResults = vi.fn();
 vi.mock("../api/computedValues", async (importOriginal) => ({
@@ -330,7 +331,7 @@ describe("SummaryView before slot (#2664)", () => {
     expect(screen.getByText("widgets here")).toBeInTheDocument();
     expect(screen.getByText("Loading summary…")).toBeInTheDocument();
     await act(async () => { fail(new Error("boom")); });
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await findFilledAlert()).toBeInTheDocument();
     expect(screen.getByText("widgets here")).toBeInTheDocument();
   });
 

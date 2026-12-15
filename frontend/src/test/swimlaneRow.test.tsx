@@ -11,6 +11,7 @@ import { encodeOverlayLevel } from '../gridOverlays/scale'
 
 vi.mock('../api/boards', () => ({ updateSwimlane: vi.fn(), patchSwimlane: vi.fn(), getSwimlaneDefaultTeamAccess: vi.fn().mockResolvedValue({ members: [] }) }))
 import { updateSwimlane } from '../api/boards'
+import { findFilledAlert } from './findAlert'
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))
@@ -967,7 +968,7 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     const user = userEvent.setup()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'))
     await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't copy the link")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't copy the link"))
   })
 
   it('the lane actions reveal on hover AND keyboard focus anywhere in the band, and show without hover (#2763)', () => {
@@ -1325,7 +1326,7 @@ describe('SwimlaneRow — rename commit outcomes (#1900)', () => {
     const { user, input } = await startRename(props)
     await user.clear(input)
     await user.type(input, 'Renamed{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename swimlane. Please try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to rename swimlane. Please try again.'))
     expect(props.onSwimlaneUpdated).not.toHaveBeenCalled()
   })
 
@@ -1359,7 +1360,7 @@ describe('SwimlaneRow — rename commit outcomes (#1900)', () => {
     await user.click(screen.getByRole('button', { name: 'Customer A' }))
     await user.clear(screen.getByDisplayValue('Customer A'))
     await user.type(screen.getByRole('textbox'), 'First{Enter}')
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await findFilledAlert()).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Customer A' }))
     await user.clear(screen.getByRole('textbox'))
     await user.type(screen.getByRole('textbox'), 'Second{Enter}')

@@ -138,7 +138,7 @@ describe('CardExternalRefSection (#352)', () => {
     const onSave = vi.fn().mockRejectedValue(new Error('network'))
     render(<CardExternalRefSection externalRef={GH} canEdit onSave={onSave} />)
     await userEvent.click(screen.getByRole('button', { name: 'Remove pull or merge request link' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the link. Try again.")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save the link. Try again."))
   })
 
   it('remove: a second click while the save is pending calls onSave once (#1498)', async () => {

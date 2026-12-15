@@ -6,6 +6,7 @@ import AddChildDialog from '../components/Card/AddChildDialog'
 import { addChild, getChildBoardOptions } from '../api/cards'
 import { patchBoard } from '../api/boards'
 import type { ChildBoardOptions } from '../types'
+import { findFilledAlert } from './findAlert'
 
 vi.mock('../api/cards', () => ({ addChild: vi.fn(), getChildBoardOptions: vi.fn() }))
 vi.mock('../api/boards', () => ({ patchBoard: vi.fn() }))
@@ -150,7 +151,7 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a fixed board the viewer cannot add to disables Add child and says why', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: false } })
-    expect(await screen.findByRole('alert')).toHaveTextContent("you can't add cards there")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("you can't add cards there"))
     expect(screen.getByRole('alert')).toHaveTextContent('Ops')
     expect(screen.getByRole('button', { name: 'Add to Ops' })).toBeDisabled()
     expect(screen.queryByLabelText('Title')).toBeNull()
@@ -159,12 +160,12 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a fixed board that fails the child rule says why, from the unavailable list (#2719)', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: false }, unavailable: [{ id: 8, name: 'Ops', reason: 'no_swimlane' }] })
-    expect(await screen.findByRole('alert')).toHaveTextContent('add a swimlane first')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('add a swimlane first'))
   })
 
   it('a fixed board refused with no unavailable entry gets generic copy that names the swimlane (#2719)', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: false }, unavailable: [] })
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('member access')
     expect(alert).toHaveTextContent('swimlane')
   })
@@ -189,7 +190,7 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a hidden fixed board disables Add child', async () => {
     setup({ ...BASE, fixed_board: { hidden: true } })
-    expect(await screen.findByRole('alert')).toHaveTextContent("on a board you can't open")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("on a board you can't open"))
     expect(screen.getByRole('button', { name: 'Add child' })).toBeDisabled()
     expect(screen.queryByLabelText('Title')).toBeNull()
   })
@@ -205,7 +206,7 @@ describe('AddChildDialog (#2208)', () => {
     await user.type(await screen.findByLabelText('Title'), 'Task')
     vi.mocked(addChild).mockRejectedValue(axiosError(404))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('That board is no longer available')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('That board is no longer available'))
     await waitFor(() => expect(getChildBoardOptions).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toBeEnabled()
   })
@@ -216,7 +217,7 @@ describe('AddChildDialog (#2208)', () => {
     // The real body of a link rule is CodedValidationError's `{code, detail}`: the detail is shown, never the code.
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(400, { code: 'children_limit', detail: 'A card can have at most 100 children.' }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('A card can have at most 100 children.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('A card can have at most 100 children.'))
     expect(screen.getByRole('alert')).not.toHaveTextContent('children_limit')
     // A code with no detail maps to its copy (#2447), never the raw `parent_archived`.
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(400, { code: 'parent_archived' }))
@@ -234,7 +235,7 @@ describe('AddChildDialog (#2208)', () => {
 
   it('an archived parent disables Add and says why, before any write (#2447)', async () => {
     setup({ ...BASE, default: { id: 7, name: 'Delivery' }, disabled_reason: 'parent_archived' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('This card is archived. Restore it before adding children.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This card is archived. Restore it before adding children.'))
     expect(screen.queryByLabelText('Title')).toBeNull()
     expect(screen.queryByLabelText('Child board')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toBeDisabled()
@@ -258,7 +259,7 @@ describe('AddChildDialog (#2208)', () => {
   it('a failed options read says so', async () => {
     vi.mocked(getChildBoardOptions).mockRejectedValue(new Error('x'))
     render(<AddChildDialog boardId={1} boardName="Pipeline" cardId={5} onClose={vi.fn()} onAdded={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the boards")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the boards"))
   })
 
   it('a failed options read offers Retry, which reads again and recovers (#2448)', async () => {

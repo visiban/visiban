@@ -100,7 +100,7 @@ describe('MoveBoardModal flow', () => {
     const props = setup()
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not move this board to that group.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board to that group.'))
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
@@ -110,7 +110,7 @@ describe('MoveBoardModal flow', () => {
     setup()
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not move this board. Try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
     await user.click(screen.getByRole('radio', { name: /Personal/ }))
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })

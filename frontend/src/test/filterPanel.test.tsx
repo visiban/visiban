@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { waitFor, act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
@@ -666,7 +666,7 @@ describe('FilterPanel Active rows (#2315, #2692)', () => {
     await open(u)
     await u.click(screen.getByRole('button', { name: 'Save filter' }))
     await u.type(screen.getByRole('textbox', { name: 'Save current filters as:' }), 'Dup{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Name already taken.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Name already taken.'))
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('textbox', { name: 'Save current filters as:' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
