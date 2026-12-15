@@ -6,8 +6,11 @@ allauth ``redirect``-process round trip; its callback only records the
 pin who may start one, what ``return_to`` may be, and that the callback records
 nothing unless the identity that came back is linked to the signed-in user.
 """
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
+from allauth.socialaccount.providers.github.views import GitHubOAuth2Adapter
+from allauth.socialaccount.providers.oauth2.client import OAuth2Client
 from allauth.account.authentication import get_authentication_records
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.adapter import get_adapter
@@ -19,6 +22,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from rest_framework.test import APIClient
 
 from accounts.authentication import SCOPE_WRITE
@@ -110,7 +114,8 @@ class ReauthCallbackTests(TestCase):
     def _run(self, *, user, uid="gh-1", email="sso@example.com", data=None):
         request = RequestFactory().get("/accounts/github/login/callback/")
         request.session = SessionStore()
-        request.user = user
+        # Lazy, as AuthenticationMiddleware leaves it (#3146).
+        request.user = SimpleLazyObject(lambda: user)
         request._messages = FallbackStorage(request)
         login = SocialLogin(
             user=User(email=email),
@@ -199,3 +204,45 @@ class ReauthProviderErrorTests(TestCase):
                 self.assertIsNone(
                     adapter.on_authentication_error(None, None, extra_context=extra)
                 )
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, FRONTEND_URL=SPA)
+class RealCallbackTests(TestCase):
+    """#3146: the callback through the real middleware and allauth view.
+
+    The adapter-level tests build ``request`` by hand, so they cannot see a
+    crash that only the real request objects cause. Only the provider's token
+    exchange and profile fetch are replaced here.
+    """
+
+    def _round_trip(self, start_url, uid="gh-1"):
+        def complete_login(adapter, request, app, token, **kwargs):
+            return adapter.get_provider().sociallogin_from_response(
+                request, {"id": uid, "login": uid, "email": None}
+            )
+
+        state = parse_qs(urlparse(start_url).query)["state"][0]
+        with patch.object(GitHubOAuth2Adapter, "complete_login", complete_login), patch.object(
+            OAuth2Client, "get_access_token", return_value={"access_token": "t"}
+        ):
+            return self.client.get("/accounts/github/login/callback/", {"code": "c", "state": state})
+
+    def test_connect_links_the_identity_after_a_password_confirmation(self):
+        user = User.objects.create_user(username="pw", email="pw@example.com", password="pass12345678")
+        self.client.force_login(user)
+        self.client.post("/accounts/reauthenticate/", {"password": "pass12345678"})
+        start = self.client.post("/accounts/github/login/?process=connect")
+        response = self._round_trip(start["Location"])
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].endswith("/settings?connected=github"), response["Location"])
+        self.assertTrue(SocialAccount.objects.filter(user=user, uid="gh-1").exists())
+
+    def test_provider_reauth_returns_to_the_requested_page(self):
+        self.client = APIClient()
+        self.client.force_login(_sso_user())
+        start = self.client.post(reauth_url("github"), {"return_to": RETURN_TO}, format="json")
+        response = self._round_trip(start.json()["authorization_url"])
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].endswith(RETURN_TO), response["Location"])
+        methods = self.client.session["account_authentication_methods"]
+        self.assertEqual(methods[-1]["method"], "socialaccount")

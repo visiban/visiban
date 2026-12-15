@@ -20,6 +20,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -46,7 +47,9 @@ def _request(user=None):
     request = RequestFactory().get("/accounts/github/login/callback/")
     SessionMiddleware(lambda r: None).process_request(request)
     request.session.save()
-    request.user = user or AnonymousUser()
+    # Lazy, as AuthenticationMiddleware leaves it: ``type(request.user)`` is then
+    # SimpleLazyObject, not the user model (#3146).
+    request.user = SimpleLazyObject(lambda: user or AnonymousUser())
     return request
 
 

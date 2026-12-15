@@ -31,6 +31,7 @@ from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils.encoding import force_str
+from django.utils.functional import SimpleLazyObject
 from rest_framework.test import APIClient
 
 from accounts.admin import VisibanUserChangeForm
@@ -264,7 +265,8 @@ class SocialConnectStaleRowTests(TestCase):
         SessionMiddleware(lambda r: None).process_request(request)
         request.session.save()
         request._messages = FallbackStorage(request)
-        request.user = request_user
+        # AuthenticationMiddleware hands views a SimpleLazyObject (#3146).
+        request.user = SimpleLazyObject(lambda: request_user)
         # A recent sign-in, so the connect is not sent to reauthenticate (#1710).
         from allauth.account.internal.flows.login import record_authentication
 
