@@ -123,6 +123,17 @@ describe('useLensData', () => {
     expect(result.current.error?.retryAfter).toBe(30)
   })
 
+  it('keeps the server detail for a 429 fetch_budget_exhausted response (#3147)', async () => {
+    const detail = 'The instance-wide GitLab request limit is used up. Try again shortly.'
+    mockGetLensBoard.mockRejectedValue(
+      axiosError(429, { detail, code: 'fetch_budget_exhausted' }),
+    )
+    const { result } = renderHook(() => useLensData(5))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.error).toEqual({ code: 'fetch_budget_exhausted', detail })
+  })
+
   it('refresh re-fetches and keeps existing data while refetching', async () => {
     mockGetLensBoard.mockResolvedValue(sampleData)
     const { result } = renderHook(() => useLensData(5))
