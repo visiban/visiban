@@ -440,7 +440,7 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
 | `404 Not Found` | `{ "detail": "..." }` | Board does not exist or the caller has no access to it, no connection is configured, or `GIT_LENS_ENABLED` is not set |
 | `409 Conflict` | `{ "detail": "...", "code": "auth_required" }` | Provider is GitHub and the requesting user has not linked their GitHub account. The user must connect their GitHub account via profile settings before fetching data. |
 | `429 Too Many Requests` | `{ "detail": "...", "code": "rate_limited", "retry_after": 47 }` | The provider's API rate limit has been reached. `retry_after` is the number of seconds to wait before retrying. |
-| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | The caller's own upstream-fetch budget is spent (see [Refresh and rate limits](#refresh-and-rate-limits)) and no cached copy exists to serve instead. No `retry_after`; retry after the budget window (5 minutes) elapses. |
+| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | An upstream-fetch budget is spent: the caller's own, or *(1.3+, #3147)* the instance-wide GitLab ceiling in token mode (see [Refresh and rate limits](#refresh-and-rate-limits)), and no cached copy exists to serve instead. `detail` says which: the instance-wide case reads that the instance-wide GitLab request limit is used up; `code` is the same for both, and the `budget_exhausted_429` usage counter counts both. No `retry_after`; retry after the budget window (5 minutes) elapses. |
 | `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out. Redirects are not followed, so a moved or renamed repository (the provider answers `301`) also returns this error; update the connection's repo slug. |
 | `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)*. The fetch budgets, refresh cooldown and fetch lock live there, so no upstream request is made and no cached copy can be read. Retry once Valkey is back. |
 
@@ -474,7 +474,8 @@ pipeline columns, so leading with it would make the badge flicker between pivots
 Board data is cached server-side for ~60 seconds per repository, pivot and filter combination,
 shared across everyone viewing that board. `?refresh=1` deliberately bypasses that cache.
 
-**By the numbers:** Three limits bound how much upstream traffic one account can cause. The first two are per user
+**By the numbers:** Three limits bound how much upstream traffic one account can cause, and *(1.3+, #3147)*
+an optional fourth bounds the whole instance's GitLab traffic in token mode. The first two are per user
 **per repository** — not per board — because the budget being protected is the provider's rate
 limit, which every board pointing at the same repository shares:
 
@@ -483,6 +484,7 @@ limit, which every board pointing at the same repository shares:
 | One forced refresh (`?refresh=1`) | user + repository | 30 s | The request is served the cached copy. No error; `fetched_at` simply does not advance. |
 | 12 upstream fetches from any path | user + repository | 5 min | A cached copy is served if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`. |
 | 48 upstream fetches from any path | user, all repositories | 5 min | Same behavior. Backstops the per-repository limit, which is scoped on a repository slug the caller can change at will. |
+| *(1.3+, #3147)* `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` GitLab fetches (off by default) | the whole instance, GitLab in token mode only | 5 min | Same behavior. Bounds what every user together can charge to the operator's `GIT_LENS_GITLAB_TOKEN`. Checked last, so a caller already over a personal limit does not spend it. Unset or `0`: no instance ceiling. |
 
 The second limit covers cold cache keys as well as forced refreshes. `milestone`, `labels` and
 `assignee` all accept free text, so the space of reachable cache keys is unbounded and every new
@@ -601,7 +603,8 @@ for brevity. The real response repeats `outbound_by_kind` for every kind
     "per_page": 100,
     "request_timeout_seconds": 10,
     "max_outbound_calls_per_fetch": 9,
-    "max_outbound_calls_per_user_per_window": 432
+    "max_outbound_calls_per_user_per_window": 432,
+    "gitlab_instance_fetch_budget": null
   }
 }
 ```
@@ -614,7 +617,7 @@ for brevity. The real response repeats `outbound_by_kind` for every kind
 | `current_hour` | object | Same shape as `last_24h`, scoped to the current hour's bucket only |
 | `last_24h` | object | Keyed by provider (`github`, `gitlab`). Each value has `outbound_calls` (integer total), `outbound_by_kind` (object keyed by kind, each an object of outcome → count), and `board_requests` (object of board-read outcome → count) |
 | `hourly` | array | One entry per hour in the window, oldest first — `{ hour, outbound_calls: { github, gitlab } }` |
-| `bounds` | object | The static limits that make the lens's outbound rate provably bounded — mirrors the constants enforced by `GET /api/v1/git-lens/board/{board_id}/` (see [Refresh and rate limits](#refresh-and-rate-limits)) so an admin can compare "what happened" against "the most that can happen" without reading source |
+| `bounds` | object | The static limits that make the lens's outbound rate provably bounded — mirrors the constants enforced by `GET /api/v1/git-lens/board/{board_id}/` (see [Refresh and rate limits](#refresh-and-rate-limits)) so an admin can compare "what happened" against "the most that can happen" without reading source. *(1.3+, #3147)* `bounds.gitlab_instance_fetch_budget` (integer or `null`) is the instance-wide GitLab fetch ceiling per window in token mode, `null` when none applies (unset, or no `GIT_LENS_GITLAB_TOKEN`) |
 
 **Errors**
 

@@ -14,6 +14,7 @@ export type LensErrorCode =
   | "rate_limited"
   | "repo_not_found"
   | "lens_error"
+  | "fetch_budget_exhausted"
   | "unknown";
 
 export interface LensError {
@@ -48,7 +49,8 @@ function toLensError(err: unknown): LensError {
       code === "auth_required" ||
       code === "rate_limited" ||
       code === "repo_not_found" ||
-      code === "lens_error"
+      code === "lens_error" ||
+      code === "fetch_budget_exhausted"
     ) {
       return {
         code,

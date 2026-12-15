@@ -163,6 +163,14 @@ class LensBoundsSerializer(serializers.Serializer):
     request_timeout_seconds = serializers.IntegerField()
     max_outbound_calls_per_fetch = serializers.IntegerField()
     max_outbound_calls_per_user_per_window = serializers.IntegerField()
+    gitlab_instance_fetch_budget = serializers.IntegerField(
+        allow_null=True,
+        help_text=(
+            "GitLab fetches allowed per budget window across the whole instance in "
+            "token mode (GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET), or null when no "
+            "instance ceiling applies (unset, or anonymous mode). Added in 1.3 (#3147)."
+        ),
+    )
 
 
 class LensUsageSerializer(serializers.Serializer):
