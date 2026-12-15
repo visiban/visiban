@@ -31,6 +31,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail
 from django.db import transaction
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from unittest import mock
 
 from accounts.models import User
@@ -55,7 +56,8 @@ def _request(user=None, session=None):
         request.session.save()
     else:
         request.session = session
-    request.user = user or AnonymousUser()
+    # Lazy, as AuthenticationMiddleware leaves it (#3146).
+    request.user = SimpleLazyObject(lambda: user or AnonymousUser())
     request._messages = FallbackStorage(request)
     return request
 
