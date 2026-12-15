@@ -2181,6 +2181,10 @@ GROUP_PLACEMENT_ALLOWLIST: dict[str, str] = {
     "boards.management.commands.seed_demo_data.Command._create_demo_group": (
         "Management command run by an operator with shell access; no request user to authorize."
     ),
+    "boards.management.commands._load_test_fixtures.seed_move_preview_group": (
+        "Load-test seed helper reachable only from the seed_demo_data management command; "
+        "no request user to authorize, and it creates the group it places the boards in (#3148)."
+    ),
     "boards.services.health_compute._write_board_rollup": (
         "Queryset update of computed-health columns only (computed_health_status, "
         "health_computed_at, health_computed_counts); the kwargs are built in the "
