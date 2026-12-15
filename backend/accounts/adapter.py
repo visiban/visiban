@@ -8,6 +8,7 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.db import transaction
 from django.conf import settings as django_settings
+from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
 from rest_framework.exceptions import PermissionDenied
 
@@ -440,8 +441,6 @@ def _connect_target(user):
     Connecting a provider changes nothing on the user row itself; the link
     is the ``SocialAccount`` row.
     """
-    from django.contrib.auth import get_user_model
-
     return get_user_model().objects.only("last_login").get(pk=user.pk)
 
 
@@ -550,7 +549,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 # would then claim "Connected." once someone signs in.
                 self._redirect_with_error(request, "oauth_failed")
             # Judge a fresh read of the account; allauth gets the last_login-only instance.
-            fresh = type(request.user).objects.filter(pk=request.user.pk).first()
+            fresh = get_user_model().objects.filter(pk=request.user.pk).first()
             if fresh is None or account_state_denial(fresh) is not None:
                 # Adding a sign-in method waits until the account is active
                 # and any pending change is done. Same answer as the
@@ -646,7 +645,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
 
         if not request.user.is_authenticated:
             self._redirect_with_error(request, "oauth_failed")
-        fresh = type(request.user).objects.filter(pk=request.user.pk).first()
+        fresh = get_user_model().objects.filter(pk=request.user.pk).first()
         if fresh is None or account_state_denial(fresh) is not None:
             raise ImmediateHttpResponse(HttpResponseRedirect(django_settings.FRONTEND_URL))
         account = sociallogin.account

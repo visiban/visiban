@@ -19,6 +19,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from rest_framework.test import APIClient
 
 from accounts.authentication import SCOPE_WRITE
@@ -110,7 +111,8 @@ class ReauthCallbackTests(TestCase):
     def _run(self, *, user, uid="gh-1", email="sso@example.com", data=None):
         request = RequestFactory().get("/accounts/github/login/callback/")
         request.session = SessionStore()
-        request.user = user
+        # Lazy, as AuthenticationMiddleware leaves it (#3146).
+        request.user = SimpleLazyObject(lambda: user)
         request._messages = FallbackStorage(request)
         login = SocialLogin(
             user=User(email=email),
