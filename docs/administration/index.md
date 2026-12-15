@@ -13,6 +13,7 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Configuration](configuration.md) | Required credentials and production settings |
 | [Email](email.md) | SMTP, invite email and the admin-UI mail settings |
 | [Limits](limits.md) | Import, attachment, analytics, comment, card link and webhook limits |
+| [Application Limits](application-limits.md) | Limits fixed in code, and the scale Visiban has been tested at |
 | [Rate Limits](../architecture/deployment.md#rate-limiting) | Per-client API throttle limits enforced in production |
 | [Authentication](authentication.md) | Password, Google, GitHub, GitLab and OIDC sign-in |
 | [Site Admins](site-admins.md) | Granting and revoking site admin and all-content access |
