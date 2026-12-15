@@ -37,6 +37,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from django.urls import include
 from django.urls import path as url_path
 from django.urls import re_path
@@ -602,7 +603,8 @@ def _callback_request(user=None):
     request = RequestFactory().get("/accounts/github/login/callback/")
     SessionMiddleware(lambda r: None).process_request(request)
     request.session.save()
-    request.user = user or AnonymousUser()
+    # Lazy, as AuthenticationMiddleware leaves it (#3146).
+    request.user = SimpleLazyObject(lambda: user or AnonymousUser())
     request._messages = FallbackStorage(request)
     return request
 
