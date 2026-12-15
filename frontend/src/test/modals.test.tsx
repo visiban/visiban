@@ -365,7 +365,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Team Group'))
     await user.click(screen.getByText('Move'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not move this board to that group')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board to that group'))
     expect(onMoved).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByText('Move')).not.toBeDisabled()
@@ -379,7 +379,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Personal (no group)'))
     await user.click(screen.getByText('Move'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not move this board. Try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
   })
 
   it('shows a generic message for a server error on a group move', async () => {
@@ -389,7 +389,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Team Group'))
     await user.click(screen.getByText('Move'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not move this board. Try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
   })
 })
 

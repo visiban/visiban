@@ -261,7 +261,7 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
 
   it('says the kept numbers do not reflect a Parent filter whose refetch failed', async () => {
     await refetchWithParent(new Error('offline'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 })
 

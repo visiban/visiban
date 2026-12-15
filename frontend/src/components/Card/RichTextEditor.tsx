@@ -754,7 +754,7 @@ export default function RichTextEditor({
       if (confirmingDiscard) promptRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       else setConfirmingDiscard(true);
       return true;
-    });
+    }, () => !exitingRef.current && isDirty());
   }, [draftKey, isEditing, isDirty, confirmingDiscard]);
 
   // A reload, closing the tab or leaving the site: the browser's own "Leave site?" prompt.

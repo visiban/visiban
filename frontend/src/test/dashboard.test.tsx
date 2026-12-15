@@ -56,6 +56,7 @@ import { listAllGroups, createGroup } from '../api/groups'
 import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
 import { flagsWrapper } from './instanceFlagsWrapper'
+import { findFilledAlert } from './findAlert'
 
 const mockListBoards = listBoards as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
@@ -196,7 +197,7 @@ describe('Dashboard', () => {
     mockListBoards.mockRejectedValueOnce(new Error('x'))
     mockListGroups.mockResolvedValue([])
     renderDashboard()
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Failed to load boards.')
     expect(alert).not.toHaveTextContent('refreshing')
     const retry = screen.getByRole('button', { name: 'Retry' })
@@ -228,7 +229,7 @@ describe('Dashboard', () => {
     mockListBoards.mockRejectedValueOnce(new Error('x'))
     mockListGroups.mockResolvedValue([])
     renderDashboard()
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Failed to load boards.')
     const retry = screen.getByRole('button', { name: 'Retry' })
 

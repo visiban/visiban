@@ -12,6 +12,7 @@ vi.mock('../api/flowMetrics', async () => ({
 
 import { getBoardAnalytics } from '../api/boards'
 import { getFlowCycleTime, getFlowSwimlanes } from '../api/flowMetrics'
+import { findFilledAlert } from './findAlert'
 
 const points = (v: number | null) => Array.from({ length: 8 }, (_, i) => ({ at: `2026-10-0${i + 1}`, median_days: v, sample_size: 6 }))
 const row = (over: Record<string, unknown>) => ({
@@ -200,7 +201,7 @@ describe('Swimlanes view', () => {
     vi.mocked(getFlowSwimlanes).mockRejectedValue({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
     render(<AnalyticsView {...props} />)
     await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('This board has more history than this server is set up to analyze. Try a shorter period')
     expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(vi.mocked(getFlowSwimlanes)).toHaveBeenCalledTimes(1)
@@ -212,7 +213,7 @@ describe('Swimlanes view', () => {
     vi.mocked(getFlowSwimlanes).mockRejectedValue({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
     render(<AnalyticsView {...props} />)
     await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('This took longer than the server allows. Try a shorter period')
     expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(vi.mocked(getFlowSwimlanes)).toHaveBeenCalledTimes(1)
@@ -223,7 +224,7 @@ describe('Swimlanes view', () => {
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
     await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('This board has more history than this server is set up to analyze. Try a shorter period')
     expect(alert).toHaveTextContent('The numbers below are from the last load.')
     expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
@@ -246,7 +247,7 @@ describe('Swimlanes view', () => {
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('x'))
     await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     await user.click(within(alert).getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(document.activeElement).toBe(screen.getByTestId('analytics-swimlanes'))
@@ -258,7 +259,7 @@ describe('Swimlanes view', () => {
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('x'))
     await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    const alert = await screen.findByRole('alert')
+    const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Could not refresh swimlanes')
     expect(screen.getAllByTestId('swimlane-row').length).toBeGreaterThan(0)
     vi.mocked(getFlowSwimlanes).mockResolvedValue(data([]))

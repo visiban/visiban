@@ -1112,7 +1112,7 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
   let unregister: (() => void) | null = null
   const hold = () => {
     discarded = false
-    unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true })
+    unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true)
   }
   const discard = () => act(() => { discarded = true; proceed!() })
   afterEach(() => { unregister?.(); unregister = null; proceed = null })
@@ -1186,7 +1186,7 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     setViewport(1280)
     const props = defaultProps()
     render(<CardDetail {...props} />)
-    unregister = registerDescriptionDraftGuard(() => false)
+    unregister = registerDescriptionDraftGuard(() => false, () => false)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(props.onClose).toHaveBeenCalledOnce()
   })
@@ -1207,6 +1207,26 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(opened).not.toHaveBeenCalled()
     discard()
     expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  // #3153: jsdom moves no focus on a press, so what is asserted is the canceled mousedown that
+  // keeps a browser from moving it (e2e/card-exits.spec.ts checks the focus itself).
+  it.each([
+    ['an outside control', () => { const b = document.createElement('button'); document.querySelector('nav[aria-label="Board toolbar"]')!.appendChild(b); return b }],
+    ['another card', () => { const c = document.createElement('div'); c.setAttribute('data-card-id', '999'); c.tabIndex = 0; document.body.appendChild(c); return c }],
+  ])('a press on %s takes no focus only while the description is unsaved (#3153)', (_name, make) => {
+    setViewport(1280)
+    mountBoard()
+    const target = make()
+    render(<CardDetail {...defaultProps()} />)
+    const press = () => {
+      fireEvent.pointerDown(target, { button: 0, clientX: 10, clientY: 10 })
+      return fireEvent.mouseDown(target, { button: 0 })
+    }
+    expect(press()).toBe(true)
+    hold()
+    expect(press()).toBe(false)
+    target.remove()
   })
 
   it('the Back to parent link waits, and Discard follows it', () => {

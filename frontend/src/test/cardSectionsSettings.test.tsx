@@ -112,7 +112,7 @@ describe('CardSectionsSettings (#2891)', () => {
     const onUpdate = vi.fn().mockResolvedValue('Nope.')
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('priority'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nope.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Nope.'))
     expect(sw('priority')).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -120,14 +120,14 @@ describe('CardSectionsSettings (#2891)', () => {
     const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Dimensions cannot be turned off.'] } } })
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(err)} />)
     fireEvent.click(sw('weight'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dimensions cannot be turned off.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Dimensions cannot be turned off.'))
     expect(sw('weight')).toHaveAttribute('aria-checked', 'true')
   })
 
   it('falls back to a generic message for an error without a body', async () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(new Error('net'))} />)
     fireEvent.click(sw('weight'))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the card sections")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save the card sections"))
   })
 
   it('sends only its own key when other sections are already off', () => {
@@ -500,7 +500,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const onUpdate = vi.fn()
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the weight limits. Please try again.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load the weight limits. Please try again.'))
     expect(onUpdate).not.toHaveBeenCalled()
   })
 

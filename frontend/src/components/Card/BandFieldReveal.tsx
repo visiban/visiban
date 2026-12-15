@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import HoverEscape from "./HoverEscape";
 import { createPortal } from "react-dom";
 
 interface Props {
@@ -77,7 +78,6 @@ export default function BandFieldReveal({ content, staticClip, always, className
   const open = coords !== null;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setCoords(null); };
     // The tooltip is fixed, so a scroll or resize would strand it. While the pair holds focus it
     // follows the pair: keyboard focus on a pair below the fold makes the browser scroll it into
     // view, and that very scroll lands here just after `onFocus` opened the reveal, so closing would
@@ -108,12 +108,10 @@ export default function BandFieldReveal({ content, staticClip, always, className
       if (t && (ref.current?.contains(t) || (t instanceof Element && t.closest('[data-testid="band-field-tooltip"]')))) return;
       setCoords(null);
     };
-    document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
@@ -140,6 +138,8 @@ export default function BandFieldReveal({ content, staticClip, always, className
       >
         {children}
       </span>
+      {/* Escape goes through the stack so it cannot also reach the page handler (#3155). */}
+      {reveal && coords && <HoverEscape onDismiss={hide} />}
       {reveal && coords && createPortal(
         <span
           id={tipId}

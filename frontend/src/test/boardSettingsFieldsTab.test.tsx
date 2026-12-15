@@ -5,6 +5,7 @@ import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition, User } from "../types";
 import * as boardsApi from "../api/boards";
 import { announced, expectNoLiveRegionAncestor } from "./confirmAnnouncer";
+import { findFilledAlert } from './findAlert'
 
 vi.mock("../api/boards", () => ({
   createCustomFieldDefinition: vi.fn(),
@@ -298,7 +299,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("button", { name: /Pin Cost/ }));
       await user.click(screen.getAllByRole("button", { name: /Replace/ })[0]);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't finish replacing the pinned field/);
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't finish replacing the pinned field/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(onFieldsUpdated).toHaveBeenCalledWith(serverState);
       expect(screen.getByRole("button", { name: /Pin Sprint/ })).toBeInTheDocument();
@@ -318,7 +319,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("button", { name: /Pin Cost/ }));
       await user.click(screen.getAllByRole("button", { name: /Replace/ })[0]);
 
-      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(await findFilledAlert()).toBeInTheDocument();
       await waitFor(() => expect(onFieldsUpdated).toHaveBeenCalledTimes(1));
       expect(onFieldsUpdated).toHaveBeenCalledWith([unpinned, d[1], d[2]]);
     });
@@ -332,7 +333,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("button", { name: /Pin Cost/ }));
       await user.click(screen.getAllByRole("button", { name: /Replace/ })[0]);
 
-      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(await findFilledAlert()).toBeInTheDocument();
       expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1);
       expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 1, { show_on_card: false });
     });
@@ -347,7 +348,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       render(<BoardSettingsFieldsTab board={makeBoard(d)} isAdmin onFieldsUpdated={vi.fn()} />);
       await user.click(screen.getByRole("button", { name: /Pin Sprint/ }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't change that pin/);
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't change that pin/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(screen.getByRole("button", { name: /Pin Sprint/ })).toBeInTheDocument();
     });
@@ -367,7 +368,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
       await user.click(screen.getByRole("button", { name: "Save field" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't change that pin/);
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't change that pin/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(onFieldsUpdated).toHaveBeenLastCalledWith([...defs, created]);
       expect(screen.getByRole("button", { name: /Pin Region/ })).toBeInTheDocument();

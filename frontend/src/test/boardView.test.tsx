@@ -6464,7 +6464,7 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
   })
   // Like the editor: once Discard is chosen it has left edit mode, so the replayed exit passes.
   let discarded = false
-  const hold = () => { discarded = false; unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }) }
+  const hold = () => { discarded = false; unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true) }
   const discard = () => act(() => { discarded = true; proceed!() })
   afterEach(() => { unregister?.(); unregister = null; proceed = null })
   const openCardEvent = (cardId: number, via?: string) => act(() => {
@@ -6597,7 +6597,7 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     openCardEvent(1)
     await screen.findByTestId('card-detail')
-    unregister = registerDescriptionDraftGuard(() => false)
+    unregister = registerDescriptionDraftGuard(() => false, () => false)
     fireEvent.click(screen.getAllByTestId('card-click-2')[0])
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
   })

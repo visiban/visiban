@@ -67,6 +67,7 @@ import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
 import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
+import { findFilledAlert } from './findAlert'
 
 const mockSetBoardMember = setBoardMember as ReturnType<typeof vi.fn>
 const mockRemoveBoardMember = removeBoardMember as ReturnType<typeof vi.fn>
@@ -219,6 +220,18 @@ describe('BoardSettingsModal — Members tab', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
     expect(screen.getByText('Admin User')).toBeInTheDocument()
     expect(screen.getByText('Bob Smith')).toBeInTheDocument()
+  })
+
+  it('Escape dismisses the Moderator info tooltip and leaves the modal open (#3155)', async () => {
+    const onClose = vi.fn()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
+    fireEvent.focus(screen.getAllByLabelText('What Moderator can do')[0])
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Can assign, edit, delete')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalled()
   })
 
   it('shows role selects for each member when isAdmin=true', () => {
@@ -1288,7 +1301,7 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
         resolveBob(membership(bobUser))
         rejectAlice({ response: { data: { detail: 'You cannot add this user.' } } })
       })
-      const alert = await screen.findByRole('alert')
+      const alert = await findFilledAlert()
       expect(alert).toHaveTextContent('Alice Wonder: You cannot add this user.')
       expect(screen.getAllByTitle('Remove from invite list')).toHaveLength(2)
       expect(screen.getByText('Carol Danvers')).toBeInTheDocument()
@@ -1309,7 +1322,7 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
           : Promise.resolve(membership(bobUser)))
       await stageBoth()
       await submit()
-      const alert = await screen.findByRole('alert')
+      const alert = await findFilledAlert()
       const aliceRow = alert.closest('div.py-2\\.5') as HTMLElement
       await act(async () => { within(aliceRow).getByRole('combobox').click() })
       await act(async () => { screen.getByRole('option', { name: 'Viewer' }).click() })
@@ -3675,7 +3688,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
     const field = screen.getByPlaceholderText('Sprint Board')
     await user.type(field, 'Sprint Board')
     await user.click(screen.getByRole('button', { name: 'Delete board' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(text))
     expect(onBoardDeleted).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(onBoardDeleteFailed).toHaveBeenCalledTimes(1)
@@ -3721,7 +3734,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
     }
     render(<Host />)
     await user.click(screen.getByRole('button', { name: 'Delete board' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("You can't delete this board")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("You can't delete this board"))
     expect(screen.queryByRole('button', { name: /Delete board/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Only the board owner/)).toHaveFocus()
   })

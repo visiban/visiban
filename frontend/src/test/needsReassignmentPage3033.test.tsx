@@ -244,7 +244,7 @@ describe('Needs reassignment page (#3033)', () => {
     const user = userEvent.setup()
     mockList.mockRejectedValueOnce(Object.assign(new Error('x'), { isAxiosError: true, response: { status: code } }))
     renderAt('/needs-reassignment?board=99')
-    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findAllByTestId('needs-reassignment-row')).toHaveLength(3)
   })

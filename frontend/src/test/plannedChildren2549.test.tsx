@@ -329,7 +329,7 @@ describe('CardNeededField (#2549)', () => {
     render(<CardNeededField card={child()} boardId={3} firstColumnId={100} canEdit onChanged={vi.fn()} />)
     await user.click(screen.getByLabelText('Needed'))
     await user.click(await screen.findByRole('option', { name: 'When the parent reaches Proposal' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('You need member access to Pipeline to change when this counts.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('You need member access to Pipeline to change when this counts.'))
   })
 
   it('opens a sheet named "Needed" through the real field on a phone', async () => {
@@ -350,7 +350,7 @@ describe('CardNeededField (#2549)', () => {
     await user.click(screen.getByLabelText('Needed'))
     await user.click(await screen.findByRole('option', { name: 'Now' }))
     await waitFor(() => expect(setNeeded).toHaveBeenCalledWith(3, 9, null))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change Needed. Try again.")
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't change Needed. Try again."))
   })
 
   it('a hidden parent reads no parent board; a card in progress or with no parent shows nothing', () => {

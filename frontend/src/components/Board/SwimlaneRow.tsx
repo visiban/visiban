@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo, type ReactNode } from "react";
+import HoverEscape from "../Card/HoverEscape";
 import { laneStatusCounts } from "../../utils/laneJump";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import { groupLaneCardsByColumn, NO_CARDS } from "../../utils/cardsByCell";
@@ -613,6 +614,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 swimlane.name
               )}
             </span>
+            {nameShown && <HoverEscape onDismiss={() => setNameShown(false)} />}
             {nameShown && (
               <span id={nameTipId} role="tooltip" data-testid="swimlane-name-tooltip" className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs font-semibold text-fg break-words pointer-events-none">{swimlane.name}</span>
             )}

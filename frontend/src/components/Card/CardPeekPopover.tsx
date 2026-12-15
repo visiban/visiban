@@ -103,8 +103,9 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
   return (
     // #2920 (owner ruling 2026-12-06): a non-modal dialog, not role="tooltip", because it holds the Edit button and a
     // tooltip may not contain controls. Focus does not move in (it opens on hover or a touch long-press and must not
-    // steal focus from the card); the keyboard path to the editable summary is Shift+Enter on the card. No focus trap,
-    // no Escape registration: any key, scroll, blur or outside press ends it (CardItem's hover guard, #2508).
+    // steal focus from the card); the keyboard path to the editable summary is Shift+Enter on the card. No focus trap.
+    // Any other key, scroll, blur or outside press ends it (CardItem's hover guard, #2508); Escape goes through the
+    // Escape stack (HoverEscape in CardItem, #3155) so it ends the summary only, which needs no focus inside.
     <div
       ref={popoverRef}
       role="dialog"

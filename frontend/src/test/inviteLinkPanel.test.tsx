@@ -641,7 +641,7 @@ describe('InviteLinkPanel', () => {
     mockListInviteLinks.mockRejectedValueOnce(new Error('network error'))
     render(<InviteLinkPanel scope={{ kind: "group", id: 1 }} />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load invite links.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load invite links.'))
     // The empty-state message must not render in its place — they're mutually exclusive.
     expect(screen.queryByText('No invite links.')).not.toBeInTheDocument()
 
@@ -655,7 +655,7 @@ describe('InviteLinkPanel', () => {
   it('refetching after reloadSignal clears a stale load error on success', async () => {
     mockListInviteLinks.mockRejectedValueOnce(new Error('network error'))
     const { rerender } = render(<InviteLinkPanel scope={{ kind: "group", id: 1 }} reloadSignal={0} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load invite links.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load invite links.'))
 
     mockListInviteLinks.mockResolvedValueOnce([fakeExistingLink])
     rerender(<InviteLinkPanel scope={{ kind: "group", id: 1 }} reloadSignal={1} />)

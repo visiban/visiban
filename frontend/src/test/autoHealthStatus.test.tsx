@@ -206,7 +206,7 @@ describe('HealthStatusControl on an auto board (#2245)', () => {
     await waitFor(() => expect(screen.getByText('Health status recomputed.')).toBeInTheDocument())
     expect(screen.getByTestId('health-recompute-feedback')).toHaveTextContent('Recomputed')
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Automatic health status is turned off for this board.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Automatic health status is turned off for this board.'))
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Recompute is limited to 30 times per hour. Try again later.'))
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))

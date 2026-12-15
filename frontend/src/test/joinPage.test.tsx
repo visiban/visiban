@@ -22,6 +22,8 @@ vi.mock('../api/boards', () => ({
 
 import { resolveJoinToken, joinGroup } from '../api/groups'
 import { getAuthProviders, logout } from '../api/auth'
+import { commentDraftKey } from '../components/Card/commentDraft'
+import { DESCRIPTION_DRAFT_STORAGE_PREFIX } from '../components/Card/descriptionDraftGuard'
 import { resolveBoardJoinToken, joinBoard } from '../api/boards'
 
 const mockResolveJoinToken = resolveJoinToken as ReturnType<typeof vi.fn>
@@ -542,6 +544,9 @@ describe('JoinPage — board invites (vbnb_, #1444)', () => {
     expect(screen.queryByText("Couldn't join Launch Plan. The invite may have expired or been used.")).not.toBeInTheDocument()
     // #2479: a mismatch offers to switch account instead of a retry that would fail the same way.
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    // #3135 / #3128: unsent drafts do not survive the account switch.
+    sessionStorage.setItem(commentDraftKey(1, 7), 'unsent')
+    sessionStorage.setItem(`${DESCRIPTION_DRAFT_STORAGE_PREFIX}1:7`, 'unsaved')
     const assign = vi.fn()
     const original = window.location
     Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } })
@@ -549,6 +554,8 @@ describe('JoinPage — board invites (vbnb_, #1444)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sign out and switch account' }))
       await waitFor(() => expect(assign).toHaveBeenCalledWith(`/join/${TOKEN}`))
       expect(mockLogout).toHaveBeenCalled()
+      expect(sessionStorage.getItem(commentDraftKey(1, 7))).toBeNull()
+      expect(sessionStorage.getItem(`${DESCRIPTION_DRAFT_STORAGE_PREFIX}1:7`)).toBeNull()
     } finally {
       Object.defineProperty(window, 'location', { configurable: true, value: original })
     }

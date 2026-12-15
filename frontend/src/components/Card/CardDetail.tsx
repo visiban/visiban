@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import HoverEscape from "./HoverEscape";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
@@ -56,7 +57,8 @@ import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import MentionTextarea from "./MentionTextarea";
 import RichTextEditor from "./RichTextEditor";
-import { descriptionDraftBlocks } from "./descriptionDraftGuard";
+import { descriptionDraftBlocks, descriptionDraftUnsaved } from "./descriptionDraftGuard";
+import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
@@ -276,7 +278,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // #3136: the comment being edited inline (your own only).
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentDeleteError, setCommentDeleteError] = useState<string | null>(null);
-  const [commentBody, setCommentBody] = useState("");
+  // #3135: an unsent comment is kept for this tab, per account and card, and comes back on reopen.
+  const commentKey = commentDraftKey(currentUser?.id, card.id);
+  const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
+  useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
+  useEffect(() => onCommentPosted((key, posted) => {
+    if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
+  }), [commentKey]);
   // Opens on the tab chosen last this session, or a deep link's (#967).
   const [rawTab, setTab] = useState<CardDetailTab>(getRememberedCardDetailTab);
   // Children is only on a card with the parent capability (#2209): every card on a
@@ -457,6 +465,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       const t = e.target;
       if (!(t instanceof Element)) return;
       if (t.closest(`[data-card-id="${card.id}"]`)) { keepFocus = true; return; }
+      // #3153: another card asks through its own click (BoardView); keep its press from taking focus first.
+      if (t.closest("[data-card-id]") && descriptionDraftUnsaved()) { keepFocus = true; return; }
       // A popover a card face portaled to document.body (custom-field quick
       // edit, its dropdowns, the hover peek): part of the board, not outside.
       if (isBoardTreePointerEvent(e) && !t.closest(BOARD_SCROLL_SELECTOR)) return;
@@ -499,7 +509,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const onCancel = () => { pending = null; };
     // A press that may dismiss must not move focus first (mousedown's default
     // action), or focus would not return to the card on close.
-    const onMouseDown = (e: MouseEvent) => { if (pending?.consume || keepFocus) e.preventDefault(); };
+    // #3153: so is one the unsaved description will hold, outside controls included.
+    const onMouseDown = (e: MouseEvent) => {
+      if (pending?.consume || keepFocus || (pending?.closes && descriptionDraftUnsaved())) e.preventDefault();
+    };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("click", onClick, true);
@@ -581,6 +594,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const moveOpenerRef = useRef<HTMLElement | null>(null);
   const movePopoverRef = useRef<HTMLDivElement>(null);
   const [showMovePopover, setShowMovePopover] = useState(false);
+  // #3155 — the Move button's hover tooltip: "dismissed" (by Escape) lasts until the pointer leaves.
+  const [moveTip, setMoveTip] = useState<"away" | "shown" | "dismissed">("away");
   // Every close path (Escape, Cancel, no-op submit, success, version bump)
   // goes through here so focus never drops to <body>: it returns to whatever
   // opened the popover (the Column fact), else to the Move button.
@@ -1231,12 +1246,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // Ref guard (#1498): a double click or Enter+click before React re-renders
     // would otherwise post the same comment twice.
     if (commentInFlight.current) return;
+    if (!beginCommentPost(commentKey, commentBody)) return;
     commentInFlight.current = true;
     setCommentError(null);
     try {
       const c = await addCardComment(board.id, card.id, commentBody.trim());
+      // The sheet may have closed while this posted: the state reset below never reaches storage then.
+      finishCommentPost(commentKey, commentBody, true);
       setComments((prev) => [...prev, c]);
-      setCommentBody("");
+      // Text typed while the post was in flight is a new draft and stays (#3135).
+      setCommentBody((body) => (body === commentBody ? "" : body));
       setHistoryReload((n) => n + 1);
       // The composer is pinned: bring the new comment, at the thread's end, into view.
       requestAnimationFrame(() => {
@@ -1244,6 +1263,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         if (el) el.scrollTop = el.scrollHeight;
       });
     } catch (err) {
+      finishCommentPost(commentKey, commentBody, false);
       // Typed text is kept so the user can retry without retyping. A refusal
       // that says why (the card's comment cap, #2376) is shown as sent.
       setCommentError(refusalDetail(err) ?? "Could not post comment.");
@@ -1991,7 +2011,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {columnSubName && <span className="truncate max-w-[8rem] whitespace-pre">{` · ${columnSubName}`}</span>}
               </button>
               {canEdit && onMoveCard && (
-                <div className="relative shrink-0 group/move ml-1">
+                <div
+                  className="relative shrink-0 group/move ml-1"
+                  onMouseEnter={() => setMoveTip("shown")}
+                  onMouseLeave={() => setMoveTip("away")}
+                >
                   {!moveToSeen && (
                     // First-encounter dot: disappears after the user clicks Move for the first time.
                     // bg-primary-emphasis is the notification indicator token — distinct from bg-primary-soft
@@ -2001,7 +2025,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   )}
                   <button
                     ref={moveButtonRef}
-                    onClick={toggleMovePopover}
+                    // Pressing ends the tooltip, so it cannot hold Escape after the popover closes under a resting pointer.
+                    onClick={() => { setMoveTip("dismissed"); toggleMovePopover(); }}
                     aria-disabled={movesPaused || undefined}
                     aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
                     // On coarse pointers (touch) this is the non-drag way to move a card,
@@ -2016,8 +2041,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     </svg>
                     <span className="hidden [@media(pointer:coarse)]:inline text-xs" aria-hidden="true">Move</span>
                   </button>
+                  {moveTip === "shown" && !movesPaused && !showMovePopover && <HoverEscape onDismiss={() => setMoveTip("dismissed")} />}
                   {/* Styled tooltip — 300ms delay on show, immediate hide */}
-                  <div className={`pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg opacity-0 transition-opacity delay-300 ${movesPaused ? "" : "group-hover/move:opacity-100 group-hover/move:delay-300"}`}>
+                  <div className={`pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg opacity-0 transition-opacity delay-300 ${movesPaused || moveTip === "dismissed" ? "" : "group-hover/move:opacity-100 group-hover/move:delay-300"}`}>
                     Move card
                   </div>
                 </div>

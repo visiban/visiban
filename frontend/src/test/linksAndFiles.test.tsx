@@ -202,7 +202,7 @@ describe("LinksAndFiles", () => {
     const form = screen.getByTestId("add-link-form");
     fireEvent.change(within(form).getByLabelText("Link"), { target: { value: "javascript:alert(1)" } });
     fireEvent.submit(form);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a full link");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Enter a full link"));
     expect(api.addCardReference).not.toHaveBeenCalled();
     fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByTestId("add-link-form")).toBeNull();

@@ -14,6 +14,7 @@ vi.mock('../api/auth', () => ({
 }))
 
 import { login, register, getCurrentUser, getAuthProviders, getSiteConfig } from '../api/auth'
+import { findFilledAlert } from './findAlert'
 
 const mockLogin = login as ReturnType<typeof vi.fn>
 const mockRegister = register as ReturnType<typeof vi.fn>
@@ -192,7 +193,7 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'password1234')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(detail))
     expect(sessionStorage.getItem('invite_token')).toBeNull()
     expect(screen.getByText('An invite link is required to create an account.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
@@ -222,7 +223,7 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'password1234')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
-    await screen.findByRole('alert')
+    await findFilledAlert()
     expect(sessionStorage.getItem('invite_token')).toBe('vbng_emailed')
   })
 
@@ -469,7 +470,7 @@ describe('LoginPage', () => {
         </MemoryRouter>
       )
 
-      const alert = await screen.findByRole('alert')
+      const alert = await findFilledAlert()
       expect(alert).toBeInTheDocument()
     })
   })
@@ -665,7 +666,7 @@ describe('LoginPage', () => {
     renderLoginPage()
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Explore the demo' }))
     const banner = screen.getByTestId('demo-banner')
-    expect(await within(banner).findByRole('alert')).toHaveTextContent('Demo is resetting.')
+    await waitFor(() => expect(within(banner).getByRole('alert')).toHaveTextContent('Demo is resetting.'))
   })
 
   it('shows the one-shot "demo was reset" notice after a reset, then clears it (#1179)', async () => {

@@ -5,6 +5,7 @@ import { AxiosError } from 'axios'
 import { isCardSheetKey } from '../utils/keyboard'
 import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
+import { findFilledAlert } from './findAlert'
 
 const updateCard = vi.fn()
 vi.mock('../api/cards', () => ({
@@ -174,11 +175,11 @@ describe('CardSummary', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Swimlane'), '6')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card could not be moved')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card could not be moved')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
     expect(p.onMoveCard).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   })
@@ -285,9 +286,9 @@ describe('CardSummary', () => {
   it('shows a refused or thrown reorder inline', async () => {
     setup({ cellOrder: { index: 1, count: 2, earlier: 0, later: null }, onMoveCard: vi.fn().mockResolvedValueOnce({ ok: false, error: new Error('limit') }).mockRejectedValueOnce(new Error('boom')) })
     await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card could not be moved')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
     await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card could not be moved')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
   })
 
   it('hides Move for a viewer', () => {
@@ -424,7 +425,7 @@ describe('CardSummary', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
       await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-      await screen.findByRole('alert')
+      await findFilledAlert()
       return p
     }
 
@@ -812,7 +813,7 @@ describe('CardSummary — editable pinned fields', () => {
     updateCard.mockRejectedValue(new Error('boom'))
     setup({ board: editBoard, card: editCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId('summary-edit-12'))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not save/)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not save/))
   })
 
   it('offers no in-place edit to a viewer or on an unpinned field', () => {
@@ -1023,7 +1024,7 @@ describe("CardSummary — a colleague's card", () => {
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-    await screen.findByRole('alert')
+    await findFilledAlert()
     expect(screen.queryByRole('button', { name: 'Fill in' })).toBeNull()
   })
 })

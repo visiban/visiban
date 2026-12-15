@@ -14,12 +14,24 @@
 export type DescriptionDraftAsk = (proceed: () => void) => boolean;
 
 let current: DescriptionDraftAsk | null = null;
+let currentUnsaved: (() => boolean) | null = null;
 
-export function registerDescriptionDraftGuard(ask: DescriptionDraftAsk): () => void {
+export function registerDescriptionDraftGuard(ask: DescriptionDraftAsk, unsaved: () => boolean): () => void {
   current = ask;
+  currentUnsaved = unsaved;
   return () => {
-    if (current === ask) current = null;
+    if (current !== ask) return;
+    current = null;
+    currentUnsaved = null;
   };
+}
+
+/**
+ * Whether an exit would be held now, without showing the prompt. A press that will be held must
+ * cancel its mousedown, or focus lands on the pressed control before the prompt takes it back (#3153).
+ */
+export function descriptionDraftUnsaved(): boolean {
+  return currentUnsaved?.() ?? false;
 }
 
 /**

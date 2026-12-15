@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { waitFor, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('../api/boards', () => ({ getBoardSummary: vi.fn() }))
@@ -18,9 +18,9 @@ describe('the Summary tab and the analytics limits (#2428)', () => {
   it('explains too much history with no period advice and no Retry, and is not retried', async () => {
     summaryMock.mockRejectedValue(tooLarge)
     render(<SummaryView boardId={1} columns={[]} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
       'This board has more history than this server is set up to analyze. Ask your administrator.',
-    )
+    ))
     expect(screen.getByRole('alert')).not.toHaveTextContent('shorter period')
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(summaryMock).toHaveBeenCalledTimes(1)
@@ -29,7 +29,7 @@ describe('the Summary tab and the analytics limits (#2428)', () => {
   it('explains a timed-out request with no period advice and no Retry (#2645)', async () => {
     summaryMock.mockRejectedValue({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
     render(<SummaryView boardId={1} columns={[]} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('This took longer than the server allows. Ask your administrator.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This took longer than the server allows. Ask your administrator.'))
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(summaryMock).toHaveBeenCalledTimes(1)
   })
@@ -39,7 +39,7 @@ describe('the Summary tab and the analytics limits (#2428)', () => {
     summaryMock.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy).mockRejectedValueOnce(new Error('no'))
     render(<SummaryView boardId={1} columns={[]} />)
     await vi.advanceTimersByTimeAsync(1_500)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.'))
     expect(summaryMock).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Failed to load summary.')).toBeInTheDocument()

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { waitFor, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ParentNameSettings from "../components/Board/ParentNameSettings";
 import ChildCardsSettings from "../components/Board/ChildCardsSettings";
+import { findFilledAlert } from './findAlert'
 
 vi.mock("../api/boards", () => ({
   getChildrenSettingBlockers: vi.fn().mockResolvedValue({ parent_links: 0, child_links: 0, default_of: [] }),
@@ -85,14 +86,14 @@ describe("ParentNameSettings (#2212)", () => {
     const { user } = setup({}, vi.fn().mockResolvedValue(err));
     await user.type(screen.getByLabelText("Singular"), "Epic");
     await user.tab();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Use 24 characters or fewer.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Use 24 characters or fewer."));
     expect(screen.getByLabelText("Singular")).toHaveValue("");
   });
 
   it("falls back to generic copy when a rejected save carries no message", async () => {
     const { user } = setup({}, vi.fn().mockRejectedValue(new Error("network")));
     await user.click(screen.getByRole("button", { name: "Opportunity" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save the parent name. Please try again.");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save the parent name. Please try again."));
     expect(screen.getByLabelText("Plural")).toHaveValue("");
   });
 
@@ -105,7 +106,7 @@ describe("ParentNameSettings (#2212)", () => {
     expect(singular).not.toHaveAttribute("aria-invalid");
     await user.type(singular, "Epic");
     await user.tab();
-    const alert = await screen.findByRole("alert");
+    const alert = await findFilledAlert();
     for (const input of [singular, plural]) {
       expect(input).toHaveAttribute("aria-describedby", `${help.id} ${alert.id}`);
       expect(input).toHaveAttribute("aria-invalid", "true");

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { waitFor, act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
@@ -44,10 +44,10 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
   const onLoadSaved = vi.fn()
   const onToggleFilterBar = vi.fn()
   const onOpenLaneFilters = vi.fn()
-  render(
+  const element = (filters: FilterState) => (
     <FilterPanel
       board={over.board ?? makeBoard()}
-      filters={over.filters ?? EMPTY_FILTER}
+      filters={filters}
       onChange={onChange}
       activeCount={over.activeCount ?? countActiveFilters(over.filters ?? EMPTY_FILTER)}
       icon={null}
@@ -59,9 +59,10 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
       onOpenLaneFilters={onOpenLaneFilters}
       onSaveFilter={over.onSaveFilter}
       onOpenViewOptions={over.onOpenViewOptions}
-    />,
+    />
   )
-  return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters }
+  const { rerender } = render(element(over.filters ?? EMPTY_FILTER))
+  return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters, setFilters: (next: FilterState) => rerender(element(next)) }
 }
 
 // Opens the panel only; the sections (#2692) start with Card fields open and the rest collapsed.
@@ -73,6 +74,8 @@ const open = async (u: ReturnType<typeof userEvent.setup>) => {
   for (const m of screen.queryAllByRole('button', { name: /^Show \d+ more/ })) await u.click(m)
   screen.getByRole('textbox', { name: 'Search fields and values to filter' }).focus()
 }
+
+const nextFrame = () => act(() => new Promise<void>((done) => { requestAnimationFrame(() => done()) }))
 
 describe('FilterPanel (#2301)', () => {
   it('opens with the search input focused, one row per field showing Any, and saved filters', async () => {
@@ -373,6 +376,21 @@ describe('FilterPanel (#2301)', () => {
     noteCompensatingScroll(board, 40)
     fireEvent.scroll(board)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await nextFrame()
+    fireEvent.scroll(document)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  // Narrowing the board clamps its scroll position in the frame the filters change.
+  it('a scroll in the frame the filters change does not close it; a later one does', async () => {
+    const u = userEvent.setup()
+    const { setFilters } = setup()
+    await open(u)
+    await nextFrame()
+    setFilters({ ...EMPTY_FILTER, search: 'x' })
+    fireEvent.scroll(document)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await nextFrame()
     fireEvent.scroll(document)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -666,7 +684,7 @@ describe('FilterPanel Active rows (#2315, #2692)', () => {
     await open(u)
     await u.click(screen.getByRole('button', { name: 'Save filter' }))
     await u.type(screen.getByRole('textbox', { name: 'Save current filters as:' }), 'Dup{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Name already taken.')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Name already taken.'))
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('textbox', { name: 'Save current filters as:' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()

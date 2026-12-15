@@ -365,7 +365,7 @@ describe('CardDetail', () => {
       render(<CardDetail {...defaultProps()} card={card} board={makeBoard({ cards_can_have_children: true })} />)
       let proceed: (() => void) | null = null
       let discarded = false
-      const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true })
+      const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true)
       try {
         fireEvent.click(screen.getByTestId('card-detail-parent-chip'))
         expect(proceed).not.toBeNull()
@@ -376,6 +376,71 @@ describe('CardDetail', () => {
         unregister()
         rememberCardDetailTab('details')
       }
+    })
+
+    it('keeps an unsent comment across a remount, and drops it once posted (#3135)', async () => {
+      sessionStorage.clear()
+      const openComments = () => fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = () => screen.getByTestId('mention-textarea')
+      const first = render(<CardDetail {...defaultProps()} />)
+      openComments()
+      fireEvent.change(box(), { target: { value: 'half a thought' } })
+      first.unmount()
+
+      // Another card starts empty.
+      const other = render(<CardDetail {...defaultProps()} card={makeCard({ id: 4242 })} />)
+      openComments()
+      expect(box()).toHaveValue('')
+      other.unmount()
+
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 9, body: 'half a thought', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' })
+      const again = render(<CardDetail {...defaultProps()} />)
+      openComments()
+      expect(box()).toHaveValue('half a thought')
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      await waitFor(() => expect(box()).toHaveValue(''))
+      again.unmount()
+      expect(sessionStorage.length).toBe(0)
+      rememberCardDetailTab('details')
+    })
+
+    it('drops the kept comment when the post lands after the card closed (#3135)', async () => {
+      sessionStorage.clear()
+      let resolve!: (c: unknown) => void
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      const view = render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = screen.getByTestId('mention-textarea')
+      fireEvent.change(box, { target: { value: 'sent' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      view.unmount()
+      expect(sessionStorage.length).toBe(1)
+      // Reopened before the answer: the same text is not sent twice, and the box empties when it lands.
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockClear()
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      expect(addCardComment).not.toHaveBeenCalled()
+      await act(async () => resolve({ id: 9, body: 'sent', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' }))
+      expect(screen.getByTestId('mention-textarea')).toHaveValue('')
+      expect(sessionStorage.length).toBe(0)
+      rememberCardDetailTab('details')
+    })
+
+    it('keeps text typed while a post is in flight (#3135)', async () => {
+      sessionStorage.clear()
+      let resolve!: (c: unknown) => void
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = screen.getByTestId('mention-textarea')
+      fireEvent.change(box, { target: { value: 'sent' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      fireEvent.change(box, { target: { value: 'sent and more' } })
+      await act(async () => resolve({ id: 9, body: 'sent', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' }))
+      expect(box).toHaveValue('sent and more')
+      expect(Object.values({ ...sessionStorage })).toEqual(['sent and more'])
+      sessionStorage.clear()
+      rememberCardDetailTab('details')
     })
 
     it('opens Card when a remembered Children tab has no tab on this board (#2209)', () => {
@@ -1983,7 +2048,7 @@ describe('CardDetail', () => {
       const mockGetComments = getCardComments as ReturnType<typeof vi.fn>
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       render(<CardDetail {...defaultProps()} />)
-      expect(await screen.findByRole('alert')).toHaveTextContent(/failed to load/i)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
     it('does not show a load error when all three initial fetches succeed', async () => {
@@ -2004,7 +2069,7 @@ describe('CardDetail', () => {
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       rerender(<CardDetail {...props} refreshSignal={1} />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(/failed to load/i)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
     it('shows an inline error and keeps the typed text when adding a checklist item fails', async () => {
@@ -2464,6 +2529,19 @@ describe('CardDetail', () => {
         return { user, popover, columnTrigger }
       }
 
+      it('Escape dismisses the Move button tooltip before it can close the card (#3155)', () => {
+        const onClose = vi.fn()
+        render(<CardDetail {...defaultProps()} onClose={onClose} onMoveCard={vi.fn()} />)
+        const button = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+        const tip = screen.getByText('Move card')
+        fireEvent.mouseEnter(button.parentElement!)
+        fireEvent.keyDown(document.body, { key: 'Escape' })
+        expect(tip.className).not.toContain('group-hover/move:opacity-100')
+        expect(onClose).not.toHaveBeenCalled()
+        fireEvent.mouseLeave(button.parentElement!)
+        expect(tip.className).toContain('group-hover/move:opacity-100')
+      })
+
       it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard())
         await user.click(columnTrigger)
@@ -2566,7 +2644,7 @@ describe('CardDetail', () => {
       it('says why when the move fails', async () => {
         renderWith({}, vi.fn().mockResolvedValue({ ok: false, error: new Error('boom') }))
         await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-        expect(await screen.findByRole('alert')).toHaveTextContent(/could not be moved/i)
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/could not be moved/i))
       })
 
       it('keeps focus on the pressed step while the move is in flight, by aria-disabled rather than disabled', async () => {
