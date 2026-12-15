@@ -368,15 +368,17 @@ function DimensionBlockView({
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
   const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
   const ownerRef = useRef<HTMLSelectElement>(null);
-  // A live update that supersedes the failure unmounts the Retry line. If Retry had focus, focus moves to the
-  // failed part's field rather than falling to <body>. Read during render, while the DOM still holds the line: a
-  // focus/blur flag would depend on whether the browser fires blur on removal, which differs between browsers.
-  const retryLosesFocus = errorSuperseded && retryButtonRef.current !== null && document.activeElement === retryButtonRef.current;
-  const failedKind = error?.kind ?? null;
+  // The Retry line unmounts when a retry succeeds or a live update replaces it. If Retry had focus, focus moves
+  // to the failed part's field rather than falling to <body>. Read during render, while the DOM still holds the
+  // line (and its data-kind: `error` may already be null): a focus/blur flag would depend on whether the browser
+  // fires blur on removal, which differs between browsers.
+  const retryNode = retryButtonRef.current;
+  const lostKind = (!error || errorSuperseded) && retryNode !== null && document.activeElement === retryNode
+    ? retryNode.dataset.kind : undefined;
   useLayoutEffect(() => {
-    if (!retryLosesFocus || failedKind === null) return;
-    (failedKind === "owner" ? ownerRef : failedKind === "text" ? nextActionRef : dateRef).current?.focus();
-  }, [retryLosesFocus, failedKind]);
+    if (!lostKind) return;
+    (lostKind === "owner" ? ownerRef : lostKind === "text" ? nextActionRef : dateRef).current?.focus();
+  }, [lostKind]);
   const keepMyOwner = () => {
     const choice = error?.choice ?? null;
     dropError("owner");
@@ -591,7 +593,7 @@ function DimensionBlockView({
               {error && !errorSuperseded && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
                   <span>{error.message}</span>
-                  <button ref={retryButtonRef} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
+                  <button ref={retryButtonRef} data-kind={error.kind} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
                 </p>
               )}
             </>
@@ -721,7 +723,8 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
           <span>Dimension history didn't load.</span>
-          <button type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+          {/* The line unmounts while the read runs, so focus goes to the heading first rather than to <body>. */}
+          <button type="button" onClick={() => { document.getElementById("card-dimensions-heading")?.focus(); load(); }} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}
       <div className="flex flex-col gap-2">

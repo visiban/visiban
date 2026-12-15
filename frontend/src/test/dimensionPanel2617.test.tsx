@@ -302,7 +302,10 @@ describe("CardDimensionsSection (#2617)", () => {
     renderSection(makeCard({}));
     expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
     expect(await screen.findByText("Dimension history didn't load.")).toBeInTheDocument();
+    screen.getByRole("button", { name: "Retry" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText("Dimension history didn't load.")).not.toBeInTheDocument());
   });

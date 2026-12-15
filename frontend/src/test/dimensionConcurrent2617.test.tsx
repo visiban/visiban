@@ -339,6 +339,18 @@ describe("retry after a teammate's newer change", () => {
     expect(document.activeElement).toBe(control);
   });
 
+  it.each([
+    ["Next action", "Mine"],
+    ["Target date (optional)", "2026-12-10"],
+    ["Owner", "2"],
+  ])("moves focus from Retry to %s when the retry succeeds", async (label, value) => {
+    const control = await failedSave(label, value);
+    screen.getByRole("button", { name: "Retry" }).focus();
+    retry();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+    expect(document.activeElement).toBe(control);
+  });
+
   it("leaves focus where it is when Retry did not have it", async () => {
     await failedSave("Next action", "Mine");
     const owner = screen.getByLabelText("Owner");

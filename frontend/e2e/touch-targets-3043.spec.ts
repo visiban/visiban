@@ -4,8 +4,7 @@ import { BOARD_FULL, BOARD_LIST_ITEM, CARD, SWIMLANE } from './fixtures/board'
 import { routeAuth, routeBoard } from './helpers'
 
 // #3043: dialogs, the palette, the board header, breadcrumbs and drawer rows have a 44px hit area
-// whenever the pointer is coarse, at any width; a fine pointer keeps the desktop sizes. The New
-// group dialog is deliberately not covered here (the Groups redesign owns it).
+// whenever the pointer is coarse, at any width; a fine pointer keeps the desktop sizes.
 
 const BOARDS = [{ ...BOARD_LIST_ITEM, id: 1, uid: 'board00001x', name: 'Platform operations board 1', current_user_role: 'admin' }]
 
@@ -69,6 +68,21 @@ for (const [width, height] of [[1024, 768], [768, 1024], [390, 844], [320, 700]]
         name: dialog.getByRole('textbox').first(),
         defaultCheckbox: dialog.locator('label:has(input[type=checkbox])'),
         create: dialog.getByRole('button', { name: 'Create Board' }),
+      }, 44)
+    })
+
+    test('New group dialog controls are 44px', async ({ page }) => {
+      await routeHome(page)
+      // With no groups yet, the 1024px Groups card offers "Create a group"; below it the heading has "New group" (#3024).
+      await page.goto('/')
+      await page.getByRole('button', { name: /^(New group|Create a group)$/ }).first().tap()
+      const dialog = page.getByRole('dialog', { name: 'New group' })
+      await expectHitAreas({
+        ...dialogControls(page),
+        name: dialog.getByRole('textbox', { name: 'Name' }),
+        description: dialog.getByRole('textbox', { name: /^Description/ }),
+        topLevel: dialog.getByRole('button', { name: /^Top level/ }),
+        create: dialog.getByRole('button', { name: 'Create group' }),
       }, 44)
     })
 
