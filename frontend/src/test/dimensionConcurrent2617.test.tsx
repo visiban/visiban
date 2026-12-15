@@ -345,8 +345,11 @@ describe("retry after a teammate's newer change", () => {
     ["Owner", "2"],
   ])("moves focus from Retry to %s when the retry succeeds", async (label, value) => {
     const control = await failedSave(label, value);
+    // No newer values on the server, so the retry saves rather than raising the conflict notice.
+    fetchCard.mockResolvedValue(theirs({}));
     screen.getByRole("button", { name: "Retry" }).focus();
     retry();
+    await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
     expect(document.activeElement).toBe(control);
   });
