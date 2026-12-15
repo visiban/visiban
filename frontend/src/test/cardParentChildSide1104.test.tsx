@@ -147,7 +147,7 @@ describe("CardParentSection (#1104)", () => {
     // Stands in for the description editor: holds the exit until Discard, then lets it through.
     let proceed: (() => void) | null = null;
     let discarded = false;
-    const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true; });
+    const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true; }, () => true);
     try {
       fireEvent.click(screen.getByRole("link", { name: "Initech: security review" }));
       expect(proceed).not.toBeNull();
@@ -168,7 +168,7 @@ describe("CardParentSection (#1104)", () => {
         </MemoryRouter>,
       );
       let proceed: (() => void) | null = null;
-      const unregister = registerDescriptionDraftGuard((p) => { proceed = p; return true; });
+      const unregister = registerDescriptionDraftGuard((p) => { proceed = p; return true; }, () => true);
       try {
         let guardCanceled: boolean | null = null;
         // Runs after React's root handler: records whether the guard prevented the default, then stops jsdom navigating.

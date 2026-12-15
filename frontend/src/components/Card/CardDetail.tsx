@@ -56,7 +56,8 @@ import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import MentionTextarea from "./MentionTextarea";
 import RichTextEditor from "./RichTextEditor";
-import { descriptionDraftBlocks } from "./descriptionDraftGuard";
+import { descriptionDraftBlocks, descriptionDraftUnsaved } from "./descriptionDraftGuard";
+import { clearPostedCommentDraft, commentDraftKey, readCommentDraft, writeCommentDraft } from "./commentDraft";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
@@ -276,7 +277,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // #3136: the comment being edited inline (your own only).
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentDeleteError, setCommentDeleteError] = useState<string | null>(null);
-  const [commentBody, setCommentBody] = useState("");
+  // #3135: an unsent comment is kept for this tab, per account and card, and comes back on reopen.
+  const commentKey = commentDraftKey(currentUser?.id, card.id);
+  const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
+  useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
   // Opens on the tab chosen last this session, or a deep link's (#967).
   const [rawTab, setTab] = useState<CardDetailTab>(getRememberedCardDetailTab);
   // Children is only on a card with the parent capability (#2209): every card on a
@@ -457,6 +461,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       const t = e.target;
       if (!(t instanceof Element)) return;
       if (t.closest(`[data-card-id="${card.id}"]`)) { keepFocus = true; return; }
+      // #3153: another card asks through its own click (BoardView); keep its press from taking focus first.
+      if (t.closest("[data-card-id]") && descriptionDraftUnsaved()) { keepFocus = true; return; }
       // A popover a card face portaled to document.body (custom-field quick
       // edit, its dropdowns, the hover peek): part of the board, not outside.
       if (isBoardTreePointerEvent(e) && !t.closest(BOARD_SCROLL_SELECTOR)) return;
@@ -499,7 +505,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const onCancel = () => { pending = null; };
     // A press that may dismiss must not move focus first (mousedown's default
     // action), or focus would not return to the card on close.
-    const onMouseDown = (e: MouseEvent) => { if (pending?.consume || keepFocus) e.preventDefault(); };
+    // #3153: so is one the unsaved description will hold, outside controls included.
+    const onMouseDown = (e: MouseEvent) => {
+      if (pending?.consume || keepFocus || (pending?.closes && descriptionDraftUnsaved())) e.preventDefault();
+    };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("click", onClick, true);
@@ -1235,6 +1244,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setCommentError(null);
     try {
       const c = await addCardComment(board.id, card.id, commentBody.trim());
+      // The sheet may have closed while this posted: the state reset below never reaches storage then.
+      clearPostedCommentDraft(commentKey, commentBody);
       setComments((prev) => [...prev, c]);
       setCommentBody("");
       setHistoryReload((n) => n + 1);

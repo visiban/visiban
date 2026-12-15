@@ -253,7 +253,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
 
-1. A tooltip that is showing (it is dismissed and nothing else happens).
+1. A tooltip or a card's hover peek that is showing (it is dismissed and nothing else happens).
 2. A focused notification.
 3. The command palette.
 4. A card's actions menu and the custom color popover.

@@ -7,6 +7,7 @@ import { clearGroupTreeCollapsePrefs } from "./useGroupTreeCollapse";
 import { clearRecentGroupsPrefs } from "./useRecentGroupsPref";
 import { clearBoardSeed } from "./boardSeed";
 import { clearDescriptionDrafts } from "../components/Card/descriptionDraftGuard";
+import { clearCommentDrafts } from "../components/Card/commentDraft";
 import { clearFilterRecentPrefs } from "../utils/filterRecent";
 import { stashDemoNextReset } from "../utils/demoReset";
 import type { User } from "../types";
@@ -92,6 +93,7 @@ export function useAuth() {
     // #3128: description drafts kept for this tab. A session expiry keeps them: they are scoped by
     // user id, so only the same account, signing back in, gets its draft back.
     clearDescriptionDrafts();
+    clearCommentDrafts(); // #3135, same scoping
     setUser(null);
   };
 

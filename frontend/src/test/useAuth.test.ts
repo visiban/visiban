@@ -154,6 +154,7 @@ describe('useAuth — logout (#1179)', () => {
   it('logout drops the description drafts kept for this tab, and nothing else (#3128)', async () => {
     sessionStorage.setItem('visiban:description-draft:user-1:card-7', JSON.stringify({ v: 2, draft: 'a', base: '' }))
     sessionStorage.setItem('visiban:description-draft:user-2:card-8', 'older format draft')
+    sessionStorage.setItem('visiban:comment-draft:user-1:card-7', 'unsent') // #3135
     sessionStorage.setItem('unrelated-key', 'kept')
     mockGetCurrentUser.mockResolvedValue(fakeUser)
     mockLogout.mockResolvedValue(undefined)
@@ -162,6 +163,7 @@ describe('useAuth — logout (#1179)', () => {
     await act(async () => { await result.current.logout() })
     expect(sessionStorage.getItem('visiban:description-draft:user-1:card-7')).toBeNull()
     expect(sessionStorage.getItem('visiban:description-draft:user-2:card-8')).toBeNull()
+    expect(sessionStorage.getItem('visiban:comment-draft:user-1:card-7')).toBeNull()
     expect(sessionStorage.getItem('unrelated-key')).toBe('kept')
   })
 

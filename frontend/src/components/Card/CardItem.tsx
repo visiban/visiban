@@ -494,7 +494,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const onScroll = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
     // The card's own quick-edit list (#371) takes arrow keys while the pointer
     // may still rest on the card; collapsing the card under it would be wrong.
-    const onKeyDown = (e: KeyboardEvent) => { if (!quickEditOpen && !MODIFIER_KEYS.has(e.key)) endHover(); };
+    // #3155: with the summary up, Escape is left to its Escape stack entry. Ending the hover here
+    // would unmount that entry before the key reaches it, and the page-level handler would navigate.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && peekVisible) return;
+      if (!quickEditOpen && !MODIFIER_KEYS.has(e.key)) endHover();
+    };
     window.addEventListener("pointermove", onPointerMove, true);
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("scroll", onScroll, true);
@@ -507,7 +512,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("blur", endHover);
     };
-  }, [hoverLive, quickEditOpen, endHover]);
+  }, [hoverLive, peekVisible, quickEditOpen, endHover]);
 
   // When dragging starts, clear the timer and hide peek immediately.
   // Using useEffect so we never call setState during render.
@@ -1634,6 +1639,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         minTop={peekMinTop}
         onMouseEnter={() => setPeekVisible(true)}
         onMouseLeave={endHover}
+        onDismiss={endHover}
         customFieldDefinitions={customFieldDefinitions}
         userDateFormat={userDateFormat}
         userTimezone={userTimezone}

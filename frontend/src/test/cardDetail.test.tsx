@@ -365,7 +365,7 @@ describe('CardDetail', () => {
       render(<CardDetail {...defaultProps()} card={card} board={makeBoard({ cards_can_have_children: true })} />)
       let proceed: (() => void) | null = null
       let discarded = false
-      const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true })
+      const unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true)
       try {
         fireEvent.click(screen.getByTestId('card-detail-parent-chip'))
         expect(proceed).not.toBeNull()
@@ -376,6 +376,48 @@ describe('CardDetail', () => {
         unregister()
         rememberCardDetailTab('details')
       }
+    })
+
+    it('keeps an unsent comment across a remount, and drops it once posted (#3135)', async () => {
+      sessionStorage.clear()
+      const openComments = () => fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = () => screen.getByTestId('mention-textarea')
+      const first = render(<CardDetail {...defaultProps()} />)
+      openComments()
+      fireEvent.change(box(), { target: { value: 'half a thought' } })
+      first.unmount()
+
+      // Another card starts empty.
+      const other = render(<CardDetail {...defaultProps()} card={makeCard({ id: 4242 })} />)
+      openComments()
+      expect(box()).toHaveValue('')
+      other.unmount()
+
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 9, body: 'half a thought', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' })
+      const again = render(<CardDetail {...defaultProps()} />)
+      openComments()
+      expect(box()).toHaveValue('half a thought')
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      await waitFor(() => expect(box()).toHaveValue(''))
+      again.unmount()
+      expect(sessionStorage.length).toBe(0)
+      rememberCardDetailTab('details')
+    })
+
+    it('drops the kept comment when the post lands after the card closed (#3135)', async () => {
+      sessionStorage.clear()
+      let resolve!: (c: unknown) => void
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      const view = render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = screen.getByTestId('mention-textarea')
+      fireEvent.change(box, { target: { value: 'sent' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      view.unmount()
+      expect(sessionStorage.length).toBe(1)
+      await act(async () => resolve({ id: 9, body: 'sent', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' }))
+      expect(sessionStorage.length).toBe(0)
+      rememberCardDetailTab('details')
     })
 
     it('opens Card when a remembered Children tab has no tab on this board (#2209)', () => {

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, fireEvent, act } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import type { Card } from '../types'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 
 // #2951 — opening the card's menu ends the hover peek.
 
@@ -82,6 +83,38 @@ describe('CardItem — menu closes the hover peek (#2951)', () => {
     await advance(600)
     expect(peek()).not.toBeNull()
     fireEvent.contextMenu(face(container), { clientX: 120, clientY: 80 })
+    expect(peek()).toBeNull()
+  })
+})
+
+// #3155 — Escape belongs to the summary while it shows; it must not reach the page-level handler.
+describe('CardItem — Escape closes the hover peek and nothing else (#3155)', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('the first Escape closes the peek; the next one reaches the page', async () => {
+    const page = vi.fn()
+    function Page() {
+      useEscapeStack(page, 0)
+      return <CardItem card={makeCard()} />
+    }
+    const { container } = render(<Page />)
+    fireEvent.mouseEnter(face(container))
+    await advance(600)
+    expect(peek()).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(peek()).toBeNull()
+    expect(page).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(page).toHaveBeenCalledOnce()
+  })
+
+  it('Escape before the peek shows cancels the pending hover', async () => {
+    const { container } = render(<CardItem card={makeCard()} />)
+    fireEvent.mouseEnter(face(container))
+    await advance(300)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await advance(1000)
     expect(peek()).toBeNull()
   })
 })
