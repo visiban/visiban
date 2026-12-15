@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import HoverEscape from "./HoverEscape";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
@@ -593,6 +594,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const moveOpenerRef = useRef<HTMLElement | null>(null);
   const movePopoverRef = useRef<HTMLDivElement>(null);
   const [showMovePopover, setShowMovePopover] = useState(false);
+  // #3155 — the Move button's hover tooltip: "dismissed" (by Escape) lasts until the pointer leaves.
+  const [moveTip, setMoveTip] = useState<"away" | "shown" | "dismissed">("away");
   // Every close path (Escape, Cancel, no-op submit, success, version bump)
   // goes through here so focus never drops to <body>: it returns to whatever
   // opened the popover (the Column fact), else to the Move button.
@@ -2007,7 +2010,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {columnSubName && <span className="truncate max-w-[8rem] whitespace-pre">{` · ${columnSubName}`}</span>}
               </button>
               {canEdit && onMoveCard && (
-                <div className="relative shrink-0 group/move ml-1">
+                <div
+                  className="relative shrink-0 group/move ml-1"
+                  onMouseEnter={() => setMoveTip("shown")}
+                  onMouseLeave={() => setMoveTip("away")}
+                >
                   {!moveToSeen && (
                     // First-encounter dot: disappears after the user clicks Move for the first time.
                     // bg-primary-emphasis is the notification indicator token — distinct from bg-primary-soft
@@ -2032,8 +2039,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     </svg>
                     <span className="hidden [@media(pointer:coarse)]:inline text-xs" aria-hidden="true">Move</span>
                   </button>
+                  {moveTip === "shown" && !movesPaused && !showMovePopover && <HoverEscape onDismiss={() => setMoveTip("dismissed")} />}
                   {/* Styled tooltip — 300ms delay on show, immediate hide */}
-                  <div className={`pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg opacity-0 transition-opacity delay-300 ${movesPaused ? "" : "group-hover/move:opacity-100 group-hover/move:delay-300"}`}>
+                  <div className={`pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg opacity-0 transition-opacity delay-300 ${movesPaused || moveTip === "dismissed" ? "" : "group-hover/move:opacity-100 group-hover/move:delay-300"}`}>
                     Move card
                   </div>
                 </div>

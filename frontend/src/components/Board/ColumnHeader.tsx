@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HoverEscape from "../Card/HoverEscape";
 import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useSortable } from "@dnd-kit/sortable";
@@ -489,6 +490,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           data-testid="column-header-line"
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}
+          // Pressing a control on the line ends the tooltip, so it never holds Escape over that control's menu (#3155).
+          onClickCapture={(e) => { if ((e.target as Element).closest("button")) setNameShown(false); }}
         >
           {coarse ? (
             // Touch (#2843): the kebab takes the chevron's 44x44 slot in the header's left padding (#2713 geometry).
@@ -732,6 +735,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               would otherwise drop the wrapper back to zero width mid-use). Fixed w-7 holds the 28px trigger.
               Stays shown while its menu is open (aria-expanded), on focus, and on no-hover devices. bg-surface
               masks the name's ellipsis beneath it. right = 24px "+" + 6px gap (relative to line 1). */}
+          {nameShown && !renaming && <HoverEscape onDismiss={() => setNameShown(false)} />}
           {nameShown && !renaming && (
             <div
               id={tooltipId}

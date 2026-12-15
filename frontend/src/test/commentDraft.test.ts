@@ -43,6 +43,14 @@ describe("comment drafts (#3135)", () => {
     finishCommentPost(key, "a", false);
   });
 
+  it("keeps each send's guard when an earlier one settles", () => {
+    expect(beginCommentPost(key, "A")).toBe(true);
+    expect(beginCommentPost(key, "B")).toBe(true);
+    finishCommentPost(key, "A", true);
+    expect(beginCommentPost(key, "B")).toBe(false);
+    finishCommentPost(key, "B", true);
+  });
+
   it("logout drops every draft and nothing else", () => {
     writeCommentDraft(key, "a");
     writeCommentDraft(commentDraftKey(2, 9), "b");

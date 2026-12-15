@@ -2512,6 +2512,19 @@ describe('CardDetail', () => {
         return { user, popover, columnTrigger }
       }
 
+      it('Escape dismisses the Move button tooltip before it can close the card (#3155)', () => {
+        const onClose = vi.fn()
+        render(<CardDetail {...defaultProps()} onClose={onClose} onMoveCard={vi.fn()} />)
+        const button = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+        const tip = screen.getByText('Move card')
+        fireEvent.mouseEnter(button.parentElement!)
+        fireEvent.keyDown(document.body, { key: 'Escape' })
+        expect(tip.className).not.toContain('group-hover/move:opacity-100')
+        expect(onClose).not.toHaveBeenCalled()
+        fireEvent.mouseLeave(button.parentElement!)
+        expect(tip.className).toContain('group-hover/move:opacity-100')
+      })
+
       it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard())
         await user.click(columnTrigger)

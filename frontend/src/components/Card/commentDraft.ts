@@ -26,19 +26,22 @@ export function writeCommentDraft(key: string, body: string): void {
 
 // A post outlives the sheet that sent it: a sheet reopened before the answer restores the same
 // text, so it must neither send it again nor keep it once the first one lands.
-const posting = new Map<string, string>();
+// One entry per card and text: a second, different send must not drop the first one's guard.
+const posting = new Set<string>();
+const postingId = (key: string, body: string) => `${key}\n${body}`;
 const postedListeners = new Set<(key: string, posted: string) => void>();
 
 /** False when this exact text is already on its way for this card. */
 export function beginCommentPost(key: string, body: string): boolean {
-  if (posting.get(key) === body) return false;
-  posting.set(key, body);
+  const id = postingId(key, body);
+  if (posting.has(id)) return false;
+  posting.add(id);
   return true;
 }
 
 /** On success, drops the draft and tells a mounted composer. Text typed since is a new draft and stays. */
 export function finishCommentPost(key: string, body: string, posted: boolean): void {
-  posting.delete(key);
+  posting.delete(postingId(key, body));
   if (!posted) return;
   if (readCommentDraft(key) === body) writeCommentDraft(key, "");
   postedListeners.forEach((listener) => listener(key, body));

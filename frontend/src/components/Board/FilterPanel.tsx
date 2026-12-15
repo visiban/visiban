@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import { createPortal } from "react-dom";
 import type { BoardFull, SavedFilter } from "../../types";
@@ -264,6 +264,13 @@ export default function FilterPanel({
     (back?.isConnected ? back : triggerRef.current)?.focus();
   }, 25);
 
+  // Narrowing the board can clamp its scroll position; that scroll is not the user's, so it must not close the panel.
+  const filtersJustChanged = useRef(false);
+  useLayoutEffect(() => {
+    filtersJustChanged.current = true;
+    const frame = requestAnimationFrame(() => { filtersJustChanged.current = false; });
+    return () => cancelAnimationFrame(frame);
+  }, [filters]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -278,7 +285,7 @@ export default function FilterPanel({
       if (isPhone) return;
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
-      if (isCompensatingScroll(e.target)) return;
+      if (filtersJustChanged.current || isCompensatingScroll(e.target)) return;
       close();
     };
     document.addEventListener("mousedown", onDown);

@@ -127,6 +127,9 @@ describe('ColumnHeader — Escape in the rename input (#1860)', () => {
     expect(screen.queryByDisplayValue('Backlogx')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Backlog' })).toBeInTheDocument()
     expect(onLower).not.toHaveBeenCalled()
+    // Focus is back on the name, so its tooltip shows and takes the next Escape (#3155).
+    await user.keyboard('{Escape}')
+    expect(onLower).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(onLower).toHaveBeenCalled()
   })
@@ -289,6 +292,17 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     act(() => screen.getByText('Backlog').focus())
     expect(screen.getByTestId('column-header-tooltip')).toHaveTextContent('Backlog')
     expect(screen.getByTestId('column-header-tooltip')).not.toHaveTextContent(/rename/i)
+  })
+
+  it('#3155 — Escape dismisses the name tooltip and reaches no lower handler', () => {
+    const onLower = vi.fn()
+    render(<EscapeLowerHandlers onLower={onLower} />)
+    renderHeader()
+    act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
+    expect(screen.getByTestId('column-header-tooltip')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByTestId('column-header-tooltip')).not.toBeInTheDocument()
+    expect(onLower).not.toHaveBeenCalled()
   })
 
   it('#2926 — hovering the line shows the tooltip', async () => {

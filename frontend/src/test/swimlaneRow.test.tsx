@@ -818,6 +818,9 @@ describe('SwimlaneRow — Escape in the rename input (#1860)', () => {
     await user.type(screen.getByDisplayValue('Customer A'), 'x{Escape}')
     expect(screen.queryByDisplayValue('Customer Ax')).not.toBeInTheDocument()
     expect(onLower).not.toHaveBeenCalled()
+    // Focus is back on the name, so its tooltip shows and takes the next Escape (#3155).
+    await user.keyboard('{Escape}')
+    expect(onLower).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(onLower).toHaveBeenCalled()
   })

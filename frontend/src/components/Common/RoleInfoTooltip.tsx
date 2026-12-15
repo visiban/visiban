@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
+import HoverEscape from "../Card/HoverEscape";
 
 interface Props {
   children: ReactNode;
@@ -39,6 +40,7 @@ export default function RoleInfoTooltip({ children, label = "Role information" }
       >
         ?
       </button>
+      {anchor && <HoverEscape onDismiss={hide} />}
       {anchor && createPortal(
         <div
           role="tooltip"

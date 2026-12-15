@@ -1,4 +1,5 @@
 import { typeLockedMessage } from '../constants/customFields'
+import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1688,6 +1689,16 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await user.keyboard(' ')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('Escape dismisses the lane name tooltip and reaches no lower handler (#3155)', async () => {
+    const onLower = vi.fn()
+    render(<EscapeLowerHandlers onLower={onLower} />)
+    renderRow(makeSwimlane({ name: 'Acme' }), [], false, { isAdmin: false, keepClosed: true })
+    await act(async () => { screen.getByTestId('swimlane-name').focus() })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+    expect(onLower).not.toHaveBeenCalled()
   })
 
   it.each([true, false])('focusing a 60-character lane name shows it in full in a tooltip (isAdmin=%s)', async (isAdmin) => {

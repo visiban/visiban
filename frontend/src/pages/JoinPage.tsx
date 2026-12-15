@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { clearCommentDrafts } from "../components/Card/commentDraft";
+import { clearDescriptionDrafts } from "../components/Card/descriptionDraftGuard";
 import { useParams, useNavigate } from "react-router-dom";
 import type { BoardInviteRole } from "../api/boards";
 import { BOARD_INVITE, GROUP_INVITE, inviteKindOf, joinInvite } from "../api/inviteKinds";
@@ -228,7 +230,12 @@ export default function JoinPage({ user }: Props) {
   const handleSwitchAccount = () => {
     void logout()
       .catch(() => undefined)
-      .finally(() => window.location.assign(`/join/${token}`));
+      .finally(() => {
+        // Unsent drafts belong to the account being left, as in useAuth's logout (#3135, #3128).
+        clearCommentDrafts();
+        clearDescriptionDrafts();
+        window.location.assign(`/join/${token}`);
+      });
   };
 
   const groupRoleLabel = groupRole ? groupRole.charAt(0).toUpperCase() + groupRole.slice(1) : null;

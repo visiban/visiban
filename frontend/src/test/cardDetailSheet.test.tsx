@@ -1210,7 +1210,7 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
   })
 
   // #3153: jsdom moves no focus on a press, so what is asserted is the canceled mousedown that
-  // keeps a browser from moving it (e2e/card-discard-focus.spec.ts checks the focus itself).
+  // keeps a browser from moving it (e2e/card-exits.spec.ts checks the focus itself).
   it.each([
     ['an outside control', () => { const b = document.createElement('button'); document.querySelector('nav[aria-label="Board toolbar"]')!.appendChild(b); return b }],
     ['another card', () => { const c = document.createElement('div'); c.setAttribute('data-card-id', '999'); c.tabIndex = 0; document.body.appendChild(c); return c }],
