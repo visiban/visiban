@@ -31,6 +31,7 @@ import HealthOffTrackInput from "../Common/HealthOffTrackInput";
 import { HealthComputedTime, HealthRecomputeButton } from "../Common/HealthComputedBlock";
 import { applyHealthRecompute, pickBoardHealth } from "../../utils/healthStatus";
 import RoleInfoTooltip from "../Common/RoleInfoTooltip";
+import Tooltip from "../Common/Tooltip";
 import type { BoardFull, BoardPresetId, CardDensity, CustomFieldDefinition, CustomFieldSet, EffectiveBoardMember, LensConnection, Swimlane, SwimlaneCustomFieldDefinition, User } from "../../types";
 import BoardSettingsFieldsTab from "./BoardSettingsFieldsTab";
 import { ExportIcon } from "./toolbarIcons";
@@ -1703,12 +1704,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             <span className="text-xs text-fg-muted">Moderator</span>
                           </label>
                         )}
-                        <span className="relative group/mod-info">
-                          <span className="text-xs text-fg-tertiary cursor-default select-none" tabIndex={0} aria-label="What Moderator can do"><InfoIcon size={12} /></span>
-                          <div className="pointer-events-none absolute bottom-full left-0 mb-1.5 w-64 bg-sunken text-fg text-xs rounded px-2 py-1.5 shadow-lg opacity-0 group-hover/mod-info:opacity-100 focus-within:opacity-100 transition-opacity delay-300 z-10">
-                            Can assign, edit, delete, and archive cards created by other members.
-                          </div>
-                        </span>
+                        <Tooltip content="Can assign, edit, delete, and archive cards created by other members." position="top" wrap>
+                          <span className="text-xs text-fg-tertiary cursor-default select-none rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" tabIndex={0} aria-label="What Moderator can do"><InfoIcon size={12} /></span>
+                        </Tooltip>
                       </div>
                     )}
 

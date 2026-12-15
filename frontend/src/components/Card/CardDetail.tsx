@@ -1254,7 +1254,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
       finishCommentPost(commentKey, commentBody, true);
       setComments((prev) => [...prev, c]);
-      setCommentBody("");
+      // Text typed while the post was in flight is a new draft and stays (#3135).
+      setCommentBody((body) => (body === commentBody ? "" : body));
       setHistoryReload((n) => n + 1);
       // The composer is pinned: bring the new comment, at the thread's end, into view.
       requestAnimationFrame(() => {

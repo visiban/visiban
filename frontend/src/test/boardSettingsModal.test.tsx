@@ -222,6 +222,18 @@ describe('BoardSettingsModal — Members tab', () => {
     expect(screen.getByText('Bob Smith')).toBeInTheDocument()
   })
 
+  it('Escape dismisses the Moderator info tooltip and leaves the modal open (#3155)', async () => {
+    const onClose = vi.fn()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
+    fireEvent.focus(screen.getAllByLabelText('What Moderator can do')[0])
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Can assign, edit, delete')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalled()
+  })
+
   it('shows role selects for each member when isAdmin=true', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
     // Custom dropdown triggers (role="combobox") show the current role label for each member

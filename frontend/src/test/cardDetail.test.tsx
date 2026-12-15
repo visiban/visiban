@@ -426,6 +426,23 @@ describe('CardDetail', () => {
       rememberCardDetailTab('details')
     })
 
+    it('keeps text typed while a post is in flight (#3135)', async () => {
+      sessionStorage.clear()
+      let resolve!: (c: unknown) => void
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const box = screen.getByTestId('mention-textarea')
+      fireEvent.change(box, { target: { value: 'sent' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      fireEvent.change(box, { target: { value: 'sent and more' } })
+      await act(async () => resolve({ id: 9, body: 'sent', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' }))
+      expect(box).toHaveValue('sent and more')
+      expect(Object.values({ ...sessionStorage })).toEqual(['sent and more'])
+      sessionStorage.clear()
+      rememberCardDetailTab('details')
+    })
+
     it('opens Card when a remembered Children tab has no tab on this board (#2209)', () => {
       rememberCardDetailTab('children')
       render(<CardDetail {...defaultProps()} />)

@@ -91,6 +91,36 @@ test.describe('filter bar', () => {
     await expect(page).not.toHaveURL(/f_labels=/)
   })
 
+  test('the Filter panel stays open when a ticked value shortens a scrolled board (#3155)', async ({ page }) => {
+    const cards = Array.from({ length: 40 }, (_, i) => ({
+      ...CARD,
+      id: i + 1,
+      uid: `card${String(i + 1).padStart(7, '0')}`,
+      title: `Task ${i + 1}`,
+      position: i,
+      labels: i === 0 ? [LABEL_BUG] : [],
+    }))
+    await routeBoard(page, { ...BOARD_FULL, cards })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const last = page.getByText('Task 40', { exact: true })
+    await expect(last).toBeAttached({ timeout: 10_000 })
+    await last.scrollIntoViewIfNeeded()
+    const boardScroll = () => last.evaluate((el) => {
+      for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollTop > 0) return n.scrollTop
+      return 0
+    })
+    expect(await boardScroll()).toBeGreaterThan(0)
+
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    const panel = page.getByRole('dialog', { name: 'Filters' })
+    await panel.getByRole('button', { name: /^Label/ }).click()
+    await panel.getByRole('checkbox', { name: LABEL_BUG.name }).check()
+    await expect(last).toHaveCount(0)
+    // The clamp's scroll event is delivered with the next frames; give it two before asserting.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await expect(panel).toBeVisible()
+  })
+
   test('clears all filters via the Clear all button', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
