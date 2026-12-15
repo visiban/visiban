@@ -48,6 +48,7 @@ from boards.models import (
 from groups.models import Group, GroupInviteLink, GroupLabel
 
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
+from boards.management.commands._demo_site_gallery import GALLERY_BOARDS
 
 BOARD_NAME = "Visiban Demo Board"
 
@@ -69,6 +70,23 @@ def _frozen_now(instant):
     database ``Now()`` or ``datetime``/``date`` clock reads.
     """
     return mock.patch("django.utils.timezone.now", return_value=instant)
+
+
+GALLERY_NAMES = frozenset(spec["name"] for spec in GALLERY_BOARDS)
+
+
+def _demo_site_without_gallery(keep=()):
+    """Make ``--demo-site`` seed (and ``--wipe``) no gallery board but those in ``keep`` (#3168).
+
+    The gallery boards (#2774) are most of the demo seed's cost. Use this only
+    where every assertion is about boards that are still seeded. Test-only: it
+    patches the list the command reads, so there is no command line flag.
+    """
+    unknown = set(keep) - GALLERY_NAMES
+    assert not unknown, f"not gallery boards: {unknown}"
+    dropped = GALLERY_NAMES - set(keep)
+    subset = [spec for spec in seed_module.DEMO_SITE_BOARDS if spec["name"] not in dropped]
+    return mock.patch.object(seed_module, "DEMO_SITE_BOARDS", subset)
 
 
 class _PinnedDemoSiteSeed:
@@ -924,6 +942,21 @@ class SeedDemoSiteTests(TestCase):
             self.assertTrue(board.columns.filter(is_done=True).exists(), name)
             self.assertGreater(board.labels.count(), 0, name)
 
+    @pytest.mark.slow
+    def test_the_no_gallery_helper_seeds_no_gallery_board(self):
+        """#3168: the subset the other tests here seed. The full seed, with all
+        11 gallery boards, is test_seeds_the_showcase_boards_plus_the_other_boards."""
+        self.assertEqual(len(GALLERY_NAMES), 11)
+        self.assertLessEqual(GALLERY_NAMES, self.OTHER_BOARD_NAMES)
+        full = seed_module.DEMO_SITE_BOARDS
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+        self.assertIs(seed_module.DEMO_SITE_BOARDS, full)
+        self.assertEqual(
+            set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True)),
+            (set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES) - GALLERY_NAMES,
+        )
+
     def test_reseed_revokes_existing_account_credentials(self):
         """#1600: re-seeding an existing demo account revokes its PATs and DRF Token.
 
@@ -997,10 +1030,12 @@ class SeedDemoSiteTests(TestCase):
 
     @pytest.mark.slow
     def test_wipe_resets_tour_flag_and_password_for_existing_users(self):
-        _seed(demo_site=True)
-        User.objects.filter(username__in=["admin", "maya"]).update(has_completed_tour=True)
-        User.objects.filter(username="visitor").update(has_completed_tour=False)
-        _seed(demo_site=True, wipe=True)
+        # No gallery boards (#3168): only the accounts are asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            User.objects.filter(username__in=["admin", "maya"]).update(has_completed_tour=True)
+            User.objects.filter(username="visitor").update(has_completed_tour=False)
+            _seed(demo_site=True, wipe=True)
         for username in ("admin", "maya"):
             self.assertFalse(User.objects.get(username=username).has_completed_tour, username)
         # The visitor is re-pinned to "done" on every run (#1179).
@@ -1008,8 +1043,10 @@ class SeedDemoSiteTests(TestCase):
 
     @pytest.mark.slow
     def test_second_run_without_wipe_skips_existing_boards(self):
-        _seed(demo_site=True)
-        out, _ = _seed(demo_site=True)
+        # No gallery boards (#3168): only BOARD_NAMES is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            out, _ = _seed(demo_site=True)
         self.assertIn("already exists", out)
         for name in self.BOARD_NAMES:
             self.assertEqual(Board.objects.filter(name=name).count(), 1)
@@ -1034,8 +1071,10 @@ class SeedDemoSiteTests(TestCase):
 
     @pytest.mark.slow
     def test_wipe_rerun_is_idempotent(self):
-        _seed(demo_site=True)
-        _seed(demo_site=True, wipe=True)
+        # No gallery boards (#3168): only BOARD_NAMES and accounts are asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            _seed(demo_site=True, wipe=True)
         for name in self.BOARD_NAMES:
             self.assertEqual(Board.objects.filter(name=name).count(), 1)
             self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), self.spec_card_count(name))
@@ -1047,14 +1086,18 @@ class SeedDemoSiteTests(TestCase):
         --reset-database) must not keep the retired showcase boards."""
         from boards.management.commands._demo_site_data import RETIRED_BOARD_NAMES
 
-        _seed(demo_site=True)
-        admin = User.objects.get(username="admin")
-        for name in RETIRED_BOARD_NAMES:
-            Board.objects.create(name=name, owner=admin)
-        _seed(demo_site=True, wipe=True)
+        # No gallery boards (#3168): the retired names are not among them, so
+        # the expected board set is the full one less the gallery.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            admin = User.objects.get(username="admin")
+            for name in RETIRED_BOARD_NAMES:
+                Board.objects.create(name=name, owner=admin)
+            _seed(demo_site=True, wipe=True)
         self.assertFalse(Board.objects.filter(name__in=RETIRED_BOARD_NAMES).exists())
         self.assertEqual(
-            set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True)), set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES
+            set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True)),
+            (set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES) - GALLERY_NAMES,
         )
 
     @pytest.mark.slow
@@ -1066,7 +1109,9 @@ class SeedDemoSiteTests(TestCase):
         stale = Board.objects.create(name="Team Board", owner=admin)
         theirs = Board.objects.create(name="Team Board", owner=other)
 
-        _seed(demo_site=True, wipe=True)
+        # "Team Board" is a gallery board, so it is the one kept (#3168).
+        with _demo_site_without_gallery(keep=("Team Board",)):
+            _seed(demo_site=True, wipe=True)
 
         self.assertFalse(Board.objects.filter(pk=stale.pk).exists())
         self.assertTrue(Board.objects.filter(pk=theirs.pk, owner=other).exists())
@@ -1433,19 +1478,6 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
             # Stale stays the minority; the bound scales with the board's volume (#2597).
             self.assertLessEqual(buckets["stale"], max(5, sum(buckets.values()) // 10), (name, buckets))
 
-    @pytest.mark.slow
-    def test_staleness_matches_the_api_annotation(self):
-        from boards.serializers import _annotate_is_stale
-        from boards.services.staleness import StaleRule
-
-        for name in self.BOARD_NAMES:
-            board = Board.objects.get(name=name)
-            rule = StaleRule.for_board(board, timezone.now())
-            live = self._cards(name).filter(archived_at__isnull=True)
-            stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
-            self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
-            self.assertFalse(stale.filter(column__is_done=True).exists(), name)
-
     def test_due_date_mix_per_board_and_never_overdue_when_done(self):
         today = timezone.localdate()
         for name in self.BOARD_NAMES:
@@ -1491,23 +1523,6 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         resp = client.get(f"/api/v1/boards/{board.id}/full/")
         self.assertEqual(resp.status_code, 200, board.name)
         return resp.json()
-
-    @pytest.mark.slow
-    def test_each_entity_board_pins_three_public_row_fields_with_values_on_every_lane(self):
-        for name in self.ENTITY_BOARDS:
-            board = Board.objects.get(name=name)
-            pinned = SwimlaneCustomFieldDefinition.objects.filter(board=board, show_on_row=True)
-            self.assertGreaterEqual(pinned.count(), 3, name)
-            self.assertLessEqual(pinned.count(), SwimlaneCustomFieldDefinition.MAX_PINNED_PER_BOARD, name)
-            # The model defaults to admin-only; the visitor is a plain member.
-            self.assertFalse(pinned.filter(is_admin_only=True).exists(), name)
-            for lane in board.swimlanes.all():
-                for definition in pinned:
-                    self.assertTrue(
-                        SwimlaneCustomFieldValue.objects.filter(swimlane=lane, field_definition=definition)
-                        .exclude(value="").exists(),
-                        (name, lane.name, definition.name),
-                    )
 
     def test_visitor_reads_the_pinned_row_values_but_not_the_admin_only_ones(self):
         for name in self.ENTITY_BOARDS:
@@ -1691,7 +1706,9 @@ class DemoSiteResetIsDeterministicTests(TestCase):
 
     @pytest.mark.slow
     def test_wipe_and_reseed_reproduces_the_same_content_before_utc_midnight(self):
-        self._assert_reseed_reproduces_at(self._yesterday_at(23))
+        # This one is about the clock boundary; _snapshot reads no gallery board (#3168).
+        with _demo_site_without_gallery():
+            self._assert_reseed_reproduces_at(self._yesterday_at(23))
 
 
 class DemoSiteRolloutBoardTests(TestCase):
@@ -2305,6 +2322,15 @@ class DemoSiteBoardOrderTests(TestCase):
 
         self.assertEqual([b["name"] for b in BOARDS].index(OVERLAY), 4)
 
+    def test_the_creation_order_is_the_pinned_url_order(self):
+        """Every board's id follows from this order, the gallery boards' included:
+        OverlayBoardUrlTests seeds without those to prove the ids themselves (#3168)."""
+        from boards.management.commands._demo_site_data import BOARDS
+
+        self.assertEqual(
+            [b["name"] for b in BOARDS], [name for _, name in OverlayBoardUrlTests.EXPECTED[1:]]
+        )
+
 
 @override_settings(**_DEMO_SITE_SETTINGS)
 class OverlayBoardUrlTests(TransactionTestCase):
@@ -2343,11 +2369,16 @@ class OverlayBoardUrlTests(TransactionTestCase):
 
     @pytest.mark.slow
     def test_overlay_board_keeps_its_url(self):
-        _seed(demo_site=True)  # an existing demo, so the sequences have moved on
-        for _ in range(2):
-            _seed(demo_site=True, wipe=True, force=True, reset_database=True)
-            self.assertEqual(list(Board.objects.order_by("pk").values_list("pk", "name")), self.EXPECTED)
-            self.assertEqual(f"/boards/{Board.objects.get(name=OVERLAY).pk}", "/boards/6")
+        # No gallery boards (#3168): they are created last, so no asserted id
+        # depends on them. DemoSiteBoardOrderTests pins their order.
+        expected = [(pk, name) for pk, name in self.EXPECTED if name not in GALLERY_NAMES]
+        self.assertEqual(expected, self.EXPECTED[:len(expected)])
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)  # an existing demo, so the sequences have moved on
+            for _ in range(2):
+                _seed(demo_site=True, wipe=True, force=True, reset_database=True)
+                self.assertEqual(list(Board.objects.order_by("pk").values_list("pk", "name")), expected)
+                self.assertEqual(f"/boards/{Board.objects.get(name=OVERLAY).pk}", "/boards/6")
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
@@ -2415,7 +2446,9 @@ class DemoSiteTrelloBoardTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3168): every test here reads boards seeded before them.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         cls.board = Board.objects.get(name=TRELLO)
         cls.admin = User.objects.get(username="admin")
 
@@ -2501,7 +2534,8 @@ class DemoSiteTrelloBoardTests(TestCase):
 
     @pytest.mark.slow
     def test_wipe_reseed_recreates_it_once(self):
-        _seed(demo_site=True, wipe=True)
+        with _demo_site_without_gallery():
+            _seed(demo_site=True, wipe=True)
         self.assertEqual(Board.objects.filter(name=TRELLO).count(), 1)
 
 
@@ -2533,7 +2567,9 @@ class DemoSiteFiltersAndDensityTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3168): none has a saved filter or is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
 
     @pytest.mark.slow
     def test_the_visitor_has_saved_filters_that_match_cards(self):
@@ -2869,9 +2905,57 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertGreaterEqual(len(titles), 60, spec["name"])
             self.assertLessEqual(len(titles), 150, spec["name"])
 
+
+@override_settings(**_DEMO_SITE_SETTINGS)
+class DemoSiteSubsetSlowTests(_PinnedDemoSiteSeed, TestCase):
+    """Slow tests of other classes that assert on no gallery board, on one shared seed (#3168).
+
+    Seeds, and reseeds, without the gallery boards. Add a test here only if every
+    assertion is about boards that are still seeded: anything that reads all rows
+    (every notification, every URL value) belongs in a full-seed class.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        with _demo_site_without_gallery():
+            super().setUpTestData()
+
+    _cards = SeedDemoSiteShowcaseTests._cards
+
+    @pytest.mark.slow
+    def test_staleness_matches_the_api_annotation(self):
+        from boards.serializers import _annotate_is_stale
+        from boards.services.staleness import StaleRule
+
+        for name in SeedDemoSiteTests.BOARD_NAMES:
+            board = Board.objects.get(name=name)
+            rule = StaleRule.for_board(board, timezone.now())
+            live = self._cards(name).filter(archived_at__isnull=True)
+            stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
+            self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
+            self.assertFalse(stale.filter(column__is_done=True).exists(), name)
+
+    @pytest.mark.slow
+    def test_each_entity_board_pins_three_public_row_fields_with_values_on_every_lane(self):
+        for name in SeedDemoSiteEntityBoardsTests.ENTITY_BOARDS:
+            board = Board.objects.get(name=name)
+            pinned = SwimlaneCustomFieldDefinition.objects.filter(board=board, show_on_row=True)
+            self.assertGreaterEqual(pinned.count(), 3, name)
+            self.assertLessEqual(pinned.count(), SwimlaneCustomFieldDefinition.MAX_PINNED_PER_BOARD, name)
+            # The model defaults to admin-only; the visitor is a plain member.
+            self.assertFalse(pinned.filter(is_admin_only=True).exists(), name)
+            for lane in board.swimlanes.all():
+                for definition in pinned:
+                    self.assertTrue(
+                        SwimlaneCustomFieldValue.objects.filter(swimlane=lane, field_definition=definition)
+                        .exclude(value="").exists(),
+                        (name, lane.name, definition.name),
+                    )
+
     @pytest.mark.slow
     def test_reseeding_with_wipe_recreates_the_structure_once(self):
-        _seed(demo_site=True, wipe=True)
+        with _demo_site_without_gallery():
+            _seed(demo_site=True, wipe=True)
         board = Board.objects.get(name="Software Team")
         self.assertEqual(SubColumn.objects.filter(column__board=board).count(), 3)
         self.assertEqual(CustomFieldSet.objects.filter(board=board).count(), 2)
