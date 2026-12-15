@@ -1,1 +1,0 @@
-The navigation drawer, the move-board picker and Home now list every group you can see. They read only the first 50 groups before, so with more than 50 the rest went missing and a subgroup whose parent fell past the 50th showed up as a top-level group.
