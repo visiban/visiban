@@ -506,7 +506,11 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
 
 
 def broadcast_move_parents_updated(
-    old_parent_id: int | None, new_parent_id: int | None, *, actor_id: int | None = None,
+    old_parent_id: int | None,
+    new_parent_id: int | None,
+    *,
+    actor_id: int | None = None,
+    moved_group_id: int | None = None,
 ) -> None:
     """Publish ``group.updated`` to the old and the new parent of a moved group (#3081).
 
@@ -517,22 +521,92 @@ def broadcast_move_parents_updated(
     built like the descendants' frames of #3070: full detail for the group's
     own channel, no viewer fields. A top-level side (``None``) sends nothing.
     The moved group's own frame is sent by ``reparent_group``'s caller
-    (#3031). Groups deeper in the moved subtree get no frame, though the
-    counts they list for their own subgroups can change: those refresh on
-    reload until #3149.
+    (#3031).
+
+    With ``moved_group_id``, each group strictly below the moved group that
+    has subgroups of its own gets one too (#3149): a move changes the
+    inheritance chain of every group in the moved subtree, so each one's
+    ``custom_direct_count`` can change, and a group with subgroups lists
+    those counts in its "Subgroups below" list. A subtree group with no
+    subgroups lists no such count and gets no frame. The two parents come
+    first, then the subtree groups by depth and id, and the whole list is cut
+    at ``INHERITED_ROW_FANOUT_MAX`` frames, like the member-change fan-outs,
+    so the cap never drops a parent in favor of a deeper group. The walk
+    stops at the same depth cap as ``Group.ancestors()``.
     Call post-commit (``reparent_group`` registers it with ``on_commit``);
     best-effort, like the other post-commit fan-outs here.
     """
-    ids = sorted({gid for gid in (old_parent_id, new_parent_id) if gid is not None})
-    if not ids:
-        return
+    parents = sorted({gid for gid in (old_parent_id, new_parent_id) if gid is not None})
+    ids = parents
+    subtree = []
+    if moved_group_id is not None:
+        # Its own try: a failed walk must not cost the two parent frames,
+        # which do not depend on it (#3081).
+        try:
+            subtree = _moved_subtree_listing_groups(moved_group_id, exclude=set(parents))
+        except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
+            logger.warning(
+                "group move subtree frames dropped: group_id=%s error=%s", moved_group_id, type(exc).__name__,
+            )
     try:
-        frames = _descendant_group_frames(ids)
+        if subtree:
+            ids = parents + subtree
+            if len(ids) > INHERITED_ROW_FANOUT_MAX:
+                # The walk stops early once past the cap, so the full total is
+                # unknown; say only that the bound was reached.
+                logger.warning(
+                    "group move subtree frames capped: group_id=%s sent=%s",
+                    moved_group_id,
+                    INHERITED_ROW_FANOUT_MAX,
+                )
+                ids = ids[:INHERITED_ROW_FANOUT_MAX]
+        if not ids:
+            return
+        # _descendant_group_frames reads in pk order; send in ``ids`` order
+        # (parents, then the subtree by depth), as documented.
+        by_id = dict(_descendant_group_frames(ids))
+        frames = [(gid, by_id[gid]) for gid in ids if gid in by_id]
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
-        logger.warning("group move parent frames dropped: group_ids=%s error=%s", ids, type(exc).__name__)
+        # Up to 500 ids since #3149: log the first few and the count.
+        logger.warning(
+            "group move parent frames dropped: group_ids=%s count=%s error=%s",
+            ids[:10], len(ids), type(exc).__name__,
+        )
         return
     for gid, payload in frames:
         broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
+
+
+def _moved_subtree_listing_groups(moved_group_id, *, exclude=frozenset()):
+    """Ids of the groups strictly below ``moved_group_id`` that have subgroups (#3149).
+
+    Breadth-first, one query per level, so the result is ordered by depth and
+    then by id. A group has subgroups exactly when it is the parent of a row
+    on the next level, so each level's query also names the listing groups of
+    the level above. The walk stops at ``_GROUP_TRAVERSAL_MAX_DEPTH`` levels
+    and once it has more than ``INHERITED_ROW_FANOUT_MAX`` ids, since the
+    caller cuts the list there anyway. The moved group itself is left out: it
+    gets its own ``group.updated`` from the move's caller (#3031).
+    """
+    from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group
+
+    seen = {moved_group_id}
+    listing = []
+    frontier = [moved_group_id]
+    for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
+        rows = [
+            (gid, pid)
+            for gid, pid in Group.objects.filter(parent_id__in=frontier).values_list("id", "parent_id")
+            if gid not in seen
+        ]
+        if not rows:
+            break
+        listing.extend(sorted({pid for _, pid in rows} - {moved_group_id} - set(exclude)))
+        if len(listing) > INHERITED_ROW_FANOUT_MAX:
+            break
+        frontier = sorted(gid for gid, _ in rows)
+        seen.update(frontier)
+    return listing
 
 
 def _descendant_group_frames(group_ids):

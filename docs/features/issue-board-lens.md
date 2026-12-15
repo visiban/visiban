@@ -197,6 +197,7 @@ The lens doesn't poll. Click **Refresh** in the provenance banner above the boar
 - **Refresh:** once every 30 seconds per person, per repository.
 - **Pivots and filter changes too:** 12 fetches per five minutes.
 - **Overall:** 48 fetches per five minutes across every repository you're viewing.
+- **GitLab with an instance token:** if the operator sets an instance-wide ceiling (`GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET`, see [Setting an instance token](#setting-an-instance-token-operators)), everyone on the instance shares that many GitLab fetches per five minutes.
 
 Clicking Refresh inside the cooldown keeps showing the data you already have; the **Synced X ago** indicator won't advance.
 
@@ -257,6 +258,7 @@ Set two optional environment variables on the backend and restart it:
 |---|---|---|
 | `GIT_LENS_GITLAB_TOKEN` | unset | A `read_api` token sent with every GitLab lens request. Unset keeps today's anonymous reads exactly. |
 | `GIT_LENS_GITLAB_URL` | `https://gitlab.com` | The GitLab the lens reads. Set it to a self-managed instance, such as `https://gitlab.example.com` or `https://example.com/gitlab`. |
+| `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` | `0` (off) | GitLab fetches allowed per five minutes across the **whole instance** while a token is set. Each fetch is at most 9 calls, so `40` caps the lens at 360 calls per five minutes (4,320 per hour). `0` keeps only the per-user limits. Ignored without a token. |
 
 - **Use a service account.** On gitlab.com, service accounts are available on the **Free** tier since GitLab 18.11 (up to 100 per top-level group, created by a group Owner). A service account isn't tied to one person, and it gets its own per-user rate bucket. Project and group access tokens need Premium or Ultimate.
 - **Scope:** `read_api` only. Record the expiry date and rotate the token before it expires. An expired or revoked token makes every GitLab lens show "Could not fetch issues from the provider", and the backend logs a warning saying GitLab rejected `GIT_LENS_GITLAB_TOKEN`.
@@ -272,7 +274,7 @@ Set two optional environment variables on the backend and restart it:
 ### What can go wrong with a token from a Free account
 
 - **Sustained cap.** The service account gets 5,000 requests per hour. Work it out as calls per fetch × boards being viewed × 60 fetches per hour: at the default of up to 4 calls per fetch for an unfiltered issue board (3 issue pages and 1 closed-issues page), 20 boards open all day use about 4,800 per hour, plus about 240 more for the project visibility check, which is cached for 5 minutes and so is one call per project per 5 minutes rather than one per fetch. Pipeline columns or a raised `GIT_LENS_MAX_PAGES` add more.
-- **No per-instance ceiling yet.** A ceiling on token-mode calls for the whole instance is tracked in #3147 (open).
+- **One account can use the whole bucket.** The per-user limits allow 48 fetches per five minutes, up to about 5,000 calls an hour, so any user who can create a board could use up a Free service account's hourly cap on their own. Set `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` to cap the whole instance: at most that many GitLab fetches per five minutes, for everyone together, each at most 9 calls. It counts fetch attempts, like the per-user limits: a request that claims a slot and then finds another request already fetching the same board serves the cached copy without calling GitLab, so the real call count can be lower, never higher. Pick a value whose hourly total (value × 9 × 12) leaves room under the token's cap, and under your top-level group's if the lens reads your own projects. When the ceiling is reached, boards that are already cached keep showing their cached data, and a board with nothing cached gets the "too many refreshes" error until the five minutes are up. The [usage report](#monitoring-outbound-api-usage) shows the value as `gitlab_instance_fetch_budget`.
 - **Burst cap.** Free accounts also get 100 requests per minute. A cold cache, such as after a restart while many boards load at once, can hit it.
 - **Shared group bucket.** GitLab also limits each **top-level group** on Free to 5,000 per hour and 400 per minute. Lens reads of a project probably count against that project's top-level group, so a lens pointed at your own Free group's project can compete with your team's CI, git clones and API use: a busy lens could get your own pipelines rate-limited. GitLab's docs don't yet say exactly which bucket is charged.
 - **Single-owner risk.** A human's personal access token instead of a service account shares that person's 5,000 per hour with their own `glab`, IDE and agent use, and the lens breaks when they leave or the token expires.
@@ -378,8 +380,8 @@ The report has three parts:
 |---|---|
 | `cache_fresh` | Served from cache. No provider call was made. |
 | `cache_stale_locked` | Another request was already refreshing the same board, so the cached copy was served. |
-| `budget_exhausted_stale` | The viewer hit their fetch limit, so the cached copy was served. |
-| `budget_exhausted_429` | The viewer hit their fetch limit and nothing was cached, so the request was refused with `429`. |
+| `budget_exhausted_stale` | The viewer hit their fetch limit, or the instance-wide GitLab ceiling was used up, so the cached copy was served. |
+| `budget_exhausted_429` | The viewer hit their fetch limit, or the instance-wide GitLab ceiling was used up, and nothing was cached, so the request was refused with `429`. The count does not say which limit it was; the response's `detail` message does. |
 | `fetched` | Fresh data was fetched from the provider. |
 | `error_stale` | The provider fetch failed, so the last good copy was served. |
 | `error` | The provider fetch failed and nothing was cached, so the viewer saw an error. |
@@ -432,5 +434,6 @@ However many people view it or how they filter, the lens cannot generate unbound
 | Fetches per user per repository (`fetch_budget_per_user_repo`) | 12 per 5 min | Covers refreshes, pivots and new filter values alike. |
 | Fetches per user across all repositories (`fetch_budget_per_user`) | 48 per 5 min | Stops one account from multiplying its budget by pointing boards at many repositories. |
 | Calls per user (`max_outbound_calls_per_user_per_window`) | 432 per 5 min | The product of the two lines above: the most one account can cause, whatever it does. |
+| GitLab fetches for the whole instance (`gitlab_instance_fetch_budget`) <span class="vb-version" title="Added in 1.3">1.3+</span> | off (`null`) | Set by `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET`, in token mode only: every user together gets at most this many GitLab fetches per 5 min. |
 
 See [Refresh and rate limits](../api/git-lens.md#refresh-and-rate-limits) for how these limits behave from a viewer's point of view.

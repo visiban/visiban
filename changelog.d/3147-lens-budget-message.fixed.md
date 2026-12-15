@@ -1,0 +1,1 @@
+When a board in the Issue Board Lens cannot load because a request limit is used up, it now shows the server's explanation (the instance-wide GitLab limit, or too many refreshes for the repository) instead of "Something went wrong loading the lens."

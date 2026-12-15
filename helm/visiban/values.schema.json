@@ -127,6 +127,11 @@
               "minimum": 1,
               "maximum": 10
             },
+            "gitLensGitlabInstanceFetchBudget": {
+              "description": "GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET (#3147). With a GitLab token, the most GitLab lens fetches per 5 minutes across the whole instance. 0 turns it off; null (default) leaves the variable unset, so the backend default of 0 (off) applies.",
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
             "gitLensGitlabUrl": {
               "description": "GIT_LENS_GITLAB_URL (#1645). The GitLab the Issue Board Lens reads, https only. Empty (default) leaves the variable unset, so the backend default of https://gitlab.com applies. The backend validates the rest at startup.",
               "type": "string",

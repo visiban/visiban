@@ -320,6 +320,15 @@ GIT_LENS_MAX_PAGES = env.str("GIT_LENS_MAX_PAGES", default="3")
 # env-only (never a board setting) so no board admin can choose where the token
 # goes, and a bad value refuses to boot rather than surfacing later as a 502.
 GIT_LENS_GITLAB_TOKEN = env.str("GIT_LENS_GITLAB_TOKEN", default="")
+# Instance-wide ceiling on GitLab lens fetches in token mode (#3147): at most this
+# many fetches per 5-minute window across every user and repository, while
+# GIT_LENS_GITLAB_TOKEN is set. Each fetch is at most 9 outbound calls. 0 (the
+# default) means no instance ceiling, only the per-user budgets, as before. It
+# bounds what the whole instance can charge to the token's rate bucket, which on
+# gitlab.com Free may be shared with the operator's own top-level group.
+GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET = env.int("GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET", default=0)
+if GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET < 0:
+    raise ImproperlyConfigured("GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET must be 0 (off) or a positive integer.")
 from git_lens.gitlab_url import InvalidGitLabURL as _InvalidGitLabURL  # noqa: E402
 from git_lens.gitlab_url import normalize_gitlab_base_url as _normalize_gitlab_base_url  # noqa: E402
 
