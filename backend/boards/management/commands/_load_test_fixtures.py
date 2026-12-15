@@ -55,6 +55,7 @@ from boards.models import (
     Swimlane,
 )
 from boards.services.card_links import CHILDREN_PER_PARENT_LIMIT, link_allowed
+from groups.models import Group, GroupMembership
 
 LOAD_TEST_ANALYTICS_USERNAME = "loadtest_analytics"
 LOAD_TEST_AGED_BOARD_NAME = "Visiban Load Test Aged Board"
@@ -76,6 +77,20 @@ COMPUTED_VALUES_LANES = 10
 #: #2664: one widget per grouping (column/sum, swimlane/count, dropdown field/average).
 COMPUTED_VALUES_SUMMARY_WIDGETS = 3
 COMPUTED_VALUES_REGIONS = ("North", "South", "East", "West")
+
+#: #3148: the groups ``move_preview`` reads. Source holds the movers' memberships; Group (under
+#: Source) and Subgroup (under Group) hold the boards; Target is where the preview moves Group to,
+#: so every mover loses access and their open cards are counted.
+LOAD_TEST_MOVE_SOURCE_GROUP_NAME = "Visiban Load Test Move Source"
+LOAD_TEST_MOVE_GROUP_NAME = "Visiban Load Test Move Group"
+LOAD_TEST_MOVE_SUBGROUP_NAME = "Visiban Load Test Move Subgroup"
+LOAD_TEST_MOVE_TARGET_GROUP_NAME = "Visiban Load Test Move Target"
+LOAD_TEST_MOVE_BOARD_PREFIX = "Visiban Load Test Move Board"
+LOAD_TEST_MOVE_USER_PREFIX = "loadtest_mover_"
+#: Module constants so a test can shrink them; the command reads them at call time.
+MOVE_PREVIEW_BOARDS = 4
+MOVE_PREVIEW_CARDS_PER_BOARD = 2500
+MOVE_PREVIEW_MOVERS = 20
 
 #: Gap between archived generations. A generation is the board's active cards
 #: copied back in time, so N generations at this spacing is a board that has
@@ -496,3 +511,60 @@ def seed_share_link_board(owner, create_columns):
         mv.moved_at = when
     CardMovement.objects.bulk_update(moves, ["moved_at"], batch_size=_BULK_BATCH)
     return board, len(moves)
+
+
+@transaction.atomic
+def seed_move_preview_group(owner, create_columns):
+    """Create the #3148 fixture for ``GET groups/{id}/move-preview/``.
+
+    The preview's card reads scan the open assigned cards of every board under the moved group, so
+    the boards hold cards that are assigned and open (what the reads return), unassigned, and
+    archived (what a ``(board_id, assignee_id)`` partial index leaves out). Every other card is
+    assigned to a mover, whose only access is a membership on the source group: moving the group to
+    the target takes it away, so the count and the capped id read both run. Owned by ``owner``
+    alone, like the other fixtures (see the module docstring). Returns ``(group, open_assigned)``.
+    """
+    def group(name, parent=None):
+        return Group.objects.create(name=name, owner=owner, parent=parent)
+
+    source = group(LOAD_TEST_MOVE_SOURCE_GROUP_NAME)
+    moved = group(LOAD_TEST_MOVE_GROUP_NAME, source)
+    sub = group(LOAD_TEST_MOVE_SUBGROUP_NAME, moved)
+    target = group(LOAD_TEST_MOVE_TARGET_GROUP_NAME)
+    for admin_of in (source, moved, target):
+        GroupMembership.objects.create(group=admin_of, user=owner, role=GroupMembership.Role.ADMIN)
+
+    movers = []
+    for i in range(MOVE_PREVIEW_MOVERS):
+        username = f"{LOAD_TEST_MOVE_USER_PREFIX}{i + 1:02d}"
+        user, created = get_user_model().objects.get_or_create(
+            username=username, defaults={"email": f"{username}@visiban.example"},
+        )
+        if created:
+            user.set_unusable_password()
+            user.save()
+        GroupMembership.objects.create(group=source, user=user, role=GroupMembership.Role.MEMBER)
+        movers.append(user)
+
+    now = timezone.now()
+    open_assigned = 0
+    for b in range(MOVE_PREVIEW_BOARDS):
+        board = Board.objects.create(
+            name=f"{LOAD_TEST_MOVE_BOARD_PREFIX} {b + 1}",
+            description="Group move-preview load-test fixture (#3148). Not for demos.",
+            owner=owner,
+            group=moved if b % 2 == 0 else sub,
+            staleness_threshold_days=7,
+        )
+        columns = create_columns(board)
+        lane = Swimlane.objects.create(board=board, name="Lane 1", position=0)
+        cards = [
+            Card(board=board, column=columns[i % len(columns)], swimlane=lane,
+                 title=f"Move {i + 1}", position=i, created_by=owner,
+                 assignee=movers[(i // 2) % len(movers)] if i % 2 == 0 else None,
+                 archived_at=now if i % 5 == 4 else None)
+            for i in range(MOVE_PREVIEW_CARDS_PER_BOARD)
+        ]
+        Card.objects.bulk_create(cards, batch_size=_BULK_BATCH)
+        open_assigned += sum(1 for c in cards if c.assignee is not None and c.archived_at is None)
+    return moved, open_assigned

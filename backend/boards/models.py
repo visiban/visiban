@@ -1267,6 +1267,13 @@ class Card(models.Model):
                 name="card_board_updated_idx",
                 condition=models.Q(archived_at__isnull=True),
             ),
+            # #3148: the group move preview reads each subtree board's open assigned
+            # cards by (board, assignee). Partial: unassigned and archived cards are
+            # never read by it. Built concurrently.
+            models.Index(
+                fields=["board", "assignee"], name="card_board_open_assignee_idx",
+                condition=models.Q(archived_at__isnull=True, assignee__isnull=False),
+            ),
             # Trigram indexes for server-side card search. They serve ILIKE on
             # the bare columns, not Django's icontains (which PostgreSQL gets as
             # UPPER(col) LIKE). Card search therefore filters with the

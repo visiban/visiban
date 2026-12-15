@@ -39,6 +39,7 @@ cursor page, as a one-board user (#1805).
   - board_movements_exclude_type, board_movements_swimlane  filtered first pages (#2785)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
+  - move_preview            GET  /api/v1/groups/{moved group}/move-preview/?parent={target}  (#3148, 10,000 cards under the group)
   - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
   - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
@@ -523,6 +524,12 @@ SHARE_LINK_MIN_CARDS = 500
 COMPUTED_VALUES_DEFINITIONS = 8
 # The fixture's Summary widgets (#2664): one per grouping.
 COMPUTED_VALUES_SUMMARY_WIDGETS = 3
+# #3148: the group move preview, on its own group subtree. The group names and card floor mirror
+# backend/boards/management/commands/_load_test_fixtures.py.
+_MOVE_PREVIEW_SCENARIOS = ("move_preview",)
+MOVE_PREVIEW_GROUP_NAME = "Visiban Load Test Move Group"
+MOVE_PREVIEW_TARGET_GROUP_NAME = "Visiban Load Test Move Target"
+MOVE_PREVIEW_BOARDS = 4
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
@@ -572,7 +579,7 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
-    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
+    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS + _MOVE_PREVIEW_SCENARIOS
 )
 
 
@@ -617,7 +624,7 @@ def _run_cleanups(cleanups):
 
 
 def _check_analytics_measured(analytics_session, budgets):
-    """The 20 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The 21 loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):
@@ -832,6 +839,44 @@ def _check_computed_values_fixture(definitions):
             f"{COMPUTED_VALUES_SUMMARY_WIDGETS}. Seed with "
             "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
         )
+
+
+def _move_preview_endpoints(base_url, group_id, target_id):
+    """The scenario measured on the move-preview group (#3148), name -> URL."""
+    return {"move_preview": f"{base_url}/api/v1/groups/{group_id}/move-preview/?parent={target_id}"}
+
+
+def _check_move_preview_fixture(body):
+    """Raise unless the preview moves the fixture's boards and counts cards to unassign (#3148).
+
+    A preview that moves no boards, or finds nobody losing access, skips the card reads the
+    scenario exists to time. An absent or unreadable field fails the same way (#1075).
+    """
+    moves = body.get("moves") if isinstance(body, dict) else None
+    boards = moves.get("boards") if isinstance(moves, dict) else None
+    cards = body.get("cards_assigned_to_losers") if isinstance(body, dict) else None
+    cap = body.get("unassign_max") if isinstance(body, dict) else None
+    if boards != MOVE_PREVIEW_BOARDS or not isinstance(cards, int) or not isinstance(cap, int) or cards <= cap:
+        raise RuntimeError(
+            f"move-preview moves {boards} boards and counts {cards} cards to unassign (cap {cap}); need "
+            f"{MOVE_PREVIEW_BOARDS} boards and more cards than the cap. Seed with "
+            "`manage.py seed_demo_data --force --scale N --move-preview-group` (#3148)."
+        )
+
+
+def _find_group(session, base_url, group_name):
+    # One page: the analytics user administers only the fixture's handful of groups.
+    r = session.get(f"{base_url}/api/v1/groups/?page_size=200", timeout=30)
+    r.raise_for_status()
+    body = r.json()
+    groups = body["results"] if isinstance(body, dict) and "results" in body else body
+    for group in groups:
+        if group.get("name") == group_name:
+            return group
+    raise RuntimeError(
+        f"No group named '{group_name}' is visible to this token. "
+        "Run `manage.py seed_demo_data --force --scale N --move-preview-group` first (#3148)."
+    )
 
 
 def _share_link_endpoints(base_url, token):
@@ -1409,6 +1454,21 @@ def _self_test():
         failures.append("_children_view_endpoints must name the children-view first page")
     if set(_children_view_endpoints("https://x", 9)) != set(_CHILDREN_VIEW_SCENARIOS):
         failures.append("_children_view_endpoints and _CHILDREN_VIEW_SCENARIOS disagree")
+    # #3148: the move preview names the group and the target it is given, is measured as the
+    # analytics user, and refuses a fixture that would skip the card reads.
+    if _move_preview_endpoints("https://x", 3, 5) != {
+        "move_preview": "https://x/api/v1/groups/3/move-preview/?parent=5",
+    } or set(_move_preview_endpoints("https://x", 3, 5)) != set(_MOVE_PREVIEW_SCENARIOS):
+        failures.append("_move_preview_endpoints must name the preview of the given group and target (#3148)")
+    if not set(_MOVE_PREVIEW_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the move-preview scenario must be measured as the analytics user (#3148)")
+    _mp = {"moves": {"boards": MOVE_PREVIEW_BOARDS}, "cards_assigned_to_losers": 501, "unassign_max": 500}
+    if _raises(_check_move_preview_fixture, _mp):
+        failures.append("_check_move_preview_fixture refused the fixture's own shape (#3148)")
+    for _bad in ({}, None, {**_mp, "moves": {"boards": 0}}, {**_mp, "cards_assigned_to_losers": 500},
+                 {**_mp, "cards_assigned_to_losers": None}, {**_mp, "unassign_max": None}):
+        if not _raises(_check_move_preview_fixture, _bad):
+            failures.append(f"_check_move_preview_fixture passed {_bad} (#3148)")
     # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
     # refuses anything but the maximum number of definitions.
     if _computed_values_endpoints("https://x", 9) != {
@@ -1542,7 +1602,8 @@ def _self_test():
     if not _raises(_filter_ids, _fcards, {}):
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
-                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS):
+                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
+                 + _MOVE_PREVIEW_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -4165,6 +4226,21 @@ def _run_measurements(args, cleanups):
         warmup = args.warmup if cheap else args.aged_warmup
         measure(name, lambda url=url, iterations=iterations, warmup=warmup:
                 _time_requests(session, url, iterations, warmup), iterations, warmup)
+
+    # #3148: the group move preview, on its own group subtree. After everything else, so no
+    # earlier scenario's server heap changes.
+    if analytics_session is not None:
+        move_group = _find_group(analytics_session, base_url, MOVE_PREVIEW_GROUP_NAME)
+        move_target = _find_group(analytics_session, base_url, MOVE_PREVIEW_TARGET_GROUP_NAME)
+        move_urls = _move_preview_endpoints(base_url, move_group["id"], move_target["id"])
+        preview = analytics_session.get(move_urls["move_preview"], timeout=60)
+        preview.raise_for_status()
+        _check_move_preview_fixture(preview.json())
+        fixture["move_preview_group_id"] = move_group["id"]
+        fixture["move_preview_cards_to_unassign"] = preview.json()["cards_assigned_to_losers"]
+        for name, url in move_urls.items():
+            measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
 
     def write_output(remeasure_record):
         output = {
