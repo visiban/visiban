@@ -159,6 +159,10 @@ from ._load_test_fixtures import (
     LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
     LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
     LOAD_TEST_LINKED_BOARD_NAME,
+    LOAD_TEST_MOVE_BOARD_PREFIX,
+    LOAD_TEST_MOVE_GROUP_NAME,
+    LOAD_TEST_MOVE_SOURCE_GROUP_NAME,
+    LOAD_TEST_MOVE_TARGET_GROUP_NAME,
     LOAD_TEST_PARENT_BOARD_PREFIX,
     LOAD_TEST_SHARE_LINK_BOARD_NAME,
     copy_archived_generations,
@@ -167,6 +171,7 @@ from ._load_test_fixtures import (
     seed_computed_values_board,
     seed_gate_rows,
     seed_linked_boards,
+    seed_move_preview_group,
     seed_share_link_board,
 )
 from ._seed_history import (
@@ -648,6 +653,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--move-preview-group",
+            action="store_true",
+            help=(
+                "Also seed the group move-preview fixture (#3148): a group subtree with 4 boards "
+                "of 2,500 cards, half of them assigned to members who lose access when the group "
+                "moves. Requires --scale > 1."
+            ),
+        )
+        parser.add_argument(
             "--computed-values-board",
             action="store_true",
             help=(
@@ -845,10 +859,10 @@ class Command(BaseCommand):
         if aged_generations < 0:
             raise CommandError("--aged-generations must be >= 0.")
         if (aged_generations or options["linked_boards"] or options["computed_values_board"]
-                or options["share_link_board"]) and scale == 1:
+                or options["share_link_board"] or options["move_preview_group"]) and scale == 1:
             raise CommandError(
-                "--aged-generations, --linked-boards, --computed-values-board and --share-link-board "
-                "require --scale > 1."
+                "--aged-generations, --linked-boards, --computed-values-board, --share-link-board and "
+                "--move-preview-group require --scale > 1."
             )
 
         if options["wipe"]:
@@ -865,6 +879,7 @@ class Command(BaseCommand):
                         LOAD_TEST_COMPUTED_VALUES_BOARD_NAME, LOAD_TEST_SHARE_LINK_BOARD_NAME,
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
+                    | Q(name__startswith=LOAD_TEST_MOVE_BOARD_PREFIX)
                 )
             deleted, _ = delete_seed_boards(wipe_qs)
             if board_name == BOARD_NAME:
@@ -878,6 +893,12 @@ class Command(BaseCommand):
                 # the real demo board only — the --scale load-test board (#1082)
                 # has no associated demo Group to clean up.
                 Group.objects.filter(name=DEMO_GROUP_NAME).delete()
+            if board_name == LOAD_TEST_BOARD_NAME:
+                # The move-preview groups (#3148): subgroups cascade with their parent.
+                Group.objects.filter(name__in=(
+                    LOAD_TEST_MOVE_SOURCE_GROUP_NAME, LOAD_TEST_MOVE_GROUP_NAME,
+                    LOAD_TEST_MOVE_TARGET_GROUP_NAME,
+                )).delete()
             if deleted:
                 self.stdout.write(f"Deleted existing '{board_name}' and all related data.")
 
@@ -967,6 +988,9 @@ class Command(BaseCommand):
         if options["computed_values_board"]:
             _, n_defs = seed_computed_values_board(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the computed-values fixture: {n_defs} definitions.")
+        if options["move_preview_group"]:
+            _, n_open = seed_move_preview_group(ensure_analytics_user(), self._create_columns)
+            self.stdout.write(f"Seeded the move-preview fixture: {n_open} open assigned cards.")
         if options["share_link_board"]:
             _, n_moves = seed_share_link_board(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the share-link fixture: {n_moves} movements.")
