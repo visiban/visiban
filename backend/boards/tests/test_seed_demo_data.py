@@ -2253,22 +2253,72 @@ class DemoSiteHistoryReconciliationTests(TestCase):
 
         Read through the timeline endpoint, as the visitor, so a change that
         stops the trail being written, dates it outside the card, or makes the
-        endpoint hide it from a demo visitor fails here."""
+        endpoint hide it from a demo visitor fails here.
+
+        Two halves (#3172). Every moved card (about 4,000) is checked in one
+        query against the endpoint's own event-type map
+        (``CardViewSet._TIMELINE_ACTIVITY_GROUPS``, the rows an unfiltered
+        timeline lists). A spread of cards on every board is then read through
+        the endpoint as the visitor, and its per-group counts must equal that
+        query's for the same card: that proves the query is what the visitor's
+        History tab shows, row for row, rather than a parallel definition. One
+        request per card cost 333 s on CI (4,165 requests at ~25 ms each on
+        Postgres, ~80 ms under coverage; no N+1, about 8 queries each), the
+        slowest test in backend-test."""
+        from collections import Counter
+
+        from django.db.models import Exists, OuterRef
         from rest_framework.test import APIClient
 
-        client = APIClient()
-        client.force_authenticate(User.objects.get(username="visitor"))
+        from boards.models import CardActivity
+        from boards.views.cards import CardViewSet
+
+        groups = CardViewSet._TIMELINE_ACTIVITY_GROUPS
+        timeline_types = [t for types in groups.values() for t in types]
         moved = (
             Card.objects.filter(movements__movement_type="move", movements__from_column__isnull=False)
             .distinct().order_by("id")
         )
-        self.assertGreater(moved.count(), 100)
-        for card in moved:
-            with self.subTest(board=card.board.name, card=card.title):
-                r = client.get(f"/api/v1/boards/{card.board_id}/cards/{card.pk}/timeline/", {"limit": 200})
-                self.assertEqual(r.status_code, 200)
-                kinds = {e["kind"] for e in r.data["results"]}
-                self.assertLessEqual({"move", "activity"}, kinds)
+        # Every moved card, in one query: a column move it has by definition,
+        # so it needs at least one activity the timeline lists.
+        rows = list(
+            moved.annotate(
+                shown=Exists(CardActivity.objects.filter(card=OuterRef("pk"), event_type__in=timeline_types)),
+            ).values_list("id", "board_id", "board__name", "title", "shown")
+        )
+        self.assertGreater(len(rows), 100)
+        self.assertEqual([(board, title) for _id, _b, board, title, shown in rows if not shown], [])
+
+        # The endpoint, as the visitor: up to 5 cards per board, first and last
+        # included, spread evenly over that board's moved cards.
+        by_board: dict[int, list[int]] = {}
+        for card_id, board_id, *_rest in rows:
+            by_board.setdefault(board_id, []).append(card_id)
+        self.assertGreaterEqual(len(by_board), 8)
+        client = APIClient()
+        client.force_authenticate(User.objects.get(username="visitor"))
+        for board_id, ids in by_board.items():
+            for card_id in sorted({ids[round(i * (len(ids) - 1) / 4)] for i in range(5)}):
+                with self.subTest(board=board_id, card=card_id):
+                    r = client.get(
+                        f"/api/v1/boards/{board_id}/cards/{card_id}/timeline/",
+                        {"limit": 200, "include_counts": "true"},
+                    )
+                    self.assertEqual(r.status_code, 200)
+                    stored = {
+                        g: CardActivity.objects.filter(card_id=card_id, event_type__in=types).count()
+                        for g, types in groups.items()
+                    }
+                    stored_moves = CardMovement.objects.filter(card_id=card_id).count()
+                    # The counts (computed apart from the page) and the page
+                    # itself, which holds the card's whole history at limit 200.
+                    self.assertEqual({g: r.data["counts"][g] for g in groups}, stored)
+                    self.assertEqual(r.data["counts"]["move"], stored_moves)
+                    kinds = Counter(e["kind"] for e in r.data["results"])
+                    self.assertEqual(len(r.data["results"]), r.data["count"])
+                    self.assertEqual(kinds["activity"], sum(stored.values()))
+                    self.assertEqual(kinds["move"], stored_moves)
+                    self.assertLessEqual({"move", "activity"}, set(kinds))
 
     def test_every_board_with_moves_has_recent_moves_for_the_activity_drawer(self):
         """#2596 guard: the board Activity drawer opens on rows, not "No
