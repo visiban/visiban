@@ -1478,19 +1478,6 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
             # Stale stays the minority; the bound scales with the board's volume (#2597).
             self.assertLessEqual(buckets["stale"], max(5, sum(buckets.values()) // 10), (name, buckets))
 
-    @pytest.mark.slow
-    def test_staleness_matches_the_api_annotation(self):
-        from boards.serializers import _annotate_is_stale
-        from boards.services.staleness import StaleRule
-
-        for name in self.BOARD_NAMES:
-            board = Board.objects.get(name=name)
-            rule = StaleRule.for_board(board, timezone.now())
-            live = self._cards(name).filter(archived_at__isnull=True)
-            stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
-            self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
-            self.assertFalse(stale.filter(column__is_done=True).exists(), name)
-
     def test_due_date_mix_per_board_and_never_overdue_when_done(self):
         today = timezone.localdate()
         for name in self.BOARD_NAMES:
@@ -1536,23 +1523,6 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         resp = client.get(f"/api/v1/boards/{board.id}/full/")
         self.assertEqual(resp.status_code, 200, board.name)
         return resp.json()
-
-    @pytest.mark.slow
-    def test_each_entity_board_pins_three_public_row_fields_with_values_on_every_lane(self):
-        for name in self.ENTITY_BOARDS:
-            board = Board.objects.get(name=name)
-            pinned = SwimlaneCustomFieldDefinition.objects.filter(board=board, show_on_row=True)
-            self.assertGreaterEqual(pinned.count(), 3, name)
-            self.assertLessEqual(pinned.count(), SwimlaneCustomFieldDefinition.MAX_PINNED_PER_BOARD, name)
-            # The model defaults to admin-only; the visitor is a plain member.
-            self.assertFalse(pinned.filter(is_admin_only=True).exists(), name)
-            for lane in board.swimlanes.all():
-                for definition in pinned:
-                    self.assertTrue(
-                        SwimlaneCustomFieldValue.objects.filter(swimlane=lane, field_definition=definition)
-                        .exclude(value="").exists(),
-                        (name, lane.name, definition.name),
-                    )
 
     def test_visitor_reads_the_pinned_row_values_but_not_the_admin_only_ones(self):
         for name in self.ENTITY_BOARDS:
@@ -2935,9 +2905,55 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertGreaterEqual(len(titles), 60, spec["name"])
             self.assertLessEqual(len(titles), 150, spec["name"])
 
+
+@override_settings(**_DEMO_SITE_SETTINGS)
+class DemoSiteSubsetSlowTests(_PinnedDemoSiteSeed, TestCase):
+    """Slow tests of other classes that assert on no gallery board, on one shared seed (#3168).
+
+    Seeds, and reseeds, without the gallery boards. Add a test here only if every
+    assertion is about boards that are still seeded: anything that reads all rows
+    (every notification, every URL value) belongs in a full-seed class.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        with _demo_site_without_gallery():
+            super().setUpTestData()
+
+    _cards = SeedDemoSiteShowcaseTests._cards
+
+    @pytest.mark.slow
+    def test_staleness_matches_the_api_annotation(self):
+        from boards.serializers import _annotate_is_stale
+        from boards.services.staleness import StaleRule
+
+        for name in SeedDemoSiteTests.BOARD_NAMES:
+            board = Board.objects.get(name=name)
+            rule = StaleRule.for_board(board, timezone.now())
+            live = self._cards(name).filter(archived_at__isnull=True)
+            stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
+            self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
+            self.assertFalse(stale.filter(column__is_done=True).exists(), name)
+
+    @pytest.mark.slow
+    def test_each_entity_board_pins_three_public_row_fields_with_values_on_every_lane(self):
+        for name in SeedDemoSiteEntityBoardsTests.ENTITY_BOARDS:
+            board = Board.objects.get(name=name)
+            pinned = SwimlaneCustomFieldDefinition.objects.filter(board=board, show_on_row=True)
+            self.assertGreaterEqual(pinned.count(), 3, name)
+            self.assertLessEqual(pinned.count(), SwimlaneCustomFieldDefinition.MAX_PINNED_PER_BOARD, name)
+            # The model defaults to admin-only; the visitor is a plain member.
+            self.assertFalse(pinned.filter(is_admin_only=True).exists(), name)
+            for lane in board.swimlanes.all():
+                for definition in pinned:
+                    self.assertTrue(
+                        SwimlaneCustomFieldValue.objects.filter(swimlane=lane, field_definition=definition)
+                        .exclude(value="").exists(),
+                        (name, lane.name, definition.name),
+                    )
+
     @pytest.mark.slow
     def test_reseeding_with_wipe_recreates_the_structure_once(self):
-        # Reseeds without the gallery boards (#3168): only Software Team is asserted on.
         with _demo_site_without_gallery():
             _seed(demo_site=True, wipe=True)
         board = Board.objects.get(name="Software Team")

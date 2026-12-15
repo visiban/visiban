@@ -1078,8 +1078,8 @@ backend-test:
     # test was running. -v prints each node id when the test FINISHES, so the
     # hung test is the one after the last printed line. faulthandler_timeout
     # dumps every thread's stack to stderr (and names the test) when a single
-    # test runs over 300 s, without killing it; 300 s is over 3x the slowest
-    # test in .test_durations (~80 s).
+    # test runs over 300 s, without killing it; 300 s is about 2x the slowest
+    # non-slow test in .test_durations (145.3 s; slowest of all 186.7 s).
     - coverage run --parallel --data-file=.coverage.${CI_NODE_INDEX} -m pytest
         --splitting-algorithm duration_based_chunks
         --durations-path .test_durations
