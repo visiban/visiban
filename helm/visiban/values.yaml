@@ -130,6 +130,11 @@ backend:
     # renders nothing, so the backend default of https://gitlab.com applies. The
     # optional read_api token is secret.gitLensGitlabToken, below.
     gitLensGitlabUrl: ""
+    # GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET (#3147): with a GitLab token, the
+    # most GitLab lens fetches per 5 minutes across the whole instance (each at
+    # most 9 calls). null (default) renders nothing, so the backend default of 0
+    # (off, per-user limits only) applies.
+    gitLensGitlabInstanceFetchBudget: null
     # Outbound webhooks (#863). true renders WEBHOOKS_ENABLED=true on every
     # backend container; also enable webhooks.dispatcher below, or nothing is
     # delivered. Refused together with demo.enabled. docs/features/webhooks.md.

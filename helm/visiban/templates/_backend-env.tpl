@@ -283,6 +283,13 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: GIT_LENS_MAX_PAGES
   value: {{ $ctx.Values.backend.settings.gitLensMaxPages | int | toString | quote }}
 {{- end }}
+{{- /* GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET (#3147). Rendered only when set; null
+  (the default) and a key missing under --reuse-values render nothing, so the
+  backend's own default of 0 (off) applies. The schema bounds it to >= 0. */}}
+{{- if not (kindIs "invalid" $ctx.Values.backend.settings.gitLensGitlabInstanceFetchBudget) }}
+- name: GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET
+  value: {{ $ctx.Values.backend.settings.gitLensGitlabInstanceFetchBudget | int | toString | quote }}
+{{- end }}
 {{- /* GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN (#1645). The URL renders only
   when set. The token renders only with the lens on and a token to read: from
   the chart Secret when secret.gitLensGitlabToken is set, or from an

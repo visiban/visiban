@@ -4,6 +4,7 @@ import logging
 import time
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
@@ -268,6 +269,35 @@ def _claim_window_slot(key: str, limit: int) -> bool:
         return cache.add(key, 1, LENS_FETCH_BUDGET_WINDOW)
 
 
+def gitlab_instance_fetch_budget() -> int | None:
+    """The instance-wide GitLab fetch ceiling in effect, or None when there is none (#3147).
+
+    Only in token mode: the ceiling protects the operator's token, whose rate
+    bucket every user on the instance shares (and, on gitlab.com Free, possibly
+    the operator's own top-level group). Anonymous reads are already capped by
+    GitLab at 60 an hour per server IP, far below any useful ceiling here.
+    Read at call time so a test or a settings override takes effect without a
+    reload; a value of 0 or below means off.
+    """
+    if providers.gitlab_auth_mode() != "token":
+        return None
+    try:
+        budget = int(getattr(settings, "GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    return budget if budget > 0 else None
+
+
+def _claim_instance_slot(conn) -> bool:
+    """Consume one slot of the instance-wide GitLab token-mode ceiling; True when none applies (#3147)."""
+    if conn.provider != LensConnection.Provider.GITLAB:
+        return True
+    budget = gitlab_instance_fetch_budget()
+    if budget is None:
+        return True
+    return _claim_window_slot("git_lens:budget:instance:gitlab", budget)
+
+
 def _claim_fetch_budget(conn, user) -> bool:
     """Consume one upstream-fetch slot for this viewer; False if either budget is spent.
 
@@ -302,12 +332,23 @@ def _claim_fetch_budget(conn, user) -> bool:
       caller chooses, which is no bound at all; this one closes that (#1067
       security-review). Evaluated second and short-circuited, so a caller already
       over the per-repo limit is not also charged here.
+
+    And a THIRD, only for GitLab in token mode when the operator sets
+    ``GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET`` (#3147): one counter for the whole
+    instance. The per-user ceiling still lets every account spend ~5,000 calls an
+    hour, the whole bucket of a Free service account, so without it any user who
+    can create a board can throttle the operator's token. Evaluated last, so a
+    caller over a personal limit never spends the shared one. A denied fetch
+    degrades like the others: a cached board is served stale, a cold key is 429,
+    so other users keep seeing every board already cached.
     """
-    return _claim_window_slot(
-        f"git_lens:budget:{conn.provider}:{conn.repo_slug}:{user.id}",
-        LENS_FETCH_BUDGET,
-    ) and _claim_window_slot(
-        f"git_lens:budget:user:{user.id}", LENS_USER_FETCH_BUDGET
+    return (
+        _claim_window_slot(
+            f"git_lens:budget:{conn.provider}:{conn.repo_slug}:{user.id}",
+            LENS_FETCH_BUDGET,
+        )
+        and _claim_window_slot(f"git_lens:budget:user:{user.id}", LENS_USER_FETCH_BUDGET)
+        and _claim_instance_slot(conn)
     )
 
 
@@ -827,6 +868,9 @@ def lens_bounds() -> dict:
         "max_outbound_calls_per_user_per_window": (
             LENS_USER_FETCH_BUDGET * _WORST_CASE_CALLS_PER_FETCH
         ),
+        # The instance-wide GitLab ceiling in token mode (#3147), or None when
+        # there is none (unset, or anonymous mode).
+        "gitlab_instance_fetch_budget": gitlab_instance_fetch_budget(),
     }
 
 

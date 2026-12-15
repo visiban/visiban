@@ -2463,6 +2463,24 @@ check_git_lens_max_pages() {
   [ "$bad" -eq 0 ] && pass "GIT_LENS_MAX_PAGES is absent by default, renders the set value in the backend container, and is bounded 1..10 by the schema"
 }
 
+check_git_lens_instance_fetch_budget() {
+  section "18b2. GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET is absent by default and renders the set value in every backend-image container (#3147)"
+  local got bad=0
+  got="$(backend_env_value GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET)"
+  if [ -n "$got" ]; then
+    fail "GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET renders by default, expected absent: $got"; bad=1
+  fi
+  got="$(backend_env_value GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET --set backend.settings.gitLensGitlabInstanceFetchBudget=40)"
+  if ! grep -qE '^deployment/backend=40$' <<< "$got" || grep -vqE '=40$' <<< "$got"; then
+    fail "gitLensGitlabInstanceFetchBudget=40 does not render GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET=40 everywhere: ${got:-<none>}"; bad=1
+  fi
+  got="$(backend_env_value GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET --set backend.settings.gitLensGitlabInstanceFetchBudget=-1)"
+  if [ "$got" != "RENDER-ERROR" ]; then
+    fail "gitLensGitlabInstanceFetchBudget=-1 should fail schema validation but rendered: ${got:-<none>}"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET is absent by default, renders the set value in the backend container, and the schema refuses a negative value"
+}
+
 check_git_lens_gitlab() {
   section "18c. GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN are absent by default; the URL is https-only; the token needs the lens on (#1645)"
   local got bad=0
@@ -2613,6 +2631,7 @@ run_all_checks() {
   check_pat_refuse_legacy_tokens
   check_db_pool
   check_git_lens_max_pages
+  check_git_lens_instance_fetch_budget
   check_git_lens_gitlab
   check_sweep_webhook_secrets_fallback
   check_dispatcher_egress_policy
