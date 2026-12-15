@@ -3234,14 +3234,16 @@ class SwimlaneCustomFieldDefinition(models.Model):
 
     # Re-derived for swimlane cardinality rather than copied from the card cap
     # of 30, whose justification does not transfer. That cap bounds the /full/
-    # join at an assumed 500 cards (``_IMPORT_MAX_CARDS``) x 30 fields = 15,000
-    # value rows. The parallel row ceiling is ``_IMPORT_MAX_SWIMLANES`` = 100, so
-    # the join constraint alone would permit 300 per field-set — it does not bind.
-    # What binds is that row values ride in the *same* /full/ response as card
-    # values. The cap was 15 (100 lanes x 15 = 1,500 value rows, one prefetch
-    # query) until #2438 raised it to card parity: 100 lanes x 30 fields = up to
-    # ~3,000 value rows, still one prefetch query and still a fifth of the card
-    # side's 15,000. The raise is gated on the benchmark (``benchmark
+    # join per card: 30 fields x the board's cards, 15,000 value rows on a
+    # 500-card board. (No import cap bounds the card count to 500: since #3164
+    # one import may write 5,000 cards, ``_IMPORT_MAX_CARDS``, and boards grow
+    # past any import through the API.) The parallel row ceiling is
+    # ``_IMPORT_MAX_SWIMLANES`` = 100, so the join constraint alone would permit
+    # 300 per field-set — it does not bind. What binds is that row values ride
+    # in the *same* /full/ response as card values. The cap was 15 (100 lanes x
+    # 15 = 1,500 value rows, one prefetch query) until #2438 raised it to card
+    # parity: 100 lanes x 30 fields = up to ~3,000 value rows, still one
+    # prefetch query and a fifth of a 500-card board's card side. The raise is gated on the benchmark (``benchmark
     # --swimlane-fields``): query count is flat in the field count, and the
     # payload grows linearly with the rows. Only 18 fields show on a band (2 +
     # 16 details, #2439); the rest are reached through Hidden, search and filters.

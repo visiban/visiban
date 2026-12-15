@@ -349,15 +349,15 @@ A `>=` to `>` change on a limit survives unless a test sits exactly on the limit
 
 ```python
 # test_import_export_mutation_gaps.py
-def test_cards_500_accepted(self):
-    resp = self.post(_minimal(cards=self._cards(500)))
+def test_cards_5000_accepted(self):
+    resp = self.post(_minimal(cards=self._cards(5000)))
     self.assertEqual(resp.status_code, 201, resp.content[:300])
-    self.assertEqual(Card.objects.count(), 500)
+    self.assertEqual(Card.objects.count(), 5000)
 
-def test_cards_501_rejected(self):
+def test_cards_5001_rejected(self):
     self.assert_400(
-        self.post(_minimal(cards=self._cards(501))),
-        "Import contains 501 cards, which exceeds the limit of 500.",
+        self.post(_minimal(cards=self._cards(5001))),
+        "Import contains 5001 cards, which exceeds the limit of 5000.",
     )
 ```
 

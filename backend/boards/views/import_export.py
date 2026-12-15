@@ -172,7 +172,8 @@ class CsvExportRenderer(JSONRenderer):
 class BoardImportThrottle(UserRateThrottle):
     """Limit authenticated users to 10 board imports per hour.
 
-    Each import can create a board with up to 500 cards. Without a cap,
+    Each import can create a board with up to ``_IMPORT_MAX_CARDS`` (5,000)
+    cards and ``_IMPORT_MAX_ROWS`` rows. Without a cap,
     a single authenticated account could fill the database with arbitrary
     content through rapid repeated imports.
     """
@@ -1758,11 +1759,27 @@ _IMPORT_MAX_CHILDREN_PER_CARD = {
     # Gate history (#1102): one row per gate crossed.
     "gate_transitions": 2000,
 }
-# Bound on every row one import writes, so 500 cards each just under their
-# per-card caps are still refused. _board_rows + _card_rows count each row
+# Bound on every row one import writes, so _IMPORT_MAX_CARDS cards each just
+# under their per-card caps are still refused. _board_rows + _card_rows count each row
 # the import can insert, the importer-generated ones included, as an upper
 # bound for every option combination; no import writes more than this.
 _IMPORT_MAX_ROWS = 50_000
+# Per-import item ceilings for the native JSON and CSV imports (#219, #3164),
+# checked from the file before anything is written. One constant per
+# dimension, shared by both paths and their error messages. The card cap
+# matches the Trello importer's (``trello_import.MAX_CARDS``); it was 500 until
+# #3164, which meant a board's own export over 500 cards could not be imported
+# back. Resources are bounded by _IMPORT_MAX_ROWS and the file-size limit, not
+# by this number: at the 10 MB limit a board with typical history (the sample
+# boards: ~5.5 KB and ~17.5 rows per exported card) holds about 2,000 cards
+# (~35,000 rows), so a real export reaches the file-size limit before the row
+# cap; 5,000 cards fit only with little history (a bare card exports to ~750
+# bytes, and the row cap allows ~10 rows each). Measured on PostgreSQL for
+# #3164: 5,000 cards / 49,435 rows imported in 7.8 s, well inside the 90 s
+# proxy timeout, so the row cap stayed at 50,000.
+_IMPORT_MAX_CARDS = 5_000
+_IMPORT_MAX_COLUMNS = 50
+_IMPORT_MAX_SWIMLANES = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
 # above; this bounds an entry that carries none (an empty entry writes nothing).
 _IMPORT_MAX_DELETED_CARDS = 10_000
@@ -2536,6 +2553,33 @@ def _board_rows(data):
         )
         + sum(_list_len(sw.get("not_applicable_tracks")) for sw in data.get("swimlanes", []))
     )
+
+
+def _csv_import_rows(rows, fieldnames, column_count, swimlane_count):
+    """Upper bound on the rows a CSV import writes, and its label names (#3164).
+
+    The CSV counterpart of ``_board_rows`` + ``_card_rows``, so a CSV import
+    is held to the same ``_IMPORT_MAX_ROWS`` as a JSON one: since #3164 a file
+    may carry 5,000 rows, and each can write up to 30 custom field values and
+    any number of label links. Counted regardless of import options: 3 for
+    the board (board, membership, ``board.created`` event); one per column,
+    swimlane, label name and custom field definition; one per non-empty
+    swimlane custom value per lane; and per row 1 for the card, 2 generated
+    activities (weight, labels), one per label reference (repeats included,
+    as written) and one per non-empty card custom field cell.
+    """
+    card_fields = [f for f in fieldnames if f.startswith(_CSV_CARD_FIELD_PREFIX)]
+    lane_fields = [f for f in fieldnames if f.startswith(_CSV_LANE_FIELD_PREFIX)]
+    labels = set()
+    lane_values = set()
+    total = 3 + column_count + swimlane_count + len(card_fields) + len(lane_fields)
+    for row in rows:
+        refs = [n.strip() for n in _cell(row, "Labels").split(",") if n.strip()]
+        labels.update(refs)
+        total += 3 + len(refs) + sum(1 for f in card_fields if _cell(row, f))
+        lane = _cell(row, "Swimlane")
+        lane_values.update((lane, f) for f in lane_fields if _cell(row, f))
+    return total + len(labels) + len(lane_values), labels
 
 
 def _card_rows(card):
@@ -3358,12 +3402,8 @@ class BoardImportExportMixin:
                 _SUPPORTED_SCHEMA_VERSION,
             )
 
-        # Enforce per-import item ceilings before touching the database.  These
-        # limits prevent a single large import from exhausting server resources
-        # or producing a board that is impractical to use.
-        _IMPORT_MAX_CARDS = 500
-        _IMPORT_MAX_COLUMNS = 50
-        _IMPORT_MAX_SWIMLANES = 100
+        # Enforce per-import item ceilings before touching the database (the
+        # module-level _IMPORT_MAX_* constants, shared with the CSV path).
 
         card_count = len(data.get("cards", []))
         column_count = len(data.get("columns", []))
@@ -4714,7 +4754,6 @@ class BoardImportExportMixin:
         # so that oversized imports are rejected without building intermediate data
         # structures.  Column and swimlane counts are validated after the first
         # pass collects unique names.
-        _IMPORT_MAX_CARDS = 500
         if len(rows) > _IMPORT_MAX_CARDS:
             return Response(
                 {"detail": f"Import contains {len(rows)} rows, which exceeds the card limit of {_IMPORT_MAX_CARDS}.",
@@ -4876,8 +4915,6 @@ class BoardImportExportMixin:
 
         # Count unique columns and swimlanes from the CSV rows so we can enforce
         # the same per-import ceilings as the JSON import path.
-        _IMPORT_MAX_COLUMNS = 50
-        _IMPORT_MAX_SWIMLANES = 100
         unique_columns = {_cell(row, "Column") for row in rows if _cell(row, "Column")}
         unique_swimlanes = {_cell(row, "Swimlane") for row in rows if _cell(row, "Swimlane")}
         if len(unique_columns) > _IMPORT_MAX_COLUMNS:
@@ -4888,6 +4925,22 @@ class BoardImportExportMixin:
         if len(unique_swimlanes) > _IMPORT_MAX_SWIMLANES:
             return Response(
                 {"detail": f"Import contains {len(unique_swimlanes)} swimlanes, which exceeds the limit of {_IMPORT_MAX_SWIMLANES}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # The JSON import's label and whole-import row caps, applied to CSV
+        # (#3164): without them a 5,000-row file could write far past
+        # _IMPORT_MAX_ROWS through custom field cells and label references.
+        csv_rows, csv_labels = _csv_import_rows(
+            rows, reader.fieldnames, len(unique_columns), len(unique_swimlanes)
+        )
+        if len(csv_labels) > _IMPORT_MAX_LABELS:
+            return Response(
+                {"detail": f"Import contains {len(csv_labels)} labels, which exceeds the limit of {_IMPORT_MAX_LABELS}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if csv_rows > _IMPORT_MAX_ROWS:
+            return Response(
+                {"detail": f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.", "code": ImportErrorCode.LIMIT_EXCEEDED},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -5021,8 +5074,8 @@ class BoardImportExportMixin:
             # Collect valid card objects and their source rows in parallel lists so
             # we can bulk_create all cards in one INSERT, then attach activities and
             # label associations in two further bulk operations.  This mirrors the
-            # JSON import path and avoids up to ~1,500 individual INSERTs for a
-            # 500-card CSV with weight/label metadata.
+            # JSON import path and avoids up to ~15,000 individual INSERTs for a
+            # 5,000-card CSV (the cap since #3164) with weight/label metadata.
             cards_to_create = []
             valid_rows = []
             # The export writes the assignee's username; resolve with the same

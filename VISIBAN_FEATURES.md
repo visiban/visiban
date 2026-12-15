@@ -396,8 +396,8 @@ Visiban exposes a Model Context Protocol server (`/mcp`) so an MCP-compatible AI
 
 - JSON (Visiban export format) — restores full card history including movements, activities, and assignees
 - CSV (flexible: accepts lowercase/snake_case headers; `due_date`, `duedate`, `Due Date` all work)
-- **Trello board import** — imports a Trello board export directly, in addition to the native JSON/CSV formats; has its own, higher limits (5,000 cards / 50 lists / 1,000 members / 50,000 actions)
-- Limits for native JSON/CSV import: 500 cards, 50 columns, 100 swimlanes per import
+- **Trello board import** — imports a Trello board export directly, in addition to the native JSON/CSV formats; has its own limits (5,000 cards, the same as native import / 50 lists / 1,000 members / 50,000 actions)
+- Limits for native JSON/CSV import: 5,000 cards, 50 columns, 100 swimlanes per import, 10 MB file (500 cards before 1.3; a board's own export over 500 cards now imports back)
 - Auto-creates columns, swimlanes, labels from values seen in the file
 - Creates importer as board admin
 
@@ -430,7 +430,7 @@ Every board, column, swimlane, label, and card carries a 16-character hex `uid` 
 - User search rate-limited (30 req/min)
 - Invite link redemption rate-limited (10/hr per IP)
 - CORS validation prevents localhost origins in production
-- Import size limits (500 cards, 50 columns, 100 swimlanes)
+- Import size limits (5,000 cards, 50 columns, 100 swimlanes, 50,000 rows written, 10 MB file)
 - SAST: Semgrep + Bandit (backend), eslint-plugin-security (frontend); secret scanning via `gitleaks-scan`; dependency/license/image scanning in CI (see CI/CD)
 
 ---

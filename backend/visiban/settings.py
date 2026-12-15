@@ -953,7 +953,7 @@ REST_FRAMEWORK = {
         "share_link_token": "240/hour",
         # Choose-username: prevents username enumeration via "already taken" probing.
         "choose_username": "9999/hour" if DEBUG else "10/min",
-        # Board import: each import can create up to 500 cards; cap prevents DB flooding.
+        # Board import: each import can create up to 5,000 cards and 50,000 rows (#3164); cap prevents DB flooding.
         "board_import": "9999/hour" if DEBUG else "10/hour",
         # Trello import previews (#456): the wizard re-previews on every mapping
         # change, so previews get their own looser budget; confirmed Trello

@@ -149,12 +149,14 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
 
     | Resource | Limit |
     |----------|-------|
-    | Cards | 500 |
+    | Cards | 5,000 (500 before 1.3) |
     | Columns | 50 |
     | Swimlanes | 100 |
     | File size | 10 MB |
 
-    A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000). See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
+    The file size is usually the limit a board with history reaches first. A JSON export carries every card's movement history, activity, comments and checklist, so a board with typical history fills 10 MB at about 2,000 cards; 5,000 cards fit when they carry little history. The error names the limit that was hit.
+
+    A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000). Since 1.3 a CSV import is also limited to 1,000 distinct label names and 50,000 rows written; each label reference and each non-empty `Custom:` cell counts. See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
 
     Most boards exported from Visiban fit within these limits, but a very large or long-lived board can exceed one, and its export is then refused like any other file. If your board exceeds a limit, whether it comes from Visiban or an external tool, split it into smaller boards before importing.
 
