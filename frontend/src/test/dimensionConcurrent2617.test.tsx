@@ -339,6 +339,30 @@ describe("retry after a teammate's newer change", () => {
     expect(document.activeElement).toBe(control);
   });
 
+  it.each([
+    ["Next action", "Mine"],
+    ["Target date (optional)", "2026-12-10"],
+    ["Owner", "2"],
+  ])("moves focus from Retry to %s when the retry succeeds", async (label, value) => {
+    const control = await failedSave(label, value);
+    // No newer values on the server, so the retry saves rather than raising the conflict notice.
+    fetchCard.mockResolvedValue(theirs({}));
+    screen.getByRole("button", { name: "Retry" }).focus();
+    retry();
+    await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+    expect(document.activeElement).toBe(control);
+  });
+
+  it("moves focus to the heading when an owner retry is refused and the picker is disabled", async () => {
+    const owner = await failedSave("Owner", "2");
+    putPlan.mockReset().mockRejectedValue({ response: { status: 403, data: {} } });
+    screen.getByRole("button", { name: "Retry" }).focus();
+    retry();
+    await waitFor(() => expect(owner).toBeDisabled());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
+  });
+
   it("leaves focus where it is when Retry did not have it", async () => {
     await failedSave("Next action", "Mine");
     const owner = screen.getByLabelText("Owner");
