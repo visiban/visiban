@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act as reactAct, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import CardPeekPopover from "../components/Card/CardPeekPopover";
@@ -307,6 +307,15 @@ describe("CardDimensionsSection (#2617)", () => {
     // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("Dimension history didn't load.")).not.toBeInTheDocument());
+  });
+
+  it("moves focus off the history Retry when a reconnect re-reads", async () => {
+    getActivities.mockRejectedValueOnce(new Error("x"));
+    renderSection(makeCard({}));
+    (await screen.findByRole("button", { name: "Retry" })).focus();
+    reactAct(() => { window.dispatchEvent(new Event("online")); });
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
     await waitFor(() => expect(screen.queryByText("Dimension history didn't load.")).not.toBeInTheDocument());
   });
 

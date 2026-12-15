@@ -377,7 +377,10 @@ function DimensionBlockView({
     ? retryNode.dataset.kind : undefined;
   useLayoutEffect(() => {
     if (!lostKind) return;
-    (lostKind === "owner" ? ownerRef : lostKind === "text" ? nextActionRef : dateRef).current?.focus();
+    const field = (lostKind === "owner" ? ownerRef : lostKind === "text" ? nextActionRef : dateRef).current;
+    // A refused save (403) leaves the Owner picker disabled, which cannot take focus.
+    if (field && !field.disabled) field.focus();
+    else document.getElementById("card-dimensions-heading")?.focus();
   }, [lostKind]);
   const keepMyOwner = () => {
     const choice = error?.choice ?? null;
@@ -672,7 +675,13 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
   const [loadedOnce, setLoadedOnce] = useState(false);
 
+  const historyRetryRef = useRef<HTMLButtonElement>(null);
   const load = useCallback(() => {
+    // The error line unmounts while the read runs, whatever started it (Retry, reconnect, a live change), so a
+    // focused Retry hands focus to the heading first rather than to <body>.
+    if (historyRetryRef.current && document.activeElement === historyRetryRef.current) {
+      document.getElementById("card-dimensions-heading")?.focus();
+    }
     setActivitiesState("loading");
     getCardActivities(board.id, card.id).then(
       (rows) => { setActivities(rows); setActivitiesState("ready"); setLoadedOnce(true); },
@@ -723,8 +732,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
           <span>Dimension history didn't load.</span>
-          {/* The line unmounts while the read runs, so focus goes to the heading first rather than to <body>. */}
-          <button type="button" onClick={() => { document.getElementById("card-dimensions-heading")?.focus(); load(); }} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+          <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}
       <div className="flex flex-col gap-2">

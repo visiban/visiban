@@ -351,6 +351,15 @@ describe("retry after a teammate's newer change", () => {
     expect(document.activeElement).toBe(control);
   });
 
+  it("moves focus to the heading when an owner retry is refused and the picker is disabled", async () => {
+    const owner = await failedSave("Owner", "2");
+    putPlan.mockReset().mockRejectedValue({ response: { status: 403, data: {} } });
+    screen.getByRole("button", { name: "Retry" }).focus();
+    retry();
+    await waitFor(() => expect(owner).toBeDisabled());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
+  });
+
   it("leaves focus where it is when Retry did not have it", async () => {
     await failedSave("Next action", "Mine");
     const owner = screen.getByLabelText("Owner");
