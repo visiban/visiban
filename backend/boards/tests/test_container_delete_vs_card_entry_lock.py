@@ -1255,9 +1255,14 @@ class SeedWipeUsesLockedDeleteTests(TestCase):
     def test_seed_demo_data_demo_site_wipe(self):
         from django.test import override_settings
 
-        from boards.tests.test_seed_demo_data import _DEMO_SITE_SETTINGS, _seed
+        from boards.tests.test_seed_demo_data import (
+            _DEMO_SITE_SETTINGS,
+            _demo_site_without_gallery,
+            _seed,
+        )
 
-        with override_settings(**_DEMO_SITE_SETTINGS):
+        # No gallery boards (#3168): neither board asserted below is one.
+        with override_settings(**_DEMO_SITE_SETTINGS), _demo_site_without_gallery():
             _seed(demo_site=True)
             deleted = set()
 
