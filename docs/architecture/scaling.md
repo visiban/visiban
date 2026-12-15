@@ -6,6 +6,8 @@ Visiban runs comfortably on one server for most teams. Below: the practical ceil
 
 **Why it matters:** each step in the sequence below resolves the typical bottleneck before it bites. Start with step 1.
 
+**Go deeper:** limits fixed in code, and which scales have been measured, are in [Application limits](../administration/application-limits.md).
+
 ## Scaling sequence
 
 Scale in this order. Each step resolves the typical bottleneck before it bites.

@@ -188,6 +188,7 @@ export const sidebar = [
             ['email', 'Email'],
             ['authentication', 'Authentication'],
             ['limits', 'Limits'],
+            ['application-limits', 'Application Limits'],
             ['sizing', 'Sizing'],
             ['card-history-retention', 'Card History Retention'],
             ['demo-data', 'Demo Data'],

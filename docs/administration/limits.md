@@ -4,7 +4,7 @@ Every limit on this page has a default that works out of the box; change one onl
 
 **Why it matters:** These limits stop one user or one heavy request from filling the media volume, exhausting memory or flooding another server.
 
-**The big picture:** [import](#import-limits), [attachments](#attachment-limits), [analytics](#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](#webhooks). For pod and database capacity, see [Sizing](sizing.md).
+**The big picture:** [import](#import-limits), [attachments](#attachment-limits), [analytics](#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](#webhooks). Limits fixed in code and the scale tested are in [Application limits](application-limits.md). For pod and database capacity, see [Sizing](sizing.md).
 
 ## Import limits
 
