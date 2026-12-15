@@ -538,16 +538,40 @@ def broadcast_move_parents_updated(
     """
     parents = sorted({gid for gid in (old_parent_id, new_parent_id) if gid is not None})
     ids = parents
+    subtree = []
+    if moved_group_id is not None:
+        # Its own try: a failed walk must not cost the two parent frames,
+        # which do not depend on it (#3081).
+        try:
+            subtree = _moved_subtree_listing_groups(moved_group_id, exclude=set(parents))
+        except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
+            logger.warning(
+                "group move subtree frames dropped: group_id=%s error=%s", moved_group_id, type(exc).__name__,
+            )
     try:
-        if moved_group_id is not None:
-            ids = (parents + _moved_subtree_listing_groups(moved_group_id, exclude=set(parents)))[
-                :INHERITED_ROW_FANOUT_MAX
-            ]
+        if subtree:
+            ids = parents + subtree
+            if len(ids) > INHERITED_ROW_FANOUT_MAX:
+                # The walk stops early once past the cap, so the full total is
+                # unknown; say only that the bound was reached.
+                logger.warning(
+                    "group move subtree frames capped: group_id=%s sent=%s",
+                    moved_group_id,
+                    INHERITED_ROW_FANOUT_MAX,
+                )
+                ids = ids[:INHERITED_ROW_FANOUT_MAX]
         if not ids:
             return
-        frames = _descendant_group_frames(ids)
+        # _descendant_group_frames reads in pk order; send in ``ids`` order
+        # (parents, then the subtree by depth), as documented.
+        by_id = dict(_descendant_group_frames(ids))
+        frames = [(gid, by_id[gid]) for gid in ids if gid in by_id]
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
-        logger.warning("group move parent frames dropped: group_ids=%s error=%s", ids, type(exc).__name__)
+        # Up to 500 ids since #3149: log the first few and the count.
+        logger.warning(
+            "group move parent frames dropped: group_ids=%s count=%s error=%s",
+            ids[:10], len(ids), type(exc).__name__,
+        )
         return
     for gid, payload in frames:
         broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)

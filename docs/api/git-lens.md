@@ -440,7 +440,7 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
 | `404 Not Found` | `{ "detail": "..." }` | Board does not exist or the caller has no access to it, no connection is configured, or `GIT_LENS_ENABLED` is not set |
 | `409 Conflict` | `{ "detail": "...", "code": "auth_required" }` | Provider is GitHub and the requesting user has not linked their GitHub account. The user must connect their GitHub account via profile settings before fetching data. |
 | `429 Too Many Requests` | `{ "detail": "...", "code": "rate_limited", "retry_after": 47 }` | The provider's API rate limit has been reached. `retry_after` is the number of seconds to wait before retrying. |
-| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | The caller's own upstream-fetch budget is spent (see [Refresh and rate limits](#refresh-and-rate-limits)) and no cached copy exists to serve instead. No `retry_after`; retry after the budget window (5 minutes) elapses. |
+| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | An upstream-fetch budget is spent: the caller's own, or *(1.3+, #3147)* the instance-wide GitLab ceiling in token mode (see [Refresh and rate limits](#refresh-and-rate-limits)), and no cached copy exists to serve instead. No `retry_after`; retry after the budget window (5 minutes) elapses. |
 | `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out. Redirects are not followed, so a moved or renamed repository (the provider answers `301`) also returns this error; update the connection's repo slug. |
 | `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)*. The fetch budgets, refresh cooldown and fetch lock live there, so no upstream request is made and no cached copy can be read. Retry once Valkey is back. |
 
@@ -474,7 +474,8 @@ pipeline columns, so leading with it would make the badge flicker between pivots
 Board data is cached server-side for ~60 seconds per repository, pivot and filter combination,
 shared across everyone viewing that board. `?refresh=1` deliberately bypasses that cache.
 
-**By the numbers:** Three limits bound how much upstream traffic one account can cause. The first two are per user
+**By the numbers:** Three limits bound how much upstream traffic one account can cause, and *(1.3+, #3147)*
+an optional fourth bounds the whole instance's GitLab traffic in token mode. The first two are per user
 **per repository** — not per board — because the budget being protected is the provider's rate
 limit, which every board pointing at the same repository shares:
 

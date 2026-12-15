@@ -102,6 +102,23 @@ class MovedSubtreeFramesTests(TestCase):
             group_broadcast.broadcast_move_parents_updated(self.a.pk, self.b.pk, moved_group_id=self.m.pk)
         self.assertEqual(set(_updated(sent)), {self.a.pk, self.b.pk, self.c.pk})
 
+    def test_frames_are_sent_parents_first_then_by_depth(self):
+        # Give the deeper group a lower pk than a parent: send order must
+        # still follow the documented order, not pk order.
+        e = Group.objects.create(name="E3149", owner=self.owner, parent=self.d)
+        Group.objects.create(name="F3149", owner=self.owner, parent=e)
+        with mock.patch("groups.broadcast.broadcast_group_event") as sent:
+            group_broadcast.broadcast_move_parents_updated(self.b.pk, self.a.pk, moved_group_id=self.m.pk)
+        order = [c.args[0] for c in sent.call_args_list if c.args[1] == "group.updated"]
+        self.assertEqual(order, [self.a.pk, self.b.pk, self.c.pk, self.d.pk, e.pk])
+
+    def test_reaching_the_cap_is_logged(self):
+        with mock.patch("groups.broadcast.broadcast_group_event"), \
+                mock.patch.object(group_broadcast, "INHERITED_ROW_FANOUT_MAX", 2), \
+                self.assertLogs("groups.broadcast", level="WARNING") as logs:
+            group_broadcast.broadcast_move_parents_updated(self.a.pk, self.b.pk, moved_group_id=self.m.pk)
+        self.assertIn("capped", logs.output[0])
+
     def test_subtree_listing_is_ordered_by_depth_and_skips_leaves(self):
         e = Group.objects.create(name="E3149", owner=self.owner, parent=self.d)
         Group.objects.create(name="F3149", owner=self.owner, parent=e)
@@ -114,7 +131,8 @@ class MovedSubtreeFramesTests(TestCase):
                 mock.patch("groups.broadcast._moved_subtree_listing_groups", side_effect=RuntimeError("boom")), \
                 self.assertLogs("groups.broadcast", level="WARNING") as logs:
             group_broadcast.broadcast_move_parents_updated(self.a.pk, self.b.pk, moved_group_id=self.m.pk)
-        sent.assert_not_called()
+        # The parents' frames do not depend on the walk, so they still go out.
+        self.assertEqual(set(_updated(sent)), {self.a.pk, self.b.pk})
         self.assertIn("RuntimeError", logs.output[0])
         self.assertNotIn("boom", logs.output[0])
 
