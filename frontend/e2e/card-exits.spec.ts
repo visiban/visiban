@@ -27,7 +27,7 @@ const openDescriptionEditor = async (page: Page) => {
 const sidewaysOverflow = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((root) => {
     const bounds = root.getBoundingClientRect()
-    return [root, ...root.querySelectorAll('*')]
+    return [root, ...Array.from(root.querySelectorAll('*'))]
       .filter((el) => {
         const r = el.getBoundingClientRect()
         if (r.width <= 1 || el.closest('.sr-only')) return false

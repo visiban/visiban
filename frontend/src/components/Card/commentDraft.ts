@@ -24,9 +24,29 @@ export function writeCommentDraft(key: string, body: string): void {
   } catch { /* storage full or blocked: the draft lives only as long as the sheet */ }
 }
 
-/** After a successful post. Text typed since then is a new draft and stays. */
-export function clearPostedCommentDraft(key: string, posted: string): void {
-  if (readCommentDraft(key) === posted) writeCommentDraft(key, "");
+// A post outlives the sheet that sent it: a sheet reopened before the answer restores the same
+// text, so it must neither send it again nor keep it once the first one lands.
+const posting = new Map<string, string>();
+const postedListeners = new Set<(key: string, posted: string) => void>();
+
+/** False when this exact text is already on its way for this card. */
+export function beginCommentPost(key: string, body: string): boolean {
+  if (posting.get(key) === body) return false;
+  posting.set(key, body);
+  return true;
+}
+
+/** On success, drops the draft and tells a mounted composer. Text typed since is a new draft and stays. */
+export function finishCommentPost(key: string, body: string, posted: boolean): void {
+  posting.delete(key);
+  if (!posted) return;
+  if (readCommentDraft(key) === body) writeCommentDraft(key, "");
+  postedListeners.forEach((listener) => listener(key, body));
+}
+
+export function onCommentPosted(listener: (key: string, posted: string) => void): () => void {
+  postedListeners.add(listener);
+  return () => { postedListeners.delete(listener); };
 }
 
 export function clearCommentDrafts(): void {

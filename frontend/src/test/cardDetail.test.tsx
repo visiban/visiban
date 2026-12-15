@@ -415,7 +415,13 @@ describe('CardDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
       view.unmount()
       expect(sessionStorage.length).toBe(1)
+      // Reopened before the answer: the same text is not sent twice, and the box empties when it lands.
+      ;(addCardComment as ReturnType<typeof vi.fn>).mockClear()
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+      expect(addCardComment).not.toHaveBeenCalled()
       await act(async () => resolve({ id: 9, body: 'sent', author: fakeUser, created_at: '2026-01-01', updated_at: '2026-01-01' }))
+      expect(screen.getByTestId('mention-textarea')).toHaveValue('')
       expect(sessionStorage.length).toBe(0)
       rememberCardDetailTab('details')
     })
@@ -2025,7 +2031,7 @@ describe('CardDetail', () => {
       const mockGetComments = getCardComments as ReturnType<typeof vi.fn>
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       render(<CardDetail {...defaultProps()} />)
-      expect(await screen.findByRole('alert')).toHaveTextContent(/failed to load/i)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
     it('does not show a load error when all three initial fetches succeed', async () => {
@@ -2046,7 +2052,7 @@ describe('CardDetail', () => {
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       rerender(<CardDetail {...props} refreshSignal={1} />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(/failed to load/i)
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
     it('shows an inline error and keeps the typed text when adding a checklist item fails', async () => {
@@ -2608,7 +2614,7 @@ describe('CardDetail', () => {
       it('says why when the move fails', async () => {
         renderWith({}, vi.fn().mockResolvedValue({ ok: false, error: new Error('boom') }))
         await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-        expect(await screen.findByRole('alert')).toHaveTextContent(/could not be moved/i)
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/could not be moved/i))
       })
 
       it('keeps focus on the pressed step while the move is in flight, by aria-disabled rather than disabled', async () => {

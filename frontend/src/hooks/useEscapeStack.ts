@@ -38,7 +38,7 @@ function dispatch(e: KeyboardEvent): void {
  * Do not handle Escape in an element-level onKeyDown (#2826): register here, and when the surface
  * should only act while it holds focus, return `false` unless document.activeElement is inside it.
  *   62 — a visible shared Tooltip (TOOLTIP_ESCAPE_PRIORITY, #3119): dismisses the tooltip only; false while none shows
- *   61.5 — a card's hover summary (PEEK_ESCAPE_PRIORITY, #3155): dismisses the summary only
+ *   61.5 — a card's hover summary or aging tooltip (HoverEscape, #3155): dismisses it only
  *   61 — focused toast in the shared toast region (ToastProvider, #2060); false unless focus is inside it
  *   60 — command palette
  *   59.5 — custom color popover (ColorSwatchPicker, #2095); between the card context menu's 59 and the palette's 60

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { clearCommentDrafts, clearPostedCommentDraft, commentDraftKey, readCommentDraft, writeCommentDraft } from "../components/Card/commentDraft";
+import { clearCommentDrafts, beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "../components/Card/commentDraft";
 
 describe("comment drafts (#3135)", () => {
   const key = commentDraftKey(1, 7);
@@ -20,11 +20,27 @@ describe("comment drafts (#3135)", () => {
   });
 
   it("clears after a post only while the stored text is the posted one", () => {
+    const heard = vi.fn();
+    const off = onCommentPosted(heard);
     writeCommentDraft(key, "newer text");
-    clearPostedCommentDraft(key, "posted text");
+    finishCommentPost(key, "posted text", true);
     expect(readCommentDraft(key)).toBe("newer text");
-    clearPostedCommentDraft(key, "newer text");
+    finishCommentPost(key, "newer text", false);
+    expect(readCommentDraft(key)).toBe("newer text");
+    finishCommentPost(key, "newer text", true);
     expect(readCommentDraft(key)).toBe("");
+    expect(heard).toHaveBeenCalledTimes(2);
+    off();
+    finishCommentPost(key, "x", true);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses the same text while it is on its way", () => {
+    expect(beginCommentPost(key, "a")).toBe(true);
+    expect(beginCommentPost(key, "a")).toBe(false);
+    finishCommentPost(key, "a", false);
+    expect(beginCommentPost(key, "a")).toBe(true);
+    finishCommentPost(key, "a", false);
   });
 
   it("logout drops every draft and nothing else", () => {

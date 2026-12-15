@@ -117,4 +117,19 @@ describe('CardItem — Escape closes the hover peek and nothing else (#3155)', (
     await advance(1000)
     expect(peek()).toBeNull()
   })
+
+  it('Escape dismisses a visible aging tooltip and stays on the page', () => {
+    const page = vi.fn()
+    function Page() {
+      useEscapeStack(page, 0)
+      const moved = new Date(Date.now() - 40 * 86_400_000).toISOString()
+      return <CardItem card={{ ...makeCard(), is_stale: true, last_moved_at: moved }} />
+    }
+    const { container } = render(<Page />)
+    fireEvent.mouseEnter(face(container))
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    expect(page).not.toHaveBeenCalled()
+  })
 })

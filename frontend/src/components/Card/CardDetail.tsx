@@ -57,7 +57,7 @@ import { isOverdue } from "../../utils/cardUrgency";
 import MentionTextarea from "./MentionTextarea";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved } from "./descriptionDraftGuard";
-import { clearPostedCommentDraft, commentDraftKey, readCommentDraft, writeCommentDraft } from "./commentDraft";
+import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
@@ -281,6 +281,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const commentKey = commentDraftKey(currentUser?.id, card.id);
   const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
   useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
+  useEffect(() => onCommentPosted((key, posted) => {
+    if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
+  }), [commentKey]);
   // Opens on the tab chosen last this session, or a deep link's (#967).
   const [rawTab, setTab] = useState<CardDetailTab>(getRememberedCardDetailTab);
   // Children is only on a card with the parent capability (#2209): every card on a
@@ -1240,12 +1243,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // Ref guard (#1498): a double click or Enter+click before React re-renders
     // would otherwise post the same comment twice.
     if (commentInFlight.current) return;
+    if (!beginCommentPost(commentKey, commentBody)) return;
     commentInFlight.current = true;
     setCommentError(null);
     try {
       const c = await addCardComment(board.id, card.id, commentBody.trim());
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
-      clearPostedCommentDraft(commentKey, commentBody);
+      finishCommentPost(commentKey, commentBody, true);
       setComments((prev) => [...prev, c]);
       setCommentBody("");
       setHistoryReload((n) => n + 1);
@@ -1255,6 +1259,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         if (el) el.scrollTop = el.scrollHeight;
       });
     } catch (err) {
+      finishCommentPost(commentKey, commentBody, false);
       // Typed text is kept so the user can retry without retyping. A refusal
       // that says why (the card's comment cap, #2376) is shown as sent.
       setCommentError(refusalDetail(err) ?? "Could not post comment.");

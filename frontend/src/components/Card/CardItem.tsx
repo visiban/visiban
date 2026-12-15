@@ -23,6 +23,7 @@ import { buildCardStatusLine, buildPlannedStatusLine, type CardStatusKind } from
 import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CardPeekPopover from "./CardPeekPopover";
+import HoverEscape from "./HoverEscape";
 import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
@@ -482,6 +483,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // the expanded card it was aimed at (#2358). The peek also never slides
   // above the board region (`peekMinTop`), so it cannot sit over the toolbar.
   const hoverLive = hovered || peekVisible;
+  // #3155: true while there is hover content for Escape to dismiss. A ref: the aging tooltip's text
+  // is computed further down.
+  const hoverContentRef = useRef(false);
   const quickEditOpen = quickEditFieldId !== null;
   useEffect(() => {
     if (!hoverLive) return;
@@ -494,10 +498,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const onScroll = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
     // The card's own quick-edit list (#371) takes arrow keys while the pointer
     // may still rest on the card; collapsing the card under it would be wrong.
-    // #3155: with the summary up, Escape is left to its Escape stack entry. Ending the hover here
+    // #3155: with the summary or aging tooltip up, Escape is left to its Escape stack entry. Ending the hover here
     // would unmount that entry before the key reaches it, and the page-level handler would navigate.
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && peekVisible) return;
+      if (e.key === "Escape" && hoverContentRef.current) return;
       if (!quickEditOpen && !MODIFIER_KEYS.has(e.key)) endHover();
     };
     window.addEventListener("pointermove", onPointerMove, true);
@@ -512,7 +516,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("blur", endHover);
     };
-  }, [hoverLive, peekVisible, quickEditOpen, endHover]);
+  }, [hoverLive, quickEditOpen, endHover]);
 
   // When dragging starts, clear the timer and hide peek immediately.
   // Using useEffect so we never call setState during render.
@@ -561,6 +565,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
         staleColumn && { name: staleColumn.name, sourceLabel: staleSourceLabel(staleColumn.staleness_source) })
     : null;
+  const hoverContentShown = peekVisible || (showTooltip && !!overlayClass && !!agingTooltip);
+  hoverContentRef.current = hoverContentShown;
 
   // #2891: Due date off hides the date itself; Overdue and Due soon still derive from the stored date.
   const dueInfo = sections.due_date && card.due_date ? formatDueDate(card.due_date, userTimezone, userDateFormat) : null;
@@ -1269,6 +1275,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       {/* Sibling tooltip — rendered as an absolutely-positioned overlay so we
           never need to wrap the card root div in <Tooltip>, so the
           draggable root keeps ref={setNodeRef} untouched. */}
+      {hoverContentShown && <HoverEscape onDismiss={endHover} />}
       {overlayClass && showTooltip && agingTooltip && (
         <div
           role="tooltip"
@@ -1639,7 +1646,6 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         minTop={peekMinTop}
         onMouseEnter={() => setPeekVisible(true)}
         onMouseLeave={endHover}
-        onDismiss={endHover}
         customFieldDefinitions={customFieldDefinitions}
         userDateFormat={userDateFormat}
         userTimezone={userTimezone}
