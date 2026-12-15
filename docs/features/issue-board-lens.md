@@ -380,8 +380,8 @@ The report has three parts:
 |---|---|
 | `cache_fresh` | Served from cache. No provider call was made. |
 | `cache_stale_locked` | Another request was already refreshing the same board, so the cached copy was served. |
-| `budget_exhausted_stale` | The viewer hit their fetch limit, so the cached copy was served. |
-| `budget_exhausted_429` | The viewer hit their fetch limit and nothing was cached, so the request was refused with `429`. |
+| `budget_exhausted_stale` | The viewer hit their fetch limit, or the instance-wide GitLab ceiling was used up, so the cached copy was served. |
+| `budget_exhausted_429` | The viewer hit their fetch limit, or the instance-wide GitLab ceiling was used up, and nothing was cached, so the request was refused with `429`. The count does not say which limit it was; the response's `detail` message does. |
 | `fetched` | Fresh data was fetched from the provider. |
 | `error_stale` | The provider fetch failed, so the last good copy was served. |
 | `error` | The provider fetch failed and nothing was cached, so the viewer saw an error. |

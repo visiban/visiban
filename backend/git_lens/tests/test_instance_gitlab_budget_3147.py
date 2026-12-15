@@ -71,6 +71,7 @@ class InstanceGitLabBudgetTests(TestCase):
         self.assertEqual(self.calls["n"], 3, "the instance ceiling caps every user's fetches together")
         self.assertEqual(last.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(last.data["code"], "fetch_budget_exhausted")
+        self.assertIn("instance-wide GitLab request limit", last.data["detail"])
         # Bob forces a refresh: no fetch is allowed, so he gets his cached board.
         resp = self._client(self.bob).get(bob_url + "?refresh=1")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
@@ -97,17 +98,26 @@ class InstanceGitLabBudgetTests(TestCase):
     def test_github_fetches_do_not_spend_the_gitlab_ceiling(self):
         conn = type("C", (), {"provider": LensConnection.Provider.GITHUB, "repo_slug": "o/r"})()
         for _ in range(3):
-            self.assertTrue(views._claim_fetch_budget(conn, self.alice))
+            self.assertIsNone(views._spent_fetch_budget(conn, self.alice))
         gl = type("C", (), {"provider": LensConnection.Provider.GITLAB, "repo_slug": "g/p"})()
-        self.assertTrue(views._claim_fetch_budget(gl, self.alice))
-        self.assertFalse(views._claim_fetch_budget(gl, self.bob))
+        self.assertIsNone(views._spent_fetch_budget(gl, self.alice))
+        self.assertEqual(views._spent_fetch_budget(gl, self.bob), "instance")
 
     @override_settings(GIT_LENS_GITLAB_TOKEN=_TOKEN, GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET=1)
     def test_a_caller_over_a_personal_limit_does_not_spend_the_instance_ceiling(self):
         gl = type("C", (), {"provider": LensConnection.Provider.GITLAB, "repo_slug": "g/p"})()
         cache.set(f"git_lens:budget:user:{self.alice.id}", views.LENS_USER_FETCH_BUDGET, 300)
-        self.assertFalse(views._claim_fetch_budget(gl, self.alice))
-        self.assertTrue(views._claim_fetch_budget(gl, self.bob))
+        self.assertEqual(views._spent_fetch_budget(gl, self.alice), "viewer")
+        self.assertIsNone(views._spent_fetch_budget(gl, self.bob))
+
+    @override_settings(GIT_LENS_GITLAB_TOKEN=_TOKEN, GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET=40)
+    def test_a_viewer_over_a_personal_limit_is_not_told_the_instance_is(self):
+        url = self._board(self.alice, slug="g/mine")
+        cache.set(f"git_lens:budget:user:{self.alice.id}", views.LENS_USER_FETCH_BUDGET, 300)
+        resp = self._client(self.alice).get(url)
+        self.assertEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(resp.data["code"], "fetch_budget_exhausted")
+        self.assertIn("for this repository", resp.data["detail"])
 
     @override_settings(GIT_LENS_GITLAB_TOKEN=_TOKEN, GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET=40)
     def test_bounds_report_the_ceiling(self):

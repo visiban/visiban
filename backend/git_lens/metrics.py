@@ -56,7 +56,7 @@ BOARD_OUTCOMES = (
     "cache_fresh",             # served from a fresh cache entry, no upstream call
     "cache_stale_locked",      # another request was revalidating; stale copy served
     "budget_exhausted_stale",  # viewer's fetch budget spent; stale copy served
-    "budget_exhausted_429",    # viewer's fetch budget spent and nothing cached → 429
+    "budget_exhausted_429",    # viewer or instance fetch budget spent and nothing cached → 429
     "fetched",                 # provider fetch succeeded
     "error_stale",             # provider fetch failed; stale copy served
     "error",                   # provider fetch failed and nothing cached → error response
