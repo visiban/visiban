@@ -920,8 +920,10 @@ class SeedDemoSiteTests(TestCase):
         re-sets the passwords) write no ``user.password_set`` entry. See the "Demo-site
         seed password" row of docs/development/security-invariants.md.
         """
-        _seed(demo_site=True)
-        _seed(demo_site=True)
+        # No gallery boards (#3169): only the action log is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            _seed(demo_site=True)
         self.assertFalse(
             AdminActionLog.objects.filter(
                 action=AdminActionLog.Action.USER_PASSWORD_SET
@@ -980,7 +982,9 @@ class SeedDemoSiteTests(TestCase):
         PersonalAccessToken.generate(bystander, "keep")
         Token.objects.create(user=bystander)
 
-        _seed(demo_site=True)
+        # No gallery boards (#3169): only the accounts and their credentials are asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
 
         for u in existing:
             u.refresh_from_db()
@@ -994,7 +998,9 @@ class SeedDemoSiteTests(TestCase):
 
     @override_settings(DEMO_LOGIN_USERNAME="showcase")
     def test_visitor_username_follows_setting(self):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): only the visitor account is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         showcase = User.objects.get(username="showcase")
         self.assertFalse(showcase.is_site_admin)
         self.assertTrue(showcase.check_password("test-visitor-pw-1"))
@@ -1239,6 +1245,121 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             # DEMO_MODE-gated carve-out in boards.permissions, which self-disarms.
             self.assertFalse(membership.is_moderator, board.name)
 
+    def test_every_url_value_points_at_a_reserved_domain(self):
+        # Moved here from SeedDemoSiteEntityBoardsTests (#3169): it reads every URL value,
+        # gallery boards' included, so it belongs on this class's full seed.
+        from urllib.parse import urlsplit
+
+        card_urls = CustomFieldValue.objects.filter(field_definition__field_type="url")
+        row_urls = SwimlaneCustomFieldValue.objects.filter(field_definition__field_type="url")
+        boards_with_urls = set(card_urls.values_list("card__board__name", flat=True))
+        self.assertTrue({"Construction", "Sales Territory", "Logistics Exceptions"} <= boards_with_urls)
+        for value in list(card_urls.values_list("value", flat=True)) + list(row_urls.values_list("value", flat=True)):
+            host = urlsplit(value).hostname or ""
+            self.assertTrue(host == "example.com" or host.endswith(".example.com"), value)
+
+    def test_every_stage_on_every_seeded_board_holds_a_card(self):
+        # Moved here from DemoSiteBoardStructureTests (#3169): it reads every row, gallery
+        # boards' included, so it belongs on this class's full seed.
+        # #2599: no stage is an empty header, on any board (overlay and connected boards included).
+        subs = SubColumn.objects.select_related("column__board")
+        self.assertTrue(subs.filter(column__board__name=OVERLAY).exists())
+        for sub in subs:
+            held = Card.objects.filter(column=sub.column, archived_at__isnull=True, gates_passed=sub.position)
+            self.assertTrue(held.exists(), f"{sub.column.board.name} / {sub.column.name} / {sub.name}")
+
+    def test_entry_requirements_use_block_and_warn_and_valid_operators(self):
+        # Moved here from DemoSiteBoardStructureTests (#3169): it reads every row, gallery
+        # boards' included, so it belongs on this class's full seed.
+        from boards.services.entry_requirements import operators_for
+
+        modes = {
+            (OVERLAY, "Commercial"): "block", (OVERLAY, "Commit"): "warn",
+            ("Customer Implementation", "UAT"): "block", ("Customer Implementation", "Live"): "warn",
+            ("Platform Program", "In Delivery"): "warn",
+        }
+        seeded = {
+            (c.board.name, c.name): c.entry_enforcement
+            for c in Column.objects.exclude(entry_enforcement=None).select_related("board")
+        }
+        self.assertEqual(seeded, modes)
+        # The exact rows per column: dropping one or changing an operator or operand fails.
+        from decimal import Decimal
+
+        expected_rows = {
+            (OVERLAY, "Commercial"): [("Deal value", "filled", None), ("Next step", "filled", None)],
+            (OVERLAY, "Commit"): [("Champion", "filled", None), ("Win probability", "gte", Decimal("75"))],
+            ("Customer Implementation", "UAT"): [("Go-live date", "filled", None), ("Environment", "filled", None)],
+            ("Customer Implementation", "Live"): [("Implementation", "set_complete", None)],
+            ("Platform Program", "In Delivery"): [("Initiative", "set_complete", None)],
+        }
+        for (board_name, column_name), rows in expected_rows.items():
+            actual = [
+                (
+                    (r.field_set.name if r.operator == "set_complete" else r.field_definition.name),
+                    r.operator,
+                    None if r.operand is None else Decimal(str(r.operand)),
+                )
+                for r in ColumnEntryRequirement.objects.filter(
+                    column__board__name=board_name, column__name=column_name
+                ).select_related("field_definition", "field_set").order_by("position")
+            ]
+            self.assertEqual(actual, rows, (board_name, column_name))
+        for req in ColumnEntryRequirement.objects.select_related("field_definition", "field_set", "column"):
+            # Requirements live only on columns that evaluate them.
+            self.assertIn((req.column.board.name, req.column.name), modes)
+            if req.operator == "set_complete":
+                self.assertIsNotNone(req.field_set_id)
+                self.assertEqual(req.field_set.board_id, req.column.board_id)
+                continue
+            field = req.field_definition
+            self.assertEqual(field.board_id, req.column.board_id)
+            self.assertIn(req.operator, operators_for(field.field_type, is_dimension=field.is_dimension))
+        self.assertTrue(ColumnEntryRequirement.objects.filter(operator="set_complete").exists())
+
+    def test_it_is_the_largest_board_on_the_site(self):
+        # Moved here from DemoSiteFlagshipOverlayTests (#3169): it reads every row, gallery
+        # boards' included, so it belongs on this class's full seed.
+        # Every seeded board, the generic demo board (122 cards) included.
+        counts = {b.name: b.cards.count() for b in Board.objects.all()}
+        self.assertIn(BOARD_NAME, counts)
+        overlay = counts.pop(OVERLAY)
+        self.assertGreaterEqual(overlay, 130)
+        self.assertGreater(overlay, max(counts.values()))
+
+    def test_seeded_text_names_no_internal_codename(self):
+        # Moved here from DemoSiteFlagshipOverlayTests (#3169): it reads every row, gallery
+        # boards' included, so it belongs on this class's full seed.
+        from boards.models import Label
+        texts = list(Card.objects.values_list("title", flat=True)) + list(Card.objects.values_list("description", flat=True))
+        texts += list(Board.objects.values_list("name", flat=True)) + list(Board.objects.values_list("description", flat=True))
+        texts += list(CardComment.objects.values_list("body", flat=True))
+        texts += list(Label.objects.values_list("name", flat=True))
+        texts += list(Swimlane.objects.values_list("name", flat=True))
+        texts += list(Column.objects.values_list("name", flat=True))
+        for field in ("from_value", "to_value", "item_text"):
+            texts += list(CardActivity.objects.values_list(field, flat=True))
+        for text in texts:
+            lowered = (text or "").lower()
+            self.assertNotIn("second chair", lowered)
+            self.assertNotIn("second_chair", lowered)
+
+    def test_no_gallery_board_has_a_parent_link(self):
+        # #3169: DemoSiteConnectedBoardsTests seeds no gallery boards and reads every
+        # CardParentLink, so the links being the connected boards' alone is held here.
+        from django.db.models import Q
+
+        gallery = Q(parent__board__name__in=GALLERY_NAMES) | Q(child__board__name__in=GALLERY_NAMES)
+        self.assertFalse(CardParentLink.objects.filter(gallery).exists())
+
+    def test_sales_flavored_lane_history_stays_on_the_sales_boards(self):
+        # Split from DemoSiteFlagshipOverlayTests (#3169): it reads every board.
+        from boards.models import SwimlaneHealthChange
+
+        sales = {"Sales Territory", OVERLAY}
+        leaked = SwimlaneHealthChange.objects.filter(note__icontains="Champion left").exclude(swimlane__board__name__in=sales)
+        self.assertFalse(leaked.exists())
+
     def test_visitor_is_not_attributed_seeded_content(self):
         visitor = User.objects.get(username="visitor")
         self.assertFalse(CardMovement.objects.filter(moved_by=visitor).exists())
@@ -1307,7 +1428,12 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        super().setUpTestData()
+        # No gallery boards (#3169): every assertion is about BOARD_NAMES. The visitor's
+        # notifications come from a fixed list of showcase boards, so the tests that read
+        # every Notification row see the same rows (test_visitor_has_a_nonempty_unread_inbox
+        # pins the boards).
+        with _demo_site_without_gallery():
+            super().setUpTestData()
         cls.visitor = User.objects.get(username="visitor")
 
     def _cards(self, name):
@@ -1512,7 +1638,10 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): every assertion is about ENTITY_BOARDS or Logistics
+        # Exceptions. The read-every-URL test lives in SeedDemoSiteContentTests (full seed).
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         cls.visitor = User.objects.get(username="visitor")
 
     def _full_as_visitor(self, board):
@@ -1580,17 +1709,6 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         self.assertEqual((crm.field_type, crm.show_on_card), ("url", True))
         self.assertGreaterEqual(CustomFieldValue.objects.filter(field_definition=deal).count(), 5)
         self.assertGreaterEqual(CustomFieldValue.objects.filter(field_definition=crm).count(), 5)
-
-    def test_every_url_value_points_at_a_reserved_domain(self):
-        from urllib.parse import urlsplit
-
-        card_urls = CustomFieldValue.objects.filter(field_definition__field_type="url")
-        row_urls = SwimlaneCustomFieldValue.objects.filter(field_definition__field_type="url")
-        boards_with_urls = set(card_urls.values_list("card__board__name", flat=True))
-        self.assertTrue({"Construction", "Sales Territory", "Logistics Exceptions"} <= boards_with_urls)
-        for value in list(card_urls.values_list("value", flat=True)) + list(row_urls.values_list("value", flat=True)):
-            host = urlsplit(value).hostname or ""
-            self.assertTrue(host == "example.com" or host.endswith(".example.com"), value)
 
     def test_every_seeded_value_is_one_the_api_would_store(self):
         """Values round-trip the API normalizer unchanged (URL, number, date,
@@ -1756,7 +1874,9 @@ class DemoSiteRolloutBoardTests(TestCase):
 
     @override_settings(**_DEMO_SITE_SETTINGS)
     def test_seeded_board_counts_and_field_visibility(self):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): only the Rollout Waves board is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         spec = self.spec()
         board = Board.objects.get(name=spec["name"])
         self.assertEqual(board.swimlanes.count(), 4)
@@ -1834,7 +1954,8 @@ class DemoSiteRolloutBoardTests(TestCase):
 
         # Due dates and lane values count back from "today" at seed time, so one
         # frozen instant covers both seeds; a live clock fails across UTC midnight (#2812).
-        with _frozen_now(timezone.now()):
+        # No gallery boards (#3169): the snapshot is of the Rollout Waves board alone.
+        with _frozen_now(timezone.now()), _demo_site_without_gallery():
             _seed(demo_site=True)
             first = snapshot()
             _seed(demo_site=True, wipe=True, force=True)
@@ -1934,7 +2055,8 @@ class DemoSiteDoesNotPerturbDefaultSeedTests(TestCase):
             )
 
         # Due dates count from today, so both seeds need the same day (#2812).
-        with _frozen_now(timezone.now()):
+        # No gallery boards (#3169): only the generic board is compared.
+        with _frozen_now(timezone.now()), _demo_site_without_gallery():
             _seed()
             plain = snapshot()
             _seed(wipe=True, demo_site=True)
@@ -1957,6 +2079,11 @@ class SeedResetDatabaseTests(TransactionTestCase):
 
         from boards.models import BoardEvent
 
+        # No gallery boards (#3169): the boards asserted on are the showcase ones, and
+        # the patch holds for the reset's reseed below too.
+        gallery = _demo_site_without_gallery()
+        gallery.start()
+        self.addCleanup(gallery.stop)
         _seed(demo_site=True)
         stranger = User.objects.create_user(username="stranger", password="x-pw-123456")
         leftover = Board.objects.create(name="Made by a visitor", owner=stranger)
@@ -2004,6 +2131,10 @@ class SeedResetDatabaseTests(TransactionTestCase):
         # after the flush already ran) must roll back to the PRE-reset state
         # — the old boards and the old, still-working published login —
         # rather than leaving the database flushed with no usable reseed.
+        # No gallery boards (#3169): the test compares the board count with itself.
+        gallery = _demo_site_without_gallery()
+        gallery.start()
+        self.addCleanup(gallery.stop)
         _seed(demo_site=True)
         self.assertTrue(User.objects.get(username="visitor").check_password("test-visitor-pw-1"))
         board_count_before = Board.objects.count()
@@ -2076,6 +2207,15 @@ class DemoSiteHistoryReconciliationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         _seed(demo_site=True)
+
+
+    def test_the_overlay_is_first_in_the_board_list(self):
+        # Moved here from DemoSiteConnectedBoardsTests (#3169): it reads the whole board
+        # list, gallery boards' included, so it needs a full seed. Not in
+        # SeedDemoSiteContentTests: its pinned clock ties every updated_at, which the
+        # default Board ordering depends on.
+        # #2456: the flagship leads, ahead of Simple Kanban (reverses #2600).
+        self.assertEqual(Board.objects.first().name, OVERLAY)
 
     def test_every_demo_card_is_fully_explained_by_its_history(self):
         from boards.tests.history_reconciliation import board_history_problems
@@ -2179,7 +2319,10 @@ class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        super().setUpTestData()
+        # No gallery boards (#3169): the overlay is a showcase board, not a gallery one, and
+        # every assertion is scoped to it.
+        with _demo_site_without_gallery():
+            super().setUpTestData()
         cls.board = Board.objects.get(name=OVERLAY)
         cls.data = _sample("sales_overlay")
 
@@ -2387,7 +2530,10 @@ class DemoSiteSimpleBoardTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): every assertion is about Simple Kanban, and the
+        # gallery boards are appended last, so the pk and list positions asserted hold.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         cls.board = Board.objects.get(name="Simple Kanban")
 
     def test_shape_is_one_swimlane_and_four_columns(self):
@@ -2433,7 +2579,9 @@ class DemoSiteSimpleBoardTests(TestCase):
         self.assertIn("Simple Kanban", names[1:])
 
     def test_reseeding_with_wipe_recreates_it_once(self):
-        _seed(demo_site=True, wipe=True)
+        # No gallery boards (#3169): only Simple Kanban is asserted on.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True, wipe=True)
         self.assertEqual(Board.objects.filter(name="Simple Kanban").count(), 1)
         self.assertEqual(
             Board.objects.get(name="Simple Kanban").cards.exclude(title__contains=HISTORY_TITLE_MARK).count(), 10,
@@ -2621,7 +2769,10 @@ class DemoSiteBoardStructureTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): every assertion is about a named board. The two that
+        # read every stage / every entry requirement live in SeedDemoSiteContentTests.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
 
     def test_larger_boards_have_volume_and_the_simple_board_stays_tiny(self):
         for name in self.STRUCTURED:
@@ -2718,14 +2869,6 @@ class DemoSiteBoardStructureTests(TestCase):
         )
         self.assertEqual(permitting.scope, CustomFieldSet.Scope.ALL)
 
-    def test_every_stage_on_every_seeded_board_holds_a_card(self):
-        # #2599: no stage is an empty header, on any board (overlay and connected boards included).
-        subs = SubColumn.objects.select_related("column__board")
-        self.assertTrue(subs.filter(column__board__name=OVERLAY).exists())
-        for sub in subs:
-            held = Card.objects.filter(column=sub.column, archived_at__isnull=True, gates_passed=sub.position)
-            self.assertTrue(held.exists(), f"{sub.column.board.name} / {sub.column.name} / {sub.name}")
-
     def test_connected_boards_carry_structure_in_their_own_vocabulary(self):
         # #2599: the child board under the overlay and the program board above Software Team.
         expected = {
@@ -2762,53 +2905,6 @@ class DemoSiteBoardStructureTests(TestCase):
         impl = Board.objects.get(name="Customer Implementation")
         self.assertTrue(StageTrack.objects.filter(column__board=impl, column__name="UAT").exists())
         self.assertTrue(impl.columns.exclude(weight_limit=None).exists())
-
-    def test_entry_requirements_use_block_and_warn_and_valid_operators(self):
-        from boards.services.entry_requirements import operators_for
-
-        modes = {
-            (OVERLAY, "Commercial"): "block", (OVERLAY, "Commit"): "warn",
-            ("Customer Implementation", "UAT"): "block", ("Customer Implementation", "Live"): "warn",
-            ("Platform Program", "In Delivery"): "warn",
-        }
-        seeded = {
-            (c.board.name, c.name): c.entry_enforcement
-            for c in Column.objects.exclude(entry_enforcement=None).select_related("board")
-        }
-        self.assertEqual(seeded, modes)
-        # The exact rows per column: dropping one or changing an operator or operand fails.
-        from decimal import Decimal
-
-        expected_rows = {
-            (OVERLAY, "Commercial"): [("Deal value", "filled", None), ("Next step", "filled", None)],
-            (OVERLAY, "Commit"): [("Champion", "filled", None), ("Win probability", "gte", Decimal("75"))],
-            ("Customer Implementation", "UAT"): [("Go-live date", "filled", None), ("Environment", "filled", None)],
-            ("Customer Implementation", "Live"): [("Implementation", "set_complete", None)],
-            ("Platform Program", "In Delivery"): [("Initiative", "set_complete", None)],
-        }
-        for (board_name, column_name), rows in expected_rows.items():
-            actual = [
-                (
-                    (r.field_set.name if r.operator == "set_complete" else r.field_definition.name),
-                    r.operator,
-                    None if r.operand is None else Decimal(str(r.operand)),
-                )
-                for r in ColumnEntryRequirement.objects.filter(
-                    column__board__name=board_name, column__name=column_name
-                ).select_related("field_definition", "field_set").order_by("position")
-            ]
-            self.assertEqual(actual, rows, (board_name, column_name))
-        for req in ColumnEntryRequirement.objects.select_related("field_definition", "field_set", "column"):
-            # Requirements live only on columns that evaluate them.
-            self.assertIn((req.column.board.name, req.column.name), modes)
-            if req.operator == "set_complete":
-                self.assertIsNotNone(req.field_set_id)
-                self.assertEqual(req.field_set.board_id, req.column.board_id)
-                continue
-            field = req.field_definition
-            self.assertEqual(field.board_id, req.column.board_id)
-            self.assertIn(req.operator, operators_for(field.field_type, is_dimension=field.is_dimension))
-        self.assertTrue(ColumnEntryRequirement.objects.filter(operator="set_complete").exists())
 
     def test_held_cards_would_not_meet_the_next_columns_requirements(self):
         from boards.services.entry_requirements import unmet_requirements
@@ -2971,7 +3067,11 @@ class DemoSiteConnectedBoardsTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): every assertion is about the four connected boards. The
+        # tests below read every CardParentLink, which is the same set because no gallery
+        # board has one (SeedDemoSiteContentTests.test_no_gallery_board_has_a_parent_link).
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         cls.visitor = User.objects.get(username="visitor")
 
     def test_each_hierarchy_is_a_parent_board_over_a_child_board(self):
@@ -3040,7 +3140,8 @@ class DemoSiteConnectedBoardsTests(TestCase):
 
     def test_rerun_without_wipe_warns_that_the_build_out_was_skipped(self):
         Board.objects.filter(name="Customer Implementation").delete()
-        out, _err = _seed(demo_site=True)
+        with _demo_site_without_gallery():
+            out, _err = _seed(demo_site=True)
         self.assertIn("Re-run with --wipe", out)
         self.assertFalse(Board.objects.get(name=OVERLAY).default_child_board)
 
@@ -3089,9 +3190,6 @@ class DemoSiteConnectedBoardsTests(TestCase):
         self.assertTrue(links.filter(child__blocked_at__isnull=False).exists())  # a blocked child
         self.assertTrue(links.filter(child__column__name="Backlog").exists())  # a to-do child
 
-    def test_the_overlay_is_first_in_the_board_list(self):
-        # #2456: the flagship leads, ahead of Simple Kanban (reverses #2600).
-        self.assertEqual(Board.objects.first().name, OVERLAY)
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
@@ -3100,16 +3198,11 @@ class DemoSiteFlagshipOverlayTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # No gallery boards (#3169): every assertion is about the overlay board. The tests that
+        # compare it with every board or read every row are in SeedDemoSiteContentTests.
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
         cls.board = Board.objects.get(name=OVERLAY)
-
-    def test_it_is_the_largest_board_on_the_site(self):
-        # Every seeded board, the generic demo board (122 cards) included.
-        counts = {b.name: b.cards.count() for b in Board.objects.all()}
-        self.assertIn(BOARD_NAME, counts)
-        overlay = counts.pop(OVERLAY)
-        self.assertGreaterEqual(overlay, 130)
-        self.assertGreater(overlay, max(counts.values()))
 
     def test_the_overlay_board_has_a_us_time_zone(self):
         self.assertEqual(self.board.time_zone, "America/New_York")
@@ -3163,10 +3256,8 @@ class DemoSiteFlagshipOverlayTests(TestCase):
         self.assertGreaterEqual(seeded_lanes, 10)
         lanes = list(self.board.swimlanes.order_by("position", "id")[:3])
         self.assertTrue(SwimlaneHealthChange.objects.filter(swimlane=lanes[1], from_status="on_track", to_status="on_track").exists())
-        # The sales-flavored history stays on the sales boards.
-        sales = {"Sales Territory", OVERLAY}
-        leaked = SwimlaneHealthChange.objects.filter(note__icontains="Champion left").exclude(swimlane__board__name__in=sales)
-        self.assertFalse(leaked.exists())
+        # (The "sales history stays on the sales boards" check reads every board: it is
+        # SeedDemoSiteContentTests.test_sales_flavored_lane_history_stays_on_the_sales_boards.)
 
     def test_lanes_carry_wip_limits_and_some_are_over(self):
         from django.db.models import Count, Q
@@ -3212,20 +3303,6 @@ class DemoSiteFlagshipOverlayTests(TestCase):
         # Commercial's oldest deal is the oldest open card on the whole board.
         self.assertEqual(max(commercial), max(days for _, _, days in others + [("Commercial", "", max(commercial))]))
 
-    def test_seeded_text_names_no_internal_codename(self):
-        from boards.models import Label
-        texts = list(Card.objects.values_list("title", flat=True)) + list(Card.objects.values_list("description", flat=True))
-        texts += list(Board.objects.values_list("name", flat=True)) + list(Board.objects.values_list("description", flat=True))
-        texts += list(CardComment.objects.values_list("body", flat=True))
-        texts += list(Label.objects.values_list("name", flat=True))
-        texts += list(Swimlane.objects.values_list("name", flat=True))
-        texts += list(Column.objects.values_list("name", flat=True))
-        for field in ("from_value", "to_value", "item_text"):
-            texts += list(CardActivity.objects.values_list(field, flat=True))
-        for text in texts:
-            lowered = (text or "").lower()
-            self.assertNotIn("second chair", lowered)
-            self.assertNotIn("second_chair", lowered)
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
