@@ -163,7 +163,7 @@ def forge_self_test():
              ("HTTPS_PROXY set", dict(good, HTTPS_PROXY="http://127.0.0.1:9")),
              ("host is not CI_SERVER_HOST", dict(good, CI_API_V4_URL="https://other.example/api/v4")),
              ("userinfo disguising the host", dict(good, CI_API_V4_URL="https://forge.example@other.example/api/v4")),
-             ("SSL_CERT_FILE set", dict(good, SSL_CERT_FILE="/tmp/evil.pem")),
+             ("SSL_CERT_FILE set", dict(good, SSL_CERT_FILE="/nonexistent/evil.pem")),
              ("ALL_PROXY set", dict(good, ALL_PROXY="socks5://127.0.0.1:9")),
              ("no CI_SERVER_HOST", {k: v for k, v in good.items() if k != "CI_SERVER_HOST"}),
              ("anonymous read, http CI_API_V4_URL", {k: v for k, v in dict(good, CI_API_V4_URL="http://forge.example/api/v4").items()

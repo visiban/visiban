@@ -24,6 +24,7 @@ Only standard-library imports: the CI job images carry python3 and nothing else.
 
 import os
 import re
+import secrets
 import ssl
 import urllib.parse
 import urllib.request
@@ -186,7 +187,7 @@ def redirect_probe(send):
     import http.server
     import threading
 
-    token = "probe-token-3152"
+    token = "probe-" + secrets.token_hex(8)  # runtime-generated: no literal secret (#3171)
     seen = []
 
     class B(http.server.BaseHTTPRequestHandler):
