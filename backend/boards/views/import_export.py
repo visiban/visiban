@@ -1771,8 +1771,8 @@ _IMPORT_MAX_ROWS = 50_000
 # #3164, which meant a board's own export over 500 cards could not be imported
 # back. Resources are bounded by _IMPORT_MAX_ROWS and the file-size limit, not
 # by this number: at the 10 MB limit a board with typical history (the sample
-# boards: ~5.5 KB and ~17.5 rows per exported card) holds about 1,900 cards
-# (~32,000 rows), so a real export reaches the file-size limit before the row
+# boards: ~5.5 KB and ~17.5 rows per exported card) holds about 2,000 cards
+# (~35,000 rows), so a real export reaches the file-size limit before the row
 # cap; 5,000 cards fit only with little history (a bare card exports to ~750
 # bytes, and the row cap allows ~10 rows each). Measured on PostgreSQL for
 # #3164: 5,000 cards / 49,435 rows imported in 7.8 s, well inside the 90 s

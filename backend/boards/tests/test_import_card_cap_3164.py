@@ -14,6 +14,8 @@ Covered here:
 * the row cap at its real 50,000 boundary on a 5,000-card file;
 * a board over the old cap (1,200 cards with movement history, comments and
   checklist items) exported, imported back, and matching its export;
+* the same over-the-old-cap round trip through CSV, keeping every label link
+  and custom field value;
 * the import's query count does not grow per card (100 vs 1,000 cards).
 
 Column (50/51) and swimlane (100/101) boundaries for both formats are pinned
@@ -33,7 +35,19 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.import_errors import ImportErrorCode
-from boards.models import Board, Card, CardChecklist, CardComment, CardMovement
+from boards.models import (
+    Board,
+    BoardMembership,
+    Card,
+    CardChecklist,
+    CardComment,
+    CardMovement,
+    Column,
+    CustomFieldDefinition,
+    CustomFieldValue,
+    Label,
+    Swimlane,
+)
 from boards.services import trello_import
 from boards.tests.import_error_asserts import assert_import_error
 from boards.views import import_export
@@ -318,6 +332,68 @@ class RoundTripOverOldCapTests(_ImportBase):
         self.assertEqual(CardMovement.objects.filter(card__board=board).count(), 3 * self.N)
         self.assertEqual(CardComment.objects.filter(card__board=board).count(), self.N)
         self.assertEqual(CardChecklist.objects.filter(card__board=board).count(), self.N)
+
+
+class CsvRoundTripOverOldCapTests(_ImportBase):
+    """A board's own CSV export with over 500 cards imports back (#3164)."""
+
+    N = 1200
+
+    def _source_board(self):
+        """``N`` cards, each with 2 labels and 2 custom field values."""
+        board = Board.objects.create(name="Source", owner=self.user)
+        BoardMembership.objects.create(
+            board=board, user=self.user, role=BoardMembership.Role.ADMIN
+        )
+        column = Column.objects.create(board=board, name="To Do", position=0)
+        swimlane = Swimlane.objects.create(board=board, name="General", position=0)
+        labels = [
+            Label.objects.create(board=board, name=f"L{i}", color="#EAB308") for i in range(2)
+        ]
+        fields = [
+            CustomFieldDefinition.objects.create(
+                board=board, name=f"F{i}", field_type="text", position=i
+            )
+            for i in range(2)
+        ]
+        cards = Card.objects.bulk_create([
+            Card(
+                board=board, column=column, swimlane=swimlane,
+                title=f"c{i}", position=i, created_by=self.user,
+            )
+            for i in range(self.N)
+        ])
+        Card.labels.through.objects.bulk_create([
+            Card.labels.through(card_id=card.pk, label_id=label.pk)
+            for card in cards
+            for label in labels
+        ])
+        CustomFieldValue.objects.bulk_create([
+            CustomFieldValue(card=card, field_definition=field, value="v")
+            for card in cards
+            for field in fields
+        ])
+        return board
+
+    def test_csv_export_of_a_board_over_500_cards_imports_back(self):
+        source = self._source_board()
+        cache.clear()
+        export = self.client.get(f"/api/v1/boards/{source.pk}/export/?format=csv")
+        self.assertEqual(export.status_code, status.HTTP_200_OK)
+        raw = b"".join(export.streaming_content) if export.streaming else export.content
+
+        # The exported bytes, unchanged, are the upload.
+        resp = self.post(SimpleUploadedFile("export.csv", raw, content_type="text/csv"))
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
+        new_id = resp.data["id"]
+        self.assertNotEqual(new_id, source.pk)
+        self.assertEqual(Card.objects.filter(board_id=new_id).count(), self.N)
+        self.assertEqual(
+            Card.labels.through.objects.filter(card__board_id=new_id).count(), 2 * self.N
+        )
+        self.assertEqual(
+            CustomFieldValue.objects.filter(card__board_id=new_id).count(), 2 * self.N
+        )
 
 
 class ImportQueryCountTests(_ImportBase):
