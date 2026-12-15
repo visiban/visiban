@@ -1013,7 +1013,7 @@ Unchanged. The tail was not inherent: it was a collector pause, and it is now ab
 
 ## The December 2026 `card_search` p50 drift — #3064
 
-**Verdict: the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656) re-inlined a subquery three times per card read, and that is fixed. It recovers about 6ms of a roughly 12ms serializer drift; the other 6ms looks inherent to the fields the query gained. A further step of about 15ms on the NUC on 2026-12-13 is unexplained and is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). This change is not shown to turn the nightly gate green. No budget changed.**
+**Verdict: the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656) re-inlined a subquery three times per card read, and that is fixed. It recovers about 6ms of a roughly 12ms serializer drift; the other 6ms looks inherent to the fields the query gained. A further step of about 15ms on the NUC on 2026-12-13 is unexplained and is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). This change is not shown to turn the nightly gate green. No budget changed.** **Superseded (#3076):** that step is a plan flip, not a code change; see [the `card_search` plan flip](#the-card_search-plan-flip-3076).
 
 `card_search` p50 on the NUC rose from about 67ms at the 2026-11-25 derivation (`f22f8d19a`) to 94-97ms on 12-13, after #3008 removed the collector tail. The query count didn't move (8 queries on both builds), so the cost had to be Python per request.
 
