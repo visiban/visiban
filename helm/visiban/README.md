@@ -166,9 +166,10 @@ Helm install silently changed Valkey major on any pod reschedule (#1200).
 is tagged `latest`.
 
 **Upload limits are derived, not set in three places.**
-`backend.settings.maxUploadSizeBytes` (attachments and native board imports) and
+`backend.settings.maxUploadSizeBytes` (attachments) and
 `backend.settings.importMaxSizeBytes` (Trello imports, `IMPORT_MAX_SIZE_BYTES`,
-default 25 MB) set the application caps; the larger of the two *also* drives
+default 25 MB) set the application caps, and a native board import accepts the
+larger of the two; the larger of the two *also* drives
 the nginx `client_max_body_size` and the ingress `proxy-body-size` annotation,
 each with 10 MB of multipart-framing headroom. Raise the one value and the whole
 path moves with it; a transport limit below the app cap would 413 uploads at the

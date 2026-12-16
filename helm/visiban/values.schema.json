@@ -179,7 +179,7 @@
               "minimum": 1
             },
             "importMaxSizeBytes": {
-              "description": "IMPORT_MAX_SIZE_BYTES — maximum Trello JSON export size for the board import wizard, in bytes. Also feeds the derived transport limits.",
+              "description": "IMPORT_MAX_SIZE_BYTES — maximum Trello JSON export size for the board import wizard, in bytes. Since 1.3 also caps a native board import unless maxUploadSizeBytes is larger. Also feeds the derived transport limits.",
               "type": "integer",
               "minimum": 1
             },

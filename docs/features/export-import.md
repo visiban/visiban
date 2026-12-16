@@ -152,9 +152,9 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
     | Cards | 5,000 (500 before 1.3) |
     | Columns | 50 |
     | Swimlanes | 100 |
-    | File size | 10 MB |
+    | File size | 25 MB by default (10 MB before 1.3); your administrator can change it |
 
-    The file size is usually the limit a board with history reaches first. A JSON export carries every card's movement history, activity, comments and checklist, so a board with typical history fills 10 MB at about 2,000 cards; 5,000 cards fit when they carry little history. The error names the limit that was hit.
+    A JSON export carries every card's movement history, activity, comments and checklist, so a board with a long history can reach the file size limit before the card limit: at the default 25 MB, a board with typical history fills it at about 4,700 cards, while 5,000 cards fit when they carry less history. The import dialog shows your server's file size limit and refuses a larger file before uploading it. The error names the limit that was hit. Administrators: see [Import limits](../administration/limits.md#import-limits).
 
     A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000). Since 1.3 a CSV import is also limited to 1,000 distinct label names and 50,000 rows written; each label reference and each non-empty `Custom:` cell counts. See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
 

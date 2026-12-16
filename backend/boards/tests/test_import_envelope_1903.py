@@ -84,7 +84,8 @@ class NativeImportErrorCodeTests(_Base):
     def test_no_file(self):
         self.assert_error(self.post(_IMPORT, {}), 400, C.NO_FILE)
 
-    @override_settings(MAX_UPLOAD_SIZE=10)
+    # Both inputs of native_import_max_bytes (#3166): it takes the larger.
+    @override_settings(MAX_UPLOAD_SIZE=10, VISIBAN_IMPORT_MAX_SIZE=10)
     def test_file_too_large(self):
         self.assert_error(self.post(_IMPORT, {"file": _json_file(_board_data())}), 400, C.FILE_TOO_LARGE)
 

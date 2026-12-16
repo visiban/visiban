@@ -1070,7 +1070,8 @@ Returns site-level configuration. This endpoint is public — no authentication 
   "maintenance_mode": false,
   "maintenance_message": "",
   "instance_timezone": "UTC",
-  "docs_base_url": null
+  "docs_base_url": null,
+  "board_import_max_bytes": 26214400
 }
 ```
 
@@ -1088,6 +1089,7 @@ Returns site-level configuration. This endpoint is public — no authentication 
 | `maintenance_message` | string | text / `""` | The maintenance notice. Always non-empty while `maintenance_mode` is `true` (a blank operator message is replaced by the built-in default), and `""` otherwise. Plain text: render it as text, never as HTML. Added in 1.2 (#1872). |
 | `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. The web app reads it so the card face applies the same overdue rule as the server. Added in 1.3 (#2313). Served without authentication. |
 | `docs_base_url` | string or null | `http(s)` URL / `null` | Where the in-app help links point: the **Docs address** a site admin set in [Site admin → General → Help links](../administration/admin-panel.md#help-links), or `null` when unset (the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`). Always `http://` or `https://`, with no user name, password, query or fragment; a client should still check the scheme before using it in a link. Added in 1.3 (#2604). |
+| `board_import_max_bytes` | integer | bytes, e.g. `26214400` | The largest file [`POST /api/v1/boards/import/`](boards.md#post-apiv1boardsimport) accepts: the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (see [Import limits](../administration/limits.md#import-limits)). The import dialog checks a file against it before uploading; the endpoint enforces the same value. A deployment size, not caller dependent. Added in 1.3 (#3166). |
 
 Every field describes the instance, not the caller, so anonymous and signed-in requests get the same body. Read `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at` here rather than from `/auth/user/` (see [Frozen instance flags](#frozen-instance-flags-on-authuser)).
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import SampleGallery, { type SampleFocusRequest, type SampleListState } from "./SampleGallery";
 import { getSampleBoardFile, listSampleBoards } from "../../api/boards";
+import { getSiteConfig } from "../../api/auth";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { formatDateStr } from "../../utils/date";
 import type { ImportOptions, SampleBoardSummary } from "../../types";
@@ -26,8 +27,20 @@ interface Props {
   dateFormat?: string;
 }
 
-/** The upload limit, checked again on submit (the server enforces its own). */
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+/**
+ * The import limit until site-config says otherwise: the server's default
+ * (#3166). The real value is `SiteConfig.board_import_max_bytes`, the same
+ * number the server enforces; this fallback only covers a failed fetch or a
+ * server that predates the field, and the server still refuses an oversized file.
+ */
+const DEFAULT_IMPORT_MAX_BYTES = 25 * 1024 * 1024;
+
+/** A limit for the copy: "25 MB", or "1.5 MB" for a limit that is not whole megabytes. */
+function formatImportLimit(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
+  return formatFileSize(bytes);
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -141,6 +154,7 @@ function readDateAnchor(file: File): Promise<string | null> {
 
 export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello, dateFormat }: Props) {
   const [file, setFile] = useState<File | null>(null);
+  const [maxBytes, setMaxBytes] = useState(DEFAULT_IMPORT_MAX_BYTES);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +212,19 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
       });
   }, []);
 
+  // The server's import limit (#3166), so an admin who raised it is not
+  // refused here first. A failed fetch keeps the default; the server decides.
+  useEffect(() => {
+    let cancelled = false;
+    getSiteConfig()
+      .then((config) => {
+        const limit = config.board_import_max_bytes;
+        if (!cancelled && typeof limit === "number" && limit > 0) setMaxBytes(limit);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => {
     loadList();
     return () => {
@@ -248,7 +275,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     setFile(selected);
     resetSelection();
     // An over-limit file is refused on submit; never parse one just to look for an anchor.
-    if (selected && detectFormat(selected) === "JSON" && selected.size <= MAX_IMPORT_BYTES) {
+    if (selected && detectFormat(selected) === "JSON" && selected.size <= maxBytes) {
       const readId = anchorRead.current;
       void readDateAnchor(selected).then((anchor) => {
         if (anchorRead.current === readId) setFileAnchor(anchor);
@@ -324,8 +351,8 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
       return;
     }
 
-    if (file.size > MAX_IMPORT_BYTES) {
-      setError("File is too large. Maximum size is 10 MB.");
+    if (file.size > maxBytes) {
+      setError(`File is too large. Maximum size is ${formatImportLimit(maxBytes)}.`);
       return;
     }
 
@@ -506,7 +533,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
               <div className="flex gap-2.5 bg-surface-hover/50 border border-line-strong rounded-lg px-3 py-2.5 text-xs text-fg-secondary">
                 <span className="shrink-0 text-fg-tertiary mt-px" aria-hidden="true"><InfoIcon size={12} /></span>
                 <div>
-                  <p>Imports are limited to <strong className="text-fg">5,000 cards</strong>, <strong className="text-fg">50 columns</strong>, <strong className="text-fg">100 swimlanes</strong>, and a <strong className="text-fg">10 MB</strong> file. A board with a long history reaches the file size limit sooner, at about 2,000 cards. For larger boards, split into smaller boards before importing.</p>
+                  <p>Imports are limited to <strong className="text-fg">5,000 cards</strong>, <strong className="text-fg">50 columns</strong>, <strong className="text-fg">100 swimlanes</strong>, and a <strong className="text-fg">{formatImportLimit(maxBytes)}</strong> file. A board with a long history can reach the file size limit before the card limit. For larger boards, split into smaller boards before importing.</p>
                   <p><HelpLink topic="board.import" variant="text" /></p>
                 </div>
               </div>

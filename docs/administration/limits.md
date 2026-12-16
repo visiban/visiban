@@ -10,12 +10,13 @@ Every limit on this page has a default that works out of the box; change one onl
 
 | Variable | Description | Default |
 |---|---|---|
-| **`IMPORT_MAX_SIZE_BYTES` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Largest Trello JSON export, **in bytes** | `26214400` (25 MB) |
+| **`IMPORT_MAX_SIZE_BYTES` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Largest import file, **in bytes**: a Trello JSON export and, since 1.3, a native Visiban JSON or CSV import | `26214400` (25 MB) |
 
 **Yes, but:**
 
 - It applies to the [Trello import wizard](../features/trello-import.md). Oversized uploads get `413`.
-- It is separate from `MAX_UPLOAD_SIZE_BYTES`, which caps attachments and native board imports.
+- Since 1.3 it also applies to [native board imports](../features/export-import.md), which accept the **larger** of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB by default). Oversized files get `400` with code `file_too_large`. Before 1.3 a native import was capped by `MAX_UPLOAD_SIZE_BYTES` alone (10 MB by default); an install that raised it keeps that higher limit (#3166).
+- The import dialog reads the native limit from the server (`board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](../api/authentication.md#get-apiv1authsite-config)), states it, and refuses a larger file before uploading it.
 - Helm: `backend.settings.importMaxSizeBytes`.
 - Deprecated alias: `VISIBAN_IMPORT_MAX_SIZE` (see [Deprecated names](configuration.md#deprecated-environment-variable-names)).
 
@@ -23,18 +24,18 @@ Every limit on this page has a default that works out of the box; change one onl
 
 | Import | Cards | Columns / lists | Swimlanes | Rows written | File size |
 |---|---|---|---|---|---|
-| Native JSON | 5,000 (500 before 1.3) | 50 | 100 | 50,000 | `MAX_UPLOAD_SIZE_BYTES` (10 MB) |
-| Native CSV | 5,000 rows | 50 | 100 | 50,000 (1.3+) | `MAX_UPLOAD_SIZE_BYTES` (10 MB) |
+| Native JSON | 5,000 (500 before 1.3) | 50 | 100 | 50,000 | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
+| Native CSV | 5,000 rows | 50 | 100 | 50,000 (1.3+) | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
 | Trello | 5,000 | 50 lists | — | — | `IMPORT_MAX_SIZE_BYTES` (25 MB) |
 
-A native CSV import also caps distinct label names at 1,000 (1.3+). A native JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport). The 50,000-row limit bounds the work of one import: on PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds (#3164). For a native JSON export the 10 MB file limit is usually reached first: typical history fills it at about 2,000 cards.
+A native CSV import also caps distinct label names at 1,000 (1.3+). A native JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport). The 50,000-row limit bounds the work of one import: on PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds (#3164). For a native JSON export with a long history the file limit can be reached first: typical history takes about 5.5 KB per card, so it fills the default 25 MB at about 4,700 cards (it filled the 10 MB limit before 1.3 at about 2,000). Raise `IMPORT_MAX_SIZE_BYTES`, and every proxy in front, to import more.
 
 !!! warning "Every proxy in front must accept the upload"
     The import runs synchronously inside the request, so every hop in front of Django must accept a body this large and wait long enough for the board to be created.
 
-- **Docker Compose nginx** (`nginx/*.conf.template`): `client_max_body_size` is `35M` (25 MB + 10 MB multipart headroom). Raise it if you raise `IMPORT_MAX_SIZE_BYTES`. `proxy_read_timeout` on `/api/` is `90s`, well above the few seconds a capped import takes (about 8 seconds for a native import at its 5,000-card and 50,000-row limits on PostgreSQL).
+- **Docker Compose nginx** (`nginx/*.conf.template`): `client_max_body_size` is `35M` (25 MB + 10 MB multipart headroom). Raise it if you raise `IMPORT_MAX_SIZE_BYTES`, or `MAX_UPLOAD_SIZE_BYTES` past 25 MB. `proxy_read_timeout` on `/api/` is `90s`, well above the few seconds a capped import takes (about 8 seconds for a native import at its 5,000-card and 50,000-row limits on PostgreSQL).
 - **Helm**: nginx `client_max_body_size` and the ingress `proxy-body-size` annotation are derived automatically from the larger of `maxUploadSizeBytes` and `importMaxSizeBytes`.
-- **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least `IMPORT_MAX_SIZE_BYTES` + 10 MB.
+- **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, plus 10 MB.
 - The application server (daphne) and the web client set no request timeout of their own.
 
 ## Attachment limits
@@ -55,7 +56,7 @@ Card attachments are capped per file, per card and per user, and optionally per 
 
 **Yes, but:**
 
-- **`MAX_UPLOAD_SIZE_BYTES`:** also caps native board imports. Helm: `backend.settings.maxUploadSizeBytes`.
+- **`MAX_UPLOAD_SIZE_BYTES`:** a native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES` (1.3+; before 1.3 this alone capped it), see [Import limits](#import-limits). Helm: `backend.settings.maxUploadSizeBytes`.
 - **`ATTACHMENT_MAX_PER_CARD`:** `0` = no limit. Helm: `backend.settings.attachmentMaxPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_CARD`:** counts the file being uploaded. `0` = no limit. Helm: `backend.settings.attachmentMaxBytesPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE`:** see [Storage budgets](#storage-budgets). Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`.

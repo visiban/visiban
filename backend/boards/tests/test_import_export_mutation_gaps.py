@@ -140,12 +140,14 @@ class ImportDispatchErrorTests(ImportBase):
         resp = self.client.post(IMPORT_URL, {}, format="multipart")
         self.assert_400(resp, "No file provided.")
 
-    @override_settings(MAX_UPLOAD_SIZE=1024 * 1024)
+    # Both inputs of native_import_max_bytes (#3166): it takes the larger.
+    @override_settings(MAX_UPLOAD_SIZE=1024 * 1024, VISIBAN_IMPORT_MAX_SIZE=1024 * 1024)
     def test_file_one_byte_over_limit_is_rejected_with_size_in_mb(self):
         resp = self.post(_upload(b"x" * (1024 * 1024 + 1)))
         self.assert_400(resp, "File too large. Maximum size is 1 MB.")
 
-    @override_settings(MAX_UPLOAD_SIZE=1024 * 1024)
+    # Both inputs of native_import_max_bytes (#3166): it takes the larger.
+    @override_settings(MAX_UPLOAD_SIZE=1024 * 1024, VISIBAN_IMPORT_MAX_SIZE=1024 * 1024)
     def test_file_exactly_at_limit_is_not_a_size_error(self):
         resp = self.post(_upload(b"x" * (1024 * 1024)))
         # Falls through to JSON parsing, which is what proves the size gate passed.

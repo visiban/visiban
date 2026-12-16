@@ -420,17 +420,25 @@ class _ImportFixture(_BoardFixture):
 
 
 class ImportBoardGapTests(_ImportFixture):
-    def test_default_upload_cap_is_ten_megabytes(self):
+    def test_default_upload_cap_is_twenty_five_megabytes(self):
+        # Before #3166 the default native import cap was the 10 MB attachment
+        # limit; it is now the larger of that and the 25 MB import limit.
         from django.conf import settings
         from django.core.files.uploadedfile import SimpleUploadedFile
         from django.test import override_settings
 
+        from visiban.import_limits import native_import_max_bytes
+
         with override_settings():
             del settings.MAX_UPLOAD_SIZE
+            del settings.VISIBAN_IMPORT_MAX_SIZE
+            self.assertEqual(native_import_max_bytes(), 25 * 1024 * 1024)
+            # A file over the old 10 MB cap is no longer refused for its size:
+            # it reaches the JSON parser, which is what proves the gate passed.
             big = SimpleUploadedFile("big.json", b"x" * (10 * 1024 * 1024 + 1), "application/json")
             resp = self._post(big)
             self.assertEqual(resp.status_code, 400, resp.content)
-            self.assertEqual(resp.json()["detail"], "File too large. Maximum size is 10 MB.")
+            self.assertEqual(resp.json()["detail"], "The uploaded file is not valid JSON.")
             ok = self._post(_file({
                 "name": "Small", "columns": [{"name": "A", "position": 0}],
                 "swimlanes": [{"name": "L", "position": 0}], "labels": [], "cards": [],

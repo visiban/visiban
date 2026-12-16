@@ -95,6 +95,13 @@ export interface SiteConfig {
    */
   docs_base_url?: string | null;
   /**
+   * Largest file, in bytes, that POST /api/v1/boards/import/ accepts: the larger
+   * of MAX_UPLOAD_SIZE_BYTES and IMPORT_MAX_SIZE_BYTES (#3166). The import dialog
+   * checks a file against it before uploading. Optional: absent from a server
+   * older than 1.3.
+   */
+  board_import_max_bytes?: number;
+  /**
    * Whether the Issue Board Lens is enabled instance-wide (GIT_LENS_ENABLED).
    * Same value as `User.git_lens_enabled` (#1872).
    */

@@ -34,6 +34,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from visiban.demo import demo_reset_schedule
+from visiban.import_limits import native_import_max_bytes
 from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
@@ -1318,6 +1319,13 @@ class SiteConfigView(APIView):
                         "docs.visiban.com). Added in 1.3 (#2604)."
                     ),
                 ),
+                "board_import_max_bytes": drf_serializers.IntegerField(
+                    help_text=(
+                        "Largest file, in bytes, that POST /api/v1/boards/import/ accepts: the "
+                        "larger of MAX_UPLOAD_SIZE_BYTES and IMPORT_MAX_SIZE_BYTES. The import "
+                        "dialog checks a file against it before uploading. Added in 1.3 (#3166)."
+                    ),
+                ),
             },
         ),
     )
@@ -1364,6 +1372,13 @@ class SiteConfigView(APIView):
             # bootstraps instance config from, signed in or not. Read off the
             # row this view already loaded: no extra query.
             "docs_base_url": self._docs_base_url(setting),
+            # #3166: the native import's byte limit, from the same helper the
+            # import endpoint enforces, so the dialog's pre-check and notice
+            # cannot disagree with the server. A deployment size, not a secret:
+            # not caller dependent, carries no credential, and anyone can already
+            # find the transport ceiling by sending a large body to the proxy.
+            # Read from settings: no query.
+            "board_import_max_bytes": native_import_max_bytes(),
         })
 
     @staticmethod

@@ -38,6 +38,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import UserRateThrottle
 from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse, OpenApiTypes
 from visiban.colors import normalize_hex_color
+from visiban.import_limits import native_import_max_bytes
 from visiban.parsers import LimitedMultiPartParser
 
 
@@ -3239,7 +3240,9 @@ class BoardImportExportMixin:
         if not file:
             return Response({"detail": "No file provided.", "code": ImportErrorCode.NO_FILE}, status=status.HTTP_400_BAD_REQUEST)
 
-        max_size = getattr(django_settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
+        # The larger of MAX_UPLOAD_SIZE and VISIBAN_IMPORT_MAX_SIZE (#3166); the same
+        # value /auth/site-config/ gives the import dialog for its pre-check.
+        max_size = native_import_max_bytes()
         if file.size > max_size:
             return Response(
                 {"detail": f"File too large. Maximum size is {max_size // (1024 * 1024)} MB.", "code": ImportErrorCode.FILE_TOO_LARGE},
