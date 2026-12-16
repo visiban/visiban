@@ -98,7 +98,8 @@ test.describe('board phone layout', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
     const small = await smallControls(page, ['[data-testid="phone-board"]', '[data-testid="show-chips"]', '[role="banner"]', '[data-testid="shell-fallback-bar"]', 'nav[aria-label="Board toolbar"]'])
-    expect(small).toEqual([])
+    // The quick-filter chips are 32px on a fine pointer and 44px on a coarse one (#3123); this project has no touch.
+    expect(small.filter((c) => !/^BUTTON (Overdue|Stale|Due soon)/.test(c))).toEqual([])
     expect(await overlappingControls(page)).toEqual([])
     const faces = await page.locator('[data-testid="phone-board"] [data-card-id]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
     expect(faces.length).toBeGreaterThan(0)
@@ -121,12 +122,13 @@ test.describe('board phone layout', () => {
       const box = (await ctl.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(390)
-      expect(box.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1)
+      // Star and Health are on header line 2 now (#3126), under the name.
+      expect(box.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1)
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5)
     }
     // The name truncates with an ellipsis instead of pushing the controls out.
-    // The board switcher's label span carries the truncation (#2473).
-    expect(await nameBtn.locator('span.truncate').evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')).toBe(true)
+    // The name wraps to two lines and clamps with an ellipsis (#3126).
+    expect(await nameBtn.getByTestId('board-name-text').evaluate((el) => getComputedStyle(el).webkitLineClamp)).toBe('2')
     expect(await overlappingControls(page)).toEqual([])
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
@@ -152,35 +154,38 @@ test.describe('board phone layout', () => {
     expect((await markAll.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
   })
 
-  test('the header and toolbar show icon buttons for Search, Activity and Filter, with names and the four tabs (#2333)', async ({ page }) => {
+  test('the header and toolbar show Search, Activity, Board actions, labeled Filters, Lanes and View, and the tabs (#2333, #3126)', async ({ page }) => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
-    // View has no button of its own on phones: the Filter button opens it (#2340).
-    await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', 'Activity', 'Board actions']) {
-      const btn = toolbar.getByRole('button', { name })
+    const banner = page.getByRole('banner')
+    // Filters, Lanes and View are labeled buttons in the toolbar's action row (#3126); Activity and Board actions are in the header.
+    for (const btn of [toolbar.getByRole('button', { name: /^Filters/ }), toolbar.getByTestId('lanes-menu-trigger'), toolbar.getByTestId('view-menu-trigger')]) {
+      await expect(btn).toBeVisible()
+      expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await expect(btn).not.toHaveText('')
+    }
+    for (const name of ['Activity', 'Board actions']) {
+      const btn = banner.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
       expect(box!.width).toBeGreaterThanOrEqual(43.5)
       expect(box!.height).toBeGreaterThanOrEqual(43.5)
-      // Icon-only: the visible label is gone, the accessible name stays.
-      expect(box!.width).toBeLessThan(60)
     }
     for (const tab of ['Board', 'Summary', 'Analytics']) {
       await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}(?! actions)`) })).toBeVisible()
     }
-    await expect(page.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Notifications/ })).toBeVisible()
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Open navigation' })).toBeVisible()
+    await expect(banner.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
+    await expect(banner.getByRole('button', { name: /^Notifications/ })).toBeVisible()
+    await expect(banner.getByRole('button', { name: 'Open navigation' })).toBeVisible()
   })
 
-  test('the navigation bar and the app header are one row, over the toolbar and tabs (#2344)', async ({ page }) => {
+  test('the navigation bar and the app header share line 1, over the toolbar and tabs (#2344, #3126)', async ({ page }) => {
     await expect(page.getByTestId('shell-fallback-bar')).toHaveCount(0)
     const banner = page.getByRole('banner')
     const hamburger = banner.getByRole('button', { name: 'Open navigation' })
     const nameBtn = banner.getByRole('button', { name: `${BOARD_FULL.name}, switch board` })
     const search = banner.getByRole('button', { name: /^Search/ })
     const [hb, nb, sb, bb] = await Promise.all([hamburger.boundingBox(), nameBtn.boundingBox(), search.boundingBox(), banner.boundingBox()])
-    // One row: the hamburger, the board name and the header icons share a line.
+    // Line 1: the hamburger, the board name and Search share a line.
     for (const box of [hb!, nb!, sb!]) {
       expect(box.y).toBeGreaterThanOrEqual(bb!.y - 1)
       expect(box.y + box.height).toBeLessThanOrEqual(bb!.y + bb!.height + 1)
@@ -188,26 +193,28 @@ test.describe('board phone layout', () => {
     expect(hb!.x + hb!.width).toBeLessThanOrEqual(nb!.x + 1)
     expect(nb!.x + nb!.width).toBeLessThanOrEqual(sb!.x + 1)
     expect(bb!.y).toBeLessThan(1)
-    // Header row, then one toolbar row (tabs plus Filter, Activity and More): the separate navigation bar no longer adds a third (#2348).
+    // The header is two lines (#3126); the toolbar sits under it.
     const toolbar = (await page.getByRole('navigation', { name: 'Board toolbar' }).boundingBox())!
-    expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(96)
+    expect(toolbar.y).toBeGreaterThanOrEqual(bb!.y + bb!.height - 1)
     await hamburger.click()
     await expect(page.getByRole('dialog', { name: 'Main navigation' })).toBeVisible()
   })
 
-  test('the header and toolbar stay on one row, 44px, without overlap in dark mode (#2344)', async ({ page }) => {
+  test('the header and toolbar stack without overlap, 44px, in dark mode (#2344, #3126)', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.reload()
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const toolbar = (await page.getByRole('navigation', { name: 'Board toolbar' }).boundingBox())!
-    expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(96)
+    const banner = (await page.getByRole('banner').boundingBox())!
+    expect(toolbar.y).toBeGreaterThanOrEqual(banner.y + banner.height - 1)
     expect(await overlappingControls(page)).toEqual([])
-    expect(await smallControls(page, ['[role="banner"]', 'nav[aria-label="Board toolbar"]'])).toEqual([])
+    const small = await smallControls(page, ['[role="banner"]', 'nav[aria-label="Board toolbar"]'])
+    expect(small.filter((c) => !/^BUTTON (Overdue|Stale|Due soon)/.test(c))).toEqual([])
   })
 
   test('the Filter button opens the View options too, and focus comes back to it (#2340)', async ({ page }) => {
-    const filter = page.getByRole('button', { name: 'Filters and view options' })
+    const filter = page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ })
     await filter.click()
     const filterPanel = page.getByTestId('filter-panel')
     await expect(filterPanel).toBeVisible()
@@ -227,7 +234,7 @@ test.describe('board phone layout', () => {
   })
 
   test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
-    const filter = page.getByRole('button', { name: 'Filters and view options' })
+    const filter = page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ })
     await filter.click()
     const sheet = page.getByTestId('filter-panel')
     await expect(sheet).toHaveAttribute('data-sheet', 'open')
@@ -268,7 +275,7 @@ test.describe('board phone layout', () => {
     await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [def(1, 'Estimate', 'number'), def(2, 'Review by', 'date')] } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}?f_blocked=1`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     const filterPanel = page.getByTestId('filter-panel')
     await sweep('[data-testid="filter-panel"]')
     // Custom-field rows (number, date) sit behind the Advanced disclosure (#3176).
@@ -313,7 +320,7 @@ test.describe('board phone layout', () => {
   test('a single-select facet menu is not clipped by the sideways-scrolling filter bar (#2697)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     await barSettled(page)
@@ -346,7 +353,7 @@ test.describe('board phone layout', () => {
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const rowHeights = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
     // Facet menus render at document.body, so they carry their own rules. The option's checkbox is a decorative 16px mark inside a 44px row (intended).
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     await barSettled(page)
@@ -414,7 +421,7 @@ test.describe('board phone layout', () => {
     const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right, fade: el.getAttribute('data-fade') }))
     expect(m.sw).toBeGreaterThan(m.cw)
     expect(m.fade).toBe('true')
-    const filter = await page.getByRole('button', { name: 'Filters and view options' }).boundingBox()
+    const filter = await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).boundingBox()
     expect(m.right).toBeLessThanOrEqual(filter!.x + 0.5)
     // Switching to the last tab scrolls it into view.
     await page.getByRole('button', { name: 'Analytics' }).click()
