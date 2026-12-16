@@ -22,7 +22,7 @@ Single-letter shortcuts are suppressed when focus is in an input, textarea, sele
 
 Two more rules:
 
-- **An open card or card summary keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
+- **An open card or card summary keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>V</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it, and the board's arrow keys between cards stay off. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
 - **An open dialog or menu keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. No single-key board shortcut fires while a dialog is open (the shortcuts overlay, Board settings, export, an Analytics drill-down, the Filter panel), or while focus is in the board switcher or the Lane order popover. The card and card summary follow the rule above. <kbd>Space</kbd> inside a dialog, card or popover presses the focused control instead of arming board panning. The onboarding tour is the exception: <kbd>F</kbd> and <kbd>C</kbd> work while it shows, and <kbd>Space</kbd> arms panning on its **Pan the board** step.
 - **A single-letter shortcut never fires with Ctrl, ⌘ or Alt held** <span class="vb-version" title="Added in 1.3">1.3+</span>. Visiban's own chords, such as <kbd>⌘K</kbd>, <kbd>⌘⇧L</kbd> and <kbd>⌘⇧E</kbd> (<kbd>Ctrl</kbd> on Linux and Windows), still work; copy, find, select all and your browser's other chords behave as usual on the board.
 
@@ -104,12 +104,25 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 
 | Shortcut | Action |
 |---|---|
+| <kbd>↑</kbd> / <kbd>↓</kbd> | *(1.3+)* Go to the card above or below in the same column; at the end of a lane, on into the same column of the next lane |
+| <kbd>←</kbd> / <kbd>→</kbd> | *(1.3+)* Go to the card in the next column (or sub-column) of the same lane that has cards, at the same place in the list, or its last card |
+| <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in the card's cell |
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
+| <kbd>V</kbd> | *(1.3+)* Open the focused card's [actions menu](cards.md#card-actions-menu) with **Move to…** open |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
+
+<a id="move-between-cards"></a>
+
+**Moving between cards** <span class="vb-version" title="Added in 1.3">1.3+</span>. The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>V</kbd> work while a card on the board has focus (press <kbd>Tab</kbd> to reach one):
+
+- **Only the cards you can see count.** A card hidden by a filter, archived, or in a hidden or collapsed column or a collapsed lane (lane focus collapses the others) is skipped. In a column split into [sub-columns](sub-columns.md#sub-columns-and-tracks), each sub-column counts as a column.
+- **Nothing wraps.** At the top or bottom of a column, or the first or last column of a lane, the key does nothing and focus stays. <kbd>←</kbd> and <kbd>→</kbd> never change lane; <kbd>↑</kbd> and <kbd>↓</kbd> never change column. The card you land on scrolls into view. In the compact layout, where a cell shows cards two across, <kbd>↑</kbd> and <kbd>↓</kbd> follow reading order across the cell's two columns.
+- **<kbd>V</kbd> opens Move to… directly.** Columns that would refuse the card are marked, as while dragging. <kbd>Esc</kbd> closes the menu and returns focus to the card; <kbd>←</kbd> goes back to the rest of the menu. With cards selected, it moves the selection, like <kbd>Shift+F10</kbd>. If your role can't move the card, the menu opens on **Move to…** with the reason. After a move, focus follows the card to its new column.
+- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children mode or in the Matrix (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
 
 ## Card sheet
 
@@ -245,7 +258,7 @@ Hovering a card never makes it the target. With none of these, typing a card com
 
 Commands ending in **…** open a second list (columns, people, priorities). **Block card…** closes the palette and opens the card with the block reason ready to type. A command your role can't use is listed, dimmed with the reason, only when you type its name.
 
-No new single-letter shortcut was added for card actions: block a card with <kbd>Menu</kbd> → **Block card…**, or <kbd>⌘K</kbd>, type "bl", <kbd>Enter</kbd>.
+The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused card). For the rest, block a card with <kbd>Menu</kbd> → **Block card…**, or <kbd>⌘K</kbd>, type "bl", <kbd>Enter</kbd>.
 
 <a id="help"></a>
 

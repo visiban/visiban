@@ -67,6 +67,12 @@ interface Props {
    * picked: the server decides. Omitted or empty: nothing is marked.
    */
   moveRefusals?: ReadonlyMap<number, TrippedLimit>;
+  /**
+   * Open with this submenu already showing (#3139: V on a focused board card opens Move to…).
+   * When its entry is disabled, focus lands on that entry instead and its reason is announced,
+   * exactly as activating it would. Omitted: focus on the first item.
+   */
+  initialSubmenu?: "move";
   onAction: (action: CardActionId, value?: number | string | null) => void;
   /** Called on every close; `escape`/`tab` mean focus should return to the target card. */
   onClose: (reason: CardMenuCloseReason) => void;
@@ -83,7 +89,7 @@ interface Props {
  * second line (never hidden), so a keyboard user can read why; activating one
  * does nothing and re-announces the reason.
  */
-export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, onAction, onClose }: Props) {
+export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, initialSubmenu, onAction, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
@@ -132,9 +138,23 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   }, [submenu]);
 
   // Focus only after placement: browsers ignore focus() on a hidden element.
+  const initialSubmenuDone = useRef(false);
   useEffect(() => {
     if (top === null) return;
+    if (initialSubmenu && !initialSubmenuDone.current) {
+      // Once, at the first placement: a later re-placement must not reopen a submenu the user closed.
+      initialSubmenuDone.current = true;
+      const idx = flat.findIndex((e) => e.id === initialSubmenu);
+      if (idx >= 0) {
+        itemRefs.current[idx]?.focus();
+        // A disabled entry speaks its reason through aria-describedby on focus; announcing it in
+        // the live region as well would read it twice.
+        if (flat[idx].enabled) activate(flat[idx], idx);
+        return;
+      }
+    }
     itemRefs.current[0]?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on placement only; flat and activate are read at that moment
   }, [top]);
   useEffect(() => {
     if (subTop === null || subLeft === null) return;
@@ -167,8 +187,12 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   }, [onClose]);
 
   const parentIndex = (id: Submenu) => flat.findIndex((e) => e.id === id);
+  // The submenu the menu opened with (V, #3139) until the user leaves it: Escape from there closes
+  // the whole menu, one key out for the one key in. After ← the usual two steps apply.
+  const openedAt = useRef<Submenu | null>(initialSubmenu ?? null);
   const closeSubmenu = () => {
     cancelGrace();
+    openedAt.current = null;
     if (!submenu) return;
     const idx = parentIndex(submenu.id);
     setSubmenu(null);
@@ -177,6 +201,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
 
   // One entry for both levels: a submenu closes first, then the menu.
   useEscapeStack(() => {
+    if (submenu && submenu.id === openedAt.current) { onClose("escape"); return; }
     if (submenu) { closeSubmenu(); return; }
     onClose("escape");
   }, CARD_MENU_ESCAPE_PRIORITY);

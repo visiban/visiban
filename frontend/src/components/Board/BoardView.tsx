@@ -74,6 +74,7 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
+import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
 import { descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
@@ -2345,7 +2346,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // which cards it would act on with CARD_TARGET_QUERY_EVENT and dispatching
   // CARD_ACTION_EVENT. Availability comes from cardActionEntries(), the same
   // role gating as the bulk toolbar and the card detail sheet.
-  const [cardMenu, setCardMenu] = useState<{ cardIds: number[]; originId: number; anchor: CardMenuAnchor } | null>(null);
+  const [cardMenu, setCardMenu] = useState<{ cardIds: number[]; originId: number; anchor: CardMenuAnchor; submenu?: "move" } | null>(null);
   // Bumped by a ?card=&tab= deep link so an already-open card switches tab (#967).
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
@@ -2467,8 +2468,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
 
-  const openCardMenu = useCallback((card: Card, anchor: CardMenuAnchor) => {
-    setCardMenu({ cardIds: contextMenuTargetIds(card.id, cardActionStateRef.current.selectedCardIds), originId: card.id, anchor });
+  const openCardMenu = useCallback((card: Card, anchor: CardMenuAnchor, submenu?: "move") => {
+    setCardMenu({ cardIds: contextMenuTargetIds(card.id, cardActionStateRef.current.selectedCardIds), originId: card.id, anchor, submenu });
   }, []);
 
   // Card face click (#2358): a plain click opens the detail panel (swapping it when
@@ -2558,8 +2559,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const target = parseMoveChoice(value as number | string | null);
         const column = target ? current.columns.find((c) => c.id === target.columnId) : undefined;
         if (!target || !column) return;
+        // The menu hands focus back to the card before the move runs (closeCardMenu). The move
+        // remounts the card in its new cell and the old element takes focus with it, so a keyboard
+        // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
+        const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         r.done.forEach((c) => onCardUpdated(c));
+        if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
         notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, (c, to) => moveBack(c, to, c.swimlane, target.gatesPassed));
@@ -3986,6 +3992,45 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
     [hiddenColumnIds, collapsedColumnIds, collapsedSwimlaneIds, showSubColumns],
   );
+  // Keys on a focused board card (#3139): the arrows, Home and End move focus to another card
+  // (`boardCardNavTarget`), and V opens the card actions menu at Move to…. One handler on the
+  // board region instead of a callback per card, so no cell re-renders for it. It acts only on a
+  // key pressed on a card root itself: a checkbox, chip or menu button inside the face keeps its
+  // own keys, and so do text fields (they are never a card root). The phone board, Children mode
+  // and the Matrix have their own keys. Not with Ctrl, ⌘ or Alt (Alt+arrow is the card sheet's,
+  // the rest the browser's), not mid-drag, and not while the card sheet or peek is open: those
+  // own the keyboard, and the context menu is withheld then too.
+  const onBoardCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isImeComposing(e)) return;
+    if (isPhone || childrenMode || matrixMode || view !== "board" || activeCard || activeColumn || activeSwimlane) return;
+    if (selectedCard || peekCardId !== null) return;
+    const el = e.target;
+    // Absent input (#1075): no card root, or one outside a grid cell (a portaled face), does nothing.
+    if (!(el instanceof HTMLElement) || !el.hasAttribute("data-card-id") || !el.closest("[data-board-cell]")) return;
+    const card = board.cards.find((c) => c.id === Number(el.dataset.cardId));
+    if (!card) return;
+    if (e.key === "v" || e.key === "V") {
+      // Shift+V is not V: a shifted letter is left free, as for every single-key shortcut.
+      // A viewer gets the menu too: Move shows why it is not offered, as from Shift+F10.
+      if (e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = el.getBoundingClientRect();
+      openCardMenu(card, { top: r.top, bottom: r.bottom, left: r.left }, "move");
+      return;
+    }
+    if (e.shiftKey || !BOARD_CARD_NAV_KEYS.has(e.key)) return;
+    // Always claimed, even at an edge: otherwise the scroll box would scroll by the same key.
+    e.preventDefault();
+    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn);
+    if (targetId == null) return;
+    const next = findBoardCardElement(targetId);
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    // `nearest`, so a step inside the view never moves the board; the scroller's scroll-padding
+    // keeps the card clear of the sticky column header and lane band when it does.
+    next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  };
   // Drop forecast (#2930): when a card drag starts, every drawn cell that would refuse the card,
   // looked up by the cells (never recomputed per cell or per pointer move). Drawn = the same
   // hidden / collapsed rule as above, so the marks and the announced count match the screen.
@@ -5629,7 +5674,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
           data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
@@ -6049,6 +6094,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
+            initialSubmenu={cardMenu.submenu}
             reorder={menuCards.length === 1 ? [
               ...reorderChoices(cellOrderOf(board.cards, menuCards[0], filteredCardIds, board.columns.find((c) => c.id === menuCards[0].column))),
               ...subColumnChoices(subColumnNeighbors(menuCards[0], board.columns)),
