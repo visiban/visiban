@@ -768,7 +768,7 @@ export default function FilterPanel({
   const totalFields = rows.length + laneFields.filter((f) => !isLaneBuiltinField(f.id)).length;
   const grouped = totalFields >= GROUPED_AT;
   // #2692 sections (no query): who was active at open, then Recent, then the grouped rest.
-  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && openActive.has(r.id));
+  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && (openActive.has(r.id) || (isAdvancedRow(r.id) && !advancedOpen)));
   const activeIds = new Set<string>(activeRows.map((r) => r.id));
   const restRows = rows.filter((r) => !activeIds.has(r.id));
   const recentRows = needle || !grouped
@@ -1208,6 +1208,7 @@ export default function FilterPanel({
                   type="button"
                   aria-expanded={advancedOpen}
                   aria-controls={`${id}-adv-body`}
+                  aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${filters.cardJoin === "or" ? ", matching any" : ""}` : undefined}
                   onClick={toggleAdvanced}
                   {...roving("adv")}
                   className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 max-sm:min-h-11 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
@@ -1215,7 +1216,7 @@ export default function FilterPanel({
                   <span>Advanced</span>
                   <span className="flex items-center gap-1.5 font-normal normal-case">
                     {filters.cardJoin === "or" && <span data-testid="filter-panel-advanced-any">Matching any</span>}
-                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-label={`${advActiveCount} active`} className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount}</span>}
+                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount}</span>}
                   </span>
                 </button>
               </h3>

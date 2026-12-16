@@ -28,6 +28,18 @@ function setup(filters: FilterState = EMPTY_FILTER) {
   );
   return onChange;
 }
+function setupWithRerender() {
+  const make = (filters: FilterState) => (
+    <FilterPanel
+      board={{ id: 1, uid: "b", name: "B", cards: [], swimlanes: [], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] } as unknown as BoardFull}
+      filters={filters} onChange={vi.fn()} activeCount={countActiveFilters(filters)} icon={null}
+      savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
+      onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()}
+    />
+  );
+  const r = render(make(EMPTY_FILTER));
+  return { rerender: (f: FilterState) => r.rerender(make(f)) };
+}
 const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.click(screen.getByRole("button", { name: /^Filters/ })); };
 const advancedButton = () => screen.getByRole("button", { name: /^Advanced/ });
 
@@ -119,5 +131,16 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
     expect(screen.getAllByRole("button", { name: /Region/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /^Advanced/ })).toBeNull();
+  });
+
+  it("moves an advanced filter set while open into Active when Advanced is closed", async () => {
+    const u = userEvent.setup();
+    const { rerender } = setupWithRerender();
+    await openPanel(u);
+    await u.click(advancedButton());
+    rerender({ ...EMPTY_FILTER, trackStates: ["open"] });
+    await u.click(advancedButton());
+    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    expect(advancedButton()).toHaveAccessibleName("Advanced, 1 active");
   });
 });
