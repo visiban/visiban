@@ -202,7 +202,7 @@ export const sendAdminTestEmail = () =>
  * `status` other than "all" filters server-side before paging (#2501); "all" is the server default and is not sent.
  * Likewise `ordering` (#3184): "username" is the default and is not sent.
  */
-export const getAdminUsers = (params?: { search?: string; offset?: number; status?: AdminUserStatus; ordering?: AdminUserOrdering }) => {
+export const getAdminUsers = (params?: { search?: string; offset?: number; page_size?: number; status?: AdminUserStatus; ordering?: AdminUserOrdering }) => {
   const { status, ordering, ...rest } = params ?? {};
   return client.get<AdminUserList>(
     "/api/v1/admin/users/",

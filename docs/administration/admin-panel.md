@@ -123,7 +123,8 @@ The **Inactive** filter lists active accounts with **no sign-in and no personal 
 **Yes, but:**
 
 - A "sign-in" means signing in through the browser (password or a sign-in provider). Using a [personal access token](../features/personal-access-tokens.md) or the MCP server does not update **Last sign-in**. So a person who works only through the API can show **never**.
-- **Inactive** also checks token use, so that person is left out of **Inactive** while their token is in use. That is why the activity line and the **Inactive** count need not add up.
+- **Inactive** also checks personal access token use, so that person is left out of **Inactive** while their token is in use. That is why the activity line and the **Inactive** count need not add up.
+- Use of the older API token that `POST /api/v1/auth/login/` returns is not recorded, so a script that signed in that way more than 90 days ago and has used the token since shows as **Inactive**. Deactivating it revokes that token. Check with its owner before deactivating an account that might be a script.
 - A browser session lasts about two weeks without signing in again. Someone who uses Visiban every day can therefore show a last sign-in up to two weeks old. Read the 7-day count as "signed in this week", not "used it this week".
 - Site admins (and tokens with the `admin` scope) are the only ones who can see last sign-in times. They are not shown on board member lists or profiles.
 

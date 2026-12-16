@@ -149,7 +149,7 @@ describe('bulk actions (#3185)', () => {
     const reactivate = within(bar()).getByRole('button', { name: /^Reactivate/ })
     expect(reactivate).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(reactivate)
-    expect(within(bar()).getByRole('status')).toHaveTextContent('None of the selected accounts are deactivated')
+    await waitFor(() => expect(within(bar()).getByRole('status')).toHaveTextContent('None of the selected accounts are deactivated'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -200,6 +200,26 @@ describe('bulk actions (#3185)', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Demote 1' }))
     await waitFor(() => expect(screen.getByText('No accounts changed, 1 skipped')).toBeInTheDocument())
     expect(screen.getByText('Skipped: Cannot demote the last active site admin.')).toBeInTheDocument()
+  })
+
+  it('Cancel on the confirm returns focus to the bar action that opened it', async () => {
+    await renderUsers()
+    fireEvent.click(within(usersList()).getByLabelText('Select Alice'))
+    const deactivate = within(bar()).getByRole('button', { name: /^Deactivate/ })
+    deactivate.focus()
+    fireEvent.click(deactivate)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(within(bar()).getByRole('button', { name: /^Deactivate/ })).toHaveFocus())
+  })
+
+  it('a row deactivation re-reads only the counts, one row', async () => {
+    await renderUsers()
+    const r = within(rowOf('Alice'))
+    fireEvent.click(r.getByRole('button', { name: 'Deactivate Alice' }))
+    fireEvent.click(await r.findByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => expect(api.getAdminUsers).toHaveBeenCalledWith(expect.objectContaining({ page_size: 1, offset: 0 })))
   })
 
   it('changing the search, filter or sort clears the selection', async () => {

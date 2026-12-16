@@ -57,8 +57,8 @@ export default function UsersBulkBar({ selected, actor, message, onAction, onRef
                 onClick={() => (enabled ? onAction(a.id) : onRefused(a.none))}
                 className={`${TOUCH} inline-flex items-center justify-center px-3 rounded text-sm font-medium border transition focus:outline-none focus:ring-2 ${
                   a.danger
-                    ? "bg-surface border-danger/40 text-danger hover:bg-danger/20 hover:text-danger-on-tint focus:ring-danger-emphasis"
-                    : "bg-surface border-line-strong text-fg hover:bg-surface-hover focus:ring-primary-emphasis"
+                    ? "bg-surface border-danger/40 text-danger hover:bg-danger/20 hover:text-danger-on-tint aria-disabled:hover:bg-surface aria-disabled:hover:text-danger focus:ring-danger-emphasis"
+                    : "bg-surface border-line-strong text-fg hover:bg-surface-hover aria-disabled:hover:bg-surface focus:ring-primary-emphasis"
                 } aria-disabled:opacity-40 aria-disabled:cursor-not-allowed`}
               >
                 {a.label}
@@ -81,7 +81,7 @@ export default function UsersBulkBar({ selected, actor, message, onAction, onRef
         </button>
       </div>
       {/* Persistent slot (cards.md § Bulk operations): a refusal reason or the last run's summary. */}
-      <p role="status" aria-live="polite" className="text-xs text-fg-secondary empty:hidden mt-1 max-w-md">{message ?? ""}</p>
+      <p role="status" aria-live="polite" aria-atomic="true" title={message ?? undefined} className="text-xs text-fg-secondary empty:hidden mt-1 max-w-md line-clamp-2">{message ?? ""}</p>
     </div>
   );
 }

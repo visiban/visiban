@@ -10,6 +10,9 @@ import { bulkSummary, HALTED_REASON, type BulkAction, type BulkPhase, type BulkR
  * the whole run so the page cannot change under it. A bottom sheet on phones.
  */
 const nameOf = (u: AdminUser) => u.display_name || u.username;
+/** The account number a screen reader hears: the first, every fifth, and the last. */
+const announced = ({ done, total }: { done: number; total: number }) =>
+  Math.min(total, done < 1 ? 1 : done >= total - 1 ? total : Math.floor((done + 1) / 5) * 5 || 1);
 const accounts = (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`;
 
 const CONFIRM_TITLE: Record<BulkAction, (n: number) => string> = {
@@ -131,11 +134,24 @@ export default function UsersBulkDialog({
       {running && (
         <div className="flex flex-col gap-3 text-sm">
           <progress className="w-full accent-primary" max={progress.total} value={progress.done} aria-label="Progress" />
-          <p role="status" className="text-fg-secondary">
+          <p aria-hidden="true" className="text-fg-secondary">
             {stopping ? "Stopping after the current account…" : `${RUNNING_VERB[action]} ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`}
           </p>
+          {/* Announced every fifth account, not every one, so a long run is not a stream of speech. */}
+          <p role="status" className="sr-only">
+            {stopping ? "Stopping after the current account" : `${RUNNING_VERB[action]} ${announced(progress)} of ${progress.total}`}
+          </p>
           <div className="flex justify-end">
-            <Button variant="quiet" onClick={onStop} disabled={stopping} aria-busy={stopping || undefined}>
+            {/* Focus moves here from the confirm button, which unmounts. aria-disabled, not disabled, once
+                pressed, so focus stays on it. */}
+            <Button
+              variant="quiet"
+              autoFocus
+              onClick={() => { if (!stopping) onStop(); }}
+              aria-disabled={stopping || undefined}
+              aria-busy={stopping || undefined}
+              className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+            >
               {stopping ? "Stopping…" : "Stop after this one"}
             </Button>
           </div>

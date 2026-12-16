@@ -614,7 +614,7 @@ Create a new local account. Site admin only.
 | `password` | Yes | Minimum 12 characters |
 | `force_password_reset` | No | Default `true` — the user must set a new password on first login |
 
-Returns `201 Created` with the new user object. The response does **not** include the password — copy it before closing if needed.
+Returns `201 Created` with the new user object (`last_login` is `null` until the first sign-in, *1.3+*). The response does **not** include the password — copy it before closing if needed.
 
 > **Added in 1.2**
 
@@ -706,6 +706,7 @@ If the target user owns boards, you must supply a `transfers` list mapping each 
   "has_completed_tour": true,
   "must_change_password": false,
   "date_joined": "2025-11-02T08:00:00Z",
+  "last_login": "2026-11-20T14:05:41Z",
   "owned_boards": []
 }
 ```

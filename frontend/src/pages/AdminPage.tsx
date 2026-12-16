@@ -1399,12 +1399,13 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   /**
    * Re-read the pill and activity counts without reloading the list. A change of `is_active` can
    * move an account in or out of Inactive, which the row cannot tell (token use), so the server
-   * recounts. One row is enough: only the counts are read.
+   * recounts. One row is enough: only the counts are read, so `page_size=1` keeps the server from
+   * serializing a page nobody shows.
    */
   const refreshCounts = useCallback(async () => {
     const q = queryRef.current;
     try {
-      const data = await getAdminUsers({ search: q.search || undefined, offset: 0, status: q.statusFilter, ordering: q.ordering });
+      const data = await getAdminUsers({ search: q.search || undefined, offset: 0, page_size: 1, status: q.statusFilter });
       setCounts(data.counts ?? null);
       setActivity(data.activity ?? null);
     } catch {
@@ -1866,7 +1867,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       {/* List toolbar (#3184, #3185): select every selectable row on this page, and the sort. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {selectableUsers.length > 0 && !loading && !error ? (
-          <label className="inline-flex items-center gap-2 min-h-11 sm:min-h-9 text-sm text-fg-secondary cursor-pointer">
+          <label className="inline-flex items-center gap-2 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary cursor-pointer">
             <input
               ref={selectAllRef}
               type="checkbox"
@@ -1878,7 +1879,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
           </label>
         ) : <span />}
         <div className="flex items-center gap-2">
-          <span id="admin-user-sort-label" className="text-sm text-fg-secondary">Sort</span>
+          <span aria-hidden="true" className="text-sm text-fg-secondary">Sort</span>
           <SelectDropdown
             value={ordering}
             onChange={(v) => handleOrderingChange(v)}
@@ -1965,7 +1966,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                           <span className="text-xs text-fg-secondary">@{u.username}</span>
                         </div>
                         <span className="min-w-0 break-all text-fg-secondary md:flex-1" title={u.email}>{u.email}</span>
-                        <span className="text-xs text-fg-secondary md:w-40 flex flex-col">
+                        <span className="text-xs text-fg-secondary md:w-48 flex flex-col">
                           <span>Joined {formatDate(u.date_joined)}</span>
                           {signIn.absolute ? (
                             <span title={signIn.absolute}>
@@ -2127,13 +2128,18 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       {/* Room under the pager for the fixed bulk bar, so the last row stays reachable (#3185). */}
       {selectedUsers.length > 0 && <div aria-hidden="true" className="h-[var(--bulk-toolbar-h,0px)]" />}
 
-      {selectedUsers.length > 0 && bulk.phase === "idle" && (
+      {/* Kept mounted through the confirm step, so Cancel returns focus to the action that opened it. */}
+      {selectedUsers.length > 0 && (bulk.phase === "idle" || bulk.phase === "confirm") && (
         <UsersBulkBar
           selected={selectedUsers}
           actor={currentUser}
           message={bulkMessage}
           onAction={(a) => { setBulkMessage(null); bulk.start(a, selectedUsers); }}
-          onRefused={setBulkMessage}
+          onRefused={(reason) => {
+            // Cleared, then set on the next tick, so repeating the same refusal is announced again.
+            setBulkMessage(null);
+            setTimeout(() => setBulkMessage(reason), 0);
+          }}
           onClear={() => { setSelectedIds(new Set()); setBulkMessage(null); }}
         />
       )}
