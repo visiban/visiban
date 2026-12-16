@@ -2375,6 +2375,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setTourCardId(null);
     setSelectedCard((open) => (open && open.id === id ? null : open));
   }, []);
+  // The tour card closed some other way (a swap, a delete, the card going away over the socket): forget it, so the
+  // same card opened later by hand opens on the remembered tab and the tour never closes it.
+  useEffect(() => {
+    if (tourCardIdRef.current != null && selectedCard?.id !== tourCardIdRef.current) {
+      tourCardIdRef.current = null;
+      setTourCardId(null);
+    }
+  }, [selectedCard]);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
   const [whyStaleRequest, setWhyStaleRequest] = useState<number | undefined>(undefined);

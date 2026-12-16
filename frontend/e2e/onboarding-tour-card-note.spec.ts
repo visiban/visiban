@@ -58,7 +58,7 @@ for (const size of SIZES) {
       const sheet = page.getByTestId('card-detail-dialog')
       await expect(sheet).toBeVisible()
       await expect(sheet.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
-      await expect(page.getByRole('heading', { name: 'Add a note' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Add a comment' })).toBeVisible()
       // Focus comes back to the tour from the sheet's Close button.
       await expect(tooltip(page).getByRole('button', { name: 'Next' })).toBeFocused()
 
@@ -80,13 +80,13 @@ for (const size of SIZES) {
       await expect(page.getByTestId('card-detail-dialog').getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
     })
 
-    test('one Escape on Add a note ends the tour and closes the card it opened', async ({ page }) => {
+    test('one Escape on Add a comment ends the tour and closes the card it opened', async ({ page }) => {
       const completions = await setUp(page)
       await page.goto(`/boards/${BOARD_FULL.id}`)
       await expect(tooltip(page)).toBeVisible({ timeout: 10_000 })
       await toCardStep(page)
       await tooltip(page).getByRole('button', { name: 'Open card' }).click()
-      await expect(page.getByRole('heading', { name: 'Add a note' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Add a comment' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('onboarding-tour')).toBeHidden()
       await expect(page.getByTestId('card-detail-dialog')).toBeHidden()

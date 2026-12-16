@@ -20,7 +20,7 @@ vi.mock('../api/auth', () => ({
 }))
 
 import React from 'react'
-import OnboardingTour, { placeTooltip } from '../components/Board/OnboardingTour'
+import OnboardingTour, { buildTourSteps, placeTooltip } from '../components/Board/OnboardingTour'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
 
@@ -105,7 +105,7 @@ describe('OnboardingTour', () => {
     expect(screen.getByTestId('onboarding-tour')).toBeTruthy()
   })
 
-  // #3183: without a way to comment (a viewer, the demo) there is no "Add a note" step.
+  // #3183: without a way to comment (a viewer, the demo) there is no "Add a comment" step.
   it('has 7 steps for someone who cannot comment', () => {
     render(<OnboardingTour onComplete={onComplete} />)
     expect(screen.getByText('Step 1 of 7')).toBeTruthy()
@@ -367,7 +367,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
   }
 
-  it('a member gets 8 steps; Open card opens the spotlit card, then Add a note spotlights the comment box', async () => {
+  it('a member gets 8 steps; Open card opens the spotlit card, then Add a comment spotlights the comment box', async () => {
     const props = member()
     expect(screen.getByText('Step 1 of 8')).toBeTruthy()
     await toCardStep()
@@ -375,10 +375,10 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     expect(screen.getByText(/Opening a card changes nothing\. To change its status, drag it to another column or choose Move to…/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
     expect(props.onOpenTourCard).toHaveBeenCalledWith(42)
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
     expect(screen.getByText('Step 4 of 8')).toBeTruthy()
     expect((document.querySelector('[data-testid="tour-spotlight"]') as HTMLElement).style.top).toBe(`${660 - 8}px`)
-    // Next leaves the note step: the card the tour opened closes.
+    // Next leaves the comment step: the card the tour opened closes.
     expect(props.onCloseTourCard).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(props.onCloseTourCard).toHaveBeenCalledOnce()
@@ -409,10 +409,18 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     await toCardStep()
     fireEvent.click(screen.getByTestId('tour-shield'))
     expect(props.onOpenTourCard).toHaveBeenCalledWith(42)
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
     // The comment box is inert too: a click on it is Next, so nothing can be typed and sent from the tour.
     fireEvent.click(screen.getByTestId('tour-shield'))
     expect(props.onCloseTourCard).toHaveBeenCalledOnce()
+  })
+
+  it('a stray click on the dimmed board does not open a card on the Open a card step', async () => {
+    const props = member()
+    await toCardStep()
+    fireEvent.click(document.querySelector('[data-testid="onboarding-tour"] .bg-backdrop\\/60')!)
+    expect(props.onOpenTourCard).not.toHaveBeenCalled()
+    expect(screen.getByText('Open a card')).toBeTruthy()
   })
 
   it('the tour root is marked so the card sheet does not take its clicks as outside clicks', () => {
@@ -420,13 +428,13 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     expect(screen.getByTestId('onboarding-tour')).toHaveAttribute('data-keeps-card-sheet-open')
   })
 
-  it('one Escape on Add a note closes the tour card before the network call settles, and ends the tour', async () => {
+  it('one Escape on Add a comment closes the tour card before the network call settles, and ends the tour', async () => {
     let resolve!: () => void
     mockCompleteTour.mockImplementationOnce(() => new Promise((r) => { resolve = () => r({ has_completed_tour: true }) }))
     const props = member()
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
     const escape = mockEscapeHandlers.filter((h) => h.priority === 40).at(-1)!
     act(() => { escape.fn() })
     expect(props.onCloseTourCard).toHaveBeenCalledOnce()
@@ -436,7 +444,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     expect(props.onComplete).toHaveBeenCalledOnce()
   })
 
-  it('a comment box that never appears carries on past Add a note and closes the card', async () => {
+  it('a comment box that never appears carries on past Add a comment and closes the card', async () => {
     const props = member({ onOpenTourCard: vi.fn(() => true) })
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
@@ -447,7 +455,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     expect(props.onCloseTourCard).toHaveBeenCalled()
   })
 
-  it('a card that could not be opened skips Add a note', async () => {
+  it('a card that could not be opened skips Add a comment', async () => {
     const props = member({ onOpenTourCard: vi.fn(() => false) })
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
@@ -460,7 +468,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(props.onOpenTourCard).toHaveBeenCalledWith(42)
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
   })
 
   it('unmounting mid-tour (switching to Summary) closes the tour card', async () => {
@@ -468,7 +476,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     const { unmount } = render(<OnboardingTour onComplete={vi.fn()} canComment onOpenTourCard={() => { openSheet(); return true }} onCloseTourCard={onCloseTourCard} />)
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
     unmount()
     expect(onCloseTourCard).toHaveBeenCalled()
   })
@@ -492,7 +500,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     render(<Harness />)
     await toCardStep()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
-    await waitFor(() => expect(screen.getByText('Add a note')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
     const tooltip = screen.getByTestId('tour-tooltip')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus())
     const user = userEvent.setup()
@@ -571,5 +579,21 @@ describe('placeTooltip (#3183)', () => {
   it('places other steps below the target, or above when below does not fit', () => {
     expect(placeTooltip(r(100, 100, 100, 20), 180, vp).top).toBe(132)
     expect(placeTooltip(r(700, 100, 100, 20), 180, vp).top).toBe(700 - 12 - 180)
+  })
+})
+
+describe('buildTourSteps copy (#3183)', () => {
+  it('on a coarse pointer says Tap and drops the hover-and-C hint', () => {
+    const steps = buildTourSteps({ canComment: false, canMoveCards: false, coarsePointer: true })
+    const lane = steps.find((s) => s.id === 'swimlane')!
+    expect(lane.body).toMatch(/Tap a lane's chevron to collapse it\.$/)
+    expect(lane.body).not.toMatch(/press C/)
+    expect(steps.find((s) => s.id === 'open-card')!.body).toMatch(/^After the tour, tap any card/)
+  })
+
+  it('with a mouse keeps the C hint', () => {
+    const steps = buildTourSteps({ canComment: true, canMoveCards: true })
+    expect(steps.find((s) => s.id === 'swimlane')!.body).toMatch(/press C while hovering it\.$/)
+    expect(steps.map((s) => s.id)).toEqual(['view-tabs', 'swimlane', 'open-card', 'comment-composer', 'history', 'filters', 'live-indicator', 'pan'])
   })
 })

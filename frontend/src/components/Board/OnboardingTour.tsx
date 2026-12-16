@@ -50,14 +50,15 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "swimlane",
       selector: '[data-tour-step="swimlane"]',
       title: "Swimlanes group your work",
-      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it, or press C while hovering it.`,
+      // A coarse pointer has no hover or keyboard (frontend/CLAUDE.md), so the C hint is for a mouse only.
+      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${coarsePointer ? "" : ", or press C while hovering it"}.`,
     },
     canComment
       ? {
           id: "open-card",
           selector: CARD_SELECTOR,
           title: "Open a card",
-          body: `${click} a card to see its details, notes, and history. Opening a card changes nothing.${canMoveCards ? " To change its status, drag it to another column or choose Move to… from its ⋯ menu." : ""}`,
+          body: `Open a card to see its details, comments, and history. Opening a card changes nothing.${canMoveCards ? " To change its status, drag it to another column or choose Move to… from its ⋯ menu." : ""}`,
           opensCard: true,
           shield: true,
         }
@@ -65,15 +66,17 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           id: "open-card",
           selector: CARD_SELECTOR,
           title: "Open a card",
-          body: `${click} any card to see its details, notes, and history. Opening a card changes nothing, so look around freely.`,
+          // The spotlit card is inert during the tour, so the copy says what to do after it, not a bare "Click".
+          body: `After the tour, ${click.toLowerCase()} any card to see its details, comments, and history. Opening a card changes nothing, so look around freely.`,
           shield: true,
         },
     ...(canComment
       ? [{
           id: "comment-composer",
           selector: COMPOSER_SELECTOR,
-          title: "Add a note",
-          body: "After the tour, type here and press Enter to leave a note for your team. Type @ to mention someone. Above it, History lists every change made to this card.",
+          // The UI's own word: the box is "Add a comment" and its button is Comment.
+          title: "Add a comment",
+          body: "After the tour, type here and press Enter to leave a comment for your team. Type @ to mention someone. Above it, History lists every change made to this card.",
           closesCard: true,
           shield: true,
         } satisfies TourStep]
@@ -123,7 +126,7 @@ export interface TooltipPlacement {
 }
 
 /**
- * Where the tooltip goes (#3183). With an open card sheet (the "Add a note" step) it sits beside the sheet, on the
+ * Where the tooltip goes (#3183). With an open card sheet (the "Add a comment" step) it sits beside the sheet, on the
  * side with more room and bottom-aligned with the comment box; where neither side fits (a narrow docked sheet, the
  * phone's full-screen sheet) it sits above the comment box and never covers it. Every other step goes below its
  * target, else above, else on the side with more room, clamped to the viewport.
@@ -188,7 +191,7 @@ function stepTarget(step: TourStep): HTMLElement | null {
   return step.selector === CARD_SELECTOR ? cardTarget() : visibleTarget(step.selector);
 }
 
-/** The open card sheet around the comment box, for placing the "Add a note" tooltip beside it. */
+/** The open card sheet around the comment box, for placing the "Add a comment" tooltip beside it. */
 function sheetOf(el: Element | null): { rect: DOMRect; mode: string | null } | null {
   const sheet = el?.closest<HTMLElement>('[data-testid="card-detail-dialog"]');
   return sheet ? { rect: sheet.getBoundingClientRect(), mode: sheet.getAttribute("data-sheet-mode") } : null;
@@ -223,7 +226,7 @@ interface Props {
   /** A card the user opened themselves is on screen: the card step reuses it and its button reads Next. */
   hasOpenCard?: boolean;
   /**
-   * Opens a card on Comments and history for the "Add a note" step, or switches a card the user already has open
+   * Opens a card on Comments and history for the "Add a comment" step, or switches a card the user already has open
    * to that tab. False when it could not. Without it the tour teaches the card step as copy only.
    */
   onOpenTourCard?: (cardId: number) => boolean;
@@ -257,13 +260,13 @@ function FullScreenStep({
       data-tour-pan
       // A click here is the tour's, not a click outside an open card sheet (#3183).
       data-keeps-card-sheet-open
-      className="fixed inset-0 z-[55] bg-backdrop/60 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-backdrop/60 flex items-center justify-center p-4"
       data-testid="onboarding-tour"
     >
       <div ref={panelRef} className="bg-surface border border-line rounded-lg shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <span className="text-xs text-fg-tertiary">Step {step + 1} of {total}</span>
-          <button onClick={skip} className="text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Skip tour</button>
+          <button onClick={skip} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 -mr-2 text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Skip tour</button>
         </div>
         <div className="w-full h-28 bg-canvas rounded-lg flex items-center justify-center border border-line">
           <span className="text-4xl select-none" aria-hidden="true">✋</span>
@@ -278,7 +281,7 @@ function FullScreenStep({
           <span>drag</span>
         </div>
         <div className="flex justify-end">
-          <button autoFocus onClick={finish} className="bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Got it</button>
+          <button autoFocus onClick={finish} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Got it</button>
         </div>
       </div>
     </div>
@@ -287,7 +290,7 @@ function FullScreenStep({
 
 /**
  * The tooltip for one spotlight step, keyed by step so its focus trap is pushed when the step starts (#3183): the
- * "Add a note" step starts after the card sheet's own trap, and only the top of the trap stack handles Tab.
+ * "Add a comment" step starts after the card sheet's own trap, and only the top of the trap stack handles Tab.
  */
 function TourTooltip({
   index,
@@ -326,7 +329,7 @@ function TourTooltip({
     return () => observer.disconnect();
   }, []);
 
-  // Focus the primary button once the tooltip is placed (a hidden element cannot take focus). On the "Add a note"
+  // Focus the primary button once the tooltip is placed (a hidden element cannot take focus). On the "Add a comment"
   // step this takes focus back from the card sheet, which focuses its own Close button when it opens.
   const placed = height !== null;
   useEffect(() => {
@@ -357,26 +360,28 @@ function TourTooltip({
         </span>
         <button
           onClick={onSkip}
-          className="text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+          className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 -mr-2 text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
         >
           Skip tour
         </button>
       </div>
       <h3 id={titleId} className="text-sm font-medium text-fg mb-1">{step.title}</h3>
-      <p id={bodyId} className="text-sm text-fg-tertiary mb-4">{step.body}</p>
+      <p id={bodyId} className="text-sm text-fg-muted mb-4">{step.body}</p>
       <div className="flex justify-end">
         <button
           ref={primaryRef}
           onClick={busy ? undefined : onPrimary}
           aria-disabled={busy ? true : undefined}
           aria-busy={busy ? true : undefined}
-          className={`bg-button-primary text-on-primary font-medium text-sm px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 bg-button-primary text-on-primary font-medium text-sm px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
             busy ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"
           }`}
         >
           {busy ? "Opening…" : primaryLabel}
         </button>
       </div>
+      {/* A changed label on a focused button is often not announced: say it once here. */}
+      <p role="status" aria-live="polite" className="sr-only">{busy ? "Opening card" : ""}</p>
     </div>
   );
 }
@@ -432,7 +437,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
   // skip is an alias for finish — both call the API and dismiss
   const skip = finish;
 
-  /** Moves past `from`; leaving the "Add a note" step closes the card the tour opened. */
+  /** Moves past `from`; leaving the "Add a comment" step closes the card the tour opened. */
   const advanceFrom = useCallback((from: number) => {
     if (steps[from]?.closesCard) closeTourCard();
     if (from < steps.length - 1) {
@@ -492,7 +497,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
     };
   }, [step, steps, dismissed, waiting, advanceFrom]);
 
-  // After "Open card": wait (up to COMPOSER_WAIT_MS) for the opened card's comment box, then show "Add a note". A
+  // After "Open card": wait (up to COMPOSER_WAIT_MS) for the opened card's comment box, then show "Add a comment". A
   // box that never comes (a load failure, a held tab switch) carries on to the step after, as a missing target does.
   useEffect(() => {
     if (!waiting) return;
@@ -546,7 +551,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
         setWaiting(true);
         return;
       }
-      // The card could not be opened (it went away, or a changed description held the swap): skip "Add a note".
+      // The card could not be opened (it went away, or a changed description held the swap): skip "Add a comment".
       advanceFrom(step + 1);
       return;
     }
@@ -580,8 +585,8 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
 
   return (
     // data-keeps-card-sheet-open: a click on the backdrop or shield is the tour's, not a click outside the card
-    // sheet, which would otherwise close the card under the "Add a note" step (#3183).
-    <div className="fixed inset-0 z-[55]" data-testid="onboarding-tour" data-keeps-card-sheet-open>
+    // sheet, which would otherwise close the card under the "Add a comment" step (#3183).
+    <div className="fixed inset-0 z-50" data-testid="onboarding-tour" data-keeps-card-sheet-open>
       {/* Backdrop with cutout — uses CSS clip-path to create a spotlight effect */}
       <div
         className="absolute inset-0 bg-backdrop/60"
@@ -597,7 +602,8 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
           )`,
         } : undefined}
         aria-hidden="true"
-        onClick={handlePrimary}
+        // A stray click on the dimmed board never opens a card: on "Open a card" only the button or the card does.
+        onClick={currentStep.opensCard ? undefined : handlePrimary}
       />
 
       {showCutout && (
