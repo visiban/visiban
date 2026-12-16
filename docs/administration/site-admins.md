@@ -22,6 +22,18 @@ Two flags control what a "site admin" can do on your instance: who can manage it
 
 See [Roles & Permissions](../features/rbac/roles.md) for the full permission table.
 
+## Finding people who cannot move a group
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Moving a group needs admin on its current parent chain, or access to all content. A subgroup's owner or direct admin without that gets `403` when they change its `parent`. To list them, run the read-only finder:
+
+```bash
+docker compose exec backend python manage.py find_group_move_losses [--format json]
+```
+
+It prints each affected group, its current parent, and the owners and admins who lose the right, by id and username. See [Upgrade to 1.3](upgrade/1.3.md) for the reasoning and the fix.
+
 ## Granting and revoking content access separately
 
 To let a user manage the admin panel **without** seeing all boards and groups, grant `is_site_admin` and leave `can_access_all_content` off:
