@@ -88,3 +88,14 @@ class SiteConfigReportsTheEnforcedLimitTests(TestCase):
     def test_size_message_names_the_enforced_limit(self):
         resp = self._post(2 * MB + 1)
         self.assertEqual(resp.json()["detail"], "File too large. Maximum size is 2 MB.")
+
+    @override_settings(MAX_UPLOAD_SIZE=int(1.5 * MB), VISIBAN_IMPORT_MAX_SIZE=int(1.5 * MB))
+    def test_size_message_keeps_the_fraction_of_a_megabyte(self):
+        # The dialog shows "1.5 MB"; the server must not round it down to "1 MB".
+        resp = self._post(int(1.5 * MB) + 1)
+        self.assertEqual(resp.json()["detail"], "File too large. Maximum size is 1.5 MB.")
+
+    @override_settings(MAX_UPLOAD_SIZE=512 * 1024, VISIBAN_IMPORT_MAX_SIZE=512 * 1024)
+    def test_size_message_uses_kb_below_one_megabyte(self):
+        resp = self._post(512 * 1024 + 1)
+        self.assertEqual(resp.json()["detail"], "File too large. Maximum size is 512.0 KB.")

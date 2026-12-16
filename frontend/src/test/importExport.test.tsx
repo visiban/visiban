@@ -51,7 +51,7 @@ describe('ImportBoardModal', () => {
     await waitFor(() => expect(getSiteConfig).toHaveBeenCalled())
     expect(notice).toHaveTextContent(
       'Imports are limited to 5,000 cards, 50 columns, 100 swimlanes, and a 25 MB file. '
-      + 'A board with a long history can reach the file size limit before the card limit. '
+      + 'A board with a long history can reach the 50,000-row limit (about 2,850 cards) or the file size limit first. '
       + 'For larger boards, split into smaller boards before importing.',
     )
     expect(within(notice).getByText('5,000 cards').tagName).toBe('STRONG')

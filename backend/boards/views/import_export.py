@@ -155,6 +155,21 @@ def _can_export_at_min_role(board, user, role):
 logger = logging.getLogger(__name__)
 
 
+def _format_import_limit(max_bytes: int) -> str:
+    """Format the import limit as the import dialog's ``formatImportLimit`` does.
+
+    Whole MB stay whole, other values at or above 1 MB get one decimal place, and
+    anything under 1 MB is shown in KB (or B), so the server message and the
+    dialog never name different numbers for one limit (#3166).
+    """
+    mb = max_bytes / (1024 * 1024)
+    if mb >= 1:
+        return f"{int(mb) if mb == int(mb) else round(mb, 1):g} MB"
+    if max_bytes < 1024:
+        return f"{max_bytes} B"
+    return f"{max_bytes / 1024:.1f} KB"
+
+
 class CsvExportRenderer(JSONRenderer):
     """Lets ``?format=csv`` pass DRF's ``URL_FORMAT_OVERRIDE`` negotiation.
 
@@ -1744,7 +1759,7 @@ _IMPORT_INT_MAX = 2**31 - 1
 _IMPORT_INT_MIN = -(2**31)
 # Child-collection caps. Real exports sit far below these (the shipped sample
 # boards top out at 8 labels and, per card, 3 comments, 10 movements, 21
-# activities, 5 checklist items and 2 label refs); they exist so one 10 MB
+# activities, 5 checklist items and 2 label refs); they exist so one import
 # file cannot force millions of rows into a single transaction. Labels have
 # no model-level cap, so this one is set far above any usable board: a
 # board's own export must not be refused in practice.
@@ -3247,7 +3262,7 @@ class BoardImportExportMixin:
         max_size = native_import_max_bytes()
         if file.size > max_size:
             return Response(
-                {"detail": f"File too large. Maximum size is {max_size // (1024 * 1024)} MB.", "code": ImportErrorCode.FILE_TOO_LARGE},
+                {"detail": f"File too large. Maximum size is {_format_import_limit(max_size)}.", "code": ImportErrorCode.FILE_TOO_LARGE},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
