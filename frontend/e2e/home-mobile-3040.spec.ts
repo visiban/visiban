@@ -11,10 +11,16 @@ const BOARDS = Array.from({ length: 14 }, (_, i) => ({
   id: i + 1,
   uid: `board${String(i + 1).padStart(5, '0')}x`,
   name: `Platform operations board ${i + 1}`,
-  // Boards 1-6 are flagged (more than either cap); the rest have auto health off.
+  // Boards 1-6 have auto health on; the rest are off. Live counts (#3186) do not depend on it.
   health_auto_enabled: i < 6,
   health_computed_counts: i < 6 ? { stale: 12 + i, blocked: 3, overdue: 0 } : null,
 }))
+
+/** Live counts (#3186): boards 1-6 are flagged (more than either Needs attention cap), the rest are clear. */
+const COUNTS = {
+  computed_at: '2026-12-16T10:42:00Z',
+  results: BOARDS.map((b, i) => ({ board: b.id, stale: i < 6 ? 12 + i : 0, blocked: i < 6 ? 3 : 0 })),
+}
 
 const GROUPS = Array.from({ length: 6 }, (_, i) => ({
   id: i + 1,
@@ -42,6 +48,8 @@ test.beforeEach(async ({ page }) => {
   await routeAuth(page)
   await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(BOARDS)))
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (route) => route.fulfill(list(GROUPS)))
+  await page.route(/\/api\/v1\/boards\/attention-counts\/\?/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(COUNTS) }))
   await page.addInitScript(() => {
     localStorage.setItem('user:prefs:recent-boards:1', JSON.stringify([{ id: 1, name: 'Platform operations board 1' }]))
   })
@@ -129,12 +137,15 @@ for (const [width, height] of [[390, 844], [768, 1024]] as const) {
 test.describe('phone rows', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true })
 
-  test('show the stale and blocked counts, and why a row has none', async ({ page }) => {
+  test('show the live stale and blocked counts on every row, auto health or not (#3186)', async ({ page }) => {
     await openHome(page)
     const rows = page.getByRole('region', { name: 'All boards' }).getByRole('listitem')
     await expect(rows.filter({ hasText: 'Platform operations board 1' }).first()).toContainText('12 stale')
-    await expect(rows.filter({ hasText: 'Platform operations board 14' })).toContainText('Stale, blocked: no data')
-    await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeVisible()
+    await expect(rows.filter({ hasText: 'Platform operations board 14' })).toContainText('0 stale')
+    await expect(page.getByText(/no data/)).toHaveCount(0)
+    // One freshness line for the page; the phone keeps it short.
+    await expect(page.getByTestId('counts-freshness')).toContainText(/^Stale and blocked counts as of /)
+    await expect(page.getByText('Auto health statuses update once a day.')).toBeHidden()
   })
 })
 
@@ -178,7 +189,7 @@ test.describe('fine pointer at 1280px', () => {
     const attention = await box(page.getByRole('region', { name: 'Needs attention' }))
     expect(attention.x).toBeGreaterThanOrEqual(boards.x + boards.width)
     await expect(page.getByRole('region', { name: 'Needs attention' }).getByRole('listitem')).toHaveCount(5)
-    await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeHidden()
+    await expect(page.getByText('Auto health statuses update once a day.')).toBeVisible()
   })
 })
 

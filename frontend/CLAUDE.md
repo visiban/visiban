@@ -176,7 +176,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 
 - **In-app help links (#2589)** — Docs links render only through `HelpLink` keyed by a `help/topics.ts` topic; never a hand-written docs URL. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Shared page layouts and parts (#2475)** — Page redesigns import layouts, parts and button classes from `components/Page`, never restate them. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Home status page (#2474)** — Home (`Dashboard.tsx`) is the reference Overview page; signals never show 0 for "no data". → `frontend/ui-conventions/shell-and-navigation.md`
+- **Home status page (#2474)** — Home (`Dashboard.tsx`) is the reference Overview page; stale and blocked counts are live for every board, with one freshness line (#3186). → `frontend/ui-conventions/shell-and-navigation.md`
 - **Groups browser: tree rows and list-plus-panel (#3029)** — Row controls are tab-skipped pointer shortcuts with a keyboard twin and an inset ring; context rows dim at `opacity-75`; the panel stacks full width below `lg`. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Sidebar and tab navigation** — Page sidebar section buttons carry the focus ring and `aria-current` on the active item. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Top chrome — two-row composition** — Keep the two-row chrome skeleton and its landmarks on every route; features land inside the rows. → `frontend/ui-conventions/shell-and-navigation.md`

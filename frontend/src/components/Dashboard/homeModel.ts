@@ -3,12 +3,11 @@
  * per-board stale/blocked signals, the All boards filters and the Needs attention ranking. Kept
  * out of the page so each copy rule and ordering rule is unit-tested on its own.
  */
-import type { Board, BoardStageCount, Group, User } from "../../types";
+import type { Board, BoardAttentionCounts, BoardStageCount, Group, User } from "../../types";
 import { HEALTH_STATUS_LABELS } from "../../constants/healthStatus";
 import { healthReviewCue } from "../../utils/healthStatus";
+import { formatDate, formatDateTimeUser, type UserDatePrefs } from "../../utils/date";
 import type { RecentBoardEntry } from "../../hooks/useRecentBoardsPref";
-
-export const NO_DATA_TITLE = "Turn on auto health in Board settings to see stale and blocked counts";
 
 export type BoardFilter = "all" | "starred" | "personal" | "at_risk";
 
@@ -30,15 +29,52 @@ export function firstName(user: Pick<User, "first_name" | "display_name" | "user
   return user.first_name?.trim() || user.display_name?.trim() || user.username;
 }
 
-/** Stale and blocked counts, or null where auto health is off ("no data", never 0). */
+/** One board's live stale and blocked counts (#3186). */
 export interface Signals {
   stale: number;
   blocked: number;
 }
 
-export function boardSignals(b: Pick<Board, "health_auto_enabled" | "health_computed_counts">): Signals | null {
-  if (!b.health_auto_enabled || !b.health_computed_counts) return null;
-  return { stale: b.health_computed_counts.stale, blocked: b.health_computed_counts.blocked };
+/**
+ * Home's live counts (#3186), from `GET /boards/attention-counts/`. Every board gets counts,
+ * with auto health on or off; they arrive after the board list, so the page shows a loading
+ * state, then the counts with the time they were computed, or a failure. Never the stored
+ * auto-health snapshot: one view never mixes two "as of" times.
+ */
+export type HomeCounts =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; computedAt: string; byBoard: ReadonlyMap<number, Signals> };
+
+export const COUNTS_LOADING: HomeCounts = { status: "loading" };
+
+/** The most board ids one attention-counts request may name (`ATTENTION_COUNTS_MAX_BOARDS` on the server). */
+export const ATTENTION_COUNTS_MAX_IDS = 200;
+
+/** Index an attention-counts response by board id. */
+export function homeCounts(response: BoardAttentionCounts): HomeCounts {
+  return {
+    status: "ready",
+    computedAt: response.computed_at,
+    byBoard: new Map(response.results.map((r) => [r.board, { stale: r.stale, blocked: r.blocked }])),
+  };
+}
+
+/**
+ * "Stale and blocked counts as of 10:42 AM." in the user's time zone and time format, with the
+ * date first when the counts were not computed today. An absolute time, so it never needs a
+ * timer and never goes wrong in a tab left open.
+ */
+export function countsAsOf(computedAt: string, user: UserDatePrefs | null | undefined, now: Date = new Date()): string {
+  const full = formatDateTimeUser(computedAt, user);
+  const day = formatDate(computedAt, user);
+  const when = day === formatDate(now, user) && full.startsWith(`${day} `) ? full.slice(day.length + 1) : full;
+  return `Stale and blocked counts as of ${when}.`;
+}
+
+/** A board's counts once they have loaded, else null (loading, failed, or a board added since). */
+export function boardSignals(boardId: number, counts: HomeCounts): Signals | null {
+  return counts.status === "ready" ? counts.byBoard.get(boardId) ?? null : null;
 }
 
 /** "At risk" covers both worse-than-on-track states, so an off-track board is never hidden from it. */
@@ -52,21 +88,23 @@ export interface SummaryParts {
   boards: number;
   groups: number;
   atRisk: number;
-  stale: number;
-  blocked: number;
-  autoBoards: number;
+  /** null until the counts have loaded, and when they failed: the summary then says nothing about them. */
+  stale: number | null;
+  blocked: number | null;
 }
 
-export function summarize(boards: Board[], groups: Group[]): SummaryParts {
-  let stale = 0;
-  let blocked = 0;
-  let autoBoards = 0;
-  for (const b of boards) {
-    const s = boardSignals(b);
-    if (!s) continue;
-    autoBoards += 1;
-    stale += s.stale;
-    blocked += s.blocked;
+export function summarize(boards: Board[], groups: Group[], counts: HomeCounts): SummaryParts {
+  let stale: number | null = null;
+  let blocked: number | null = null;
+  if (counts.status === "ready") {
+    stale = 0;
+    blocked = 0;
+    for (const b of boards) {
+      const s = boardSignals(b.id, counts);
+      if (!s) continue;
+      stale += s.stale;
+      blocked += s.blocked;
+    }
   }
   return {
     boards: boards.length,
@@ -74,32 +112,38 @@ export function summarize(boards: Board[], groups: Group[]): SummaryParts {
     atRisk: boards.filter((board) => isAtRisk(board)).length,
     stale,
     blocked,
-    autoBoards,
   };
 }
 
-/** Desktop clauses. Any clause whose count is 0 is left out; never "this week" (a snapshot). */
+/** "3 stale and 1 blocked" / "3 stale, 1 blocked" with zero parts dropped, or null when both are 0. */
+function countedPhrase(s: SummaryParts, joiner: string): string | null {
+  const stale = s.stale ?? 0;
+  const blocked = s.blocked ?? 0;
+  const counted: string[] = [];
+  if (stale > 0) counted.push(`${stale} stale`);
+  if (blocked > 0) counted.push(`${blocked} blocked`);
+  if (counted.length === 0) return null;
+  return `${counted.join(joiner)} ${stale + blocked === 1 ? "card" : "cards"}`;
+}
+
+/** Desktop clauses. The at-risk clause is left out at 0; the counts clause only while they are unknown. */
 export function summaryClauses(s: SummaryParts): { lead: string; atRisk: string | null; signals: string | null } {
   const lead = s.groups > 0 ? `${plural(s.boards, "board", "boards")} across ${plural(s.groups, "group", "groups")}.` : `${plural(s.boards, "board", "boards")}.`;
   const atRisk = s.atRisk > 0 ? `${plural(s.atRisk, "board", "boards")} ${s.atRisk === 1 ? "is" : "are"} at risk.` : null;
-  const counted: string[] = [];
-  if (s.stale > 0) counted.push(`${s.stale} stale`);
-  if (s.blocked > 0) counted.push(`${s.blocked} blocked`);
-  const signals =
-    counted.length > 0 && s.autoBoards > 0
-      ? `${counted.join(" and ")} ${s.stale + s.blocked === 1 ? "card" : "cards"} on the ${plural(s.autoBoards, "board", "boards")} with auto health on.`
-      : null;
+  let signals: string | null = null;
+  if (s.stale !== null && s.blocked !== null) {
+    const counted = countedPhrase(s, " and ");
+    signals = counted ? `${counted}.` : "No stale or blocked cards.";
+  }
   return { lead, atRisk, signals };
 }
 
-/** Phone summary: "N board at risk · N stale, N blocked on boards with auto health". */
+/** Phone summary: "N boards at risk · N stale, N blocked cards"; a part whose count is 0 or unknown is left out. */
 export function phoneSummary(s: SummaryParts): string | null {
   const parts: string[] = [];
   if (s.atRisk > 0) parts.push(`${s.atRisk} ${s.atRisk === 1 ? "board" : "boards"} at risk`);
-  const counted: string[] = [];
-  if (s.stale > 0) counted.push(`${s.stale} stale`);
-  if (s.blocked > 0) counted.push(`${s.blocked} blocked`);
-  if (counted.length > 0 && s.autoBoards > 0) parts.push(`${counted.join(", ")} on boards with auto health`);
+  const counted = countedPhrase(s, ", ");
+  if (counted) parts.push(counted);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
@@ -149,12 +193,12 @@ export function statusProvenance(board: Board): string {
 }
 
 /**
- * The provenance caption for an All boards row or Jump back in tile (#3028): only where the
- * board shows a status and its stale/blocked counts. Where counts read "no data" the caption
- * stays off, so the two never contradict each other.
+ * The provenance caption for an All boards row or Jump back in tile (#3028): wherever the board
+ * shows a status that was not calculated. Since #3186 every board has counts, so the caption no
+ * longer waits on them.
  */
 export function boardProvenanceCaption(board: Board): string {
-  if (!board.effective_health_status || !boardSignals(board)) return "";
+  if (!board.effective_health_status) return "";
   return statusProvenance(board);
 }
 
@@ -164,10 +208,10 @@ export function boardProvenanceCaption(board: Board): string {
  * group-level only; card-level rows wait for #1358. Top-level groups are listed too: since
  * #3029 the Your groups card shows only starred and recent groups, so it no longer covers them.
  */
-export function needsAttention(boards: Board[], groups: Group[], now: number = Date.now()): AttentionItem[] {
+export function needsAttention(boards: Board[], groups: Group[], liveCounts: HomeCounts, now: number = Date.now()): AttentionItem[] {
   const items: AttentionItem[] = [];
   for (const b of boards) {
-    const s = boardSignals(b);
+    const s = boardSignals(b.id, liveCounts);
     const cue = healthReviewCue(b, now);
     const stale = s?.stale ?? 0;
     const blocked = s?.blocked ?? 0;

@@ -95,6 +95,50 @@ def lane_counts(board):
     return {row.pop("swimlane_id"): {k: row[k] for k in COUNT_KEYS} for row in rows}
 
 
+#: Most boards one :func:`attention_counts_for_boards` call may count (#3186): the
+#: board list's largest page, so one Home page is always one request.
+ATTENTION_COUNTS_MAX_BOARDS = 200
+
+
+def attention_counts_for_boards(board_ids, now=None):
+    """``{board_id: {"stale": n, "blocked": n}}`` for ``board_ids``, live, in two queries (#3186).
+
+    The same stale and blocked rule as :func:`lane_counts` (open cards only:
+    not archived, not in a done column; each column's effective threshold and
+    the age from column entry; a manual block or an active same-board
+    ``blocks`` relation), summed per board instead of per lane, and whether
+    or not the board has auto health on. A parity test pins the two together.
+
+    Does not check access: the caller passes only ids the viewer may open.
+    Every id passed is in the result, with zeros when it has no open card, so
+    a missing entry never reads as 0. One columns query and one aggregate,
+    whatever the number of boards.
+    """
+    from ..models import Card, Column
+    from ..serializers import _annotate_is_stale
+    from .staleness import StaleRule
+
+    ids = list(dict.fromkeys(board_ids))
+    out = {pk: {"stale": 0, "blocked": 0} for pk in ids}
+    if not ids:
+        return out
+    if now is None:
+        now = timezone.now()
+    columns = Column.objects.filter(board_id__in=ids).select_related("board").only(
+        "id", "board_id", "is_done", "never_stale", "staleness_threshold_days",
+        "board__id", "board__staleness_threshold_days",
+    )
+    rule = StaleRule.for_boards(list(columns), now, skip_done=True)
+    qs = _annotate_is_stale(Card.objects.filter(board_id__in=ids).filter(open_cards_q()), rule)
+    rows = qs.values("board_id").annotate(
+        stale=Count("id", filter=Q(_is_stale_annotated=True)),
+        blocked=Count("id", filter=blocked_q()),
+    ).order_by()
+    for row in rows:
+        out[row["board_id"]] = {"stale": row["stale"], "blocked": row["blocked"]}
+    return out
+
+
 def status_for_counts(counts, off_track_cards):
     """The computed status for one lane's counts (absolute-count rule, see module doc)."""
     if not counts or not counts.get("open"):

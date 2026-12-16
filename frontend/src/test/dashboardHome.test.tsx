@@ -11,7 +11,13 @@ vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
 }))
+// Live Home counts (#3186) the attention-counts mock answers with: board id -> counts (0, 0 unset).
+const liveCounts = vi.hoisted(() => new Map<number, { stale: number; blocked: number }>())
 vi.mock('../api/boards', () => ({
+  getBoardAttentionCounts: vi.fn(async (ids: number[]) => ({
+    computed_at: new Date().toISOString(),
+    results: ids.map((id) => ({ board: id, ...(liveCounts.get(id) ?? { stale: 0, blocked: 0 }) })),
+  })),
   getChildrenSettingBlockers: vi.fn().mockResolvedValue({ child_cards: 0, parent_cards: 0, default_of: [] }),
   getDefaultChildBoardOptions: vi.fn().mockResolvedValue({ boards: [] }),
   getBoardDeleteImpact: vi.fn().mockResolvedValue({ child_cards: 0, parent_boards: [], hidden_parent_boards: false, parent_cards: 0 }),
@@ -37,25 +43,30 @@ vi.mock('../api/notifications', () => ({
 // getSiteConfig: ImportBoardModal reads the server's import limit (#3166).
 vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0'), getSiteConfig: vi.fn().mockResolvedValue({}) }))
 
-import { listBoards, starBoard, unstarBoard } from '../api/boards'
+import { getBoardAttentionCounts, listBoards, starBoard, unstarBoard } from '../api/boards'
 import { listAllGroups } from '../api/groups'
 
 const mockListBoards = listBoards as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockStar = starBoard as ReturnType<typeof vi.fn>
 const mockUnstar = unstarBoard as ReturnType<typeof vi.fn>
+const mockCounts = getBoardAttentionCounts as ReturnType<typeof vi.fn>
 
 const DAY = 24 * 60 * 60 * 1000
 const user: User = {
   id: 1, username: 'jdoe', email: 'j@example.com', first_name: 'Jane', last_name: 'Doe', avatar_url: '', display_name: 'Jane Doe',
   is_site_admin: false, must_change_password: false, must_change_username: false,
 }
-const mk = (id: number, extra: Record<string, unknown> = {}): Board => ({
-  id, name: `Board ${id}`, description: '', owner: user, group: null, group_name: null, member_count: 1, card_count: 12,
-  created_at: '', updated_at: new Date(Date.now() - 2 * 3600_000).toISOString(), is_starred: false,
-  effective_health_status: null, health_auto_enabled: false, health_computed_counts: null, ...extra,
-} as unknown as Board)
-const auto = (stale: number, blocked: number) => ({ health_auto_enabled: true, health_computed_counts: { open: 9, overdue: 0, stale, blocked, flagged: 0 } })
+/** A listed board; `_live` sets the live counts the attention-counts mock returns for it (#3186). */
+const mk = (id: number, { _live, ...extra }: Record<string, unknown> = {}): Board => {
+  if (_live) liveCounts.set(id, _live as { stale: number; blocked: number })
+  return {
+    id, name: `Board ${id}`, description: '', owner: user, group: null, group_name: null, member_count: 1, card_count: 12,
+    created_at: '', updated_at: new Date(Date.now() - 2 * 3600_000).toISOString(), is_starred: false,
+    effective_health_status: null, health_auto_enabled: false, health_computed_counts: null, ...extra,
+  } as unknown as Board
+}
+const live = (stale: number, blocked: number) => ({ _live: { stale, blocked } })
 
 function renderHome(shell: Partial<ShellNavData> = {}, onStarToggled?: () => void) {
   return render(
@@ -70,6 +81,7 @@ function renderHome(shell: Partial<ShellNavData> = {}, onStarToggled?: () => voi
 describe('Home status page (#2474)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    liveCounts.clear()
     mockListGroups.mockResolvedValue([])
     mockStar.mockResolvedValue(undefined)
     mockUnstar.mockResolvedValue(undefined)
@@ -100,25 +112,70 @@ describe('Home status page (#2474)', () => {
   })
 
   it('writes the summary line with an at-risk clause in warning text and no zero clauses', async () => {
-    mockListBoards.mockResolvedValue([mk(1, { ...auto(4, 1), effective_health_status: 'at_risk' }), mk(2)])
+    mockListBoards.mockResolvedValue([mk(1, { ...live(4, 1), effective_health_status: 'at_risk' }), mk(2)])
     mockListGroups.mockResolvedValue([{ id: 9, name: 'Eng', parent: null, navigation_only: false, owner: user, member_count: 2, board_count: 1 }])
     renderHome()
     const lead = await screen.findByText(/2 boards across 1 group\./)
     expect(within(lead).getByText('1 board is at risk.')).toHaveClass('font-semibold')
-    expect(lead).toHaveTextContent('4 stale and 1 blocked cards on the 1 board with auto health on.')
+    await waitFor(() => expect(lead).toHaveTextContent('4 stale and 1 blocked cards.'))
     expect(lead).not.toHaveTextContent(/this week/i)
   })
 
-  it('shows Stale, blocked: no data where auto health is off, and counts where it is on', async () => {
-    mockListBoards.mockResolvedValue([mk(1, { name: 'Auto Board', ...auto(0, 0) }), mk(2, { name: 'Manual Board' })])
+  it('shows live counts on every board, auto health on or off, never "no data" (#3186)', async () => {
+    mockListBoards.mockResolvedValue([
+      mk(1, { name: 'Auto Board', health_auto_enabled: true, ...live(0, 0) }),
+      // A stale snapshot on the board must never be shown: the live counts win.
+      mk(2, { name: 'Manual Board', health_computed_counts: { open: 1, overdue: 0, stale: 9, blocked: 9, flagged: 9 }, ...live(3, 1) }),
+    ])
     renderHome()
     const rows = await screen.findAllByRole('listitem')
     const autoRow = rows.find((r) => r.textContent?.includes('Auto Board'))!
     const manualRow = rows.find((r) => r.textContent?.includes('Manual Board'))!
-    expect(autoRow).toHaveTextContent('0 stale')
-    expect(autoRow).not.toHaveTextContent('no data')
-    const noData = within(manualRow).getByText('Stale, blocked: no data')
-    expect(noData).toHaveAttribute('title', 'Turn on auto health in Board settings to see stale and blocked counts')
+    await waitFor(() => expect(autoRow).toHaveTextContent('0 stale'))
+    expect(manualRow).toHaveTextContent('3 stale')
+    expect(manualRow).toHaveTextContent('1 blocked')
+    expect(manualRow).not.toHaveTextContent('9 stale')
+    expect(screen.queryByText(/no data/)).not.toBeInTheDocument()
+    expect(mockCounts).toHaveBeenCalledWith([1, 2])
+  })
+
+  it('shows a placeholder in each signal slot until the counts arrive, then one freshness line', async () => {
+    let resolve: (v: unknown) => void = () => undefined
+    mockCounts.mockReturnValueOnce(new Promise((r) => { resolve = r }))
+    mockListBoards.mockResolvedValue([mk(1, { name: 'Alpha', effective_health_status: 'at_risk' })])
+    renderHome()
+    const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
+    expect(within(row).getByTestId('signals-skeleton')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('counts-freshness')).toHaveTextContent('Loading stale and blocked counts')
+    // Needs attention waits for the counts, so it never reorders after it appears.
+    expect(screen.queryByRole('region', { name: 'Needs attention' })).not.toBeInTheDocument()
+    resolve({ computed_at: new Date().toISOString(), results: [{ board: 1, stale: 0, blocked: 2 }] })
+    await waitFor(() => expect(row).toHaveTextContent('2 blocked'))
+    expect(within(row).queryByTestId('signals-skeleton')).not.toBeInTheDocument()
+    const fresh = screen.getByTestId('counts-freshness')
+    expect(fresh).toHaveAttribute('role', 'status')
+    expect(fresh).toHaveTextContent(/^Stale and blocked counts as of \d{1,2}:\d{2}( [AP]M)?\. Auto health statuses update once a day\.$/)
+    expect(await screen.findByRole('region', { name: 'Needs attention' })).toHaveTextContent('2 blocked')
+  })
+
+  it('says the counts could not load, keeps the boards, and retries the counts alone', async () => {
+    mockCounts.mockRejectedValueOnce(new Error('boom'))
+    mockListBoards.mockResolvedValue([mk(1, { name: 'Alpha', ...live(1, 0) })])
+    const u = userEvent.setup()
+    renderHome()
+    const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
+    await waitFor(() => expect(row).toHaveTextContent("Stale, blocked: couldn't load"))
+    expect(screen.getByTestId('counts-freshness')).toHaveTextContent("Couldn't load stale and blocked counts.")
+    // Not a board-list failure: no "Failed to load boards", and the summary drops only the counts.
+    expect(screen.queryByText(/Failed to load boards/)).not.toBeInTheDocument()
+    for (const lead of screen.getAllByText(/^1 board\.$/)) expect(lead).not.toHaveTextContent(/stale/)
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    retry.focus()
+    await u.click(retry)
+    await waitFor(() => expect(row).toHaveTextContent('1 stale'))
+    expect(mockListBoards).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'All boards' })).toHaveFocus()
   })
 
   it('rows show the status pill only when there is a status, plus "Updated <time>"', async () => {
@@ -246,22 +303,24 @@ describe('Home status page (#2474)', () => {
   describe('status provenance caption (#3028)', () => {
     const src = { id: 9, name: 'Platform', changed_at: null }
     const boards = () => [
-      mk(1, { name: 'Hand', effective_health_status: 'on_track', health_status_origin: 'manual', ...auto(31, 0) }),
-      mk(2, { name: 'Inh', effective_health_status: 'on_track', health_status_origin: 'inherited', health_status_source: src, ...auto(1, 0) }),
-      mk(3, { name: 'Calc', effective_health_status: 'on_track', health_status_origin: 'computed', ...auto(1, 0) }),
+      mk(1, { name: 'Hand', effective_health_status: 'on_track', health_status_origin: 'manual', ...live(31, 0) }),
+      mk(2, { name: 'Inh', effective_health_status: 'on_track', health_status_origin: 'inherited', health_status_source: src, ...live(1, 0) }),
+      mk(3, { name: 'Calc', effective_health_status: 'on_track', health_status_origin: 'computed', ...live(1, 0) }),
       mk(4, { name: 'NoData', effective_health_status: 'on_track', health_status_origin: 'manual' }),
-      mk(5, { name: 'NoStatus', health_status_origin: 'manual', ...auto(1, 0) }),
+      mk(5, { name: 'NoStatus', health_status_origin: 'manual', ...live(1, 0) }),
     ]
     const recentsOf = (ids: number[]) => ids.map((id) => ({ id, name: `B${id}`, openedAt: Date.now() - 3600_000 }))
 
-    it('rows say where a status came from only beside counts, after the pill', async () => {
+    it('rows say where a status came from, after the pill', async () => {
       mockListBoards.mockResolvedValue(boards())
       renderHome()
       const section = (await screen.findByRole('heading', { name: 'All boards' })).closest('section')!
       const row = (name: string) => within(section).getAllByRole('listitem').find((r) => r.textContent?.includes(name))!
       expect(row('Hand')).toHaveTextContent('set by hand')
       expect(row('Inh')).toHaveTextContent('inherited from Platform')
-      for (const n of ['Calc', 'NoData', 'NoStatus']) expect(row(n)).not.toHaveTextContent(/set by hand|inherited/)
+      for (const n of ['Calc', 'NoStatus']) expect(row(n)).not.toHaveTextContent(/set by hand|inherited/)
+      // Every board has counts now (#3186), so a manual status on a board without auto health says so too.
+      expect(row('NoData')).toHaveTextContent('set by hand')
       const pill = within(row('Hand')).getByText('On track')
       const caption = within(row('Hand')).getByText('set by hand')
       expect(pill.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -294,9 +353,9 @@ describe('Home status page (#2474)', () => {
       expect(within(tile('Hand')).getByRole('button')).toHaveAccessibleName(/set by hand/)
     })
 
-    it('tiles without counts or without a status get no caption', async () => {
+    it('tiles without a status get no caption', async () => {
       mockListBoards.mockResolvedValue(boards())
-      renderHome({ recentBoards: recentsOf([4, 5]) })
+      renderHome({ recentBoards: recentsOf([5]) })
       const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
       for (const t of within(jump).getAllByRole('listitem')) expect(t).not.toHaveTextContent(/set by hand|inherited/)
     })
@@ -327,7 +386,7 @@ describe('Home status page (#2474)', () => {
 
     it('shows up to 3 tiles labeled "on this device" with group, status, cards, signals and age', async () => {
       mockListBoards.mockResolvedValue([
-        mk(1, { name: 'Alpha', group: 5, group_name: 'Eng', effective_health_status: 'at_risk', ...auto(2, 1) }),
+        mk(1, { name: 'Alpha', group: 5, group_name: 'Eng', effective_health_status: 'at_risk', ...live(2, 1) }),
         mk(2, { name: 'Beta' }),
         mk(3, { name: 'Gamma' }),
         mk(4, { name: 'Delta' }),
@@ -346,7 +405,7 @@ describe('Home status page (#2474)', () => {
       expect(tiles[0]).toHaveTextContent('2 stale')
       expect(tiles[0]).toHaveTextContent('Opened 1h ago')
       expect(tiles[1]).toHaveTextContent('Personal')
-      expect(tiles[1]).toHaveTextContent('Stale, blocked: no data')
+      expect(tiles[1]).toHaveTextContent('0 stale')
       await u.click(within(tiles[0]).getByRole('button'))
       expect(mockNavigate).toHaveBeenCalledWith('/boards/1')
     })
@@ -402,9 +461,9 @@ describe('Home status page (#2474)', () => {
         health_status_changed_at: new Date(Date.now() - 18 * DAY).toISOString(), health_review_due_at: new Date(Date.now() - 4 * DAY).toISOString(),
       }
       mockListBoards.mockResolvedValue([
-        mk(1, { name: 'Stale Board', ...auto(2, 0) }),
-        mk(2, { name: 'Blocked Board', effective_health_status: 'at_risk', ...auto(5, 3) }),
-        mk(3, { name: 'Fine Board', ...auto(0, 0) }),
+        mk(1, { name: 'Stale Board', ...live(2, 0) }),
+        mk(2, { name: 'Blocked Board', effective_health_status: 'at_risk', ...live(5, 3) }),
+        mk(3, { name: 'Fine Board', ...live(0, 0) }),
       ])
       mockListGroups.mockResolvedValue([{ ...overdueGroup, id: 9, name: 'Eng', parent: null, health_review_due_at: null }, overdueGroup])
       const u = userEvent.setup()
@@ -421,7 +480,7 @@ describe('Home status page (#2474)', () => {
     })
 
     it('is absent when nothing needs attention', async () => {
-      mockListBoards.mockResolvedValue([mk(1, auto(0, 0))])
+      mockListBoards.mockResolvedValue([mk(1, live(0, 0))])
       renderHome()
       await screen.findByRole('heading', { name: 'All boards' })
       expect(screen.queryByRole('region', { name: 'Needs attention' })).not.toBeInTheDocument()
@@ -521,7 +580,7 @@ describe('Home status page (#2474)', () => {
 
     it('caps Needs attention at five with its own toggle', async () => {
       const u = userEvent.setup()
-      mockListBoards.mockResolvedValue(Array.from({ length: 6 }, (_, i) => mk(i + 1, auto(i + 1, 0))))
+      mockListBoards.mockResolvedValue(Array.from({ length: 6 }, (_, i) => mk(i + 1, live(i + 1, 0))))
       mockListGroups.mockResolvedValue([])
       renderHome()
       const section = await screen.findByRole('region', { name: 'Needs attention' })

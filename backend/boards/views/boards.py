@@ -35,6 +35,7 @@ from visiban.exceptions import INVALID_QUERY_PARAM, INVALID_QUERY_PARAM_SCHEMA, 
 from visiban.request_shape import (
     OFFSET_QUERY_PARAMETER,
     coerce_int_id,
+    id_in_db_range,
     optional_text,
     parse_offset,
     query_text,
@@ -322,6 +323,51 @@ class DimensionMatrixThrottle(UserRateThrottle):
     """Per-user ceiling on the dimension matrix read (#2652): each call reads every live card of a board."""
 
     scope = "dimension_matrix"
+
+
+class BoardAttentionCountsThrottle(UserRateThrottle):
+    """Per-user ceiling on Home's live stale and blocked counts (#3186): each reads every open card of up to 200 boards."""
+
+    scope = "board_attention_counts"
+
+
+class BoardAttentionCountSerializer(serializers.Serializer):
+    """One board's live counts in ``GET /boards/attention-counts/`` (#3186)."""
+
+    board = serializers.IntegerField(read_only=True)
+    stale = serializers.IntegerField(read_only=True, min_value=0)
+    blocked = serializers.IntegerField(read_only=True, min_value=0)
+
+
+class BoardAttentionCountsSerializer(serializers.Serializer):
+    """Response of ``GET /boards/attention-counts/`` (#3186)."""
+
+    computed_at = serializers.DateTimeField(read_only=True)
+    results = BoardAttentionCountSerializer(many=True, read_only=True)
+
+
+def _parse_attention_board_ids(raw):
+    """The ``ids`` query param of attention-counts as distinct ints, in order, or a field-keyed 400.
+
+    Required and capped (#3186): the cap bounds what one request reads, which
+    matters most for a site admin who can open every board.
+    """
+    from ..services.health_compute import ATTENTION_COUNTS_MAX_BOARDS
+
+    parts = [p.strip() for p in (raw or "").split(",") if p.strip()]
+    if not parts:
+        # Absent or empty is a 400, never "every board" (#1075).
+        raise ValidationError({"ids": "Pass one or more board ids, separated by commas."})
+    try:
+        ids = [int(p) for p in parts]
+    except ValueError:
+        raise ValidationError({"ids": "Every entry must be a board id."}) from None
+    if not all(id_in_db_range(i) for i in ids):
+        raise ValidationError({"ids": "Every entry must be a board id."})
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > ATTENTION_COUNTS_MAX_BOARDS:
+        raise ValidationError({"ids": f"At most {ATTENTION_COUNTS_MAX_BOARDS} board ids."})
+    return ids
 
 
 class HealthRecomputeResponseSerializer(serializers.Serializer):
@@ -1490,6 +1536,53 @@ class BoardViewSet(
         reuses ``board_flows_for_viewer`` cannot show more than this does.
         """
         return Response({"links": card_links.board_flows_for_viewer(request.user)})
+
+    @extend_schema(
+        operation_id="api_v1_boards_attention_counts_list",
+        parameters=[
+            OpenApiParameter(
+                "ids", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
+                description=(
+                    "Comma-separated board ids, at most 200 distinct. Ids of boards the caller cannot "
+                    "open, or that do not exist, are left out of the response, never an error."
+                ),
+            ),
+        ],
+        responses={
+            200: BoardAttentionCountsSerializer,
+            400: OpenApiResponse(description="`ids` is missing, not a list of board ids, or names more than 200 boards."),
+        },
+        description=(
+            "Live stale and blocked card counts for the given boards, for Home (#3186, since 1.3; "
+            "follows the 1.0+ compatibility rules from 1.3 GA). Computed on every request, whether or "
+            "not the board has auto health on; `computed_at` is when. A card counts when it is open "
+            "(not archived, not in a done column). Stale: the card's own staleness rule (its column's "
+            "threshold, counted from when it entered the column). Blocked: blocked by hand or by an "
+            "active blocking card on the same board. One entry per accessible board asked for, with "
+            "zeros when it has no open card. Throttled per user (`board_attention_counts`)."
+        ),
+    )
+    @action(
+        detail=False, methods=["get"], url_path="attention-counts", pagination_class=None,
+        throttle_classes=[BoardAttentionCountsThrottle],
+    )
+    def attention_counts(self, request):
+        """Live counts for Home's board rows (#3186); only boards the caller may open are counted."""
+        from django.utils import timezone
+
+        from ..services.health_compute import attention_counts_for_boards
+
+        requested = _parse_attention_board_ids(request.query_params.get("ids"))
+        allowed = set(
+            get_accessible_boards_queryset(request.user).filter(pk__in=requested).values_list("pk", flat=True)
+        )
+        board_ids = [pk for pk in requested if pk in allowed]
+        now = timezone.now()
+        counts = attention_counts_for_boards(board_ids, now=now)
+        return Response(BoardAttentionCountsSerializer({
+            "computed_at": now,
+            "results": [{"board": pk, **counts[pk]} for pk in board_ids],
+        }).data)
 
     @extend_schema(
         operation_id="api_v1_boards_parent_boards_list",

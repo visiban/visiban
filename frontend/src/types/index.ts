@@ -1997,6 +1997,19 @@ export interface BoardStageCount {
   card_count: number;
 }
 
+/** One board in `GET /boards/attention-counts/` (#3186): its live stale and blocked card counts. */
+export interface BoardAttentionCount {
+  board: number;
+  stale: number;
+  blocked: number;
+}
+
+/** `GET /boards/attention-counts/?ids=` (#3186): live counts for Home, and when they were computed. */
+export interface BoardAttentionCounts {
+  computed_at: string;
+  results: BoardAttentionCount[];
+}
+
 export interface Board {
   id: number;
   uid: string;
