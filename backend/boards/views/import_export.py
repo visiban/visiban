@@ -426,7 +426,7 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
 
     Not in the CSV export: a CSV row is a card, and the CSV importer creates a
     card from every row, so a deleted card there would come back to life
-    (proposed, owner sign-off pending: #2414).
+    (decided: #2414).
 
     ``exported_uids`` are the uids of the cards the export already carries as
     live cards. This is read after the cards, so a card deleted while the

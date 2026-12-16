@@ -57,7 +57,7 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
-**Not carried yet:** card links and attachments (files, titles, descriptions, pins; #2897), and parent/child links and the default child board, which name cards and boards on another board (#2972). A single-board file will not carry them; the proposed design carries them only in a bundle of connected boards (#2762, proposed; see [Technology Decisions](../architecture/decisions.md#parent-links-export-import)).
+**Not carried yet:** card links and attachments (files, titles, descriptions, pins; #2897), and parent/child links and the default child board, which name cards and boards on another board (#2972). A single-board file will not carry them; the accepted design carries them only in a bundle of connected boards (#2762, decided; see [Technology Decisions](../architecture/decisions.md#parent-links-export-import)).
 
 #### Schema versions
 
@@ -93,7 +93,7 @@ Click **Import** on Home to create a new board from a previously exported Visiba
 
 **CSV import** creates cards with their current field values only. Movement history and activity log are not restored.
 
-Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields. Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/boards.md#custom-fields-in-a-csv-import). A [dimension](dimension-fields.md) comes back as an ordinary field, and dimension plans are not carried in either direction (#2715, proposed); use a JSON file to keep them.
+Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields. Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/boards.md#custom-fields-in-a-csv-import). A [dimension](dimension-fields.md) comes back as an ordinary field, and dimension plans are not carried in either direction (#2715, decided); use a JSON file to keep them.
 
 **Board name:** the new board is named **Imported: &lt;name&gt;**, where the name is the board name stored in a JSON file, or the filename without its extension for a CSV file (for example, `Q3 plan.csv` becomes **Imported: Q3 plan**).
 

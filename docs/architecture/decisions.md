@@ -543,10 +543,11 @@ Why A over B:
 
 ## Deleted-card history in the CSV export
 
-**Status:** Proposed, implemented as recommended (option A), owner sign-off pending (#2414). The CSV export carries no deleted-card history, as before; the docs now say so as a proposal awaiting sign-off. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #2414); implemented as recommended (option A) on 2026-12-12. The CSV export carries no deleted-card history, as before. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **Notes:**
 - 2026-12-12: implemented as recommended (option A) on branch `feat/2414-audit-trail-decide-whether-the-csv-expor`; owner sign-off pending in #2414. Docs, the `import_export.py` docstring, the two export-format pickers ("Card data only, no history" became a description of the `Movement History` column) and a changelog fragment were updated. If the owner chooses B instead, those lines are reworded again.
+- 2026-12-16: owner accepted the recommended option (A, no deleted-card history in the CSV export); #2414 closed.
 
 **The question:** since 1.3 (#1796) the JSON export carries the retained history of hard-deleted cards in `deleted_card_history`. The CSV export does not. Should it, and if so in what form?
 
@@ -624,7 +625,7 @@ Why A over B:
 
 ## Custom field types on CSV import
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#1527). Dated 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #1527); implemented as recommended (option F, opt-in inference) on 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** since #1449, CSV import restores the `Custom: ` and `Swimlane Custom: ` columns the export writes, but every field it creates is `text`. Should the importer infer types, carry the type in the file some other way, or stay text-only?
 
@@ -671,7 +672,10 @@ Why F over A: it costs nothing when unused, keeps every earlier CSV importing ex
 
 ### If the owner approves
 
-Add a dated note under this record, change **Status** to Accepted, and remove "owner sign-off pending" from the `1527` changelog fragment if it says so. To reverse it (back to A): remove the `infer_field_types` option from `CSVImportOptionsSerializer` and `ImportOptionsAppliedSerializer`, the `inferred_field_types` summary key and its TypeScript types, the inference block in `_import_csv`, and the docs paragraphs in `docs/api/boards.md` and `docs/features/export-import.md`. Removing a request option is a breaking change once released, so decide before 1.3.0 ships.
+**Notes:**
+- 2026-12-16: owner accepted the recommended option (F, opt-in inference); #1527 closed. The `1527` changelog fragment carries no "owner sign-off pending" text, so none was removed.
+
+To reverse it (back to A): remove the `infer_field_types` option from `CSVImportOptionsSerializer` and `ImportOptionsAppliedSerializer`, the `inferred_field_types` summary key and its TypeScript types, the inference block in `_import_csv`, and the docs paragraphs in `docs/api/boards.md` and `docs/features/export-import.md`. Removing a request option is a breaking change once released, so decide before 1.3.0 ships.
 
 ---
 
@@ -679,7 +683,7 @@ Add a dated note under this record, change **Status** to Accepted, and remove "o
 
 ## Dimension plans in board templates and the CSV
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#2715). Dated 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #2715); implemented as recommended (option A for both questions: no plan content in templates, no plan columns in the CSV) on 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** #2704 carries a card's dimension plans (owner, next action, target date) through the JSON export and import. Should board templates carry plan content, and should the CSV export and import carry plans as columns?
 
@@ -716,7 +720,10 @@ Add a dated note under this record, change **Status** to Accepted, and remove "o
 
 ### If the owner approves
 
-Add a dated note under this record and change **Status** to Accepted. The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/boards.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/boards.md` under Templates); remove "proposed" from them if they say so. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/boards.md`, formula sanitizing of the next action, and import behavior.
+**Notes:**
+- 2026-12-16: owner accepted the recommended option (A for both questions); #2715 closed.
+
+The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/boards.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/boards.md` under Templates); none of them says "proposed" any more. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/boards.md`, formula sanitizing of the next action, and import behavior.
 
 ---
 
@@ -724,7 +731,7 @@ Add a dated note under this record and change **Status** to Accepted. The docs a
 
 ## Parent/child links in JSON export and import
 
-**Status:** Proposed, owner sign-off pending (#2762). Dated 2026-12-12. Nothing is built: the recommendation is binding constraints for #2972. The owner's ruling goes in a dated note under this record.
+**Status:** Accepted 2026-12-16 (owner sign-off, #2762). Dated 2026-12-12. Nothing is built: the recommendation (option B for #2972) is accepted, and its eight constraints are binding on #2972. The owner's ruling is recorded as a dated note under this record.
 
 **The question:** should JSON export and import carry parent/child links, left out today (#1104)? #2762 proposes one option; the owner filed #2972 (export connected boards as one bundle, so both ends of each link are in the file) as the implementation.
 
@@ -775,7 +782,10 @@ R also fails in the common case: a copy's children land on a new board while the
 
 ### If the owner approves
 
-Add a dated note under this record, change **Status** to Accepted, and copy the constraints into #2972. To reopen R, first show that a same-instance file can be established without trusting the file, and get the owner to lift #1104's first constraint.
+**Notes:**
+- 2026-12-16: owner accepted the recommended option (B for #2972, A stays the rule for a single-board export); #2762 closed. The eight constraints above are now binding on #2972.
+
+To reopen R, first show that a same-instance file can be established without trusting the file, and get the owner to lift #1104's first constraint.
 
 ---
 
@@ -982,7 +992,7 @@ Settings and operation are in [Demo data](../administration/demo-data.md#hosted-
 
 ## Board-channel frames for a group join or group role change
 
-**Status:** Proposed, implemented as recommended (option B), owner sign-off pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #1743); implemented as recommended (option B, docs only) on 2026-12-12. A group join and a group role change send no frame on the board channel, as described below. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** removing a user from a group sends `member.removed` on the board channel of every board where they lost access. Joining a group, or a role change on one, sends nothing on the board channel, only on the group channel. Should a join and a role change also reach the board channel, or is that a documented limitation?
 
@@ -1004,7 +1014,7 @@ Read in the code at `main` of 2026-11-25 (`d81ef031b`). Nothing was run for this
 
 **What goes stale, then.** On every open board in the group's subtree, other viewers' rosters do not show a user who joined, or show their old role after a change: the members panel, the assignee picker and @mention autocomplete. The user's own open board keeps its old `current_user_role`, so it shows editing controls they lost, or hides ones they gained, until a refetch. Their server-side access and the fields the socket sends them follow the new role within about 7 seconds. The web app refetches `/full/` on reconnect, on tab focus (at most every 30 seconds) and on **Refresh board** (`docs/api/websockets.md:762–767`), so the staleness lasts until the viewer next does one of those. API clients that follow the board channel or the change feed get nothing and keep the old roster until they re-read `/full/`.
 
-**The same class, out of scope here:** a board moved to another group, a group moved under another parent, and a group delete (boards' `group` is `SET_NULL`, `backend/boards/models.py:86–88`) also change who can open a board without a board-channel `member.*` frame. `docs/api/websockets.md:513` names the board move only. Tracked as #2625, open; this record does not decide it. Update 2026-12-12: the sub-record [below](#group-tree-move-board-frames) audits the three and applies option B to them, pending sign-off (#2625); `docs/api/websockets.md` § Member events now names all three.
+**The same class, out of scope here:** a board moved to another group, a group moved under another parent, and a group delete (boards' `group` is `SET_NULL`, `backend/boards/models.py:86–88`) also change who can open a board without a board-channel `member.*` frame. `docs/api/websockets.md:513` names the board move only. Tracked as #2625, open; this record does not decide it. Update 2026-12-12: the sub-record [below](#group-tree-move-board-frames) audits the three and applies option B to them (accepted 2026-12-16, #2625); `docs/api/websockets.md` § Member events now names all three.
 
 **The race named in #1743.** `candidate_board_ids` is read before `transaction.atomic()` and before the lock at `views.py:1106–1108`. The code comment at `views.py:1059–1061` says the IDs are collected "inside the transaction", but `ATOMIC_REQUESTS` is not set (Django's default is `False`), so the read happens before any transaction opens; #2624 corrects the comment (no code is edited on this branch). Update 2026-12-12: #2624 has since landed and its comment correction is on main (`backend/groups/views.py:~279`); the race itself is unchanged and stays open as described here. Moving the read inside the block would not close the race by itself: the removal locks the group row `FOR NO KEY UPDATE` (`services.py:314`, step 2), and placing a board in a group takes only `FOR KEY SHARE` on the destination group (`lock_group_for_board_placement`, `services.py:96`), which does not conflict with it. A board moved into the subtree after the snapshot and before the delete commits is not in the list, so its `member.removed` is not sent. The consumer's re-check still closes the removed user's socket there within the window above. Other viewers' rosters on that board keep the user until a refetch. Reading the subtree's boards again in the `on_commit` callback, and evicting from the union of both reads, would close it.
 
@@ -1062,13 +1072,15 @@ Why:
 
 And in `:513` and `:719`, the list of changes that publish no board-channel frame becomes "joining a group, a group-membership role change or ownership transfer, a board moved to another group, or a change to the user's all-content access".
 
-**2026-12-12:** implemented as recommended on branch `feat/1743-broadcast-decide-whether-group-join-and-`; owner sign-off pending in #1743. Option B, docs only: the text above replaces the "Open for the owner" note in `docs/api/websockets.md` § Member events, both lists of changes that publish no board-channel frame (in the `is_moderator` note and in [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction)) now name joining a group and an ownership transfer, and the group channel's `member.added` and `member.updated` rows point to that note. No runtime code changed and no changelog fragment was added, as planned under B. Status stays Proposed until the owner rules; on sign-off, change it to Accepted and write "This is by decision" for "This is intentional" in that note. If the owner chooses C or A instead, that note is the text to replace. This branch also moved this record's `group-membership-board-frames` anchor, which had landed above "Registry retention and release image tags", to this heading.
+**2026-12-12:** implemented as recommended on branch `feat/1743-broadcast-decide-whether-group-join-and-`; owner sign-off was pending in #1743. Option B, docs only: the text above replaces the "Open for the owner" note in `docs/api/websockets.md` § Member events, both lists of changes that publish no board-channel frame (in the `is_moderator` note and in [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction)) now name joining a group and an ownership transfer, and the group channel's `member.added` and `member.updated` rows point to that note. No runtime code changed and no changelog fragment was added, as planned under B. The sign-off on 2026-12-16 changed Status to Accepted and "This is intentional" to "This is by decision" in that note. If the owner chooses C or A instead, that note is the text to replace. This branch also moved this record's `group-membership-board-frames` anchor, which had landed above "Registry retention and release image tags", to this heading.
+
+**2026-12-16:** owner accepted the recommended option (B); #1743 closed.
 
 <a id="group-tree-move-board-frames"></a>
 
 ### Same class: a board moved to another group, a group re-parented or deleted (#2625)
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#2625). Dated 2026-12-12. It applies this record's option B to the three cases it left out of scope, and follows the ruling above: if the owner chooses C or A for #1743, revisit this one with it.
+**Status:** Accepted 2026-12-16 (owner sign-off, #2625); implemented as recommended (option B) on 2026-12-12. It applies the option B ruling above to the three cases it left out of scope.
 
 **The question:** each of these writes changes the effective roster of every affected board (a board lists the members of its group and its ancestors, nearest group first, below direct board members, the owner and all-content users), and none sends a board-channel `member.*` frame. Do they need frames, or the documented limitation #1743 chose for a join?
 
@@ -1088,13 +1100,15 @@ The web app's rows upsert by `user.id` (`useBoard.ts`), so every path converges 
 
 **Docs:** the second Watch out note under [Member events](../api/websockets.md#member-events) in `docs/api/websockets.md` carries the table for API clients. The lists of changes that publish no board-channel frame (in the `is_moderator` note and in Access re-check and eviction) are unchanged: they already name a board moved to another group. On sign-off, change this status to Accepted.
 
+**2026-12-16:** owner accepted the recommended option (B); #2625 closed.
+
 ---
 
 <a id="bounded-blocked-peer-fan-out"></a>
 
 ## Bounded blocked-peer fan-out
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#2234). Dated 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #2234); implemented as recommended (option C, cap 100) on 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** archiving, restoring or deleting a card sends one `card.updated` per card it actively blocks (#449, #1634), so a card that blocks N others sends N frames, N change-feed rows and N webhook deliveries, with no upper bound. How should that fan-out be bounded without breaking the `{event, data}` contract?
 
@@ -1121,6 +1135,8 @@ The web app's rows upsert by `user.id` (`useBoard.ts`), so every path converges 
 > **RECOMMENDATION (implementer proposal, implemented): option C, cap 100.** It is the only option that bounds the fan-out and leaves every client correct in every case below the cap. The one trade-off for the owner: above 100 blocked cards on one board, a client that predates `card.bulk_updated` misses those `blocker_count` changes until it resyncs, instead of receiving 100+ frames. If that is not acceptable, the alternative is D (no bound) for 1.3 and C at 2.0.
 
 **Implemented on branch `feat/1743-broadcast-decide-whether-group-join-and-`:** `BLOCKED_PEER_FRAME_CAP` and the reload branch in `backend/boards/services/cards.py`, `EVT_CARD_BULK_UPDATED` in `backend/boards/broadcast.py` (in `BOARD_CHANNEL_EVENTS`, so it is in the change feed and webhook-subscribable under `card.*`), the `BoardView.tsx` handler, `docs/api/websockets.md` and `docs/api/cards.md`. Tests: `backend/boards/tests/test_blocked_peer_fanout_2234.py`, `frontend/src/test/boardCardBulkUpdated2234.test.tsx`. `card_ids` is always empty in this release, so a later sender may list ids below a cap without a new event; any such use would be recorded here. On sign-off, change this status to Accepted.
+
+**2026-12-16:** owner accepted the recommended option (C, cap 100); #2234 closed.
 
 ---
 
@@ -1238,7 +1254,7 @@ See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egres
 
 ## Saved-filter number operators require an empty legacy equals
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#3051). 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #3051); implemented as recommended (enforce the rule, option a) on 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** #1847 made the saved-filter API refuse a date, text or list entry whose new `op` comes with a non-empty legacy key (`equals`, `query`, `values`). The number operators of #2357 came first and only asked clients to write `equals: ""`. Can the API enforce that for number entries now, under the 1.x saved-filter contract?
 
@@ -1257,13 +1273,15 @@ See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egres
 
 **If the owner prefers option (b), documenting the gap as accepted:** revert the check in `_validate_number_operator` and its tests, and restore the "not checked this way" note in `docs/api/boards.md`.
 
+**2026-12-16:** owner accepted the recommended option (a, enforce the rule); #3051 closed.
+
 ---
 
 <a id="custom-field-is-required-is-deprecated-not-enforced"></a>
 
 ## Custom field `is_required` is deprecated, not enforced
 
-**Status:** Proposed, implemented as recommended, owner sign-off pending (#1433). 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Accepted 2026-12-16 (owner sign-off, #1433); implemented as recommended (deprecate both flags in place, no enforcement) on 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** `CustomFieldDefinition.is_required` and `SwimlaneCustomFieldDefinition.is_required` have been stored, editable through the API, and never enforced since 1.2. [Field Enforcement](field-enforcement.md) (#1077) lists each scaffold with a tracking issue that either wires it or retires it. Which one, under the 1.x API contract?
 
@@ -1282,6 +1300,8 @@ See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egres
 **Yes, but:** a team that wants a swimlane field to be required has no rule for it. Nobody has asked for one; if someone does, it gets its own issue and design, not this flag. Removing the flag is a 2.0 change.
 
 **If the owner prefers enforcement instead:** it has to be opt-in to stay non-breaking, for example a per-board switch that is off by default, and it would need a required marker in card detail and the Edit Swimlane modal, so that the web client does not hit `400`s it cannot explain. That is a new feature with its own `ux-design` pass. Reverting this change means dropping `deprecate_fields` from both serializers and restoring the scaffold descriptions.
+
+**2026-12-16:** owner accepted the recommended option (deprecate in place); #1433 closed.
 
 ## Connect account starts through the API
 
