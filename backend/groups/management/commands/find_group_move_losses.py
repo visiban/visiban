@@ -14,6 +14,10 @@ rules that the API and ``groups.moves.reparent_group`` use, so this list
 cannot drift from what the API answers. The value passed is ``None`` (make it
 top level): the authority check runs first for any change of parent.
 
+An active owner is always listed when the rule denies them, even if their
+admin membership row is gone: that errs toward over-reporting, never
+under-reporting. An inactive owner is skipped.
+
 Read-only: it issues SELECTs only and writes nothing. It prints ids and
 usernames, never email addresses.
 """

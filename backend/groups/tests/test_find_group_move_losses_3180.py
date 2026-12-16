@@ -75,10 +75,35 @@ class FindGroupMoveLossesTests(TestCase):
         ids = {u["user_id"] for r in find_losses() for u in r["users"]}
         self.assertEqual(ids, {self.sub_owner.id})
 
-    def test_admin_of_the_grandparent_is_unaffected(self):
-        """Admin on any ancestor of the current parent keeps the right."""
+    def test_admin_of_the_direct_parent_is_unaffected(self):
+        """Admin on the current parent keeps the right."""
         GroupMembership.objects.create(group=self.top, user=self.sub_owner, role=ADMIN)
-        self.assertEqual(find_losses()[0]["users"][0]["user_id"], self.co_admin.id)
+        self.assertEqual([u["user_id"] for u in find_losses()[0]["users"]], [self.co_admin.id])
+
+    def test_admin_only_on_the_grandparent_is_unaffected(self):
+        """Admin on any ancestor, here two levels up, keeps the right (3 levels)."""
+        grand_admin = _user("grand_admin")
+        GroupMembership.objects.create(group=self.top, user=grand_admin, role=ADMIN)
+        child = _group("Child", self.sub_owner, parent=self.affected, admins=[grand_admin])
+        listed = {u["user_id"] for r in find_losses() if r["group_id"] == child.id for u in r["users"]}
+        self.assertNotIn(grand_admin.id, listed)
+        check_parent_change(None, Group.objects.get(pk=child.pk), grand_admin)
+
+    def test_active_owner_without_admin_membership_is_listed(self):
+        """Over-report direction: the owner is listed; the API denies them anyway."""
+        GroupMembership.objects.filter(group=self.affected, user=self.sub_owner).delete()
+        users = {u["user_id"]: u for r in find_losses() for u in r["users"]}
+        self.assertIn(self.sub_owner.id, users)
+        self.assertTrue(users[self.sub_owner.id]["is_owner"])
+        with self.assertRaises(PermissionDenied):
+            check_parent_change(None, Group.objects.get(pk=self.affected.pk), self.sub_owner)
+
+    def test_inactive_owner_without_admin_membership_is_not_listed(self):
+        GroupMembership.objects.filter(group=self.affected, user=self.sub_owner).delete()
+        User.objects.filter(pk=self.sub_owner.pk).update(is_active=False)
+        ids = {u["user_id"] for r in find_losses() for u in r["users"]}
+        self.assertNotIn(self.sub_owner.id, ids)
+        self.assertEqual(ids, {self.co_admin.id})
 
     def test_empty_database_and_flat_hierarchy(self):
         Group.objects.filter(parent__isnull=False).delete()
