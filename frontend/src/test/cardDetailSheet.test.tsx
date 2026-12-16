@@ -52,7 +52,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 
 import { getCardComments, getCardAttachments, getChecklist } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
-import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
@@ -1272,5 +1272,41 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
     discard()
     expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+// #3183: the onboarding tour opens a card on Comments and history to show the comment box.
+describe('CardDetail sheet — onboarding tour (#3183)', () => {
+  it('initialTab opens on Comments and history without changing the remembered tab', async () => {
+    setViewport(1280)
+    render(<CardDetail {...defaultProps()} initialTab="comments" />)
+    expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+    expect(getRememberedCardDetailTab()).toBe('details')
+    // The tour's "Add a note" step spotlights this wrapper around the comment box.
+    await waitFor(() => expect(document.querySelector('[data-tour-step="comment-composer"] textarea')).not.toBeNull())
+  })
+
+  it('without initialTab it opens on the remembered tab', () => {
+    setViewport(1280)
+    render(<CardDetail {...defaultProps()} />)
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('a click on the tour backdrop does not close the sheet', () => {
+    mountBoard()
+    const tour = document.createElement('div')
+    tour.setAttribute('data-keeps-card-sheet-open', '')
+    const backdrop = document.createElement('div')
+    tour.appendChild(backdrop)
+    document.body.appendChild(tour)
+    try {
+      const props = defaultProps()
+      render(<CardDetail {...props} />)
+      fireEvent.pointerDown(backdrop, { button: 0, clientX: 10, clientY: 10 })
+      fireEvent.click(backdrop, { clientX: 10, clientY: 10 })
+      expect(props.onClose).not.toHaveBeenCalled()
+    } finally {
+      tour.remove()
+    }
   })
 })

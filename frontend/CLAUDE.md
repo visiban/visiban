@@ -268,6 +268,7 @@ Modals, focus containment, dropdown primitives and the shared toast region.
 
 - **Modals and dialogs** — Read before adding or editing any modal, dialog, drawer or inline confirm: modal spec, focus handoff when a control unmounts itself, confirm dialogs and dialog footers. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Toasts (#2060, #1438)** — One shared toast region (`ToastProvider`); placement, timing, stacking and announcement. → `frontend/ui-conventions/overlays-and-menus.md`
+- **Onboarding tour (#3183)** — Read before adding or changing a tour step or a first-meet tip: inert spotlit targets, "After the tour" copy, coarse-pointer wording, per-step focus trap, and the tour-running signal tips wait on. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Move-blocked toast (MoveBlockedToast)** — Card move refusals use `MoveBlockedToast`, a persistent assertive `blocked` toast. Only it may carry two actions ("Fill in and move" first, #2571). → `frontend/ui-conventions/overlays-and-menus.md`
 - **Post-import notice (ImportSkippedToast)** — The post-import summary is an informational `info` toast, never amber. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Common dropdown primitives** — Use the shared dropdown primitives in `components/Common/`; never re-implement them inline. → `frontend/ui-conventions/overlays-and-menus.md`

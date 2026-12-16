@@ -227,3 +227,16 @@ When a destructive admin action has preconditions requiring data collection (e.g
 
 - **A control that unmounts when it reveals a form hands focus to the form's first field in the same commit, and back to the control on close (#2892).** In a non-modal panel (the card summary's "Move to…") focus would otherwise fall to `<body>`.
 - **A `triggerClassName` passed to `OverflowMenu` replaces its default classes, focus ring included (#2927).** Re-supply the whole `focus:outline-none focus:ring-2 focus:ring-primary-emphasis` set (never `focus-visible:`, which shows nothing after a pointer click in Firefox and Safari); `BoardChromeMenu` is the example.
+
+## Onboarding tour (#3183)
+
+`components/Board/OnboardingTour.tsx`. Rules for any step added later:
+
+- **A step spotlights; it never acts.** A spotlit control that would change data or open something (a card, the comment box) sits under an inert shield whose click runs the step's primary button. A click on the dimmed board never opens anything.
+- **Inert targets get "After the tour, …" copy**, never a bare "Click X", because the click is caught. Name controls with the UI's own word (**Add a comment**, not "note").
+- **Use the user's pointer.** Under `(pointer: coarse)` the copy says "Tap" and leaves out hover and keyboard hints.
+- **Tooltip and full-screen buttons are 44px** below `sm` and on coarse pointers (`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11`).
+- **Each spotlight step's tooltip is its own dialog**, keyed by step, with its own `useFocusTrap`, so a card sheet opened by the tour does not take Tab. It takes focus once it is measured.
+- **The tour closes only what it opened**, synchronously on Escape and Skip, and carries `data-keeps-card-sheet-open` so a click on it is not a click outside the sheet.
+- **The tour is `z-50`, rendered after the card sheet**, and the toast region (`z-[55]`) stays above it.
+- **First-meet tips read `useOnboardingTourRunning()`** (`utils/onboardingTourRunning.ts`) and render nothing while the tour is on screen. A held-back tip is never marked as seen.
