@@ -118,6 +118,6 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     await openPanel(u);
     await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
     expect(screen.getAllByRole("button", { name: /Region/ }).length).toBeGreaterThan(0);
-    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /^Advanced/ })).toBeNull();
   });
 });
