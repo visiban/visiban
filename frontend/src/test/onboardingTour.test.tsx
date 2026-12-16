@@ -20,7 +20,8 @@ vi.mock('../api/auth', () => ({
 }))
 
 import React from 'react'
-import OnboardingTour, { buildTourSteps, placeTooltip } from '../components/Board/OnboardingTour'
+import OnboardingTour from '../components/Board/OnboardingTour'
+import { buildTourSteps, placeTooltip } from '../components/Board/onboardingTourSteps'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
 
