@@ -47,6 +47,8 @@ _BOUNDED_RESULTS_ENVELOPES = {
     "/api/v1/boards/{board_pk}/cards/{id}/parent-candidates/",
     # #2209: Link existing, the same 20-row cap.
     "/api/v1/boards/{board_pk}/cards/{id}/child-candidates/",
+    # #3138: Home's My cards, at most 50 rows by design; `count` gives the full total.
+    "/api/v1/cards/mine/",
 }
 
 

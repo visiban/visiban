@@ -4551,6 +4551,66 @@ def _card_queryset(qs):
     return qs
 
 
+
+def _my_cards_queryset(qs):
+    """The lean read chain behind ``GET /cards/mine/`` (#3138).
+
+    Only what :class:`MyCardRowSerializer` reads: the board and column for the
+    names and the per-row stale threshold, the three clock annotations
+    :func:`_row_is_stale` needs, and the parked blockers :func:`_is_blocked`
+    needs. The same helpers :func:`_card_queryset` uses, so ``is_stale`` and
+    ``is_blocked`` here cannot disagree with the card face, without its
+    labels, checklists, custom fields and plan prefetches, which a Home list
+    row never shows.
+    """
+    qs = qs.select_related("board", "column").prefetch_related(_active_blockers_prefetch())
+    return _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+
+
+class MyCardBoardSerializer(serializers.Serializer):
+    """The board of a ``GET /cards/mine/`` row (#3138). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    uid = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class MyCardColumnSerializer(serializers.Serializer):
+    """The column of a ``GET /cards/mine/`` row (#3138). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class MyCardRowSerializer(serializers.Serializer):
+    """One row of ``GET /cards/mine/`` (#3138): an open card assigned to the caller.
+
+    Stable since 1.3. A deliberately small, read-only shape for the Home
+    "My cards" list, not a ``CardSerializer``: a row says what the card is,
+    where it is and whether it needs a look, and the client opens the card on
+    its board for everything else. Board and column are nested objects with
+    their names because a cross-board list cannot resolve them from one
+    board's payload. ``is_stale`` and ``is_blocked`` use the same helpers as
+    every other card surface (Rule 10). Must be built over
+    :func:`_my_cards_queryset`, or each row pays its own queries.
+    """
+
+    id = serializers.IntegerField(read_only=True)
+    uid = serializers.CharField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    priority = serializers.CharField(read_only=True)
+    due_date = serializers.DateField(read_only=True, allow_null=True)
+    is_stale = serializers.SerializerMethodField()
+    is_blocked = serializers.SerializerMethodField()
+    board = MyCardBoardSerializer(read_only=True)
+    column = MyCardColumnSerializer(read_only=True)
+
+    def get_is_stale(self, obj) -> bool:
+        return _row_is_stale(obj)
+
+    def get_is_blocked(self, obj) -> bool:
+        return _is_blocked(obj)
+
 class BoardSettingChangeSerializer(serializers.Serializer):
     """One row of ``GET /boards/{id}/setting-changes/`` (#2913 AC-6). Stable since 1.3.
 

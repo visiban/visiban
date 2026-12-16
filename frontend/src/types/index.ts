@@ -57,6 +57,25 @@ export interface NeedsReassignmentPage {
   boards: { id: number; name: string; count: number }[];
 }
 
+/** One row of `GET /api/v1/cards/mine/` (#3138): an open card assigned to the caller. Mirrors `MyCardRowSerializer`. */
+export interface MyCardRow {
+  id: number;
+  uid: string;
+  title: string;
+  priority: Priority;
+  due_date: string | null;
+  is_stale: boolean;
+  is_blocked: boolean;
+  board: { id: number; uid: string; name: string };
+  column: { id: number; name: string };
+}
+
+/** `GET /api/v1/cards/mine/` (#3138): at most 50 rows, soonest due first; `count` is the full total. */
+export interface MyCardsPage {
+  count: number;
+  results: MyCardRow[];
+}
+
 /** Why the bulk assign skipped a card (#3033). */
 export type NeedsReassignmentSkipCode = "not_found" | "forbidden" | "not_assignable" | "not_flagged";
 

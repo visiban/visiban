@@ -87,7 +87,7 @@ for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     test('lists Needs attention above All boards, capped at three', async ({ page }) => {
       await openHome(page)
       const tops: number[] = []
-      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Your groups']) {
+      for (const name of ['Jump back in', 'My cards', 'Needs attention', 'All boards', 'Your groups']) {
         tops.push((await box(page.getByRole('region', { name }))).y)
       }
       expect((await box(page.getByRole('heading', { name: /^Good / }))).y).toBeLessThan(tops[0])

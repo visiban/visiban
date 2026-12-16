@@ -24,6 +24,12 @@ vi.mock('../api/boards', () => ({
   unstarBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
+// Home's My cards section (#3138) loads on its own; an empty list keeps it out of these tests' way.
+vi.mock('../api/cards', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/cards')>()),
+  listMyCards: vi.fn().mockResolvedValue({ count: 0, results: [] }),
+}))
+
 vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
 vi.mock('../api/notifications', () => ({
   getUnreadCount: vi.fn().mockResolvedValue(0), listNotifications: vi.fn().mockResolvedValue([]), markAllRead: vi.fn(), markRead: vi.fn(),
@@ -75,6 +81,22 @@ describe('Home status page (#2474)', () => {
     const h2 = await screen.findByRole('heading', { level: 2, name: /^Good (morning|afternoon|evening), Jane$/ })
     expect(h2).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home')
+  })
+
+  it('shows My cards in the main column, after Jump back in and before All boards (#3138)', async () => {
+    mockListBoards.mockResolvedValue([mk(1)])
+    renderHome()
+    const mine = (await screen.findByRole('heading', { level: 2, name: 'My cards' })).closest('section')!
+    const all = screen.getByRole('heading', { level: 2, name: 'All boards' }).closest('section')!
+    expect(mine.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await within(mine).findByTestId('mycards-empty')).toBeInTheDocument()
+  })
+
+  it('hides My cards on first run, where Home leads with onboarding (#3138)', async () => {
+    mockListBoards.mockResolvedValue([])
+    renderHome()
+    await screen.findByRole('button', { name: /Create a board/ })
+    expect(screen.queryByRole('heading', { name: 'My cards' })).not.toBeInTheDocument()
   })
 
   it('writes the summary line with an at-risk clause in warning text and no zero clauses', async () => {
