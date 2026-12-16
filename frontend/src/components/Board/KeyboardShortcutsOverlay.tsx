@@ -93,7 +93,7 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
         // #3139: on a focused card on the board (not on phones, in Children mode or the Matrix).
         { key: "↑ / ↓", description: "Go to the card above or below, continuing into the next lane" },
         { key: "← / →", description: "Go to the card beside it in the previous or next column" },
-        { key: "Home / End", description: "Go to the first or last card in the cell" },
+        { key: "Home / End", description: "Go to the first or last card in its column and lane" },
         { key: "Enter / Space", description: "Open the focused card's detail panel" },
         { key: `Shift+click / ${shiftEnter}`, description: "Open the focused or clicked card's editable summary" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
@@ -102,7 +102,7 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
         { key: modEnter, description: "In the override reason box, submit the reason" },
         { key: modEnter, description: "In the bulk-add checklist box, add the items" },
       ],
-      note: "Arrows, Home, End and V act on a focused card on the board, not in Children mode or the Matrix. A screen reader in browse mode keeps these keys; switch to focus mode.",
+      note: "Arrows, Home, End and V act on a focused card on the board, not on phones, in Children mode or the Matrix. While a card has focus, the arrows go from card to card instead of scrolling the board. A screen reader in browse mode keeps these keys; switch to focus mode.",
     },
     {
       heading: "Filters",

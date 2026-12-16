@@ -106,7 +106,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 |---|---|
 | <kbd>↑</kbd> / <kbd>↓</kbd> | *(1.3+)* Go to the card above or below in the same column; at the end of a lane, on into the same column of the next lane |
 | <kbd>←</kbd> / <kbd>→</kbd> | *(1.3+)* Go to the card in the next column (or sub-column) of the same lane that has cards, at the same place in the list, or its last card |
-| <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in the card's cell |
+| <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in its column and lane |
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>V</kbd> | *(1.3+)* Open the focused card's [actions menu](cards.md#card-actions-menu) with **Move to…** open |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
@@ -120,7 +120,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 **Moving between cards** <span class="vb-version" title="Added in 1.3">1.3+</span>. The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>V</kbd> work while a card on the board has focus (press <kbd>Tab</kbd> to reach one):
 
 - **Only the cards you can see count.** A card hidden by a filter, archived, or in a hidden or collapsed column or a collapsed lane (lane focus collapses the others) is skipped. In a column split into [sub-columns](sub-columns.md#sub-columns-and-tracks), each sub-column counts as a column.
-- **Nothing wraps.** At the top or bottom of a column, or the first or last column of a lane, the key does nothing and focus stays. <kbd>←</kbd> and <kbd>→</kbd> never change lane; <kbd>↑</kbd> and <kbd>↓</kbd> never change column. The card you land on scrolls into view. In the compact layout, where a cell shows cards two across, <kbd>↑</kbd> and <kbd>↓</kbd> follow reading order across the cell's two columns.
+- **Nothing wraps.** At the top or bottom of a column, or the first or last column of a lane, the key does nothing and focus stays. <kbd>←</kbd> and <kbd>→</kbd> never change lane; <kbd>↑</kbd> and <kbd>↓</kbd> never change column. The card you land on scrolls into view, clear of the column headers, the lane band and an open lane **Details** panel. While a card has focus, the arrow keys go from card to card instead of scrolling the board (the board scrolls to follow the focused card; <kbd>J</kbd> and <kbd>K</kbd> jump lane by lane). In the compact layout, where a cell shows cards two across, the keys follow the screen: <kbd>←</kbd> and <kbd>→</kbd> take the card beside it first, and <kbd>↑</kbd> and <kbd>↓</kbd> the card above or below it.
 - **<kbd>V</kbd> opens Move to… directly.** Columns that would refuse the card are marked, as while dragging. <kbd>Esc</kbd> closes the menu and returns focus to the card; <kbd>←</kbd> goes back to the rest of the menu. With cards selected, it moves the selection, like <kbd>Shift+F10</kbd>. If your role can't move the card, the menu opens on **Move to…** with the reason. After a move, focus follows the card to its new column.
 - **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children mode or in the Matrix (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
 

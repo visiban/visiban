@@ -118,6 +118,35 @@ describe('boardCardNavTarget (#3139)', () => {
     expect(go(1, 'ArrowDown', { cs: mixed })).toBe(2)
   })
 
+  it('in the compact layout (two cards a row) moves by what is on screen', () => {
+    //            col 10          col 20
+    // lane 1:    11 12           21 22
+    //            13 14           23
+    //            15
+    // lane 2:    16
+    const cs = [
+      ...[11, 12, 13, 14, 15].map((id, i) => card(id, 10, 1, i)),
+      card(16, 10, 2, 0),
+      ...[21, 22, 23].map((id, i) => card(id, 20, 1, i)),
+    ]
+    const nav = (id: number, key: BoardCardNavKey) => boardCardNavTarget(cs, columns, lanes, { id }, key, null, none, 2)
+    expect(nav(11, 'ArrowRight')).toBe(12) // the card beside it first
+    expect(nav(12, 'ArrowRight')).toBe(21) // then the next column, same row, its left card
+    expect(nav(14, 'ArrowRight')).toBe(23)
+    expect(nav(15, 'ArrowRight')).toBe(23) // row 2 is past column 20's end: its last card
+    expect(nav(21, 'ArrowLeft')).toBe(12) // the right card of the row going left
+    expect(nav(12, 'ArrowLeft')).toBe(11)
+    expect(nav(11, 'ArrowLeft')).toBeNull()
+    expect(nav(11, 'ArrowDown')).toBe(13)
+    expect(nav(12, 'ArrowDown')).toBe(14)
+    expect(nav(14, 'ArrowDown')).toBe(15) // a short last row below: its last card
+    expect(nav(15, 'ArrowDown')).toBe(16) // into the next lane
+    expect(nav(13, 'ArrowUp')).toBe(11)
+    expect(nav(16, 'ArrowUp')).toBe(15) // the last row of the cell above
+    expect(nav(22, 'ArrowDown')).toBe(23)
+    expect(nav(11, 'End')).toBe(15)
+  })
+
   it('has no target for a card it cannot place (absent input)', () => {
     expect(go(404, 'ArrowDown')).toBeNull()
     expect(go(1, 'ArrowDown', { drawn: { ...none, collapsedColumnIds: new Set([10]) } })).toBeNull()

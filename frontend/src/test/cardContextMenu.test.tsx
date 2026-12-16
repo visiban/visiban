@@ -416,6 +416,16 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
     expect(onClose).toHaveBeenCalledWith('escape')
   })
 
+  it('after another submenu was opened (a click, as by pointer), Escape is back to two steps', () => {
+    const { onClose } = renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    fireEvent.click(item(/Assign to…/))
+    fireEvent.click(item(/Move to…/))
+    expect(screen.getByRole('menu', { name: 'Move to column' })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+  })
+
   it('when Move is not offered, focuses Move to… and announces why instead of opening it', () => {
     renderMenu([makeCard()], { ...member, role: 'viewer' }, { initialSubmenu: 'move' })
     const move = item(/Move to…/)

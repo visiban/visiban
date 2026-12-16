@@ -211,6 +211,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
 
   const openSubmenu = (id: Submenu, idx: number) => {
     cancelGrace(); // an open trigger replaces the submenu; a stale close must not hit the new one
+    // Another submenu (by hover or keys) means the user has left the one the menu opened with.
+    if (id !== openedAt.current) openedAt.current = null;
     const rect = itemRefs.current[idx]?.getBoundingClientRect();
     if (!rect) return;
     setSubmenu({ id, anchor: { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } });

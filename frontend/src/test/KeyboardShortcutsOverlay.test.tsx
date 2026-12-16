@@ -61,7 +61,7 @@ describe('KeyboardShortcutsOverlay', () => {
     expect(rows('Cards').slice(0, 3)).toEqual([
       '↑ / ↓ | Go to the card above or below, continuing into the next lane',
       '← / → | Go to the card beside it in the previous or next column',
-      'Home / End | Go to the first or last card in the cell',
+      'Home / End | Go to the first or last card in its column and lane',
     ])
     expect(rows('Cards')).toContain("V | Open the focused card's Move to… menu")
     expect(screen.getByText(/Arrows, Home, End and V act on a focused card on the board/)).toBeInTheDocument()

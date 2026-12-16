@@ -12,11 +12,15 @@ import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "./stages";
  * hidden or collapsed lanes have no face on the board, so no key lands on them. Inside a
  * cell, cards are in `position` order (the order the cell renders them).
  *
- * - ↑ / ↓: the previous or next card in the same stack, crossing into the same stack of the
- *   previous or next drawn lane; this is the Alt+arrow order cut at the stack's ends, so
+ * Each cell lays its cards out `across` to a row: 1 in the standard layout, 2 in the compact
+ * layout (BoardCell's `grid-cols-2`, in every stack, sub-columns included). The keys follow
+ * what is on screen:
+ * - ↑ / ↓: the card above or below in the same stack, crossing into the same stack of the
+ *   previous or next drawn lane (at the same place in its row). They never change column, so
  *   ↓ never jumps to the top of the next column (that is → in a grid).
- * - ← / →: the nearest non-empty stack in that direction within the same lane, at the same
- *   row index, or its last card when that cell is shorter. Lanes never change sideways.
+ * - ← / →: the card beside it in the row (compact), else the nearest non-empty stack in that
+ *   direction within the same lane, on the same row (its last card when that cell is shorter),
+ *   at the near side of the row. Lanes never change sideways.
  * - Home / End: the first or last card of the cell.
  *
  * Every edge stops: `null` means "stay", never wrap, so a held key parks on the last card.
@@ -35,6 +39,8 @@ export function boardCardNavTarget(
   key: BoardCardNavKey,
   visible: ReadonlySet<number> | null = null,
   drawn: CardStepDrawn | null = null,
+  /** Cards per row in a cell: 2 in the compact layout, else 1. */
+  across: 1 | 2 = 1,
 ): number | null {
   const showSub = drawn?.showSubColumns ?? true;
   // Stacks, left to right.
@@ -80,33 +86,68 @@ export function boardCardNavTarget(
   const at = cell.findIndex((c) => c.id === me.id);
   if (at < 0) return null;
 
+  const row = Math.floor(at / across);
+  const col = at % across;
+  const clamp = (list: Card[], i: number) => list[Math.min(i, list.length - 1)].id;
   switch (key) {
     case "Home": return cell[0].id === me.id ? null : cell[0].id;
     case "End": return cell[cell.length - 1].id === me.id ? null : cell[cell.length - 1].id;
     case "ArrowUp": {
-      if (at > 0) return cell[at - 1].id;
+      if (at - across >= 0) return cell[at - across].id;
       for (let l = li - 1; l >= 0; l--) {
         const above = cells.get(cellKey(si, l));
-        if (above?.length) return above[above.length - 1].id;
+        // The last row of the cell above, same place in the row.
+        if (above?.length) return clamp(above, Math.floor((above.length - 1) / across) * across + col);
       }
       return null;
     }
     case "ArrowDown": {
-      if (at < cell.length - 1) return cell[at + 1].id;
+      if (at + across < cell.length) return cell[at + across].id;
+      // A short last row below: its last card.
+      if (Math.floor((cell.length - 1) / across) > row) return cell[cell.length - 1].id;
       for (let l = li + 1; l < laneKeys.length; l++) {
         const below = cells.get(cellKey(si, l));
-        if (below?.length) return below[0].id;
+        if (below?.length) return clamp(below, col);
       }
       return null;
     }
     case "ArrowLeft":
     case "ArrowRight": {
       const step = key === "ArrowLeft" ? -1 : 1;
+      const beside = at + step;
+      if (across > 1 && col + step >= 0 && col + step < across && beside >= 0 && beside < cell.length) return cell[beside].id;
       for (let s = si + step; s >= 0 && s < stacks.length; s += step) {
         const side = cells.get(cellKey(s, li));
-        if (side?.length) return side[Math.min(at, side.length - 1)].id;
+        // Same row, on the side nearest the card: the left card of the row going right, the right one going left.
+        if (side?.length) return clamp(side, row * across + (step > 0 ? 0 : across - 1));
       }
       return null;
     }
+  }
+}
+
+/**
+ * After a card is scrolled into view, pulls it out from under any sticky layer that paints over
+ * its top edge (#3139). The scroller's scroll-padding clears the column header and the tallest
+ * lane band, but not an open lane details panel (sticky under its band), so ↑ into a lane whose
+ * details are open could land focus on a card the panel hides: the focus ring is the only cue.
+ * Probes the card's top edge; when a sticky element inside the scroller is on top there, scrolls
+ * up by the overlap plus a margin for the ring. A few rounds at most (a second layer under the
+ * first); does nothing where the browser cannot hit-test (jsdom).
+ */
+export function revealUnderStickyLayers(card: HTMLElement, scroller: HTMLElement, ringMargin = 8): void {
+  if (typeof document.elementFromPoint !== "function") return;
+  for (let round = 0; round < 3; round++) {
+    const r = card.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 1);
+    if (!hit || card.contains(hit) || !scroller.contains(hit)) return;
+    let layer: Element | null = null;
+    for (let e: Element | null = hit; e && e !== scroller; e = e.parentElement) {
+      if (getComputedStyle(e).position === "sticky") { layer = e; break; }
+    }
+    if (!layer) return;
+    const overlap = layer.getBoundingClientRect().bottom - r.top + ringMargin;
+    if (overlap <= 0) return;
+    scroller.scrollTop -= overlap;
   }
 }

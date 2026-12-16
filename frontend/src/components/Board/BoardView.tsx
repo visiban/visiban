@@ -74,7 +74,7 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
-import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, type BoardCardNavKey } from "../../utils/boardCardNav";
+import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
 import { descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
@@ -4022,7 +4022,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (e.shiftKey || !BOARD_CARD_NAV_KEYS.has(e.key)) return;
     // Always claimed, even at an edge: otherwise the scroll box would scroll by the same key.
     e.preventDefault();
-    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn);
+    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn, cardLayout === "compact" ? 2 : 1);
     if (targetId == null) return;
     const next = findBoardCardElement(targetId);
     if (!next) return;
@@ -4030,6 +4030,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // `nearest`, so a step inside the view never moves the board; the scroller's scroll-padding
     // keeps the card clear of the sticky column header and lane band when it does.
     next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // An open lane details panel is sticky too, and scroll-padding does not cover it.
+    revealUnderStickyLayers(next, e.currentTarget);
   };
   // Drop forecast (#2930): when a card drag starts, every drawn cell that would refuse the card,
   // looked up by the cells (never recomputed per cell or per pointer move). Drawn = the same
