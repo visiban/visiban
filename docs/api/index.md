@@ -144,7 +144,7 @@ Some endpoints have their own scope in place of or alongside these. The ones tha
 
 | Endpoint | Scope | Default |
 |---|---|---|
-| `GET /api/v1/cards/` | `card_query` | 120 requests/minute per user |
+| `GET /api/v1/cards/`, `GET /api/v1/cards/mine/` | `card_query` | 120 requests/minute per user, shared by the two *(`mine/` since 1.3)* |
 | `POST /api/v1/auth/registration/` | `register` | 10 requests/minute per IP, anonymous requests only |
 | `POST /api/v1/auth/choose-username/` | `choose_username` | 10 requests/minute per user, shared with username and email changes on `PATCH /api/v1/auth/me/` and `PUT`/`PATCH /api/v1/auth/user/` |
 | `POST /api/v1/auth/password/reset/confirm/` | `password_reset_confirm` | 10 requests/hour per IP |
@@ -186,6 +186,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 | Endpoint | Shape |
 |---|---|
 | `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](cards.md) |
+| `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows, `count` is the full total *(since 1.3)*. See [Cards API](cards.md#get-apiv1cardsmine) |
 | `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step. A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`. An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`, as on every endpoint that takes `offset`. See [Cards API](cards.md) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
 | `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](cards.md) |

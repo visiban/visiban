@@ -382,6 +382,9 @@ COMPONENT_MAP = {
     "NormalizedIssue": "NormalizedIssue",
     "LinkedCard": "RelatedCardRef",
     "Notification": "Notification",
+    # Home "My cards" (#3138): GET /cards/mine/ and its rows.
+    "MyCardRow": "MyCardRow",
+    "MyCardsPage": "MyCardsPage",
     "OwnedBoardSummary": "OwnedBoardSummary",
     "PersonalAccessToken": "PersonalAccessToken",
     "PersonalAccessTokenCreateResponse": "CreatedPersonalAccessToken",

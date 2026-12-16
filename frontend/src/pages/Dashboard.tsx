@@ -30,10 +30,12 @@ import { isImeComposing } from "../utils/imeComposition";
 import { publishPageActions } from "../utils/pageActions";
 import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
+import SideListToggle from "../components/Dashboard/SideListToggle";
+import MyCardsSection from "../components/Dashboard/MyCardsSection";
 import {
   EMPTY_COPY, boardProvenanceCaption, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
-  SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, sideListToggleLabel,
+  SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList,
 } from "../components/Dashboard/homeModel";
 
 interface Props {
@@ -42,20 +44,6 @@ interface Props {
   onUserUpdated: (user: User) => void;
   /** Tells the shell to reload its Starred list after a star toggle (#2473). */
   onStarToggled?: () => void;
-}
-
-/**
- * "Show all N" / "Show fewer" under a capped side list (#2487). Rendered only when the list is
- * longer than the cap. The toggle stays mounted in both states, so focus never drops.
- */
-function SideListToggle({ total, expanded, onToggle, controls, headingId, cap = SIDE_LIST_CAP }: { total: number; expanded: boolean; onToggle: () => void; controls: string; headingId: string; cap?: number }) {
-  if (total <= cap) return null;
-  // The section heading is the description, so the two toggles are told apart ("Show all 7", Groups).
-  return (
-    <Button variant="quiet" className="mt-2 w-full" aria-expanded={expanded} aria-controls={controls} aria-describedby={headingId} onClick={onToggle}>
-      {sideListToggleLabel(total, expanded)}
-    </Button>
-  );
 }
 
 /** One Home "Your groups" row (#3029, artboard 11): 44 px, name, parent, board count and a flagged health word. */
@@ -682,6 +670,14 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                 ))}
               </ul>
             </section>
+          )}
+
+          {/* My cards (#3138): in the main column at every width, after Jump back in, so it never moves
+              in the DOM across lg. Hidden on first run, where Home leads with onboarding, and while the
+              page's own load has failed, so the page shows one error and one Retry. */}
+          {isLoaded && !isEmpty && !loadFailed && (
+            // Same cap as Needs attention (5, 3 below lg): both are short lists above All boards.
+            <MyCardsSection timezone={user.timezone ?? ""} dateFormat={user.date_format} cap={attentionCap} />
           )}
 
           {stackedRail && attentionSection}

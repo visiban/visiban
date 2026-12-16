@@ -83,6 +83,87 @@ single-board endpoints omit `board` because the URL already scopes to one board;
 list has to say which board each row belongs to. `assignee_id` and `label_ids` (the write-only
 fields used to set an assignee or labels) are not present — this endpoint is read-only. This includes `external_ref` (read-only here; `null` when unset). Since 1.3 (#1922) this includes `dimension_plans`, in the same shape (`[]` when nothing is planned), and since 1.3 (#2651) `dimension_states`, in the same shape (`[]` when no dimension has a value).
 
+### `GET /api/v1/cards/mine/`
+
+> **Added in 1.3** (#3138)
+
+The caller's own open cards across every board they can access, for a "My cards" list that does not
+require opening each board. A card is listed when it is assigned to the requesting user, is not archived, and is not in a
+done column. Requires board access only (any role, including viewer); there is no role floor beyond it.
+
+**Access scoping:** the same as `GET /api/v1/cards/` above. A card assigned to you on a board you can no longer
+open (you were removed from it) is never listed.
+
+**Query parameters:** none. Any query parameter is ignored, including `assignee`, `board` and `page_size`. The
+list is always the caller's own cards and is capped, so there is no filter or paging surface.
+
+**Ordering:** due date ascending (cards with no due date last), then the card that has been in its current
+column longest first, then `id`.
+
+**Response shape:** `{count, results}`. `results` holds at most 50 rows. `count` is the full number of matching cards, so a
+client shows "50 of 63" when `count` exceeds `results.length`. There is no `next_cursor`, `offset` or
+`page_size`, and no way to fetch the rows past the 50th from this endpoint; use `GET /api/v1/cards/?assignee=<your id>` for a full walk.
+
+```json
+{
+  "count": 2,
+  "results": [
+    {
+      "id": 412,
+      "uid": "7c1e9a4b2d6f3a80",
+      "title": "Review onboarding copy",
+      "priority": "high",
+      "due_date": "2026-12-18",
+      "is_stale": false,
+      "is_blocked": true,
+      "board": { "id": 4, "uid": "b81f0c3a95d2e617", "name": "Website relaunch" },
+      "column": { "id": 17, "name": "In review" }
+    },
+    {
+      "id": 377,
+      "uid": "02d8b5e7f1c94a36",
+      "title": "Update the pricing FAQ",
+      "priority": "medium",
+      "due_date": null,
+      "is_stale": true,
+      "is_blocked": false,
+      "board": { "id": 9, "uid": "e4a7c2105b8d9f31", "name": "Support" },
+      "column": { "id": 52, "name": "Doing" }
+    }
+  ]
+}
+```
+
+**Row fields** (all read-only)
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Card ID |
+| `uid` | string | Card UID |
+| `title` | string | Card title |
+| `priority` | string | `low`, `medium`, `high` or `urgent` |
+| `due_date` | string \| null | Due date as `YYYY-MM-DD`, or `null` when unset |
+| `is_stale` | boolean | The card has sat in its column past the board's staleness threshold, as on every other card surface |
+| `is_blocked` | boolean | The card is blocked, as on every other card surface |
+| `board` | object | `{id, uid, name}` of the card's board |
+| `column` | object | `{id, name}` of the card's current column |
+
+This is a deliberately small shape, not the full card object. Open the card on its board
+(`GET /api/v1/boards/{board_id}/cards/{id}/`) for everything else.
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `401 Unauthorized` | No valid credentials; carries a `WWW-Authenticate: Token` header |
+| `403 Forbidden` | The account has a pending password or username change (see [Error responses](index.md#error-responses)), or a personal access token lacks the read baseline scope |
+| `429 Too Many Requests` | Over the `card_query` rate limit |
+
+**Rate limit:** the same `card_query` scope as `GET /api/v1/cards/` (120 requests/minute per user), shared with it. Over the limit the response is
+`429` with a `Retry-After` header. See [Rate limits](index.md#rate-limits).
+
+**Schema:** the operation ID in the published OpenAPI schema is `api_v1_cards_mine_list`.
+
 ---
 
 ## Cards

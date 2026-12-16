@@ -19,13 +19,17 @@ either.
 import datetime
 
 import django_filters
-from django.db.models import Q
+from django.db.models import F, Q
 from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.throttling import UserRateThrottle
 
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view, inline_serializer,
+)
 
 from accounts.permissions import TokenHasScope
 from accounts.serializers import BoardUserSerializer
@@ -40,7 +44,7 @@ from visiban.request_shape import query_text
 
 from ..models import Card
 from ..serializers import (
-    CardDimensionPlanSerializer, CustomFieldValueSerializer, DimensionStateSerializer, ExternalRefSerializer,
+    CardDimensionPlanSerializer, CustomFieldValueSerializer, MyCardRowSerializer, _my_cards_queryset, DimensionStateSerializer, ExternalRefSerializer,
     LabelSerializer, ParkedCustomFieldValueListSerializer, ParkedDimensionPlanListSerializer,
     ParkedDimensionStateListSerializer, ParkedLabelListSerializer, _blocker_count,
     _attachment_count, _reference_count, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
@@ -229,6 +233,12 @@ class CardQuerySerializer(serializers.ModelSerializer):
         # _card_queryset(), so this costs Python time, not queries. card_query
         # has no stale filter, only this output (AC-4 c).
         return _row_is_stale(obj)
+
+
+#: Rows ``GET /cards/mine/`` returns at most (#3138). Fixed, with no query
+#: parameter to raise it: the Home list shows five and expands to this, and
+#: ``count`` says how many there are in all.
+MY_CARDS_LIMIT = 50
 
 
 # ---------------------------------------------------------------------------
@@ -432,3 +442,59 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         if search:
             qs = qs.filter(Q(title__ci_contains=search) | Q(description__ci_contains=search))
         return qs
+
+    @extend_schema(
+        summary="List the open cards assigned to you, across every board you can open",
+        operation_id="api_v1_cards_mine_list",
+        # No parameters on purpose (#3138): a fixed scope (you, open cards) and
+        # a fixed cap, so there is no filter surface to keep stable.
+        parameters=[],
+        responses=inline_serializer(
+            "MyCardsPage",
+            {
+                "count": serializers.IntegerField(),
+                "results": MyCardRowSerializer(many=True),
+            },
+        ),
+    )
+    @action(detail=False, methods=["get"], url_path="mine", pagination_class=None, filter_backends=[])
+    def mine(self, request):
+        """GET /api/v1/cards/mine/ — the caller's open cards across boards (#3138).
+
+        Backs the Home "My cards" list, so an occasional member finds their
+        work without opening each board. Always the caller's own cards: there
+        is no assignee parameter, and any query parameter is ignored.
+
+        Scoped by the same accessible-board id list as ``list`` (see the class
+        docstring): a card assigned to the caller on a board they can no
+        longer open (removed from it, or never a member) is never listed,
+        whatever ``assignee_id`` says. Archived cards and cards in a done
+        column are left out: a finished card is not work to find.
+
+        Ordered by due date (soonest first, none last), then the longest in
+        its column, then id, so the first rows are the ones to look at. At
+        most :data:`MY_CARDS_LIMIT` rows; ``count`` is the full total.
+        Builds its own lean queryset (``_my_cards_queryset``) rather than
+        ``get_queryset()``, which carries the full card prefetch chain.
+        """
+        if getattr(self, "swagger_fake_view", False):
+            return Response({"count": 0, "results": []})
+        accessible_board_ids = list(
+            get_accessible_boards_queryset(request.user).values_list("id", flat=True),
+        )
+        qs = Card.objects.filter(
+            board_id__in=accessible_board_ids,
+            assignee_id=request.user.pk,
+            archived_at__isnull=True,
+            column__is_done=False,
+        )
+        count = qs.count()
+        rows = _my_cards_queryset(qs).order_by(
+            F("due_date").asc(nulls_last=True),
+            F("_column_entered_at").asc(nulls_last=True),
+            "id",
+        )[:MY_CARDS_LIMIT]
+        return Response({
+            "count": count,
+            "results": MyCardRowSerializer(rows, many=True, context={"request": request}).data,
+        })
