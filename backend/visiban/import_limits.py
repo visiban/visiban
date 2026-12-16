@@ -11,7 +11,8 @@ WHY THE LARGER OF THE TWO SETTINGS. Before 1.3 a native import was capped by
 default), while a Trello import had its own ``VISIBAN_IMPORT_MAX_SIZE``
 (``IMPORT_MAX_SIZE_BYTES``, 25 MB). Since #3164 a native import may hold 5,000
 cards, and a board with typical history fills 10 MB at about 2,000 cards, so the
-attachment limit refused a large board's own export. A native import now follows
+attachment limit refused a large board's own export (with typical history the
+50,000-row import cap now binds first, at about 2,850 cards). A native import now follows
 the import limit too, but never drops below the attachment limit: an install
 that raised ``MAX_UPLOAD_SIZE_BYTES`` so its large exports would import keeps
 accepting them, and no install accepts a smaller native import than before.

@@ -1771,11 +1771,13 @@ _IMPORT_MAX_ROWS = 50_000
 # matches the Trello importer's (``trello_import.MAX_CARDS``); it was 500 until
 # #3164, which meant a board's own export over 500 cards could not be imported
 # back. Resources are bounded by _IMPORT_MAX_ROWS and the file-size limit, not
-# by this number: at the 10 MB limit a board with typical history (the sample
-# boards: ~5.5 KB and ~17.5 rows per exported card) holds about 2,000 cards
-# (~35,000 rows), so a real export reaches the file-size limit before the row
-# cap; 5,000 cards fit only with little history (a bare card exports to ~750
-# bytes, and the row cap allows ~10 rows each). Measured on PostgreSQL for
+# by this number. A board with typical history (the sample boards: ~5.5 KB and
+# ~17.5 rows per exported card) reaches the row cap at about 2,850 cards; the
+# file-size limit (native_import_max_bytes(), 25 MB by default since #3166, was
+# 10 MB) holds about 4,700 such cards, so the row cap binds first. Before #3166
+# the 10 MB file limit stopped it at about 1,900 cards. 5,000 cards fit only
+# with little history (a bare card exports to ~750 bytes, and the row cap
+# allows ~10 rows each). Measured on PostgreSQL for
 # #3164: 5,000 cards / 49,435 rows imported in 7.8 s, well inside the 90 s
 # proxy timeout, so the row cap stayed at 50,000.
 _IMPORT_MAX_CARDS = 5_000
