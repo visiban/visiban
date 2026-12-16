@@ -519,6 +519,12 @@ postgresql:
   # see #1210. An operator on a postgres image that cannot run as this numeric
   # UID, or that needs a writable root filesystem, can relax either block
   # without forking the chart.
+  #
+  # On an Ubuntu 26.04 node, AppArmor can deny signals inside this container
+  # and keep PostgreSQL from starting. An override of
+  # container.appArmorProfile.type: Unconfined is documented, with its
+  # isolation trade-off, in docs/administration/helm-operations.md
+  # ("PostgreSQL restart loop on Ubuntu 26.04 (AppArmor)"). Not a default.
   securityContext:
     pod:
       runAsNonRoot: true
