@@ -45,6 +45,7 @@ import CommentEditForm from "./CommentEditForm";
 import { NextActionPanel } from "./NextActionPanel";
 import { resolveNextAction } from "./nextAction";
 import { CARD_DETAIL_TAB_LABELS, HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
+import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
 import CardChildrenTab from "./CardChildrenTab";
 import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
@@ -165,6 +166,11 @@ interface Props {
   /** A deep link asking an open card to switch tab; `n` changes on every request (#967). */
   tabRequest?: { tab: CardDetailTab; n: number };
   /**
+   * The tab to open on, without touching the session's remembered tab (#3183: the onboarding tour opens a card on
+   * Comments and history to show the comment box, and must not change where the user's next card opens).
+   */
+  initialTab?: CardDetailTab;
+  /**
    * The cards Previous and Next (Alt+↑ / Alt+↓) open (#2905), from `adjacentCardIds`. Absent: no
    * step controls and the keys do nothing (a caller with no board order to step through).
    */
@@ -257,7 +263,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -286,7 +292,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
   }), [commentKey]);
   // Opens on the tab chosen last this session, or a deep link's (#967).
-  const [rawTab, setTab] = useState<CardDetailTab>(getRememberedCardDetailTab);
+  const [rawTab, setTab] = useState<CardDetailTab>(() => initialTab ?? getRememberedCardDetailTab());
   // Children is only on a card with the parent capability (#2209): every card on a
   // parent-tier board, or a leftover parent on a board whose switch was turned off
   // (#2446). A remembered or linked Children tab on any other card opens Details.
@@ -1567,7 +1573,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
   const role = board.current_user_role;
-  const canEdit = role === "site_admin" || role === "admin" || role === "member";
+  const canEdit = roleCanEditCards(role);
   // The popover's admin override (#1772): only a soft limit can be forced, so
   // never for wip_hard_blocked, and never without a refusal body.
   const eligibility = overrideEligibility({
@@ -1593,7 +1599,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
   const canManageLabels = role === "site_admin" || role === "admin";
-  const canComment = canEdit || role === "collaborator";
+  const canComment = roleCanComment(role);
   // Hosted demo (#1179): the server fence refuses comments and uploads, so
   // those controls are aria-disabled up front with the reason — never native
   // `disabled`, which would drop them from the tab order and hide the reason
@@ -2920,7 +2926,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                             today={checklistToday(userTimezone)}
                             onSave={(patch) => void handleChecklistItemFields(item, patch)}
                           />
-                          {(canEdit || role === "collaborator") && canModifyChecklistItem(item) && (
+                          {canComment && canModifyChecklistItem(item) && (
                             <button type="button"
                               onClick={() => handleDeleteChecklistItem(item.id)}
                               className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-faint hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
@@ -3266,8 +3272,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 />
                 {canComment && (
                   // Pinned to the bottom of the Comments and history tab (#967 design § 1.4),
-                  // so a note can be written without scrolling the thread.
-                  <div className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line flex flex-col gap-2">
+                  // so a note can be written without scrolling the thread. The onboarding tour spotlights it (#3183).
+                  <div data-tour-step="comment-composer" className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line flex flex-col gap-2">
                     <MentionTextarea
                       value={commentBody}
                       onChange={setCommentBody}

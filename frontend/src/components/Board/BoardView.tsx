@@ -134,6 +134,7 @@ import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, 
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
+import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
 import LensView from "./Lens/LensView";
 import LensConnectionModal from "./LensConnectionModal";
 import { getLensConnection } from "../../api/gitLens";
@@ -2349,6 +2350,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [cardMenu, setCardMenu] = useState<{ cardIds: number[]; originId: number; anchor: CardMenuAnchor; submenu?: "move" } | null>(null);
   // Bumped by a ?card=&tab= deep link so an already-open card switches tab (#967).
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
+  // The card the onboarding tour opened to show the comment box (#3183). The tour closes only this card, never one
+  // the user opened, and it opens on Comments and history without changing the session's remembered tab.
+  const [tourCardId, setTourCardId] = useState<number | null>(null);
+  const tourCardIdRef = useRef<number | null>(null);
+  const openTourCard = useCallback((cardId: number): boolean => {
+    // A card the user already has open (a deep link, a click before step 3) is reused, not swapped away: it only
+    // switches to Comments and history, and stays open when the tour ends.
+    if (selectedCardIdRef.current != null) {
+      setTabRequest((r) => ({ tab: "comments", n: (r?.n ?? 0) + 1 }));
+      return true;
+    }
+    const card = board.cards.find((c) => c.id === cardId);
+    if (!card) return false;
+    tourCardIdRef.current = card.id;
+    setTourCardId(card.id);
+    setSelectedCard(card);
+    return true;
+  }, [board.cards]);
+  const closeTourCard = useCallback(() => {
+    const id = tourCardIdRef.current;
+    if (id == null) return;
+    tourCardIdRef.current = null;
+    setTourCardId(null);
+    setSelectedCard((open) => (open && open.id === id ? null : open));
+  }, []);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
   const [whyStaleRequest, setWhyStaleRequest] = useState<number | undefined>(undefined);
@@ -6205,6 +6231,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             key={selectedCard.id}
             card={liveSelectedCard ?? selectedCard}
             board={board}
+            initialTab={selectedCard.id === tourCardId ? "comments" : undefined}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
@@ -6261,6 +6288,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
+          canMoveCards={roleCanEditCards(board.current_user_role)}
+          // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
+          canComment={roleCanComment(board.current_user_role) && !demoMode}
+          hasOpenCard={selectedCard != null && selectedCard.id !== tourCardId}
+          onOpenTourCard={openTourCard}
+          onCloseTourCard={closeTourCard}
           onComplete={() => {
             if (currentUser && onUserUpdated) {
               onUserUpdated({ ...currentUser, has_completed_tour: true });
