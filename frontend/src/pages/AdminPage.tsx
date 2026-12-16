@@ -1439,7 +1439,12 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
     // counts. Its kebab unmounts, so focus moves to the visible filter control, a control that
     // outlives the row: the select on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
     const q = queryRef.current;
-    if (before && !userStatuses(updated).includes(q.statusFilter)) {
+    // Under Inactive, only a change of is_active can move a row out (the row cannot see token use,
+    // and no other row action changes sign-in or token activity), so other actions keep it in place.
+    const leftFilter = q.statusFilter === "inactive"
+      ? before !== null && before.is_active !== updated.is_active
+      : !userStatuses(updated).includes(q.statusFilter);
+    if (before && leftFilter) {
       void fetchUsers(q.search, q.offset, q.statusFilter);
       setTimeout(() => {
         const group = '[role="group"][aria-label="Filter users"]';

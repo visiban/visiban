@@ -47,7 +47,7 @@ function row(over: Partial<AdminUser>): AdminUser {
 const recent = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString()
 
 let db: AdminUser[] = []
-type Params = { search?: string; offset?: number; status?: AdminUserStatus; ordering?: AdminUserOrdering }
+type Params = { search?: string; offset?: number; page_size?: number; status?: AdminUserStatus; ordering?: AdminUserOrdering }
 function serve() {
   api.getAdminUsers.mockImplementation(async (p: Params = {}) => {
     const results = db.filter((u) => !p.search || u.username.includes(p.search))
@@ -114,6 +114,32 @@ describe('usage visibility (#3184)', () => {
     fireEvent.click(within(screen.getByLabelText('Filter users')).getByRole('button', { name: /^Inactive/ }))
     await waitFor(() => expect(lastCall()).toMatchObject({ status: 'inactive', offset: 0 }))
     expect(screen.getByText(/no sign-in or personal access token use in 90 days/)).toBeInTheDocument()
+  })
+
+  it('under Inactive, a row action that keeps the account active leaves the row in place', async () => {
+    await renderUsers()
+    fireEvent.click(within(screen.getByLabelText('Filter users')).getByRole('button', { name: /^Inactive/ }))
+    await waitFor(() => expect(lastCall()).toMatchObject({ status: 'inactive' }))
+    await screen.findByLabelText('Users', { selector: 'ul' })
+    const calls = api.getAdminUsers.mock.calls.length
+    const r = within(rowOf('Bob'))
+    fireEvent.click(r.getByRole('button', { name: 'Make admin Bob' }))
+    fireEvent.click(await r.findByRole('button', { name: 'Make admin' }))
+    await waitFor(() => expect(api.patchAdminUser).toHaveBeenCalledWith(3, { is_site_admin: true }))
+    await waitFor(() => expect(within(rowOf('Bob')).getByText('Admin')).toBeInTheDocument())
+    expect(api.getAdminUsers.mock.calls.length).toBe(calls)
+  })
+
+  it('under Inactive, deactivating a row refetches, since it left the filter', async () => {
+    await renderUsers()
+    fireEvent.click(within(screen.getByLabelText('Filter users')).getByRole('button', { name: /^Inactive/ }))
+    await waitFor(() => expect(lastCall()).toMatchObject({ status: 'inactive' }))
+    await screen.findByLabelText('Users', { selector: 'ul' })
+    const r = within(rowOf('Bob'))
+    fireEvent.click(r.getByRole('button', { name: 'Deactivate Bob' }))
+    fireEvent.click(await r.findByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => expect(lastCall()).toMatchObject({ status: 'inactive', offset: 0 }))
+    expect(lastCall().page_size).toBeUndefined()
   })
 
   it('sorting by last sign-in sends the ordering and starts again at page 1', async () => {
