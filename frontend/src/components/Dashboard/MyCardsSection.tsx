@@ -7,6 +7,7 @@ import { BlockedFilledIcon } from "../Common/StatusIcons";
 import UrgencyGlyph from "../Card/UrgencyGlyph";
 import { cardLink } from "../../utils/cardActions";
 import { formatDueDate } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 import { capSideList } from "./homeModel";
 import SideListToggle from "./SideListToggle";
 
@@ -32,28 +33,28 @@ function MyCardItem({ row, timezone, dateFormat }: { row: MyCardRow; timezone: s
         className="flex min-h-11 flex-col gap-0.5 px-[18px] py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         <span className="flex items-start gap-3">
-          <span className="min-w-0 flex-1 break-words text-sm font-medium text-fg">{row.title}</span>
+          <span className="min-w-0 flex-1 break-words text-sm font-medium text-fg">{row.title}<span className="sr-only">,</span></span>
           {due && (
-            <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${due.overdue ? "text-danger font-semibold" : "text-fg-secondary"}`}>{due.label}</span>
+            <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${due.overdue ? "text-danger font-semibold" : "text-fg-secondary"}`}>{due.label}<span className="sr-only">,</span></span>
           )}
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           {row.is_blocked && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger">
               <BlockedFilledIcon size={12} />
-              Blocked
+              Blocked<span className="sr-only">,</span>
             </span>
           )}
           {cue === "overdue" && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger">
               <UrgencyGlyph kind="overdue" className="w-3 h-3 shrink-0" />
-              Overdue
+              Overdue<span className="sr-only">,</span>
             </span>
           )}
           {cue === "stale" && (
             <span className="inline-flex items-center gap-1 font-semibold text-warning">
               <UrgencyGlyph kind="stale" className="w-3 h-3 shrink-0" />
-              Stale
+              Stale<span className="sr-only">,</span>
             </span>
           )}
           <span className="min-w-0 break-words text-fg-secondary">
@@ -75,6 +76,8 @@ function MyCardItem({ row, timezone, dateFormat }: { row: MyCardRow; timezone: s
  * never hides the boards. No live updates; it loads on mount and on Retry.
  */
 export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY", cap }: { timezone?: string; dateFormat?: string; cap: number }) {
+  // The user's zone, else the instance's: a blank one would otherwise judge "overdue" in UTC.
+  const zone = timezone || instanceTimezone();
   const [page, setPage] = useState<MyCardsPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -139,7 +142,8 @@ export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY
       {/* Always mounted, only its text changes: a region that mounts with its text is not reliably announced (#1435). */}
       <div className={failed ? "flex flex-wrap items-center gap-3 px-[18px] py-3" : "sr-only"}>
         <p id="home-mycards-error" role="alert" aria-atomic="true" className={failed ? "text-sm text-danger" : "sr-only"}>
-          {failed ? MY_CARDS_ERROR_COPY : ""}
+          {/* Cleared while retrying, so a repeat failure is announced again (#487). */}
+          {failed && !retrying ? MY_CARDS_ERROR_COPY : ""}
         </p>
         {failed && (
           <Button
@@ -158,7 +162,7 @@ export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY
       {loading && (
         <div role="status" data-testid="mycards-loading">
           <span className="sr-only">Loading your cards</span>
-          {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="mx-[18px] my-2 h-11 rounded-lg bg-surface-hover animate-pulse" />)}
+          {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="mx-[18px] my-2 h-14 rounded-lg bg-surface-hover animate-pulse" />)}
         </div>
       )}
 
@@ -170,11 +174,12 @@ export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY
         <>
           <ul id="home-mycards-list" className="[&>li:last-child]:border-b-0">
             {capSideList(rows, expanded, cap).map((row) => (
-              <MyCardItem key={row.id} row={row} timezone={timezone} dateFormat={dateFormat} />
+              <MyCardItem key={row.id} row={row} timezone={zone} dateFormat={dateFormat} />
             ))}
           </ul>
-          {expanded && page.count > rows.length && (
-            <p data-testid="mycards-truncated" className="border-t border-line px-[18px] py-2 text-xs text-fg-tertiary">
+          {/* Said whether or not the list is expanded: "Show all 50" must not read as every card. */}
+          {page.count > rows.length && (
+            <p data-testid="mycards-truncated" className="border-t border-line px-[18px] py-2 text-xs text-fg-secondary">
               {`Showing ${rows.length} of ${page.count}, soonest due first.`}
             </p>
           )}

@@ -4551,7 +4551,6 @@ def _card_queryset(qs):
     return qs
 
 
-
 def _my_cards_queryset(qs):
     """The lean read chain behind ``GET /cards/mine/`` (#3138).
 
@@ -4598,7 +4597,7 @@ class MyCardRowSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     uid = serializers.CharField(read_only=True)
     title = serializers.CharField(read_only=True)
-    priority = serializers.CharField(read_only=True)
+    priority = serializers.ChoiceField(choices=Card.Priority.choices, read_only=True)
     due_date = serializers.DateField(read_only=True, allow_null=True)
     is_stale = serializers.SerializerMethodField()
     is_blocked = serializers.SerializerMethodField()

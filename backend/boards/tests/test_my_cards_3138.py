@@ -100,6 +100,17 @@ class MyCardsScopeTests(TestCase):
         self.assertEqual(_titles(r), [])
         self.assertEqual(r.data["count"], 0)
 
+    def test_viewer_sees_cards_assigned_to_them(self):
+        """No role floor beyond board access, the same as GET /cards/ (a card can
+        stay assigned to someone later made a viewer)."""
+        vic = User.objects.create_user(username="vic", password="x")
+        BoardMembership.objects.create(board=self.board, user=vic, role=BoardMembership.Role.VIEWER)
+        _card(self.board, self.todo, self.lane, vic, title="Viewer's")
+        self.client.force_authenticate(vic)
+        r = self.client.get(URL)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(_titles(r), ["Viewer's"])
+
     def test_group_member_sees_card_on_group_board(self):
         from groups.models import Group, GroupMembership
 

@@ -56,7 +56,7 @@ describe('MyCardsSection (#3138)', () => {
     vi.mocked(listMyCards).mockResolvedValue(page([row()]))
     renderSection()
     const link = await screen.findByRole('link', { name: /Export icons/ })
-    expect(link).toHaveAccessibleName(/Design System\s*,\s*Doing/)
+    expect(link).toHaveAccessibleName(/Export icons\s*,.*Design System\s*,\s*Doing/)
   })
 
   it('marks a blocked card with the shared blocked icon and the word', async () => {
@@ -126,6 +126,8 @@ describe('MyCardsSection (#3138)', () => {
     renderSection()
     await screen.findByRole('link', { name: /Card 1\b/ })
     expect(screen.getByText('62 open')).toBeInTheDocument()
+    // Said before expanding too, so "Show all 50" never reads as every card.
+    expect(screen.getByTestId('mycards-truncated')).toHaveTextContent('Showing 50 of 62, soonest due first.')
     await userEvent.click(screen.getByRole('button', { name: 'Show all 50' }))
     expect(screen.getByTestId('mycards-truncated')).toHaveTextContent('Showing 50 of 62, soonest due first.')
   })
@@ -151,6 +153,8 @@ describe('MyCardsSection (#3138)', () => {
     expect(retry).toHaveTextContent('Retrying…')
     expect(retry).toHaveAttribute('aria-disabled', 'true')
     expect(retry).toHaveFocus()
+    // The alert is cleared while retrying, so a repeat failure is announced again.
+    expect(screen.getByRole('alert')).toHaveTextContent('')
     resolveRetry(page([row()]))
     await screen.findByRole('link', { name: /Export icons/ })
     await waitFor(() => expect(screen.getByTestId('home-mycards')).toHaveFocus())

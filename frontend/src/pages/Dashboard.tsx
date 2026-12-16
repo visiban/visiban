@@ -676,6 +676,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               in the DOM across lg. Hidden on first run, where Home leads with onboarding, and while the
               page's own load has failed, so the page shows one error and one Retry. */}
           {isLoaded && !isEmpty && !loadFailed && (
+            // Same cap as Needs attention (5, 3 below lg): both are short lists above All boards.
             <MyCardsSection timezone={user.timezone ?? ""} dateFormat={user.date_format} cap={attentionCap} />
           )}
 
