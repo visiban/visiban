@@ -213,24 +213,20 @@ test.describe('board phone layout', () => {
     expect(small.filter((c) => !/^BUTTON (Overdue|Stale|Due soon)/.test(c))).toEqual([])
   })
 
-  test('the Filter button opens the View options too, and focus comes back to it (#2340)', async ({ page }) => {
-    const filter = page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ })
-    await filter.click()
-    const filterPanel = page.getByTestId('filter-panel')
-    await expect(filterPanel).toBeVisible()
-    await filterPanel.getByRole('button', { name: 'View options' }).click()
-    await expect(filterPanel).toBeHidden()
+  test('the View button opens the View options sheet, and focus comes back to it (#2340, #3126)', async ({ page }) => {
+    const view = page.getByTestId('view-menu-trigger')
+    await view.click()
     const viewPanel = page.getByRole('dialog', { name: 'View options' })
     await expect(viewPanel).toBeVisible()
     await expect(viewPanel.getByRole('group', { name: 'Card density' })).toBeVisible()
     const box = (await viewPanel.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(390)
-    // The panel takes focus on open; Escape closes it and returns focus to the Filter button.
+    // The panel takes focus on open; Escape closes it and returns focus to the View button.
     await expect.poll(() => viewPanel.evaluate((el) => el.contains(document.activeElement))).toBe(true)
     await page.keyboard.press('Escape')
     await expect(viewPanel).toBeHidden()
-    await expect(filter).toBeFocused()
+    await expect(view).toBeFocused()
   })
 
   test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
@@ -288,7 +284,9 @@ test.describe('board phone layout', () => {
     await filterPanel.getByRole('button', { name: 'Save filter' }).click()
     await expect(filterPanel.getByLabel('Save current filters as:')).toBeVisible()
     await sweep('[data-testid="filter-panel"]')
-    await filterPanel.getByRole('button', { name: 'View options' }).click()
+    await filterPanel.getByRole('button', { name: 'Done' }).click()
+    await expect(filterPanel).toBeHidden()
+    await page.getByTestId('view-menu-trigger').click()
     await sweep('[data-testid="view-menu-panel"]')
     // The Preset and Overlay option menus render at document.body, outside the View panel.
     const viewPanel = page.getByTestId('view-menu-panel')
@@ -304,9 +302,6 @@ test.describe('board phone layout', () => {
     }
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Board actions' }).click()
-    await sweep('[role="menu"]')
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: /Account menu/ }).click()
     await sweep('[role="menu"]')
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /^Notifications/ }).click()
@@ -412,72 +407,20 @@ test.describe('board phone layout', () => {
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
   })
 
-  test('the tab strip scrolls and fades its right edge instead of clipping silently (#2348)', async ({ page }) => {
+  test('the tab strip is equal-width tabs that never scroll or fade, Lens included (#2348, #3126)', async ({ page }) => {
     // Only the toolbar is under test: the Analytics body may show its error state.
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => route.abort('connectionrefused'))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const strip = page.getByTestId('view-tab-strip')
-    const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right, fade: el.getAttribute('data-fade') }))
-    expect(m.sw).toBeGreaterThan(m.cw)
-    expect(m.fade).toBe('true')
-    const filter = await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).boundingBox()
-    expect(m.right).toBeLessThanOrEqual(filter!.x + 0.5)
-    // Switching to the last tab scrolls it into view.
+    const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, fade: el.getAttribute('data-fade') }))
+    expect(m.sw).toBeLessThanOrEqual(m.cw)
+    expect(m.fade).toBeNull()
     await page.getByRole('button', { name: 'Analytics' }).click()
-    // Each view mounts its own strip, so the click remounts it: wait for the new strip's Analytics tab to be the
-    // active one (aria-current="page") before measuring, since boundingBox() does not auto-wait.
     const analyticsTab = page.getByTestId('view-tab-strip').getByRole('button', { name: 'Analytics' })
     await expect(analyticsTab).toHaveAttribute('aria-current', 'page')
-    await expect(strip).toBeVisible()
-    // The scroll-into-view may settle over more than one frame.
-    await expect(async () => {
-      const analytics = await analyticsTab.boundingBox()
-      const box = await strip.boundingBox()
-      expect(analytics).not.toBeNull()
-      expect(box).not.toBeNull()
-      expect(analytics!.x + analytics!.width).toBeLessThanOrEqual(box!.x + box!.width + 1)
-    }).toPass({ timeout: 5_000 })
-  })
-
-  test('the tab strip fade turns on once the Lens tab mounts late, with no scroll or resize (#2395)', async ({ page }) => {
-    // #2876: this only fails without the late-tab observer if nothing else re-measures. So: the
-    // Summary view (its toolbar is the strip alone, so the strip's own box never changes when the tab
-    // arrives; the Board view switches to Lens and drops its icons, which resizes the strip), at a
-    // width where Board, Summary and Analytics fit and a fourth Lens tab does not. Without the Analytics
-    // Beta chip (#2647) the three tabs take 227px and all four 284px in the CI image; 280px gives a 256px
-    // strip, about 28px from either edge, so font differences cannot flip the result.
-    await page.setViewportSize({ width: 280, height: 700 })
-    const lensUser = { ...USER, git_lens_enabled: true }
-    let releaseConnection = () => {}
-    const connectionHeld = new Promise<void>((resolve) => { releaseConnection = resolve })
-    // Only the toolbar is under test: the Summary body may show its error state.
-    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/**`, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
-    await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
-      await connectionHeld
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, provider: 'gitlab', repo_slug: 'a/b', column_dim: 'status', swimlane_dim: 'milestone', created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' }, created_at: '', updated_at: '' }) })
-    })
-    // Lens is on for this user; its tab appears once the connection lookup resolves, after first paint.
-    for (const path of ['auth/user', 'auth/me']) {
-      await page.route(`**/api/v1/${path}/`, async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lensUser) })
-      })
-    }
-    await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
-    const strip = page.getByTestId('view-tab-strip')
-    await expect(strip.getByRole('button', { name: /^Analytics/ })).toBeVisible({ timeout: 10_000 })
-    const measure = () => strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft }))
-    const before = await measure()
-    expect(before.sw).toBeLessThanOrEqual(before.cw)
-    await expect(strip).not.toHaveAttribute('data-fade')
-
-    releaseConnection()
-    await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeAttached({ timeout: 15_000 })
-    await expect(strip).toHaveAttribute('data-fade', 'true')
-    const after = await measure()
-    expect(after.cw).toBe(before.cw)
-    expect(after.left).toBe(0)
-    expect(after.sw).toBeGreaterThan(after.cw)
+    const box = (await analyticsTab.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
   })
 
   test('the Exit focus and Show all cards banner buttons are at least 44px (#2333)', async ({ page }) => {
@@ -977,8 +920,8 @@ test.describe('phone admin controls at rest (#2384)', () => {
     const card = page.locator(`[data-card-id="${CARD.id}"]`)
     await expect(card).toBeVisible()
     // The first card sits within the first screen, not pushed below rows of admin buttons.
-    // 480 (was 420): #2702's required full-width 44px Lanes row sits above the board.
-    expect((await card.boundingBox())!.y).toBeLessThan(480)
+    // 620 (was 480, 420): the two-line header and the labeled action row, quick filters and caption sit above the board (#3126).
+    expect((await card.boundingBox())!.y).toBeLessThan(620)
     for (const name of [/^Column settings for/, /^Edit swimlane/, /^Move column/, /^Move swimlane/, /^Field order/, /^Focus on /]) {
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     }

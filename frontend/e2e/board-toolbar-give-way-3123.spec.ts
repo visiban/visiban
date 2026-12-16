@@ -212,10 +212,10 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
       const tabBox = (await boardTab.boundingBox())!
       for (const control of [activity, kebab]) {
         const box = (await control.boundingBox())!
-        expect(box.x).toBeGreaterThan(tabBox.x)
         expect(box.x + box.width).toBeLessThanOrEqual(width)
         expect(box.height).toBeGreaterThanOrEqual(44)
-        expect(Math.abs(box.y + box.height / 2 - (tabBox.y + tabBox.height / 2))).toBeLessThanOrEqual(6)
+        // #3126: Activity and Board actions are in the two-line phone header, above the tabs.
+        expect(box.y + box.height).toBeLessThanOrEqual(tabBox.y + 1)
       }
       await kebab.click()
       await expect(page.getByRole('menu', { name: 'Board actions' }).getByRole('menuitem', { name: /Full history/ })).toBeVisible()
