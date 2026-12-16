@@ -146,7 +146,8 @@ describe('Home status page (#2474)', () => {
     renderHome()
     const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
     expect(within(row).getByTestId('signals-skeleton')).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByTestId('counts-freshness')).toHaveTextContent('Loading stale and blocked counts')
+    // The region stays empty while loading: it speaks once, with the outcome.
+    expect(screen.getByTestId('counts-freshness')).toHaveTextContent(/^$/)
     // Needs attention waits for the counts, so it never reorders after it appears.
     expect(screen.queryByRole('region', { name: 'Needs attention' })).not.toBeInTheDocument()
     resolve({ computed_at: new Date().toISOString(), results: [{ board: 1, stale: 0, blocked: 2 }] })
@@ -171,7 +172,15 @@ describe('Home status page (#2474)', () => {
     for (const lead of screen.getAllByText(/^1 board\.$/)) expect(lead).not.toHaveTextContent(/stale/)
     const retry = screen.getByRole('button', { name: 'Retry' })
     retry.focus()
+    let resolve: (v: unknown) => void = () => undefined
+    mockCounts.mockReturnValueOnce(new Promise((r) => { resolve = r }))
     await u.click(retry)
+    // In flight: the failed state stays (no skeletons, no "Loading"), the button says Retrying….
+    const busy = screen.getByRole('button', { name: 'Retrying…' })
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
+    expect(row).toHaveTextContent("Stale, blocked: couldn't load")
+    expect(within(row).queryByTestId('signals-skeleton')).not.toBeInTheDocument()
+    resolve({ computed_at: new Date().toISOString(), results: [{ board: 1, stale: 1, blocked: 0 }] })
     await waitFor(() => expect(row).toHaveTextContent('1 stale'))
     expect(mockListBoards).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()

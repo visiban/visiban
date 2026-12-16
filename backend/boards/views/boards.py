@@ -326,7 +326,14 @@ class DimensionMatrixThrottle(UserRateThrottle):
 
 
 class BoardAttentionCountsThrottle(UserRateThrottle):
-    """Per-user ceiling on Home's live stale and blocked counts (#3186): each reads every open card of up to 200 boards."""
+    """Per-user ceiling on Home's live stale and blocked counts (#3186): each reads every open card of up to 200 boards.
+
+    Fails closed (a plain ``UserRateThrottle``) like the other cost throttles in this module: the
+    bound matters more than the counts, and Home already degrades a counts failure to its own
+    "couldn't load" state with a Retry, never to a board-list failure. Home sends one request per
+    load or Retry, so 20/min leaves room for reloads without letting one user drive the aggregate
+    over many large boards dozens of times a minute.
+    """
 
     scope = "board_attention_counts"
 

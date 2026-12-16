@@ -99,7 +99,7 @@ Get board summary. Response includes:
 | `health_off_track_cards` | integer | *(1.3+, #2245)* Auto health threshold, an **absolute count** of flagged cards in one lane, not a share of the lane's open cards. A card is flagged when it is open (not archived, not in a Done column) and overdue, stale or blocked; it counts once whatever signals it has. A lane with at least 1 flagged card computes `at_risk`; with at least this many, `off_track`; otherwise `on_track`; with no open cards, `null`. Default `3`, `1` to `1000` (`400` otherwise). Changing it on an auto board recomputes at once. This meaning is fixed from 1.3; a different rule would be a new field. |
 | `computed_health_status` | string / null | Read-only *(1.3+, #2245)*. The board's computed status: the worst of its lanes' effective statuses (a lane's pin, else its computed value; lanes with none are ignored). Readable while the board's own pin (`health_status`) overrides it. `null` when auto health is off, never computed, or no lane has a status. |
 | `health_computed_at` | string / null | Read-only *(1.3+, #2245)*. When the auto status was last computed, whether or not it changed. `null` = never computed (auto off, or the scheduled job has not run: see [scheduled jobs](../administration/scheduled-jobs.md)). |
-| `health_computed_counts` | object / null | Read-only *(1.3+, #2245)*. `{ "open", "overdue", "stale", "blocked", "flagged" }`, summed over the board's lanes. `null` when never computed. |
+| `health_computed_counts` | object / null | Read-only *(1.3+, #2245)*. `{ "open", "overdue", "stale", "blocked", "flagged" }`, summed over the board's lanes. `null` when never computed. Home no longer reads it for its stale and blocked counts; it uses the live [`GET /api/v1/boards/attention-counts/`](#get-apiv1boardsattention-counts) (1.3+, #3186), which works with auto health on or off. |
 | `health_status_origin` | string / null | Read-only *(1.3+, #2245)*. Where `effective_health_status` comes from: `manual` (this board's own pin), `computed` (auto health), `inherited` (a group; `health_status_source` names it), or `null` for no status. Precedence: pin, then computed (auto on), then the nearest group. A computed value has no review cue: `health_review_due_at` is `null` while the origin is `computed`. |
 | `swimlane_rollup_field` | integer / null | Id of one of this board's card [number fields](#get-apiv1boardsidcustom-fields) whose values each swimlane band sums over the lane's cards that are not in a done column, shown as `{total} open`; `null` for no rollup (default: `null`). Must be a number field on this board: a non-number field returns `400 Bad Request` (`swimlane_rollup_field must be a number field.`), and an id that is not one of this board's fields returns the same `400` as an id that does not exist. `""`, booleans and fractions are `400` too; send `null` to clear. Not accepted with a non-null value on create (a new board has no fields yet). Deleting the field sets it to `null`; retyping the field away from number keeps the id, and clients hide the rollup until the field is a number again. Sending the board's current `swimlane_rollup_field` back unchanged (for example in an echoing `PUT` of the `GET` body) is accepted even if the field has since been retyped away from number; naming a different non-number field is still `400`. The total is computed by clients from the `/full/` card values, which every member can read. Admin-only when writing. On the board payloads (list, retrieve, create, update), `/full/` (read-only there) and the `board.updated` [WebSocket event](websockets.md); not on the public share-link payload. See [Swimlane rollup](../features/swimlanes.md#swimlane-rollup). Added in 1.3 (#2275). |
 | `commitment_column_uid` | string / null | The board's commitment point: the `uid` of a column of this board that is not a done column, where [cycle time and age](../features/flow-metrics.md#flow-metric-definitions) start (default: `null`, which keeps the default definitions: the first move out of the column a card was created in). A done column or another board's column returns `400 Bad Request`; send `null` to clear. Not accepted with a non-null value on create (a new board has no columns yet). Sending the current value back unchanged is accepted even if that column has since been deleted or marked done; such a value reads as unset. Changing it re-measures the board's history and the `definition` the [metrics endpoints](../features/analytics.md) return for cycle time and age. Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload. Every change is recorded in `BoardSettingChange` (since 1.3, #2931). Added in 1.3 (#2050). |
@@ -3824,6 +3824,48 @@ The upstream to downstream board pairs, for the nav drawer and board switcher. A
 | Status | Body | Condition |
 |---|---|---|
 | `401 Unauthorized` | `{"detail": "..."}` with a `WWW-Authenticate` header | Not authenticated |
+
+### `GET /api/v1/boards/attention-counts/`
+
+> **Added in 1.3** (#3186); follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+
+Live stale and blocked card counts for several boards in one call, for Home's board rows. **Minimum role:** any authenticated user, with the same access gate as other board reads: a board you cannot open, or that does not exist, is left out of `results` with no error. Not paginated: the response is one object with a `results` array.
+
+| Query parameter | Type | Required | Description |
+|---|---|---|---|
+| `ids` | string | yes | Comma-separated board ids, for example `1,2,3`. At most 200 distinct ids; repeats are dropped. Missing or empty is a `400`, never "every board". |
+
+```json
+{
+  "computed_at": "2026-12-16T17:55:12.481Z",
+  "results": [
+    {"board": 12, "stale": 3, "blocked": 1},
+    {"board": 14, "stale": 0, "blocked": 0}
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `computed_at` | string | When the counts were computed (ISO 8601). |
+| `results` | array | One entry per accessible board asked for, in the order of `ids` (first occurrence of a repeated id). |
+| `results[].board` | integer | Board id. |
+| `results[].stale` | integer | Open cards past their column's staleness threshold, counted from column entry. The same rule as the `stale` count in [`health_computed_counts`](#get-apiv1boardsid) and as a card's `is_stale` outside done columns. |
+| `results[].blocked` | integer | Open cards blocked by hand or by an active blocking card on the same board. |
+
+- An open card is one that is not archived and not in a done column.
+- A board with no open cards returns `"stale": 0, "blocked": 0`.
+- Computed on every request, whether or not the board has auto health on. Nothing is stored.
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"ids": ["Pass one or more board ids, separated by commas."]}` | `ids` missing or empty |
+| `400 Bad Request` | `{"ids": ["Every entry must be a board id."]}` | An entry is not an integer, or is out of range |
+| `400 Bad Request` | `{"ids": ["At most 200 board ids."]}` | More than 200 distinct ids |
+| `401 Unauthorized` | `{"detail": "..."}` with a `WWW-Authenticate` header | Not authenticated |
+| `429 Too Many Requests` | `{"detail": "..."}` with a `Retry-After` header | Throttle scope `board_attention_counts`: 20 requests per minute per user in production |
 
 ## Children mode (since 1.3)
 

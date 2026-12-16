@@ -94,7 +94,9 @@ function BoardStatusPill({ board }: { board: Board }) {
 function SignalsText({ board, counts, className = "", skeletonWidth = "w-[104px]" }: { board: Board; counts: HomeCounts; className?: string; skeletonWidth?: string }) {
   if (counts.status === "loading") {
     return (
-      <span aria-hidden="true" data-testid="signals-skeleton" className={`inline-flex h-4 items-center ${className}`}>
+      // `flex`, not `inline-flex`: block-level like the phone line it stands in for, so it never sits
+      // in the name button's taller line box; a flex item already where the caller is a flex row.
+      <span aria-hidden="true" data-testid="signals-skeleton" className={`${className} flex h-4 items-center`}>
         <span className={`h-3 ${skeletonWidth} rounded bg-surface-hover animate-pulse motion-reduce:animate-none`} />
       </span>
     );
@@ -189,10 +191,13 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const focusAnchor = (): HTMLElement | null => allBoardsRef.current ?? document.getElementById("first-run-heading");
 
   // Counts for the listed boards. Never the stored health snapshot: on failure the rows say so.
-  const loadCounts = useCallback((listed: Board[]): Promise<boolean> => {
+  // A counts Retry keeps the failed state until the round settles: "Retrying…" on the button is the
+  // only in-flight signal, so the live region speaks once per outcome and Needs attention does not
+  // unmount and remount.
+  const loadCounts = useCallback((listed: Board[], keepState = false): Promise<boolean> => {
     const gen = ++countsGenRef.current;
     const ids = listed.slice(0, ATTENTION_COUNTS_MAX_IDS).map((b) => b.id);
-    setLiveCounts(COUNTS_LOADING);
+    if (!keepState) setLiveCounts(COUNTS_LOADING);
     if (ids.length === 0) {
       setLiveCounts({ status: "ready", computedAt: new Date().toISOString(), byBoard: new Map() });
       return Promise.resolve(true);
@@ -263,7 +268,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     if (countsRetrying) return;
     setCountsRetrying(true);
     const hadFocus = document.activeElement === countsRetryRef.current;
-    void loadCounts(boards).then((ok) => {
+    void loadCounts(boards, true).then((ok) => {
       setCountsRetrying(false);
       if (ok && hadFocus) focusAnchor()?.focus();
     });
@@ -468,7 +473,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
-            {isPhone && <SignalsText board={b} counts={liveCounts} className="block text-xs" skeletonWidth="w-24" />}
+            {isPhone && <SignalsText board={b} counts={liveCounts} className="text-xs" skeletonWidth="w-24" />}
             {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
             {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
                 a touch screen has neither, so there it wraps (#3024, #2747). */}
@@ -481,7 +486,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </button>
           {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
               keep their natural widths: fixed ones squeeze the name to a few characters. */}
-          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[150px] xl:text-right xl:justify-end text-xs" />}
+          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right xl:justify-end text-xs" />}
           {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
               From xl the wrapper holds the column when a board has no stage bar. */}
           <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
@@ -551,9 +556,10 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             <span className="sm:hidden">{phone ?? clauses.lead}</span>
             {/* One freshness line for the page (#3186): when the live counts were computed, as an
                 absolute time that never ticks. The only live region for the counts. */}
-            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
-              <span role="status" aria-live="polite" aria-atomic="true" data-testid="counts-freshness">
-                {liveCounts.status === "loading" && <span className="sr-only">Loading stale and blocked counts</span>}
+            {/* min-h-4 holds the line's height while loading, so "as of" arriving never moves the
+                heading. No "Loading" text: the region speaks once, with the outcome. */}
+            <span className="mt-1 flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
+              <span role="status" aria-atomic="true" data-testid="counts-freshness">
                 {liveCounts.status === "error" && <span className="text-danger">Couldn&apos;t load stale and blocked counts.</span>}
                 {liveCounts.status === "ready" && (
                   <>
@@ -568,6 +574,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                   buttonRef={countsRetryRef}
                   onClick={handleRetryCounts}
                   aria-disabled={countsRetrying ? true : undefined}
+                  className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                 >
                   {countsRetrying ? "Retrying…" : "Retry"}
                 </Button>

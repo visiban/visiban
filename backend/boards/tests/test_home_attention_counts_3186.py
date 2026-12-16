@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from boards.models import Board, Card, CardRelation, Column, Swimlane
+from boards.models import Board, Card, CardMovement, CardRelation, Column, Swimlane
 from boards.services.health_compute import (
     ATTENTION_COUNTS_MAX_BOARDS,
     attention_counts_for_boards,
@@ -208,6 +208,25 @@ class AttentionCountsEndpointTests(_Boards, TestCase):
             self.client.force_authenticate(user)
             self.assertEqual(self.get(str(self.hidden.pk)).json()["results"][0]["blocked"], 1, role)
 
+    def test_revoked_access_drops_the_board_at_once(self):
+        """Access follows current membership, not anything cached since the last call."""
+        from boards.models import BoardMembership
+
+        user = _make_user("ae_revoked")
+        _make_membership(self.hidden, user, "viewer")
+        self.client.force_authenticate(user)
+        self.assertEqual(len(self.get(str(self.hidden.pk)).json()["results"]), 1)
+        BoardMembership.objects.filter(board=self.hidden, user=user).delete()
+        self.assertEqual(self.get(str(self.hidden.pk)).json()["results"], [])
+
+    def test_a_pending_password_or_username_change_is_refused(self):
+        for flag in ("must_change_password", "must_change_username"):
+            user = _make_user(f"ae_{flag}")
+            setattr(user, flag, True)
+            user.save(update_fields=[flag])
+            self.client.force_authenticate(user)
+            self.assertEqual(self.get(str(self.board.pk)).status_code, 403, flag)
+
     def test_group_inherited_access_counts(self):
         from groups.models import Group, GroupMembership
 
@@ -217,6 +236,46 @@ class AttentionCountsEndpointTests(_Boards, TestCase):
         GroupMembership.objects.create(group=group, user=user, role=GroupMembership.Role.MEMBER)
         self.client.force_authenticate(user)
         self.assertEqual([r["board"] for r in self.get(str(self.hidden.pk)).json()["results"]], [self.hidden.pk])
+
+    def test_a_stored_role_outside_the_choices_grants_nothing(self):
+        """Fails closed like get_board_role, and blocks group inheritance too."""
+        from boards.models import BoardMembership
+        from groups.models import Group, GroupMembership
+
+        user = _make_user("ae_bogus")
+        BoardMembership.objects.create(board=self.hidden, user=user, role="bogus")
+        self.client.force_authenticate(user)
+        self.assertEqual(self.get(str(self.hidden.pk)).json()["results"], [])
+        group = Group.objects.create(name="Bogus team", owner=self.stranger)
+        Board.objects.filter(pk=self.hidden.pk).update(group=group)
+        GroupMembership.objects.create(group=group, user=user, role=GroupMembership.Role.MEMBER)
+        self.assertEqual(self.get(str(self.hidden.pk)).json()["results"], [])
+
+    def test_group_access_flows_down_never_up(self):
+        from groups.models import Group, GroupMembership
+
+        parent = Group.objects.create(name="Parent", owner=self.stranger)
+        child = Group.objects.create(name="Child", owner=self.stranger, parent=parent)
+        Board.objects.filter(pk=self.hidden.pk).update(group=child)
+        upper, *_ = self._board(self.stranger, "Upper")
+        Board.objects.filter(pk=upper.pk).update(group=parent)
+        ids = f"{self.hidden.pk},{upper.pk}"
+
+        ancestor_viewer = _make_user("ae_ancestor")
+        GroupMembership.objects.create(group=parent, user=ancestor_viewer, role=GroupMembership.Role.VIEWER)
+        self.client.force_authenticate(ancestor_viewer)
+        self.assertEqual([r["board"] for r in self.get(ids).json()["results"]], [self.hidden.pk, upper.pk])
+
+        child_member = _make_user("ae_child")
+        GroupMembership.objects.create(group=child, user=child_member, role=GroupMembership.Role.MEMBER)
+        self.client.force_authenticate(child_member)
+        # The parent group's board is out of reach from the subgroup (#1112).
+        self.assertEqual([r["board"] for r in self.get(ids).json()["results"]], [self.hidden.pk])
+
+        invalid = _make_user("ae_invalid_group")
+        GroupMembership.objects.create(group=parent, user=invalid, role="bogus")
+        self.client.force_authenticate(invalid)
+        self.assertEqual(self.get(ids).json()["results"], [])
 
     def test_site_admin_with_all_content_access(self):
         self.client.force_authenticate(_make_user("ae_site", can_access_all_content=True))
@@ -247,8 +306,19 @@ class AttentionCountsEndpointTests(_Boards, TestCase):
         def queries_for(board_count):
             ids = []
             for i in range(board_count):
+                # Several columns, a moved card, a blocking relation: every per-card and
+                # per-column path runs, so a lazy load anywhere would grow with the boards.
                 board, todo, _, lane = self._board(self.owner, f"Q{board_count}-{i}")
-                _make_card(todo, lane, title="x", blocked_at=timezone.now())
+                review = _make_column(board, "Review", 2, staleness_threshold_days=1)
+                moved = _make_card(review, lane, title="moved")
+                CardMovement.objects.create(
+                    card=moved, from_column=todo, from_column_name=todo.name, from_column_uid=todo.uid,
+                    to_column=review, to_column_name=review.name, to_column_uid=review.uid,
+                    from_swimlane=lane, to_swimlane=lane, moved_by=self.owner,
+                    movement_type=CardMovement.MovementType.MOVE,
+                )
+                blocked = _make_card(todo, lane, title="x", blocked_at=timezone.now())
+                CardRelation.objects.create(from_card=moved, to_card=blocked, relation_type=CardRelation.Type.BLOCKS)
                 ids.append(str(board.pk))
             with CaptureQueriesContext(connection) as ctx:
                 response = self.get(",".join(ids))
@@ -261,6 +331,7 @@ class AttentionCountsEndpointTests(_Boards, TestCase):
         one = queries_for(1)
         self.assertEqual(one, queries_for(20))
         # Auth and the token scope, then: accessible ids, columns, the one aggregate.
+        # A count, not a latency: the per-card cost is the nightly home_attention_counts scenario (#3187).
         self.assertLessEqual(one, 6)
 
     def test_throttled_429(self):
