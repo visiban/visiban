@@ -127,6 +127,13 @@ test('All boards columns line up between rows, with or without a stage bar', asy
   await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: boards.length, results: boards }) }),
   )
+  // Live counts for both rows (#3186): a board the counts do not cover shows no signals text.
+  await page.route(/\/api\/v1\/boards\/attention-counts\/\?/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      computed_at: new Date().toISOString(),
+      results: [{ board: 1, stale: 12, blocked: 3 }, { board: 2, stale: 0, blocked: 0 }],
+    }) }),
+  )
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const rows = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More actions for / }) })

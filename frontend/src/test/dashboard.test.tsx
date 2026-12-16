@@ -16,7 +16,13 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+// Live Home counts (#3186) the attention-counts mock answers with: board id -> counts (0, 0 unset).
+const liveCounts = vi.hoisted(() => new Map<number, { stale: number; blocked: number }>())
 vi.mock('../api/boards', () => ({
+  getBoardAttentionCounts: vi.fn(async (ids: number[]) => ({
+    computed_at: '2026-12-16T10:42:00Z',
+    results: ids.map((id) => ({ board: id, ...(liveCounts.get(id) ?? { stale: 0, blocked: 0 }) })),
+  })),
   // #2208 — the Rules switch's blockers and the delete confirm's impact read.
   getChildrenSettingBlockers: vi.fn().mockResolvedValue({ child_cards: 0, parent_cards: 0, default_of: [] }),
   getDefaultChildBoardOptions: vi.fn().mockResolvedValue({ boards: [] }),
@@ -1038,11 +1044,12 @@ describe('Dashboard — phones and tablets (#3040)', () => {
   const board = (id: number, extra: Record<string, unknown> = {}) => ({
     id, name: `Board ${id}`, description: '', owner: fakeUser, group: null, group_name: null, member_count: 1, created_at: '', updated_at: '', ...extra,
   })
-  const flagged = (id: number) => board(id, { health_auto_enabled: true, health_computed_counts: { stale: id, blocked: 1 } })
+  const flagged = (id: number) => { liveCounts.set(id, { stale: id, blocked: 1 }); return board(id) }
   const group = { id: 1, name: 'G', slug: 'g', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never
 
   beforeEach(() => {
     vi.clearAllMocks()
+    liveCounts.clear()
     mockListGroups.mockResolvedValue([group])
     window.matchMedia = originalMatchMedia
   })
@@ -1106,10 +1113,11 @@ describe('Dashboard — phones and tablets (#3040)', () => {
 
   it('shows the signals once on a phone row, between the name and the group', async () => {
     viewport(390)
-    mockListBoards.mockResolvedValue([board(1, { group_name: 'Ops', health_auto_enabled: true, health_computed_counts: { stale: 5, blocked: 3 } })])
+    liveCounts.set(1, { stale: 5, blocked: 3 })
+    mockListBoards.mockResolvedValue([board(1, { group_name: 'Ops' })])
     renderDashboard()
     const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
-    const stale = within(row).getAllByText('5 stale')
+    const stale = await within(row).findAllByText('5 stale')
     expect(stale).toHaveLength(1)
     expect(stale[0]).toHaveClass('whitespace-nowrap')
     expect(stale[0].closest('button')?.textContent).toMatch(/Board 1.*5 stale.*3 blocked.*Ops/)
@@ -1120,22 +1128,18 @@ describe('Dashboard — phones and tablets (#3040)', () => {
     mockListBoards.mockResolvedValue([flagged(1)])
     renderDashboard()
     const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
-    expect(within(row).getAllByText('1 stale')).toHaveLength(1)
+    expect(await within(row).findAllByText('1 stale')).toHaveLength(1)
     expect(within(row).getByText('1 stale').closest('button')).toBeNull()
   })
 
-  it('explains "no data" in text only when a listed row has none', async () => {
+  it('has no "no data" note: every row has live counts, auto health or not (#3186)', async () => {
     mockListBoards.mockResolvedValue([flagged(1), board(2)])
     renderDashboard()
-    const note = await screen.findByText(/means auto health is off\. Turn it on in Board settings\./)
-    expect(note).toHaveClass('hidden', 'max-sm:block', '[@media(pointer:coarse)]:block')
-  })
-
-  it('leaves the "no data" note out when every row has counts', async () => {
-    mockListBoards.mockResolvedValue([flagged(1)])
-    renderDashboard()
-    await screen.findByRole('region', { name: 'All boards' })
-    expect(screen.queryByText(/means auto health is off/)).not.toBeInTheDocument()
+    const rows = within(await screen.findByRole('region', { name: 'All boards' }))
+    // Board 2 has no auto health and nothing stale: a real 0, never "no data".
+    expect(await rows.findByText('1 stale')).toBeInTheDocument()
+    expect(rows.getByText('0 stale')).toBeInTheDocument()
+    expect(screen.queryByText(/no data|means auto health is off/)).not.toBeInTheDocument()
   })
 
   it('gives the row controls a 44px hit area on touch screens', async () => {

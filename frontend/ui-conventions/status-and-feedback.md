@@ -118,6 +118,8 @@ Any chip built as an `inline-flex` container around one or more `truncate` text 
 - **Canonical animated spinner:** `w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin` (inline context). Use `w-8 h-8` for full-page center spinners. Always wrap in `flex items-center justify-center gap-2` with a `text-sm text-fg-tertiary` label when the wait context is not obvious.
 - **In-button variant: `w-3 h-3`.** A spinner rendered *inside* a `px-3 py-1.5 text-sm` button uses `w-3 h-3` with the same border treatment, plus `shrink-0` and `aria-hidden="true"` (the button's own label text carries the state, e.g. "Sending…"). The canonical `w-5 h-5` overflows a `py-1.5` button. Established by `AutosaveIndicator`, reused by `EmailSettingsSection`.
 - Center spinners with `flex items-center justify-center`
+- **A skeleton takes the same `display` as the text it stands in for (#3186).** A placeholder for a block line is `flex`/`block`, never `inline-flex` mixed with a caller's `block` (both are display utilities and CSS order picks the winner, not the class order); an inline-level placeholder inside a button sits in the button's taller line box and the row jumps when the text arrives. Hold a line that appears after load at its final height (`min-h-4` for a `text-xs` line) so its arrival never moves what is below.
+- **An `aria-disabled` busy button looks disabled (#3186).** The shared `Button` styles only `disabled:`, so a "Retrying…" / "Saving…" button kept focusable with `aria-disabled` adds `aria-disabled:opacity-40 aria-disabled:cursor-not-allowed` (as `ChildCardsSettings` does); otherwise it still shows hover and a pointer.
 
 ## Empty states
 

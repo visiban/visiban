@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Board, Group } from '../types'
 import {
-  boardProvenanceCaption, boardSignals, filterBoards, statusProvenance, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
+  COUNTS_LOADING, boardProvenanceCaption, boardSignals, countsAsOf, homeCounts, type HomeCounts, filterBoards, statusProvenance, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
   recentTiles, sortBoards, summarize, summaryClauses,
   SIDE_LIST_CAP, capSideList, sideListToggleLabel, stageBar,
 } from '../components/Dashboard/homeModel'
@@ -11,9 +11,12 @@ const board = (id: number, extra: Partial<Board> = {}): Board => ({
   id, name: `Board ${id}`, group: null, group_name: null, is_starred: false, updated_at: '2026-11-01T00:00:00Z',
   effective_health_status: null, health_auto_enabled: false, health_computed_counts: null, ...extra,
 } as unknown as Board)
-const auto = (stale: number, blocked: number): Partial<Board> => ({
-  health_auto_enabled: true, health_computed_counts: { open: 9, overdue: 0, stale, blocked, flagged: 0 },
+/** Live counts (#3186) for the given boards: id -> [stale, blocked]. */
+const live = (entries: Record<number, [number, number]>): HomeCounts => homeCounts({
+  computed_at: '2026-12-16T10:42:00Z',
+  results: Object.entries(entries).map(([id, [stale, blocked]]) => ({ board: Number(id), stale, blocked })),
 })
+const NONE = live({})
 const group = (id: number, extra: Partial<Group> = {}): Group => ({ id, name: `G${id}`, parent: null, navigation_only: false, ...extra } as unknown as Group)
 
 describe('greeting', () => {
@@ -29,37 +32,65 @@ describe('greeting', () => {
   })
 })
 
-describe('signals', () => {
-  it('is null (no data, never 0) where auto health is off or counts are missing', () => {
-    expect(boardSignals(board(1))).toBeNull()
-    expect(boardSignals(board(1, { health_auto_enabled: true, health_computed_counts: null }))).toBeNull()
+describe('signals (#3186)', () => {
+  it('reads the live counts, whether or not the board has auto health', () => {
+    expect(boardSignals(1, live({ 1: [5, 3] }))).toEqual({ stale: 5, blocked: 3 })
+    expect(boardSignals(1, live({ 1: [0, 0] }))).toEqual({ stale: 0, blocked: 0 })
   })
-  it('reads stale and blocked from health_computed_counts', () => {
-    expect(boardSignals(board(1, auto(5, 3)))).toEqual({ stale: 5, blocked: 3 })
-    expect(boardSignals(board(1, auto(0, 0)))).toEqual({ stale: 0, blocked: 0 })
+  it('never falls back to the stored auto-health snapshot', () => {
+    // The board carries snapshot counts; until the live ones load there are none to show.
+    expect(boardSignals(1, COUNTS_LOADING)).toBeNull()
+    expect(boardSignals(1, { status: 'error' })).toBeNull()
+  })
+  it('is null for a board the counts do not cover (added since, or not openable)', () => {
+    expect(boardSignals(2, live({ 1: [1, 1] }))).toBeNull()
+  })
+})
+
+describe('countsAsOf (#3186)', () => {
+  const user = { timezone: 'UTC', time_format: '12h', date_format: 'MM/DD/YYYY' }
+  it('gives the time alone when the counts are from today', () => {
+    expect(countsAsOf('2026-12-16T10:42:00Z', user, new Date('2026-12-16T18:00:00Z'))).toBe('Stale and blocked counts as of 10:42 AM.')
+  })
+  it('puts the date first when they are not from today', () => {
+    expect(countsAsOf('2026-12-15T22:05:00Z', user, new Date('2026-12-16T01:00:00Z'))).toBe('Stale and blocked counts as of 12/15/2026 10:05 PM.')
+  })
+  it('follows the user\'s time zone and 24-hour preference', () => {
+    const berlin = { timezone: 'Europe/Berlin', time_format: '24h', date_format: 'YYYY-MM-DD' }
+    expect(countsAsOf('2026-12-16T10:42:00Z', berlin, new Date('2026-12-16T12:00:00Z'))).toBe('Stale and blocked counts as of 11:42.')
   })
 })
 
 describe('summary line', () => {
   it('builds every clause and marks the at-risk one separately', () => {
-    const boards = [board(1, { ...auto(4, 1), effective_health_status: 'at_risk' }), board(2, { ...auto(1, 2), effective_health_status: 'off_track' }), board(3)]
-    const c = summaryClauses(summarize(boards, [group(1), group(2), group(3, { navigation_only: true })]))
+    // Board 3 has auto health off: its live counts count like any other (#3186).
+    const boards = [board(1, { effective_health_status: 'at_risk' }), board(2, { effective_health_status: 'off_track' }), board(3)]
+    const c = summaryClauses(summarize(boards, [group(1), group(2), group(3, { navigation_only: true })], live({ 1: [4, 1], 2: [1, 1], 3: [0, 1] })))
     expect(c.lead).toBe('3 boards across 2 groups.')
     expect(c.atRisk).toBe('2 boards are at risk.')
-    expect(c.signals).toBe('5 stale and 3 blocked cards on the 2 boards with auto health on.')
+    expect(c.signals).toBe('5 stale and 3 blocked cards.')
   })
-  it('leaves out clauses whose count is 0 and never says "this week"', () => {
-    const c = summaryClauses(summarize([board(1, { ...auto(0, 0) })], [group(1)]))
-    expect(c).toEqual({ lead: '1 board across 1 group.', atRisk: null, signals: null })
-    expect(summaryClauses(summarize([board(1), board(2)], [])).lead).toBe('2 boards.')
-    const one = summaryClauses(summarize([board(1, { ...auto(1, 0), effective_health_status: 'at_risk' })], []))
+  it('says so when nothing is stale or blocked, and never says "this week" or "auto health"', () => {
+    const c = summaryClauses(summarize([board(1)], [group(1)], live({ 1: [0, 0] })))
+    expect(c).toEqual({ lead: '1 board across 1 group.', atRisk: null, signals: 'No stale or blocked cards.' })
+    expect(summaryClauses(summarize([board(1), board(2)], [], NONE)).lead).toBe('2 boards.')
+    const one = summaryClauses(summarize([board(1, { effective_health_status: 'at_risk' })], [], live({ 1: [1, 0] })))
     expect(one.atRisk).toBe('1 board is at risk.')
-    expect(one.signals).toBe('1 stale card on the 1 board with auto health on.')
-    expect(JSON.stringify(one)).not.toMatch(/this week/i)
+    expect(one.signals).toBe('1 stale card.')
+    expect(JSON.stringify(one)).not.toMatch(/this week|auto health/i)
+  })
+  it('leaves the counts out while they load or after they failed', () => {
+    for (const counts of [COUNTS_LOADING, { status: 'error' } as HomeCounts]) {
+      const s = summarize([board(1, { effective_health_status: 'at_risk' })], [], counts)
+      expect(s).toMatchObject({ stale: null, blocked: null })
+      expect(summaryClauses(s).signals).toBeNull()
+      expect(phoneSummary(s)).toBe('1 board at risk')
+    }
   })
   it('has a phone form', () => {
-    expect(phoneSummary(summarize([board(1, { ...auto(4, 1), effective_health_status: 'at_risk' })], []))).toBe('1 board at risk · 4 stale, 1 blocked on boards with auto health')
-    expect(phoneSummary(summarize([board(1)], []))).toBeNull()
+    expect(phoneSummary(summarize([board(1, { effective_health_status: 'at_risk' })], [], live({ 1: [4, 1] })))).toBe('1 board at risk · 4 stale, 1 blocked cards')
+    expect(phoneSummary(summarize([board(1)], [], live({ 1: [0, 1] })))).toBe('1 blocked card')
+    expect(phoneSummary(summarize([board(1)], [], live({ 1: [0, 0] })))).toBeNull()
   })
 })
 
@@ -96,13 +127,14 @@ describe('needsAttention', () => {
   it('ranks by blocked, then stale, then days overdue, and writes the meta line', () => {
     const items = needsAttention(
       [
-        board(1, { name: 'Stale only', ...auto(2, 0) }),
-        board(2, { name: 'Blocked', ...auto(5, 3), effective_health_status: 'at_risk' }),
+        board(1, { name: 'Stale only' }),
+        board(2, { name: 'Blocked', effective_health_status: 'at_risk' }),
         board(3, { name: 'Overdue', ...overdue(20) }),
-        board(4, { name: 'Quiet', ...auto(0, 0) }),
+        board(4, { name: 'Quiet' }),
         board(5, { name: 'Overdue more', ...overdue(40) }),
       ],
       [],
+      live({ 1: [2, 0], 2: [5, 3], 4: [0, 0] }),
       now,
     )
     expect(items.map((i) => i.name)).toEqual(['Blocked', 'Stale only', 'Overdue more', 'Overdue'])
@@ -118,14 +150,15 @@ describe('needsAttention', () => {
     ['computed', null, '2 stale · On track'],
     [null, null, '2 stale · On track'],
   ])('says where a %s status beside counts came from (#3024)', (origin, source, meta) => {
-    const [item] = needsAttention([board(1, { ...auto(2, 0), effective_health_status: 'on_track', health_status_origin: origin, health_status_source: source } as Partial<Board>)], [], now)
+    const [item] = needsAttention([board(1, { effective_health_status: 'on_track', health_status_origin: origin, health_status_source: source } as Partial<Board>)], [], live({ 1: [2, 0] }), now)
     expect(item.meta).toBe(meta)
   })
 
   it('adds no provenance without a status, or on a cue-only row (#3024)', () => {
     const items = needsAttention(
-      [board(1, { ...auto(2, 0), health_status_origin: 'manual' } as Partial<Board>), board(2, { name: 'Cue', ...overdue(10) })],
+      [board(1, { health_status_origin: 'manual' } as Partial<Board>), board(2, { name: 'Cue', ...overdue(10) })],
       [],
+      live({ 1: [2, 0] }),
       now,
     )
     expect(items.map((i) => i.meta)).toEqual(['2 stale', expect.stringMatching(/^Health status not reviewed in \d+ days$/)])
@@ -136,13 +169,19 @@ describe('needsAttention', () => {
       parent, effective_health_status: 'at_risk', health_status: 'at_risk', health_status_source: null,
       health_status_changed_at: new Date(now - 18 * DAY).toISOString(), health_review_due_at: new Date(now - 4 * DAY).toISOString(), ...extra,
     } as Partial<Group>)
-    const items = needsAttention([], [g(1, null), g(2, 1), g(3, 1, { navigation_only: true })], now)
+    const items = needsAttention([], [g(1, null), g(2, 1), g(3, 1, { navigation_only: true })], NONE, now)
     expect(items.map((i) => [i.kind, i.id])).toEqual([['group', 1], ['group', 2]])
   })
 
   it('adds the review cue after counts when a board has both', () => {
-    const [item] = needsAttention([board(1, { ...auto(1, 0), ...overdue(10) })], [], now)
+    const [item] = needsAttention([board(1, overdue(10))], [], live({ 1: [1, 0] }), now)
     expect(item.meta).toMatch(/^1 stale · At risk \(set by hand\) · not reviewed in \d+ days$/)
+  })
+
+  it('lists only review cues when the counts failed, and ignores the stored snapshot (#3186)', () => {
+    const snapshot = { health_auto_enabled: true, health_computed_counts: { open: 9, overdue: 0, stale: 4, blocked: 4, flagged: 4 } } as Partial<Board>
+    const items = needsAttention([board(1, snapshot), board(2, { name: 'Cue', ...overdue(10) })], [], { status: 'error' }, now)
+    expect(items.map((i) => i.name)).toEqual(['Cue'])
   })
 })
 
@@ -212,7 +251,7 @@ describe('stage bar (#2483)', () => {
 
 describe('status provenance caption (#3028)', () => {
   const src = { id: 9, name: 'Platform', changed_at: null }
-  const withOrigin = (extra: Partial<Board>) => board(1, { ...auto(2, 0), effective_health_status: 'on_track', ...extra } as Partial<Board>)
+  const withOrigin = (extra: Partial<Board>) => board(1, { effective_health_status: 'on_track', ...extra } as Partial<Board>)
 
   it.each([
     ['manual', null, 'set by hand'],
@@ -226,9 +265,12 @@ describe('status provenance caption (#3028)', () => {
     expect(boardProvenanceCaption(b)).toBe(words)
   })
 
-  it('stays off with no counts or no status, even for a manual status', () => {
+  it('stays off with no status, even for a manual origin', () => {
     const manual = { health_status_origin: 'manual' } as Partial<Board>
-    expect(boardProvenanceCaption(board(1, { effective_health_status: 'on_track', ...manual } as Partial<Board>))).toBe('')
-    expect(boardProvenanceCaption(board(1, { ...auto(2, 0), effective_health_status: null, ...manual } as Partial<Board>))).toBe('')
+    expect(boardProvenanceCaption(board(1, { effective_health_status: null, ...manual } as Partial<Board>))).toBe('')
+  })
+
+  it('shows for a status on a board without auto health: counts no longer gate it (#3186)', () => {
+    expect(boardProvenanceCaption(board(1, { effective_health_status: 'on_track', health_status_origin: 'manual' } as Partial<Board>))).toBe('set by hand')
   })
 })

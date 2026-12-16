@@ -270,6 +270,31 @@ class StaleRule:
         default_cutoff = now - datetime.timedelta(days=board_stale_days(board))
         return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, board_id=board.pk)
 
+    @classmethod
+    def for_boards(cls, columns, now, *, skip_done=True):
+        """One rule over the columns of many boards, for a count across boards (#3186).
+
+        ``columns`` are the boards' columns, each with its ``board`` already
+        loaded (``select_related("board")``), so resolving a threshold reads
+        nothing. Each column gets exactly the cutoff :meth:`for_board` would
+        give it on its own board, so a card counts the same here as in that
+        board's health counts.
+
+        ``board_id`` is ``None``: the rule belongs to no single board. The
+        default cutoff is ``None`` (never stale), not some board's default: a
+        card whose column is not in ``columns`` (a column created after they
+        were read) is left uncounted for one request rather than judged
+        against another board's threshold.
+        """
+        if columns is None:
+            raise ValueError("Columns are required to build a StaleRule across boards.")
+        resolve = effective_stale_threshold if skip_done else column_stale_days
+        cutoffs = {}
+        for column in columns:
+            days = resolve(column)
+            cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
+        return cls(cutoffs=cutoffs, default_cutoff=None, board_id=None)
+
     def cutoff_for(self, column_id):
         """The cutoff for a card in ``column_id`` (``None``: never stale)."""
         return self.cutoffs.get(column_id, self.default_cutoff)

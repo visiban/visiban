@@ -940,6 +940,9 @@ REST_FRAMEWORK = {
         # Group move preview (#3031): each read walks the moved subtree and
         # both parent chains; shared by move-preview and move-preview/people.
         "group_move_preview": "9999/hour" if DEBUG else "60/min",
+        # Home's live stale and blocked counts (#3186): each read counts every
+        # open card of up to 200 boards. Home sends one per load or Retry.
+        "board_attention_counts": "9999/hour" if DEBUG else "20/min",
         # Invite-link redemption: low ceiling prevents token brute-force scanning.
         "join_group": "9999/hour" if DEBUG else "10/hour",
         # Registration: prevents invite token brute-force and mass account creation.

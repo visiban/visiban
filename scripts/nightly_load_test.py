@@ -43,6 +43,7 @@ cursor page, as a one-board user (#1805).
   - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
   - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
+  - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -531,6 +532,11 @@ MOVE_PREVIEW_GROUP_NAME = "Visiban Load Test Move Group"
 MOVE_PREVIEW_TARGET_GROUP_NAME = "Visiban Load Test Move Target"
 MOVE_PREVIEW_BOARDS = 4
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
+# #3186: Home's live stale and blocked counts for every board the multi-board user (demo3) can see,
+# the 2,400-card load-test board among them: one aggregate over every open card of 200 boards.
+_HOME_COUNTS_SCENARIOS = ("home_attention_counts",)
+# The server's cap on ids per request (ATTENTION_COUNTS_MAX_BOARDS) and the board list's largest page.
+HOME_COUNTS_MAX_IDS = 200
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
 # the movements pages are plain paged queries.
@@ -1170,7 +1176,19 @@ def _self_test():
     if not isinstance(committed, dict) or not committed:
         failures.append("committed baseline has no (or an empty) 'endpoints' mapping")
         committed = {}
-    for name in eps:
+    # #3186: Home's counts scenario is built in run() from demo3's board ids.
+    home = _home_counts_endpoints("https://x", [3, 1, 2])
+    if home != {"home_attention_counts": "https://x/api/v1/boards/attention-counts/?ids=3,1,2"} \
+            or set(home) != set(_HOME_COUNTS_SCENARIOS):
+        failures.append("_home_counts_endpoints must name the given boards in order (#3186)")
+    if not _home_counts_endpoints("https://x", range(1, 500))["home_attention_counts"].endswith(",200"):
+        failures.append("_home_counts_endpoints must cap the ids at HOME_COUNTS_MAX_IDS (#3186)")
+    try:
+        _home_counts_endpoints("https://x", [])
+        failures.append("_home_counts_endpoints accepted no ids, which the server answers 400 (#3186)")
+    except RuntimeError:
+        pass
+    for name in list(eps) + list(_HOME_COUNTS_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -2826,6 +2844,23 @@ def _boards_in_page(body):
     return len(body)
 
 
+def _home_board_ids(session, base_url):
+    """Ids of the first HOME_COUNTS_MAX_IDS boards *session*'s user can see (#3186)."""
+    r = session.get(f"{base_url}/api/v1/boards/?page_size={HOME_COUNTS_MAX_IDS}", timeout=30)
+    r.raise_for_status()
+    body = r.json()
+    rows = body["results"] if isinstance(body, dict) else body
+    return [row["id"] for row in rows][:HOME_COUNTS_MAX_IDS]
+
+
+def _home_counts_endpoints(base_url, board_ids):
+    """The Home counts scenario for *board_ids* (#3186); raises on an empty list (it would be a 400)."""
+    ids = list(board_ids)[:HOME_COUNTS_MAX_IDS]
+    if not ids:
+        raise RuntimeError("home_attention_counts needs at least one board id (#3186)")
+    return {"home_attention_counts": f"{base_url}/api/v1/boards/attention-counts/?ids={','.join(map(str, ids))}"}
+
+
 def _count_accessible_boards(session, base_url):
     """Number of boards visible to *session*'s user."""
     r = session.get(f"{base_url}/api/v1/boards/", timeout=30)
@@ -4044,6 +4079,12 @@ def _run_measurements(args, cleanups):
     fixture["movement_count"] = movements_count
     moved_after = (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
     endpoints = _endpoints(base_url, board_id, sample_card_id, deep_offset, moved_after)
+    # Home's live counts (#3186), as demo3 over every board they can see (200 with --extra-boards).
+    home_session = sessions["card_search_multi_board"]
+    home_ids = _home_board_ids(home_session, base_url)
+    endpoints.update(_home_counts_endpoints(base_url, home_ids))
+    sessions["home_attention_counts"] = home_session
+    fixture["home_attention_count_boards"] = len(home_ids)
 
     budgets = {}
     if args.budget_file and not args.measure_only:

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
+import { getBoardAttentionCounts, listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
 import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
@@ -33,8 +33,9 @@ import StageBar from "../components/Dashboard/StageBar";
 import SideListToggle from "../components/Dashboard/SideListToggle";
 import MyCardsSection from "../components/Dashboard/MyCardsSection";
 import {
-  EMPTY_COPY, boardProvenanceCaption, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
+  COUNTS_LOADING, EMPTY_COPY, boardProvenanceCaption, boardSignals, countsAsOf, filterBoards, homeCounts, type HomeCounts, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
+  ATTENTION_COUNTS_MAX_IDS,
   SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList,
 } from "../components/Dashboard/homeModel";
 
@@ -85,12 +86,26 @@ function BoardStatusPill({ board }: { board: Board }) {
   return <StatusPill tone={status as StatusTone} label={HEALTH_STATUS_LABELS[status]} />;
 }
 
-/** "5 stale · 3 blocked", or "Stale, blocked: no data" where auto health is off. Never 0 for no data. */
-function SignalsText({ board, className = "" }: { board: Board; className?: string }) {
-  const s = boardSignals(board);
-  if (!s) {
-    return <span className={`text-fg-tertiary ${className}`} title={NO_DATA_TITLE}>Stale, blocked: no data</span>;
+/**
+ * "5 stale · 3 blocked", live for every board (#3186). While the counts load, a placeholder the
+ * height of the text line, so the row does not jump; if they failed, says so (the page line has
+ * the Retry). A board the counts do not cover (added since they loaded) shows nothing.
+ */
+function SignalsText({ board, counts, className = "", skeletonWidth = "w-[104px]" }: { board: Board; counts: HomeCounts; className?: string; skeletonWidth?: string }) {
+  if (counts.status === "loading") {
+    return (
+      // `flex`, not `inline-flex`: block-level like the phone line it stands in for, so it never sits
+      // in the name button's taller line box; a flex item already where the caller is a flex row.
+      <span aria-hidden="true" data-testid="signals-skeleton" className={`${className} flex h-4 items-center`}>
+        <span className={`h-3 ${skeletonWidth} rounded bg-surface-hover animate-pulse motion-reduce:animate-none`} />
+      </span>
+    );
   }
+  if (counts.status === "error") {
+    return <span className={`text-fg-tertiary ${className}`}>Stale, blocked: couldn&apos;t load</span>;
+  }
+  const s = boardSignals(board.id, counts);
+  if (!s) return null;
   return (
     <span className={`text-fg-secondary tabular-nums ${className}`}>
       {/* Each count wraps whole, so a narrow phone breaks between them, never inside one. */}
@@ -119,6 +134,11 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const [boards, setBoards] = useState<Board[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [loadingBoards, setLoadingBoards] = useState(true);
+  // Live stale and blocked counts (#3186): fetched after the board list, for the listed boards.
+  const [liveCounts, setLiveCounts] = useState<HomeCounts>(COUNTS_LOADING);
+  const [countsRetrying, setCountsRetrying] = useState(false);
+  // Only the latest counts request may write state: a reload can overtake a slow one.
+  const countsGenRef = useRef(0);
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [creatingBoard, setCreatingBoard] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -149,6 +169,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // clear a loading flag after the retry round succeeded (#487).
   const loadGenRef = useRef(0);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const countsRetryRef = useRef<HTMLButtonElement>(null);
   const focusAfterRecoveryRef = useRef(false);
   // The All boards section is the stable focus target after a retry recovers or a delete
   // confirms (#2204 class): the opener unmounts, so focus must not fall to <body>.
@@ -168,6 +189,32 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // The All boards section, or the first-run heading when nothing is listed (deleting the last
   // board lands there): focus always has somewhere stable to go.
   const focusAnchor = (): HTMLElement | null => allBoardsRef.current ?? document.getElementById("first-run-heading");
+
+  // Counts for the listed boards. Never the stored health snapshot: on failure the rows say so.
+  // A counts Retry keeps the failed state until the round settles: "Retrying…" on the button is the
+  // only in-flight signal, so the live region speaks once per outcome and Needs attention does not
+  // unmount and remount.
+  const loadCounts = useCallback((listed: Board[], keepState = false): Promise<boolean> => {
+    const gen = ++countsGenRef.current;
+    const ids = listed.slice(0, ATTENTION_COUNTS_MAX_IDS).map((b) => b.id);
+    if (!keepState) setLiveCounts(COUNTS_LOADING);
+    if (ids.length === 0) {
+      setLiveCounts({ status: "ready", computedAt: new Date().toISOString(), byBoard: new Map() });
+      return Promise.resolve(true);
+    }
+    // Started inside a promise, so even a synchronous throw lands in .catch below and can never
+    // reach the board list's own .catch (a counts failure must not read as "Failed to load boards").
+    return Promise.resolve()
+      .then(() => getBoardAttentionCounts(ids))
+      .then((response) => {
+        if (gen === countsGenRef.current) setLiveCounts(homeCounts(response));
+        return true;
+      })
+      .catch(() => {
+        if (gen === countsGenRef.current) setLiveCounts({ status: "error" });
+        return false;
+      });
+  }, []);
 
   const loadAll = useCallback((isRetry = false) => {
     const gen = ++loadGenRef.current;
@@ -189,7 +236,11 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       setRetrying(false);
     };
     const boardsRound = listBoards()
-      .then((b) => { if (isCurrent()) setBoards(b); })
+      .then((b) => {
+        if (!isCurrent()) return;
+        setBoards(b);
+        void loadCounts(b);
+      })
       .catch(() => fail("Failed to load boards."))
       .finally(() => { if (isCurrent()) setLoadingBoards(false); });
     const groupsRound = listAllGroups()
@@ -205,11 +256,23 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       setLoadError(null);
       setRetrying(false);
     });
-  }, []);
+  }, [loadCounts]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  // Retry for the counts alone: the button stays mounted ("Retrying…") so focus is not dropped,
+  // and on success, when it unmounts, focus moves to All boards (#1772).
+  const handleRetryCounts = () => {
+    if (countsRetrying) return;
+    setCountsRetrying(true);
+    const hadFocus = document.activeElement === countsRetryRef.current;
+    void loadCounts(boards, true).then((ok) => {
+      setCountsRetrying(false);
+      if (ok && hadFocus) focusAnchor()?.focus();
+    });
+  };
 
   // Focus that was on Retry moves to the first section once the recovered page has rendered:
   // the section may not exist until the error state clears.
@@ -269,7 +332,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       // snapshot here would silently overwrite any other mutation (rename,
       // star, a second delete) that succeeded while this call was in flight.
       try {
-        setBoards(await listBoards());
+        const reloaded = await listBoards();
+        setBoards(reloaded);
+        void loadCounts(reloaded);
       } catch {
         if (removedBoard) {
           setBoards((prev) => {
@@ -337,9 +402,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   }, [groups, loadingGroups, loadFailed, pruneRecentGroups]);
   const counts = useMemo(() => filterCounts(boards), [boards]);
   const visibleBoards = useMemo(() => sortBoards(filterBoards(boards, filter)), [boards, filter]);
-  const attention = useMemo(() => needsAttention(boards, groups), [boards, groups]);
+  const attention = useMemo(() => needsAttention(boards, groups, liveCounts), [boards, groups, liveCounts]);
   const tiles = useMemo(() => recentTiles(recentBoards, boards), [recentBoards, boards]);
-  const summary = useMemo(() => summarize(boards, groups), [boards, groups]);
+  const summary = useMemo(() => summarize(boards, groups, liveCounts), [boards, groups, liveCounts]);
   const clauses = summaryClauses(summary);
   const phone = phoneSummary(summary);
 
@@ -408,7 +473,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
-            {isPhone && <SignalsText board={b} className="block text-xs" />}
+            {isPhone && <SignalsText board={b} counts={liveCounts} className="text-xs" skeletonWidth="w-24" />}
             {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
             {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
                 a touch screen has neither, so there it wraps (#3024, #2747). */}
@@ -421,7 +486,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </button>
           {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
               keep their natural widths: fixed ones squeeze the name to a few characters. */}
-          {!isPhone && <SignalsText board={b} className="shrink-0 xl:w-[150px] xl:text-right text-xs" />}
+          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right xl:justify-end text-xs" />}
           {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
               From xl the wrapper holds the column when a board has no stage bar. */}
           <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
@@ -489,6 +554,32 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               {clauses.signals && <> {clauses.signals}</>}
             </span>
             <span className="sm:hidden">{phone ?? clauses.lead}</span>
+            {/* One freshness line for the page (#3186): when the live counts were computed, as an
+                absolute time that never ticks. The only live region for the counts. */}
+            {/* min-h-4 holds the line's height while loading, so "as of" arriving never moves the
+                heading. No "Loading" text: the region speaks once, with the outcome. */}
+            <span className="mt-1 flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
+              <span role="status" aria-atomic="true" data-testid="counts-freshness">
+                {liveCounts.status === "error" && <span className="text-danger">Couldn&apos;t load stale and blocked counts.</span>}
+                {liveCounts.status === "ready" && (
+                  <>
+                    {countsAsOf(liveCounts.computedAt, user)}
+                    <span className="max-sm:hidden"> Auto health statuses update once a day.</span>
+                  </>
+                )}
+              </span>
+              {liveCounts.status === "error" || countsRetrying ? (
+                <Button
+                  variant="quiet"
+                  buttonRef={countsRetryRef}
+                  onClick={handleRetryCounts}
+                  aria-disabled={countsRetrying ? true : undefined}
+                  className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                >
+                  {countsRetrying ? "Retrying…" : "Retry"}
+                </Button>
+              ) : null}
+            </span>
           </>
         ) : undefined
       }
@@ -497,7 +588,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
 
   // One section, two places: the side column from lg, above All boards below it (#3040). A move in
   // the DOM, not CSS `order`, so reading and focus order match what is on screen.
-  const attentionSection = isLoaded && !loadFailed && attention.length > 0 && (
+  // Held until the counts settle, so it appears once, already in order, with nothing reordering (#3186).
+  const attentionSection = isLoaded && !loadFailed && liveCounts.status !== "loading" && attention.length > 0 && (
     <section
       aria-labelledby="home-attention-heading"
       className="bg-surface border border-line rounded-[10px] p-[18px] "
@@ -508,7 +600,11 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       onBlur={() => { attentionFocusRef.current = null; }}
     >
       <CardHeading as="h2" id="home-attention-heading">Needs attention</CardHeading>
-      <p className="mt-1 text-xs text-fg-secondary">Boards and subgroups with stale or blocked cards, or overdue for review, worst first</p>
+      <p className="mt-1 text-xs text-fg-secondary">
+        {liveCounts.status === "error"
+          ? "Boards and subgroups overdue for review. Stale and blocked counts didn't load."
+          : "Boards and subgroups with stale or blocked cards, or overdue for review, worst first"}
+      </p>
       <ul id="home-attention-list" className="mt-3 flex flex-col gap-1">
         {capSideList(attention, showAllAttention, attentionCap).map((a) => (
           <li key={`${a.kind}-${a.id}`}>
@@ -659,7 +755,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                       <StageBar board={b} className="mt-2" inButton />
                       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-secondary">
                         <span className="tabular-nums">Cards {b.card_count}</span>
-                        <SignalsText board={b} />
+                        <SignalsText board={b} counts={liveCounts} skeletonWidth="w-24" />
                       </span>
                       <ProvenanceCaption board={b} separated className="mt-1 block text-fg-tertiary" />
                       {openedAgo(entry.openedAt) && (
@@ -710,12 +806,6 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                 ) : (
                   <>
                     <ListWell as="ul">{visibleBoards.map((visibleBoard) => renderBoardRow(visibleBoard))}</ListWell>
-                    {/* The "no data" title needs hover: phones and touch screens get the reason in text (#3040). */}
-                    {visibleBoards.some((b) => !boardSignals(b)) && (
-                      <p className="mt-2 text-xs text-fg-tertiary hidden max-sm:block [@media(pointer:coarse)]:block">
-                        Stale, blocked: no data means auto health is off. Turn it on in Board settings.
-                      </p>
-                    )}
                   </>
                 )}
               </div>

@@ -29,6 +29,8 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   // The shell and the create-board dialog.
   [api('boards/'), { count: 0, results: [] }],
   [api('boards/flows/'), { links: [] }],
+  // Home's live counts (#3186): none, so a row's signal slot is empty rather than "couldn't load".
+  [api('boards/attention-counts/'), { computed_at: '2026-12-16T10:42:00Z', results: [] }],
   [api('boards/templates/'), []],
   [api('boards/samples/'), []],
   // A board's sub-reads.

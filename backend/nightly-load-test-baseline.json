@@ -543,6 +543,15 @@
       "budget_p95_ms": null,
       "pending_budget": "#2745",
       "note": "The dimension matrix read (#2652, #1924). No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one in the next whole-file re-derivation. The nightly script has no scenario for it yet, which #2745 also owns."
+    },
+    "home_attention_counts": {
+      "method": "GET",
+      "path": "/api/v1/boards/attention-counts/?ids={demo3's 200 board ids}",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3187",
+      "note": "Home's live stale and blocked counts (#3186), as demo3 over every board they can see (the 2,400-card load-test board and the 199 extra boards): one columns read and one aggregate over every open card, with the per-card column-entry subquery. Not memory-gated: it replays no history. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges (#3187)."
     }
   }
 }

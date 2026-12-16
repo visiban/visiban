@@ -322,6 +322,9 @@ COMPONENT_MAP = {
     "Board": "Board",
     "BoardExportLog": "BoardExportLogEntry",
     "BoardSettingChange": "BoardSettingChange",
+    # Home's live stale and blocked counts (#3186).
+    "BoardAttentionCount": "BoardAttentionCount",
+    "BoardAttentionCounts": "BoardAttentionCounts",
     # Parent/child reads built as dicts (#1793).
     "BoardDeleteImpact": "BoardDeleteImpact",
     "CardChildRow": "CardChildRow",
