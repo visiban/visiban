@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import { getSampleBoardFile, listSampleBoards } from '../api/boards'
+import { getSiteConfig } from '../api/auth'
 import type { SampleBoardSummary } from '../types'
 
 // #1949: an anchored file (a shipped sample, however it arrives) is shifted to
@@ -13,6 +14,11 @@ vi.mock('../api/boards', () => ({
   listSampleBoards: vi.fn(),
   getSampleBoardFile: vi.fn(),
 }))
+
+// The server's import limit (#3166); the default unless a test raises it.
+vi.mock('../api/auth', () => ({ getSiteConfig: vi.fn() }))
+const mockSiteConfig = getSiteConfig as Mock
+const MB = 1024 * 1024
 
 const mockList = listSampleBoards as Mock
 const mockFile = getSampleBoardFile as Mock
@@ -57,6 +63,7 @@ const adjust = () => screen.getByRole('button', { name: 'Adjust dates' })
 
 beforeEach(() => {
   mockList.mockReset().mockResolvedValue([SAMPLE])
+  mockSiteConfig.mockReset().mockResolvedValue({ board_import_max_bytes: 25 * MB })
   mockFile.mockReset().mockResolvedValue(new Blob(['{"name":"Simple Kanban"}'], { type: 'application/json' }))
 })
 
@@ -184,11 +191,21 @@ describe('ImportBoardModal — Dates for a chosen file (#1949)', () => {
   it('does not read an over-limit file for an anchor', async () => {
     const { user } = await renderModal()
     const big = anchored()
-    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 })
+    Object.defineProperty(big, 'size', { value: 25 * MB + 1 })
     await upload(user, big)
     await screen.findByText(big.name)
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByRole('group', { name: 'Dates' })).not.toBeInTheDocument()
+  })
+
+  it('reads a file within a raised server limit for its anchor (#3166)', async () => {
+    mockSiteConfig.mockResolvedValue({ board_import_max_bytes: 50 * MB })
+    const { user } = await renderModal()
+    await waitFor(() => expect(screen.getByText('50 MB')).toBeInTheDocument())
+    const big = anchored()
+    Object.defineProperty(big, 'size', { value: 30 * MB })
+    await upload(user, big)
+    expect(await screen.findByRole('group', { name: 'Dates' })).toBeInTheDocument()
   })
 
   it('a cleared date falls back to today and is not sent', async () => {

@@ -49,6 +49,8 @@ vi.mock('../api/notifications', () => ({
 
 vi.mock('../api/auth', () => ({
   getVersion: vi.fn().mockResolvedValue('0.3.0'),
+  // ImportBoardModal reads the server's import limit (#3166); the default is fine here.
+  getSiteConfig: vi.fn().mockResolvedValue({}),
 }))
 
 import { listBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'

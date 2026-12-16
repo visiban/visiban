@@ -28,7 +28,8 @@ vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
 vi.mock('../api/notifications', () => ({
   getUnreadCount: vi.fn().mockResolvedValue(0), listNotifications: vi.fn().mockResolvedValue([]), markAllRead: vi.fn(), markRead: vi.fn(),
 }))
-vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0') }))
+// getSiteConfig: ImportBoardModal reads the server's import limit (#3166).
+vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0'), getSiteConfig: vi.fn().mockResolvedValue({}) }))
 
 import { listBoards, starBoard, unstarBoard } from '../api/boards'
 import { listAllGroups } from '../api/groups'

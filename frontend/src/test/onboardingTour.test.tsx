@@ -15,6 +15,8 @@ vi.mock('../hooks/useEscapeStack', () => ({
 const mockCompleteTour = vi.fn(() => Promise.resolve({ has_completed_tour: true }))
 vi.mock('../api/auth', () => ({
   completeTour: () => mockCompleteTour(),
+  // ImportBoardModal reads the server's import limit (#3166).
+  getSiteConfig: vi.fn().mockResolvedValue({}),
 }))
 
 import OnboardingTour from '../components/Board/OnboardingTour'

@@ -5,7 +5,8 @@ import ImportBoardModal from '../components/Board/ImportBoardModal'
 import ImportSkippedToast from '../components/Board/ImportSkippedToast'
 import { ToastProvider } from '../contexts/ToastContext'
 import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
-import type { ImportOptions, ImportSkippedCounts, ImportSummary } from '../types'
+import { getSiteConfig } from '../api/auth'
+import type { ImportOptions, ImportSkippedCounts, ImportSummary, SiteConfig } from '../types'
 
 // The modal fetches the sample list on open (#1452). Keep the rest of the real
 // module: the export tests below import it dynamically.
@@ -15,6 +16,14 @@ vi.mock('../api/boards', async (importOriginal) => ({
   getSampleBoardFile: vi.fn(),
 }))
 
+// The dialog reads the server's import limit from site-config (#3166).
+vi.mock('../api/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/auth')>()),
+  getSiteConfig: vi.fn(),
+}))
+
+const MB = 1024 * 1024
+
 describe('ImportBoardModal', () => {
   let onImport: Mock<(file: File, name?: string) => Promise<void>>
   let onCancel: Mock<() => void>
@@ -22,6 +31,7 @@ describe('ImportBoardModal', () => {
   beforeEach(() => {
     onImport = vi.fn<(file: File, name?: string) => Promise<void>>().mockResolvedValue(undefined)
     onCancel = vi.fn<() => void>()
+    vi.mocked(getSiteConfig).mockReset().mockResolvedValue({ board_import_max_bytes: 25 * MB } as SiteConfig)
   })
 
   it('renders with a file input and Import button', () => {
@@ -34,18 +44,95 @@ describe('ImportBoardModal', () => {
     expect(screen.getByText('Cancel')).toBeInTheDocument()
   })
 
-  it('states the import limits the server enforces (#3164)', () => {
+  it('states the import limits the server enforces (#3164)', async () => {
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
     const notice = screen.getByText(/Imports are limited to/)
+    await waitFor(() => expect(getSiteConfig).toHaveBeenCalled())
     expect(notice).toHaveTextContent(
-      'Imports are limited to 5,000 cards, 50 columns, 100 swimlanes, and a 10 MB file. '
-      + 'A board with a long history reaches the file size limit sooner, at about 2,000 cards. '
+      'Imports are limited to 5,000 cards, 50 columns, 100 swimlanes, and a 25 MB file. '
+      + 'A board with a long history can reach the 50,000-row limit (about 2,850 cards) or the file size limit first. '
       + 'For larger boards, split into smaller boards before importing.',
     )
     expect(within(notice).getByText('5,000 cards').tagName).toBe('STRONG')
-    expect(within(notice).getByText('10 MB').tagName).toBe('STRONG')
+    expect(within(notice).getByText('25 MB').tagName).toBe('STRONG')
     expect(notice).not.toHaveTextContent('500 cards,')
+  })
+
+  describe('file size limit from site-config (#3166)', () => {
+    const sized = (bytes: number) => Object.defineProperty(
+      new File(['{}'], 'board.json', { type: 'application/json' }),
+      'size',
+      { value: bytes },
+    )
+
+    async function submit(bytes: number) {
+      const user = userEvent.setup()
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+      await user.upload(fileInput, sized(bytes))
+      await user.click(screen.getByText('Import'))
+    }
+
+    it('shows and enforces a raised server limit', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 50 * MB } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      const notice = screen.getByText(/Imports are limited to/)
+      await waitFor(() => expect(within(notice).getByText('50 MB').tagName).toBe('STRONG'))
+
+      // Over the old 10 MB and the 25 MB default, under the server's 50 MB: uploaded.
+      await submit(30 * MB)
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+    })
+
+    it('refuses a file over a raised limit and names that limit', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 50 * MB } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText('50 MB')).toBeInTheDocument())
+
+      await submit(50 * MB + 1)
+      expect(await screen.findByText('File is too large. Maximum size is 50 MB.')).toBeInTheDocument()
+      expect(onImport).not.toHaveBeenCalled()
+    })
+
+    it('follows a lowered limit that is not whole megabytes', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 1.5 * MB } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText('1.5 MB')).toBeInTheDocument())
+
+      await submit(2 * MB)
+      expect(await screen.findByText('File is too large. Maximum size is 1.5 MB.')).toBeInTheDocument()
+      expect(onImport).not.toHaveBeenCalled()
+    })
+
+    it('formats a limit under 1 MB in KB', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 512 * 1024 } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText('512.0 KB')).toBeInTheDocument())
+    })
+
+    it.each([
+      [1310720, '1.3 MB'],
+      [1280, '1.3 KB'],
+    ])('rounds a half-tenth limit of %i bytes up to %s', async (bytes, label) => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: bytes } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument())
+    })
+
+    it.each([
+      ['the fetch fails', () => vi.mocked(getSiteConfig).mockRejectedValue(new Error('offline'))],
+      ['the server predates the field', () => vi.mocked(getSiteConfig).mockResolvedValue({} as SiteConfig)],
+      ['the value is not a positive number', () => vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 0 } as SiteConfig)],
+    ])('keeps the 25 MB default when %s', async (_label, arrange) => {
+      arrange()
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(getSiteConfig).toHaveBeenCalled())
+      expect(screen.getByText('25 MB')).toBeInTheDocument()
+
+      await submit(25 * MB + 1)
+      expect(await screen.findByText('File is too large. Maximum size is 25 MB.')).toBeInTheDocument()
+      expect(onImport).not.toHaveBeenCalled()
+    })
   })
 
   it('shows the Trello link only when onSwitchToTrello is provided', async () => {
@@ -150,15 +237,15 @@ describe('ImportBoardModal', () => {
     })
   })
 
-  it('shows error when file exceeds 10 MB', async () => {
+  it('shows error when file exceeds the 25 MB default limit', async () => {
     const user = userEvent.setup()
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
-    // Use a tiny file with a mocked size property — avoids allocating 11 MB in CI
+    // Use a tiny file with a mocked size property — avoids allocating 26 MB in CI
     const file = Object.defineProperty(
       new File(['x'], 'huge.json', { type: 'application/json' }),
       'size',
-      { value: 11 * 1024 * 1024 },
+      { value: 26 * 1024 * 1024 },
     )
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
 
@@ -166,7 +253,7 @@ describe('ImportBoardModal', () => {
     await user.click(screen.getByText('Import'))
 
     await waitFor(() => {
-      expect(screen.getByText('File is too large. Maximum size is 10 MB.')).toBeInTheDocument()
+      expect(screen.getByText('File is too large. Maximum size is 25 MB.')).toBeInTheDocument()
     })
 
     expect(onImport).not.toHaveBeenCalled()

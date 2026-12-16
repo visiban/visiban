@@ -38,6 +38,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import UserRateThrottle
 from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse, OpenApiTypes
 from visiban.colors import normalize_hex_color
+from visiban.import_limits import native_import_max_bytes
 from visiban.parsers import LimitedMultiPartParser
 
 
@@ -152,6 +153,26 @@ def _can_export_at_min_role(board, user, role):
     return actor_rank >= threshold_rank
 
 logger = logging.getLogger(__name__)
+
+
+def _format_import_limit(max_bytes: int) -> str:
+    """Format the import limit as the import dialog's ``formatImportLimit`` does.
+
+    Whole MB stay whole, other values at or above 1 MB get one decimal place, and
+    anything under 1 MB is shown in KB (or B), so the server message and the
+    dialog never name different numbers for one limit (#3166).
+    """
+    # Integer half-up arithmetic: bytes / 2**20 is exact in a double, so this matches
+    # JS ``toFixed(1)`` (half-up on the exact value), where Python's ``round`` and
+    # ``:.1f`` round half-to-even ("1.2 MB" for 1.25 MB vs the dialog's "1.3 MB").
+    mb_bytes = 1024 * 1024
+    if max_bytes >= mb_bytes:
+        whole, frac = divmod((max_bytes * 10 + mb_bytes // 2) // mb_bytes, 10)
+        return f"{whole} MB" if frac == 0 else f"{whole}.{frac} MB"
+    if max_bytes < 1024:
+        return f"{max_bytes} B"
+    tenths = (max_bytes * 10 + 512) // 1024
+    return f"{tenths // 10}.{tenths % 10} KB"
 
 
 class CsvExportRenderer(JSONRenderer):
@@ -1743,7 +1764,7 @@ _IMPORT_INT_MAX = 2**31 - 1
 _IMPORT_INT_MIN = -(2**31)
 # Child-collection caps. Real exports sit far below these (the shipped sample
 # boards top out at 8 labels and, per card, 3 comments, 10 movements, 21
-# activities, 5 checklist items and 2 label refs); they exist so one 10 MB
+# activities, 5 checklist items and 2 label refs); they exist so one import
 # file cannot force millions of rows into a single transaction. Labels have
 # no model-level cap, so this one is set far above any usable board: a
 # board's own export must not be refused in practice.
@@ -1770,11 +1791,13 @@ _IMPORT_MAX_ROWS = 50_000
 # matches the Trello importer's (``trello_import.MAX_CARDS``); it was 500 until
 # #3164, which meant a board's own export over 500 cards could not be imported
 # back. Resources are bounded by _IMPORT_MAX_ROWS and the file-size limit, not
-# by this number: at the 10 MB limit a board with typical history (the sample
-# boards: ~5.5 KB and ~17.5 rows per exported card) holds about 2,000 cards
-# (~35,000 rows), so a real export reaches the file-size limit before the row
-# cap; 5,000 cards fit only with little history (a bare card exports to ~750
-# bytes, and the row cap allows ~10 rows each). Measured on PostgreSQL for
+# by this number. A board with typical history (the sample boards: ~5.5 KB and
+# ~17.5 rows per exported card) reaches the row cap at about 2,850 cards; the
+# file-size limit (native_import_max_bytes(), 25 MB by default since #3166, was
+# 10 MB) holds about 4,700 such cards, so the row cap binds first. Before #3166
+# the 10 MB file limit stopped it at about 1,900 cards. 5,000 cards fit only
+# with little history (a bare card exports to ~750 bytes, and the row cap
+# allows ~10 rows each). Measured on PostgreSQL for
 # #3164: 5,000 cards / 49,435 rows imported in 7.8 s, well inside the 90 s
 # proxy timeout, so the row cap stayed at 50,000.
 _IMPORT_MAX_CARDS = 5_000
@@ -3239,10 +3262,12 @@ class BoardImportExportMixin:
         if not file:
             return Response({"detail": "No file provided.", "code": ImportErrorCode.NO_FILE}, status=status.HTTP_400_BAD_REQUEST)
 
-        max_size = getattr(django_settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
+        # The larger of MAX_UPLOAD_SIZE and VISIBAN_IMPORT_MAX_SIZE (#3166); the same
+        # value /auth/site-config/ gives the import dialog for its pre-check.
+        max_size = native_import_max_bytes()
         if file.size > max_size:
             return Response(
-                {"detail": f"File too large. Maximum size is {max_size // (1024 * 1024)} MB.", "code": ImportErrorCode.FILE_TOO_LARGE},
+                {"detail": f"File too large. Maximum size is {_format_import_limit(max_size)}.", "code": ImportErrorCode.FILE_TOO_LARGE},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

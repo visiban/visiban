@@ -71,6 +71,8 @@ vi.mock('../api/groups', () => ({
 
 vi.mock('../api/auth', () => ({
   changePassword: vi.fn(),
+  // ImportBoardModal reads the server's import limit (#3166).
+  getSiteConfig: vi.fn().mockResolvedValue({}),
 }))
 
 import { createGroup, listAllGroups } from '../api/groups'

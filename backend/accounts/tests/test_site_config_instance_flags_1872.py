@@ -65,6 +65,9 @@ SITE_CONFIG_KEYS = {
     # #2604: the help-link docs base URL from Site settings. An instance
     # setting, not caller-dependent; the validator refuses embedded credentials.
     "docs_base_url",
+    # #3166: the native import's byte limit, for the import dialog's pre-check.
+    # A deployment size, not caller-dependent and not a secret.
+    "board_import_max_bytes",
 }
 
 

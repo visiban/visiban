@@ -7,6 +7,9 @@ import { getSampleBoardFile, listSampleBoards } from '../api/boards'
 import type { ImportOptions, SampleBoardSummary } from '../types'
 import { findFilledAlert } from './findAlert'
 
+// ImportBoardModal reads the server's import limit (#3166); the default is fine here.
+vi.mock('../api/auth', () => ({ getSiteConfig: vi.fn().mockResolvedValue({}) }))
+
 vi.mock('../api/boards', () => ({
   listSampleBoards: vi.fn(),
   getSampleBoardFile: vi.fn(),
