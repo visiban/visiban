@@ -97,6 +97,7 @@ vi.mock('../components/Board/DimensionMatrixView', () => ({
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Card/CardDetail', () => ({ default: () => <div data-testid="card-detail" /> }))
+vi.mock('../components/Card/CardSummary', () => ({ default: () => <div data-testid="card-summary" /> }))
 vi.mock('../components/Board/AddColumnModal', () => ({ default: () => <div /> }))
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/BoardSettingsModal', () => ({
@@ -317,6 +318,23 @@ describe('arrow keys between board cards (#3139)', () => {
   it('works for a viewer: moving focus is reading', () => {
     renderBoard(twoLaneBoard({ current_user_role: 'viewer', members: [{ id: 1, user: fakeUser, role: 'viewer', is_moderator: false, joined_at: '' }] }))
     press(1, 'ArrowDown')
+    expect(document.activeElement).toBe(face(2))
+  })
+
+  it('does nothing while the card sheet or the summary is open: those own the keys', async () => {
+    renderBoard()
+    // Enter on a card opens its sheet (mocked here); the board card keeps the keys to itself.
+    press(1, 'Enter')
+    expect(await screen.findByTestId('card-detail')).toBeInTheDocument()
+    expect(press(1, 'ArrowDown')).toBe(false)
+    expect(document.activeElement).toBe(face(1))
+    expect(press(1, 'v')).toBe(false)
+    expect(screen.queryByTestId('card-context-menu')).toBeNull()
+    cleanup()
+    renderBoard()
+    press(2, 'Enter', { shiftKey: true })
+    expect(await screen.findByTestId('card-summary')).toBeInTheDocument()
+    expect(press(2, 'ArrowDown')).toBe(false)
     expect(document.activeElement).toBe(face(2))
   })
 
