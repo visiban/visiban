@@ -162,12 +162,17 @@ def _format_import_limit(max_bytes: int) -> str:
     anything under 1 MB is shown in KB (or B), so the server message and the
     dialog never name different numbers for one limit (#3166).
     """
-    mb = max_bytes / (1024 * 1024)
-    if mb >= 1:
-        return f"{int(mb) if mb == int(mb) else round(mb, 1):g} MB"
+    # Integer half-up arithmetic: bytes / 2**20 is exact in a double, so this matches
+    # JS ``toFixed(1)`` (half-up on the exact value), where Python's ``round`` and
+    # ``:.1f`` round half-to-even ("1.2 MB" for 1.25 MB vs the dialog's "1.3 MB").
+    mb_bytes = 1024 * 1024
+    if max_bytes >= mb_bytes:
+        whole, frac = divmod((max_bytes * 10 + mb_bytes // 2) // mb_bytes, 10)
+        return f"{whole} MB" if frac == 0 else f"{whole}.{frac} MB"
     if max_bytes < 1024:
         return f"{max_bytes} B"
-    return f"{max_bytes / 1024:.1f} KB"
+    tenths = (max_bytes * 10 + 512) // 1024
+    return f"{tenths // 10}.{tenths % 10} KB"
 
 
 class CsvExportRenderer(JSONRenderer):

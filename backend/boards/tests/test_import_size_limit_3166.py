@@ -99,3 +99,15 @@ class SiteConfigReportsTheEnforcedLimitTests(TestCase):
     def test_size_message_uses_kb_below_one_megabyte(self):
         resp = self._post(512 * 1024 + 1)
         self.assertEqual(resp.json()["detail"], "File too large. Maximum size is 512.0 KB.")
+
+    @override_settings(MAX_UPLOAD_SIZE=1310720, VISIBAN_IMPORT_MAX_SIZE=1310720)
+    def test_size_message_rounds_a_half_tenth_of_a_megabyte_up(self):
+        # 1.25 MB: the dialog's toFixed(1) shows "1.3 MB"; round() would say "1.2".
+        resp = self._post(1310720 + 1)
+        self.assertIn("Maximum size is 1.3 MB.", resp.json()["detail"])
+
+    @override_settings(MAX_UPLOAD_SIZE=1280, VISIBAN_IMPORT_MAX_SIZE=1280)
+    def test_size_message_rounds_a_half_tenth_of_a_kilobyte_up(self):
+        # 1.25 KB: the dialog shows "1.3 KB".
+        resp = self._post(1280 + 1)
+        self.assertIn("1.3 KB", resp.json()["detail"])

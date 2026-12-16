@@ -111,6 +111,15 @@ describe('ImportBoardModal', () => {
     })
 
     it.each([
+      [1310720, '1.3 MB'],
+      [1280, '1.3 KB'],
+    ])('rounds a half-tenth limit of %i bytes up to %s', async (bytes, label) => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: bytes } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument())
+    })
+
+    it.each([
       ['the fetch fails', () => vi.mocked(getSiteConfig).mockRejectedValue(new Error('offline'))],
       ['the server predates the field', () => vi.mocked(getSiteConfig).mockResolvedValue({} as SiteConfig)],
       ['the value is not a positive number', () => vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 0 } as SiteConfig)],
