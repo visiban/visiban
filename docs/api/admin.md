@@ -520,17 +520,19 @@ Paginated list of all accounts on the instance. Site admin only.
 | Param | Description |
 |---|---|
 | `search` | Filter by username, display name, or email (partial, case-insensitive). A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
-| `status` | *(1.3+, #2501)* `all` (the default; also used when the param is absent or empty), `active` (`is_active` is `true`), `deactivated` (`is_active` is `false`), or `admins` (`is_site_admin` is `true`, active or not). Combines with `search`, and is applied before paging, so `count` is the filtered total. Any other value (matching is exact and case-sensitive) returns `400` with `{"detail": "'<value>' is not a valid status. Valid values are: all, active, deactivated, admins.", "code": "invalid_query_param"}` |
+| `status` | *(1.3+, #2501)* `all` (the default; also used when the param is absent or empty), `active` (`is_active` is `true`), `deactivated` (`is_active` is `false`), `admins` (`is_site_admin` is `true`, active or not), or *(1.3+, #3184)* `inactive` (`is_active` is `true`, `last_login` is null or more than 90 days ago, and none of the account's personal access tokens has a `last_used_at` in the last 90 days). Combines with `search`, and is applied before paging, so `count` is the filtered total. Any other value (matching is exact and case-sensitive) returns `400` with `{"detail": "'<value>' is not a valid status. Valid values are: all, active, deactivated, admins, inactive.", "code": "invalid_query_param"}` |
+| `ordering` | *(1.3+, #3184)* `username` (the default; also used when the param is absent or empty), `-last_login` (most recent sign-in first, accounts that never signed in last), or `last_login` (oldest sign-in first, accounts that never signed in first). Ties sort by `username`, so paging is stable. Any other value returns `400` with `{"detail": "'<value>' is not a valid ordering. Valid values are: username, -last_login, last_login.", "code": "invalid_query_param"}` |
 | `offset` | Zero-based row offset (default: `0`) |
 | `page_size` | Results per page (default: `50`, max: `200`) |
 
-**Response** — `{count, offset, page_size, results}` envelope (same shape as all paginated endpoints), plus `counts`:
+**Response** — `{count, offset, page_size, results}` envelope (same shape as all paginated endpoints), plus `counts` and `activity`:
 ```json
 {
   "count": 142,
   "offset": 0,
   "page_size": 50,
-  "counts": { "all": 142, "active": 131, "deactivated": 11, "admins": 4 },
+  "counts": { "all": 142, "active": 131, "deactivated": 11, "admins": 4, "inactive": 9 },
+  "activity": { "active_7d": 88, "active_30d": 117, "active_90d": 124, "never_signed_in": 5 },
   "results": [
     {
       "id": 1,
@@ -547,6 +549,7 @@ Paginated list of all accounts on the instance. Site admin only.
       "has_completed_tour": true,
       "must_change_password": false,
       "date_joined": "2026-01-15T09:00:00Z",
+      "last_login": "2026-12-14T08:31:02Z",
       "owned_boards": [
         { "id": 3, "uid": "a1b2c3d4e5f60718", "name": "Acme Pipeline" }
       ]
@@ -567,13 +570,29 @@ Paginated list of all accounts on the instance. Site admin only.
 | `has_completed_tour` | boolean | Whether the onboarding tour has been dismissed |
 | `must_change_password` | boolean | `true` means the user will be forced to set a new password on next login |
 | `date_joined` | ISO 8601 | Account creation timestamp |
+| `last_login` | ISO 8601\|null | *(1.3+, #3184)* Read-only. The account's last browser sign-in (password or a sign-in provider), or `null` if it never signed in. Personal access token and MCP use do not update it. A `PATCH` that sends it is ignored. Returned only by the admin endpoints, never on profile or member payloads. |
 | `owned_boards` | array | Boards owned by this user — each entry has `id`, `uid`, and `name`. Critical for determining what must be transferred before deactivation. |
 
 `counts` *(1.3+, #2501)* is on every page. It holds the number of accounts each `status` value
 returns for the same `search`, whichever `status` the request asked for, so `counts[status]` equals
 `count` and a filter control can show every option's total. `admins` overlaps `active` and
 `deactivated` (a deactivated admin is in both `deactivated` and `admins`), so the four numbers do
-not add up to `all`. Without a `search` they are the site's totals.
+not add up to `all`. Without a `search` they are the site's totals. *(1.3+, #3184)* `inactive`
+is included; it checks token use as well as `last_login`, so an account that works only through a
+token is not counted as inactive.
+
+`activity` *(1.3+, #3184)* is on every page too, and follows `search` and ignores `status` in the
+same way. It counts **active** accounts only:
+
+| Key | Accounts counted |
+|---|---|
+| `active_7d`, `active_30d`, `active_90d` | `last_login` within the last 7, 30 or 90 days (each includes the shorter windows) |
+| `never_signed_in` | `last_login` is null |
+
+These read `last_login` alone, so they need not add up to `counts.inactive`. A browser session
+lasts about two weeks without a new sign-in, so `active_7d` means "signed in this week", not "used
+the app this week". `counts` and `activity` come from one aggregate query, judged against the same
+instant as the `status` filter.
 
 ### `POST /api/v1/admin/users/`
 Create a new local account. Site admin only.

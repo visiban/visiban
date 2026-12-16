@@ -66,7 +66,7 @@ class AdminUsersStatusFilterTests(TestCase):
         self.assertEqual(r.json()["count"], 2)
 
     def test_unknown_status_is_400_with_coded_body(self):
-        for value in ("bogus", "Active", "inactive"):
+        for value in ("bogus", "Active", "Inactive"):
             with self.subTest(value=value):
                 r = self.client.get(URL, {"status": value})
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
@@ -90,14 +90,14 @@ class AdminUsersStatusFilterTests(TestCase):
 
     def test_counts_are_site_totals_without_search(self):
         r = self.client.get(URL)
-        self.assertEqual(r.json()["counts"], {"all": 5, "active": 3, "deactivated": 2, "admins": 2})
+        self.assertEqual(r.json()["counts"], {"all": 5, "active": 3, "deactivated": 2, "admins": 2, "inactive": 3})
 
     def test_counts_ignore_status_but_follow_search(self):
         """Facet counts: each pill shows what clicking it would return for this search."""
         r = self.client.get(URL, {"status": "deactivated", "search": "d"})
         # "d" matches only admin and dave (in username and email).
         self.assertEqual(r.json()["count"], 1)
-        self.assertEqual(r.json()["counts"], {"all": 2, "active": 1, "deactivated": 1, "admins": 2})
+        self.assertEqual(r.json()["counts"], {"all": 2, "active": 1, "deactivated": 1, "admins": 2, "inactive": 1})
 
     def test_each_count_equals_that_filters_count(self):
         for search in ("", "d", "bob"):

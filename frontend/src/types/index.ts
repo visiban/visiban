@@ -2660,12 +2660,28 @@ export interface AdminUser {
   is_superuser: boolean;
   must_change_password: boolean;
   date_joined: string;
+  /** Last browser sign-in (#3184); null until the first. API-token and MCP use do not update it. */
+  last_login: string | null;
   owned_boards: OwnedBoardSummary[];
   has_completed_tour?: boolean;
 }
 
-/** `status` filter on GET /api/v1/admin/users/ (#2501). `admins` includes deactivated admins. */
-export type AdminUserStatus = "all" | "active" | "deactivated" | "admins";
+/**
+ * `status` filter on GET /api/v1/admin/users/ (#2501). `admins` includes deactivated admins.
+ * `inactive` (#3184): active accounts with no sign-in and no personal-access-token use in 90 days.
+ */
+export type AdminUserStatus = "all" | "active" | "deactivated" | "admins" | "inactive";
+
+/** `ordering` on GET /api/v1/admin/users/ (#3184). Never-signed-in accounts sort last newest-first, first oldest-first. */
+export type AdminUserOrdering = "username" | "-last_login" | "last_login";
+
+/** Active accounts by last sign-in, for the current search (#3184; `AdminUserActivityCounts` in the OpenAPI schema). */
+export interface AdminUserActivityCounts {
+  active_7d: number;
+  active_30d: number;
+  active_90d: number;
+  never_signed_in: number;
+}
 
 /**
  * Per-status totals for the current search, whichever status was requested
@@ -2681,6 +2697,8 @@ export interface AdminUserList {
   results: AdminUser[];
   /** 1.3+ (#2501). */
   counts: AdminUserStatusCounts;
+  /** 1.3+ (#3184). */
+  activity: AdminUserActivityCounts;
 }
 
 export interface AdminInviteLink {

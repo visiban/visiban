@@ -9,7 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -708,13 +708,16 @@ class AdminUserSerializer(drf_serializers.ModelSerializer):
             "must_change_password",
             "has_completed_tour",
             "date_joined",
+            # Last browser sign-in (#3184). Null until the first one. API-token
+            # and MCP use do not update it.
+            "last_login",
             "owned_boards",
         ]
         # ``is_superuser`` is exposed read-only so the admin users page can
         # leave out actions the API refuses for a superuser (clearing
         # ``is_site_admin`` or ``can_access_all_content``, both implied by
         # superuser status). It is changed only through the Django admin.
-        read_only_fields = ["id", "is_superuser", "date_joined", "owned_boards"]
+        read_only_fields = ["id", "is_superuser", "date_joined", "last_login", "owned_boards"]
 
 
 class AdminCreateUserSerializer(drf_serializers.Serializer):
@@ -1189,37 +1192,96 @@ class AdminLegacyTokenRevokeView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# ``status`` values for GET /api/admin/users/ (#2501), each a filter on the
-# search-filtered queryset. ``admins`` reads ``is_site_admin`` (what the admin
-# page's "Admin" badge shows) whatever ``is_active`` says, so a deactivated
-# admin is in both ``deactivated`` and ``admins`` and the counts do not sum.
+# A sign-in or a personal-access-token use within this many days keeps an
+# active account out of the ``inactive`` status (#3184).
+ADMIN_USER_INACTIVE_DAYS = 90
+# The ``activity`` buckets on GET /api/admin/users/ (#3184): active accounts
+# that signed in within this many days.
+ADMIN_USER_ACTIVITY_WINDOWS = (7, 30, 90)
+
+
+def _recent_token_use(since):
+    """Whether the outer user row has a personal access token used since *since*."""
+    return Exists(
+        PersonalAccessToken.objects.filter(user_id=OuterRef("pk"), last_used_at__gte=since)
+    )
+
+
+def _inactive_q(now):
+    # ``last_login`` changes only at a browser sign-in, so a service account or a
+    # CLI user who works every day through a token would read as dormant on that
+    # column alone, and the next click (bulk deactivate) deletes their tokens.
+    # Recent token use therefore keeps an account out of ``inactive``.
+    since = now - timedelta(days=ADMIN_USER_INACTIVE_DAYS)
+    return (
+        Q(is_active=True)
+        & (Q(last_login__isnull=True) | Q(last_login__lt=since))
+        & ~Q(_recent_token_use(since))
+    )
+
+
+# ``status`` values for GET /api/admin/users/ (#2501), each a factory taking the
+# request's ``now`` and returning a filter on the search-filtered queryset.
+# Factories, not Q objects built at import, because ``inactive`` is relative to
+# the request time; one ``now`` per request is passed to both the count and the
+# filter so a pill's count and its rows can never disagree. ``admins`` reads
+# ``is_site_admin`` (what the admin page's "Admin" badge shows) whatever
+# ``is_active`` says, so a deactivated admin is in both ``deactivated`` and
+# ``admins`` and the counts do not sum.
 ADMIN_USER_STATUS_FILTERS = {
-    "all": Q(),
-    "active": Q(is_active=True),
-    "deactivated": Q(is_active=False),
-    "admins": Q(is_site_admin=True),
+    "all": lambda now: Q(),
+    "active": lambda now: Q(is_active=True),
+    "deactivated": lambda now: Q(is_active=False),
+    "admins": lambda now: Q(is_site_admin=True),
+    "inactive": _inactive_q,
+}
+
+# ``ordering`` values for GET /api/admin/users/ (#3184). ``username`` is unique,
+# so it is a complete tie-break and paging is stable. Never-signed-in accounts
+# sort last when newest first and FIRST when oldest first: oldest-first is the
+# "find dormant accounts" view and a never-used account is the most dormant.
+ADMIN_USER_ORDERINGS = {
+    "username": ("username",),
+    "-last_login": (F("last_login").desc(nulls_last=True), "username"),
+    "last_login": (F("last_login").asc(nulls_first=True), "username"),
 }
 
 
-def admin_user_status_counts(qs) -> dict:
-    """Per-status totals of *qs* in ONE aggregate query (#2501).
+def admin_user_status_counts(qs, now) -> tuple[dict, dict]:
+    """Per-status totals and activity buckets of *qs* in ONE aggregate query (#2501, #3184).
 
     Facet counts: *qs* is the search-filtered queryset with no ``status``
-    applied, so each number is the ``count`` the matching pill would return
-    for the same search. ``order_by()`` drops the list's ORDER BY, which an
+    applied, so each status number is the ``count`` the matching pill would
+    return for the same search. The activity buckets count active accounts
+    only, by ``last_login``. ``order_by()`` drops the list's ORDER BY, which an
     aggregate does not need.
     """
-    return qs.order_by().aggregate(
-        **{
-            name: Count("id", filter=condition) if condition else Count("id")
-            for name, condition in ADMIN_USER_STATUS_FILTERS.items()
-        }
+    status_aggs = {
+        name: Count("id", filter=factory(now)) if name != "all" else Count("id")
+        for name, factory in ADMIN_USER_STATUS_FILTERS.items()
+    }
+    activity_aggs = {
+        f"active_{days}d": Count(
+            "id", filter=Q(is_active=True, last_login__gte=now - timedelta(days=days))
+        )
+        for days in ADMIN_USER_ACTIVITY_WINDOWS
+    }
+    activity_aggs["never_signed_in"] = Count(
+        "id", filter=Q(is_active=True, last_login__isnull=True)
     )
+    # Prefixed so a status key can never collide with an activity key.
+    row = qs.order_by().aggregate(
+        **{f"s_{k}": v for k, v in status_aggs.items()},
+        **{f"a_{k}": v for k, v in activity_aggs.items()},
+    )
+    counts = {k: row[f"s_{k}"] for k in status_aggs}
+    activity = {k: row[f"a_{k}"] for k in activity_aggs}
+    return counts, activity
 
 
 class AdminUsersView(APIView):
     """
-    GET  /api/admin/users/  — paginated list, optional ?search= and ?status=
+    GET  /api/admin/users/  — paginated list, optional ?search=, ?status= and ?ordering=
     POST /api/admin/users/  — create a new user
     """
     permission_classes = _ADMIN_PERMISSIONS
@@ -1235,9 +1297,18 @@ class AdminUsersView(APIView):
             OpenApiParameter(
                 "status", str, enum=list(ADMIN_USER_STATUS_FILTERS), required=False,
                 description=(
-                    "*(1.3+)* Only `active` accounts, `deactivated` ones, or site `admins` "
-                    "(active or not). Default `all`. Applied before paging, so `count` "
-                    "reflects it."
+                    "*(1.3+)* Only `active` accounts, `deactivated` ones, site `admins` "
+                    "(active or not), or `inactive` ones: active accounts with no sign-in "
+                    f"and no personal-access-token use in the last {ADMIN_USER_INACTIVE_DAYS} "
+                    "days. Default `all`. Applied before paging, so `count` reflects it."
+                ),
+            ),
+            OpenApiParameter(
+                "ordering", str, enum=list(ADMIN_USER_ORDERINGS), required=False,
+                description=(
+                    "*(1.3+)* Row order. `username` (default); `-last_login`, most recent "
+                    "sign-in first, never-signed-in accounts last; `last_login`, oldest "
+                    "sign-in first, never-signed-in accounts first. Ties sort by username."
                 ),
             ),
             OpenApiParameter(
@@ -1267,20 +1338,38 @@ class AdminUsersView(APIView):
                             for name in ADMIN_USER_STATUS_FILTERS
                         },
                     ),
+                    "activity": inline_serializer(
+                        name="AdminUserActivityCounts",
+                        fields={
+                            **{
+                                f"active_{days}d": drf_serializers.IntegerField()
+                                for days in ADMIN_USER_ACTIVITY_WINDOWS
+                            },
+                            "never_signed_in": drf_serializers.IntegerField(),
+                        },
+                    ),
                 },
             ),
             400: OpenApiResponse(
                 description=(
-                    '`search` contains a NUL (0x00) character, or `status` is not one of '
-                    '`all`, `active`, `deactivated`, `admins` (`{"detail": ..., '
-                    '"code": "invalid_query_param"}`).'
+                    f"`search` contains a NUL (0x00) character, `status` is not one of "
+                    f"{', '.join(f'`{k}`' for k in ADMIN_USER_STATUS_FILTERS)}, or "
+                    f"`ordering` is not one of {', '.join(f'`{k}`' for k in ADMIN_USER_ORDERINGS)} "
+                    '(`{"detail": ..., "code": "invalid_query_param"}`).'
                 ),
                 response=INVALID_QUERY_PARAM_SCHEMA,
             ),
         },
     )
     def get(self, request):
-        qs = User.objects.all().order_by("username")
+        ordering = query_text(request, "ordering").strip() or "username"
+        if ordering not in ADMIN_USER_ORDERINGS:
+            raise CodedValidationError(
+                INVALID_QUERY_PARAM,
+                f"'{ordering}' is not a valid ordering. Valid values are: "
+                f"{', '.join(ADMIN_USER_ORDERINGS)}.",
+            )
+        qs = User.objects.all().order_by(*ADMIN_USER_ORDERINGS[ordering])
         search = query_text(request, "search").strip()
         if search:
             qs = qs.filter(
@@ -1300,8 +1389,11 @@ class AdminUsersView(APIView):
             )
         # Counted before the status filter: the pills show every status's total
         # for the current search, whichever one is selected.
-        counts = admin_user_status_counts(qs)
-        qs = qs.filter(ADMIN_USER_STATUS_FILTERS[status_filter])
+        # One ``now`` for the counts and the filter, so the ``inactive`` pill's
+        # count and its rows are judged against the same instant (#3184).
+        now = timezone.now()
+        counts, activity = admin_user_status_counts(qs, now)
+        qs = qs.filter(ADMIN_USER_STATUS_FILTERS[status_filter](now))
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(qs, request)
 
@@ -1321,6 +1413,7 @@ class AdminUsersView(APIView):
         serializer = AdminUserSerializer(page, many=True, context={"_owned_boards_map": owned_map})
         response = paginator.get_paginated_response(serializer.data)
         response.data["counts"] = counts
+        response.data["activity"] = activity
         return response
 
     @extend_schema(request=AdminCreateUserSerializer, responses={201: AdminUserSerializer})

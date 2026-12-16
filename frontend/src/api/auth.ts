@@ -1,5 +1,5 @@
 import client from "./client";
-import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
+import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -198,12 +198,21 @@ export const patchAdminEmailSettings = (data: SiteEmailSettingsPatch) =>
 export const sendAdminTestEmail = () =>
   client.post<EmailTestResult>("/api/v1/admin/email-settings/test/", {}).then((r) => r.data);
 
-/** `status` other than "all" filters server-side before paging (#2501); "all" is the server default and is not sent. */
-export const getAdminUsers = (params?: { search?: string; offset?: number; status?: AdminUserStatus }) => {
-  const { status, ...rest } = params ?? {};
+/**
+ * `status` other than "all" filters server-side before paging (#2501); "all" is the server default and is not sent.
+ * Likewise `ordering` (#3184): "username" is the default and is not sent.
+ */
+export const getAdminUsers = (params?: { search?: string; offset?: number; status?: AdminUserStatus; ordering?: AdminUserOrdering }) => {
+  const { status, ordering, ...rest } = params ?? {};
   return client.get<AdminUserList>(
     "/api/v1/admin/users/",
-    { params: status && status !== "all" ? { ...rest, status } : rest }
+    {
+      params: {
+        ...rest,
+        ...(status && status !== "all" ? { status } : {}),
+        ...(ordering && ordering !== "username" ? { ordering } : {}),
+      },
+    }
   ).then((r) => r.data);
 };
 
