@@ -240,6 +240,18 @@ describe('bulk actions (#3185)', () => {
     await waitFor(() => expect(within(bar()).getByRole('button', { name: /^Deactivate/ })).toHaveFocus())
   })
 
+  it('focus goes to the result summary when a run ends, and to the Users heading after Done', async () => {
+    await renderUsers()
+    fireEvent.click(within(usersList()).getByLabelText('Select Alice'))
+    fireEvent.click(within(bar()).getByRole('button', { name: /^Deactivate/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate 1' }))
+    const summary = await within(screen.getByRole('dialog')).findByRole('heading', { name: '1 deactivated' })
+    await waitFor(() => expect(summary).toHaveFocus())
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Users' })).toHaveFocus())
+  })
+
   it('a row deactivation re-reads only the counts, one row', async () => {
     await renderUsers()
     const r = within(rowOf('Alice'))
