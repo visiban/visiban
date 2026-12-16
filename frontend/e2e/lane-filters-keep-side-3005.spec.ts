@@ -29,6 +29,8 @@ async function barTrigger(page: Page): Promise<Locator> {
   await routeBoard(page, BOARD as unknown as typeof BOARD_FULL)
   await page.goto(`/boards/${BOARD.id}`)
   await page.getByRole('button', { name: /^filters/i }).click()
+  // #3176 — Lane filters sit behind the Advanced disclosure.
+  await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Advanced/ }).click()
   await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Lane filters/ }).click()
   await expect(page.getByRole('dialog', { name: 'Lane filters' })).toBeVisible()
   await page.keyboard.press('Escape')

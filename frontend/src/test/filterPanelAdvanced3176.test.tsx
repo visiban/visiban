@@ -1,0 +1,123 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import FilterPanel from "../components/Board/FilterPanel";
+import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
+import type { FilterState } from "../components/Board/FilterBar";
+import type { BoardFull, Column } from "../types";
+
+// #3176 — Search, Assignee and Label stay up front; custom fields, Lane filters, tracks, sub-columns and the And/Or
+// switch sit behind an "Advanced" disclosure that an active filter inside always opens.
+const MEMO = "visiban:filter-panel-advanced-open";
+const review = {
+  id: 10, name: "Review", position: 1,
+  sub_columns: [{ id: 101, uid: "s1", position: 0, name: "Doing" }, { id: 102, uid: "s2", position: 1, name: "Ready" }],
+  tracks: [{ id: 1, field_id: 7, field_uid: "f7", name: "Technical", position: 0 }],
+} as unknown as Column;
+const defs = [{ id: 7, name: "Region", field_type: "text", position: 0, show_on_card: false }];
+
+function setup(filters: FilterState = EMPTY_FILTER) {
+  const onChange = vi.fn();
+  render(
+    <FilterPanel
+      board={{ id: 1, uid: "b", name: "B", cards: [], swimlanes: [], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] } as unknown as BoardFull}
+      filters={filters} onChange={onChange} activeCount={countActiveFilters(filters)} icon={null}
+      savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
+      onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()}
+    />,
+  );
+  return onChange;
+}
+const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.click(screen.getByRole("button", { name: /^Filters/ })); };
+const advancedButton = () => screen.getByRole("button", { name: /^Advanced/ });
+
+describe("Filters panel Advanced disclosure (#3176)", () => {
+  beforeEach(() => { sessionStorage.removeItem(MEMO); });
+
+  it("is closed with no advanced filter: common rows up front, advanced rows out of the tree", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    expect(screen.getByRole("button", { name: /^Assignee/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Label/ })).toBeInTheDocument();
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /^Region/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sub-column/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Track state/ })).toBeNull();
+    expect(screen.queryByTestId("filter-panel-advanced-count")).toBeNull();
+  });
+
+  it("toggles with the keyboard (Enter and Space) and reflects aria-expanded", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    advancedButton().focus();
+    await u.keyboard("{Enter}");
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^Region/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    await u.keyboard(" ");
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /^Region/ })).toBeNull();
+  });
+
+  it("opens by itself when an advanced filter is active, and lists it under Active", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, subColumnIds: [101] });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("filter-panel-advanced-count")).toHaveTextContent("1");
+    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
+  });
+
+  it("opens for an active custom field filter and for Matching any", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, customFields: { 7: { kind: "text", value: "EMEA" } } as never });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("holds the And/Or switch, and Matching any opens Advanced and shows in its header", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, assigneeIds: [-1], priorities: ["high"], cardJoin: "or" });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("filter-panel-advanced-any")).toHaveTextContent("Matching any");
+    expect(document.querySelector("[data-fp-join]")).not.toBeNull();
+    // the switch is no longer in the Active section
+    expect(within(screen.getByTestId("filter-panel-active")).queryByText("Match filters with")).toBeNull();
+  });
+
+  it("keeps the active count and Active row after the user closes Advanced", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, trackStates: ["open"] });
+    await openPanel(u);
+    await u.click(advancedButton());
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("filter-panel-advanced-count")).toHaveTextContent("1");
+    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+  });
+
+  it("remembers an open Advanced for the session, so the next open starts open", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    await u.click(advancedButton());
+    expect(sessionStorage.getItem(MEMO)).toBe("1");
+    await u.keyboard("{Escape}");
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    await u.click(advancedButton());
+    expect(sessionStorage.getItem(MEMO)).toBeNull();
+  });
+
+  it("still finds an advanced field by typing its name while Advanced is closed", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
+    expect(screen.getAllByRole("button", { name: /Region/ }).length).toBeGreaterThan(0);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+  });
+});
