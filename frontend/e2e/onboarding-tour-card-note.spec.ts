@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD, USER } from './fixtures/board'
+import { BOARD_FULL, CARD, SITE_CONFIG, USER } from './fixtures/board'
 
 // #3183: the onboarding tour opens a card and points at its comment box, at every card sheet placement
 // (anchored beside the card, docked, full screen on a phone), and leaves no card open behind it.
@@ -29,11 +29,18 @@ async function setUp(page: Page, role: 'member' | 'viewer' = 'member') {
 
 const tooltip = (page: Page) => page.getByTestId('tour-tooltip')
 
-/** Presses Next until the "Open a card" step is up (a step whose target is hidden at this size is skipped). */
+/**
+ * Presses Next until the "Open a card" step is up (a step whose target is hidden at this size is skipped). Each
+ * press waits for the step counter to move, so a tooltip still being measured is never pressed past.
+ */
 async function toCardStep(page: Page) {
+  const counter = tooltip(page).getByText(/^Step \d+ of \d+$/)
   for (let i = 0; i < 4; i++) {
+    await expect(counter).toBeVisible()
     if (await page.getByRole('heading', { name: 'Open a card' }).isVisible()) return
+    const before = await counter.textContent()
     await tooltip(page).getByRole('button', { name: 'Next' }).click()
+    await expect(counter).not.toHaveText(before ?? '')
   }
   await expect(page.getByRole('heading', { name: 'Open a card' })).toBeVisible()
 }
@@ -98,12 +105,47 @@ for (const size of SIZES) {
 test.describe('onboarding tour — viewer (#3183)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a viewer is told how to open a card, but nothing opens and there is no note step', async ({ page }) => {
+  test('a viewer is told how to open a card, but nothing opens and there is no comment step', async ({ page }) => {
     await setUp(page, 'viewer')
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(tooltip(page)).toBeVisible({ timeout: 10_000 })
     await toCardStep(page)
     await expect(tooltip(page).getByText(/^Step 3 of 7$/)).toBeVisible()
+    await tooltip(page).getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('heading', { name: 'Every move is recorded' })).toBeVisible()
+    await expect(page.getByTestId('card-detail-dialog')).toBeHidden()
+  })
+})
+
+test.describe('onboarding tour — a card the user opened, and the demo (#3183)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('a card opened from a link is reused: the tour switches it to Comments and history and never closes it', async ({ page }) => {
+    await setUp(page)
+    await page.goto(`/boards/${BOARD_FULL.id}?card=${CARD.id}`)
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toBeVisible({ timeout: 10_000 })
+    await expect(tooltip(page)).toBeVisible()
+    await toCardStep(page)
+    // Already open, so the button is Next, not Open card.
+    await tooltip(page).getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('heading', { name: 'Add a comment' })).toBeVisible()
+    await expect(sheet.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('onboarding-tour')).toBeHidden()
+    await expect(sheet).toBeVisible()
+  })
+
+  test('on the demo, which refuses comments, the tour has 7 steps and opens nothing', async ({ page }) => {
+    await setUp(page)
+    await page.route('**/api/v1/auth/site-config/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...SITE_CONFIG, demo_mode: true }) }),
+    )
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(tooltip(page)).toBeVisible({ timeout: 10_000 })
+    await toCardStep(page)
+    await expect(tooltip(page).getByText(/^Step 3 of 7$/)).toBeVisible()
+    await expect(tooltip(page).getByText(/^After the tour, click any card/)).toBeVisible()
     await tooltip(page).getByRole('button', { name: 'Next' }).click()
     await expect(page.getByRole('heading', { name: 'Every move is recorded' })).toBeVisible()
     await expect(page.getByTestId('card-detail-dialog')).toBeHidden()
