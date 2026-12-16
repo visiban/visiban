@@ -383,6 +383,67 @@ describe('CardContextMenu', () => {
   })
 })
 
+describe('opening at Move to… (V on a focused board card, #3139)', () => {
+  afterEach(cleanup)
+
+  it('opens with the Move submenu showing and its first choice focused; ← goes back to the menu', () => {
+    const { onAction } = renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    const sub = screen.getByRole('menu', { name: 'Move to column' })
+    expect(item(/Move to…/)).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sub).getByRole('menuitem', { name: 'To Do' })).toHaveFocus()
+    fireEvent.keyDown(within(sub).getByRole('menuitem', { name: 'To Do' }), { key: 'ArrowLeft' })
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+    expect(item(/Move to…/)).toHaveFocus()
+    fireEvent.click(item(/Move to…/))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Doing' }))
+    expect(onAction).toHaveBeenCalledWith('move', 11)
+  })
+
+  it('one Escape closes the whole menu it opened at Move; after ← the usual two steps apply', () => {
+    const first = renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(first.onClose).toHaveBeenCalledTimes(1)
+    expect(first.onClose).toHaveBeenCalledWith('escape')
+    first.unmount()
+    const { onClose } = renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    fireEvent.keyDown(within(screen.getByRole('menu', { name: 'Move to column' })).getByRole('menuitem', { name: 'To Do' }), { key: 'ArrowLeft' })
+    fireEvent.click(item(/Move to…/))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(item(/Move to…/)).toHaveFocus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledWith('escape')
+  })
+
+  it('after another submenu was opened (a click, as by pointer), Escape is back to two steps', () => {
+    const { onClose } = renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    fireEvent.click(item(/Assign to…/))
+    fireEvent.click(item(/Move to…/))
+    expect(screen.getByRole('menu', { name: 'Move to column' })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+  })
+
+  it('when Move is not offered, focuses Move to… and announces why instead of opening it', () => {
+    renderMenu([makeCard()], { ...member, role: 'viewer' }, { initialSubmenu: 'move' })
+    const move = item(/Move to…/)
+    expect(move).toHaveFocus()
+    expect(move).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+    // The reason is the item's description, read on focus; the live region stays quiet (no double read).
+    expect(move).toHaveAccessibleDescription(/\S/)
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('without it, opens on the first item as before', () => {
+    renderMenu()
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+    expect(item(/Open card/)).toHaveFocus()
+  })
+})
+
 describe('Move submenu marks refused destinations (#2946)', () => {
   const wip: TrippedLimit = { scope: 'column', kind: 'wip', mode: 'block', name: 'Doing', current: 5, limit: 5, cardWeight: 1 }
   const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>) => {

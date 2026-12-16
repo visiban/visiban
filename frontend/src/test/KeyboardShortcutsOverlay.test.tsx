@@ -57,6 +57,14 @@ describe('KeyboardShortcutsOverlay', () => {
     expect(rows('Lane order and board switcher')).toHaveLength(3)
     // #2928: next / previous lane, listed with the other single-key board actions.
     expect(rows('Board')).toEqual(expect.arrayContaining(['J | Go to the next lane', 'K | Go to the previous lane']))
+    // #3139: arrows and V on a focused board card, listed first in Cards.
+    expect(rows('Cards').slice(0, 3)).toEqual([
+      '↑ / ↓ | Go to the card above or below, continuing into the next lane',
+      '← / → | Go to the card beside it in the previous or next column',
+      'Home / End | Go to the first or last card in its column and lane',
+    ])
+    expect(rows('Cards')).toContain("V | Open the focused card's Move to… menu")
+    expect(screen.getByText(/Arrows, Home, End and V act on a focused card on the board/)).toBeInTheDocument()
     expect(rows('Cards')).toEqual(expect.arrayContaining([
       'Esc | In an open card, cancel the open edit or prompt, then close the card',
       '⌘Enter | In the override reason box, submit the reason',
