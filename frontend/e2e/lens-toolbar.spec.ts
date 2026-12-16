@@ -101,11 +101,11 @@ test.describe('Lens toolbar', () => {
       await page.goto(`/boards/${BOARD_FULL.id}?view=${view.toLowerCase()}`, { timeout: 60_000 })
       await showsView(page, view)
       await showsContent(page, view)
-      // Owner decision on #2763: a phone's Summary and Analytics keep the tab strip alone, as on main; History keeps tier 1.
-      await expect(page.getByTestId('board-actions'), `${view} tier-1 buttons on a phone`).toHaveCount(view === 'History' ? 1 : 0)
+      // #3126: Activity and Board actions are in the phone header on every view, so board-actions is always mounted.
+      await expect(page.getByTestId('board-actions'), `${view} header actions on a phone`).toHaveCount(1)
       const box = await boxOf(strip)
       expect(Math.abs(box.y - base.y), `${view} tab y`).toBeLessThanOrEqual(1)
-      expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(5) // equal-width tabs (#3126) re-divide per view
       const noSideScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(noSideScroll, `${view} no sideways scroll`).toBe(true)
       // The app shell is overflow-hidden, so the page check above cannot see view content that is too
@@ -135,7 +135,8 @@ test.describe('Lens toolbar', () => {
     await tab.click()
     await showsView(page, 'Lens')
     const after = await boxOf(page.getByRole('button', { name: 'Board', exact: true }))
-    expect(Math.abs(after.x - boardTabY.x)).toBeLessThan(1)
+    // Equal-width tabs (#3126) re-divide the strip when Lens joins, so x may move a few px; y must not.
+    expect(Math.abs(after.x - boardTabY.x)).toBeLessThan(8)
     expect(Math.abs(after.y - boardTabY.y)).toBeLessThan(1)
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

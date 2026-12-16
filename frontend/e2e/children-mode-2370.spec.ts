@@ -54,17 +54,11 @@ async function setup(page: Page) {
   )
 }
 
-// #3125: Show as is View's first section. Desktop opens View from its button; a phone has no View button, so Show as is
-// in the View options, which Filters opens (directly while Children is shown, through the Filter panel otherwise).
-async function openShowAs(page: Page, phone: boolean) {
+// #3125: Show as is View's first section. Desktop and phone open View from its labeled button (#3126).
+async function openShowAs(page: Page, _phone: boolean) {
   const show = page.getByTestId('show-mode')
   if (await show.isVisible()) return show
-  if (!phone) await page.locator('[data-tour-step="view-menu"]').click()
-  else if (await page.getByTestId('children-mode').isVisible()) await page.locator('[data-filters-trigger]').click()
-  else {
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
-    await page.getByTestId('filter-panel').getByRole('button', { name: 'View options' }).click()
-  }
+  await page.locator('[data-tour-step="view-menu"]').click()
   await expect(show).toBeVisible()
   return show
 }
@@ -84,7 +78,8 @@ for (const width of [390, 1440]) {
       const viewPanel = page.getByRole('dialog', { name: 'View options' })
       await expect(viewPanel.getByTestId('show-mode')).toBeVisible()
       await expect(show).toBeInViewport()
-      expect(await viewPanel.evaluate((p) => p.querySelector('h2')?.nextElementSibling?.getAttribute('data-testid'))).toBe('show-mode')
+      const showY = (await show.boundingBox())!.y
+      expect((await viewPanel.getByRole('group', { name: 'Card density' }).boundingBox())!.y).toBeGreaterThan(showY)
       await show.getByRole('button', { name: 'Children' }).click()
       await expect(page).toHaveURL(/show=children/)
       const mode = page.getByTestId('children-mode')
