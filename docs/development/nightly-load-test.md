@@ -1013,7 +1013,7 @@ Unchanged. The tail was not inherent: it was a collector pause, and it is now ab
 
 ## The December 2026 `card_search` p50 drift — #3064
 
-**Verdict: the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656) re-inlined a subquery three times per card read, and that is fixed. It recovers about 6ms of a roughly 12ms serializer drift; the other 6ms looks inherent to the fields the query gained. A further step of about 15ms on the NUC on 2026-12-13 is unexplained and is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). This change is not shown to turn the nightly gate green. No budget changed.**
+**Verdict: the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656) re-inlined a subquery three times per card read, and that is fixed. It recovers about 6ms of a roughly 12ms serializer drift; the other 6ms looks inherent to the fields the query gained. A further step of about 15ms on the NUC on 2026-12-13 is unexplained and is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). This change is not shown to turn the nightly gate green. No budget changed.** **Superseded (#3076):** that step is a plan flip, not a code change; see [the `card_search` plan flip](#the-card_search-plan-flip-3076).
 
 `card_search` p50 on the NUC rose from about 67ms at the 2026-11-25 derivation (`f22f8d19a`) to 94-97ms on 12-13, after #3008 removed the collector tail. The query count didn't move (8 queries on both builds), so the cost had to be Python per request.
 
@@ -1035,7 +1035,7 @@ Measured on a laptop: the CI job's fixture (`seed_demo_data`, `LOAD_TEST_SCALE=2
 | `6a6018227` (main before the fix) | 51.9-53.9ms | 50.0-52.3ms | 7.2-7.9ms | 9 |
 | The fix | 45.6-48.2ms | 43.7-46.0ms | 4.8-5.2ms | 6 |
 
-Here the drift is about 12ms of CPU, and the fix takes back about 6ms of it. The NUC agrees on the size of the first step: the #3008 table above shows a NUC p50 of 79.2ms and 79.4ms on 2026-12-11 and 12-12, at builds that already contained #2656, so the drift from `f22f8d19a` to just before 12-13 was about 12ms (67 to 79), the same as the laptop's. The 94-97ms on 2026-12-13 (job 18920902375 at `49330cf96`; the re-measure gave a p50 of 94.1ms at a host load near 1.2) is a further step of about 15ms. This A/B neither reproduces nor explains it. It is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). No prediction is made for the next NUC p50.
+Here the drift is about 12ms of CPU, and the fix takes back about 6ms of it. The NUC agrees on the size of the first step: the #3008 table above shows a NUC p50 of 79.2ms and 79.4ms on 2026-12-11 and 12-12, at builds that already contained #2656, so the drift from `f22f8d19a` to just before 12-13 was about 12ms (67 to 79), the same as the laptop's. The 94-97ms on 2026-12-13 (job 18920902375 at `49330cf96`; the re-measure gave a p50 of 94.1ms at a host load near 1.2) is a further step of about 15ms. This A/B neither reproduces nor explains it. It is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). No prediction is made for the next NUC p50. **Superseded (#3076):** the 12-13 figure is not a code step; the card read has two plans and each run gets one from its ANALYZE sample, see [the `card_search` plan flip](#the-card_search-plan-flip-3076).
 
 ### The remainder
 
@@ -1049,4 +1049,65 @@ The remaining 6-7ms comes from the fields themselves. In a cProfile of 20 `demo2
 
 `next_action` (#2893) is ruled out: it is a plain model column listed in the serializer's `fields` (`backend/boards/views/card_query.py:161`), with no subquery or prefetch.
 
-The other items are the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. That "inherent" reading rests on the cProfile comparison above, not on an A/B with the fields removed. No NUC run was done for this fix, so the gate is not shown to go green. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) is open to bisect the 12-13 step (`48aa419e1..49330cf96`), run the nightly on the NUC with this fix, and re-derive from that run per the derivation rule only if the remaining cost proves inherent. Budgets never change to fit.
+The other items are the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. That "inherent" reading rests on the cProfile comparison above, not on an A/B with the fields removed. No NUC run was done for this fix, so the gate is not shown to go green. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) is open to bisect the 12-13 step (`48aa419e1..49330cf96`), run the nightly on the NUC with this fix, and re-derive from that run per the derivation rule only if the remaining cost proves inherent. Budgets never change to fit. **Superseded (#3076):** the bisect is done; see the plan flip section. The NUC run is still open.
+
+## The `card_search` plan flip — #3076
+
+**Verdict: no commit in `48aa419e1..49330cf96` moved `card_search`. The card read has two plans, about 13ms apart locally, and which one a nightly run gets depends on the random sample its one `VACUUM ANALYZE` takes after the seed. The 2026-12-13 "step" is attributed to a plan flip (not to a commit); a NUC EXPLAIN on a slow-state run is still needed to confirm. Nothing is fixed here, and no budget changed. The NUC run with the #3064 fix is not done.**
+
+### The step is not in the code
+
+Measured on a laptop with the #3064 method (the #3064 fixture, PostgreSQL in the dev compose stack, the Django test client in one process, `GET /api/v1/cards/?search=the`, 5 warmups and 60 timed requests, per-request process CPU time), with two changes: each request authenticates with a scoped token, as the nightly does, and the process imports `visiban.asgi` first, so a build that has #3008 freezes its startup heap as the nightly server does. Four arms, three interleaved rounds. Django 5.2.17 to 5.2.20 (#3065) is the one dependency change in the range, so each build ran on both:
+
+| Build | Django | `demo2` CPU p50 (3 rounds) | `demo3` CPU p50 (3 rounds) |
+|---|---|---|---|
+| `48aa419e1` (12-12 run) | 5.2.17 | 15.9-16.6ms | 22.5-22.9ms |
+| `48aa419e1` | 5.2.20 | 16.1-16.8ms | 21.8-23.2ms |
+| `49330cf96` (12-13 run) | 5.2.17 | 16.5-17.5ms | 27.3-27.6ms |
+| `49330cf96` | 5.2.20 | 16.7-18.0ms | 26.5-27.9ms |
+
+`demo2`, the gated one-board scenario, moved by about 1ms, against the NUC's 17ms (79.4 to 96.5ms). Django moved nothing. Both builds ran the same 9 queries.
+
+A second pass recorded each collection's pause through `gc.callbacks`, with 10 `board_full` requests first (the nightly's order), and added `49330cf96` with `GC_FREEZE_AFTER_STARTUP=false`. Every arm ran 4 full collections per 60 `card_search` requests, so #3008 did not make them more frequent; the full-collection pause per request fell from 1.9-2.0ms to 0.6-0.7ms with the freeze. `demo2` CPU p50 was 16.5-16.8 / 16.7-17.2 / 16.3-16.7ms (before, after, after with the freeze off). The `demo3` rise in the table (about 4.5ms at p50, none at the minimum) was 22.7-23.8ms with the freeze off in that pass, so it may come from #3008. That is not evidence of a regression on the NUC: `card_search_multi_board` p50 went from 102.8 to 105.0ms across the same two runs, within noise. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076)'s NUC run re-checks it.
+
+### The NUC history says the same
+
+First-pass p50 / p95 of every scheduled run from 12-03 to 12-15, with `card_timeline`'s p50 as a check on the host (it runs in the same server process and its query did not change):
+
+| Run (main, runner) | `card_search` p50 / p95 | re-measure p50 / p95 | `card_timeline` p50 |
+|---|---|---|---|
+| 12-03 (`5a88b1f2`, Runner-03-NUC) | 76.5 / 80.7 | | 41.2 |
+| 12-04 (`a41a62b9`, nuc-2) | 92.1 / 96.3 | | 41.2 |
+| 12-05 (`55ca004f`, Runner-03-NUC) | 87.5 / 94.6 | | 40.7 |
+| 12-06 (`e686e867`, nuc-2) | 77.5 / 84.4 | | 40.8 |
+| 12-07 (`817d3998`, Runner-03-NUC) | 77.7 / 81.6 | | 41.0 |
+| 12-08 (`8b6175bd`, Runner-03-NUC) | 86.6 / 93.0 | | 40.9 |
+| 12-09 (`04155e10`, Runner-03-NUC) | 78.8 / 81.9 | | 41.0 |
+| 12-10 (`152589d4`, Runner-03-NUC) | 100.7 / 173.5 | 95.1 / 100.4 | 41.1 |
+| 12-11 (`0ce0999c`, nuc-2) | 79.2 / 139.7 | 80.4 / 138.8 | 41.0 |
+| 12-12 (`48aa419e`, nuc-2) | 79.4 / 138.8 | 78.9 / 141.5 | 41.0 |
+| 12-13 (`49330cf9`, nuc-2) | 96.5 / 105.5 | 94.1 / 101.4 | 40.9 |
+| 12-14 (`d2f8d20c`, Runner-03-NUC) | 104.9 / 147.7 | 74.3 / 78.0 | 54.5 |
+| 12-15 (`ae9e1ab5`, Runner-03-NUC) | 108.1 / 133.8 | 101.2 / 109.3 | 47.8 |
+
+With the host steady (`card_timeline` at 40.7-41.2ms), the `card_search` p50 sits either near 77-79ms or near 87-101ms (the 104.9 and 108.1ms figures come from unsteady-host runs), and it goes back and forth: 12-04, 12-05, 12-08 and 12-10 were already in the upper group, all before `48aa419e1`. Within one run the re-measure agrees with the first pass, so the state is fixed for the run. The exception, 12-14, is the host: every scenario in that first pass was slow (`card_timeline` 54.5ms, `cards_archived` 105.5ms against about 80ms), and the re-measure came back at 74.3ms. Across 12-12 and 12-13 every other scenario was within 3% or faster, except `board_movements_deep` (+6%).
+
+### The two plans
+
+Measured on the full nightly fixture (`seed_demo_data --force --scale 20 --extra-boards 199 --with-notifications --aged-generations 4 --linked-boards --computed-values-board --share-link-board`, then `VACUUM ANALYZE`, as the job does), current main, PostgreSQL in the dev compose stack. Each round runs `ANALYZE` and then 25 timed `demo2` requests, and `EXPLAIN ANALYZE`s every statement the request issues. Ten rounds, same build, same data:
+
+| Plan of the card `SELECT` | Rounds | Execution + planning | Request wall p50 |
+|---|---|---|---|
+| Walk `card_board_updated_idx` in cursor order, incremental sort, stop after 52 rows | 4 of 10 | 1.1-1.4ms + 4.1-5.1ms | 25.5-32.4ms |
+| Read all 2,388 of board 1's matches through `cards_board_id_e67672f3`, hash-join the related tables, run the per-card subqueries for every row, sort, keep 51 | 6 of 10 | 13.3-15.4ms + 3.9-4.4ms | 35.9-51.2ms |
+
+The other eight statements kept the same plan and time in every round. The planner estimates 436-492 rows for `board_id IN (1) AND archived_at IS NULL AND (title ILIKE '%the%' OR description ILIKE '%the%')`; there are 2,388. The estimate for a `%...%` pattern comes from testing it against the sampled most-common values and histogram, and `ANALYZE` samples 30,000 of the fixture's 72,562 cards (default `default_statistics_target` of 100), so each sample gives a slightly different estimate. Near this fixture's crossover, that is enough to change the plan. The slow plan runs the per-card subqueries (column entry, entry override, item counts) for every matching card before the sort, which is the 13ms; the fast plan runs them for 52.
+
+The nightly runs `VACUUM ANALYZE` once, after the seed ([#2518](https://gitlab.com/visiban/visiban/-/issues/2518)), so one sample decides the plan for the whole run. `card_search_multi_board` filters on 200 board ids and isn't near the crossover, which is why it didn't move. Production runs its own `ANALYZE`s, so a one-board user there can get either plan too.
+
+### What this changes, and what it doesn't
+
+- **No code change.** A deferred-join page read (pick the page's ids with a lean `values()` read, then load those cards in full) was tried. It made the plan stable, but the lean read chose a sort over all 2,388 matches and took 4.8-6.6ms, and the request p50 settled at 36.1-44.0ms, no better than the slow plan's range. It wasn't shipped. A fix has to make the cheap plan hold for broad terms on one board without losing the trigram plan for selective terms ([Card search plans](#card-search-plans-2063)), and has to be measured on both. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open until the NUC verification and a decision on making the cheap plan hold are made, and it owns both.
+- **No budget changed.** The gate fails when a run lands the slow plan, so whether `card_search` passes depends on the sample, not the build. That is not a cost that has been shown to be inherent, so the derivation rule doesn't apply yet.
+- **Not done here:** the NUC run with the #3064 fix, plus a NUC EXPLAIN on a slow-state run to confirm the plan flip ([#3076](https://gitlab.com/visiban/visiban/-/issues/3076), task 2). A NUC p50 near 79ms means the fast plan, and near 95-108ms the slow one; a single run can't tell a code change from a different sample.
+- **Scripts not committed.** The bench scripts used for the A/B and the 10-round plan experiment (`bench3064b.py` and the new harness) are not committed to the repo.
