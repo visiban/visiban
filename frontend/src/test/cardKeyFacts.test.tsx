@@ -774,7 +774,7 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
     await user.click(within(composer).getByRole('button', { name: 'Post' }))
     await waitFor(() => expect(screen.getByTestId('card-tab-composer-echo')).toHaveTextContent('Posted · You, just now:shipped it·All 1 comment'))
     expect(within(composer).getByTestId('mention-textarea')).toHaveValue('')
-    expect(composer.querySelector('[role="status"].sr-only')).toHaveTextContent('Comment posted')
+    expect(composer.querySelector('[role="status"].sr-only')).toHaveTextContent(/Comment posted/)
     await user.click(screen.getByRole('button', { name: 'All 1 comment' }))
     expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('mention-textarea')).toHaveValue('')

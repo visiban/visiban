@@ -2030,7 +2030,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       aria-disabled={movesPaused || undefined}
       aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
       aria-label={`Move card: in ${column.name}`}
-      className="inline-flex items-center gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line-strong rounded px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+      className="inline-flex items-center gap-1 max-w-[14rem] min-h-11 min-w-11 sm:[@media(pointer:fine)]:min-h-6 sm:[@media(pointer:fine)]:min-w-0 border border-line-strong rounded px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
     >
       <span className="truncate">{column.name}</span>
       <span aria-hidden="true">▾</span>
@@ -3443,7 +3443,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             left under the title, with the chip row and key facts hidden. */}
         {tab === "details" && canComment && (
           <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
-            <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
+            <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? `Comment posted (${justPosted.id})` : ""}</p>
             {!keyboardUp && (justPosted || latestComment) && (
               <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
