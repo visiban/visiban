@@ -215,7 +215,7 @@ test.describe('card detail', () => {
     await expect(dialog.locator('[data-fact-section="assignee"] button').first()).toBeFocused()
 
     // The Column fact opens the same Move popover as the Move button.
-    await facts.getByRole('button', { name: /Go to Move/ }).click()
+    await facts.getByRole('button', { name: /^Move card: in / }).click()
     await expect(page.locator('[data-move-popover]')).toBeVisible()
     await expect(page.locator('[data-move-popover] :focus')).toHaveCount(1)
     // A body scroll leaves the header's Move button in place, so it must not
@@ -362,7 +362,7 @@ test.describe('card detail', () => {
     const dialog = page.locator('[role="dialog"]')
     await expect(dialog).toBeVisible({ timeout: 5_000 })
 
-    await dialog.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    await dialog.getByRole('button', { name: /^Move card: in / }).click()
     const popover = dialog.locator('div.fixed.w-64')
     await expect(popover.getByText('Move to')).toBeVisible()
     await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
@@ -408,7 +408,7 @@ test.describe('card detail', () => {
     expect(moveUrls[0]).not.toContain('force=true')
     expect(moveUrls[1]).toContain('force=true')
     await expect(dialog.getByTitle(COLUMN_DONE.name)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Move card to different column or swimlane' })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: /^Move card: in / })).toBeFocused()
     // The forced move cleared the refusal, so its mirror left the region.
     await expect(mirror).toHaveCount(0)
   })
@@ -557,7 +557,7 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await first.click()
     const dialog = page.getByRole('dialog', { name: /./ })
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    await dialog.getByRole('button', { name: /^Move card: in / }).click()
     await expect(dialog.getByText('Move to')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog.getByText('Move to')).toHaveCount(0)

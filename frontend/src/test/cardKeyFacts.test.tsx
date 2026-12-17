@@ -53,7 +53,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
 }))
 
-import { getCardAttachments, deleteCardAttachment, getCardComments, updateCard } from '../api/cards'
+import { getCardAttachments, deleteCardAttachment, getCardComments, updateCard, addCardComment } from '../api/cards'
 
 const alex: User = {
   id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
@@ -360,7 +360,7 @@ describe('CardDetail key facts (#1916)', () => {
   it('renders only the column fact for a bare card', () => {
     render(<CardDetail {...baseProps()} onMoveCard={vi.fn()} />)
     expect(within(facts()).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(facts()).getByRole('button', { name: 'Review, column. Go to Move' })).toBeInTheDocument()
+    expect(within(facts()).getByRole('button', { name: /^Move card: in Review/ })).toBeInTheDocument()
   })
 
   it('jumps to Assignee: scrolls to the top of the section and focuses its first control', async () => {
@@ -416,7 +416,7 @@ describe('CardDetail key facts (#1916)', () => {
   it('opens the Move popover from the Column fact, with focus inside it', async () => {
     const onMoveCard = vi.fn()
     render(<CardDetail {...{ ...baseProps(), card: richCard(), board: richBoard() }} onMoveCard={onMoveCard} />)
-    await userEvent.click(within(facts()).getByRole('button', { name: 'Review, column. Go to Move' }))
+    await userEvent.click(within(facts()).getByRole('button', { name: /^Move card: in Review/ }))
     const popover = document.querySelector('[data-move-popover]') as HTMLElement
     expect(popover).not.toBeNull()
     await waitFor(() => expect(popover.contains(document.activeElement)).toBe(true))
@@ -424,7 +424,7 @@ describe('CardDetail key facts (#1916)', () => {
 
   it('returns focus to the Column fact when Move, opened from it, closes with Escape', async () => {
     render(<CardDetail {...{ ...baseProps(), card: richCard(), board: richBoard() }} onMoveCard={vi.fn()} />)
-    const fact = within(facts()).getByRole('button', { name: 'Review, column. Go to Move' })
+    const fact = within(facts()).getByRole('button', { name: /^Move card: in Review/ })
     await userEvent.click(fact)
     await waitFor(() => expect(document.querySelector('[data-move-popover]')).not.toBeNull())
     await userEvent.keyboard('{Escape}')
@@ -647,5 +647,136 @@ describe('buildKeyFacts in a split stage (#3082)', () => {
     const [column] = buildKeyFacts(input(makeCard(), board))
     expect(column.text).toBe('Build · Doing · Platform')
     expect(column.staticLabel).toBe('Build · Doing · Platform, column, sub-column and swimlane')
+  })
+})
+
+describe('CardDetail Card tab composer, R, V and the move control (#3198)', () => {
+  const me: User = { ...alex, id: 5, username: 'me', display_name: 'Me Myself', first_name: 'Me', last_name: 'Myself' }
+  const assigned = () => makeCard({ assignee: alex })
+  const board = (role: BoardFull['current_user_role'], withAlex = true) => makeBoard({
+    current_user_role: role,
+    members: [{ id: 5, user: me, role: role === 'site_admin' ? 'admin' : role, is_moderator: false, joined_at: '' }, ...(withAlex ? [{ id: 7, user: alex, role: 'member' as const, is_moderator: false, joined_at: '' }] : [])],
+  })
+  const facts = () => screen.getByRole('list', { name: 'Key facts' })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    rememberCardDetailTab('details')
+    Element.prototype.scrollIntoView = vi.fn() as unknown as typeof Element.prototype.scrollIntoView
+  })
+  const renderCard = (props: Record<string, unknown> = {}) =>
+    render(<CardDetail {...baseProps()} currentUser={me} onMoveCard={vi.fn()} {...props} />)
+
+  it('a Member who can move sees the Review ▾ button and no column fact', () => {
+    renderCard({ board: board('member') })
+    const button = within(facts()).getByRole('button', { name: 'Move card: in Review' })
+    expect(button).toHaveTextContent('Review▾')
+    expect(within(facts()).queryByRole('button', { name: /Go to Move/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-move-refused')).not.toBeInTheDocument()
+  })
+
+  it('Viewers see the column as plain text: no button, no sentence', () => {
+    renderCard({ board: board('viewer'), card: assigned() })
+    expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
+    expect(within(facts()).getByRole('group', { name: 'Review, column' })).toBeInTheDocument()
+    expect(screen.queryByTestId('card-move-refused')).not.toBeInTheDocument()
+  })
+
+  it('a Member who cannot move another person\'s card gets text and the sentence naming the assignee', () => {
+    renderCard({ board: board('member'), card: assigned() })
+    expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
+    expect(within(facts()).getByRole('group', { name: 'Review, column' })).toBeInTheDocument()
+    expect(screen.getByTestId('card-move-refused')).toHaveTextContent('Assigned to Alex Brown. Ask Alex Brown or a board admin to move it.')
+  })
+
+  it('names a board admin only when the assignee can no longer be assigned', () => {
+    renderCard({ board: board('member', false), card: assigned() })
+    expect(screen.getByTestId('card-move-refused')).toHaveTextContent(/^Ask a board admin to move it\.$/)
+  })
+
+  it('V opens the Move list from anywhere on the sheet, never from a text field', async () => {
+    const user = userEvent.setup()
+    renderCard({ board: board('member') })
+    await user.keyboard('v')
+    expect(document.querySelector('[data-move-popover]')).not.toBeNull()
+  })
+
+  it('V does nothing without the button, and not while typing', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderCard({ board: board('member'), card: assigned() })
+    await user.keyboard('v')
+    expect(document.querySelector('[data-move-popover]')).toBeNull()
+    unmount()
+    renderCard({ board: board('member') })
+    await user.click(screen.getByTestId('mention-textarea'))
+    await user.keyboard('v')
+    expect(document.querySelector('[data-move-popover]')).toBeNull()
+    expect(screen.getByTestId('mention-textarea')).toHaveValue('v')
+  })
+
+  it('R focuses the pinned composer; typed text and modifiers are left alone', async () => {
+    const user = userEvent.setup()
+    renderCard({ board: board('member') })
+    const box = screen.getByTestId('mention-textarea')
+    expect(box).not.toHaveFocus()
+    await user.keyboard('{Control>}r{/Control}')
+    expect(box).not.toHaveFocus()
+    await user.keyboard('r')
+    expect(box).toHaveFocus()
+    expect(box).toHaveValue('')
+    await user.keyboard('r')
+    expect(box).toHaveValue('r')
+  })
+
+  it('nothing else consumes R while the sheet is open: a board shortcut listener never sees it', async () => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    const onDoc = (e: KeyboardEvent) => { if (e.key === 'r') seen(e.defaultPrevented) }
+    document.addEventListener('keydown', onDoc)
+    renderCard({ board: board('member') })
+    await user.keyboard('r')
+    document.removeEventListener('keydown', onDoc)
+    // Handled by the sheet (focus moved), reaching the document already prevented.
+    expect(screen.getByTestId('mention-textarea')).toHaveFocus()
+    expect(seen).toHaveBeenCalledWith(true)
+  })
+
+  it('one draft, two boxes: text typed on the Card tab shows in Comments and history', async () => {
+    const user = userEvent.setup()
+    renderCard({ board: board('member') })
+    await user.type(screen.getByTestId('mention-textarea'), 'note to self')
+    await user.click(screen.getByRole('tab', { name: /Comments/ }))
+    expect(screen.getByTestId('mention-textarea')).toHaveValue('note to self')
+  })
+
+  it('posting from the Card tab clears the draft, says so and links to the thread', async () => {
+    const user = userEvent.setup()
+    vi.mocked(addCardComment).mockResolvedValueOnce({ id: 9, body: 'shipped it', author: me as never, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', imported_from_username: null } as never)
+    renderCard({ board: board('member') })
+    const composer = screen.getByTestId('card-tab-composer')
+    await user.type(within(composer).getByTestId('mention-textarea'), 'shipped it')
+    await user.click(within(composer).getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(screen.getByTestId('card-tab-composer-echo')).toHaveTextContent('Posted · You, just now:shipped it·All 1 comment'))
+    expect(within(composer).getByTestId('mention-textarea')).toHaveValue('')
+    expect(composer.querySelector('[role="status"].sr-only')).toHaveTextContent('Comment posted')
+    await user.click(screen.getByRole('button', { name: 'All 1 comment' }))
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('mention-textarea')).toHaveValue('')
+  })
+
+  it('shows the latest comment above the composer before anything is posted', async () => {
+    vi.mocked(getCardComments).mockResolvedValueOnce([{ id: 1, body: 'older', author: alex, created_at: '2026-01-01T00:00:00Z', updated_at: '', imported_from_username: null }, { id: 2, body: 'newest', author: alex, created_at: '2026-01-02T00:00:00Z', updated_at: '', imported_from_username: null }] as never)
+    renderCard({ board: board('member') })
+    await waitFor(() => expect(screen.getByTestId('card-tab-composer-echo')).toHaveTextContent('Alex Brown:newest'))
+  })
+
+  it('no composer for a viewer, and none on the Comments tab pinned twice', async () => {
+    const { unmount } = renderCard({ board: board('viewer') })
+    expect(screen.queryByTestId('card-tab-composer')).not.toBeInTheDocument()
+    unmount()
+    rememberCardDetailTab('comments')
+    renderCard({ board: board('member') })
+    expect(screen.queryByTestId('card-tab-composer')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('mention-textarea')).toHaveLength(1)
   })
 })

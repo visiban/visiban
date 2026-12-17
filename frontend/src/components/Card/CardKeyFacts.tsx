@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { KeyFact, KeyFactTarget } from "../../utils/cardKeyFacts";
 import Avatar from "../Common/Avatar";
 import ThresholdMark from "./ThresholdMark";
@@ -12,6 +12,8 @@ interface Props {
   inertTargets?: readonly KeyFactTarget[];
   /** Lines the row may use before collapsing into +N. Default 2; 1 on a short window (design 1.2). */
   maxLines?: number;
+  /** #3198: the Review ▾ button, first in the row and never collapsed into +N. */
+  leading?: ReactNode;
 }
 
 const LINE_GAP = 8;
@@ -38,7 +40,7 @@ function lineIndexes(els: HTMLElement[]): number[] {
  * measured, not guessed: all facts render once, the first two lines' worth stay
  * visible, and the +N button is checked to sit on line two or earlier.
  */
-export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2 }: Props) {
+export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2, leading }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   // null = unconstrained (measuring); a number = how many facts stay visible.
@@ -97,13 +99,14 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
     if (lines[lines.length - 1] >= maxLines && visibleCount > 1) setVisibleCount(visibleCount - 1);
   }, [visibleCount, expanded, signature, maxLines]);
 
-  if (facts.length === 0) return null;
+  if (facts.length === 0 && !leading) return null;
 
   const hiddenCount = !expanded && visibleCount !== null ? Math.max(0, facts.length - visibleCount) : 0;
   const canCollapse = expanded && visibleCount !== null && visibleCount < facts.length;
 
   return (
     <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className="flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line">
+      {leading && <li data-fact-leading="">{leading}</li>}
       {facts.map((fact, i) => {
         const hidden = !expanded && visibleCount !== null && i >= visibleCount;
         const inert = inertTargets.includes(fact.target);
