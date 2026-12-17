@@ -259,10 +259,7 @@ The drawer is a live summary, not the audit trail. For the full history with no 
 
 !!! info "Since 1.3"
 
-A board admin chooses which card sections the board uses in **Board settings → Cards**.
-Turning a section off hides it on the card face, the card summary and the opened card. It
-never deletes what is already saved: the API still returns and accepts every value, the
-export carries them, and notifications and lane health are unchanged.
+A board admin chooses the card sections in **Board settings → Cards**. Turning one off hides it on the card face, summary and opened card, and never deletes saved values: the API still returns and accepts them, the export carries them, and notifications and lane health are unchanged.
 
 | Section | Off means |
 |---|---|
@@ -277,10 +274,7 @@ export carries them, and notifications and lane health are unchanged.
 
 **Start from a setup** sets several switches at once: *Dates and checklist* (due date and
 checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and
-is not saved; changing any switch afterward shows *Custom*. When a section is off and cards
-still hold values in it, the row says how many. The board's quick search still matches hidden
-values, but the filters stop offering a hidden section (Priority, Due date, a dimension); a filter already applied on one, or loaded from a saved filter, still shows so it can be removed. Each change is recorded in the board's setting history. Only board admins can change
-the switches; everyone else sees which sections are shown or hidden.
+is not saved; changing any switch afterward shows *Custom*. When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed. Each change is recorded in the setting history. Only board admins can change the switches; everyone else sees which sections are shown.
 
 The public share page follows the same switches: a section that is off is not drawn there
 either (the priority stripe, the due date, the checklist count and the weight).
@@ -324,7 +318,7 @@ A JSON [export](export-import.md#board-settings-in-a-json-export) carries the sw
 
 ## The board toolbar
 
-On the Board tab the toolbar is one measured row: it gives way step by step (below) instead of wrapping. One row at 1280px and wider is the target once the lane controls and the Cards / Children / Matrix switch move into the Lanes and View menus; until then a wide window can still give way, or wrap past the last step. From left to right:
+On the Board tab the toolbar is one measured row that gives way step by step (below) instead of wrapping. From left to right:
 
 - **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
@@ -348,13 +342,13 @@ On the Board tab the toolbar is one measured row: it gives way step by step (bel
 
 ### The tabs row tucks away while you scroll <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a long board you rarely need the view tabs while you work through cards, so once you scroll more than about 120px down the board they fold into **● Board ▾**, in the same spot at the start of the toolbar row (if the tabs had their own line, that line folds away and gives the cards its height). They come back when you scroll to the top. Live, Activity and Board actions are in the header, which never folds.
+Once you scroll more than about 120px down the board, the view tabs fold into **● Board ▾** at the start of the toolbar row (a tabs line of its own folds away and gives the cards its height). They come back at the top. The header, with Live, Activity and Board actions, never folds.
 
 ![The board toolbar with the tabs row shown at the top of the board](images/board-tabs-expanded.png)
 
 ![The same board after scrolling down: the tabs are folded into Board ▾ at the start of the row](images/board-tabs-collapsed.png)
 
-While the tabs are folded, the toolbar row starts with **● Board ▾**. The dot is the live connection indicator. Its menu holds:
+The dot in **● Board ▾** is the live connection indicator. Its menu holds:
 
 - **Board** (<kbd>B</kbd>), **Summary** (<kbd>S</kbd>) and **Analytics** (<kbd>A</kbd>), with the current one checked;
 - **Show board tabs**, which brings the row back until you next scroll to the top;
@@ -364,7 +358,7 @@ While the tabs are folded, the toolbar row starts with **● Board ▾**. The do
 
 The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Board tabs moved here". Nothing is saved to your account, and there is no setting for it.
 
-Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu or dialog is open, or while keyboard focus is in the row (clicking a tab with the mouse does not hold it open). While the Activity drawer is open the row shows. Whenever the connection is not live (connecting, reconnecting, offline or stale) the row also shows, so the connection status stays in view; **Board ▾** and its dot only appear while the connection is live. <kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once, since the header never folds. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
+Only scrolling (mouse wheel, trackpad, touch or scrollbar) folds or unfolds the row; keyboard navigation never does. The row stays shown while you drag a card, while a menu or dialog is open, while keyboard focus is in the row (clicking a tab does not hold it open), while the Activity drawer is open, and whenever the connection is not live, so the status stays in view. <kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away.
 
 ## Column headers and sticky lane bands
 
