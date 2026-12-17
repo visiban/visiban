@@ -1,3 +1,4 @@
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL } from "./needsReassignment";
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import { createPortal } from "react-dom";
@@ -386,6 +387,7 @@ export default function FilterPanel({
     switch (e.kind) {
       case "assignee": {
         if (e.value === "-1") return { field: "Assignee", value: "Unassigned" };
+        if (e.value === String(NEEDS_REASSIGNMENT_ASSIGNEE)) return { field: "Assignee", value: NEEDS_REASSIGNMENT_LABEL };
         const u = assigneeUsers.find((x) => String(x.id) === e.value);
         return u ? { field: "Assignee", value: userDisplayName(u) } : null;
       }
@@ -439,9 +441,9 @@ export default function FilterPanel({
     id: "assignee",
     label: "Assignee",
     value: filters.assigneeIds.length
-      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
+      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
       : null,
-    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
+    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
   });
   rows.push({
     id: "label",

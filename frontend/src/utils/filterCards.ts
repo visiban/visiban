@@ -264,6 +264,10 @@ export function filterCards(
   // #1849 — lets the client-side search (no server result) match custom-field values.
   // Omitted means the search reads title, description, assignee and labels only.
   customFieldSearch?: CustomFieldSearchContext,
+  // #3203 — the board admin's Needs reassignment cue (card id -> reason). The Assignee value -2
+  // matches a flagged card; omitted (not a board admin) means -2 is ignored, so a shared link or
+  // saved filter that carries it never empties a non-admin's board.
+  needsReassignment?: ReadonlyMap<number, unknown> | null,
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -286,8 +290,11 @@ export function filterCards(
   // elsewhere (BoardView) and also always AND.
   const tests: Array<(card: Card) => boolean> = [];
 
-  if (filters.assigneeIds.length > 0) {
-    tests.push((card) => filters.assigneeIds.some((id) => (id === -1 ? card.assignee === null : card.assignee?.id === id)));
+  const assigneeIds = needsReassignment ? filters.assigneeIds : filters.assigneeIds.filter((id) => id !== -2);
+  if (assigneeIds.length > 0) {
+    tests.push((card) => assigneeIds.some((id) => (
+      id === -1 ? card.assignee === null : id === -2 ? !!needsReassignment?.has(card.id) : card.assignee?.id === id
+    )));
   }
   if (filters.labelIds.length > 0) {
     // #3048 — "and" (the default, also absent) needs every picked label; "or" any one.

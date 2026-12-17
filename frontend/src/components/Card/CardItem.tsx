@@ -18,6 +18,7 @@ import { getInitials } from "../Common/avatarText";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
 import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
 import AgingCue from "./AgingCue";
+import { NEEDS_REASSIGNMENT_LABEL, needsReassignmentReasonText, useNeedsReassignment } from "../Board/needsReassignment";
 import UrgencyGlyph from "./UrgencyGlyph";
 import { buildCardStatusLine, buildPlannedStatusLine, type CardStatusKind } from "../../utils/cardStatusLine";
 import { classifyCardUrgency } from "../../utils/cardUrgency";
@@ -347,6 +348,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const { attributes, listeners, setNodeRef, isDragging } = draggable;
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();
+  // #3203 — the Needs reassignment cue, board admins only: the map is null for everyone else and
+  // never comes from the card payload. The overlay copy (drag) shows no cue.
+  const needsReassignmentMap = useNeedsReassignment();
+  const reassignReason = overlay ? undefined : needsReassignmentMap?.get(card.id);
   const hintId = useId();
   // Quick-edit dropdown popover state (#371) — which pinned field's chip
   // opened it, and the chip's own rect for anchoring. Checkbox chips toggle
@@ -1494,7 +1499,20 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         }${oneRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />}
           {!compact ? (splitTitle ? splitTitle.head : card.title) : card.title}
+          {/* #3203: part of the card's name ("Mobile nav, needs reassignment, ..."); the visible chip below is aria-hidden. */}
+          {reassignReason && <span className="sr-only">{`, needs reassignment, ${needsReassignmentReasonText(reassignReason)}`}</span>}
         </p>
+        {reassignReason && (
+          <span
+            aria-hidden="true"
+            data-testid="card-needs-reassignment"
+            data-reason={reassignReason}
+            title={`${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`}
+            className={`${oneRow ? "shrink-0" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
+          >
+            {NEEDS_REASSIGNMENT_LABEL}
+          </span>
+        )}
 
         {/* #2272: the text after " -- " is the subtitle (Comfortable only; Standard and Dense keep the title to one line). */}
         {showSubtitle && splitTitle && (
