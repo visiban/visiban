@@ -6,7 +6,6 @@ import { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
 import type { BoardFull } from '../types'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 // #2748 — the Filter panel's Lanes row has an Edit rules control beside it. It opens the Lane filters
 // popover over the panel and focus returns to it when the popover closes.
@@ -23,6 +22,7 @@ function setup(filters: FilterState = EMPTY_FILTER) {
   const onOpenLaneFilters = vi.fn()
   render(
     <FilterPanel
+        advancedOpenSaved
       board={board} filters={filters} onChange={onChange} activeCount={0} icon={null}
       savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
       onToggleFilterBar={vi.fn()} onOpenLaneFilters={onOpenLaneFilters}

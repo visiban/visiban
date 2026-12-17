@@ -8,7 +8,6 @@ import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull } from '../types'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 // #1847 operator editors, #1850 toolbar labels / one-step add / one formatter,
 // #1309 the And / Or switch and the "Matching any" chip.
@@ -35,6 +34,7 @@ function setupPanel(initial: FilterState = EMPTY_FILTER, only?: number[]) {
     const [filters, setFilters] = useState(initial)
     return (
       <FilterPanel
+        advancedOpenSaved
         board={panelBoard}
         filters={filters}
         onChange={(f) => { seen.push(f); setFilters(f) }}

@@ -9,7 +9,6 @@ import { buildFilterChips } from '../components/Board/filterChips'
 import type { BoardFull } from '../types'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 // #2653 — a dimension field's Resolution / Unassigned / Stale controls and chips.
 const board = {
@@ -25,7 +24,7 @@ function Panel({ initial = EMPTY_FILTER, spy }: { initial?: FilterState; spy: (f
   const [filters, setFilters] = useState(initial)
   const onChange = (f: FilterState) => { spy(f); setFilters(f) }
   return (
-    <FilterPanel board={board} filters={filters} onChange={onChange} activeCount={countActiveFilters(filters)} icon={null}
+    <FilterPanel advancedOpenSaved board={board} filters={filters} onChange={onChange} activeCount={countActiveFilters(filters)} icon={null}
       savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false} onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} />
   )
 }
