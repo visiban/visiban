@@ -23,7 +23,7 @@ In a card's *Card* tab, expand **Links and files** (collapsed by default) and fi
 
 ## Adding and editing a link
 
-Open a card, expand **Links and files** (collapsed by default) and find **Pull / merge request** first in it of the *Card* tab. [Relations](card-relations.md) come later, in **Connected**.
+Open a card, expand **Links and files** (collapsed by default) and find **Pull / merge request** first in it, on the *Card* tab. [Relations](card-relations.md) come later, in **Connected**.
 
 1. Click **+ Link a pull or merge request**.
 2. Paste the URL. Visiban fills in the provider and reference.
