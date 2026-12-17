@@ -444,6 +444,22 @@ describe('useTallestBandVar', () => {
     expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('')
   })
 
+  it('re-collects the bands when the layout key changes, so a band that reappears after a lane filter is cleared is measured (#3226)', () => {
+    globalThis.ResizeObserver = class { constructor(_cb: ResizeObserverCallback) {} observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    const el = scroller([60])
+    const { rerender } = render(<Probe el={el} active k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('60px')
+    const band = document.createElement('div')
+    band.setAttribute('data-testid', 'swimlane-band')
+    band.getBoundingClientRect = () => ({ height: 108 }) as DOMRect
+    el.appendChild(band)
+    // Same key: the new band is not seen.
+    rerender(<Probe el={el} active k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('60px')
+    rerender(<Probe el={el} active k={2} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('108px')
+  })
+
   it('publishes nothing with no scroll box or no ResizeObserver', () => {
     expect(() => render(<Probe el={null} active k={1} />)).not.toThrow()
     // @ts-expect-error -- simulate an environment without ResizeObserver

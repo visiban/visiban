@@ -136,6 +136,29 @@ test('the board keeps a focused card clear of the tallest wrapped band (scroll p
   }
 })
 
+// #3226 — the design's two limits for a band under load at 1024px: the lane name keeps at least 14
+// characters visible ("North America 0" is 15) and the closed band wraps to two lines at most (60px).
+test('at 1024px the lane name keeps 14 characters and a closed band is two lines at most', async ({ page }) => {
+  await openBoard(page, 1024)
+  await setAllOpen(page, false)
+  const names = page.getByTestId('swimlane-name')
+  const n = await names.count()
+  expect(n).toBe(LANES.length)
+  for (let i = 0; i < n; i++) {
+    // Truncation is allowed under this load, but the box must still hold the first 14 characters.
+    const m = await names.nth(i).evaluate((el) => {
+      const cs = getComputedStyle(el)
+      const ctx = document.createElement('canvas').getContext('2d')!
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+      return { text: el.textContent ?? '', box: el.clientWidth, fourteen: ctx.measureText((el.textContent ?? '').slice(0, 14)).width }
+    })
+    expect(m.text.length).toBeGreaterThanOrEqual(14)
+    expect(m.box).toBeGreaterThanOrEqual(Math.floor(m.fourteen))
+  }
+  const bands = page.getByTestId('swimlane-band')
+  for (let i = 0; i < n; i++) expect((await bands.nth(i).boundingBox())!.height).toBeLessThanOrEqual(60.5)
+})
+
 test('the measurement fails when the values cannot wrap (proof the check can fail)', async ({ page }) => {
   await openBoard(page, 1440)
   await setAllOpen(page, true)
