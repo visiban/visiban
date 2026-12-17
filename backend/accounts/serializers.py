@@ -570,6 +570,17 @@ class BoardUserSerializer(serializers.ModelSerializer):
     This keeps notification preferences, UI preferences, and the
     can_access_all_content privilege flag private — board members must not
     be able to read these fields for other users via the board API.
+
+    Carve-out (#3202): the Preview as… descriptor
+    (``POST /boards/{id}/preview/``) embeds the subject through this
+    serializer and, beside it, reveals the *effect* of two of the subject's
+    UI preferences (``show_column_rules`` as the resolved value plus its
+    deciding layer, and ``advanced_filters_open``) to that board's admins and
+    all-content users only. Those two change what a member sees on the
+    board, which is the question a preview answers. No other preference, and
+    no field of the subject, is added here: this serializer's shape is
+    unchanged, and a new preview field that needs one is a new carve-out to
+    write down here first.
     """
 
     avatar_url = AvatarUrlField(max_length=200, allow_blank=True, required=False)

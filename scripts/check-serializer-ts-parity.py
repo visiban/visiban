@@ -321,6 +321,9 @@ COMPONENT_MAP = {
     "AdminUser": "AdminUser",
     "Board": "Board",
     "BoardExportLog": "BoardExportLogEntry",
+    # Preview as… history row (#3202): BoardPreviewLogSerializer -> BoardPreviewLogEntry.
+    "BoardPreviewLog": "BoardPreviewLogEntry",
+    "BoardPreviewDescriptor": "BoardPreviewDescriptor",
     "BoardSettingChange": "BoardSettingChange",
     # Home's live stale and blocked counts (#3186).
     "BoardAttentionCount": "BoardAttentionCount",

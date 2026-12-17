@@ -2610,6 +2610,69 @@ class BoardExportLog(models.Model):
         return f"{self.board_id} / {self.actor_id} / {self.export_format} @ {self.created_at}"
 
 
+class BoardPreviewLog(models.Model):
+    """One "Preview as…" a member, started by a board admin (#3202).
+
+    A narrow operational log in the shape ``BoardExportLog`` (#842) set: the
+    board's admins can read who previewed whom and when, through
+    ``GET /boards/{id}/preview-history/``. The previewed person is not
+    notified, and nothing here is a CardActivity, a broadcast or a webhook.
+
+    Only ids are stored. ``subject`` is null for the explicit ``default``
+    sentinel ("a member with default settings"), and also after the subject's
+    account is deleted, so ``subject_kind`` says which of the two a null means.
+    No name, preference or role is snapshotted: the preview reads none of the
+    subject's content, so the log has nothing about them to keep.
+
+    Starts are deduped per (actor, board, subject) within
+    ``boards.services.board_preview.PREVIEW_LOG_WINDOW``: a second start in
+    the window returns the existing row instead of adding one, so an admin
+    flipping between previews does not fill the table. ``prune_board_preview_logs``
+    bounds it.
+    """
+
+    class SubjectKind(models.TextChoices):
+        MEMBER = "member"
+        DEFAULT = "default"
+
+    board = models.ForeignKey(
+        Board, on_delete=models.CASCADE, related_name="preview_logs"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="board_preview_logs",
+    )
+    subject = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    subject_kind = models.CharField(
+        max_length=10,
+        choices=SubjectKind.choices,
+        db_default=SubjectKind.MEMBER,
+        default=SubjectKind.MEMBER,
+        help_text="member: a board member was previewed; default: a member with default settings.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "board_preview_logs"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["board", "-created_at"], name="bpl_board_created_idx"),
+            models.Index(fields=["actor", "board", "created_at"], name="bpl_actor_board_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.board_id} / {self.actor_id} -> {self.subject_kind}:{self.subject_id} @ {self.created_at}"
+
+
 class BoardEvent(models.Model):
     """One committed board mutation, appended to a durable, resumable feed (#1114).
 

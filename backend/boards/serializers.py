@@ -57,7 +57,7 @@ from .permissions import (
 
 from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
-    Board, BlockCategory, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
+    Board, BlockCategory, BoardEvent, BoardExportLog, BoardInviteLink, BoardPreviewLog, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardReference, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
@@ -440,6 +440,68 @@ class BoardExportLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = BoardExportLog
         fields = ["id", "actor", "actor_role_label", "export_format", "row_count", "created_at"]
+        read_only_fields = fields
+
+
+class BoardPreviewStartSerializer(serializers.Serializer):
+    """Request body for ``POST /boards/{id}/preview/`` (#3202).
+
+    ``subject`` is a user id, or the string ``"default"`` for a member with
+    default settings. Absent or null also means ``"default"``, never the
+    caller (#1075). Validation is shape-only: whether the id can be previewed
+    is decided in ``boards.services.board_preview.resolve_subject``, which
+    answers every refusal with the same 404.
+    """
+
+    subject = serializers.JSONField(
+        required=False,
+        allow_null=True,
+        help_text='A user id, or "default" for a member with default settings. Absent means "default".',
+    )
+
+    def validate_subject(self, value):
+        if value is None or value == "default":
+            return value
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise serializers.ValidationError('Must be a user id or "default".')
+        return value
+
+
+class BoardPreviewDescriptorSerializer(serializers.Serializer):
+    """The ``Preview as…`` descriptor (#3202). Experimental in 1.3.
+
+    Describes how the board renders for the subject without reading as them:
+    the client keeps its own board read and renders it at ``effective_role``.
+    ``subject`` is null for the default sentinel.
+    """
+
+    subject = BoardUserSerializer(read_only=True, allow_null=True)
+    subject_kind = serializers.ChoiceField(choices=["member", "default"], read_only=True)
+    effective_role = serializers.ChoiceField(
+        choices=["viewer", "collaborator", "member", "admin", "site_admin"], read_only=True,
+    )
+    can_move_others = serializers.BooleanField(read_only=True)
+    can_assign = serializers.BooleanField(read_only=True)
+    show_column_rules = serializers.BooleanField(read_only=True)
+    deciding_layer = serializers.ChoiceField(
+        choices=["board_lock", "own_switch", "site_default"], read_only=True,
+        help_text="Which layer decided show_column_rules: the board lock, the subject's own switch, or the site default.",
+    )
+    advanced_open = serializers.BooleanField(
+        read_only=True, allow_null=True,
+        help_text="Whether the subject keeps the advanced filters open; null when not set.",
+    )
+
+
+class BoardPreviewLogSerializer(serializers.ModelSerializer):
+    """Read-only row of ``GET /boards/{id}/preview-history/`` (#3202)."""
+
+    actor = BoardUserSerializer(read_only=True, allow_null=True)
+    subject = BoardUserSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = BoardPreviewLog
+        fields = ["id", "actor", "subject", "subject_kind", "created_at"]
         read_only_fields = fields
 
 

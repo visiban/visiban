@@ -185,6 +185,7 @@ EXPECTED = {
     ("PUT", "/api/v1/boards/{id}/"): "admin",
     ("POST", "/api/v1/boards/{id}/health-recompute/"): "admin",
     ("POST", "/api/v1/boards/{id}/health-status/"): "admin",
+    ("POST", "/api/v1/boards/{id}/preview/"): "admin",
     ("POST", "/api/v1/boards/{id}/invite-links/"): "admin",
     ("POST", "/api/v1/boards/{id}/invite-links/send/"): "admin",
     ("DELETE", "/api/v1/boards/{id}/invite-links/{link_id}/"): "admin",

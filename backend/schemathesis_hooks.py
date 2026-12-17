@@ -734,6 +734,10 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{id}/export/": {"id": "board_pk"},
     "/api/v1/boards/{id}/export-history/": {"id": "board_pk"},
     "/api/v1/boards/{id}/setting-changes/": {"id": "board_pk"},
+    # Preview as… (#3202): the fuzz account is a plain board MEMBER, so both
+    # routes answer the declared 403 at the board-admin check.
+    "/api/v1/boards/{id}/preview/": {"id": "board_pk"},
+    "/api/v1/boards/{id}/preview-history/": {"id": "board_pk"},
     "/api/v1/boards/{id}/full/": {"id": "board_pk"},
     # Board invites (#1444, #439): a real board_pk so these routes get past the
     # board lookup instead of 404ing on a fuzzed id. The fuzz account is a
