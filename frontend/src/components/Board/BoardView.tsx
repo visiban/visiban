@@ -4709,8 +4709,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #3122: attached to its trigger in the header (8px gap, notch, open tint), left-aligned.
         align="left"
         attached
-        triggerAriaKeyshortcuts="."
-        footer={isAdmin ? "Opens with . from anywhere on the board." : "Rename and Board settings are for board admins."}
+        // #3126: on a phone ⋮ opens the shared bottom sheet, with no shortcut hint in its footer.
+        phoneSheetTitle="Board actions"
+        triggerAriaKeyshortcuts={isPhone ? undefined : "."}
+        footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
   );
   const tierOneButtons = (
@@ -5368,7 +5370,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             )}
             {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full min-w-0 pt-1 [&>*]:flex-wrap [&>*]:gap-y-1.5">{toolbarChips}</div>}
             {quickFiltersShown && (
-              <div data-testid="board-phone-caption" className="basis-full pt-1 text-[13px] text-fg-secondary">
+              <div data-testid="board-phone-caption" className="basis-full pt-1 text-xs text-fg-secondary">
                 <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
               </div>
             )}

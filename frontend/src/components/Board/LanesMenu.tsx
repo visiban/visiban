@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { SECTION_LABEL } from "../shared/sectionLabel";
 import { createPortal } from "react-dom";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -43,7 +44,6 @@ interface Props {
 }
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
-const SECTION_LABEL = "text-xs font-medium uppercase tracking-wider text-fg-secondary";
 const CAPTION = "text-xs text-fg-secondary";
 const KBD = "ml-1 normal-case tracking-normal text-fg-secondary";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -137,7 +137,7 @@ export default function LanesMenu(props: Props) {
         // Closed, the panel stays mounted (`hidden`) but is no dialog: document-wide "is an overlay open?" probes
         // (the tabs-row collapse, the live lane order, keyboard.ts's aria-modal check) must not see it (#3124).
         role={open ? "dialog" : undefined}
-        aria-label={open ? "Lanes" : undefined}
+        aria-labelledby={open ? `${id}-title` : undefined}
         aria-modal={(phone && open) || undefined}
         hidden={!open}
         // `display: flex` would override the hidden attribute, so the closed panel also drops `flex` for `hidden`.
@@ -152,11 +152,11 @@ export default function LanesMenu(props: Props) {
           : `z-50 overflow-y-auto bg-surface border border-line-strong rounded-lg shadow-lg p-3 ${open ? "flex" : "hidden"} flex-col gap-3 text-sm`}
       >
         {phone ? (
-          <PhoneSheetHeader title="Lanes" onClose={() => { close(); triggerRef.current?.focus(); }} />
+          <PhoneSheetHeader titleId={`${id}-title`} title="Lanes" onClose={() => { close(); triggerRef.current?.focus(); }} />
         ) : (
-          <h2 className="text-sm font-semibold text-fg">Lanes</h2>
+          <h2 id={`${id}-title`} className="text-sm font-semibold text-fg">Lanes</h2>
         )}
-        <p data-testid="lanes-menu-summary" className="text-[13px] text-fg-secondary">
+        <p data-testid="lanes-menu-summary" className="text-xs text-fg-secondary">
           {plural(props.laneCount, "lane", "lanes")} · {plural(props.cardCount, "card", "cards")}{props.inProgress != null && ` · ${props.inProgress} in progress`}
         </p>
 

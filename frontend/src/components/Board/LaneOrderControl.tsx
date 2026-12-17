@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { SECTION_LABEL } from "../shared/sectionLabel";
+import PhoneSheetHeader from "../shared/PhoneSheetHeader";
 import { createPortal } from "react-dom";
 import { useSwipeDownDismiss } from "../../hooks/useSwipeDownDismiss";
 import type { Swimlane } from "../../types";
@@ -418,12 +420,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
         >
           <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
-          <div data-sheet-grab className="max-sm:-mx-3 max-sm:-mt-3 max-sm:px-3 max-sm:pt-2 max-sm:touch-pan-x" {...swipe}>
-            <div aria-hidden="true" className="sm:hidden mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
-            <div className="flex items-center justify-between gap-2">
-              <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
-              <button type="button" aria-label="Close" onClick={() => close(true)} className={`sm:hidden min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center ${focusRing}`}><span aria-hidden="true">×</span></button>
-            </div>
+          <div data-sheet-grab className="max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:bg-surface max-sm:-mx-3 max-sm:-mt-3 max-sm:px-3 max-sm:touch-pan-x" {...swipe}>
+            {/* #3124 ux-review: a phone sheet's top is the shared PhoneSheetHeader (handle, title, 44px Close). */}
+            {isPhone
+              ? <PhoneSheetHeader titleId={`${popoverId}-title`} title="Lane order" onClose={() => close(true)} />
+              : <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>}
           </div>
           {/* #2926 — the "applies to everyone" warning opens the menu, visible text, never a tooltip. */}
           {toolbar && (
@@ -582,7 +583,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   // Both render and the breakpoint picks one, so there is no JS width check.
   const phoneSelect = (
     <div className="sm:hidden flex flex-col gap-1">
-      <label htmlFor={`${id}-native`} className="text-xs font-medium text-fg-secondary">Sort lanes by</label>
+      <label htmlFor={`${id}-native`} className={SECTION_LABEL}>Sort lanes by</label>
       <select
         id={`${id}-native`}
         data-sort-field-select
@@ -606,7 +607,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
     return (<>
       {phoneSelect}
       <fieldset className="max-sm:hidden flex flex-col gap-1">
-        <legend className="text-xs font-medium text-fg-secondary mb-1">Sort lanes by</legend>
+        <legend className={`mb-1 ${SECTION_LABEL}`}>Sort lanes by</legend>
         {groups.map(({ g, items }) => (
           <div key={g} role="group" aria-label={g} className="flex flex-col">
             <span aria-hidden="true" className="text-xs uppercase tracking-wide text-fg-tertiary mt-1">{g}</span>
@@ -632,7 +633,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   return (<>
     {phoneSelect}
     <div className="max-sm:hidden flex flex-col gap-1">
-      <label htmlFor={`${id}-search`} className="text-xs font-medium text-fg-secondary">Sort lanes by</label>
+      <label htmlFor={`${id}-search`} className={SECTION_LABEL}>Sort lanes by</label>
       <input
         id={`${id}-search`}
         type="search"
@@ -693,7 +694,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
   const heading = `Pinned to the top (${pinned.length})`;
   const list = (
     <div role="group" aria-label={heading} className={`flex flex-col gap-1 ${lanes.length <= LANE_PIN_CHIPS_MAX ? "sm:hidden" : ""}`}>
-      <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary">{heading}</span>
+      <span aria-hidden="true" className={`block ${SECTION_LABEL}`}>{heading}</span>
       {pinned.length > 0 && (
         <ul className="flex flex-col gap-0.5">
           {pinned.map((l) => (
@@ -718,7 +719,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
   if (lanes.length <= LANE_PIN_CHIPS_MAX) {
     return (<>
       <div role="group" aria-label={heading} className="max-sm:hidden">
-        <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary mb-1">{heading}</span>
+        <span aria-hidden="true" className={`block mb-1 ${SECTION_LABEL}`}>{heading}</span>
         <div className="flex flex-wrap gap-1.5">
           {lanes.map((l) => (
             <button

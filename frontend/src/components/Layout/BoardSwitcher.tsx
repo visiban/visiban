@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useNavigate } from "react-router-dom";
@@ -136,23 +137,26 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
       </button>
       {open && createPortal(
         <>
-          {isPhone && <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" />}
+          {isPhone && <div className={PHONE_SHEET_SCRIM} aria-hidden="true" data-testid="switcher-scrim" onClick={() => close()} />}
           {!isPhone && anchor?.notch != null && <MenuNotch top={anchor.top} left={anchor.notch} />}
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Switch board"
+            aria-label={isPhone ? undefined : "Switch board"}
+            aria-labelledby={isPhone ? `${baseId}-title` : undefined}
             aria-modal={isPhone ? true : undefined}
             data-shortcut-scope="popover"
             data-variant={isPhone ? "sheet" : "popover"}
             style={isPhone || !anchor ? undefined : { top: anchor.top, left: anchor.left }}
             className={`z-50 bg-surface border border-line-strong shadow-xl flex flex-col font-normal ${
               isPhone
-                ? "fixed inset-x-0 bottom-0 max-h-[80vh] rounded-t-xl pb-[env(safe-area-inset-bottom)]"
+                ? PHONE_SHEET_PANEL.replace("overflow-y-auto", "")
                 : "fixed w-[360px] max-h-[28rem] rounded-lg"
             }`}
           >
-            <div className="p-2 border-b border-line">
+            {/* #3126: the phone sheet shell every board sheet shares (handle, title, 44px Close). */}
+            {isPhone && <PhoneSheetHeader titleId={`${baseId}-title`} title="Switch board" onClose={() => close()} />}
+            <div className={isPhone ? "py-2 border-b border-line" : "p-2 border-b border-line"}>
               <input
                 ref={inputRef}
                 type="text"

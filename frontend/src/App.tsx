@@ -526,6 +526,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
                   className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11 [@media(pointer:coarse)]:justify-center"
                   collapseLabel
                   attachedMenu
+                  phoneSheet
                   showUnsetToReaders
                   entityKind="board"
                   entityName={board.name}

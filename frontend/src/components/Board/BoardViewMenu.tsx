@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { SECTION_LABEL as SHARED_SECTION_LABEL } from "../shared/sectionLabel";
 import { createPortal } from "react-dom";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
@@ -52,12 +53,6 @@ interface Props {
   cardFieldNames?: string[];
   onChangeCardFields?: () => void;
   /**
-   * Phones only (#2340): the View button is hidden and the Filter panel's "View options"
-   * button opens this panel instead. Each bump of `openRequest` opens it anchored to
-   * `anchorRef` (the Filter trigger), which also takes focus back on Escape or Tab-off.
-   */
-  phoneHandoff?: { openRequest: number; anchorRef: React.RefObject<HTMLButtonElement | null> };
-  /**
    * #3126 — below 600px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
    * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
    */
@@ -100,7 +95,7 @@ const DENSITIES: { value: CardDensity; label: string }[] = [
   { value: "dense", label: "Dense" },
 ];
 
-const SECTION_LABEL = "block text-xs text-fg-secondary mb-1";
+const SECTION_LABEL = `block mb-1 ${SHARED_SECTION_LABEL}`;
 // #3099: "Dense" and "Compact" read as synonyms, so each group says what it changes.
 const SECTION_HINT = "mt-1 text-xs text-fg-secondary";
 const BUTTON_CLASS = `flex-1 text-sm text-fg border border-line-strong rounded px-2 py-1.5 hover:bg-surface-hover transition disabled:opacity-40 disabled:cursor-not-allowed ${MENU_ITEM_FOCUS_RING}`;
@@ -137,8 +132,8 @@ export default function BoardViewMenu(props: Props) {
   useDropdownEscape(open, close, returnFocusRef, 25);
   // #3126: a phone sheet dims the page, so it is modal: Tab stays inside, and focus goes back to the trigger.
   const phone = props.phone === true;
-  // Phone copy (no M hint, "Applies on wider screens only") follows the sheet and the older Filters handoff alike.
-  const phoneCopy = phone || !!props.phoneHandoff;
+  // Phone copy: no M or Y hint and no aria-keyshortcuts (no keyboard), and "Applies on wider screens only".
+  const phoneCopy = phone;
   useFocusTrap(panelRef, open && phone, () => returnFocusRef.current);
 
   useEffect(() => {
@@ -220,17 +215,6 @@ export default function BoardViewMenu(props: Props) {
     if (open) return close();
     openAt(triggerRef.current);
   };
-  const openRequest = props.phoneHandoff?.openRequest ?? 0;
-  const handoffAnchorRef = props.phoneHandoff?.anchorRef;
-  // Only a new request opens the panel: mounting, or returning to phone width with an
-  // old count, must not.
-  const handledRequestRef = useRef(openRequest);
-  useEffect(() => {
-    if (openRequest <= handledRequestRef.current) return;
-    handledRequestRef.current = openRequest;
-    openAt(handoffAnchorRef?.current ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per request, not per render
-  }, [openRequest]);
 
   const { density, onDensityChange, cardLayout, onCardLayoutChange } = props;
   const cardFieldNames = props.cardFieldNames ?? [];
@@ -307,7 +291,7 @@ export default function BoardViewMenu(props: Props) {
         <div className="flex border border-line-strong rounded overflow-hidden">
           {DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}
         </div>
-        {/* The one-line Compact card ignores density, so say so while it is on. Phones (`phoneHandoff`)
+        {/* The one-line Compact card ignores density, so say so while it is on. Phones (the `phone` sheet)
             ignore the layout pref (PhoneBoard passes no `compact`), so density always applies there. */}
         <p id={`${id}-density-hint`} className={SECTION_HINT}>
           {cardLayout === "compact" && !phoneCopy ? "No visible change while the layout is Compact." : "How much each card shows."}
@@ -358,7 +342,7 @@ export default function BoardViewMenu(props: Props) {
         <button
           type="button"
           aria-pressed={props.showArchived}
-          aria-keyshortcuts="Y"
+          aria-keyshortcuts={phoneCopy ? undefined : "Y"}
           onClick={props.onToggleArchived}
           className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
         >
@@ -405,7 +389,7 @@ export default function BoardViewMenu(props: Props) {
         aria-label={hint ? viewTriggerName(hint) : undefined}
         data-tour-step="view-menu"
         data-testid="view-menu-trigger"
-        className={`${phone ? "flex-auto h-11 px-2 " : `${props.phoneHandoff ? "max-sm:hidden " : ""}h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
         }`}
       >

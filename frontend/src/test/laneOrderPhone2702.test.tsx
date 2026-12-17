@@ -146,7 +146,9 @@ describe('Lane order bottom sheet (#2702)', () => {
     const user = setup()
     await user.click(trigger())
     const close = within(screen.getByRole('dialog', { name: 'Lane order' })).getByRole('button', { name: 'Close' })
-    expect(close).toHaveClass('min-h-11', 'min-w-11', 'sm:hidden')
+    // #3124 ux-review: the shared PhoneSheetHeader (handle, title, 44px Close), inside the swipe-to-dismiss grab area.
+    expect(close).toHaveClass('min-h-11', 'min-w-11')
+    expect(close.closest('[data-testid="phone-sheet-header"]')).not.toBeNull()
     expect(close.closest('[data-sheet-grab]')).not.toBeNull()
     await user.click(close)
     expect(screen.queryByRole('dialog')).toBeNull()

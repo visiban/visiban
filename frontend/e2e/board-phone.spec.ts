@@ -1452,10 +1452,19 @@ for (const width of [390, 320]) {
       expect(await toolbar.evaluate((el) => Array.from(el.querySelectorAll("*")).filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 && c.getBoundingClientRect().width > 0).map((c) => `${c.tagName}.${c.getAttribute("data-testid") ?? ""} ${(c.textContent ?? "").trim().slice(0, 20)}`))).toEqual([])
     })
 
-    test('Lanes and View open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
-      for (const [trigger, title] of [['lanes-menu-trigger', 'Lanes'], ['view-menu-trigger', 'View']] as const) {
-        await page.getByTestId(trigger).click()
-        const sheet = page.getByRole('dialog', { name: title === 'View' ? 'View options' : 'Lanes' })
+    test('Lanes, View, the switcher, health and ⋮ open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
+      const banner = page.getByRole('banner')
+      const sheets = [
+        [page.getByTestId('lanes-menu-trigger'), 'Lanes', 'Lanes'],
+        [page.getByTestId('view-menu-trigger'), 'View', 'View options'],
+        [banner.getByRole('button', { name: `${name}, switch board` }), 'Switch board', 'Switch board'],
+        [banner.getByRole('button', { name: /^Health status/ }), 'Health status', 'Health status'],
+        [banner.getByRole('button', { name: 'Board actions' }), 'Board actions', 'Board actions'],
+      ] as const
+      for (const [triggerEl, title, dialogName] of sheets) {
+        const triggerLocator = triggerEl
+        await triggerLocator.click()
+        const sheet = page.getByRole('dialog', { name: dialogName })
         await expect(sheet).toBeVisible()
         await expect(sheet.getByRole('heading', { name: title })).toBeVisible()
         await expect(sheet.getByTestId('phone-sheet-handle')).toBeVisible()
@@ -1466,12 +1475,19 @@ for (const width of [390, 320]) {
         const close = sheet.getByRole('button', { name: 'Close' })
         const cb = (await close.boundingBox())!
         expect(Math.min(cb.width, cb.height)).toBeGreaterThanOrEqual(43.5)
-        // No shortcut hints in a phone sheet.
+        // No shortcut hints in a phone sheet, and no aria-keyshortcuts (no keyboard).
         await expect(sheet.locator('kbd:visible')).toHaveCount(0)
+        await expect(sheet.locator('[aria-keyshortcuts]')).toHaveCount(0)
         await close.click()
         await expect(sheet).toBeHidden()
-        await expect(page.getByTestId(trigger)).toBeFocused()
+        await expect(triggerLocator).toBeFocused()
       }
+      // Escape closes a sheet too, and focus goes back to its trigger.
+      await banner.getByRole('button', { name: 'Board actions' }).click()
+      await expect(page.getByRole('dialog', { name: 'Board actions' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Board actions' })).toBeHidden()
+      await expect(banner.getByRole('button', { name: 'Board actions' })).toBeFocused()
     })
   })
 }

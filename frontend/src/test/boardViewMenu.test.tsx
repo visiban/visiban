@@ -33,25 +33,6 @@ function setup(overrides: Partial<React.ComponentProps<typeof BoardViewMenu>> = 
 
 const trigger = () => screen.getByRole('button', { name: 'View' })
 
-// Phones (#2340): the Filter button stands in for the View button.
-function HandoffHarness({ initialRequest = 0 }: { initialRequest?: number }) {
-  const anchorRef = React.useRef<HTMLButtonElement | null>(null)
-  const [req, setReq] = React.useState(initialRequest)
-  return (
-    <>
-      <button type="button" ref={anchorRef} onClick={() => setReq((n) => n + 1)}>Filters</button>
-      <BoardViewMenu
-        presetPicker={<button type="button">Preset picker</button>}
-        overlayPicker={<button type="button">Overlay picker</button>}
-        density="standard" onDensityChange={vi.fn()} cardLayout="expanded" onCardLayoutChange={vi.fn()}
-        allColumnsCollapsed={false} allColumnsExpanded
-        onCollapseColumns={vi.fn()} onExpandColumns={vi.fn()}
-        showArchived={false} onToggleArchived={vi.fn()}
-        phoneHandoff={{ openRequest: req, anchorRef }}
-      />
-    </>
-  )
-}
 const panel = () => within(screen.getByRole('dialog', { name: 'View options' }))
 
 describe('BoardViewMenu', () => {
@@ -67,7 +48,7 @@ describe('BoardViewMenu', () => {
 
   it('on phones says layout is for wider screens and density still applies (#3099)', async () => {
     const user = userEvent.setup()
-    setup({ cardLayout: 'compact', phoneHandoff: { openRequest: 0, anchorRef: { current: null } } })
+    setup({ cardLayout: 'compact', phone: true })
     await user.click(trigger())
     expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
     expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
@@ -294,36 +275,21 @@ describe('BoardViewMenu', () => {
   })
 })
 
-describe('BoardViewMenu phone handoff from the Filter button (#2340)', () => {
-  it('hides its own button on phones and opens on a request, anchored to the Filter button', async () => {
-    const u = userEvent.setup()
-    render(<HandoffHarness />)
-    expect(trigger()).toHaveClass('max-sm:hidden')
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    await u.click(screen.getByRole('button', { name: 'Filters' }))
-    const dialog = screen.getByRole('dialog', { name: 'View options' })
-    expect(dialog).toHaveClass('max-sm:[&_button]:min-h-11')
-    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+describe('BoardViewMenu phone sheet shortcuts (#3126)', () => {
+  it('sets no aria-keyshortcuts and shows no kbd hint in the phone sheet, and keeps Y on a desktop', async () => {
+    const user = userEvent.setup()
+    setup({ phone: true })
+    await user.click(trigger())
+    const sheet = screen.getByRole('dialog')
+    expect(sheet.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0)
+    expect(within(sheet).getByRole('button', { name: /archived cards/ })).not.toHaveAttribute('aria-keyshortcuts')
   })
 
-  it('Escape and Shift+Tab off the first control return focus to the Filter button', async () => {
-    const u = userEvent.setup()
-    render(<HandoffHarness />)
-    const filters = screen.getByRole('button', { name: 'Filters' })
-    await u.click(filters)
-    await u.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    expect(filters).toHaveFocus()
-    await u.click(filters)
-    await waitFor(() => expect(panel().getByRole('button', { name: 'Preset picker' })).toHaveFocus())
-    await u.tab({ shift: true })
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    expect(filters).toHaveFocus()
-  })
-
-  it('does not open on mount with an old request count', () => {
-    render(<HandoffHarness initialRequest={3} />)
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
+  it('keeps Y on the desktop Show archived button', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    expect(panel().getByRole('button', { name: /archived cards/ })).toHaveAttribute('aria-keyshortcuts', 'Y')
   })
 })
 

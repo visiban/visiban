@@ -119,9 +119,8 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     expect(within(group).queryByText(/Also from any lane/)).toBeNull()
   })
 
-  it('hides M on phones (the handoff), where there is no keyboard shortcut', () => {
-    const anchorRef = { current: null }
-    renderMenu({ phoneHandoff: { openRequest: 0, anchorRef } })
+  it('hides M in the phone sheet, where there is no keyboard shortcut', () => {
+    renderMenu({ phone: true })
     fireEvent.click(screen.getByRole('button', { name: 'View' }))
     const group = screen.getByRole('group', { name: 'Show as' })
     expect(group).not.toHaveAttribute('aria-keyshortcuts')
