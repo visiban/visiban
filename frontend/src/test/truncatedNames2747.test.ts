@@ -211,7 +211,7 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Layout/BoardSwitcher.tsx', 'o.meta', 1, 'max-w-[10rem]'],
   ['components/Layout/NavDrawer.tsx', '{home}', 2, 'min-w-[6ch]'],
   ['components/Layout/NavDrawer.tsx', '{d.name}', 1, 'min-w-[8ch]'],
-  ['components/Common/CommandPalette.tsx', '{label}', 2, 'break-words'],
+  ['components/Common/CommandPalette.tsx', '{label}', 3, 'break-words'],
   ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
 ]
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useTypeahead, type TypeaheadItem } from "../../hooks/useTypeahead";
 import type { BoardFull, Card, Priority, User } from "../../types";
@@ -8,6 +8,7 @@ import {
   MOVE_ASSIGNED_REASON, OWNER_ONLY_REASON, moveChoices, priorityChoices, setCardsPriority, type CardActionContext, type OwnershipAction,
 } from "../../utils/cardActions";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
+import { columnRulesById } from "../../utils/columnRulesLine";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { usePublishedHeight } from "../../hooks/usePublishedHeight";
 import { useToast } from "../../contexts/useToast";
@@ -216,6 +217,8 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   // The same Move / Assign / Priority lists the card context menu and ⌘K
   // palette offer (#2103), so the three surfaces cannot drift apart.
   const moveItems = moveChoices(board.columns);
+  // #3211: each column's rules under its name, as in the card menu's Move to….
+  const moveRules = useMemo(() => columnRulesById(board), [board]);
   const assignItems = assignChoices(board.members);
   const priorityItems = priorityChoices();
 
@@ -340,7 +343,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
           {dropdown === "move" && (
             <div
               role="menu"
-              className="absolute bottom-full left-0 max-[540px]:inset-x-0 mb-2 bg-sunken border border-line rounded-lg shadow-xl py-1 min-w-[160px] max-w-[calc(100vw-2rem)] max-h-64 overflow-auto"
+              className="absolute bottom-full left-0 max-[540px]:inset-x-0 mb-2 bg-sunken border border-line rounded-lg shadow-xl py-1 min-w-[160px] max-w-[min(18rem,calc(100vw-2rem))] max-h-64 overflow-auto"
             >
               {moveItems.map((col, i) => (
                 <button
@@ -349,10 +352,15 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
                   role="menuitem"
                   onClick={() => handleMove(col.value)}
                   onKeyDown={(e) => handleMoveItemKeyDown(e, i)}
+                  aria-describedby={`bulk-move-rules-${col.key}`}
                   className={`${TOUCH_TARGET} flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
-                  {col.label}
+                  <span className="min-w-0">
+                    <span className="block break-words">{col.label}</span>
+                    {/* aria-hidden here, read once as the item's description (aria-describedby may point at a hidden node). */}
+                    <span id={`bulk-move-rules-${col.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-fg-tertiary">{moveRules.get(parseMoveChoice(col.value)?.columnId ?? -1)}</span>
+                  </span>
                 </button>
               ))}
             </div>
