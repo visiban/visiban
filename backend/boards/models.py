@@ -2629,6 +2629,12 @@ class BoardPreviewLog(models.Model):
     the window returns the existing row instead of adding one, so an admin
     flipping between previews does not fill the table. ``prune_board_preview_logs``
     bounds it.
+
+    OSS boundary (enterprise-check, #3202): it stays OSS while it records this
+    one action, board-scoped, ids only, with retention only through the
+    operator's prune command. Configurable retention, export, SIEM, cross-board
+    reporting or snapshots of names belong to the enterprise audit log
+    (``docs/architecture/open-core-boundary.md``, "Audit log (split)").
     """
 
     class SubjectKind(models.TextChoices):

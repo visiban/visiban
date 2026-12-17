@@ -1346,9 +1346,9 @@ caller (#1075).
 
 | Surface | Entry point | Enforced via |
 |---|---|---|
-| REST | `boards/views/boards.py` `BoardViewSet.preview`, `BoardViewSet.preview_history` | `boards/services/board_preview.py` `resolve_subject` (one `SubjectNotPreviewable` → `404` for every refusal) and `build_descriptor`, which reads the two settings off the subject row and returns plain values; the view serializes it with `BoardPreviewDescriptorSerializer` and never passes the subject as `request.user` or as a serializer context reader. Admin-only (`PREVIEWER_ROLES`), `403` below admin, `404` without access |
+| REST | `boards/views/boards.py` `BoardViewSet.preview`, `BoardViewSet.preview_history` | `boards/services/board_preview.py` `resolve_subject` (one `SubjectNotPreviewable` → `404` for every refusal) and `build_descriptor`, which reads the two settings off the subject row and returns plain values; the view serializes it with `BoardPreviewDescriptorSerializer` and never passes the subject as `request.user` or as a serializer context reader. Board admins and all-content users only (`PREVIEWER_ROLES`: `admin`, `site_admin`), `403` below admin, `404` without access. The refusals share status and body; their query counts differ (an inactive or privileged account is refused before the role lookup), which only a board admin could observe, about ids they can already see as members |
 | WebSocket | `accounts/ws_auth.py` `issue_ws_ticket` | Mints a ticket for the authenticated caller only; the preview flow calls no ticket, session or token issuer, so the client keeps its own socket and its own `PER_USER_EVENTS` |
-| MCP | `mcp_server/tools.py` | No preview tool exists; every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor` and add a row here |
+| MCP | `mcp_server/tools.py` | Not enforced by code today: no preview tool exists, and every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor`, add a test, and update this row |
 
 Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, absent input, no notification, activity or event written, history admin-only, the shared column-rules case table).
 

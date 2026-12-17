@@ -1942,7 +1942,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         A read-only preview at their role, with their column rules and filter settings. They are not notified.
                       </p>
                     </div>
-                    <button type="button" onClick={onPreviewAsMember} className={buttonClasses("secondary", { className: "shrink-0" })}>
+                    <button type="button" onClick={onPreviewAsMember} className={buttonClasses("secondary", { className: "shrink-0 max-sm:min-h-11" })}>
                       Preview as a member…
                     </button>
                   </div>

@@ -103,6 +103,8 @@ describe("BoardPreviewBanner", () => {
     expect(banner).toHaveAttribute("role", "status");
     expect(banner).toHaveAttribute("data-layer", "board_lock");
     expect(banner.textContent).toBe(previewBannerText(descriptor({ deciding_layer: "board_lock" })) + "Exit preview");
+    // Focus moves to Exit preview when the banner appears.
+    expect(screen.getByRole("button", { name: "Exit preview" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Exit preview" }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
@@ -133,6 +135,21 @@ describe("PreviewAsDialog", () => {
     await userEvent.click(buttons[1]);
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(d));
     expect(boardsApi.startBoardPreview).toHaveBeenCalledWith(3, 1);
+  });
+
+  it("keeps focus on the pressed row and ignores a second press while starting", async () => {
+    let resolve: (d: BoardPreviewDescriptor) => void = () => {};
+    vi.mocked(boardsApi.startBoardPreview).mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    render(<PreviewAsDialog boardId={3} members={members} ownerId={99} callerId={50} onClose={() => {}} onStarted={() => {}} />);
+    const row = screen.getByRole("button", { name: /User 1/ });
+    await userEvent.click(row);
+    expect(row).toHaveFocus();
+    expect(row).toHaveAttribute("aria-disabled", "true");
+    expect(row).toHaveTextContent("Starting…");
+    await userEvent.click(screen.getByRole("button", { name: /User 2/ }));
+    expect(boardsApi.startBoardPreview).toHaveBeenCalledTimes(1);
+    resolve(descriptor());
+    await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "false"));
   });
 
   it("starts the default sentinel", async () => {

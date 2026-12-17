@@ -32,7 +32,10 @@ export function PreviewAsDialog({
   const [error, setError] = useState<string | null>(null);
   const rows = previewableMembers(members, { ownerId, callerId });
 
+  // aria-disabled, never disabled: a disabled button drops the focus it holds, so a
+  // keyboard user would land on <body> while the request is in flight.
   const start = async (subject: number | "default") => {
+    if (pending != null) return;
     setPending(subject);
     setError(null);
     try {
@@ -49,7 +52,7 @@ export function PreviewAsDialog({
   };
 
   const rowClass =
-    "flex w-full items-center justify-between gap-3 rounded px-3 py-2 min-h-11 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60";
+    "flex w-full items-center justify-between gap-3 rounded px-3 py-2 min-h-11 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-60";
 
   return (
     <ModalWrapper
@@ -60,18 +63,18 @@ export function PreviewAsDialog({
       maxWidth="max-w-md"
       placement="bottom"
     >
-      <ul className="-mx-3 max-h-[60dvh] overflow-y-auto" aria-label="Who to preview">
+      <ul className="-mx-3 max-h-[60dvh] overflow-y-auto" aria-label="Who to preview" aria-busy={pending != null}>
         <li>
-          <button type="button" className={rowClass} disabled={pending != null} onClick={() => start("default")}>
+          <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => start("default")}>
             <span className="font-medium">A member with default settings</span>
-            <span className="text-fg-secondary">Member</span>
+            <span className="text-fg-secondary" aria-hidden="true">{pending === "default" ? "Starting…" : "Member"}</span>
           </button>
         </li>
         {rows.map((m) => (
           <li key={m.user.id}>
-            <button type="button" className={rowClass} disabled={pending != null} onClick={() => start(m.user.id)}>
+            <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => start(m.user.id)}>
               <span className="min-w-0 truncate">{previewName(m.user)}</span>
-              <span className="shrink-0 text-fg-secondary">{ROLE_LABEL[m.role] ?? m.role}</span>
+              <span className="shrink-0 text-fg-secondary">{pending === m.user.id ? "Starting…" : (ROLE_LABEL[m.role] ?? m.role)}</span>
             </button>
           </li>
         ))}

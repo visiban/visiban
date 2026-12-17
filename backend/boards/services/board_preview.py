@@ -159,7 +159,9 @@ def record_preview(board: Board, actor, subject: PreviewSubject) -> BoardPreview
 
     subject_id = subject.user.pk if subject.user is not None else None
     with transaction.atomic():
-        list(User.objects.select_for_update().filter(pk=actor.pk).values_list("pk", flat=True))
+        # no_key: still serializes two starts by this actor, without blocking
+        # unrelated inserts that reference the user row (FOR KEY SHARE).
+        list(User.objects.select_for_update(no_key=True).filter(pk=actor.pk).values_list("pk", flat=True))
         since = timezone.now() - PREVIEW_LOG_WINDOW
         existing = (
             BoardPreviewLog.objects.filter(
