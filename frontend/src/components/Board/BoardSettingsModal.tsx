@@ -2313,8 +2313,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             <div className="flex flex-col gap-5">
               <section>
                 <div className="flex items-center gap-2 mb-2 min-w-0"><h3 ref={shareHeadingRef} tabIndex={-1} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide focus:outline-none">Public sharing</h3><HelpLink topic="board.sharing" /></div>
-                <p className="text-xs text-fg-muted mb-4">
+                <p className="text-xs text-fg-muted mb-1">
                   Anyone with this link can view this board without signing in. They cannot edit, comment, or see member details.
+                </p>
+                {/* #3224: an admin enabling the link learns that values opted in earlier go public too. */}
+                <p className="text-xs text-fg-muted mb-4" data-testid="share-values-note">
+                  Swimlane values set to Show on public share links appear on this link too.
                 </p>
 
                 {/* Toggle row */}

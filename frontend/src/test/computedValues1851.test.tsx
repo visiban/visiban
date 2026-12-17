@@ -38,7 +38,7 @@ const board = {
 
 const def = (id: number, label: string, extra: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition => ({
   id, uid: `uid${id}`, position: id - 1, label, aggregate: "sum", field: 5, card_scope: "all",
-  scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null,
+  scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, show_on_share_link: false,
   created_at: "", updated_at: "", ...extra,
 });
 
@@ -316,7 +316,7 @@ describe("Swimlane values section", () => {
     await userEvent.click(within(form).getByRole("radio", { name: "Whole swimlane" }));
     await userEvent.click(within(form).getByRole("button", { name: "Save value" }));
     expect(post).toHaveBeenCalledWith("/api/v1/boards/7/computed-values/", {
-      label: "", aggregate: "average", field: 5, card_scope: "all", scope_label: null, scope_column_ids: [], filter_mode: "whole_lane",
+      label: "", aggregate: "average", field: 5, card_scope: "all", scope_label: null, scope_column_ids: [], filter_mode: "whole_lane", show_on_share_link: false,
     });
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Add value" })).toHaveFocus();

@@ -305,7 +305,7 @@ const seatsField = { id: 5, uid: 'cf5', name: 'Seats', field_type: 'number', num
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: 'Seats total', aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null,
-    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, position: id,
+    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, position: id,
     ...overrides,
   } as ComputedValueDefinition
 }

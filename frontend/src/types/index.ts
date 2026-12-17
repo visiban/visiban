@@ -1035,6 +1035,8 @@ export interface ComputedValueDefinition {
   group_by: ComputedValueGroupBy
   /** The dropdown field a 'field' grouping reads; null for every other grouping. */
   group_field: number | null
+  /** Shown to anyone holding the board's public share link (#3224). Swimlane values only; off by default. */
+  show_on_share_link: boolean
   created_at: string
   updated_at: string
 }
@@ -2953,6 +2955,33 @@ export interface BoardPublic {
   cards: PublicCard[];
   /** #2891: the board's card section switches, all eight keys. Display only; optional for an older server. */
   card_sections?: CardSections;
+  /** #3224: swimlane values a board admin opted into the share link, whole lane. Optional for an older server. */
+  computed_values?: PublicComputedValue[];
+}
+
+/** Mirrors `PublicNumberFormatSerializer` (#3224): the number format of the field a public value reads. */
+export interface PublicNumberFormat {
+  number_prefix: string;
+  number_suffix: string;
+  number_decimals: number | null;
+}
+
+/** Mirrors `PublicComputedValueLaneSerializer` (#3224). */
+export interface PublicComputedValueLane {
+  swimlane_id: number;
+  value: number | null;
+  cards: number;
+  without_number: number;
+}
+
+/** Mirrors `PublicComputedValueSerializer` (#3224). A swimlane value on the public share page. */
+export interface PublicComputedValue {
+  uid: string;
+  label: string;
+  aggregate: ComputedValueAggregate;
+  /** Null for a count of cards (no field). */
+  number_format: PublicNumberFormat | null;
+  lanes: PublicComputedValueLane[];
 }
 
 // ---------------------------------------------------------------------------

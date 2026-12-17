@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getPublicBoard } from "../api/boards";
-import type { BoardPublic, CardSections, PublicCard, PublicColumn, PublicSwimlane, Label } from "../types";
+import type { BoardPublic, CardSections, PublicCard, PublicColumn, PublicComputedValue, PublicSwimlane, Label } from "../types";
 import { colorForPriority } from "../constants/colors";
 import ShareBoardHeader from "../components/Board/ShareBoardHeader";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
@@ -11,6 +11,8 @@ import { focusSurvivor } from "../utils/focusSurvivor";
 import { cardSubColumnIndex, splitCellBySubColumn, stageSubColumns } from "../utils/stages";
 import { resolveCardSections } from "../components/Board/cardSections";
 import { CheckIcon } from "../components/Common/StatusIcons";
+import { SwimlaneValuesBand } from "../components/Board/SwimlaneValues";
+import type { BandValue } from "../utils/computedValues";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -93,15 +95,60 @@ function StaticCardItem({ card, labels, sections }: StaticCardItemProps) {
 // Static swimlane label panel
 // ---------------------------------------------------------------------------
 
-function StaticSwimlaneSidebar({ swimlane }: { swimlane: PublicSwimlane }) {
+function StaticSwimlaneSidebar({ swimlane, values }: { swimlane: PublicSwimlane; values?: PublicComputedValue[] }) {
   return (
     <div
-      className="bg-surface flex items-center px-3 py-2 min-w-0"
+      className="bg-surface flex flex-col justify-center items-start gap-1.5 px-3 py-2 min-w-0"
       style={{ borderLeft: `4px solid ${swimlane.color}` }}
     >
       <span className="min-w-0 text-sm text-fg-secondary break-words">{swimlane.name}</span>
+      <PublicLaneValues lane={swimlane} values={values} />
     </div>
   );
+}
+
+/**
+ * A share lane's swimlane values (#3224): the values a board admin opted into the
+ * link, whole lane, from the share payload only. The page never calls the
+ * authenticated computed-values endpoint, so a signed-in visitor sees no more.
+ * A value with no entry for this lane is left out (it would otherwise read as
+ * loading forever: nothing re-reads); a lane with none renders nothing.
+ */
+function PublicLaneValues({ lane, values, phone = false }: {
+  lane: PublicSwimlane;
+  values: PublicComputedValue[] | undefined;
+  phone?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const bandValues: BandValue[] = [];
+  for (const value of values ?? []) {
+    const entry = value.lanes.find((l) => l.swimlane_id === lane.id);
+    if (!entry) continue;
+    bandValues.push({
+      key: value.uid,
+      label: value.label,
+      aggregate: value.aggregate,
+      format: value.number_format,
+      hasField: value.number_format !== null,
+      lane: entry,
+      // The share has no filter: no "of shown" text, ever.
+      suffix: null,
+      spokenScope: null,
+      changed: false,
+    });
+  }
+  if (bandValues.length === 0) return null;
+  const band = (
+    <SwimlaneValuesBand
+      laneName={lane.name}
+      values={bandValues}
+      open={open}
+      onToggle={() => setOpen((o) => !o)}
+      phone={phone}
+      variant="panel"
+    />
+  );
+  return phone ? <div className="mt-1">{band}</div> : band;
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +262,7 @@ function StaticBoardGrid({ board }: { board: BoardPublic }) {
           <Fragment key={lane.id}>
             {/* Swimlane label */}
             <div className="border-b border-r border-line-subtle">
-              <StaticSwimlaneSidebar swimlane={lane} />
+              <StaticSwimlaneSidebar swimlane={lane} values={board.computed_values} />
             </div>
 
             {/* Cells */}
@@ -395,9 +442,13 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
         const cards = inColumn.filter((c) => c.swimlane === lane.id).sort((a, b) => a.position - b.position);
         return (
           <section key={lane.id} aria-label={lane.name} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2" style={{ borderLeft: `4px solid ${lane.color}` }}>
-              <h2 className="flex-1 min-w-0 break-words text-sm font-semibold text-fg">{lane.name}</h2>
-              <span className="text-xs text-fg-secondary">{cards.length}</span>
+            <div className="rounded-lg bg-surface px-3 py-2" style={{ borderLeft: `4px solid ${lane.color}` }}>
+              <div className="flex items-center gap-2">
+                <h2 className="flex-1 min-w-0 break-words text-sm font-semibold text-fg">{lane.name}</h2>
+                <span className="text-xs text-fg-secondary">{cards.length}</span>
+              </div>
+              {/* Lane-wide values (#3224): the column select does not filter them. */}
+              <PublicLaneValues lane={lane} values={board.computed_values} phone />
             </div>
             <div className="flex flex-col gap-2 rounded-lg bg-canvas p-2">
               {cards.length === 0 ? (

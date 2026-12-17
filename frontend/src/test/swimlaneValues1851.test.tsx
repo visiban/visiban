@@ -24,7 +24,7 @@ const deal = { id: 6, name: "Deal", field_type: "number", number_prefix: "$", nu
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: `Value ${id}`, aggregate: "sum", field: 5, card_scope: "all", scope_label: null,
-    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, position: id,
+    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, show_on_share_link: false, position: id,
     ...overrides,
   } as ComputedValueDefinition;
 }

@@ -32,7 +32,7 @@ const board = (role: string) => ({
 
 const def = (id: number, over: Record<string, unknown> = {}) => ({
   id, uid: `cv${id}`, position: id, label: `Widget ${id}`, aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null,
-  scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null,
+  scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null, show_on_share_link: false,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', ...over,
 })
 
