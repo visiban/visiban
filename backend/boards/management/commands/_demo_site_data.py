@@ -93,6 +93,44 @@ DEMO_SITE_USERS = {
     "jordan": ("jordan", "Jordan", "Lee", False),
 }
 
+#: The group tree (#3196): a top-level group and its subgroups, each with the
+#: showcase boards it holds. A board not listed here stands alone on purpose
+#: (Simple Kanban, the Trello import, every gallery board), so the demo also
+#: shows an ungrouped board. The two connected boards sit where their domain
+#: is: the program board above Software Team with Engineering, the delivery
+#: board under the overlay board's won deals with Revenue. ``labels`` are the
+#: group's shared label library.
+DEMO_SITE_GROUP_TOP = {
+    "name": "Acme Co",
+    "description": "The fictional company the demo boards belong to.",
+}
+DEMO_SITE_SUBGROUPS = (
+    {
+        "name": "Engineering",
+        "description": "Product delivery: the team board, the platform program and the multi-site rollout.",
+        "boards": ("Software Team", "Platform Program", "Rollout Waves"),
+        "labels": (("Customer-facing", "#EF4444"), ("Internal", "#6366F1")),
+    },
+    {
+        "name": "Operations",
+        "description": "Work that keeps the physical business running.",
+        "boards": ("Logistics Exceptions", "Property Management", "Construction"),
+        "labels": (),
+    },
+    {
+        "name": "Revenue",
+        "description": "Territory planning and the delivery of closed deals.",
+        "boards": ("Sales Territory", "Sales Territory (Overlay)", "Customer Implementation"),
+        "labels": (),
+    },
+    {
+        "name": "Trust & Safety",
+        "description": "Review queues and policy enforcement.",
+        "boards": ("Content Moderation",),
+        "labels": (),
+    },
+)
+
 #: Showcase boards earlier releases seeded and #1389 retired. ``--wipe``
 #: deletes these too, so a database seeded before #1389 and reseeded without
 #: ``--reset-database`` does not keep them around forever.

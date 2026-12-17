@@ -45,7 +45,7 @@ from boards.models import (
     SwimlaneCustomFieldDefinition,
     SwimlaneCustomFieldValue,
 )
-from groups.models import Group, GroupInviteLink, GroupLabel
+from groups.models import Group, GroupInviteLink, GroupLabel, GroupMembership, user_has_group_access
 
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
 from boards.management.commands._demo_site_gallery import GALLERY_BOARDS
@@ -1075,6 +1075,17 @@ class SeedDemoSiteTests(TestCase):
             with self.assertRaises(CommandError):
                 _seed(demo_site=True)
 
+    def test_wipe_reseed_leaves_one_copy_of_each_group(self):
+        """#3196: Board.group is SET_NULL, so --wipe must delete the groups itself."""
+        with _demo_site_without_gallery():
+            _seed(demo_site=True)
+            _seed(demo_site=True, wipe=True)
+            _seed(demo_site=True, wipe=True)
+        self.assertEqual(Group.objects.filter(name="Acme Co").count(), 1)
+        for name in ("Engineering", "Operations", "Revenue", "Trust & Safety"):
+            self.assertEqual(Group.objects.filter(name=name).count(), 1, name)
+        self.assertEqual(GroupLabel.objects.filter(name="Internal").count(), 1)
+
     @pytest.mark.slow
     def test_wipe_rerun_is_idempotent(self):
         # No gallery boards (#3168): only BOARD_NAMES and accounts are asserted on.
@@ -1151,6 +1162,48 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
     """
 
     BOARD_NAMES = SeedDemoSiteTests.BOARD_NAMES
+
+    def test_group_tree_holds_the_showcase_boards(self):
+        """#3196: Acme Co and four subgroups; standalone boards stay ungrouped."""
+        top = Group.objects.get(name="Acme Co", parent__isnull=True)
+        self.assertEqual(
+            {g.name: set(g.boards.values_list("name", flat=True)) for g in top.subgroups.all()},
+            {
+                "Engineering": {"Software Team", "Platform Program", "Rollout Waves"},
+                "Operations": {"Logistics Exceptions", "Property Management", "Construction"},
+                "Revenue": {"Sales Territory", "Sales Territory (Overlay)", "Customer Implementation"},
+                "Trust & Safety": {"Content Moderation"},
+            },
+        )
+        self.assertFalse(top.boards.exists())
+        self.assertFalse(Board.objects.filter(name__in=["Simple Kanban", "Product Roadmap (Trello import)"], group__isnull=False).exists())
+        self.assertEqual(
+            set(top.subgroups.get(name="Engineering").labels.values_list("name", flat=True)),
+            {"Customer-facing", "Internal"},
+        )
+
+    def test_visitor_is_member_never_group_admin_and_no_invite_link(self):
+        """#3196: the published login is MEMBER on the top group only, admin owns."""
+        visitor = User.objects.get(username="visitor")
+        self.assertEqual(
+            set(GroupMembership.objects.filter(user=visitor).values_list("group__name", "role")),
+            {("Acme Co", GroupMembership.Role.MEMBER)},
+        )
+        self.assertEqual(
+            GroupMembership.objects.get(group__name="Acme Co", user__username="admin").role,
+            GroupMembership.Role.ADMIN,
+        )
+        self.assertFalse(GroupInviteLink.objects.filter(group__name__in=["Acme Co", "Engineering", "Operations", "Revenue", "Trust & Safety"]).exists())
+
+    def test_visitor_reaches_every_subgroup_by_inheritance(self):
+        """#3196: access resolves through the top-level membership; per-board
+        memberships are kept and outrank the inherited role, so nothing the
+        visitor could do before changes."""
+        visitor = User.objects.get(username="visitor")
+        for group in Group.objects.filter(parent__name="Acme Co"):
+            self.assertTrue(user_has_group_access(visitor, group), group.name)
+        board = Board.objects.get(name="Software Team")
+        self.assertTrue(board.memberships.filter(user=visitor, role="member").exists())
 
     def test_overlay_pipeline_shows_every_stage(self):
         """#1416: the overlay board's nine-stage pipeline has cards in every

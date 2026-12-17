@@ -186,6 +186,8 @@ from ._seed_history import (
 from . import _demo_site_connected as connected
 from ._demo_site_data import (
     BOARDS as DEMO_SITE_BOARDS,
+    DEMO_SITE_GROUP_TOP,
+    DEMO_SITE_SUBGROUPS,
     DEMO_SITE_USERS,
     RETIRED_BOARD_NAMES as RETIRED_DEMO_SITE_BOARD_NAMES,
     SAVED_FILTERS as DEMO_SITE_SAVED_FILTERS,
@@ -1049,6 +1051,14 @@ class Command(BaseCommand):
             delete_seed_boards(demo_boards.filter(
                 name__in=[b["name"] for b in DEMO_SITE_BOARDS] + list(RETIRED_DEMO_SITE_BOARD_NAMES)
             ))
+            # Board.group is SET_NULL, so deleting the boards leaves the groups
+            # behind; delete the top group and its subgroups cascade (#3196).
+            # Scoped to the demo admin like the boards, so another owner's
+            # group of the same name survives.
+            Group.objects.filter(
+                name=DEMO_SITE_GROUP_TOP["name"], parent__isnull=True,
+                owner__username=DEMO_SITE_USERS["admin"][0],
+            ).delete()
 
         users = self._ensure_demo_site_users()
         self._lock_down_site_settings()
@@ -1092,6 +1102,43 @@ class Command(BaseCommand):
         if n:
             self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
         connected.keep_overlay_board_first(seeded)
+        self._seed_demo_site_groups(users, demo_boards)
+
+    def _seed_demo_site_groups(self, users, demo_boards):
+        """Group the showcase boards under one tree (#3196).
+
+        ``admin`` owns every group (ADMIN on the top one). The other demo
+        accounts, ``visitor`` included, are plain MEMBERs of the top group only,
+        so they reach every subgroup by inheritance and no admin-only group
+        surface is offered to the published login. The per-board memberships
+        stay: an explicit board role outranks a group-inherited one
+        (``get_board_role``), so nothing the visitor could do before changes.
+        No invite link is created: the one the default seed adds exists for
+        schema-fuzz reachability and would be an unusable artifact here.
+        Idempotent without --wipe (``get_or_create``); --wipe deletes the tree
+        first. Memberships are written on a tree this method just created.
+        """
+        admin = users["admin"]
+        top, _ = Group.objects.get_or_create(
+            name=DEMO_SITE_GROUP_TOP["name"], parent=None, owner=admin,
+            defaults={"description": DEMO_SITE_GROUP_TOP["description"]},
+        )
+        GroupMembership.objects.get_or_create(
+            group=top, user=admin, defaults={"role": GroupMembership.Role.ADMIN},
+        )
+        for key, user in users.items():
+            if key != "admin":
+                GroupMembership.objects.get_or_create(
+                    group=top, user=user, defaults={"role": GroupMembership.Role.MEMBER},
+                )
+        for spec in DEMO_SITE_SUBGROUPS:
+            sub, _ = Group.objects.get_or_create(
+                name=spec["name"], parent=top, owner=admin,
+                defaults={"description": spec["description"]},
+            )
+            for label_name, color in spec["labels"]:
+                GroupLabel.objects.get_or_create(group=sub, name=label_name, defaults={"color": color})
+            demo_boards.filter(name__in=spec["boards"]).update(group=sub)
 
     def _ensure_demo_site_users(self):
         """Create/refresh the admin and member accounts; return {key: User}.

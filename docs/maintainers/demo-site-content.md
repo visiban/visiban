@@ -101,6 +101,20 @@ Not on the hosted demo, by design: an MCP connection. The demo mints no tokens, 
 
 Every link (merge requests, permit portals, CRM records, tracking pages) points at a fictional `*.example.com` address. The links are decorative; they do not imply an integration. All names, companies and accounts are fictional.
 
+## Group tree
+
+The boards above sit in one group tree (#3196), so a visitor can see a group page, subgroups, inherited access and a shared label library. `admin` owns every group. `visitor`, `maya` and `jordan` are plain **MEMBERs** of the top group only and reach every subgroup by inheritance; nobody but `admin` is a group admin, and no invite link is seeded (the default seed's link exists for schema-fuzz reachability and would be unusable here). The per-board memberships stay as well, because an explicit board role outranks a group-inherited one, so the visitor's ability to move cards is unchanged.
+
+| Group | Boards |
+|---|---|
+| **Acme Co** (top level) | none directly |
+| Engineering (labels: Customer-facing, Internal) | Software Team, Platform Program, Rollout Waves |
+| Operations | Logistics Exceptions, Property Management, Construction |
+| Revenue | Sales Territory, Sales Territory (Overlay), Customer Implementation |
+| Trust & Safety | Content Moderation |
+
+Simple Kanban, the Trello import and every gallery board stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
+
 ## Visitor extras
 
 - **Saved filters** for the published visitor (#1889): Urgent and high, and Overdue, on Software Team; Coverage gaps and Exec escalations on Sales Territory (Overlay); Due this week on Logistics Exceptions. Saved filters are private to their owner, and the demo fence refuses creating one, so these are the visitor's whole list until the next reset.

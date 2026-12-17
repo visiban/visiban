@@ -469,6 +469,7 @@ KNOWN_MEMBERSHIP_CREATORS = {
     "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
     "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
     "boards/management/commands/seed_demo_data.py:Command._create_demo_group": "demo data on a fresh tree",
+    "boards/management/commands/seed_demo_data.py:Command._seed_demo_site_groups": "demo-site seed: admin ADMIN, others MEMBER on a tree it creates (#3196)",
     "boards/management/commands/_load_test_fixtures.py:seed_move_preview_group": "load-test seed on a fresh group it creates (#3148)",
     "groups/services.py:set_member_role": "the one role writer (`.role =`): calls refuse_role_below_inherited_admin",
     "factories.py:GroupFactory._add_owner_membership": "test factory: the owner's admin row",
