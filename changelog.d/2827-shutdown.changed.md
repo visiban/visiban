@@ -1,0 +1,1 @@
+The Ubuntu 26.04 AppArmor troubleshooting section now says the backend, frontend and Valkey containers are not affected on shutdown or restart. The check found AppArmor blocks signals only in the bundled PostgreSQL.
