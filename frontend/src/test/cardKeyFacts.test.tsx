@@ -485,7 +485,7 @@ describe('CardDetail section counts (#1916)', () => {
     expect(await screen.findByText('f1.png')).toBeInTheDocument()
     expect(screen.getByTestId('links-files-count')).toHaveTextContent('2')
     // Links and files starts collapsed (#3175); its count is on the heading meanwhile.
-    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveTextContent('Links and files 2'))
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveTextContent('Links and files (2)'))
     fireEvent.click(screen.getByTestId('card-section-toggle-links'))
     fireEvent.click(screen.getByRole('button', { name: 'More actions for f1.png' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))

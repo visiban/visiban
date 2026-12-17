@@ -137,7 +137,7 @@ describe('Card tab sections: default and disclosure (#3175)', () => {
       { id: 2, text: 'Two', is_checked: false, position: 1 },
     ])
     render(<CardDetail {...baseProps()} currentUser={alex} />)
-    await waitFor(() => expect(toggle('progress')).toHaveTextContent('Progress 1/2'))
+    await waitFor(() => expect(toggle('progress')).toHaveTextContent('Progress (1/2 done)'))
     expect(screen.getByText('One')).not.toBeVisible()
     fireEvent.click(toggle('progress'))
     expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')

@@ -7,7 +7,7 @@ interface Props {
   /** The id of the section body this heading shows and hides. */
   bodyId: string;
   label: string;
-  /** "2/5" or "3"; omitted while unknown, like the section chips. */
+  /** "2/5 done" or "3", shown as "(3)" so a collapsed section reads as one line (#3198); omitted while unknown. */
   count?: string;
   open: boolean;
   /**
@@ -27,8 +27,7 @@ const SECTION_HELD_REASON = "Stays open while something here needs attention";
  * holding one button with `aria-expanded` and `aria-controls`, the WAI-ARIA
  * disclosure pattern, so the heading list and the Tab order both reach it and
  * a screen reader hears "About, expanded". The chevron is the visual state
- * cue (fg-tertiary, at least 3:1); the count follows the `Label N` rule and
- * stays visible while collapsed, which is when it matters most.
+ * cue (fg-tertiary, at least 3:1); the count, "Label (N)", stays visible while collapsed, which is when it matters most.
  */
 export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, held = false, onToggle }: Props) {
   const reasonId = `${id}-held`;
@@ -55,9 +54,9 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
         </svg>
         <span>
           <span id={id}>{label}</span>
-          {/* A real space, so the name reads "Progress 2/5". */}
+          {/* A real space, so the name reads "Links and files (3)". */}
           {count !== undefined && " "}
-          {count !== undefined && <span className="font-normal text-fg-tertiary">{count}</span>}
+          {count !== undefined && <span className="font-normal text-fg-tertiary">({count})</span>}
         </span>
       </button>
       {/* `hidden`, so it is neither the heading's text nor the button's name; aria-describedby still reads it. */}
