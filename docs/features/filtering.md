@@ -26,7 +26,7 @@ The **Lane filters** row closes the panel and opens the lane filter rules. Escap
 
 - **It opens by itself** whenever one of those filters is active, including **Matching any** and a filter from a saved preset or a shared link. Collapsed with a filter active, the heading reads "1 active" and a short summary under it names what is filtering ("Priority: High"). An active filter is also listed under **Active** when you open the panel.
 - **It is remembered on your account** (1.3+), so it follows you across browsers and devices. The choice is saved once per time you open the panel, when you close it with Advanced in a different state than it started; filters that open it on their own do not change it. In the public demo the choice is kept for the page only.
-- **Upgrading.** The first time you use a 1.3 board, Advanced starts open if any saved filter on that first board, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
+- **Upgrading.** Advanced starts open once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced. A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check. Another browser can repeat the check after you closed Advanced.
 - **Typing a field's name** in the panel search opens Advanced; press **Enter** on the matching field and the search clears, Advanced is open and that field's choices are open with focus on them.
 - The toolbar **Filters** badge and the filter bar count and chip Advanced filters like any other. Page-address parameters and saved filters are unchanged.
 

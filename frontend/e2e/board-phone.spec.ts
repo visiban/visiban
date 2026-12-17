@@ -251,6 +251,24 @@ test.describe('board phone layout', () => {
     await expect(filter).toBeFocused()
   })
 
+  test('the Filter sheet header takes the top safe-area inset and fits 390 and 320 wide (#3214)', async ({ page }) => {
+    for (const [w, h] of [[390, 844], [320, 568]] as const) {
+      await page.setViewportSize({ width: w, height: h })
+      await page.getByRole('button', { name: 'Filters and view options' }).click()
+      const sheet = page.getByTestId('filter-panel')
+      await expect(sheet).toHaveAttribute('data-sheet', 'full')
+      const header = page.getByTestId('filter-panel-header')
+      // Without a notch the inset is 0, so the 0.75rem floor applies; a notch only raises it.
+      expect(await header.evaluate((el) => parseFloat(getComputedStyle(el).paddingTop))).toBeGreaterThanOrEqual(12)
+      const hb = (await header.boundingBox())!
+      const handle = (await page.getByTestId('filter-sheet-handle').boundingBox())!
+      expect(handle.y).toBeGreaterThanOrEqual(hb.y)
+      expect(Math.round(hb.width)).toBe(w)
+      await sheet.getByRole('button', { name: 'Done' }).click()
+      await expect(sheet).toBeHidden()
+    }
+  })
+
   test('every control in the open panels, menus, drawer and notifications is at least 44px (#2341)', async ({ page }) => {
     await page.route(/\/api\/v1\/notifications\/$/, (route) => route.fulfill({
       status: 200, contentType: 'application/json',

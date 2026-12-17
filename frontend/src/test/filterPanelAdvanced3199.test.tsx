@@ -237,3 +237,30 @@ describe("Upgrade-day seeding (#3199)", () => {
     expect(recentUsesAdvancedField(9)).toBe(false);
   });
 });
+
+describe("Advanced header accessibility (#3214)", () => {
+  it("the collapsed header is described by its summary, and the wrapper is not a labelled group", async () => {
+    const u = userEvent.setup()
+    setup({ ...EMPTY_FILTER, priorities: ["high"] } as FilterState)
+    await openPanel(u)
+    await u.click(advancedButton()) // an active Advanced filter opens the section; collapse it to show the summary
+    const summary = screen.getByTestId("filter-panel-advanced-summary")
+    expect(summary.id).not.toBe("")
+    expect(advancedButton().getAttribute("aria-describedby")).toBe(summary.id)
+    expect(screen.getByTestId("filter-panel-advanced").getAttribute("role")).toBeNull()
+  })
+
+  it("has no description when there is no summary", async () => {
+    const u = userEvent.setup()
+    setup()
+    await openPanel(u)
+    expect(advancedButton().hasAttribute("aria-describedby")).toBe(false)
+  })
+
+  it("the sheet header pads past the top safe-area inset on a phone", async () => {
+    const u = userEvent.setup()
+    setup()
+    await openPanel(u)
+    expect(screen.getByTestId("filter-panel-header").className).toContain("max-sm:pt-[max(0.75rem,env(safe-area-inset-top))]")
+  })
+})

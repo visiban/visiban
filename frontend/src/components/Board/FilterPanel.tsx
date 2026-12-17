@@ -993,7 +993,7 @@ export default function FilterPanel({
       className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11 max-sm:[&_select]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
-      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-line">
+      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 space-y-2 border-b border-line">
         {isPhone && (
           // The grab handle: drag down or tap to close the full-screen sheet.
           <button
@@ -1186,12 +1186,13 @@ export default function FilterPanel({
           )}
           <ul aria-label="Filterable fields" className="space-y-0.5">{frontRows.map((row) => renderRow(row, "plain"))}</ul>
           {hasAdvanced && (
-            <div role="group" aria-labelledby={`${id}-adv`} data-testid="filter-panel-advanced" className="space-y-0.5">
+            <div data-testid="filter-panel-advanced" className="space-y-0.5">
               <h3 id={`${id}-adv`} className="sticky top-0 z-10 bg-surface">
                 <button
                   type="button"
                   aria-expanded={advancedOpen}
                   aria-controls={`${id}-adv-body`}
+                  aria-describedby={advSummary ? `${id}-adv-summary` : undefined}
                   aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${orApplies ? ", matching any" : ""}` : undefined}
                   onClick={toggleAdvanced}
                   {...roving("adv")}
@@ -1204,7 +1205,7 @@ export default function FilterPanel({
                   </span>
                 </button>
               </h3>
-              {advSummary && <p data-testid="filter-panel-advanced-summary" className="px-2 pb-1 text-sm text-fg-secondary break-words">{advSummary}</p>}
+              {advSummary && <p id={`${id}-adv-summary`} data-testid="filter-panel-advanced-summary" className="px-2 pb-1 text-sm text-fg-secondary break-words">{advSummary}</p>}
               <div id={`${id}-adv-body`} hidden={!advancedOpen} className="space-y-0.5">
                 {advancedOpen && (
                   <>

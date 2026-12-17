@@ -3097,7 +3097,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     // `loaded`, not `!loading`: the hook starts with loading=false, so the first commit would otherwise decide from recents alone.
     if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId) || seedInFlight.current) return;
-    if (!shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) { markAdvancedSeedDone(seedingUserId); return; }
+    // A negative result never retires the seed (#3212): saved filters are fetched per board, so the first board's
+    // answer is not the account's. It retires only when the account write lands or the person toggles Advanced.
+    if (!shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) return;
     // Marked done only once the write lands, so a failed PATCH is retried on the next visit. The in-flight ref
     // keeps StrictMode's double effect from sending it twice.
     seedInFlight.current = true;
