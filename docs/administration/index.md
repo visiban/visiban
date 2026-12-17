@@ -32,6 +32,7 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Maintenance Mode](maintenance-mode.md) | Read-only mode for an upgrade or migration |
 | [Scheduled Jobs](scheduled-jobs.md) | Notification scans and retention prunes, including the Compose `scheduler` profile |
 | [Sizing](sizing.md) | Memory, CPU, database pool, PostgreSQL locks and Valkey |
+| [Analytics Process](analytics-process.md) | The second server process for board analytics: sizing, health, PgBouncer and turning it off |
 | [Card History Retention](card-history-retention.md) | What deleted cards keep, and erasing it with `purge_card_history` |
 | [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage) | Outbound GitHub and GitLab API traffic from the lens |
 | [Demo Data](demo-data.md) | Seeding and removing demo boards |

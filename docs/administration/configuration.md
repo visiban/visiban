@@ -130,6 +130,8 @@ helm upgrade --install visiban ./helm/visiban \
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
+Runbook: [Run the analytics process](analytics-process.md).
+
 The bundled proxies send the board analytics routes to a second `daphne` process, so a CPU-heavy Analytics request cannot slow the interactive requests (opening cards, moving them, notifications) that the main process serves. Both processes run the same image and settings and serve the whole API: routing changes only which process answers, never the answer.
 
 | Variable | Default | Description |

@@ -190,6 +190,7 @@ export const sidebar = [
             ['limits', 'Limits'],
             ['application-limits', 'Application Limits'],
             ['sizing', 'Sizing'],
+            ['analytics-process', 'Analytics Process'],
             ['card-history-retention', 'Card History Retention'],
             ['demo-data', 'Demo Data'],
             ['demo-mode', 'Public Demo Mode (Helm)'],
