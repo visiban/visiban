@@ -50,7 +50,7 @@ def public_definitions(board):
 def public_computed_values(board):
     """Opted-in swimlane values for the share body, in band order."""
     definitions = list(
-        public_definitions(board).select_related("field").order_by("position", "id")
+        public_definitions(board).select_related("field", "group_field").order_by("position", "id")
     )
     if not definitions:
         return []

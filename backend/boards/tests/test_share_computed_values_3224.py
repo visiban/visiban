@@ -238,6 +238,26 @@ class SwimlaneOnlyTests(ShareComputedValuesBase):
         response = self.admin_client.patch(f"{base}{widget.id}/", {"show_on_share_link": False}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_only_admins_can_set_the_flag(self):
+        definition = self.define(shared=False)
+        url = f"/api/v1/boards/{self.board.id}/computed-values/{definition.id}/"
+        for role in (BoardMembership.Role.MEMBER, BoardMembership.Role.VIEWER):
+            with self.subTest(role=role):
+                user = _make_user(f"share3224_{role}")
+                BoardMembership.objects.create(board=self.board, user=user, role=role)
+                client = APIClient()
+                client.force_authenticate(user)
+                response = client.patch(url, {"show_on_share_link": True}, format="json")
+                self.assertEqual(response.status_code, 403, response.content)
+                response = client.post(
+                    f"/api/v1/boards/{self.board.id}/computed-values/",
+                    {"aggregate": "count", "show_on_share_link": True}, format="json",
+                )
+                self.assertEqual(response.status_code, 403, response.content)
+                definition.refresh_from_db()
+                self.assertFalse(definition.show_on_share_link)
+        self.assertEqual(ComputedValueDefinition.objects.filter(board=self.board).count(), 1)
+
     def test_api_sets_the_flag_on_a_swimlane_value(self):
         base = f"/api/v1/boards/{self.board.id}/computed-values/"
         response = self.admin_client.post(

@@ -1500,7 +1500,7 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 
 Each swimlane also carries `default_team`, the usernames of its [default team](../features/export-import.md#export-import) in team order, limited to people still listed as active, non-viewer members of the board. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since readers that act on the team (pre-assignment, the chooser, the Edit swimlane warning) filter it by the board's member list. The swimlane's `default_team` field still lists the stored person, as it does for a member who was later demoted.
 
-**Computed values (since 1.3, #2856).** The export carries a top-level `computed_values` array, before `cards`, with the board's [computed value definitions](#computed-values-since-13) in position order, swimlane values and Summary widgets alike: `{label, aggregate, field, card_scope, scope_label, scope_columns, filter_mode, placement, group_by, group_field}` (`group_by` and `group_field` since #2664). `field` and `group_field` are card custom field **names**, `scope_label` a label name and `scope_columns` a list of column names (each `null` or `[]` when unused); the file carries no ids, and the numbers are not exported. Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
+**Computed values (since 1.3, #2856).** The export carries a top-level `computed_values` array, before `cards`, with the board's [computed value definitions](#computed-values-since-13) in position order, swimlane values and Summary widgets alike: `{label, aggregate, field, card_scope, scope_label, scope_columns, filter_mode, placement, group_by, group_field}` (`group_by` and `group_field` since #2664; `show_on_share_link` since #3224, a boolean). Import honors only a real `true` on a swimlane value; a file written before #3224 imports with it `false`. `field` and `group_field` are card custom field **names**, `scope_label` a label name and `scope_columns` a list of column names (each `null` or `[]` when unused); the file carries no ids, and the numbers are not exported. Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
 
 On JSON import every name is matched only against the fields, labels and columns of the file itself, as created on the new board; other keys such as ids are ignored. The rules:
 
@@ -3642,7 +3642,7 @@ Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` 
 
 ## Computed values (since 1.3)
 
-Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane (#1851). *(1.3+, #2664)* A definition can instead be a **Summary widget** (`placement: "summary"`), grouped by swimlane, by column, or by the choices of a dropdown field (`group_by`). The Summary tab shows them above its table to members and viewers, never on share links; see [Summary widgets](../features/computed-values.md#summary-widgets). These routes follow the 1.0+ compatibility rules from 1.3.0 GA (they may change before GA). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`. Results are not part of `GET /api/v1/boards/{id}/full/`. For the user-facing behavior see [Computed values](../features/computed-values.md).
+Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane (#1851). *(1.3+, #2664)* A definition can instead be a **Summary widget** (`placement: "summary"`), grouped by swimlane, by column, or by the choices of a dropdown field (`group_by`). The Summary tab shows them above its table to members and viewers, never on share links (a swimlane value can opt in with `show_on_share_link`, below); see [Summary widgets](../features/computed-values.md#summary-widgets). These routes follow the 1.0+ compatibility rules from 1.3.0 GA (they may change before GA). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`. Results are not part of `GET /api/v1/boards/{id}/full/`. For the user-facing behavior see [Computed values](../features/computed-values.md).
 
 **Permissions:** any role with access to the board (viewers included) reads. Writes (create, update, delete, reorder) need board admin, owner or site admin; any lower role gets `403` before the body is validated, so an invalid body does not answer `400` for them. A board the caller cannot read answers `404` on every route, and a definition id from another board is a `404`. An unauthenticated request gets `401`.
 
@@ -3665,6 +3665,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
 | `placement` | string | no | `"swimlane"` (default; the band) or `"summary"` (a Summary widget, since #2664). Set on create only: a `PATCH` or `PUT` with a different value is a `400` (`{"placement": ["The placement cannot change. Remove this value and add a new one."]}`); sending the current value is accepted |
 | `group_by` | string | no | *(#2664)* What `groups` in `results/` is broken down by: `"swimlane"` (default), `"column"` (the column, not its sub-columns) or `"field"` (the choices of `group_field`). A `"swimlane"` placement only accepts `"swimlane"` (`400` otherwise) |
 | `group_field` | integer \| null | no | *(#2664)* Id of a **dropdown** custom field on this board. Required when `group_by` is `"field"`; reset to `null` for any other `group_by`. The field type is checked only when the request sends `group_field`: a field retyped later keeps the widget, whose `groups` is then empty. Deleting the field deletes the widget and sends `computed_value.deleted` |
+| `show_on_share_link` | boolean | no | *(since #3224)* Optional, default `false`. `true` shows the value's per-lane numbers to share-link visitors in the `computed_values` key of [`GET /api/share/{token}/`](#get-apisharetoken). Only a swimlane value can opt in: `true` on a `placement: "summary"` widget is a `400` (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`) |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 | `updated_at` | string | yes | ISO 8601 last-update timestamp |
 
@@ -3683,6 +3684,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
   "placement": "swimlane",
   "group_by": "swimlane",
   "group_field": null,
+  "show_on_share_link": false,
   "created_at": "2026-11-20T14:02:11.482913Z",
   "updated_at": "2026-11-20T14:02:11.482913Z"
 }
@@ -4126,6 +4128,8 @@ Returns a read-only board payload identified by its UUID share token. No authent
 
 **Caching** *(1.3+, #1965)*: the response body is cached for up to 15 seconds (`SHARE_BOARD_CACHE_TTL_SECONDS`; `0` disables it), so a write that does not broadcast a board event, and time-based fields such as `is_stale`, can lag by up to that window. Revocation, rotation, expiry and enabler deactivation are checked on every request, before the cache, and are never delayed. Suited to read-heavy boards that are shared widely.
 
+**Response headers** *(since #3224)*: every response from this endpoint (`200`, `404`, `410`) carries `Cache-Control: no-store`, so a browser or shared proxy does not keep a copy of the board.
+
 **Planned children:** the payload carries no planned field. The share page shows a card's plain `due_date` and never works out Overdue, so a planned child cannot look overdue there.
 
 **Errors:**
@@ -4175,7 +4179,18 @@ Returns a read-only board payload identified by its UUID share token. No authent
   "labels": [
     { "id": 3, "name": "Bug", "color": "#EF4444" }
   ],
-  "card_sections": { "priority": true, "due_date": true, "weight": false, "checklist": true, "child_cards": false, "relations": true, "pull_requests": true, "dimensions": true }
+  "card_sections": { "priority": true, "due_date": true, "weight": false, "checklist": true, "child_cards": false, "relations": true, "pull_requests": true, "dimensions": true },
+  "computed_values": [
+    {
+      "uid": "3a9f1c2d7e4b8a05",
+      "label": "Seats total",
+      "aggregate": "sum",
+      "number_format": { "number_prefix": "$", "number_suffix": "", "number_decimals": 0 },
+      "lanes": [
+        { "swimlane_id": 12, "value": 450, "cards": 3, "without_number": 0 }
+      ]
+    }
+  ]
 }
 ```
 
@@ -4190,6 +4205,7 @@ Response fields:
 | `cards` | array | Active (non-archived) card objects |
 | `labels` | array | Label objects |
 | `card_sections` | object | *(1.3+, #2891)* The board's [card section switches](#card-sections-since-13), all eight keys, read-only. The share page hides a section that is off (the priority stripe, the due date, the checklist count, the weight). Display only: the cards still carry every stored value. |
+| `computed_values` | array | *(since #3224)* The [computed values](#computed-values-since-13) an admin opted in with `show_on_share_link`, in definition position order; `[]` when none are. Additive and stable under the 1.0+ rules. Each entry: `uid` (string), `label` (string), `aggregate` (`"sum"`, `"average"`, `"min"`, `"max"` or `"count"`), `number_format` (`{number_prefix, number_suffix, number_decimals}`, with `number_decimals` an integer or `null`; `null` for a count of cards) and `lanes`, one `{swimlane_id, value, cards, without_number}` per swimlane (`value` is a number or `null`). Every value counts the whole lane: the endpoint takes no filter or query parameter. Summary widgets never appear, and the entries carry no `groups`, field names or ids. |
 
 Public card objects use `uid` as the identifier and carry no database `id`. `assignee` holds `display_name` only (email, username, and avatar are omitted), or `null` for an unassigned card. Comments and checklist item text are excluded; only the `checklist_total` and `checklist_done` counts appear. The `is_stale` field follows the same rule as on the authenticated card (see [Cards](cards.md)): `true` when the card has been in its current column longer than that column's effective stale threshold (*1.3+, #2913*: `effective_staleness_threshold_days`, the column's own days or the board's `staleness_threshold_days`; never for a never-stale column). Age counts from when the card entered its current column: swimlane moves, sub-column moves and reorders do not reset it, leaving and re-entering a column does; a card with no history counts from its creation. Before 1.3 it counted from the last move of any kind, so `is_stale` and stale counts can rise after the upgrade. A Done-column card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 
