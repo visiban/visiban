@@ -7,7 +7,7 @@ interface Props {
   /** The id of the section body this heading shows and hides. */
   bodyId: string;
   label: string;
-  /** "2/5 done" or "3", shown as "(3)" so a collapsed section reads as one line (#3198); omitted while unknown. */
+  /** "2/5" or "3", shown as "(3)" so a collapsed section reads as one line (#3198); omitted while unknown. */
   count?: string;
   open: boolean;
   /**

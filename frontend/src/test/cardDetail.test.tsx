@@ -1684,8 +1684,8 @@ describe('CardDetail', () => {
       // The checklist heading and the Progress section heading (#2905, #3175) both carry it; the
       // chip row is not shown on a card that fits.
       expect(screen.getAllByText('1/2')).toHaveLength(1)
-      expect(screen.getByText('(1/2 done)')).toBeInTheDocument()
-      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress (1/2 done)')
+      expect(screen.getByText('(1/2)')).toBeInTheDocument()
+      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress (1/2)')
     })
   })
 

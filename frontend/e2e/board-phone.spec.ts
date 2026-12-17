@@ -985,9 +985,9 @@ test.describe('phone card detail header (#2401)', () => {
     expect(m.sw).toBeLessThanOrEqual(m.cw)
     for (const name of ['Back to board', 'Block…', 'Close', /^Move card: in /]) {
       const b = (await panel.getByRole('button', { name }).boundingBox())!
-      expect(Math.min(b.width, b.height), name).toBeGreaterThanOrEqual(43.5)
-      expect(b.x, name).toBeGreaterThanOrEqual(hb.x)
-      expect(b.x + b.width, name).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
+      expect(Math.min(b.width, b.height), String(name)).toBeGreaterThanOrEqual(43.5)
+      expect(b.x, String(name)).toBeGreaterThanOrEqual(hb.x)
+      expect(b.x + b.width, String(name)).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
     }
     for (const full of [longLane, longCol]) {
       const crumb = panel.getByRole('button', { name: full, exact: true })

@@ -260,7 +260,9 @@ test.describe('card detail', () => {
 
       const dialogBox = (await dialog.boundingBox())!
       const bodyBox = (await dialog.getByRole('tabpanel').boundingBox())!
-      expect(bodyBox.height).toBeGreaterThanOrEqual(dialogBox.height * 0.5)
+      // The Card tab's pinned composer (#3198) sits under the scrolling body: the writing area counts with it.
+      const composerBox = (await dialog.getByTestId('card-tab-composer').boundingBox())!
+      expect(bodyBox.height + composerBox.height).toBeGreaterThanOrEqual(dialogBox.height * 0.5)
     })
   })
 
@@ -566,6 +568,58 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(first).toBeFocused()
   })
+
+  // #3198: move a card with Review ▾ and post a comment without leaving the Card tab.
+  for (const [label, width, height] of [['1280', 1280, 900], ['390', 390, 844]] as const) {
+    test(`moves with the column button and posts from the pinned composer, never leaving the Card tab at ${label}px (#3198)`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      const posted: string[] = []
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/comments/`, (route) => {
+        if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+        posted.push(route.request().postData() ?? '')
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 77, body: 'Ready for review', author: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', imported_from_username: null }) })
+      })
+      await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/move\/(\?.*)?$/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ card: { ...CARD, column: COLUMN_DONE.id, version: 2 } }) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.getByRole('dialog', { name: /./ })
+      await expect(dialog).toBeVisible()
+      const cardTab = dialog.getByRole('tab', { name: 'Card', exact: true })
+      await expect(cardTab).toHaveAttribute('aria-selected', 'true')
+
+      await dialog.getByRole('button', { name: `Move card: in ${COLUMN_TODO.name}` }).click()
+      const popover = page.locator('[data-move-popover]')
+      await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
+      // The destination's rules sit under its name, described, in the choosing moment.
+      await expect(page.getByRole('option', { name: COLUMN_DONE.name })).toHaveAccessibleDescription(/Stale after|No rules|WIP limit/)
+      await page.getByRole('option', { name: COLUMN_DONE.name }).click()
+      await popover.getByRole('button', { name: 'Move', exact: true }).click()
+      await expect(dialog.getByRole('button', { name: `Move card: in ${COLUMN_DONE.name}` })).toBeVisible()
+
+      const box = dialog.getByLabel('Add a comment')
+      await box.fill('Ready for review')
+      await dialog.getByRole('button', { name: 'Post' }).click()
+      await expect(dialog.getByTestId('card-tab-composer-echo')).toContainText('Posted · You, just now')
+      await expect(box).toHaveValue('')
+      expect(posted).toHaveLength(1)
+      await expect(cardTab).toHaveAttribute('aria-selected', 'true')
+    })
+  }
+
+  test('R reaches the pinned composer and V opens the Move list (#3198)', async ({ page }) => {
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.getByRole('dialog', { name: /./ })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
+    await page.keyboard.press('r')
+    await expect(dialog.getByLabel('Add a comment')).toBeFocused()
+    await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
+    await page.keyboard.press('v')
+    await expect(page.locator('[data-move-popover]')).toBeVisible()
+  })
 })
 
 test.describe('card detail sheet — docked (641-1279px)', () => {
@@ -720,7 +774,7 @@ test.describe('card detail sheet — section chips (#2905)', () => {
 
 // #3175: the Card tab opens on About with the other sections collapsed, a short card has no chip row,
 // a heading is a keyboard disclosure, and the choice is remembered for the next card. Phone, tablet, desktop.
-for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
   test.describe(`Card tab sections at ${viewport.width}px (#3175)`, () => {
     test.use({ viewport })
     test.beforeEach(async ({ page }) => { await routeTwoCardBoard(page) })

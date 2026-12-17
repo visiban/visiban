@@ -110,6 +110,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in its column and lane |
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>V</kbd> | *(1.3+)* Open the focused card's [actions menu](cards.md#card-actions-menu) with **Move to…** open |
+| <kbd>R</kbd> | *(1.3+)* In an open card, on the **Card** tab: put the cursor in the comment box pinned at its foot |
+| <kbd>V</kbd> | *(1.3+)* In an open card: open the **Move** list from the card's column button (for people who can move the card) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
@@ -117,6 +119,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
 
 <a id="move-between-cards"></a>
+
+**R and V inside an open card** <span class="vb-version" title="Added in 1.3">1.3+</span>. <kbd>R</kbd> and <kbd>V</kbd> act while focus is anywhere in the open card except a text box, a menu or a popover, and never with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held. Like the other single-letter keys, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 
 **Moving between cards** <span class="vb-version" title="Added in 1.3">1.3+</span>. The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>V</kbd> work while a card on the board has focus (press <kbd>Tab</kbd> to reach one):
 

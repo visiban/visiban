@@ -101,6 +101,8 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs }
         { key: `Shift+click / ${shiftEnter}`, description: "Open the focused or clicked card's editable summary" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
         { key: "V", description: "Open the focused card's Move to… menu" },
+        { key: "R", description: "In an open card, put the cursor in the comment box" },
+        { key: "V", description: "In an open card, open the Move list from the column button" },
         { key: "Esc", description: "In an open card, cancel the open edit or prompt, then close the card" },
         { key: modEnter, description: "In the override reason box, submit the reason" },
         { key: modEnter, description: "In the bulk-add checklist box, add the items" },
