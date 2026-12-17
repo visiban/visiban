@@ -4027,7 +4027,8 @@ describe('BoardView', () => {
 
     it('Collapse all has one home: no toolbar button and no View menu pair (#3124)', () => {
       render(<BoardView {...defaultProps()} />)
-      expect(screen.queryByTestId('show-chips-toggle-lanes')).toBeNull()
+      // #3124: the Lanes menu's pair is the one Collapse all.
+      expect(screen.getAllByTestId('lanes-menu-collapse-all')).toHaveLength(1)
       expect(screen.queryByRole('button', { name: 'Collapse all lanes' })).toBeNull()
       expect(openViewPanel().queryByRole('group', { name: 'Swimlanes' })).toBeNull()
     })
