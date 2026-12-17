@@ -101,8 +101,10 @@ test.describe('Lens toolbar', () => {
       await page.goto(`/boards/${BOARD_FULL.id}?view=${view.toLowerCase()}`, { timeout: 60_000 })
       await showsView(page, view)
       await showsContent(page, view)
-      // #3126: Activity and Board actions are in the phone header on every view, so board-actions is always mounted.
-      await expect(page.getByTestId('board-actions'), `${view} header actions on a phone`).toHaveCount(1)
+      // #3126: Activity and Board actions are in the phone header on every view, so both are always mounted there.
+      const header = page.getByRole('banner')
+      await expect(header.getByRole('button', { name: 'Board actions', exact: true }), `${view} Board actions on a phone`).toHaveCount(1)
+      await expect(header.getByRole('button', { name: /^Activity/ }), `${view} Activity on a phone`).toHaveCount(1)
       const box = await boxOf(strip)
       expect(Math.abs(box.y - base.y), `${view} tab y`).toBeLessThanOrEqual(1)
       expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(5) // equal-width tabs (#3126) re-divide per view
