@@ -336,10 +336,11 @@ export function useCardUploads(host: UploadHost): CardUploads {
   // Leaving the card: stop uploads in flight; an add still undoable stays.
   useEffect(() => {
     closed.current = false;
+    const inFlight = controllers.current;
     return () => {
       closed.current = true;
       queue.current = [];
-      controllers.current.forEach((c) => c.abort());
+      inFlight.forEach((c) => c.abort());
       if (addedRef.current) clearTimeout(addedRef.current.timer);
     };
   }, []);

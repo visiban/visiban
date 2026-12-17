@@ -136,3 +136,48 @@ test.describe('paste and drop onto an open card (#2895)', () => {
     expect(posts).toEqual([])
   })
 })
+
+test.describe('paste and drop on a phone (#2895)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('the Add sheet rows are 56 px tall; the upload row and the name step fit the screen', async ({ page }) => {
+    const dialog = await openCard(page)
+    // Hold the POST open so the in-flight upload row can be measured.
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    await page.route(`${base}/attachments/`, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      await gate
+      return json(stored(100, 'plan.pdf'), 201)(route)
+    })
+    const fits = async (loc: import('@playwright/test').Locator) => {
+      const box = await loc.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390)
+    }
+    const toggle = dialog.getByTestId('card-section-toggle-links')
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    await dialog.getByTestId('links-phone-add').tap()
+    const sheet = page.getByTestId('card-add-sheet')
+    await expect(sheet).toBeVisible()
+    for (const name of ['Take photo', 'Photo library', 'Files', 'Link']) {
+      const box = await sheet.getByRole('button', { name, exact: true }).boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(56)
+    }
+    await sheet.getByTestId('add-sheet-files').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') })
+    const row = dialog.getByTestId('links-upload-row')
+    await expect(row).toBeVisible()
+    await fits(row)
+    await expect(row.getByRole('button', { name: /Cancel upload of plan\.pdf/ })).toBeVisible()
+    release()
+    await expect(dialog.getByTestId('links-add-undo-row')).toContainText('Added plan.pdf')
+    await fits(dialog.getByTestId('links-add-undo-row'))
+    // A pasted screenshot opens the name step at the same width.
+    await dispatch(page, 'paste', { files: ['image.png'] })
+    const step = dialog.getByTestId('paste-name-step')
+    await expect(step).toBeVisible()
+    await fits(step)
+    await fits(step.getByLabel('Name'))
+  })
+})
