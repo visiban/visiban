@@ -4411,6 +4411,19 @@ class ComputedValueDefinition(models.Model):
         "CustomFieldDefinition", on_delete=models.CASCADE, null=True, blank=True,
         db_index=False, related_name="computed_value_groupings",
     )
+    # Whether anonymous holders of the board's public share link see this
+    # value (#3224). Off by default: a share link served no custom-field data
+    # before this field existed, so turning it on is an admin's informed
+    # choice (the form warns that a minimum, a maximum or a one-card lane
+    # shows one card's value). Swimlane placement only: the serializer refuses
+    # it on a Summary widget, and the share read filters on placement too.
+    show_on_share_link = models.BooleanField(
+        default=False, db_default=False,
+        help_text=(
+            "Show this swimlane value to anyone holding the board's public share "
+            "link (#3224). Off by default."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
