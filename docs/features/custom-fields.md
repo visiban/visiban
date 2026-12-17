@@ -343,7 +343,7 @@ This page covers the UI. For the wire format:
 
 **Yes, but:**
 
-- **`is_required`:** deprecated (#1433) and never enforced in 1.x, on card fields or swimlane fields; no screen sets or shows it. The API still accepts and returns it so existing scripts keep working. To require a card field before a card enters a column, add an [entry requirement](entry-requirements.md) with the *is filled* condition, which can warn or block per column. Swimlane fields have no equivalent.
+- **`is_required`:** deprecated and never enforced in 1.x, on card fields or swimlane fields; no screen sets or shows it. The API still accepts and returns it so existing scripts keep working. To require a card field before a card enters a column, add an [entry requirement](entry-requirements.md) with the *is filled* condition, which can warn or block per column. Swimlane fields have no equivalent.
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
 - **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) in **Board settings → Swimlane values**. Rollups per column, per swimlane or per dropdown choice are [Summary widgets](computed-values.md#summary-widgets) (up to 8 more per board), which the Summary tab shows above its swimlane table.
