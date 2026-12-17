@@ -324,6 +324,7 @@ describe('BoardView J / K lane stepping (#2928)', () => {
   })
 
   it('steps and lists lanes in the sorted order, not board position, under a lane sort', async () => {
+    // useLiveAnnouncer sets its text 50ms after the call, so the status is awaited, not read on the focus tick.
     // Board positions are Zeta, Alpha, Mid; ?lsort=name draws Alpha, Mid, Zeta.
     mockSearchParams = new URLSearchParams('lsort=name')
     mockBoardContextValue = defaultContext({
@@ -334,10 +335,10 @@ describe('BoardView J / K lane stepping (#2928)', () => {
     target(21).focus()
     key('j')
     await waitFor(() => expect(target(22)).toHaveFocus())
-    expect(status()).toHaveTextContent('Lane Mid, 2 of 3')
+    await waitFor(() => expect(status()).toHaveTextContent('Lane Mid, 2 of 3'))
     key('j')
     await waitFor(() => expect(target(20)).toHaveFocus())
-    expect(status()).toHaveTextContent('Lane Zeta, 3 of 3')
+    await waitFor(() => expect(status()).toHaveTextContent('Lane Zeta, 3 of 3'))
     key('k')
     await waitFor(() => expect(target(22)).toHaveFocus())
     // #3124: Go to lane lives in the Lanes menu.
