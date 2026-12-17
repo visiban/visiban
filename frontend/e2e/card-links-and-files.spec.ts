@@ -125,11 +125,11 @@ test.describe('card Links and files (#2890)', () => {
 test.describe('collapsed section summary at 320px (#3210)', () => {
   test.use({ viewport: { width: 320, height: 800 } })
 
-  test('long link names wrap under the label and never clip', async ({ page }) => {
+  test('long unbroken link names wrap under the label and never clip', async ({ page }) => {
     const long = (id: number, title: string) => ({ ...sheetRef, id, title, position: id })
     await openCard(page, [
-      long(1, 'A very long design review document title that keeps going well past the edge'),
-      long(2, 'Another extremely long reference name with no reason to stop anywhere soon'),
+      long(1, 'Q4roadmapfinalversionthreereviewedbydesignandengineeringleads'),
+      long(2, 'Anotherextremelylongreferencenamewithnoreasontostopanywhere'),
       long(3, 'Third'),
     ])
     const toggle = page.getByTestId('card-section-toggle-links')
@@ -143,7 +143,9 @@ test.describe('collapsed section summary at 320px (#3210)', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(320)
     const fits = await toggle.evaluate((el) => el.scrollWidth <= el.clientWidth)
     expect(fits).toBe(true)
-    const summaryFits = await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)
-    expect(summaryFits).toBe(true)
+    // Every line box of the (inline) summary stays inside the 320px viewport. scrollWidth is 0 on inline elements, so measure rects.
+    const rights = await summary.evaluate((el) => Array.from(el.getClientRects()).map((r) => r.right))
+    expect(rights.length).toBeGreaterThan(0)
+    for (const r of rights) expect(r).toBeLessThanOrEqual(320)
   })
 })
