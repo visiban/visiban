@@ -6250,7 +6250,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ columns, cards: cardList as never }), moveCard: moveSpy })
       const { container } = render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
       const user = userEvent.setup()
-      await user.click(await screen.findByRole('button', { name: /Move card to different column or swimlane/ }))
+      await user.click(await screen.findByRole('button', { name: /^Move card: in / }))
       const popover = container.ownerDocument.querySelector('[class*="w-64"]')! as HTMLElement
       const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes(currentColumn))!
       await user.click(colTrigger)

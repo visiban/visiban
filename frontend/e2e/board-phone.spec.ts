@@ -774,7 +774,7 @@ test.describe('phone reorder from the card detail panel (#2359)', () => {
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
-    const move = page.getByRole('button', { name: 'Move card to different column or swimlane' })
+    const move = page.getByRole('button', { name: /^Move card: in / })
     await expect(move).toBeVisible()
     const box = (await move.boundingBox())!
     expect(Math.round(Math.min(box.width, box.height))).toBeGreaterThanOrEqual(44)
@@ -983,11 +983,11 @@ test.describe('phone card detail header (#2401)', () => {
     const hb = (await header.boundingBox())!
     const m = await header.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }))
     expect(m.sw).toBeLessThanOrEqual(m.cw)
-    for (const name of ['Back to board', 'Block…', 'Close', 'Move card to different column or swimlane']) {
+    for (const name of ['Back to board', 'Block…', 'Close', /^Move card: in /]) {
       const b = (await panel.getByRole('button', { name }).boundingBox())!
-      expect(Math.min(b.width, b.height), name).toBeGreaterThanOrEqual(43.5)
-      expect(b.x, name).toBeGreaterThanOrEqual(hb.x)
-      expect(b.x + b.width, name).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
+      expect(Math.min(b.width, b.height), String(name)).toBeGreaterThanOrEqual(43.5)
+      expect(b.x, String(name)).toBeGreaterThanOrEqual(hb.x)
+      expect(b.x + b.width, String(name)).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
     }
     for (const full of [longLane, longCol]) {
       const crumb = panel.getByRole('button', { name: full, exact: true })

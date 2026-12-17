@@ -262,6 +262,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Field sets (#2570)** — Field set size toggles use `aria-pressed`; progress excludes some field types. → `frontend/ui-conventions/card-detail.md`
 - **Links and files (#2890)** — One list of links, files and the PR/MR row; names wrap; Remove is a delayed DELETE with Undo; Replace file is upload-then-delete. → `frontend/ui-conventions/card-detail.md`
 - **Next action panel (#2893)** — Plain text, typed → checklist → child; viewers see no controls; Escape at priority 41. → `frontend/ui-conventions/card-detail.md`
+- **Card tab composer, Review ▾ and the move rules line (#3198)** — One comment draft rendered twice (Card tab and Comments); R focuses it, V opens Move; Review ▾ replaces the Move icon; Move to… shows each column's rules. → `frontend/ui-conventions/card-detail.md`
 
 ### Modals, menus and toasts — `frontend/ui-conventions/overlays-and-menus.md`
 

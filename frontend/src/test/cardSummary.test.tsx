@@ -238,6 +238,26 @@ describe('CardSummary', () => {
     expect(submit).not.toHaveAttribute('aria-disabled')
   })
 
+  it('shows the chosen column\'s rules under the native select, as its description (#3211)', async () => {
+    // effective_staleness_threshold_days null: a never-stale column, so Qualified has no rules at all.
+    const ruled = { ...board, columns: [
+      { id: 1, name: 'Prospect', position: 0 },
+      { id: 2, name: 'Qualified', position: 1, effective_staleness_threshold_days: null },
+      { id: 3, name: 'Discovery', position: 2, wip_limit: 4, effective_staleness_threshold_days: null },
+    ] } as unknown as BoardFull
+    setup({ board: ruled })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    const select = screen.getByRole('combobox', { name: 'Column' })
+    // The card's own column first; a column with nothing set still has a line.
+    expect(screen.getByTestId('summary-move-rules')).toHaveTextContent('No rules')
+    await userEvent.selectOptions(select, screen.getByRole('option', { name: 'Discovery' }))
+    expect(screen.getByTestId('summary-move-rules')).toHaveTextContent(/^WIP limit 4$/)
+    expect(select).toHaveAccessibleDescription(expect.stringContaining('WIP limit 4'))
+    // The option text stays the column name: a phone's native picker clips long options.
+    expect(screen.getByRole('option', { name: 'Discovery' })).toHaveTextContent(/^Discovery$/)
+    expect(screen.getByTestId('summary-move-rules')).toHaveClass('break-words')
+  })
+
   it('offline: a Move form already open closes, returns focus to Move, and sends nothing (#2325)', async () => {
     const props = { card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }) }
     const { rerender } = render(<CardSummary {...props} />)

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import CommandPalette from "../components/Common/CommandPalette";
@@ -429,6 +429,18 @@ describe("CommandPalette — card actions (#2059)", () => {
     expect(options()).toEqual(["In progress"]);
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(onCardAction).toHaveBeenCalledWith({ cardIds: [1], action: "move", value: 10 });
+  });
+
+  it("move shows each column's rules under its name, read as the option's description (#3211)", () => {
+    renderPalette({ cardTarget: target(), columnRules: new Map([[10, "WIP limit 5 · Stale after 14 days"]]) });
+    fireEvent.click(screen.getByRole("option", { name: /^Move card to…/ }));
+    const opt = screen.getByRole("option", { name: "In progress" });
+    expect(opt).toHaveAccessibleDescription("WIP limit 5 · Stale after 14 days");
+    expect(within(opt).getByTestId("move-rules")).toHaveClass("break-words");
+    // Only Move: the other lists have no rules line.
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("option", { name: /^Set priority…/ }));
+    expect(screen.queryByTestId("move-rules")).toBeNull();
   });
 
   it("move lists a split stage once per sub-column and sends the stop value (#2278)", () => {

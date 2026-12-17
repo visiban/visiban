@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import HoverEscape from "./HoverEscape";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
@@ -19,7 +18,6 @@ import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDem
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
-import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
@@ -57,7 +55,6 @@ import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./Pla
 import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
-import MentionTextarea from "./MentionTextarea";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved } from "./descriptionDraftGuard";
 import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
@@ -67,8 +64,13 @@ import CustomFieldEditRow from "./CustomFieldEditRow";
 import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
 import SectionSkeleton from "./SectionSkeleton";
+import { useKeyboardUp } from "../../hooks/useKeyboardUp";
+import { columnRulesById } from "../../utils/columnRulesLine";
+import { cardMoveAccess } from "../../utils/cardMoveAccess";
+import CardCommentComposer from "./CardCommentComposer";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
 import CardSectionHeading from "./CardSectionHeading";
+import { progressSummary } from "./cardSectionSummary";
 import CardTimePerStage from "./CardTimePerStage";
 import CardStaleStatus from "./CardStaleStatus";
 import type { CardTabSectionKey } from "./cardTabSections";
@@ -273,6 +275,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
+  // The comment this sheet just posted, for the line above the Card tab's composer (#3198).
+  const [justPosted, setJustPosted] = useState<CardComment | null>(null);
+  const keyboardUp = useKeyboardUp();
+  const latestComment = comments.reduce<CardComment | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
   const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<number | null>(null);
   const deleteCommentTriggerRef = useConfirmFocusReturn(confirmDeleteCommentId);
   useConfirmAnnouncement(confirmDeleteCommentId === null ? null : "Delete this comment?");
@@ -294,6 +300,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const commentKey = commentDraftKey(currentUser?.id, card.id);
   const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
   useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
+  useEffect(() => setJustPosted(null), [card.id]);
   useEffect(() => onCommentPosted((key, posted) => {
     if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
   }), [commentKey]);
@@ -382,6 +389,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [activeSection, setActiveSection] = useState<CardTabSectionKey>("about");
   const [linksCount, setLinksCount] = useState<number | null>(null);
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
+  // #3210: collapsed-heading summaries, reported by the panels that own the lists.
+  const [linksSummary, setLinksSummary] = useState<string | null>(null);
+  const [connectedSummary, setConnectedSummary] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
   // #3175: which sections are open. The user's own choice (About only until
@@ -641,7 +651,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const movePopoverRef = useRef<HTMLDivElement>(null);
   const [showMovePopover, setShowMovePopover] = useState(false);
   // #3155 — the Move button's hover tooltip: "dismissed" (by Escape) lasts until the pointer leaves.
-  const [moveTip, setMoveTip] = useState<"away" | "shown" | "dismissed">("away");
   // Every close path (Escape, Cancel, no-op submit, success, version bump)
   // goes through here so focus never drops to <body>: it returns to whatever
   // opened the popover (the Column fact), else to the Move button.
@@ -717,7 +726,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // replaced the card out from under a failed move, because the popover that
   // showed the failure closes with it (#1773).
   const [moveNotice, setMoveNotice] = useState("");
-  const [moveToSeen, setMoveToSeen] = useMoveToSeenPref();
   // Loading (#1914, design frame 6): the sheet opens at once with the title,
   // breadcrumb and tabs from the board card; the three fetched sections show
   // skeletons until they settle (success or failure), the body is
@@ -1333,6 +1341,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
       finishCommentPost(commentKey, commentBody, true);
       setComments((prev) => [...prev, c]);
+      setJustPosted(c);
       // Text typed while the post was in flight is a new draft and stays (#3135).
       setCommentBody((body) => (body === commentBody ? "" : body));
       setHistoryReload((n) => n + 1);
@@ -1821,7 +1830,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // Offline pauses moves (#2325): nothing opens; the reason line under the header says why.
     if (movesPaused && !showMovePopover) return;
     moveOpenerRef.current = null;
-    setMoveToSeen(true);
     // Calculate fixed position from the button's viewport rect so the
     // popover isn't clipped by the panel's overflow-hidden container.
     const rect = moveButtonRef.current?.getBoundingClientRect();
@@ -2006,7 +2014,32 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     setActiveSection((cur) => (cur === next ? cur : next));
   };
-  const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat });
+  // Who can move this card (#3198): the Review ▾ button, plain text with the reason, or plain text.
+  const moveAccess = cardMoveAccess(
+    localCard, board,
+    { role, currentUserId: currentUser?.id ?? null, isModerator: canModifyOthers, demoMode, maintenanceBlocked: false },
+    canEdit && !!onMoveCard,
+  );
+  const moveRules = useMemo(() => columnRulesById(board), [board]);
+  const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column });
+  const reviewButton = moveAccess.kind === "can" && column ? (
+    <button
+      ref={moveButtonRef}
+      type="button"
+      data-testid="card-move-button"
+      // Pressing opens the existing Move list; the list is not a dialog of its own, so aria-haspopup stays generic.
+      onClick={(e) => jumpTo("move", e.currentTarget)}
+      aria-haspopup="listbox"
+      aria-expanded={showMovePopover}
+      aria-disabled={movesPaused || undefined}
+      aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
+      aria-label={`Move card: in ${column.name}`}
+      className="inline-flex items-center gap-1 max-w-[14rem] min-h-11 min-w-11 sm:[@media(pointer:fine)]:min-h-6 sm:[@media(pointer:fine)]:min-w-0 border border-line-strong rounded px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+    >
+      <span className="truncate">{column.name}</span>
+      <span aria-hidden="true">▾</span>
+    </button>
+  ) : null;
 
   const anchored = placement.mode === "anchored";
   const fullscreen = placement.mode === "fullscreen";
@@ -2025,6 +2058,29 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Alt+↑ / Alt+↓ anywhere in the sheet (#2893 § Keys), never while a text field, select or popover
   // has the key: Alt+↓ opens a native select, and a text field owns its arrows (#2767).
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // R and V (#3198), plain letters only: R focuses the Card tab's composer, V opens the Move list.
+    // Never while a text field, select or popover has the key, nor from a dialog opened over the sheet.
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isImeComposing(e) && !e.defaultPrevented && !shouldIgnoreShortcut(e.target)) {
+      const key = e.key.toLowerCase();
+      const inOwnPanel = !(e.target instanceof HTMLElement) || (() => {
+        const owner = e.target.closest('[aria-modal="true"], [role="dialog"]');
+        return (!owner || owner === panelRef.current) && !e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [data-move-popover]');
+      })();
+      if (key === "r" && inOwnPanel && tab === "details" && canComment) {
+        const box = panelRef.current?.querySelector<HTMLTextAreaElement>('[data-testid="comment-composer-pinned"] textarea');
+        if (box) {
+          e.preventDefault();
+          box.focus();
+          return;
+        }
+      }
+      if (key === "v" && inOwnPanel && moveAccess.kind === "can" && !showMovePopover && !movesPaused) {
+        e.preventDefault();
+        focusMovePopoverNext.current = true;
+        toggleMovePopover();
+        return;
+      }
+    }
     if (!adjacentCardIds || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     if (e.defaultPrevented || shouldIgnoreShortcut(e.target)) return;
@@ -2143,44 +2199,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {/* #3082: the sub-column of a split stage, wrapped on its own so a long stage name never hides it. */}
                 {columnSubName && <span className="min-w-[8ch] max-w-[8rem] break-words whitespace-pre-wrap">{` · ${columnSubName}`}</span>}
               </button>
-              {canEdit && onMoveCard && (
-                <div
-                  className="relative shrink-0 group/move ml-1"
-                  onMouseEnter={() => setMoveTip("shown")}
-                  onMouseLeave={() => setMoveTip("away")}
-                >
-                  {!moveToSeen && (
-                    // First-encounter dot: disappears after the user clicks Move for the first time.
-                    // bg-primary-emphasis is the notification indicator token — distinct from bg-primary-soft
-                    // (active filter/selection state). pointer-events-none prevents the dot from
-                    // intercepting clicks intended for the button.
-                    <span className="absolute top-0 right-0 w-2 h-2 rounded-full bg-primary-emphasis pointer-events-none" aria-hidden="true" />
-                  )}
-                  <button
-                    ref={moveButtonRef}
-                    // Pressing ends the tooltip, so it cannot hold Escape after the popover closes under a resting pointer.
-                    onClick={() => { setMoveTip("dismissed"); toggleMovePopover(); }}
-                    aria-disabled={movesPaused || undefined}
-                    aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
-                    // On coarse pointers (touch) this is the non-drag way to move a card,
-                    // but a 20px icon is too small to tap and its hover tooltip never
-                    // shows (#1287). Grow it to 32px and show the "Move" label inline.
-                    className="w-5 h-5 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:w-auto [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:px-2 [@media(pointer:coarse)]:gap-1 flex items-center justify-center rounded text-fg-muted hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:text-fg-muted aria-disabled:hover:bg-transparent transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                    aria-label="Move card to different column or swimlane"
-                  >
-                    {/* Two-headed arrows = transfer/move-to-another-location metaphor */}
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path d="M8 5a1 1 0 100 2h5.586l-1.293 1.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L13.586 5H8zM12 15a1 1 0 100-2H6.414l1.293-1.293a1 1 0 10-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L6.414 15H12z" />
-                    </svg>
-                    <span className="hidden [@media(pointer:coarse)]:inline text-xs" aria-hidden="true">Move</span>
-                  </button>
-                  {moveTip === "shown" && !movesPaused && !showMovePopover && <HoverEscape onDismiss={() => setMoveTip("dismissed")} />}
-                  {/* Styled tooltip — 300ms delay on show, immediate hide */}
-                  <div className={`pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg opacity-0 transition-opacity delay-300 ${movesPaused || moveTip === "dismissed" ? "" : "group-hover/move:opacity-100 group-hover/move:delay-300"}`}>
-                    Move card
-                  </div>
-                </div>
-              )}
             </div>
             {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
             {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
@@ -2372,7 +2390,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         {/* Key facts (#1916): row 3 of the header, so it stays put while the body
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
-        <CardKeyFacts facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={[...(canEdit && onMoveCard && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />
+        {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
+        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2628,7 +2647,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
                   Only when the content is taller than the body (#3175): a short card needs no navigation. */}
-              {chipsNeeded && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
+              {chipsNeeded && !keyboardUp && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
 
               <section
                 ref={(el) => { sectionRefs.current.about = el; }}
@@ -2936,7 +2955,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-progress-${card.id}`}
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((c) => c.key === "progress")?.count} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
+                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((x) => x.key === "progress")?.count} summary={progressSummary(card, board.columns, Date.now())} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
               <div id={`card-section-progress-body-${card.id}`} data-card-section-body="progress" hidden={!isSectionOpen("progress")} className={`${isSectionOpen("progress") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Definition of done (#1101): the current column's policy, shown
                   for reference to every reader. Display-only — it never blocks
@@ -3160,7 +3179,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 data-card-section="links"
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
+                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} summary={linksSummary} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
               <div id={`card-section-links-body-${card.id}`} data-card-section-body="links" hidden={!isSectionOpen("links")} className={`${isSectionOpen("links") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* MR/PR link (#352) — first in Links and files, above the list that
                   repeats its reference. Renders its own trailing divider, and
@@ -3194,6 +3213,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 demoReason={demoMode ? DEMO_LINK_REASON : undefined}
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
+                onSummaryChange={setLinksSummary}
                 onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden
@@ -3209,7 +3229,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
                 className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
               >
-                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
+                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} summary={connectedSummary} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
               {/* Hidden only behind its heading: with no heading there is nothing to show or toggle. */}
               <div id={`card-section-connected-body-${card.id}`} data-card-section-body="connected" hidden={showConnectedHeading && !isSectionOpen("connected")} className={`${showConnectedHeading && !isSectionOpen("connected") ? "hidden" : "flex"} flex-col gap-6`}>
               {/* Relations (#449) — the whole of the Connected section, last on the
@@ -3239,6 +3259,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 }
                 refreshSignal={refreshSignal}
                 onCountChange={setConnectedCount}
+                onSummaryChange={setConnectedSummary}
                 onErrorChange={setConnectedPanelError}
               />}
 
@@ -3419,39 +3440,19 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {canComment && (
                   // Pinned to the bottom of the Comments and history tab (#967 design § 1.4),
                   // so a note can be written without scrolling the thread. The onboarding tour spotlights it (#3183).
-                  <div data-tour-step="comment-composer" className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line flex flex-col gap-2">
-                    <MentionTextarea
-                      value={commentBody}
-                      onChange={setCommentBody}
-                      onSubmit={handleComment}
-                      members={board.members}
-                      placeholder="Add a comment… (Enter to submit, @ to mention)"
-                      ariaLabel="Add a comment"
-                      rows={2}
-                      className="w-full text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
-                    />
-                    {demoMode && (
-                      <p id="card-comment-demo-reason" className="text-xs text-fg-muted">
-                        {DEMO_COMMENT_REASON}
-                      </p>
-                    )}
-                    <p role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4">
-                      {commentError && <span className="text-danger">{commentError}</span>}
-                    </p>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleComment}
-                        aria-disabled={demoMode ? true : undefined}
-                        aria-describedby={demoMode ? "card-comment-demo-reason" : undefined}
-                        className={`max-sm:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                          demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"
-                        }`}
-                      >
-                        Comment
-                      </button>
-                    </div>
-                  </div>
+                  // The Card tab pins the same draft too (#3198): one state, two boxes.
+                  <CardCommentComposer
+                    idSuffix="thread"
+                    tourStep="comment-composer"
+                    className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
+                    value={commentBody}
+                    onChange={setCommentBody}
+                    onSubmit={handleComment}
+                    members={board.members}
+                    error={commentError}
+                    demoMode={demoMode}
+                    demoReason={DEMO_COMMENT_REASON}
+                  />
                 )}
               </div>
           ) : null}
@@ -3467,6 +3468,46 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-bottom" />
           )}
         </div>
+
+        {/* The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
+            draft as Comments and history. R focuses it. While the on-screen keyboard is up it is the only thing
+            left under the title, with the chip row and key facts hidden. */}
+        {tab === "details" && canComment && (
+          <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
+            <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
+            {!keyboardUp && (justPosted || latestComment) && (
+              <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
+                {justPosted ? (
+                  <>
+                    <span className="shrink-0">Posted · You, just now:</span>
+                    <span className="min-w-0 truncate">{justPosted.body}</span>
+                    <span className="shrink-0" aria-hidden="true">·</span>
+                    <button type="button" onClick={() => { selectTab("comments"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                      All {comments.length} {comments.length === 1 ? "comment" : "comments"}
+                    </button>
+                  </>
+                ) : latestComment ? (
+                  <>
+                    <span className="max-w-[40%] shrink-0 truncate">{latestComment.author ? userDisplayName(latestComment.author) : "Unknown"}:</span>
+                    <span className="min-w-0 truncate">{latestComment.body}</span>
+                  </>
+                ) : null}
+              </p>
+            )}
+            <CardCommentComposer
+              idSuffix="pinned"
+              compact
+              value={commentBody}
+              onChange={setCommentBody}
+              onSubmit={handleComment}
+              members={board.members}
+              error={commentError}
+              demoMode={demoMode}
+              demoReason={DEMO_COMMENT_REASON}
+              buttonLabel="Post"
+            />
+          </div>
+        )}
 
         {/* Footer */}
         {demoMode ? (
@@ -3523,8 +3564,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
                 options={moveChoices(board.columns).map((c) => {
                   // A refused target stays selectable; its reason is the option's description (#2956).
-                  const refused = moveRefusals?.get(parseMoveChoice(c.value)?.columnId ?? -1);
-                  return { value: String(c.value), label: c.label, ...(refused ? { description: `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` } : {}) };
+                  const colId = parseMoveChoice(c.value)?.columnId ?? -1;
+                  const refused = moveRefusals?.get(colId);
+                  // #3198: each column's rules in one short line, even where a column's rules are otherwise hidden: this is the moment of choosing.
+                  const rules = moveRules.get(colId);
+                  const description = [refused ? `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` : "", rules ?? ""].filter(Boolean).join(". ");
+                  return { value: String(c.value), label: c.label, ...(description ? { description } : {}) };
                 })}
                 ariaDescribedBy={`${moveErrorId}-forecast`}
                 value={moveTargetColumn === null ? "" : moveTargetGates !== undefined ? `stop:${moveTargetColumn}:${moveTargetGates}` : String(moveTargetColumn)}

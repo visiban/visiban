@@ -1683,8 +1683,9 @@ describe('CardDetail', () => {
       expect(screen.getByText('Item 2')).toBeInTheDocument()
       // The checklist heading and the Progress section heading (#2905, #3175) both carry it; the
       // chip row is not shown on a card that fits.
-      expect(screen.getAllByText('1/2')).toHaveLength(2)
-      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress 1/2')
+      expect(screen.getAllByText('1/2')).toHaveLength(1)
+      expect(screen.getByText('(1/2)')).toBeInTheDocument()
+      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress (1/2)')
     })
   })
 
@@ -2539,24 +2540,11 @@ describe('CardDetail', () => {
       const openPopover = async (board: BoardFull, props: Record<string, unknown> = {}) => {
         const user = userEvent.setup()
         render(<CardDetail {...defaultProps()} board={board} onMoveCard={vi.fn()} {...props} />)
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
         const columnTrigger = within(popover).getAllByRole('combobox')[1]
         return { user, popover, columnTrigger }
       }
-
-      it('Escape dismisses the Move button tooltip before it can close the card (#3155)', () => {
-        const onClose = vi.fn()
-        render(<CardDetail {...defaultProps()} onClose={onClose} onMoveCard={vi.fn()} />)
-        const button = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
-        const tip = screen.getByText('Move card')
-        fireEvent.mouseEnter(button.parentElement!)
-        fireEvent.keyDown(document.body, { key: 'Escape' })
-        expect(tip.className).not.toContain('group-hover/move:opacity-100')
-        expect(onClose).not.toHaveBeenCalled()
-        fireEvent.mouseLeave(button.parentElement!)
-        expect(tip.className).toContain('group-hover/move:opacity-100')
-      })
 
       it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard())
@@ -2564,11 +2552,13 @@ describe('CardDetail', () => {
         const listbox = screen.getByRole('listbox')
         const refused = within(listbox).getByRole('option', { name: /In Progress/ })
         expect(refused).not.toHaveAttribute('aria-disabled', 'true')
-        expect(refused).toHaveAccessibleDescription('Will be refused unless overridden (WIP 1/1)')
-        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription('Will be refused unless overridden (1 unmet)')
+        expect(refused).toHaveAccessibleDescription(/^Will be refused unless overridden \(WIP 1\/1\)\. /)
+        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription(/^Will be refused unless overridden \(1 unmet\)\. /)
         // Warn-only and open destinations carry no description.
-        expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription()
-        expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription()
+        expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription(/refused/)
+        expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription(/refused/)
+        // The rules line under every column, even where a column's rules are otherwise hidden (#3198).
+        for (const o of within(listbox).getAllByRole('option')) expect(o).toHaveAccessibleDescription(/Stale after \d+ days?|No rules/)
         await user.click(refused)
         const line = within(popover).getByTestId('move-refusal-note')
         expect(line).toHaveTextContent('Will be refused unless overridden: WIP limit 1/1 · In Progress')
@@ -2592,14 +2582,14 @@ describe('CardDetail', () => {
         const { user, columnTrigger } = await openPopover(forecastBoard({}, []))
         await user.click(columnTrigger)
         const listbox = screen.getByRole('listbox')
-        for (const o of within(listbox).getAllByRole('option')) expect(o).not.toHaveAccessibleDescription()
+        for (const o of within(listbox).getAllByRole('option')) expect(o).not.toHaveAccessibleDescription(/refused/)
         expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
       })
     })
 
     it('caps the popover at the visible viewport and scrolls inside it (#2571)', () => {
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
-      fireEvent.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
       const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
       expect(popover).toHaveClass('overflow-y-auto')
       expect(popover.style.maxHeight).toBe(`${window.innerHeight - parseFloat(popover.style.top) - 8}px`)
@@ -2607,19 +2597,19 @@ describe('CardDetail', () => {
 
     it('does not show move button when onMoveCard is not provided', () => {
       render(<CardDetail {...defaultProps()} />)
-      expect(screen.queryByRole('button', { name: /Move card to different column or swimlane/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
     })
 
     it('shows move button when onMoveCard is provided and canEdit', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Move card: in / })).toBeInTheDocument()
     })
 
     it('offline: the Move button stays but is disabled, says why in text, and opens nothing (#2325)', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} movesPaused />)
-      const btn = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const btn = screen.getByRole('button', { name: /^Move card: in / })
       expect(btn).toHaveAttribute('aria-disabled', 'true')
       expect(btn).toHaveAccessibleDescription('Moves are paused while the board is offline.')
       await userEvent.click(btn)
@@ -2687,9 +2677,9 @@ describe('CardDetail', () => {
       })
     })
 
-    it('offline: the Column key fact is inert, not a button (#2325)', () => {
+    it('offline: the Review ▾ button is aria-disabled (#2325)', () => {
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} movesPaused />)
-      expect(within(screen.getByRole('list', { name: 'Key facts' })).queryByRole('button', { name: /Go to Move/ })).not.toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })).toHaveAttribute('aria-disabled', 'true')
     })
 
     it('going offline with the Move popover open closes it and returns focus to the Move button (#2325)', async () => {
@@ -2697,7 +2687,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const props = { ...defaultProps(), board: makeBoardWithTwoCols(), onMoveCard }
       const { rerender } = render(<CardDetail {...props} />)
-      const btn = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const btn = screen.getByRole('button', { name: /^Move card: in / })
       await user.click(btn)
       expect(screen.getByText('Move to')).toBeInTheDocument()
       rerender(<CardDetail {...props} movesPaused />)
@@ -2715,13 +2705,13 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const board = makeBoardWithTwoCols()
       render(<CardDetail {...defaultProps()} board={{ ...board, current_user_role: 'viewer' }} onMoveCard={onMoveCard} />)
-      expect(screen.queryByRole('button', { name: /Move card to different column or swimlane/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
     })
 
     it('clicking move button opens popover with column and swimlane selectors', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       expect(screen.getByText('Move to')).toBeInTheDocument()
       expect(screen.getByText('Column')).toBeInTheDocument()
       expect(screen.getByText('Swimlane')).toBeInTheDocument()
@@ -2731,7 +2721,7 @@ describe('CardDetail', () => {
       const user = userEvent.setup()
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn().mockResolvedValue(undefined)} />)
       const open = async () => {
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         expect(screen.getByText('Move to')).toBeInTheDocument()
       }
       await open()
@@ -2742,7 +2732,7 @@ describe('CardDetail', () => {
       fireEvent.scroll(window)
       expect(screen.getByText('Move to')).toBeInTheDocument()
       // One that displaces the anchor dismisses it.
-      const moveButton = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const moveButton = screen.getByRole('button', { name: /^Move card: in / })
       const rect = vi.spyOn(moveButton, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 80, 24))
       fireEvent.scroll(window)
       expect(screen.queryByText('Move to')).not.toBeInTheDocument()
@@ -2755,7 +2745,7 @@ describe('CardDetail', () => {
     it('Move button is disabled when current location is pre-selected', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       // Move button disabled — card is already in the pre-selected column/swimlane
       const moveBtn = screen.getByRole('button', { name: 'Move' })
       expect(moveBtn).toBeDisabled()
@@ -2764,7 +2754,7 @@ describe('CardDetail', () => {
     it('clicking Cancel closes the popover', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       expect(screen.getByText('Move to')).toBeInTheDocument()
       await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByText('Move to')).not.toBeInTheDocument()
@@ -2774,7 +2764,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const board = makeBoardWithTwoCols()
       const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
 
       // Scope the column dropdown trigger to buttons inside the popover to avoid
       // matching the breadcrumb "To Do" button (which calls onClose).
@@ -2796,7 +2786,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
       const card = makeCard({ planned: true, due_date: '2020-12-04' })
       const { container } = render(<CardDetail {...defaultProps()} card={card} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      const trigger = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const trigger = screen.getByRole('button', { name: /^Move card: in / })
       await userEvent.setup().click(trigger)
       expect(screen.getByTestId('planned-move-warning')).toBeEmptyDOMElement()
       const popover = container.querySelector('[data-move-popover]')!
@@ -2815,7 +2805,7 @@ describe('CardDetail', () => {
       const board = makeBoardWithTwoCols()
       const user = userEvent.setup()
       const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} />)
-      await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await user.click(screen.getByRole('button', { name: /^Move card: in / }))
       const popover = container.querySelector('[class*="w-64"]')!
       const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!
       await user.click(colTrigger)
@@ -2895,7 +2885,7 @@ describe('CardDetail', () => {
 
     describe('card prop changes underneath an open popover (#1773)', () => {
       const openPopover = async (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        user.click(screen.getByRole('button', { name: /^Move card: in / }))
 
       it('closes the popover, clears the error and follows the refreshed card after a version-conflict refresh', async () => {
         const onMoveCard = vi.fn().mockResolvedValue({ ok: false, error: axiosFailure(409, { code: 'version_conflict' }) })
@@ -3026,7 +3016,7 @@ describe('CardDetail', () => {
         expect(document.body).toHaveFocus()
         // e.g. the user's own title save returns through onUpdated.
         rerender(<CardDetail {...props} board={board} onMoveCard={onMoveCard} card={makeCard({ version: 2 })} />)
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).not.toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).not.toHaveFocus()
         expect(document.body).toHaveFocus()
         expect(screen.getByTestId('move-notice')).toBeEmptyDOMElement()
       })
@@ -3460,10 +3450,10 @@ describe('CardDetail', () => {
         ;(popover.querySelector('button') as HTMLButtonElement).focus()
         rerender(<CardDetail {...props} board={board} onMoveCard={onMoveCard} card={makeCard({ version: 2, column: 11 })} />)
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
-      const columnFact = () => within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ })
+      const columnFact = () => within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })
 
       it('returns focus to the Column fact when the refresh closes a popover it opened (#1916)', async () => {
         const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
@@ -3486,7 +3476,7 @@ describe('CardDetail', () => {
         await openPopover(user)
         await user.click(screen.getByRole('button', { name: 'Cancel' }))
         expect(screen.queryByText('Move to')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
       it('Cancel returns focus to the Column fact when it opened the popover (#1916)', async () => {
@@ -3543,7 +3533,7 @@ describe('CardDetail', () => {
         const props = defaultProps()
         const user = userEvent.setup()
         const utils = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} onEntryFillIn={opts.onEntryFillIn} />)
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = utils.container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
@@ -3563,7 +3553,7 @@ describe('CardDetail', () => {
             currentUser={me as never} onForceMoveCard={onForceMoveCard}
             onMoveCard={vi.fn().mockResolvedValue({ ok: false, error: axiosFailure(409, wipBody) })} />,
         )
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = utils.container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
@@ -3741,7 +3731,7 @@ describe('CardDetail', () => {
         expect(screen.getByText('Move to')).toBeInTheDocument()
         expect(props.onClose).not.toHaveBeenCalled()
         // The header Move trigger cannot toggle the popover closed either.
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         expect(screen.getByRole('button', { name: 'Moving anyway…' })).toBeInTheDocument()
         await act(async () => { resolveForce({ ok: true }) })
       })
@@ -3751,7 +3741,7 @@ describe('CardDetail', () => {
         await userEvent.setup().click(screen.getByRole('button', { name: overrideName }))
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
         expect(screen.getByTitle('In Progress')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
         expect(screen.getByTestId('move-notice')).toBeEmptyDOMElement()
       })
 
@@ -3761,14 +3751,14 @@ describe('CardDetail', () => {
         const onForceMoveCard = vi.fn<ForceFn>().mockResolvedValue({ ok: true })
         const user = userEvent.setup()
         const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} />)
-        await user.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ }))
+        await user.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / }))
         const popover = container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
         await user.click(screen.getByRole('button', { name: 'Move' }))
         await user.click(await screen.findByRole('button', { name: overrideName }))
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
-        expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ })).toHaveFocus()
+        expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
       it('stays silent when the forced move bumps the live card version mid-flight', async () => {
@@ -3847,32 +3837,6 @@ describe('CardDetail', () => {
         await user.click(screen.getByRole('option', { name: 'Customer B' }))
         expect(screen.getByRole('alert')).toBeEmptyDOMElement()
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
-      })
-    })
-
-    describe('first-encounter dot', () => {
-      it('shows dot when move-to-seen is absent from localStorage', () => {
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        // Dot is aria-hidden and has no text — find by its unique class combination
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).toBeInTheDocument()
-      })
-
-      it('dot disappears after the move button is clicked for the first time', async () => {
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).not.toBeInTheDocument()
-      })
-
-      it('dot is absent when move-to-seen is already true in localStorage', () => {
-        localStorage.setItem('user:prefs:move-to-seen', 'true')
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).not.toBeInTheDocument()
       })
     })
   })
@@ -4479,7 +4443,7 @@ describe('CardDetail focus trap (#1732)', () => {
   it('keyboard users can reach the Move popover from the trapped panel', async () => {
     const user = userEvent.setup()
     render(<CardDetail {...defaultProps()} onMoveCard={vi.fn().mockResolvedValue(undefined)} />)
-    const trigger = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+    const trigger = screen.getByRole('button', { name: /^Move card: in / })
     trigger.focus()
     await user.keyboard('{Enter}')
     const moveTo = screen.getByText('Move to')
@@ -4947,7 +4911,7 @@ describe('Move popover offers sub-column stops (#1102)', () => {
     const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
     const user = userEvent.setup()
     const { container } = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} />)
-    await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+    await user.click(screen.getByRole('button', { name: /^Move card: in / }))
     const popover = container.querySelector('[class*="w-64"]')!
     const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes(own.name))!
     await user.click(colTrigger)
