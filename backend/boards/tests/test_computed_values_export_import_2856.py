@@ -66,13 +66,32 @@ class ComputedValueExportImportTests(TestCase):
     def test_export_carries_names_and_no_ids(self):
         self.assertEqual(self._export()["computed_values"], [
             {"label": "Seats total", "aggregate": "sum", "field": "Seats", "card_scope": "all",
-             "scope_label": None, "scope_columns": [], "filter_mode": "whole_lane", "placement": "swimlane", "group_by": "swimlane", "group_field": None},
+             "scope_label": None, "scope_columns": [], "filter_mode": "whole_lane", "placement": "swimlane", "group_by": "swimlane", "group_field": None,
+             "show_on_share_link": False},
             {"label": "VIP count", "aggregate": "count", "field": None, "card_scope": "label",
-             "scope_label": "VIP", "scope_columns": [], "filter_mode": "follow", "placement": "swimlane", "group_by": "swimlane", "group_field": None},
+             "scope_label": "VIP", "scope_columns": [], "filter_mode": "follow", "placement": "swimlane", "group_by": "swimlane", "group_field": None,
+             "show_on_share_link": False},
             {"label": "Avg", "aggregate": "average", "field": "Seats", "card_scope": "columns",
              "scope_label": None, "scope_columns": ["Done", "Todo"], "filter_mode": "follow",
-             "placement": "swimlane", "group_by": "swimlane", "group_field": None},
+             "placement": "swimlane", "group_by": "swimlane", "group_field": None,
+             "show_on_share_link": False},
         ])
+
+    def test_share_flag_round_trips_and_imports_off_unless_a_real_true(self):
+        """#3224: the flag carries; a non-boolean, an older file or a Summary
+        widget imports off."""
+        ComputedValueDefinition.objects.filter(board=self.board, label="Seats total").update(
+            show_on_share_link=True,
+        )
+        payload = self._export()
+        self.assertIs(payload["computed_values"][0]["show_on_share_link"], True)
+        payload["computed_values"][1]["show_on_share_link"] = "yes"
+        payload["computed_values"][2].pop("show_on_share_link")
+        _board, copies, _response = self._imported(payload)
+        self.assertEqual([c.show_on_share_link for c in copies], [True, False, False])
+        widget = {**payload["computed_values"][1], "placement": "summary", "show_on_share_link": True}
+        _board, copies, _response = self._imported({**payload, "computed_values": [widget]})
+        self.assertEqual([c.show_on_share_link for c in copies], [False])
 
     def test_round_trip_remaps_every_reference_to_the_new_board(self):
         payload = self._export()

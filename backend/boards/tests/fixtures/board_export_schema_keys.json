@@ -136,6 +136,7 @@
     "computed_values[].placement",
     "computed_values[].scope_columns[]",
     "computed_values[].scope_label",
+    "computed_values[].show_on_share_link",
     "custom_fields[]",
     "custom_fields[].choice_colors",
     "custom_fields[].choice_colors.*",

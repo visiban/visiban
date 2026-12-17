@@ -1223,6 +1223,8 @@ def _import_computed_values(board, entries, column_map, field_map, label_map):
     column leaves behind: it counts no cards until an admin edits it (#1075),
     never every card.
 
+    ``show_on_share_link`` (#3224) is absent in older files, which means off.
+
     ``group_by`` (#2664) is absent in older files, which means swimlane. A
     field grouping names its dropdown field by name, resolved only against
     this import's fields; one that does not resolve to a dropdown is skipped
@@ -1273,6 +1275,7 @@ def _import_computed_values(board, entries, column_map, field_map, label_map):
                         "is not a column in this file."
                     )
         label = (entry.get("label") or "").strip()
+        placement = entry.get("placement", ComputedValueDefinition.Placement.SWIMLANE)
         rows.append(ComputedValueDefinition(
             board=board,
             position=len(rows),
@@ -1283,9 +1286,17 @@ def _import_computed_values(board, entries, column_map, field_map, label_map):
             scope_label=scope_label,
             scope_column_ids=column_ids,
             filter_mode=entry.get("filter_mode", ComputedValueDefinition.FilterMode.FOLLOW),
-            placement=entry.get("placement", ComputedValueDefinition.Placement.SWIMLANE),
+            placement=placement,
             group_by=group_by,
             group_field=group_field,
+            # #3224: only a real ``true`` on a swimlane value turns sharing on;
+            # an older file, any other value or a Summary widget imports off.
+            # Import never creates a share link, so this publishes nothing by
+            # itself.
+            show_on_share_link=(
+                entry.get("show_on_share_link") is True
+                and placement == ComputedValueDefinition.Placement.SWIMLANE
+            ),
         ))
     ComputedValueDefinition.objects.bulk_create(rows)
     return warnings
@@ -5914,6 +5925,8 @@ class BoardImportExportMixin:
                         # field by name. Older importers ignore both keys.
                         "group_by": cv.group_by,
                         "group_field": field_names_by_id.get(cv.group_field_id),
+                        # #3224: whether the value shows on a public share link.
+                        "show_on_share_link": cv.show_on_share_link,
                     }
                     for cv in board.computed_value_definitions.order_by("position", "id")
                 ],

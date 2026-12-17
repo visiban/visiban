@@ -177,6 +177,7 @@ BASE_PAYLOAD = {
         {
             "label": "Doing estimate", "aggregate": "sum", "field": "Estimate", "card_scope": "columns",
             "scope_label": None, "scope_columns": ["Doing"], "filter_mode": "follow", "placement": "swimlane",
+            "show_on_share_link": True,
         },
     ],
     "cards": [
