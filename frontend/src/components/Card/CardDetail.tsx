@@ -2085,7 +2085,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // tab order matches the paint order, and before Block… on larger screens, where the title is painted first.
   const inRouter = useInRouterContext();
   const backParent = backToParentId != null && card.parent && !card.parent.hidden && card.parent.id === backToParentId ? card.parent : null;
-  // #3213: beside a back link (up to 14rem) the title block keeps a 9.5rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
+  // #3213: beside a back link (capped at 6rem here; 14rem only full-screen, where the floor does not apply) the title block keeps a 9.5rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
   const titleFloor = backParent && !fullscreen ? "min-w-[9.5rem]" : "min-w-0";
   const titleBlock = (
           <div className={`flex-1 ${titleFloor} ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">

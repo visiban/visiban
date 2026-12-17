@@ -77,12 +77,16 @@ for (const width of [320, 390, 768]) {
   })
 }
 
-// Tablet touch (#3213 item 2): a coarse pointer gets a 44px back link and parent chip at 768px, not only on the phone sheet.
+// Tablet touch (#3213 item 2): a coarse pointer gets a 44px back link, parent chip and breadcrumb buttons at 768px,
+// not only on the phone sheet. Short names and the default singular keep each control on one line (about 24-28px
+// without the coarse class), so only the coarse-pointer class can make them 44px: a long name would pass by wrapping.
 test.describe('coarse pointer at tablet width', () => {
   test.use({ hasTouch: true, viewport: { width: 768, height: 900 } })
-  test('back link and parent chip are at least 44px tall (#3213)', async ({ page }) => {
+  test('back link, parent chip and breadcrumb buttons are at least 44px tall (#3213)', async ({ page }) => {
+    const parent = { ...PARENT, title: 'Epic', column_name: COLUMN_TODO.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name }
+    const child = { ...CHILD, parent }
     await routeAuth(page)
-    await routeBoard(page, BOARD as unknown as typeof BOARD_FULL)
+    await routeBoard(page, { ...BOARD, parent_name_singular: undefined, columns: [COLUMN_TODO], swimlanes: [SWIMLANE], cards: [child] } as unknown as typeof BOARD_FULL)
     await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
     await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}&from_parent=${PARENT.id}`)
@@ -90,8 +94,12 @@ test.describe('coarse pointer at tablet width', () => {
     await expect(back).toBeVisible({ timeout: 10_000 })
     const coarse = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)
     expect(coarse).toBe(true)
-    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
-    expect((await page.getByTestId('card-detail-parent-chip').boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    await expect(back).toContainText('Epic')
+    expect.soft((await back.boundingBox())!.height, 'back link').toBeGreaterThanOrEqual(43.5)
+    expect.soft((await page.getByTestId('card-detail-parent-chip').boundingBox())!.height, 'parent chip').toBeGreaterThanOrEqual(43.5)
+    const crumbs = page.getByTestId('card-detail-title-block').locator('button[title]')
+    await expect(crumbs).toHaveCount(2)
+    for (let i = 0; i < 2; i++) expect.soft((await crumbs.nth(i).boundingBox())!.height, `breadcrumb ${i}`).toBeGreaterThanOrEqual(43.5)
   })
 })
 
