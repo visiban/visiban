@@ -17,7 +17,7 @@ Every new user gets a guided tour the first time they open any board: 8 steps fo
 | 3 | Card | **Open card** opens it, on its **Comments and history** tab. Opening a card changes nothing; members and admins also learn to drag it or use **Move to…** to change its status. Viewers and the [demo](../administration/demo-mode.md) see this step as text only ("After the tour, click any card…"), with **Next** |
 | 4 | **Add a comment** box, in the open card | After the tour, type there and press Enter to leave a comment; @ mentions someone. **Next** closes the card. Only for people who can comment, so viewers and the demo skip it |
 | 5 | Activity button, in the board header | Every card movement is recorded; Activity's **Full history** button opens the full audit trail |
-| 6 | Quick filters (Overdue / Stale / Due soon), or the **Filters** button where the quick filters are not shown | The quick filters narrow the board in one click; the Filters button next to them opens the filter panel for assignee, label, priority, or due date; press F to toggle the filter bar |
+| 6 | Quick filters (Overdue / Stale / Due soon), or the **Filters** button where the quick filters are not shown | The quick filters narrow the board in one click; the Filters button next to them opens the filter panel for assignee, label, or due date, with priority and more under Advanced; press F to toggle the filter bar |
 | 7 | **Live**, in the board header (in the toolbar row on a phone) | Real-time connection status; changes from teammates appear instantly |
 | 8 | *(full-screen)* | Space + drag to pan across a wide board |
 

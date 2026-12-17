@@ -92,7 +92,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "filters",
       selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
       title: "Filter to focus",
-      body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, priority, or due date; press F to toggle the filter bar.",
+      body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, or due date, with priority and more under Advanced; press F to toggle the filter bar.",
     },
     {
       id: "live-indicator",
