@@ -6,7 +6,7 @@ import { isCustomFieldFilterActive } from "../components/Board/filterOptions";
 import type { RecentEntry } from "./filterRecent";
 
 /**
- * #3199 — upgrade-day seeding of the account's `advanced_filters_open`. Priority, Parent, Entry requirements,
+ * #3199 — seeding of the account's `advanced_filters_open`. Priority, Parent, Entry requirements,
  * custom fields, Sub-column, Track state and Lane filters moved behind Advanced, so a person whose saved filters or
  * Recent rows already use one of them should find Advanced open. Recents live in localStorage and are never sent
  * to the server, so the decision is made here and then stored on the account.

@@ -257,7 +257,7 @@ describe("Advanced header accessibility (#3214)", () => {
     expect(advancedButton().hasAttribute("aria-describedby")).toBe(false)
   })
 
-  it("the sheet header pads past the top safe-area inset on a phone", async () => {
+  it("the sheet header carries the top safe-area inset class (inert until #3217 adds viewport-fit=cover)", async () => {
     const u = userEvent.setup()
     setup()
     await openPanel(u)
