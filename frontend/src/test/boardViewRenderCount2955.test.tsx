@@ -169,7 +169,10 @@ async function moveOver(id: string | null) {
   await act(async () => { x += 10; fireEvent.mouseMove(document, { clientX: x, clientY: 0 }); await settle() })
 }
 
-describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView, 80 cells)', () => {
+// Per-file CI budget (#3215): boardViewRenderCount2955 took 13.9s of the 15s global budget on nuc-2, and the same file timed out on dell-01, which runs
+// frontend-test ~3x slower (~950s vs ~330s). The global 15s left ~1s of headroom. Only the
+// timeout is raised; local runs keep a strict 5s so a real slowdown is still noticed.
+describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView, 80 cells)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
   beforeEach(() => {
     steer.id = null
     Element.prototype.scrollIntoView = vi.fn()
