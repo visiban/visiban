@@ -226,17 +226,17 @@ test.describe('board phone layout', () => {
     await expect(filter).toBeFocused()
   })
 
-  test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
+  test('the Filter panel is a full-screen sheet, Done returns focus (#2697, #3199)', async ({ page }) => {
     const filter = page.getByRole('button', { name: 'Filters and view options' })
     await filter.click()
     const sheet = page.getByTestId('filter-panel')
-    await expect(sheet).toHaveAttribute('data-sheet', 'open')
+    await expect(sheet).toHaveAttribute('data-sheet', 'full')
     const vh = page.viewportSize()!.height
     await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height) }).toBe(vh)
     const box = (await sheet.boundingBox())!
     expect(box.x).toBe(0)
     expect(Math.round(box.width)).toBe(390)
-    expect(Math.abs(box.height - vh * 0.82)).toBeLessThanOrEqual(2)
+    expect(Math.abs(box.height - vh)).toBeLessThanOrEqual(2)
     await expect(page.getByTestId('filter-sheet-scrim')).toBeVisible()
     // The Custom range editor's date inputs are 44px too (#2742).
     await sheet.getByRole('button', { name: /^Due date/ }).first().click()

@@ -71,6 +71,7 @@ for (const width of [1280, 390]) {
       test('board Filters panel: the Parent row is keyboard operable and readable', async ({ page }) => {
         await page.goto(`/boards/${BOARD.id}`)
         await page.getByRole('button', { name: /^Filters/ }).click()
+        await page.getByRole('button', { name: /^Advanced/ }).click() // #3199: Parent sits in Advanced
         const row = page.getByRole('button', { name: /^Parent Any$/ })
         await expect(row).toBeVisible()
         await row.focus()
