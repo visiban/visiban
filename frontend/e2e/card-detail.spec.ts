@@ -781,6 +781,7 @@ test.describe('card detail sheet — section chips (#2905)', () => {
 
 // #3175: the Card tab opens on About with the other sections collapsed, a short card has no chip row,
 // a heading is a keyboard disclosure, and the choice is remembered for the next card. Phone, tablet, desktop.
+// 1440x1000, not 900: the pinned composer (#3198) makes this About-collapsed card overflow by ~54px at 900, where the chips stay (frontend/ui-conventions/card-detail.md).
 for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
   test.describe(`Card tab sections at ${viewport.width}px (#3175)`, () => {
     test.use({ viewport })
