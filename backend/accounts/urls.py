@@ -2,6 +2,7 @@ from django.urls import path, re_path
 from .views import (
     AuthProvidersView, ChangePasswordView, ChooseUsernameView,
     ConnectedAccountDetailView, ConnectedAccountStartView, ConnectedAccountsView, CurrentUserView,
+    NoticeDismissView,
     ProviderReauthStartView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
@@ -30,6 +31,9 @@ urlpatterns = [
     # #1314: connected sign-in providers, and the post-login connect prompt.
     path("auth/me/pending-connect/", PendingConnectView.as_view()),
     path("auth/me/connected-accounts/", ConnectedAccountsView.as_view()),
+    # #3174: dismiss a one-time notice. The view answers 404 for an unknown key,
+    # so the pattern only bounds the segment, like connected-accounts below.
+    re_path(r"^auth/me/notices/(?P<key>[a-z0-9_-]{1,64})/dismiss/$", NoticeDismissView.as_view()),
     re_path(
         r"^auth/me/connected-accounts/(?P<provider>[a-z0-9_-]{1,64})/$",
         ConnectedAccountDetailView.as_view(),

@@ -398,7 +398,9 @@ class BoardFullMembersSchemaTests(TestCase):
             "columns", "swimlanes", "cards", "labels", "members", "custom_field_definitions",
             "swimlane_custom_field_definitions", "staleness_threshold_days", "stale_warning_pct",
             "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override",
-            "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap",
+            "export_min_role", "card_density", "show_wip_at_limit",
+            # Additive (#3174): the column-rules lock, beside its display neighbors.
+            "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap",
             "created_at", "updated_at",
             "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
             # Additive (#1289): archived cards cascade on board delete.

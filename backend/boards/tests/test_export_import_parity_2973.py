@@ -73,6 +73,7 @@ BOARD_SETTINGS = {
     "card_density": "dense",
     "show_wip_at_limit": True,
     "show_row_chip_field_names": False,
+    "always_show_column_rules": True,
     "lane_details_cap": 12,
     "health_status": "at_risk",
     "health_status_note": "Vendor slip",

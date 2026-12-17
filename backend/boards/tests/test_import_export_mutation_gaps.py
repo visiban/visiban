@@ -1766,6 +1766,7 @@ class ExportJsonShapeTests(ExportBase):
                 # #2973, additive
                 "allowed_priorities", "enforce_wip_limits",
                 "enforce_wip_hard", "card_density", "show_wip_at_limit", "show_row_chip_field_names",
+                "always_show_column_rules",  # #3174, additive
                 "columns",
                 "swimlanes",
                 "labels",

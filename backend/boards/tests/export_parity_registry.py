@@ -102,6 +102,7 @@ EXPORTED = {
         "allow_assignee_override": "allow_assignee_override",
         "card_density": "card_density", "show_wip_at_limit": "show_wip_at_limit",
         "show_row_chip_field_names": "show_row_chip_field_names",
+        "always_show_column_rules": "always_show_column_rules",  # #3174
         "lane_details_cap": "lane_details_cap",
         "health_status": "health_status", "health_status_note": "health_status_note",
         "health_review_days": "health_review_days", "health_auto_enabled": "health_auto_enabled",

@@ -38,6 +38,7 @@
   "card_density": "comfortable",
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
+  "always_show_column_rules": false,
   "columns": [
     {
       "name": "Planning",

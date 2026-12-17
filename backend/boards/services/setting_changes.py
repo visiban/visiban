@@ -26,6 +26,10 @@ AUDITED_BOARD_SETTINGS = (
     # #2913: the board's staleness default. Columns that override it are
     # audited separately (record_column_staleness_change).
     "staleness_threshold_days",
+    # #3174: the board lock that shows column rules to everyone. Display only,
+    # but it overrides each member's own setting, so members (and a later
+    # admin) need to know who turned it on or off, and when.
+    "always_show_column_rules",
 )
 
 # Card section switches (#2891), one audit row per switch that changed, named

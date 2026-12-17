@@ -50,6 +50,7 @@ from .models import (
     PAT_MAX_PER_USER,
     PersonalAccessToken,
     SiteSetting,
+    UserNoticeDismissal,
     get_registration_mode,
     validate_docs_base_url,
 )
@@ -581,6 +582,66 @@ class PendingConnectView(APIView):
         from .social_connect import clear_pending_connect
 
         clear_pending_connect(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+NOTICE_UNKNOWN_MESSAGE = "No such notice."
+
+
+class NoticeDismissView(APIView):
+    """Dismiss one one-time notice for the requesting user (#3174).
+
+    ``POST /auth/me/notices/<key>/dismiss/``. ``key`` is one of the closed
+    ``UserNoticeDismissal.Key`` values (first-meet tips, the upgrade note); the
+    dismissal then appears in ``dismissed_notices`` on ``/auth/me/`` and
+    ``/auth/user/`` for every tab and device.
+
+    Answers ``204 No Content`` and is idempotent: dismissing a notice that is
+    already dismissed is a no-op that still answers 204, so a double click, a
+    retry after a lost response, or two tabs at once all succeed. The write is
+    a single ``INSERT ... ON CONFLICT DO NOTHING`` on the (user, key) unique
+    constraint, so concurrent dismissals cannot race into a 500 or a duplicate
+    row, and there is no read-modify-write of a shared list to lose an update.
+
+    An unknown key answers ``404``, like the other ``/auth/me/`` sub-resources
+    named in the path (``connected-accounts/<provider>/``): it names a notice
+    that does not exist. Checked before any write.
+
+    Acts only on ``request.user``: there is no user id in the request, so there
+    is nothing to IDOR. Not board-scoped, so every board role (viewers
+    included) may dismiss; it changes only what this person is shown. No
+    broadcast: nothing anyone else sees changes. Keeps the default permission
+    chain, so the forced password/username-change gates still apply. Not open
+    in the public demo (``DEMO_ALLOWED_WRITES``): the demo visitor is one shared
+    account, so one visitor's dismissal would hide the notice for everyone; the
+    SPA keeps demo dismissals local, as it does the theme.
+    """
+
+    @extend_schema(
+        request=None,
+        parameters=[
+            OpenApiParameter(
+                "key",
+                str,
+                OpenApiParameter.PATH,
+                enum=list(UserNoticeDismissal.Key.values),
+                description="The notice to dismiss.",
+            ),
+        ],
+        responses={
+            204: OpenApiResponse(description="Dismissed, or already dismissed. No body."),
+            404: OpenApiResponse(description="No such notice."),
+        },
+    )
+    def post(self, request, key):
+        if key not in UserNoticeDismissal.Key.values:
+            return Response({"detail": NOTICE_UNKNOWN_MESSAGE}, status=status.HTTP_404_NOT_FOUND)
+        # ignore_conflicts=True is ON CONFLICT DO NOTHING on PostgreSQL (and
+        # INSERT OR IGNORE on SQLite): an existing row for (user, key) is left
+        # as it is, with its original dismissed_at.
+        UserNoticeDismissal.objects.bulk_create(
+            [UserNoticeDismissal(user=request.user, key=key)], ignore_conflicts=True
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

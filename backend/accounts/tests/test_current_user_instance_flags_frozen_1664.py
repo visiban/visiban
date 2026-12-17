@@ -45,6 +45,8 @@ PER_USER_EXTRAS = {
     "pending_email",
     "pending_connect_provider",
     "pending_connect_identity",
+    # #3174: the one-time notices this person should not be shown.
+    "dismissed_notices",
 }
 
 PINNED_FIELDS = {
@@ -52,6 +54,8 @@ PINNED_FIELDS = {
     "is_site_admin", "can_access_all_content", "must_change_password", "must_change_username",
     "has_usable_password", "timezone", "date_format", "time_format", "number_locale",
     "close_editor_on_enter", "has_completed_tour", "theme",
+    # #3174/#3176: per-user display preferences.
+    "show_column_rules", "advanced_filters_open",
     "notif_card_assigned", "notif_mentioned", "notif_due_soon", "notif_card_moved",
     "notif_comment_added", "notif_board_invite", "notif_stale",
     "email_notif_card_assigned", "email_notif_mentioned", "email_notif_due_soon",

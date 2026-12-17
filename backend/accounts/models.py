@@ -234,6 +234,38 @@ def invalidate_maintenance_mode_cache():
     cache.delete(MAINTENANCE_CACHE_KEY)
 
 
+QUIET_DEFAULTS_UPGRADED_AT_CACHE_KEY = "site_setting_quiet_defaults_upgraded_at"
+QUIET_DEFAULTS_UPGRADED_AT_CACHE_TTL = 60  # seconds
+# Cached in place of a null timestamp, because ``None`` from the cache means a miss.
+_NOT_RECORDED = ""
+
+
+def get_quiet_defaults_upgraded_at():
+    """Return ``SiteSetting.quiet_defaults_upgraded_at`` (or ``None``), cached.
+
+    WHY this is cached: every ``GET /auth/user/`` and ``/auth/me/`` reads it to
+    work out ``dismissed_notices`` (#3174), and the SPA fetches that on every
+    page load. ``SiteSetting.get()`` is an uncached ``get_or_create``, so an
+    uncached read would add a query to the identity fetch for a value that is
+    written once, by a migration.
+    """
+    cached = _cached_site_setting_read(QUIET_DEFAULTS_UPGRADED_AT_CACHE_KEY)
+    if cached is not None:
+        return None if cached == _NOT_RECORDED else cached
+    value = SiteSetting.get().quiet_defaults_upgraded_at
+    _cache_site_setting_value(
+        QUIET_DEFAULTS_UPGRADED_AT_CACHE_KEY,
+        _NOT_RECORDED if value is None else value,
+        QUIET_DEFAULTS_UPGRADED_AT_CACHE_TTL,
+    )
+    return value
+
+
+def invalidate_quiet_defaults_upgraded_at_cache():
+    """Evict the cached upgrade marker so the next read hits the DB."""
+    cache.delete(QUIET_DEFAULTS_UPGRADED_AT_CACHE_KEY)
+
+
 def _invalidate_site_setting_caches():
     """Evict every cached projection of the SiteSetting singleton.
 
@@ -254,6 +286,7 @@ def _invalidate_site_setting_caches():
         invalidate_registration_mode_cache,
         invalidate_uploads_enabled_cache,
         invalidate_maintenance_mode_cache,
+        invalidate_quiet_defaults_upgraded_at_cache,
     ):
         try:
             invalidate()
@@ -351,6 +384,22 @@ class SiteSetting(models.Model):
             "Base address of the documentation the in-app help links open, http:// or https:// "
             "only. Used as given, with no version added. Blank uses the build-time setting, "
             "else docs.visiban.com."
+        ),
+    )
+
+    # When this install took the "quiet defaults" release (#3174). Set once by
+    # the data step of accounts migration 0043 and never written by the API.
+    # People who joined before it get a one-time "what changed" line; people who
+    # joined at or after it never saw the old behavior and do not. Null means
+    # the marker was never recorded, which the eligibility check treats as "no
+    # upgrade line for anyone" (fail closed: a stray upgrade message is worse
+    # than a missing one). Nullable, no index: a zero-downtime AddField.
+    quiet_defaults_upgraded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When this install upgraded to the release that quieted board defaults (#3174). "
+            "Set by a migration; accounts that joined before it see a one-time upgrade note."
         ),
     )
 
@@ -648,6 +697,25 @@ class User(AbstractUser):
         default=Theme.SYSTEM,
         blank=True,
     )
+    # --- Quiet defaults (#3174, #3176) ---------------------------------------
+    # Whether this person sees a board's column rules (entry requirements and
+    # stale thresholds) all the time. Deliberately tri-state rather than a
+    # boolean plus a separate "has chosen" flag, which could drift apart:
+    #   None  = has not chosen; follows the default, which is "show a column's
+    #           rules when a card is headed into it". There is no site-wide
+    #           setting for that default yet (deferred by the owner, 2026-12-16);
+    #           when one ships, None follows it instead.
+    #   True  = always show.
+    #   False = show only when relevant (a card is headed in).
+    # Presentation only: column rules stay in every role's payload whatever
+    # this says, and a board's ``always_show_column_rules`` lock wins over it.
+    # Nullable, so the AddField is metadata-only and needs no db_default.
+    show_column_rules = models.BooleanField(null=True, blank=True, default=None)
+    # Whether the board Filters panel opens with its Advanced section expanded
+    # (#3176). Stored on the account rather than in localStorage because the
+    # spec asks for it to follow the person across devices. ``db_default`` as
+    # well as ``default`` so an old pod's INSERT survives a rolling deploy (#1661).
+    advanced_filters_open = models.BooleanField(default=False, db_default=False)
     # The board to open automatically after login. SET_NULL so that deleting a
     # board never cascades to deleting the user. The frontend verifies access
     # before redirecting to prevent an IDOR leak via a stale FK.
@@ -749,6 +817,68 @@ class User(AbstractUser):
             # populated table.
             models.Index(Upper("email"), name="user_email_upper_idx"),
         ]
+
+
+class UserNoticeDismissal(models.Model):
+    """One one-time notice this person has dismissed (#3174).
+
+    Why a child table and not a boolean per message on ``User``: the identity
+    payload is pinned (#1664) and every release would add more columns to it.
+    Why not a JSON list on ``User``: two tabs dismissing different notices at
+    once would each write back the list they read, and one dismissal would be
+    lost. Here each dismissal is its own row and the write is an idempotent
+    insert, so concurrent dismissals cannot overwrite each other.
+
+    ``key`` is a closed set. A new notice adds a ``Key`` value (additive); a
+    value is never removed or renamed, because the frontend keys its messages
+    on it and the list is published on ``/auth/me/`` as ``dismissed_notices``.
+    """
+
+    class Key(models.TextChoices):
+        TIP_SUB_COLUMNS = "tip_sub_columns", "First-meet tip: sub-columns"
+        TIP_TRACKS = "tip_tracks", "First-meet tip: tracks"
+        TIP_ENTRY_REQUIREMENTS = "tip_entry_requirements", "First-meet tip: entry requirements"
+        UPGRADE_LINE = "upgrade_line", "One-time upgrade note"
+        UPGRADE_LINE_ADMIN = "upgrade_line_admin", "One-time upgrade note for board admins"
+
+    # The notices that only make sense to someone who used Visiban before the
+    # quiet-defaults release; see ``dismissed_notice_keys``.
+    UPGRADE_KEYS = (Key.UPGRADE_LINE, Key.UPGRADE_LINE_ADMIN)
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notice_dismissals")
+    key = models.CharField(max_length=32, choices=Key.choices)
+    dismissed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "user_notice_dismissals"
+        constraints = [
+            UniqueConstraint(fields=["user", "key"], name="user_notice_dismissal_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id}:{self.key}"
+
+
+def dismissed_notice_keys(user) -> list[str]:
+    """The notice keys ``user`` should not be shown, sorted (#3174).
+
+    The rows the person dismissed, plus both upgrade notes whenever the person
+    is not eligible for them. Eligible means the install recorded when it took
+    the quiet-defaults release (``SiteSetting.quiet_defaults_upgraded_at``) and
+    the account was created before that: only those people ever saw the old
+    behavior the note describes. A null marker makes nobody eligible (fail
+    closed: no stray upgrade message on an install whose history is unknown).
+
+    Computed on the server so every client agrees, and so a new account never
+    needs a per-user write to suppress a note it should never see. One query
+    for the rows; the marker is a cached read.
+    """
+    keys = set(user.notice_dismissals.values_list("key", flat=True))
+    upgraded_at = get_quiet_defaults_upgraded_at()
+    joined = getattr(user, "date_joined", None)
+    if upgraded_at is None or joined is None or joined >= upgraded_at:
+        keys.update(str(k) for k in UserNoticeDismissal.UPGRADE_KEYS)
+    return sorted(keys)
 
 
 class PersonalAccessToken(models.Model):

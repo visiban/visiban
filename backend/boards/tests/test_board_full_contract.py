@@ -17,7 +17,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from accounts.models import User
+from accounts.models import User, UserNoticeDismissal
 from boards.custom_field_types import CHOICE_COLOR_KEYS
 from boards.models import (
     Board,
@@ -351,6 +351,7 @@ _BOARD_FULL_SPEC = {
     "enforce_wip_hard": _FieldSpec((bool,)),
     "enforce_weight_limits": _FieldSpec((bool,)),
     "show_wip_at_limit": _FieldSpec((bool,)),
+    "always_show_column_rules": _FieldSpec((bool,)),  # #3174
     "show_row_chip_field_names": _FieldSpec((bool,)),
     "export_min_role": _FieldSpec((str,), enum=_EXPORT_MIN_ROLE_ENUM),
     "card_density": _FieldSpec((str,), enum=_CARD_DENSITY_ENUM),
@@ -661,6 +662,11 @@ _USER_SPEC = {
     "has_completed_tour": _FieldSpec((bool,)),
     "theme": _FieldSpec((str,), enum=set(User.Theme.values)),
     "default_board_id": _FieldSpec((int,), nullable=True),
+    # #3174: quiet-defaults preferences. show_column_rules is tri-state (null =
+    # has not chosen); dismissed_notices is a list of UserNoticeDismissal.Key.
+    "show_column_rules": _FieldSpec((bool,), nullable=True),
+    "advanced_filters_open": _FieldSpec((bool,)),
+    "dismissed_notices": _FieldSpec((list,)),
     "uploads_enabled": _FieldSpec((bool,)),
     "git_lens_enabled": _FieldSpec((bool,)),
     "maintenance_mode": _FieldSpec((bool,)),
@@ -691,6 +697,11 @@ class CurrentUserTypeContractTests(TestCase):
         body = r.json()
         _assert_matches_spec(self, body, _USER_SPEC, "User")
         self.assertIsNone(body["default_board_id"])
+        # #3174: tri-state null branch, and the list holds only known keys.
+        self.assertIsNone(body["show_column_rules"])
+        for key in body["dismissed_notices"]:
+            self.assertIsInstance(key, str)
+            self.assertIn(key, set(UserNoticeDismissal.Key.values))
 
     def test_user_with_default_board_type_contract(self):
         user = User.objects.create_user(
@@ -699,11 +710,13 @@ class CurrentUserTypeContractTests(TestCase):
         board = Board.objects.create(name="Default Board", owner=user)
         BoardMembership.objects.create(board=board, user=user, role=BoardMembership.Role.ADMIN)
         user.default_board = board
+        user.show_column_rules = True
         user.save()
         self.client.force_authenticate(user)
         r = self.client.get("/api/v1/auth/me/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         body = r.json()
         _assert_matches_spec(self, body, _USER_SPEC, "User")
+        self.assertIs(body["show_column_rules"], True)
         self.assertEqual(body["default_board_id"], board.id)
         self.assertEqual(body["theme"], "dark")

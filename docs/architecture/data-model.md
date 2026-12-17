@@ -44,6 +44,9 @@ User
  ├── email_notif_card_moved (bool, default false — also email the card-moved notification)
  ├── email_notif_comment_added (bool, default false — also email the comment-on-a-watched-card notification)
  ├── has_completed_tour (bool, default false — whether the user has completed the onboarding tour)
+ ├── show_column_rules (bool or null, default null — always show column rules; null = has not chosen; 1.3+, #3174)
+ ├── advanced_filters_open (bool, default false — Filters opens with Advanced expanded; 1.3+, #3176)
+ ├── UserNoticeDismissal  (key — closed set of one-time notices; dismissed_at; unique per user and key; 1.3+, #3174)
  ├── PersonalAccessToken  (name, prefix, token_hash, expires_at, scopes, last_used_scope)
  └── InviteLink created_by / redemptions, GroupInviteLink created_by (see below)
 
@@ -51,7 +54,8 @@ SiteSetting  (accounts app — singleton, pk=1)
  ├── registration_mode (str — open | invite_only | closed; default open)
  ├── uploads_enabled (bool, default true)
  ├── maintenance_mode (bool, default false)
- └── maintenance_message (text, max 1000 chars)
+ ├── maintenance_message (text, max 1000 chars)
+ └── quiet_defaults_upgraded_at (datetime or null — when the install upgraded to 1.3's quiet defaults; set by migration only; 1.3+, #3174)
 
 SiteEmailSetting  (accounts app — singleton, pk=1)
  ├── config_source (str — env | database; default env)
@@ -111,6 +115,7 @@ Board
  ├── export_min_role (str, default viewer — minimum BoardMembership.Role required to export)
  ├── card_density (str — comfortable | standard | dense; default comfortable for new boards)
  ├── show_wip_at_limit (bool, default false — ambient "at limit" reading on swimlane WIP rows at exactly the limit; the expanded column header ignores it, the collapsed column strip shows a calm `=` cue at the limit, #972)
+ ├── always_show_column_rules (bool, default false — board lock: everyone sees column rules all the time; display only; 1.3+, #3174)
  ├── show_row_chip_field_names (bool, default true — label pinned swimlane row chips with their field name; no effect on the swimlane band since 1.3, #2303)
  ├── health_status (str, nullable — on_track | at_risk | off_track; null = inherit from its group's chain; 1.3+)
  ├── health_review_days (smallint, nullable — review the own status every N days, 1..365; null = off; 1.3+, #2244)
@@ -215,6 +220,8 @@ For accounts that are not superusers the two flags are independent and can be co
 The `notif_*` booleans store per-user notification preferences; each maps to one `action_type` on `Notification`. Events that directly target the user (`card_assigned`, `mentioned`, `board_invite`) default on. Ambient events (`due_soon`, `card_moved`, `comment_added`) default off to avoid noise. Users change them from their profile settings page.
 
 `has_completed_tour` is set to true when the onboarding tour first completes. The frontend reads it on login and skips the tour for returning users.
+
+*(1.3+, #3174)* `show_column_rules` is tri-state on purpose: `null` means the person has not chosen and follows the default (a column's rules show when a card is headed into it; there is no site-wide setting for that default yet), `true` always shows them, `false` shows them only when relevant. A board's `always_show_column_rules` lock wins over it. One-time notices (first-meet tips, the upgrade note) are dismissed as `UserNoticeDismissal` rows rather than one column each on `User` or a JSON list, so the identity payload does not grow per message and two tabs dismissing at once cannot lose an update. `dismissed_notices` on `/auth/me/` also lists both upgrade-note keys for anyone created at or after `SiteSetting.quiet_defaults_upgraded_at`, and for everyone when that marker is null (a fresh install, or an upgrade time that was not recorded): only people who used the earlier release are shown the note.
 
 ### PersonalAccessToken
 

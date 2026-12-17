@@ -768,7 +768,7 @@ Returns the authenticated user's profile.
 
 **Permission:** Requires authentication.
 
-**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `is_superuser`, `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, `demo_next_reset_at`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `pending_email`, `pending_connect_provider`, `pending_connect_identity`.
+**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `is_superuser`, `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, `demo_next_reset_at`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `show_column_rules`, `advanced_filters_open`, `pending_email`, `pending_connect_provider`, `pending_connect_identity`, `dismissed_notices`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -785,6 +785,9 @@ Returns the authenticated user's profile.
 | `pending_connect_provider` | string or null | A provider this session tried to sign in with whose email matched this account (see `account_exists` under [Auth error redirects](#auth-error-redirects)), or `null`. While set, the SPA offers once to connect it. Expires after 10 minutes, and is cleared by [`DELETE /api/v1/auth/me/pending-connect/`](#delete-apiv1authmepending-connect), by any connect attempt for that provider, or once the provider is connected. Only reported to the account(s) the attempt matched: a sign-in by any other account in the same browser, or a sign-out, discards it. Read-only. Added in 1.2 (#1314). |
 | `pending_connect_identity` | string or null | How the provider names the account that tried — its username where it has one, else its email — so the SPA's prompt can show which account it would connect. `null` whenever `pending_connect_provider` is. Read-only. Added in 1.2 (#1314). |
 | `theme` | string | The user's preferred color scheme. One of `"system"`, `"dark"`, or `"light"`. Defaults to `"system"`. |
+| `show_column_rules` | boolean or null | Whether you always see a board's column rules (entry requirements and stale thresholds). `null` (the default) means you have not chosen, and follows the default: a column's rules show when a card is headed into it. `true` always shows them; `false` shows them only when relevant. A board's [`always_show_column_rules`](boards.md#always_show_column_rules-since-13-3174) lock overrides it. Display only: column rules are in every payload whatever this says. Writable, including back to `null`. Added in 1.3 (#3174). |
+| `advanced_filters_open` | boolean | Whether the board Filters panel opens with its Advanced section expanded. Stored on the account, so it follows you across devices. Defaults to `false`. Writable. Added in 1.3 (#3176). |
+| `dismissed_notices` | array of strings | The one-time notices you should not be shown, sorted. Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`; new values may be added in a minor release, so ignore ones you don't know. Lists the notices you dismissed with [`POST /api/v1/auth/me/notices/{key}/dismiss/`](#post-apiv1authmenoticeskeydismiss), plus `upgrade_line` and `upgrade_line_admin` whenever you are not eligible for the upgrade note: eligible means your account was created before this server upgraded to 1.3. A server installed fresh at 1.3 or later, or one whose upgrade time was not recorded, lists both for everyone. Read-only. Added in 1.3 (#3174). |
 | `notif_stale` | boolean | Receive an in-app notification when a card you own has been in its column longer than that column's stale threshold (1.3+, #2913; before, not moved within the board's staleness window). Defaults to `false`. Writable. Added in 1.2 (previously gated on `notif_due_soon`). |
 | `email_notif_card_assigned` | boolean | Also email the user when a card is assigned to them. No effect while `notif_card_assigned` is `false`. Defaults to `false`. Writable. Added in 1.2. |
 | `email_notif_mentioned` | boolean | Also email the user when they are @mentioned. No effect while `notif_mentioned` is `false`. Defaults to `false`. Writable. Added in 1.2. |
@@ -811,7 +814,7 @@ Update the authenticated user's profile. All fields are optional.
 
 **Permission:** Requires authentication.
 
-**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`. The write-only `current_password` field (below) is accepted alongside them and is never returned.
+**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `show_column_rules` (1.3+), `advanced_filters_open` (1.3+). The write-only `current_password` field (below) is accepted alongside them and is never returned.
 
 **Request body fields**
 
@@ -822,6 +825,8 @@ Update the authenticated user's profile. All fields are optional.
 | `current_password` | string | Only when changing `email` on an account that has a password | **Added in 1.2.** The account's current password. A request that changes `email` (including clearing it, or a case-only change) on an account with a usable password (`has_usable_password: true`) must include it, in every `EMAIL_VERIFICATION` mode; it is checked before any other `email` rule, and a missing or wrong value answers `400` with a `current_password` error and nothing in the request is applied. A wrong value counts toward the same per-account failed-attempt lockout as login and the password-change endpoints. The change is refused with the same `400` if the account's password changed while the request was in flight (including a hash re-encode at login with the same password); the client should retry. Accounts that sign in only through an identity provider (`has_usable_password: false`) don't send it; they need a recent provider sign-in instead (see `email`). Requests that don't change `email` don't need it, and a value sent with them is ignored. Write-only: never returned. Also applies to `PATCH` and `PUT /api/v1/auth/user/`. |
 | `avatar_url` | string | No | URL of the user's avatar image. Must be an absolute `http://` or `https://` URL with a host and no embedded credentials (`user:pass@`), or an empty string to clear. Any other value (`javascript:`, `data:`, relative paths, `ftp:`) is rejected with `400` and an `avatar_url` error. Validated on write only; values stored earlier are returned unchanged. |
 | `theme` | string | No | Color scheme preference. One of `"system"`, `"dark"`, or `"light"`. Defaults to `"system"` for new accounts. |
+| `show_column_rules` | boolean \| null | No | `true` to always show column rules, `false` to show them only when relevant, `null` to go back to the default. Any other value answers `400` with a `show_column_rules` error. Added in 1.3 (#3174). |
+| `advanced_filters_open` | boolean | No | Whether the Filters panel opens with Advanced expanded. A non-boolean (including `null`) answers `400` with an `advanced_filters_open` error. Added in 1.3 (#3176). |
 | `default_board_id` | integer \| null | No | Board to redirect to after login. Must be a board the user is a member of, or `null` to clear. |
 
 **`default_board_id`** — set the board to redirect to after login. Accepts a board `id` (integer) or `null` to clear. The value must be a board the requesting user is a member of; supplying a foreign board ID returns `400 Bad Request`. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count (#1829). This prevents enumeration of boards the user has no access to.
@@ -915,6 +920,27 @@ Dismiss the one-time `Connect {Provider}?` prompt: clears `pending_connect_provi
 **Request body:** none.
 
 **Response** `204 No Content` — no body. Re-fetch the profile with [`GET /api/v1/auth/me/`](#get-apiv1authme) or `GET /api/v1/auth/user/`, or set both `pending_connect_provider` and `pending_connect_identity` to `null`, to show the new state. Idempotent. Before 1.2.0 GA this returned `200` with the updated profile; it was changed to `204` to match the other 1.2 revoke endpoints (#2005).
+
+### `POST /api/v1/auth/me/notices/{key}/dismiss/`
+
+Dismiss a one-time notice (a first-meet tip or the upgrade note) for your account, on every tab and device. Added in 1.3 (#3174). **Stable:** part of the `/auth/me/` contract from 1.3; the path, the `204` and the `404` will not change in 1.x, and existing `key` values are never removed or renamed (new ones may be added).
+
+**Permission:** Requires authentication. Acts only on your own account, and any board role may call it: it is not board-scoped and changes only what you are shown. A pending forced password or username change refuses it with `403`, like other endpoints. Refused in the [hosted demo](../administration/demo-data.md#hosted-demo-instance) (`403`, `code: "demo_read_only"`), where every visitor shares one account.
+
+**Path parameter:** `key` — one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`.
+
+**Request body:** none.
+
+**Response** `204 No Content` — no body. The key is then listed in `dismissed_notices` on [`GET /api/v1/auth/me/`](#get-apiv1authme) and `GET /api/v1/auth/user/`. Idempotent: dismissing a notice that is already dismissed also answers `204` and keeps the original dismissal time, so two tabs dismissing at once both succeed.
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `401 Unauthorized` | Request is not authenticated |
+| `403 Forbidden` | A forced password or username change is pending, or the instance is the hosted demo |
+| `404 Not Found` | `key` is not a known notice — `{"detail": "No such notice."}`. Nothing is written. |
+| `405 Method Not Allowed` | Any method other than `POST` |
 
 <a id="connected-accounts"></a>
 

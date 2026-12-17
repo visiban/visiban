@@ -3,6 +3,7 @@
   "keys": [
     "allow_assignee_override",
     "allowed_priorities[]",
+    "always_show_column_rules",
     "card_density",
     "card_sections.checklist",
     "card_sections.child_cards",
