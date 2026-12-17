@@ -5549,3 +5549,31 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(await screen.findByTestId('add-link-form')).toBeInTheDocument()
   })
 })
+
+describe('CardDetail Dimensions empty state (#3223)', () => {
+  const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
+
+  it('shows "No dimensions on this board" with Open Board settings to an admin, and the button opens Card fields', async () => {
+    const onOpenCardFields = vi.fn()
+    render(<CardDetail {...defaultProps()} board={noDims()} onOpenCardFields={onOpenCardFields} />)
+    await waitForSheetLoaded()
+    const empty = screen.getByTestId('card-dimensions-empty')
+    expect(within(empty).getByText('No dimensions on this board')).toBeInTheDocument()
+    fireEvent.click(within(empty).getByRole('button', { name: 'Open Board settings' }))
+    expect(onOpenCardFields).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a member nothing (no opener is passed to non-admins)', async () => {
+    render(<CardDetail {...defaultProps()} board={noDims()} />)
+    await waitForSheetLoaded()
+    expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
+    expect(screen.queryByText('No dimensions on this board')).toBeNull()
+  })
+
+  it('stays hidden when the board turned the Dimensions section off', async () => {
+    const board = makeBoard({ card_sections: { dimensions: false }, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
+    render(<CardDetail {...defaultProps()} board={board} onOpenCardFields={vi.fn()} />)
+    await waitForSheetLoaded()
+    expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
+  })
+})

@@ -589,7 +589,7 @@ describe("history read states", () => {
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Dimension history didn't load."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Dimensions didn't load."));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

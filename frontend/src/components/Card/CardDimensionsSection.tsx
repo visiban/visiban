@@ -664,6 +664,21 @@ function DimensionBlockView({
 }
 
 /**
+ * Board admins' empty state (#3223) for a board with no dimension fields: says so and opens
+ * Board settings > Card fields, where a field is made a dimension. Members get nothing (the host
+ * passes no `onOpenCardFields` to them), so the section stays absent for them.
+ */
+export function CardDimensionsEmpty({ onOpenCardFields }: { onOpenCardFields: () => void }) {
+  return (
+    <section aria-labelledby="card-dimensions-empty-heading" className="flex flex-col gap-1" data-testid="card-dimensions-empty">
+      <h3 id="card-dimensions-empty-heading" className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Dimensions</h3>
+      <p className="text-sm text-fg-secondary">No dimensions on this board</p>
+      <button type="button" onClick={onOpenCardFields} className="self-start rounded text-sm text-info underline min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Open Board settings</button>
+    </section>
+  );
+}
+
+/**
  * The card sheet's Dimensions section (#2617): one block per dimension with its
  * state, value, and the plan (owner, next action, target date) saved on blur.
  * Omitted when the board has no dimension fields.
@@ -731,7 +746,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>Dimension history didn't load.</span>
+          <span>Dimensions didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}

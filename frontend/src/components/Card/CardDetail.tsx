@@ -11,7 +11,7 @@ import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { useCardSectionsOpenPref } from "../../hooks/useCardSectionsOpenPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
-import CardDimensionsSection from "./CardDimensionsSection";
+import CardDimensionsSection, { CardDimensionsEmpty } from "./CardDimensionsSection";
 import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
@@ -123,6 +123,8 @@ interface Props {
   card: Card;
   /** Opens Board settings → Field sets (#2570); omitted where the host has no settings modal. */
   onOpenBoardSettings?: () => void;
+  /** Opens Board settings → Card fields (#3223); passed to board admins only. It gates the "No dimensions on this board" empty state. */
+  onOpenCardFields?: () => void;
   board: BoardFull;
   onClose: () => void;
   onDeleted: (id: number) => void;
@@ -275,7 +277,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -2974,6 +2976,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
               {/* #2891: the board's Dimensions switch hides the section; values stay saved. */}
+              {/* #3223: a board admin on a board with none sees the empty state and a way to Card fields. */}
+              {cardSections.dimensions && onOpenCardFields && !board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+                <>
+                  <div className="border-t border-line" />
+                  <CardDimensionsEmpty onOpenCardFields={onOpenCardFields} />
+                </>
+              )}
               {cardSections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true) && (
                 <>
                   <div className="border-t border-line" />
