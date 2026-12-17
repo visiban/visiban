@@ -448,4 +448,26 @@ describe('Section chip row only on a long card (#3175)', () => {
       globalThis.ResizeObserver = RO
     }
   })
+
+  it('keeps the chip row while a chip has focus, and hides it once focus leaves (rule #2575)', async () => {
+    let fire: () => void = () => {}
+    const RO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class { constructor(cb: () => void) { fire = cb } observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    try {
+      let tall = true
+      spies.push(vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => (tall ? 1600 : 400)))
+      spies.push(vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600))
+      render(<CardDetail {...baseProps()} currentUser={alex} />)
+      const chip = within(screen.getByRole('toolbar', { name: 'Jump to section' })).getByTestId('card-section-chip-about')
+      chip.focus()
+      tall = false
+      act(() => fire())
+      expect(screen.getByRole('toolbar', { name: 'Jump to section' })).toBeInTheDocument()
+      expect(chip).toHaveFocus()
+      act(() => { chip.blur() })
+      await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Jump to section' })).not.toBeInTheDocument())
+    } finally {
+      globalThis.ResizeObserver = RO
+    }
+  })
 })

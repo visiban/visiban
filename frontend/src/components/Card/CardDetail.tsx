@@ -747,7 +747,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       added = bar.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) + gap;
     }
     const content = el.scrollHeight - added;
-    const needed = bar ? content > el.clientHeight - CHIP_ROW_HIDE_SLACK_PX : content > el.clientHeight + 1;
+    // Never remove the row while a chip holds focus (rule #2575): focus would
+    // fall to <body>. The measurement runs again when focus leaves the row.
+    const chipHasFocus = !!bar && bar.contains(document.activeElement);
+    const needed = chipHasFocus || (bar ? content > el.clientHeight - CHIP_ROW_HIDE_SLACK_PX : content > el.clientHeight + 1);
     setChipsNeeded((p) => (p === needed ? p : needed));
   };
   // Content height changes (a section loads, the history timeline fills in)
@@ -2584,7 +2587,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
                   Only when the content is taller than the body (#3175): a short card needs no navigation. */}
-              {chipsNeeded && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} />}
+              {chipsNeeded && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
 
               <section
                 ref={(el) => { sectionRefs.current.about = el; }}
