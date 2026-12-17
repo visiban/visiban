@@ -112,6 +112,40 @@ describe("Advanced open state on the account (#3199)", () => {
   });
 });
 
+describe("Advanced toggle edge cases (#3199)", () => {
+  it("writes a toggle made while the panel is open when the board unmounts", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    const { unmount } = render(
+      <FilterPanel
+        board={board()} filters={EMPTY_FILTER} onChange={vi.fn()} activeCount={0} icon={null} savedFilters={[]} activeFilterId={null}
+        onLoadSaved={vi.fn()} filterBarShown={false} onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()}
+        advancedOpenSaved={false} onAdvancedOpenChange={save}
+      />,
+    );
+    await openPanel(u);
+    await u.click(advancedButton());
+    expect(save).not.toHaveBeenCalled();
+    unmount();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(true);
+  });
+
+  it("a search-opened Advanced that the person then collapses writes nothing", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    setup(EMPTY_FILTER, { advancedOpenSaved: false, onAdvancedOpenChange: save });
+    await openPanel(u);
+    await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
+    await u.clear(screen.getByRole("textbox", { name: "Search fields and values to filter" }));
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    await u.click(advancedButton());
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    await u.keyboard("{Escape}");
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
 describe("Panel search opens Advanced (#3199)", () => {
   it("typing an Advanced field name opens Advanced; Enter lands on that field", async () => {
     const u = userEvent.setup();

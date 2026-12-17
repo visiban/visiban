@@ -349,6 +349,12 @@ vi.mock('../hooks/useCardSearch', () => ({
 // `realCardDetail.on` is set does every export not mocked below become a call that never settles
 // (so no loader hits the network or sets state); otherwise an unmocked export throws as vitest's
 // module mock always has, so the rest of this file still notices a missing mock.
+// #3199 — the account's Advanced open state is written through this call.
+const mockUpdateQuietDefaultsPrefs = vi.fn()
+vi.mock('../api/auth', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>()
+  return { ...original, updateQuietDefaultsPrefs: (...a: unknown[]) => mockUpdateQuietDefaultsPrefs(...a) }
+})
 vi.mock('../api/cards', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
   const mocked: Record<string, unknown> = {
@@ -6603,5 +6609,65 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     unregister = registerDescriptionDraftGuard(() => false, () => false)
     fireEvent.click(screen.getAllByTestId('card-click-2')[0])
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+  })
+})
+
+
+// #3199 — Advanced open state on the account, and the one-time upgrade seeding.
+describe('BoardView Advanced open state (#3199)', () => {
+  const highFilter = { search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    mockSearchParams = new URLSearchParams()
+    mockUpdateQuietDefaultsPrefs.mockResolvedValue({ id: 7, advanced_filters_open: true })
+    vi.mocked(getCardStatus).mockResolvedValue(null)
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+    mockHydrateFilter.mockReset()
+    mockHydrateFilter.mockReturnValue(highFilter)
+  })
+  afterEach(() => { mockSavedFilters = [] })
+
+  it('seeds Advanced open once when a saved filter uses a field that moved behind it', async () => {
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
+    unmount()
+    mockUpdateQuietDefaultsPrefs.mockClear()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('does not seed when no saved filter uses an Advanced field, or the account already stores true', async () => {
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    unmount()
+    mockHydrateFilter.mockReturnValue(highFilter)
+    localStorage.clear()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 8, advanced_filters_open: true } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('stores the toggle when the panel closes and hands the updated user up; a failed save is swallowed', async () => {
+    const onUserUpdated = vi.fn()
+    const u = userEvent.setup()
+    // Seeded already, so only the toggle writes.
+    localStorage.setItem('visiban:advanced-filters-seeded:7', '1')
+    render(<BoardView {...defaultProps()} onUserUpdated={onUserUpdated} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true })
+    await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: 7, advanced_filters_open: true })))
+    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2)
   })
 })

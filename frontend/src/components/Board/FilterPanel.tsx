@@ -227,13 +227,20 @@ export default function FilterPanel({
     if (refocus) editRulesRef.current?.focus();
   }).current;
 
+  const flushAdvancedChoice = (updateLocal: boolean) => {
+    if (!toggledRef.current) return;
+    toggledRef.current = false;
+    const { open: now, stored, start, notify } = latest.current;
+    // Only a real change from how this open began is the person's choice (an auto-open is not).
+    if (now !== start && now !== stored) { if (updateLocal) setStoredOpen(now); notify?.(now); }
+  };
+  // A toggle is written when the panel closes; if the board unmounts with the panel still open, write it then
+  // rather than lose it.
+  const flushOnUnmount = useRef(flushAdvancedChoice);
+  flushOnUnmount.current = flushAdvancedChoice;
+  useEffect(() => () => flushOnUnmount.current(false), []);
   const close = () => {
-    if (toggledRef.current) {
-      toggledRef.current = false;
-      const { open: now, stored, start, notify } = latest.current;
-      // Only a real change from how this open began is the person's choice (an auto-open is not).
-      if (now !== start && now !== stored) { setStoredOpen(now); notify?.(now); }
-    }
+    flushAdvancedChoice(true);
     setOpen(false);
     setLaneEditor(null);
     setAnchor(null);
@@ -267,7 +274,6 @@ export default function FilterPanel({
     setFocusRow(null);
     rowButton(target)?.focus();
     setExpanded(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowButton is a stable DOM lookup
   }, [focusRow, query, advancedOpen]);
   // A row that just opened moves focus to its editor's first control, so the keyboard lands where it is editing.
   useEffect(() => {
@@ -298,13 +304,15 @@ export default function FilterPanel({
     const frame = requestAnimationFrame(() => { filtersJustChanged.current = false; });
     return () => cancelAnimationFrame(frame);
   }, [filters]);
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       // The Lane filters popover opened from Edit rules (#2748) is portaled into the panel, so `contains` covers it.
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
-      close();
+      closeRef.current();
     };
     const onScroll = (e: Event) => {
       // On a phone the browser pans the page to keep a focused input above the keyboard; that is not an outside
@@ -313,7 +321,7 @@ export default function FilterPanel({
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (filtersJustChanged.current || isCompensatingScroll(e.target)) return;
-      close();
+      closeRef.current();
     };
     document.addEventListener("mousedown", onDown);
     // A soft keyboard resizes the viewport (height only) when the Find input
@@ -324,7 +332,7 @@ export default function FilterPanel({
       const widthChanged = window.innerWidth !== lastWidth;
       lastWidth = window.innerWidth;
       if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
-      close();
+      closeRef.current();
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
@@ -966,7 +974,7 @@ export default function FilterPanel({
       onKeyDown={onPanelKeyDown}
       data-sheet={isPhone ? "full" : undefined}
       style={panelStyle}
-      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11`}
+      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11 max-sm:[&_select]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
       <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-line">
@@ -1232,7 +1240,7 @@ export default function FilterPanel({
 
 
       </div>
-      <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 space-y-2">
+      <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2">
         <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
