@@ -121,7 +121,7 @@ export default function BoardViewMenu(props: Props) {
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // The panel stays open after Hide all / Show all, so say what happened (#2323);
-  // same wording as the Show row. Rendered outside the panel so it survives closing.
+  // same wording as the Lanes menu (laneStateMessage). Rendered outside the panel so it survives closing.
   const { message: laneAnnouncement, announce } = useLiveAnnouncer();
   const hideColumns = () => { announce(columnStateMessage(true, props.columnCount)); props.onCollapseColumns(); };
   const showColumns = () => { announce(columnStateMessage(false, props.columnCount)); props.onExpandColumns(); };

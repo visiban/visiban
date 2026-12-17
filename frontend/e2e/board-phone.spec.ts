@@ -178,6 +178,25 @@ test.describe('board phone layout', () => {
     await expect(banner.getByRole('button', { name: 'Open navigation' })).toBeVisible()
   })
 
+  test('quick filters draw once, in the toolbar, and Collapse all lives only in the Lanes sheet (#3124, #3126)', async ({ page }) => {
+    const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
+    // The old phone Show row (All cards chip and a Collapse all lanes button above the column picker) is gone.
+    await expect(page.getByTestId('show-chips')).toHaveCount(1)
+    await expect(toolbar.getByRole('group', { name: 'Quick filters' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Show' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^All cards/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(Collapse|Expand) all lanes$/ })).toHaveCount(0)
+    const chips = await toolbar.getByRole('group', { name: 'Quick filters' }).boundingBox()
+    const picker = await page.getByTestId('phone-column-switcher').boundingBox()
+    expect(chips!.y + chips!.height).toBeLessThanOrEqual(picker!.y)
+    await toolbar.getByTestId('lanes-menu-trigger').click()
+    const sheet = page.getByRole('dialog', { name: 'Lanes' })
+    const collapse = sheet.getByRole('button', { name: 'Collapse all' })
+    await expect(collapse).toBeVisible()
+    expect((await collapse.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    await expect(page.getByRole('button', { name: /^Collapse all/ })).toHaveCount(1)
+  })
+
   test('the navigation bar and the app header share line 1, over the toolbar and tabs (#2344, #3126)', async ({ page }) => {
     await expect(page.getByTestId('shell-fallback-bar')).toHaveCount(0)
     const banner = page.getByRole('banner')

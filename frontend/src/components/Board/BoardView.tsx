@@ -182,7 +182,7 @@ import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter } from "../../utils/showChips";
-import ShowChips, { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
+import { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
 import LanesMenu from "./LanesMenu";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
@@ -3328,7 +3328,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // The Filter panel and search result alone, before the Show chip narrows it.
   // `hiddenCount` and its "Clear" control belong to this set: a chip is cleared
-  // from the Show row, not from the filter bar.
+  // from the quick filters or the count's Clear, not from the filter bar.
   // Unmet entry requirements per card (#2656), for its own column and lane:
   // the card face line, from the board payload with no request. Empty (and
   // nothing computed) on a board with no column mode set.
@@ -3822,7 +3822,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setTimeout(() => focusTarget()?.focus(), 0);
   }, [changeWithUndo, effectiveFilters, setShowChips, filters.laneFilter]);
   // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
-  // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
+  // desktop or, since #3126, a phone), else the first quick filter, else the board, never <body>.
   const showAllCards = useCallback(() => clearCardFilters(() =>
     document.querySelector<HTMLElement>('[data-testid="board-controls"] [data-filters-trigger]')
       ?? document.querySelector<HTMLElement>("[data-show-chip]")
@@ -5262,7 +5262,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
   // scroller, so the sticky lane bands and the scroll padding read the same value.
   const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
-  // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
+  // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in Children and Matrix modes.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   // #3025 — the always-visible, keyboard-reachable way to add a column to a board that has columns (the
   // separators' "+" is mouse-only). Admins who can write, on the desktop grid only: PhoneBoard has its own,
@@ -5634,21 +5634,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{dndAnnouncement}</div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{overlayAnnouncement}</div>
-
-      {/* Phones keep their own Show row (#2909); desktop's chips are in the toolbar row (#2926). */}
-      {isPhone && board.columns.length > 0 && !childrenMode && !matrixMode && (
-        <ShowChips
-          active={showChips}
-          counts={showChipCountsValue}
-          onChange={setShowChips}
-          columnCount={board.columns.length}
-          laneCount={board.swimlanes.length}
-          cardCount={showChipCountsValue.all}
-          allLanesCollapsed={allLanesCollapsed}
-          onToggleLanes={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes}
-          phone={isPhone}
-        />
-      )}
 
       {childrenMode ? (
         <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
