@@ -2019,7 +2019,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     { role, currentUserId: currentUser?.id ?? null, isModerator: canModifyOthers, demoMode, maintenanceBlocked: false },
     canEdit && !!onMoveCard,
   );
-  const moveRules = useMemo(() => columnRulesById(board), [board.columns, board.custom_field_definitions, board.staleness_threshold_days]);
+  const moveRules = useMemo(() => columnRulesById(board), [board]);
   const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column });
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
