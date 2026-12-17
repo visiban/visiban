@@ -16,13 +16,13 @@ export default function ColumnStaleChip({ columnName, onClear }: { columnName: s
     return () => document.removeEventListener("keydown", onKey);
   }, [onClear]);
   return (
-    <span data-testid="column-stale-chip" className="shrink-0 inline-flex items-center gap-1 h-7 pl-2 pr-0.5 rounded-full border border-warning-emphasis bg-warning-bg text-xs font-medium text-warning-on-tint">
-      Stale in {columnName}
+    <span data-testid="column-stale-chip" title={`Stale in ${columnName}`} className="shrink-0 max-w-[16rem] inline-flex items-center gap-1 h-7 pl-2 pr-0.5 rounded-full border border-warning-emphasis bg-warning/15 text-xs font-medium text-warning-on-tint">
+      <span className="truncate">Stale in {columnName}</span>
       <button
         type="button"
         aria-label={`Clear filter: stale cards in ${columnName}`}
         onClick={onClear}
-        className="inline-flex items-center justify-center w-6 h-6 rounded-full hover:bg-warning-bg-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"
+        className="inline-flex items-center justify-center w-6 h-6 rounded-full hover:bg-warning/25 focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"
       >
         <span aria-hidden="true">×</span>
       </button>
