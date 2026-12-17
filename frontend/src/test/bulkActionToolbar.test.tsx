@@ -363,6 +363,27 @@ describe('BulkActionToolbar', () => {
     })
   })
 
+  it('a move between a stage\'s own steps calls onStepMove (#3201); a move to another column does not', async () => {
+    const user = userEvent.setup()
+    const board = makeBoard()
+    board.columns[0] = { ...board.columns[0], sub_columns: [{ id: 1, uid: 's1', position: 0, name: 'Ready' }, { id: 2, uid: 's2', position: 1, name: 'Doing' }] } as typeof board.columns[0]
+    const moved = { ...board.cards[0], gates_passed: 1 }
+    mockMoveCard.mockResolvedValue({ card: moved })
+    const onStepMove = vi.fn()
+    render(
+      <BulkActionToolbar board={board} selectedCardIds={new Set([100])} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()}
+        onCardsArchived={vi.fn()} onClearSelection={vi.fn()} onStepMove={onStepMove} />
+    )
+    await user.click(screen.getByText('Move to...'))
+    await user.click(await screen.findByText(/Doing/))
+    await waitFor(() => expect(onStepMove).toHaveBeenCalledTimes(1))
+    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], column: 11 } })
+    await user.click(screen.getByText('Move to...'))
+    await user.click(screen.getByText('Done'))
+    await waitFor(() => expect(mockMoveCard).toHaveBeenCalledTimes(2))
+    expect(onStepMove).toHaveBeenCalledTimes(1)
+  })
+
   it('continues moving remaining cards when one move fails', async () => {
     const user = userEvent.setup()
     const updatedCard = { ...makeBoard().cards[1], column: 11 }

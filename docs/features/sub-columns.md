@@ -45,3 +45,8 @@ When the board has a gated stage, the **Filter** panel gains, under its **Advanc
 - **Track state** shows a card when at least one of its tracks on its own stage is in a picked state. A lane's not-applicable exception counts as **Not applicable**.
 - Both combine with every other filter, are remembered per board, and are saved with [saved filters](saved-filters.md). Both travel in the page address, as `f_sub` (sub-column ids) and `f_tracks` (`done`, `open`, `not_applicable`), so a shared filter link carries them.
 
+## First-meet tips
+
+The first time you open a board that has sub-columns, tracks or entry requirements, the first column header where one appears shows a short tip that names the real things on that board. Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
+
+Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device. Moving a card between a stage's steps also retires the sub-columns tip. In the public demo a dismissal lasts until the page reloads.

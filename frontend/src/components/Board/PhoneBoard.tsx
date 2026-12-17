@@ -1,4 +1,5 @@
 import { LaneTierDetails } from "./LaneFieldGrid";
+import { FirstMeetTip } from "./FirstMeetMessage";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { inProgressChip } from "../../utils/childrenMode";
 import { useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
@@ -39,6 +40,10 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { BlockedIcon } from "../Common/StatusIcons";
 
 interface Props {
+  /** #3201: the visit's first-meet tip and the column it belongs under. */
+  tip?: { columnId: number; text: string; onDismiss: () => void };
+  /** #3201: the column the phone is showing, so only its first-meet tip can claim the visit's message. */
+  onCurrentColumn?: (columnId: number | null) => void;
   columns: Column[];
   swimlanes: Swimlane[];
   cards: Card[];
@@ -216,6 +221,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
  * a one-column view needs none of it.
  */
 export default function PhoneBoard({
+  tip,
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
@@ -225,7 +231,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
-  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
+  onCurrentColumn, showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -291,6 +297,8 @@ export default function PhoneBoard({
   }, [addRequest, collapsedSwimlaneIds, onToggleSwimlane, onAddRequestHandled]);
   // A column deleted or hidden while selected falls back to the first one.
   const column = ordered.find((c) => c.id === selectedId) ?? ordered[0];
+  const currentColumnId = column?.id ?? null;
+  useEffect(() => { onCurrentColumn?.(currentColumnId); }, [onCurrentColumn, currentColumnId]);
   // The Column actions menu belongs to one column. Keyed on the resolved column, not selectedId: moving the
   // first column pins selectedId to it without changing the column, and the menu must stay open then.
   const columnId = column?.id;
@@ -605,6 +613,9 @@ export default function PhoneBoard({
           )}
         </div>
       )}
+
+      {/* #3201 — the visit's first-meet tip, when the shown column is the first where its concept appears. */}
+      {tip && tip.columnId === column.id && <FirstMeetTip text={tip.text} onDismiss={() => { tip.onDismiss(); document.getElementById(`${uid}-tab-${column.id}`)?.focus(); }} />}
 
       <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${column.id}`} className="flex flex-col gap-4">
         {swimlanes.length === 0 && <p className="text-sm text-fg-secondary">No swimlanes</p>}

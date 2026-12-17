@@ -45,7 +45,7 @@ User
  ├── email_notif_comment_added (bool, default false — also email the comment-on-a-watched-card notification)
  ├── has_completed_tour (bool, default false — whether the user has completed the onboarding tour)
  ├── show_column_rules (bool or null, default null — always show column rules; null = has not chosen; 1.3+, #3174)
- ├── advanced_filters_open (bool, default false — Filters opens with Advanced expanded; 1.3+, #3176)
+ ├── advanced_filters_open (bool, nullable — null = not chosen yet, seeded once from saved filters; Filters opens with Advanced expanded; 1.3+, #3176, #3204)
  ├── UserNoticeDismissal  (key — closed set of one-time notices; dismissed_at; unique per user and key; 1.3+, #3174)
  ├── PersonalAccessToken  (name, prefix, token_hash, expires_at, scopes, last_used_scope)
  └── InviteLink created_by / redemptions, GroupInviteLink created_by (see below)

@@ -190,6 +190,8 @@ test.describe('keyboard move', () => {
       moved = route.request().postDataJSON()
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ card: { ...card, gates_passed: 1, version: 2 } }) })
     })
+    // A real step move retires the first-meet sub-columns tip (#3201), which stores the dismissal on the account.
+    await page.route('**/api/v1/auth/me/notices/*/dismiss/', (route) => route.fulfill({ status: 204 }))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(cardFace(page)).toBeVisible({ timeout: 10_000 })
     await cardFace(page).focus()

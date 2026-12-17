@@ -6676,12 +6676,33 @@ describe('BoardView Advanced open state (#3199)', () => {
   })
   afterEach(() => { mockSavedFilters = []; mockSavedFiltersLoaded = true })
 
-  it('seeds Advanced open once when a saved filter uses a field that moved behind it', async () => {
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+  // #3204 — the account's null (has not chosen) is what arms the seed; a stored true or false never re-seeds.
+  const unchosen = { id: 7, advanced_filters_open: null } as never
+
+  it('seeds Advanced open once per account: after the write the account stores true and no browser seeds again', async () => {
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
     unmount()
     mockUpdateQuietDefaultsPrefs.mockClear()
+    localStorage.clear() // a second browser: nothing local, only the account
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: true } as never} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('an account that stored false is never seeded, on any browser (#3204)', async () => {
+    localStorage.clear()
+    localStorage.setItem('board:1:user:7:recent', JSON.stringify([{ kind: 'priority', value: 'high' }]))
     render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('does not seed against a server older than 1.3 (field absent)', async () => {
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7 } as never} />)
+    await Promise.resolve()
     await Promise.resolve()
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
   })
@@ -6690,123 +6711,76 @@ describe('BoardView Advanced open state (#3199)', () => {
     const saved = mockSavedFilters
     mockSavedFilters = []
     mockSavedFiltersLoaded = false
-    const user = { id: 7, advanced_filters_open: false } as never
-    const { rerender } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await Promise.resolve()
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    // Not marked done by the empty first commit, and a failed fetch (loaded stays false) never marks it either.
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
     mockSavedFilters = saved
     mockSavedFiltersLoaded = true
-    rerender(<BoardView {...defaultProps()} currentUser={user} />)
+    rerender(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
   })
 
   it('never seeds in demo mode, even when a saved filter uses an Advanced field', async () => {
-    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />, { wrapper: flagsWrapper({ demo_mode: true }) })
+    render(<BoardView {...defaultProps()} currentUser={unchosen} />, { wrapper: flagsWrapper({ demo_mode: true }) })
     await Promise.resolve()
     await Promise.resolve()
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
   })
 
-  it('does not seed when no saved filter uses an Advanced field, or the account already stores true', async () => {
+  it('a negative result writes nothing and a later board with a matching saved filter seeds (#3212)', async () => {
     mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await Promise.resolve()
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    unmount()
-    mockHydrateFilter.mockReturnValue(highFilter)
-    localStorage.clear()
-    render(<BoardView {...defaultProps()} currentUser={{ id: 8, advanced_filters_open: true } as never} />)
-    await Promise.resolve()
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-  })
-
-  it('a failed seed write leaves the seed retryable on the next visit', async () => {
-    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
-    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
-    await Promise.resolve()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
-    unmount()
-    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
-    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1'))
-  })
-
-  it('a negative result on one board does not retire the seed: a later board with a matching saved filter seeds (#3212)', async () => {
-    const user = { id: 7, advanced_filters_open: false } as never
-    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
-    await Promise.resolve()
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
     unmount()
     mockHydrateFilter.mockReturnValue(highFilter) // board B: the saved Priority filter
-    render(<BoardView {...defaultProps()} currentUser={user} />)
+    render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
   })
 
-  it('a successful seed write retires the seed; a failed one does not (#3212)', async () => {
-    const user = { id: 7, advanced_filters_open: false } as never
+  it('a failed seed write leaves the account unchosen, so it is retried on the next visit', async () => {
     mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
     await Promise.resolve()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
     unmount()
-    render(<BoardView {...defaultProps()} currentUser={user} />)
-    await waitFor(() => expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1'))
+    render(<BoardView {...defaultProps()} currentUser={unchosen} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2))
   })
 
-  it('the person toggling Advanced retires the seed, so a matching saved filter never reverses their choice (#3212)', async () => {
-    const u = userEvent.setup()
-    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
-    const user = { id: 7, advanced_filters_open: false } as never
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
-    await u.click(screen.getByRole('button', { name: /^Filters/ }))
-    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
-    await u.click(document.body)
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1')
-    unmount()
-    mockUpdateQuietDefaultsPrefs.mockClear()
-    mockHydrateFilter.mockReturnValue(highFilter)
-    render(<BoardView {...defaultProps()} currentUser={user} />)
+  it('a landed seed is not re-sent when the parent does not hand the updated user back', async () => {
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={unchosen} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
+    mockSavedFilters = [...mockSavedFilters]
+    rerender(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await Promise.resolve()
     await Promise.resolve()
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1)
   })
 
-  it('collapsing an auto-opened Advanced that matches the stored false still retires the seed (#3212)', async () => {
+  it('collapsing an auto-opened Advanced on an unchosen account stores false, so no seed reverses it (#3212, #3204)', async () => {
     const u = userEvent.setup()
-    const user = { id: 7, advanced_filters_open: false } as never
     // A shared link carries a Priority filter, which auto-opens Advanced; no saved filter uses an Advanced field.
     mockSearchParams = new URLSearchParams('f_priorities=high')
     mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
-    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    render(<BoardView {...defaultProps()} currentUser={unchosen} />)
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.getByRole('button', { name: /^Advanced/ })).toHaveAttribute('aria-expanded', 'true')
     await u.click(screen.getByRole('button', { name: /^Advanced/ }))
     await u.click(document.body)
-    // Collapsed back to the stored false: nothing to write, but the choice is the person's.
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1')
-    unmount()
-    mockSearchParams = new URLSearchParams()
-    mockHydrateFilter.mockReturnValue(highFilter) // the next board's saved filter uses Priority
-    render(<BoardView {...defaultProps()} currentUser={user} />)
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: false })
   })
 
-  it('an account that already stores true is never seeded over, even with no local seed key (#3212)', async () => {
-    render(<BoardView {...defaultProps()} currentUser={{ id: 9, advanced_filters_open: true } as never} />)
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
-    expect(localStorage.getItem('visiban:advanced-filters-seeded:9')).toBe('1')
+  it('opening Advanced on an unchosen account writes true once (the panel writes; the choice hook adds nothing)', async () => {
+    const u = userEvent.setup()
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    render(<BoardView {...defaultProps()} currentUser={unchosen} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true })
   })
 
   it('never writes the seed back over a close the person just made on an account that was already true', async () => {
@@ -6827,8 +6801,7 @@ describe('BoardView Advanced open state (#3199)', () => {
   it('stores the toggle when the panel closes and hands the updated user up; a failed save is swallowed', async () => {
     const onUserUpdated = vi.fn()
     const u = userEvent.setup()
-    // Seeded already, so only the toggle writes.
-    localStorage.setItem('visiban:advanced-filters-seeded:7', '1')
+    // The account stores false, so it is never seeded and only the toggle writes.
     render(<BoardView {...defaultProps()} onUserUpdated={onUserUpdated} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
     await u.click(screen.getByRole('button', { name: /^Advanced/ }))

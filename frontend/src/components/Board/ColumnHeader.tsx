@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FirstMeetTip } from "./FirstMeetMessage";
 import HoverEscape from "../Card/HoverEscape";
 import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
@@ -95,9 +96,11 @@ interface Props {
   onOpenStalenessSetting?: () => void;
   /** #3056: the popover's "Show stale cards": turns the Stale Show chip on. */
   onShowStale?: () => void;
+  /** #3201: the visit's first-meet tip, when this is the first header where its concept appears. */
+  tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -247,6 +250,18 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // header's control: the collapse chevron (fine pointer) or the column name (coarse, which has no chevron).
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const nameSpanRef = useRef<HTMLSpanElement>(null);
+  // #3201: the tip lives inside the name's line (DOM order) but hangs below the whole header box.
+  const lineRef = useRef<HTMLDivElement>(null);
+  const [tipBox, setTipBox] = useState<{ left: number; top: number; width: number } | null>(null);
+  const tipShown = !!tip;
+  useLayoutEffect(() => {
+    const line = lineRef.current;
+    const box = line?.parentElement;
+    if (!tipShown || !line || !box) { setTipBox(null); return; }
+    const l = line.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    setTipBox({ left: b.left - l.left, top: b.bottom - l.top + 4, width: b.width });
+  }, [tipShown, column.name]);
   const refocusExpandedRef = useRef(false);
   useEffect(() => {
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
@@ -488,6 +503,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <div
           className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
+          ref={lineRef}
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}
           // Pressing a control on the line ends the tooltip, so it never holds Escape over that control's menu (#3155).
@@ -604,6 +620,18 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
               </span>
             )
+          )}
+          {/* #3201 — a first-meet tip: in the DOM right after the name so Tab reaches it next, but drawn below the
+              header box (absolute, positioned from the box's rect: the header row has one fixed height for the whole
+              board, so an in-flow tip would overflow it). Dismissing returns focus to the name. */}
+          {tip && (
+            <FirstMeetTip
+              text={tip.text}
+              onDismiss={() => { tip.onDismiss(); (nameSpanRef.current ?? renameTriggerRef.current)?.focus(); }}
+              className="absolute z-20 bg-surface shadow-md"
+              // A split stage can be wider than the viewport: cap the tip so its Dismiss is never off screen.
+              style={{ ...(tipBox ?? { left: 0, right: 0, top: "100%" }), maxWidth: "calc(100vw - 1.5rem)" }}
+            />
           )}
           {/* #2926 ux-review: the hover-reveal kebab anchors to the END OF THE NAME (a zero-width anchor between
               the name and the stats), so revealing it covers only the truncatable name, never the stats. */}

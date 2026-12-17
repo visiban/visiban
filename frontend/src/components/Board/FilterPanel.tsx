@@ -43,8 +43,8 @@ import { EMPTY_FILTER, type FilterState } from "./FilterBar";
 
 interface Props {
   board: BoardFull;
-  /** #3199 — the account's `advanced_filters_open`; undefined from a server older than 1.3. */
-  advancedOpenSaved?: boolean;
+  /** #3199 — the account's `advanced_filters_open`; null = has not chosen (#3204, shown closed); undefined from a server older than 1.3. */
+  advancedOpenSaved?: boolean | null;
   /** #3199 — store the open state on the account, once per panel open. Absent in the demo (the account is read-only there). */
   onAdvancedOpenChange?: (open: boolean) => void;
   /** #3212 — the person changed Advanced from how this open began, whether or not that changes the stored value. */
@@ -198,7 +198,7 @@ export default function FilterPanel({
   const startOpenRef = useRef(false);
   const latest = useRef({ open: false, stored: false, start: false, notify: onAdvancedOpenChange, choice: onAdvancedChoice });
   latest.current = { open: advancedOpen, stored: storedOpen, start: startOpenRef.current, notify: onAdvancedOpenChange, choice: onAdvancedChoice };
-  useEffect(() => { if (advancedOpenSaved !== undefined) setStoredOpen(advancedOpenSaved); }, [advancedOpenSaved]);
+  useEffect(() => { if (advancedOpenSaved != null) setStoredOpen(advancedOpenSaved); }, [advancedOpenSaved]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef(0);

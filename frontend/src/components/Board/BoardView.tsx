@@ -15,7 +15,9 @@ import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../
 import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
-import { advancedSeedDone, markAdvancedSeedDone, shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
+import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
+import { useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
@@ -132,7 +134,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
@@ -175,7 +177,7 @@ import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
 import { useBoardPreset } from "../../hooks/useBoardPreset";
 import { formatPresetDifference, getBoardPreset, listBoardPresets, presetSummary } from "../../boardPresets/registry";
 import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/activePresetStore";
-import type { BoardPresetId } from "../../types";
+import type { BoardPresetId, NoticeKey } from "../../types";
 import { usePresetNoticeToast } from "./usePresetNoticeToast";
 import { useOverlayClock } from "../../hooks/useOverlayClock";
 import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
@@ -592,11 +594,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // warning (#1102): drag, entry checklist, peek, phone, card detail and the
   // forced move all end here. The card menu and bulk toolbar move through
   // moveCardsToColumn and call the same notifyLeaveWarning.
+  // #3201 — set once useFirstMeetMessage has run (below): a move between a stage's steps is using sub-columns.
+  const retireNoticeRef = useRef<(key: NoticeKey) => void>(() => {});
   const onMoveCard = useCallback<typeof onMoveCardRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
+    const moved = !!before && !(outcome && outcome.ok === false);
+    const stage = b?.columns.find((c) => c.id === args[1]);
+    if (moved && stage && movedBetweenSteps([before], [before], stage, args[4])) retireNoticeRef.current("tip_sub_columns");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
@@ -2621,6 +2628,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
         const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
+        if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
         r.done.forEach((c) => onCardUpdated(c));
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
@@ -3113,36 +3121,37 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
   // #3199 — store the Filters panel's Advanced open state on the account. Not in the demo: PATCH /auth/me/ is
   // outside DEMO_ALLOWED_WRITES there, so the panel keeps the state locally.
-  // #3212 — any toggle the person makes retires the seed, including one that lands on the stored value and so
-  // writes nothing (collapsing an auto-opened Advanced on an account that stores closed).
-  const retireAdvancedSeed = useCallback(() => { if (currentUser) markAdvancedSeedDone(currentUser.id); }, [currentUser]);
   const storeAdvancedOpen = useCallback((open: boolean) => {
     if (!currentUser) return;
-    markAdvancedSeedDone(currentUser.id); // an explicit choice retires the seed
     updateQuietDefaultsPrefs({ advanced_filters_open: open })
       .then((u) => onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? open }))
       .catch(() => { /* best effort: the panel keeps the state for this session */ });
   }, [currentUser, onUserUpdated]);
-  // #3199, #3212 seeding: while the account stores Advanced closed, open it if a board's saved filters or this browser's
-  // Recent rows use a field that moved behind Advanced. It stays live per account per browser until the seed write lands
-  // or the person toggles Advanced; a negative result never retires it. Recents never reach the server, so this is client-side.
-  const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
+  // #3212, #3204 — while the account has not chosen (null), the panel shows Advanced closed and writes only a change
+  // from that. A choice that lands on closed (collapsing an auto-opened Advanced) is written here instead, so the
+  // account records it and the seed below never overrides it, on this browser or any other.
+  const recordAdvancedChoice = useCallback((open: boolean) => {
+    if (!open && currentUser?.advanced_filters_open === null) storeAdvancedOpen(false);
+  }, [currentUser, storeAdvancedOpen]);
+  // #3199, #3204 seeding: while the account has not chosen (null), open Advanced if a board's saved filters or this
+  // browser's Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is decided
+  // here; the account's null is what makes it run once per account rather than once per browser: the write (or any
+  // toggle) stores true or false, and a stored value is never re-seeded. A negative result writes nothing (#3212):
+  // saved filters are fetched per board, so the first board's answer is not the account's. `undefined` is a server
+  // older than 1.3, which has nothing to store.
+  const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === null ? currentUser.id : null;
   const seedInFlight = useRef(false);
-  // An account seen as already open needs no seed: retire it so a later manual close is never reversed.
-  const storedOpenUserId = currentUser && !demoMode && currentUser.advanced_filters_open === true ? currentUser.id : null;
-  useEffect(() => { if (storedOpenUserId !== null) markAdvancedSeedDone(storedOpenUserId); }, [storedOpenUserId]);
+  const seededUserId = useRef<number | null>(null);
   useEffect(() => {
     // `loaded`, not `!loading`: the hook starts with loading=false, so the first commit would otherwise decide from recents alone.
-    if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId) || seedInFlight.current) return;
-    // A negative result never retires the seed (#3212): saved filters are fetched per board, so the first board's
-    // answer is not the account's. It retires only when the account write lands or the person toggles Advanced.
+    if (seedingUserId === null || !savedFiltersLoaded || seedInFlight.current || seededUserId.current === seedingUserId) return;
     if (!shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) return;
-    // Marked done only once the write lands, so a failed PATCH is retried on the next visit. The in-flight ref
-    // keeps StrictMode's double effect from sending it twice.
+    // A failed PATCH leaves the account null, so it is retried on the next visit. The in-flight ref keeps StrictMode's
+    // double effect from sending it twice; the seeded ref keeps a parent that never updates the user from re-sending.
     seedInFlight.current = true;
     const userId = seedingUserId;
     updateQuietDefaultsPrefs({ advanced_filters_open: true })
-      .then((u) => { markAdvancedSeedDone(userId); if (currentUser) onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? true }); })
+      .then((u) => { seededUserId.current = userId; if (currentUser) onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? true }); })
       .catch(() => { /* retried next visit */ })
       .finally(() => { seedInFlight.current = false; });
   }, [seedingUserId, savedFiltersLoaded, savedFilters, hydrateFilter, currentUser, onUserUpdated]);
@@ -4109,6 +4118,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A gated stage (#1102) takes one column's width per sub-column (#2531) while "Show sub-columns"
   // is on (#2278); off, it renders at normal width with progress bars.
   const showSubColumns = viewPrefs.showSubColumns !== false;
+  // #3201 — the one first-meet message this visit may show (tour → upgrade line → tips).
+  const [phoneColumnId, setPhoneColumnId] = useState<number | null>(null);
+  const firstMeet = useFirstMeetMessage({
+    board,
+    currentUser,
+    role: isAdmin ? "admin" : (board.current_user_role === "member" || board.current_user_role === "collaborator" ? board.current_user_role : "viewer"),
+    demoMode,
+    showSubColumns,
+    hiddenColumnIds,
+    collapsedColumnIds,
+    onUserUpdated,
+    onlyColumnId: isPhone ? phoneColumnId : undefined,
+  });
+  retireNoticeRef.current = firstMeet.retire;
+  const firstMeetTip = firstMeet.message?.kind === "tip" ? firstMeet.message : null;
+  const firstMeetUpgrade = firstMeet.message?.kind === "upgrade" ? firstMeet.message : null;
   // What the board draws with a face, for Previous / Next in the card sheet (#2905): the same hidden / collapsed state the grid renders from.
   const cardStepDrawn = useMemo(
     () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
@@ -5177,7 +5202,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 currentUserId={currentUser?.id ?? null}
                 advancedOpenSaved={currentUser?.advanced_filters_open}
                 onAdvancedOpenChange={demoMode || !currentUser ? undefined : storeAdvancedOpen}
-                onAdvancedChoice={demoMode || !currentUser ? undefined : retireAdvancedSeed}
+                onAdvancedChoice={demoMode || !currentUser ? undefined : recordAdvancedChoice}
                 board={board}
                 filters={effectiveFilters}
                 onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
@@ -5523,6 +5548,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         )}
       </nav>
 
+      {firstMeetUpgrade && (
+        <UpgradeLine
+          admin={firstMeetUpgrade.key === "upgrade_line_admin"}
+          onDismiss={() => firstMeet.retire(firstMeetUpgrade.key)}
+          onShowEverything={() => {
+            firstMeet.showEverything("upgrade_line");
+            requestPanel("join", "join", null);
+          }}
+        />
+      )}
+
       {/* #1851 — the once-per-session values line, on a phone its own line under the toolbar. Always mounted
           (a live region announces text added to it); empty, it takes no space. */}
       {isPhone && (
@@ -5832,6 +5868,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && valuesNotice}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
+              onCurrentColumn={setPhoneColumnId}
+              tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
@@ -5939,6 +5977,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     boardStalenessDays={board.staleness_threshold_days ?? 14}
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onShowStale={showStaleChip}
+                    tip={firstMeetTip?.columnId === col.id ? { text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
@@ -6327,6 +6366,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           onHeldChange={setBulkHeld}
           onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
           onMoveBack={moveBack}
+          onStepMove={() => retireNoticeRef.current("tip_sub_columns")}
         />
       )}
 
