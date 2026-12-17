@@ -250,6 +250,7 @@ describe("useCardUploads + CardUploadRows (#2895 upload states)", () => {
     expect(screen.getByText("Waiting to upload")).toBeInTheDocument();
     await act(async () => { first.resolve(stored(21)); });
     expect(await screen.findByText("Added 2 files")).toBeInTheDocument();
+    expect(toast.notify).toHaveBeenCalledTimes(1);
     expect(toast.notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Added 2 files", action: expect.objectContaining({ label: "Undo all" }) }));
     fireEvent.click(screen.getByRole("button", { name: "Undo all" }));
     expect(host.remove).toHaveBeenCalledWith(21);
@@ -282,6 +283,140 @@ describe("useCardUploads + CardUploadRows (#2895 upload states)", () => {
     vi.mocked(host.remove).mockRejectedValueOnce(new Error("x"));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(toast.notify).toHaveBeenLastCalledWith(expect.objectContaining({ variant: "danger", title: "Could not remove plan.pdf. Remove it from the list." })));
+  });
+});
+
+// ── Batch bookkeeping (#2895 fix round) ─────────────────────────────────────
+
+function MultiHarness({ host, a, b }: { host: UploadHost; a: File[]; b: File[] }) {
+  const uploads = useCardUploads(host);
+  return (
+    <>
+      <button type="button" onClick={() => uploads.start(a)}>go A</button>
+      <button type="button" onClick={() => uploads.start(b)}>go B</button>
+      <CardUploadRows uploads={uploads} onAddAsLink={() => {}} />
+      <p data-testid="announce" data-text={uploads.announcement} />
+    </>
+  );
+}
+
+function multi(upload: UploadHost["upload"], a: File[], b: File[] = []) {
+  const toast: ToastApi = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() };
+  const host: UploadHost = {
+    cardId: 3, upload, rename: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined),
+    defaultName: () => "Screenshot Dec 5, 10:42",
+  };
+  const view = render(<ToastContext.Provider value={toast}><MultiHarness host={host} a={a} b={b} /></ToastContext.Provider>);
+  return { host, toast, ...view };
+}
+
+/** Every title the Undo toast was offered with, in order. */
+const toastTitles = (toast: ToastApi) => (toast.notify as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].title);
+
+describe("batch bookkeeping: one toast and one announcement per action", () => {
+  it("a 3-file drop gives one toast and one announcement, not one per file", async () => {
+    const upload = vi.fn().mockResolvedValueOnce(stored(1)).mockResolvedValueOnce(stored(2)).mockResolvedValueOnce(stored(3));
+    const { toast } = multi(upload, [pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    await waitFor(() => expect(screen.getByTestId("announce")).toHaveAttribute("data-text", "Added 3 files."));
+    expect(toastTitles(toast)).toEqual(["Added 3 files"]);
+    expect(screen.queryByText("Added 1 files")).not.toBeInTheDocument();
+  });
+
+  it("a single file uses its name (singular), and a partly failed batch counts what was stored", async () => {
+    const upload = vi.fn().mockResolvedValueOnce(stored(1)).mockRejectedValueOnce({ response: { status: 502, data: {} } });
+    const { toast } = multi(upload, [pdf("a.pdf"), pdf("b.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    await waitFor(() => expect(toastTitles(toast)).toEqual(["Added a.pdf"]));
+  });
+
+  it("Undo all cancels files still queued or uploading and never DELETEs a resurrected id", async () => {
+    const first = deferred<CardAttachment>();
+    const second = deferred<CardAttachment>();
+    const upload = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockResolvedValue(stored(99));
+    const { host, toast } = multi(upload, [pdf("a.pdf"), pdf("b.pdf")], [pdf("c.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await act(async () => { first.resolve(stored(21)); });
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    // Batch A is not settled (b.pdf in flight), so no Undo is offered yet.
+    expect(toast.notify).not.toHaveBeenCalled();
+    await act(async () => { second.resolve(stored(22)); });
+    await screen.findByRole("button", { name: "Undo all" });
+    expect(toastTitles(toast)).toEqual(["Added 2 files"]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo all" }));
+    await waitFor(() => expect(host.remove).toHaveBeenCalledTimes(2));
+    expect(host.remove).toHaveBeenCalledWith(21);
+    expect(host.remove).toHaveBeenCalledWith(22);
+    // A second Undo is a no-op: nothing is DELETEd twice.
+    expect(screen.queryByRole("button", { name: "Undo all" })).not.toBeInTheDocument();
+    expect(host.remove).toHaveBeenCalledTimes(2);
+  });
+
+  it("Undo of an earlier batch leaves a later batch's queue alone", async () => {
+    // Batch A settles; batch B is queued behind a slow file. Undoing A removes A's ids only.
+    const slow = deferred<CardAttachment>();
+    const upload = vi.fn().mockResolvedValueOnce(stored(31)).mockReturnValueOnce(slow.promise);
+    const { host } = multi(upload, [pdf("a.pdf")], [pdf("c.pdf"), pdf("d.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(host.remove).toHaveBeenCalledWith(31);
+    fireEvent.click(screen.getByText("go B"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    expect(host.remove).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Waiting to upload")).toBeInTheDocument();
+  });
+
+  it("overlapping batches: a late file joins its own batch, not the newer one", async () => {
+    const aFile = deferred<CardAttachment>();
+    const upload = vi.fn().mockReturnValueOnce(aFile.promise).mockResolvedValueOnce(stored(42)).mockResolvedValueOnce(stored(43));
+    const { host, toast } = multi(upload, [pdf("a.pdf")], [pdf("b.pdf"), pdf("c.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByText("go B"));
+    await act(async () => { aFile.resolve(stored(41)); });
+    await waitFor(() => expect(toastTitles(toast)).toEqual(["Added a.pdf", "Added 2 files"]));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo all" }));
+    await waitFor(() => expect(host.remove).toHaveBeenCalledTimes(2));
+    expect(host.remove).toHaveBeenCalledWith(42);
+    expect(host.remove).toHaveBeenCalledWith(43);
+    expect(host.remove).not.toHaveBeenCalledWith(41);
+  });
+});
+
+describe("leaving the card", () => {
+  it("unmount mid-queue: no further upload starts and no toast is offered", async () => {
+    const first = deferred<CardAttachment>();
+    const upload = vi.fn((_f: File, _d: unknown, o: { signal?: AbortSignal }) => {
+      o.signal?.addEventListener("abort", () => first.reject({ code: "ERR_CANCELED", name: "CanceledError" }));
+      return first.promise;
+    });
+    const { toast, unmount } = multi(upload as unknown as UploadHost["upload"], [pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")]);
+    fireEvent.click(screen.getByText("go A"));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => { await Promise.resolve(); });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(toast.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("name-step rename failure", () => {
+  it("keeps the default name, shows an error toast and does not announce success", async () => {
+    const toast: ToastApi = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() };
+    const host: UploadHost = {
+      cardId: 3, upload: vi.fn().mockResolvedValue(stored(9)), rename: vi.fn().mockRejectedValue(new Error("boom")),
+      remove: vi.fn().mockResolvedValue(undefined), defaultName: () => "Screenshot Dec 5, 10:42",
+    };
+    render(<ToastContext.Provider value={toast}><Harness host={host} files={[png()]} nameStep onAddAsLink={() => {}} /></ToastContext.Provider>);
+    fireEvent.click(screen.getByText("go"));
+    expect(await screen.findByText("Uploaded")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Login bug" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({
+      variant: "danger", title: "Could not rename Login bug. It keeps its default name.",
+    })));
+    expect(screen.getByTestId("announce")).not.toHaveAttribute("data-text", "Named Login bug.");
   });
 });
 

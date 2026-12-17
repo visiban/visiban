@@ -4277,25 +4277,25 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
     }
     const uploaded = { id: 7, filename: 'a.txt', size: 1, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01' }
 
-    it('file upload: a second change event while the first is pending uploads once', async () => {
+    it('file upload: a second change event while the first is pending queues behind it (one request at a time)', async () => {
       const { uploadCardAttachment } = await import('../api/cards')
       const mockUp = uploadCardAttachment as ReturnType<typeof vi.fn>
       const d = deferred<unknown>()
       mockUp.mockImplementationOnce(() => d.promise)
+      mockUp.mockResolvedValueOnce({ ...uploaded, id: 8, url: '/f/8' })
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
-      // One act(): both events land before React re-renders, so only the ref
-      // (not `uploading` state) can stop the second upload.
       act(() => {
         fireEvent.change(input, { target: { files: [file] } })
         fireEvent.change(input, { target: { files: [file] } })
       })
+      // The second file waits for the first: never two requests at once.
       expect(mockUp).toHaveBeenCalledTimes(1)
       d.resolve(uploaded)
-      await waitFor(() => expect(screen.getByText('a.txt')).toBeInTheDocument())
+      await waitFor(() => expect(mockUp).toHaveBeenCalledTimes(2))
     })
 
-    it('file upload: a rejection shows an error in the attachment live region and allows retry', async () => {
+    it('file upload: a rejection shows the failed row and Retry uploads again', async () => {
       const { uploadCardAttachment } = await import('../api/cards')
       const mockUp = uploadCardAttachment as ReturnType<typeof vi.fn>
       mockUp.mockRejectedValueOnce(new Error('boom'))
@@ -4303,12 +4303,11 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...props} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      const err = await screen.findByText('Could not upload attachment.')
-      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect((await screen.findAllByText('Upload failed: connection lost at 0%')).length).toBeGreaterThan(0)
       expect(props.onUpdated).not.toHaveBeenCalled()
       mockUp.mockResolvedValueOnce(uploaded)
-      fireEvent.change(input, { target: { files: [file] } })
-      await waitFor(() => expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument())
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }))
+      await waitFor(() => expect(screen.queryAllByTestId('links-upload-row')).toHaveLength(0))
       expect(mockUp).toHaveBeenCalledTimes(2)
     })
 
@@ -4321,8 +4320,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      const err = await screen.findByText('This card already has 100 attachments.')
-      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect((await screen.findAllByText('This card already has 100 attachments.')).length).toBeGreaterThan(0)
       expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument()
     })
 
@@ -4333,7 +4331,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      expect(await screen.findByText('Too many uploads. Please wait a while and try again.')).toBeInTheDocument()
+      expect((await screen.findAllByText('Upload failed: too many uploads. Wait a while, then retry.')).length).toBeGreaterThan(0)
     })
   })
 

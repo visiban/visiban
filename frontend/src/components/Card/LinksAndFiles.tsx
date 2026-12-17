@@ -134,6 +134,8 @@ interface Props {
   uploads?: CardUploads;
   /** The paste/keyboard request to act on (#2895). */
   command?: LinksCommand | null;
+  /** The command was acted on: the sheet clears it so a remount (tab switch) does not replay it. */
+  onCommandHandled?: () => void;
 }
 
 export default function LinksAndFiles(props: Props) {
@@ -141,7 +143,7 @@ export default function LinksAndFiles(props: Props) {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
     demoReason, refreshSignal = 0, formatDate, onCountChange, onErrorChange, headingHidden = false,
-    uploads, command,
+    uploads, command, onCommandHandled,
   } = props;
   const [initialUrl, setInitialUrl] = useState("");
   const [addKey, setAddKey] = useState(0);
@@ -286,9 +288,13 @@ export default function LinksAndFiles(props: Props) {
   const startAdd = (url = "") => { clearStatus(); setInitialUrl(url); setAddKey((k) => k + 1); setAdding(true); };
   // One request per `seq` from the sheet: a pasted link, Alt+L or Alt+U.
   useEffect(() => {
-    if (!command || !writable) return;
-    if (command.type === "add-link") startAdd(command.url ?? "");
-    else if (!uploadBlockedReason) upload();
+    if (!command) return;
+    if (writable) {
+      if (command.type === "add-link") startAdd(command.url ?? "");
+      else if (!uploadBlockedReason) upload();
+    }
+    // Consumed either way: a command is one-shot and must not replay when this list remounts.
+    onCommandHandled?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- acts once per request; `seq` is its identity
   }, [command?.seq]);
   /** Alt+P pins and F2 renames the focused item, only when no text field has focus (#2895). */

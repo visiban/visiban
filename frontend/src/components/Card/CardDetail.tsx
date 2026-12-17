@@ -405,7 +405,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
     if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
     if (key === "progress") return checklistError !== null || timePerStageFailed;
-    if (key === "links") return attachError !== null || linksPanelError;
+    // A failed or refused upload row is something to act on (Retry, Add as link), so it holds the section open.
+    if (key === "links") return linksPanelError || cardUploads.rows.some((r) => r.status !== "queued" && r.status !== "uploading" && r.status !== "done");
     if (key === "connected") return connectedPanelError;
     return false;
   };
@@ -1401,31 +1402,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (uploadInFlight.current) return;
-    uploadInFlight.current = true;
-    setUploading(true);
-    setAttachError(null);
-    try {
-      await uploadAttachment(file);
-    } catch (err) {
-      setAttachError(uploadErrorText(err));
-    } finally {
-      uploadInFlight.current = false;
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+  // The section's Upload buttons and Alt+U (#2895): the same rows, progress, Cancel and Undo as a drop.
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    cardUploads.start(files);
   };
-
-  const [attachError, setAttachError] = useState<string | null>(null);
 
   const handleDeleteAttachment = async (id: number) => {
     if (attachDeleteInFlight.current.has(id)) return;
     attachDeleteInFlight.current.add(id);
     try {
-      setAttachError(null);
       await deleteCardAttachment(board.id, localCard.id, id);
       setAttachments((prev) => prev.filter((a) => a.id !== id));
       setLocalCard((c) => ({ ...c, attachment_count: Math.max(0, c.attachment_count - 1) }));
@@ -3264,7 +3251,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 onUploadClick={() => fileInputRef.current?.click()}
                 uploading={uploading}
                 uploadBlockedReason={uploadsBlockedReason || null}
-                uploadError={attachError}
                 canWrite={canComment && !demoMode}
                 canModifyOthers={canModifyOthers}
                 currentUserId={currentUser?.id ?? null}
@@ -3276,8 +3262,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 headingHidden
                 uploads={cardUploads}
                 command={linksCommand}
+                onCommandHandled={() => setLinksCommand(null)}
               />
-              <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
+              <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
               </div>
               </div>
 

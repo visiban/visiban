@@ -35,6 +35,18 @@ export interface UploadRow {
   source?: CardAttachmentSource;
 }
 
+interface Batch {
+  /** Attachment ids stored by this action. */
+  ids: number[];
+  names: string[];
+  size: number;
+  /** Rows that finished, failed or were canceled; the Undo is offered when all have. */
+  settled: number;
+  /** The name step owned the announcement. */
+  silent: boolean;
+  undone: boolean;
+}
+
 export interface AddedUndo {
   ids: number[];
   label: string;
@@ -109,7 +121,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
   const [rows, setRows] = useState<UploadRow[]>([]);
   const rowsRef = useRef<UploadRow[]>([]);
   const [added, setAdded] = useState<AddedUndo | null>(null);
-  const addedRef = useRef<{ undo: AddedUndo; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const addedRef = useRef<{ undo: AddedUndo; batchId: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const nextId = useRef(1);
   const queue = useRef<number[]>([]);
@@ -117,8 +129,15 @@ export function useCardUploads(host: UploadHost): CardUploads {
   const controllers = useRef(new Map<number, AbortController>());
   /** Name-step details saved before the file finished uploading. */
   const pendingNames = useRef(new Map<number, CardItemPatch>());
-  /** Ids added by the current action, for "Added N files" / Undo all. */
-  const batch = useRef<{ ids: number[]; names: string[]; size: number } | null>(null);
+  /**
+   * One entry per action (a drop, a paste, a retry). Each upload is tagged with its batch id, so a
+   * file that finishes late joins its own action and never a newer one.
+   */
+  const batches = useRef(new Map<number, Batch>());
+  const rowBatch = useRef(new Map<number, number>());
+  const nextBatch = useRef(1);
+  /** The card sheet closed: nothing may start, and no Undo is offered for a card that is gone. */
+  const closed = useRef(false);
   const toastKey = `links:${host.cardId}`;
 
   const update = useCallback((id: number, patch: Partial<UploadRow> | null) => {
@@ -141,17 +160,28 @@ export function useCardUploads(host: UploadHost): CardUploads {
     clearAdded();
     toast.dismiss(toastKey);
     const { ids, label } = current.undo;
+    const batch = batches.current.get(current.batchId);
+    if (batch) batch.undone = true;
+    batches.current.delete(current.batchId);
     for (const id of ids) pendingNames.current.delete(id);
+    // Undo covers the whole action: files still queued or uploading are canceled too.
+    for (const [rowId, batchId] of [...rowBatch.current]) {
+      if (batchId !== current.batchId) continue;
+      rowBatch.current.delete(rowId);
+      const c = controllers.current.get(rowId);
+      if (c) { c.abort(); continue; }
+      if (queue.current.includes(rowId)) { queue.current = queue.current.filter((q) => q !== rowId); update(rowId, null); }
+    }
     rowsRef.current.filter((r) => r.attachmentId !== null && ids.includes(r.attachmentId)).forEach((r) => update(r.id, null));
     void Promise.all(ids.map((id) => hostRef.current.remove(id)))
       .then(() => setAnnouncement(`Removed ${label}.`))
       .catch(() => toast.notify({ variant: "danger", title: `Could not remove ${label}. Remove it from the list.` }));
   };
 
-  const offerUndo = (undo: AddedUndo) => {
+  const offerUndo = (undo: AddedUndo, batchId: number) => {
     if (addedRef.current) clearTimeout(addedRef.current.timer);
     const timer = setTimeout(() => { addedRef.current = null; setAdded(null); }, REMOVE_UNDO_MS);
-    addedRef.current = { undo, timer };
+    addedRef.current = { undo, batchId, timer };
     setAdded(undo);
     // The inline row is the announced one; the mirror toast stays quiet (one announcement per action).
     toast.notify({
@@ -165,10 +195,31 @@ export function useCardUploads(host: UploadHost): CardUploads {
     });
   };
 
+  /** A row of its batch is done (stored, failed or canceled); the action's one toast and announcement come when all are. */
+  const settle = (rowId: number) => {
+    const batchId = rowBatch.current.get(rowId);
+    rowBatch.current.delete(rowId);
+    const b = batchId === undefined ? undefined : batches.current.get(batchId);
+    if (!b || batchId === undefined) return;
+    b.settled += 1;
+    if (b.settled < b.size) return;
+    if (!b.ids.length || b.undone || closed.current) return;
+    const label = b.ids.length > 1 ? `${b.ids.length} files` : b.names[0];
+    if (!b.silent) setAnnouncement(`Added ${label}.`);
+    offerUndo({ ids: [...b.ids], label }, batchId);
+  };
+
+  /** A failed name-step rename keeps the default name and says so; success is announced only then. */
+  const applyRename = (attId: number, patch: CardItemPatch, name: string) => {
+    hostRef.current.rename(attId, patch)
+      .then(() => setAnnouncement(`Named ${patch.title ?? name}.`))
+      .catch(() => toast.notify({ variant: "danger", title: `Could not rename ${patch.title ?? name}. It keeps its default name.` }));
+  };
+
   const pump = async () => {
     if (running.current) return;
     running.current = true;
-    while (queue.current.length) {
+    while (queue.current.length && !closed.current) {
       const id = queue.current.shift()!;
       const row = rowsRef.current.find((r) => r.id === id);
       if (!row) continue;
@@ -183,24 +234,26 @@ export function useCardUploads(host: UploadHost): CardUploads {
         const naming = rowsRef.current.find((r) => r.id === id)?.naming ?? false;
         const patch = pendingNames.current.get(id);
         pendingNames.current.delete(id);
-        if (patch) void hostRef.current.rename(att.id, patch).catch(() => {});
+        const b = batches.current.get(rowBatch.current.get(id) ?? -1);
+        if (patch && !closed.current) applyRename(att.id, patch, row.name);
         update(id, naming ? { status: "done", attachmentId: att.id, loaded: row.file.size } : null);
-        const b = batch.current ?? { ids: [], names: [], size: 1 };
-        b.ids.push(att.id);
-        b.names.push(patch?.title || row.name);
-        const label = b.size > 1 ? `${b.ids.length} files` : b.names[0];
-        if (!naming) setAnnouncement(`Added ${label}.`);
-        offerUndo({ ids: [...b.ids], label });
+        if (b) {
+          b.ids.push(att.id);
+          b.names.push(patch?.title || row.name);
+          if (naming) b.silent = true;
+        }
+        settle(id);
       } catch (err) {
         if (isCancel(err)) {
           update(id, null);
-          setAnnouncement(`Upload of ${row.name} canceled.`);
+          if (!closed.current) setAnnouncement(`Upload of ${row.name} canceled.`);
         } else {
           const current = rowsRef.current.find((r) => r.id === id) ?? row;
           const next = outcome(err, current);
           update(id, { ...next, naming: false });
           setAnnouncement(next.message ?? "");
         }
+        settle(id);
       } finally {
         controllers.current.delete(id);
       }
@@ -211,8 +264,10 @@ export function useCardUploads(host: UploadHost): CardUploads {
   const start = (files: File[], opts: { nameStep?: boolean; source?: CardAttachmentSource } = {}) => {
     if (!files.length) return;
     const naming = !!opts.nameStep && files.length === 1;
+    if (closed.current) return;
     // A new action starts a new Undo: the previous add is final from here.
-    batch.current = { ids: [], names: [], size: files.length };
+    const batchId = nextBatch.current++;
+    batches.current.set(batchId, { ids: [], names: [], size: files.length, settled: 0, silent: false, undone: false });
     const fresh = files.map((file) => ({
       id: nextId.current++,
       file,
@@ -225,6 +280,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
       attachmentId: null,
       source: opts.source,
     }));
+    fresh.forEach((r) => rowBatch.current.set(r.id, batchId));
     rowsRef.current = [...rowsRef.current, ...fresh];
     setRows(rowsRef.current);
     if (naming) setAnnouncement("Image pasted. Name it, or press Escape to keep the default.");
@@ -237,12 +293,15 @@ export function useCardUploads(host: UploadHost): CardUploads {
     if (c) { c.abort(); return; }
     queue.current = queue.current.filter((q) => q !== id);
     update(id, null);
+    settle(id);
   };
 
   const retry = (id: number) => {
     const row = rowsRef.current.find((r) => r.id === id);
     if (!row || row.status !== "failed") return;
-    batch.current = { ids: [], names: [], size: 1 };
+    const batchId = nextBatch.current++;
+    batches.current.set(batchId, { ids: [], names: [], size: 1, settled: 0, silent: false, undone: false });
+    rowBatch.current.set(id, batchId);
     update(id, { status: "queued", message: null, loaded: 0 });
     queue.current.push(id);
     void pump();
@@ -257,13 +316,15 @@ export function useCardUploads(host: UploadHost): CardUploads {
     if (title.trim() && title.trim() !== row.name) patch.title = title.trim();
     if (description.trim()) patch.description = description.trim();
     if (row.attachmentId !== null) {
-      if (Object.keys(patch).length) void hostRef.current.rename(row.attachmentId, patch).catch(() => {});
+      if (Object.keys(patch).length) applyRename(row.attachmentId, patch, row.name);
+      else setAnnouncement(`Named ${row.name}.`);
       update(id, null);
     } else {
+      // Announced once the file is stored and the rename has gone through.
       if (Object.keys(patch).length) pendingNames.current.set(id, patch);
+      else setAnnouncement(`Named ${row.name}.`);
       update(id, { naming: false });
     }
-    setAnnouncement(`Named ${patch.title ?? row.name}.`);
   };
 
   const closeName = (id: number) => {
@@ -273,9 +334,14 @@ export function useCardUploads(host: UploadHost): CardUploads {
   };
 
   // Leaving the card: stop uploads in flight; an add still undoable stays.
-  useEffect(() => () => {
-    controllers.current.forEach((c) => c.abort());
-    if (addedRef.current) clearTimeout(addedRef.current.timer);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      queue.current = [];
+      controllers.current.forEach((c) => c.abort());
+      if (addedRef.current) clearTimeout(addedRef.current.timer);
+    };
   }, []);
 
   return { rows, added, announcement, start, cancel, retry, dismiss, saveName, closeName, undoAdd };

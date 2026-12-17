@@ -105,7 +105,7 @@ export interface AttachmentUploadDetails {
   source?: CardAttachmentSource;
 }
 
-/** #2895: progress and cancel for an upload from paste, drop or the section's buttons. */
+/** #2895: progress and cancel for any card file upload (paste, drop, the Add sheet, the Upload buttons). */
 export interface AttachmentUploadOptions {
   onProgress?: (loaded: number, total: number) => void;
   signal?: AbortSignal;

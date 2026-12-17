@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import type { CardAttachment, CardReference } from "../types";
+import { useState } from "react";
+import type { LinksCommand } from "../components/Card/LinksAndFiles";
 
 vi.mock("../api/cards", () => ({
   getCardReferences: vi.fn(),
@@ -536,6 +538,34 @@ describe("LinksAndFiles — paste, keyboard and phone paths (#2895)", () => {
     await waitFor(() => expect(props.onUploadClick).toHaveBeenCalledTimes(1));
     rerender(<Host {...props} uploadBlockedReason="off" command={{ type: "upload", seq: 2 }} />);
     expect(props.onUploadClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("a command is one-shot: once handled it is not replayed when the list remounts (tab switch)", async () => {
+    const onUploadClick = vi.fn();
+    const base: HostProps = {
+      boardId: 1, cardId: 2, externalRef: null, attachments: [], onAttachmentsChange: vi.fn(),
+      onRemoveAttachment: vi.fn().mockResolvedValue(undefined), onReplaceFile: vi.fn().mockResolvedValue(null), onUploadClick,
+      canWrite: true, canModifyOthers: false, currentUserId: 7, formatDate: (iso) => iso.slice(0, 10),
+    };
+    // Stands in for the sheet: it holds the command and clears it when the list reports it handled.
+    function Sheet({ show }: { show: boolean }) {
+      const [command, setCommand] = useState<LinksCommand | null>({ type: "add-link", url: "https://x.io/a", seq: 1 });
+      return <Host {...base} hideList={!show} command={command} onCommandHandled={() => setCommand(null)} />;
+    }
+    const { rerender } = render(<Sheet show />);
+    expect(await screen.findByTestId("add-link-form")).toBeInTheDocument();
+    rerender(<Sheet show={false} />);
+    expect(screen.queryByTestId("add-link-form")).not.toBeInTheDocument();
+    rerender(<Sheet show />);
+    await screen.findByRole("button", { name: "Upload file" });
+    expect(screen.queryByTestId("add-link-form")).not.toBeInTheDocument();
+    expect(onUploadClick).not.toHaveBeenCalled();
+  });
+
+  it("a command for a reader is consumed too, so it cannot replay later", async () => {
+    const onCommandHandled = vi.fn();
+    setup({ canWrite: false, command: { type: "add-link", url: "https://x.io", seq: 1 }, onCommandHandled });
+    await waitFor(() => expect(onCommandHandled).toHaveBeenCalledTimes(1));
   });
 
   it("ignores commands for a reader", async () => {
