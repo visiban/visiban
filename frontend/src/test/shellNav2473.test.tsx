@@ -320,3 +320,28 @@ describe('NavDrawer `[` shortcut (#2473)', () => {
     expect(value.setOpen).toHaveBeenCalledWith(false)
   })
 })
+
+// #3126: on a phone the switcher is the shared bottom sheet: scrim, handle, "Switch board" title, 44px Close.
+describe('BoardSwitcher phone sheet (#3126)', () => {
+  it('has the shared sheet header, is named by its title, and Close and the scrim close it', async () => {
+    mockIsPhone.mockReturnValue(true)
+    try {
+      renderSwitcher()
+      const trigger = screen.getByRole('button', { name: /switch board/ })
+      fireEvent.click(trigger)
+      const sheet = screen.getByRole('dialog', { name: 'Switch board' })
+      expect(sheet).toHaveAttribute('aria-modal', 'true')
+      expect(sheet).toHaveAttribute('data-variant', 'sheet')
+      expect(within(sheet).getByTestId('phone-sheet-handle')).toBeInTheDocument()
+      expect(within(sheet).getByRole('heading', { name: 'Switch board' })).toBeInTheDocument()
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(trigger).toHaveFocus()
+      fireEvent.click(trigger)
+      fireEvent.click(screen.getByTestId('switcher-scrim'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      mockIsPhone.mockReturnValue(false)
+    }
+  })
+})

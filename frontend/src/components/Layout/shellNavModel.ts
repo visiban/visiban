@@ -11,6 +11,8 @@ export function boardTone(board: Pick<Board, "effective_health_status"> | undefi
 
 /** Any surface (the account menu, the palette) asks for the help with this window event. */
 export const OPEN_SHORTCUTS_EVENT = "visiban:open-shortcuts";
+/** #3126: opens the navigation drawer with focus on its account section (G then U on a phone board page). */
+export const OPEN_DRAWER_ACCOUNT_EVENT = "visiban:open-drawer-account";
 /**
  * Cancelable; the host dispatches it first. A mounted BoardView claims it
  * (preventDefault) and shows the full board list, so the off-board help never

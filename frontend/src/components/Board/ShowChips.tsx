@@ -1,118 +1,10 @@
 import CommitmentGlyph from "./CommitmentGlyph";
 import Tooltip from "../Common/Tooltip";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
-import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
-import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, showChipWords, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
+import { SHOW_CHIP_LABEL, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
 
 /** #2913 AC-12: the label and count are unchanged; the meaning is per column. In a Tooltip, not `title`, so keyboard and touch focus reach it. */
 const STALE_CHIP_TOOLTIP = "Past the stale threshold of the card's column";
-
-/**
- * Swatches reuse the collapsed-lane square colors (#2271): the chips are the
- * legend for those squares. "Due soon" has no square of its own, so it takes the
- * neutral swatch; "All cards" shows the on-track primary tint.
- */
-const SWATCH_STATUS: Record<ShowChipKey, CardBoardStatus | "neutral"> = {
-  all: "ok",
-  overdue: "overdue",
-  stale: "stale",
-  due_soon: "neutral",
-};
-
-interface Props {
-  /** The chips that are on (#2934); a single key is still accepted. */
-  active: ShowChipActive;
-  counts: Record<ShowChipKey, number>;
-  /** The chips that are on after the click: All cards clears them, any other chip toggles itself. */
-  onChange: (next: ShowChipFilter[]) => void;
-  columnCount: number;
-  laneCount: number;
-  cardCount: number;
-  /** Lane state for the Collapse all lanes button (#2308). Omit `onToggleLanes` to hide it. */
-  allLanesCollapsed?: boolean;
-  onToggleLanes?: () => void;
-  /** Phone width (#2277): one row that scrolls sideways inside itself, 44px targets. */
-  phone?: boolean;
-}
-
-/**
- * The phone "Show" row above the lanes (#2272); desktop uses the toolbar pieces below (#2926). Several chips can be
- * on at once (#2934); All cards is on when none is, and clicking it turns them all off. An active chip is marked by weight and a border as well as fill, so the state
- * never rests on color alone (`aria-pressed` carries it for assistive tech).
- * Counts are for the whole board; the board totals sit at the right, followed
- * by the Collapse all / Expand all lanes button (#2308). The button drives the
- * same state as the View menu items; its label, not a pressed state, carries
- * what a click will do, so it is never announced as a toggle with a stale name.
- */
-export default function ShowChips({ active, counts, onChange, columnCount, laneCount, cardCount, allLanesCollapsed = false, onToggleLanes, phone = false }: Props) {
-  // Live-region message for the lane toggle (#2321). Set on click from the state the
-  // click is leaving, so the announcement names the action just taken; the region is
-  // always mounted so screen readers register it before the text changes.
-  const { message: laneAnnouncement, announce } = useLiveAnnouncer();
-  const toggleLanes = () => {
-    announce(laneStateMessage(!allLanesCollapsed, laneCount));
-    onToggleLanes?.();
-  };
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const on = showChipList(active);
-  const onCount = on.reduce((sum, k) => sum + (counts[k] ?? 0), 0);
-  return (
-    <div
-      role="group"
-      aria-label="Show"
-      data-testid="show-chips"
-      className={`px-3 py-1 bg-sunken shrink-0 flex items-center gap-2 ${phone ? "flex-nowrap overflow-x-auto" : "flex-wrap"}`}
-    >
-      <span className="text-xs text-fg-secondary" aria-hidden="true">Show</span>
-      {SHOW_CHIP_ORDER.map((key) => {
-        const pressed = key === "all" ? on.length === 0 : on.includes(key);
-        const swatch = SWATCH_STATUS[key];
-        const chip = (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={pressed}
-            data-show-chip={key}
-            onClick={() => onChange(key === "all" ? [] : toggleShowChip(on, key))}
-            className={`inline-flex items-center gap-1.5 rounded-full border transition-colors px-2.5 py-1 text-xs ${phone ? "min-h-11 shrink-0" : ""} focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              pressed
-                ? "border-info bg-primary/20 text-fg font-semibold"
-                : "border-line bg-surface-hover text-fg-secondary font-normal hover:text-fg hover:border-line-strong"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block w-2.5 h-2.5 rounded-sm shrink-0 ${swatch === "neutral" ? "bg-fg-tertiary" : STATUS_SQUARE_CLASS[swatch]}`}
-            />
-            <span>{SHOW_CHIP_LABEL[key]}</span>
-            <span className="tabular-nums">{counts[key]}</span>
-            <span className="sr-only">{counts[key] === 1 ? "card" : "cards"}</span>
-          </button>
-        );
-        return key === "stale" ? <Tooltip key={key} content={STALE_CHIP_TOOLTIP}>{chip}</Tooltip> : chip;
-      })}
-      <div className="flex-1" />
-      <span className="sr-only" role="status" data-testid="show-chip-status">
-        {on.length === 0 ? "" : `Showing ${onCount} ${showChipWords(on)} ${onCount === 1 ? "card" : "cards"}`}
-      </span>
-      <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{laneAnnouncement}</span>
-      <span className={`text-xs text-fg-secondary ${phone ? "hidden" : ""}`} data-testid="board-totals">
-        {plural(laneCount, "swimlane", "swimlanes")} · {plural(columnCount, "column", "columns")} · {plural(cardCount, "card", "cards")}
-      </span>
-      {onToggleLanes && laneCount > 0 && (
-        <button
-          type="button"
-          data-testid="show-chips-toggle-lanes"
-          onClick={toggleLanes}
-          className={`inline-flex items-center ${phone ? "min-h-11" : "h-8"} px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-        >
-          {allLanesCollapsed ? "Expand all lanes" : "Collapse all lanes"}
-        </button>
-      )}
-    </div>
-  );
-}
 
 const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
@@ -258,30 +150,6 @@ export function BoardCountStatus({ active, drawn, total, laneCount, inProgress =
         </button>
       )}
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="show-chip-status">{announcement}</span>
-    </>
-  );
-}
-
-/**
- * The toolbar's Collapse all / Expand all lanes button (#2308, moved into the toolbar by
- * #2926). Borderless; the visible label says what a click does, " lanes" is for screen
- * readers. The live region is always mounted so the result is announced.
- */
-export function CollapseAllLanesButton({ allLanesCollapsed, laneCount, onToggle }: { allLanesCollapsed: boolean; laneCount: number; onToggle: () => void }) {
-  const { message, announce } = useLiveAnnouncer();
-  return (
-    <>
-      {laneCount > 0 && (
-        <button
-          type="button"
-          data-testid="show-chips-toggle-lanes"
-          onClick={() => { announce(laneStateMessage(!allLanesCollapsed, laneCount)); onToggle(); }}
-          className={`inline-flex items-center h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 ${toolbarFocusRing}`}
-        >
-          {allLanesCollapsed ? "Expand all" : "Collapse all"}<span className="sr-only"> lanes</span>
-        </button>
-      )}
-      <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{message}</span>
     </>
   );
 }

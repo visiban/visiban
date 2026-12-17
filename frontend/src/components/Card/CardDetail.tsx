@@ -192,6 +192,8 @@ interface Props {
   backScroll?: string | null;
   /** On a parent: the child the Children tab focuses when it opens (the child's Back link returns here). */
   focusChildId?: number | null;
+  /** #3203: opened from a card with the Needs reassignment cue; focus lands on Assignee instead of Close. */
+  focusAssignee?: boolean;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
   /** #2913: bumped by the card menu's "Why is this stale?"; focuses the Status row. */
   whyStaleRequest?: number;
@@ -267,7 +269,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -725,6 +727,20 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // "Loading card details" is announced once: set after mount, so it lands in
   // an already-mounted live region, and cleared for good when loading ends.
   const [loadingAnnouncement, setLoadingAnnouncement] = useState("");
+  // #3203 — a card flagged Needs reassignment opens with focus on the Assignee control, once,
+  // after the Close-button focus above (the control may mount only once the sections load).
+  const assigneeFocusDone = useRef(false);
+  // StrictMode (dev, e2e) re-runs the mount effects with refs kept: without this reset the Close-button
+  // focus above would land after the Assignee focus and win.
+  useEffect(() => () => { assigneeFocusDone.current = false; }, []);
+  useEffect(() => {
+    if (!focusAssignee || assigneeFocusDone.current || tab !== "details") return;
+    const section = panelRef.current?.querySelector<HTMLElement>('[data-fact-section="assignee"]');
+    if (!section) return;
+    const control = section.querySelector<HTMLElement>('button:not([disabled]), [role="combobox"]');
+    (control ?? section).focus();
+    assigneeFocusDone.current = true;
+  }, [focusAssignee, tab, loading]);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const [bodyShadows, setBodyShadows] = useState({ above: false, below: false });
   const updateBodyShadows = () => {

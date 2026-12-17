@@ -398,3 +398,46 @@ export function emptyLaneNames(names: string[]): string {
   const shown = names.slice(0, 3).join(", ");
   return names.length > 3 ? `${shown}, +${names.length - 3}` : shown;
 }
+
+/**
+ * #3125: the View trigger's child-board hint. The API has no exact distinct count across lanes: a lane's
+ * `child_boards` is distinct only within that lane, and a board can feed more than one lane. So the number is shown
+ * only when at most one lane has child boards, where that lane's count is exact; otherwise the hint has no number
+ * (owner decision 2026-12-14). `null` means no lane has child boards, so there is no hint at all.
+ */
+export interface ChildBoardHint { count: number | null }
+export function childBoardHint(lanes: readonly Pick<ChildrenViewLane, "child_boards">[]): ChildBoardHint | null {
+  const withBoards = lanes.filter((l) => l.child_boards > 0);
+  if (withBoards.length === 0) return null;
+  return { count: withBoards.length === 1 ? withBoards[0].child_boards : null };
+}
+/** "4 child boards", "1 child board", or "Child boards" with no exact count. */
+export function childBoardPhrase(hint: ChildBoardHint): string {
+  if (hint.count == null) return "Child boards";
+  return `${hint.count} ${hint.count === 1 ? "child board" : "child boards"}`;
+}
+/** The View trigger's accessible name in every form (full, badge, phone). */
+export function viewTriggerName(hint: ChildBoardHint | null): string {
+  if (!hint) return "View";
+  return hint.count == null ? "View options, this board has child boards" : `View options, this board has ${childBoardPhrase(hint)}`;
+}
+/** The View trigger's tooltip; M is named only where Show as exists, which a hint implies. */
+export function viewTriggerTooltip(hint: ChildBoardHint | null): string {
+  return hint ? `View options · ${childBoardPhrase(hint)} · M switches Show as` : "View";
+}
+/** The Children definition under Show as: "from 4 child boards" only with an exact count. */
+export function childrenDefinition(hint: ChildBoardHint | null): string {
+  const from = hint?.count != null ? ` from ${childBoardPhrase(hint)}` : " from child boards";
+  return `One row per parent card, with its child cards${from} in their columns.`;
+}
+/** M (#3125): the next mode in Cards → Children → Matrix order, skipping modes the board doesn't offer. */
+export function nextShowMode(offered: readonly BoardShowMode[], current: BoardShowMode): BoardShowMode | null {
+  if (offered.length < 2) return null;
+  const i = offered.indexOf(current);
+  return offered[(i + 1) % offered.length];
+}
+/** The line under Show as's definitions, quoting a real lane action when a lane has a count to quote. */
+export function laneWayInLine(inProgress: number | null): string {
+  const lane = inProgress != null ? `Also from any lane: "Children ${inProgressChip(inProgress)}".` : `Also from any lane's "Children" action.`;
+  return `${lane} Visiban remembers your choice for each board.`;
+}

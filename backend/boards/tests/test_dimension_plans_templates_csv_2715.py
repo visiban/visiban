@@ -10,7 +10,7 @@ through the JSON export and import. #2715 decides the other two surfaces:
   no per-field default plan exists for it to carry.
 
 These tests pin that documented behavior. Decision record:
-``dimension-plans-templates-csv`` in docs/architecture/decisions.md.
+``dimension-plans-templates-csv`` in docs/adr/0019-dimension-plans-templates-csv.md.
 """
 
 import csv

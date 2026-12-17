@@ -8,7 +8,7 @@ from .views import (
     SwimlaneCustomFieldDefinitionViewSet, ComputedValueDefinitionViewSet,
     NotificationListView, NotificationMarkReadView, NotificationUnreadCountView,
     VersionView, JoinBoardView,
-    NeedsReassignmentListView, NeedsReassignmentAssignView,
+    NeedsReassignmentListView, NeedsReassignmentAssignView, BoardNeedsReassignmentView,
 )
 
 # Use SimpleRouter (not DefaultRouter) for the parent router to avoid a
@@ -57,6 +57,8 @@ urlpatterns = [
     # Board invite join (#1444) — before the router for the same reason as
     # templates/ above.
     path("boards/join/<str:token>/", JoinBoardView.as_view(), name="board-join"),
+    # In-board Needs reassignment cue (#3203, experimental): board admins only.
+    path("boards/<int:board_pk>/needs-reassignment/", BoardNeedsReassignmentView.as_view()),
     path("", include(router.urls)),
     path("", include(boards_router.urls)),
     path("notifications/", NotificationListView.as_view()),

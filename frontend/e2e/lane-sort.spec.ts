@@ -33,17 +33,20 @@ test.describe('lane sort', () => {
     })
 
     await page.goto(`/boards/${BOARD.id}`)
-    const control = page.getByRole('button', { name: /^Lanes \(shared\): Board order/ })
-    await expect(control).toHaveText('Lanes (shared): Board order')
+    // #3124: the order lives in the Lanes menu; its trigger reads "Lanes" until a personal sort is on.
+    const control = page.getByTestId('lanes-menu-trigger')
+    await expect(control).toHaveText('Lanes')
     await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
 
     await control.click()
+    await page.getByRole('button', { name: /^Sort lanes by: Board order, everyone on this board sees this order/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Lane order' })
     // click, not check(): the URL update re-renders the radio a tick later.
     await dialog.getByRole('radio', { name: 'Priority' }).click()
     await expect(dialog.getByRole('radio', { name: 'Priority' })).toBeChecked()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
-    await expect(page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority, Critical to Low/ })).toHaveText('Lanes (only you): Sorted by Priority ↓')
+    await expect(control).toHaveText('Lanes (only you): Sorted by Priority ↓')
+    await expect(page.getByRole('button', { name: /^Sort lanes by: Sorted by Priority.*only you see this sort$/ })).toBeVisible()
     await expect(page.getByText('Not saved as board order. Only you see this sort.')).toBeVisible()
     await expect(page).toHaveURL(/lsort=f%3A7/)
 

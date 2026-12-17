@@ -1,3 +1,4 @@
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL, useNeedsReassignment } from "./needsReassignment";
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import { createPortal } from "react-dom";
@@ -63,12 +64,6 @@ interface Props {
   /** The same save handler the filter bar's Saved dropdown uses; resolves with an error message on failure. */
   onSaveFilter?: (name: string) => Promise<{ error?: string }>;
   userDateFormat?: string;
-  /**
-   * Phones only (#2340): the Filter button also opens the View options, through a
-   * "View options" button in this panel's heading row. Called with the Filter trigger,
-   * which the View panel anchors to and returns focus to.
-   */
-  onOpenViewOptions?: (trigger: HTMLButtonElement) => void;
   /**
    * Phones (#2370 fix A10, canvas 2f g): the rows a child board's phone user reaches most come first, in this order:
    * Assignee, Parent, Parent lane, Planned, Due date; every other row keeps its place after them.
@@ -172,7 +167,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -371,6 +366,8 @@ export default function FilterPanel({
   };
 
   const { assigneeUsers, subColumnOptions, counts, customDefs } = useFilterOptions(board);
+  // #3203: a Needs reassignment value already in the filter counts the same as on the board.
+  const needsReassignment = useNeedsReassignment();
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
@@ -386,6 +383,7 @@ export default function FilterPanel({
     switch (e.kind) {
       case "assignee": {
         if (e.value === "-1") return { field: "Assignee", value: "Unassigned" };
+        if (e.value === String(NEEDS_REASSIGNMENT_ASSIGNEE)) return { field: "Assignee", value: NEEDS_REASSIGNMENT_LABEL };
         const u = assigneeUsers.find((x) => String(x.id) === e.value);
         return u ? { field: "Assignee", value: userDisplayName(u) } : null;
       }
@@ -439,9 +437,9 @@ export default function FilterPanel({
     id: "assignee",
     label: "Assignee",
     value: filters.assigneeIds.length
-      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
+      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
       : null,
-    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
+    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
   });
   rows.push({
     id: "label",
@@ -646,7 +644,7 @@ export default function FilterPanel({
     const next = applyValueHit(filters, h);
     onChange(next);
     const name = `${h.fieldName}: ${h.label}`;
-    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions).length : null;
+    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions, undefined, undefined, undefined, undefined, undefined, needsReassignment).length : null;
     setAddedNote(shown === null ? `${name} added.` : `${name} added. ${shown} of ${board.cards.length} cards.`);
     setQuery("");
     if (closeAfter) { close(); triggerRef.current?.focus(); } else findRef.current?.focus();
@@ -1034,17 +1032,16 @@ export default function FilterPanel({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {!isPhone && <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />}
-            {onOpenViewOptions && (
+            {isPhone && (
+              // #3126: the 44px Close every phone sheet has; the draggable handle above stays the Filters sheet's own.
               <button
                 type="button"
-                aria-haspopup="dialog"
-                onClick={() => { const t = triggerRef.current; close(); if (t) onOpenViewOptions(t); }}
-                className={`inline-flex items-center gap-1 text-sm text-fg border border-line-strong rounded px-3 hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                aria-label="Close"
+                data-testid="filter-sheet-close"
+                onClick={() => { close(); triggerRef.current?.focus(); }}
+                className="min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                View options
-                <svg className="w-3 h-3" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
+                <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"><path d="M3 3l8 8M11 3l-8 8" /></svg>
               </button>
             )}
           </div>
@@ -1354,13 +1351,13 @@ export default function FilterPanel({
   // The bar's visibility no longer tints the button; when filters keep applying behind a hidden bar, say so (#2459).
   const tooltipText = !filterBarShown && activeCount > 0
     ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active (bar hidden)`
-    : onOpenViewOptions ? "Filters and view options" : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
+    : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
 
   return (
     <>
       {/* Tooltip forwards its node to the child's own ref, so the trigger ref could sit on the span; it lives on the button inside it. */}
       <Tooltip content={tooltipText} disabled={open}>
-        <span className="inline-flex shrink-0">
+        <span className="inline-flex shrink-0 max-sm:flex-auto">
         <button
           ref={triggerRef}
           type="button"
@@ -1369,15 +1366,15 @@ export default function FilterPanel({
           aria-pressed={filterBarShown}
           onClick={toggle}
           onKeyDown={onTriggerKeyDown}
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:w-full max-sm:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-controls={open ? `${id}-panel` : undefined}
-          aria-label={`${onOpenViewOptions ? "Filters and view options" : "Filters"}${activeCount > 0 ? `, ${activeCount} active` : ""}`}
+          aria-label={`Filters${activeCount > 0 ? `, ${activeCount} active` : ""}`}
         >
-          {icon}
-          {/* Icon-only on phones (#2333); the count badge stays. aria-label above names the button. */}
-          <span className="max-sm:sr-only">Filters</span>
+          {/* #3126: on phones a labeled button with no icon, beside Lanes and View; the count badge stays. */}
+          {!isPhone && icon}
+          <span>Filters</span>
           {activeCount > 0 && " "}
           {activeCount > 0 && (
             // Scales in once as the bar hides (#2696): keyed on the bar so it replays only on that change, and not at all

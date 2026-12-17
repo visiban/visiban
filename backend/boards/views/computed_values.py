@@ -15,7 +15,7 @@ the URL, so a definition id from another board is a 404 (IDOR).
 Values are computed on the server by ``GET .../computed-values/results/``
 (``boards.services.computed_values``), not added to ``/full/``: the read is
 separate so ``/full/``'s query count and p95 do not move (#1212). The design
-record is "Computed values" in ``docs/architecture/decisions.md``.
+record is "Computed values" in ``docs/adr/0028-computed-values.md``.
 
 Writes broadcast ``computed_value.*`` through ``record_board_event``, which
 defers the publish with ``transaction.on_commit`` and persists the change-feed

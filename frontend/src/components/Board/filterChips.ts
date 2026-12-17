@@ -1,5 +1,6 @@
 // Active-filter chip derivation shared by FilterBar's chip row and the Filter
 // panel's "Active" rows (#2315, #2692), so both dismiss exactly the same way.
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL } from "./needsReassignment";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
@@ -70,6 +71,12 @@ export function buildFilterChips(
         key: "assignee:-1",
         label: "Unassigned",
         onDismiss: () => onChange({ ...filters, assigneeIds: filters.assigneeIds.filter((id) => id !== -1) }),
+      });
+    } else if (assigneeId === NEEDS_REASSIGNMENT_ASSIGNEE) {
+      chips.push({
+        key: `assignee:${NEEDS_REASSIGNMENT_ASSIGNEE}`,
+        label: NEEDS_REASSIGNMENT_LABEL,
+        onDismiss: () => onChange({ ...filters, assigneeIds: filters.assigneeIds.filter((id) => id !== NEEDS_REASSIGNMENT_ASSIGNEE) }),
       });
     } else {
       const assignee = assigneeUsers.get(assigneeId);

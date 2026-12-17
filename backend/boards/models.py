@@ -4292,7 +4292,7 @@ class ComputedValueDefinition(models.Model):
     (``boards.services.computed_values``) so every client reads the same
     number. The REST API and the MCP ``list_computed_values`` tool serve the
     results; JSON board export and import carry the definitions. The design record is "Computed values" in
-    ``docs/architecture/decisions.md``.
+    ``docs/adr/0028-computed-values.md``.
 
     **Generic on purpose.** A definition is an aggregate plus a field plus a
     card scope, not a band setting: ``placement`` says where it renders

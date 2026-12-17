@@ -139,6 +139,8 @@ export function matrixIgnoredFilterNames(
   // A parent on a board you cannot open is hidden from you; only your own board view knows which.
   if (filters.parentFilter !== undefined && filters.parentFilter !== "any") out.push("parent (depends on which boards you can open)");
   if (filters.parentLaneFilter != null) out.push("parent lane (depends on which boards you can open)");
+  // #3203: the Needs reassignment flag is derived per card in the browser; the endpoint never sees -2.
+  if (filters.assigneeIds.includes(-2)) out.push("needs reassignment (works only in Cards)");
   // Unmet entry requirements are counted over every card field and lane field set, in the browser.
   if (filters.entryFilter !== undefined) out.push("entry requirements (works only in Cards)");
   return out;

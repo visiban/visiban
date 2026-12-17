@@ -61,7 +61,7 @@ export interface StaticAction {
 }
 
 const STATIC_ACTIONS: StaticAction[] = [
-  { id: "my-cards", label: "Filter: assigned to me", hint: "M", boardOnly: true },
+  { id: "my-cards", label: "Filter: assigned to me", boardOnly: true },
   { id: "shortcuts", label: "Show keyboard shortcuts", hint: "?" },
   { id: "history", label: "Open full history", boardOnly: true },
   { id: "settings", label: "Open board settings", boardOnly: true },

@@ -4,7 +4,7 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 import { contrastRatio, effectiveBackground, fillColor, textColor } from './contrast'
 
 // Children mode on the Board tab (#2370, planned sections #2550), at a phone and a wide window, light and dark:
-// the Show control, the mode and lane surviving a reload and a shared link, the lane band and planned wording,
+// View › Show as (#3125), the mode and lane surviving a reload and a shared link, the lane band and planned wording,
 // and 44px targets at 390px.
 const PARENT = { ...CARD, title: 'Acme: analytics module' }
 const BOARD = { ...BOARD_FULL, cards_can_have_children: true, cards: [PARENT] }
@@ -54,6 +54,15 @@ async function setup(page: Page) {
   )
 }
 
+// #3125: Show as is View's first section. Desktop and phone open View from its labeled button (#3126).
+async function openShowAs(page: Page, _phone: boolean) {
+  const show = page.getByTestId('show-mode')
+  if (await show.isVisible()) return show
+  await page.locator('[data-tour-step="view-menu"]').click()
+  await expect(show).toBeVisible()
+  return show
+}
+
 for (const width of [390, 1440]) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`Children mode survives reload and link at ${width}px, ${scheme}`, async ({ page }) => {
@@ -61,8 +70,16 @@ for (const width of [390, 1440]) {
       await page.emulateMedia({ colorScheme: scheme })
       await setup(page)
       await page.goto(`/boards/${BOARD.id}`)
-      const show = page.getByTestId('show-mode')
-      await expect(show).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible({ timeout: 10_000 })
+      // The toolbar has no Show as switch any more (#3125).
+      await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByTestId('show-mode')).toHaveCount(0)
+      const show = await openShowAs(page, width === 390)
+      // Phone position (#3125): Show as is the first section of the View options sheet, above everything else in it.
+      const viewPanel = page.getByRole('dialog', { name: /^View(?: options)?$/ })
+      await expect(viewPanel.getByTestId('show-mode')).toBeVisible()
+      await expect(show).toBeInViewport()
+      const showY = (await show.boundingBox())!.y
+      expect((await viewPanel.getByRole('group', { name: 'Card density' }).boundingBox())!.y).toBeGreaterThan(showY)
       await show.getByRole('button', { name: 'Children' }).click()
       await expect(page).toHaveURL(/show=children/)
       const mode = page.getByTestId('children-mode')
@@ -70,7 +87,7 @@ for (const width of [390, 1440]) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       await expect(mode.getByRole('region', { name: `${BOARD_FULL.swimlanes[0].name} lane` })).toContainText('4 in progress · 1 planned')
       await expect(mode.getByText(width === 390 ? "+4 you can't open" : "+4 on a board you can't open")).toBeVisible()
-      // The board total sits in tier 2 after the Show switch from sm up (#2763); on phone the view tabs keep their own row.
+      // The board total sits in the toolbar row from sm up (#2763, #3123); on phone the view tabs keep their own row.
       if (width === 390) {
         await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('link', { name: 'Board' }).or(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board', exact: true }))).toBeInViewport()
       } else {
@@ -101,12 +118,12 @@ for (const width of [390, 1440]) {
           const box = await target.boundingBox()
           if (box) expect(box.height, await target.innerText()).toBeGreaterThanOrEqual(44)
         }
-        const toggle = page.getByTestId('show-mode').getByRole('button', { name: 'Children' })
+        const toggle = (await openShowAs(page, true)).getByRole('button', { name: 'Children' })
         expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       }
 
       // Back to Cards clears the mode and the lane.
-      await page.getByTestId('show-mode').getByRole('button', { name: 'Cards' }).click()
+      await (await openShowAs(page, width === 390)).getByRole('button', { name: 'Cards' }).click()
       await expect(page).not.toHaveURL(/show=children/)
       await expect(page).not.toHaveURL(/lane=/)
     })

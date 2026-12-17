@@ -3,7 +3,7 @@
 The export lists direct members as ``{username, role}`` (never an email). The
 import adds them only with ``import_members``, matched by username within the
 importer's pool (Rule 5), roles capped at ``member``, and counts the rest.
-Design: docs/architecture/decisions.md#member-export-import.
+Design: docs/adr/0021-member-export-import.md#member-export-import.
 """
 
 import json
