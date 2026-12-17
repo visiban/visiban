@@ -2172,7 +2172,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 onClick={() => selectTab("children")}
                 className="mt-1.5 ml-1 inline-flex max-w-full items-center gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                <span className="font-semibold text-fg truncate">{parentSingular(board.parent_name_singular)}</span>
+                <span className="font-semibold text-fg min-w-[8ch] break-words">{parentSingular(board.parent_name_singular)}</span>
                 <span aria-hidden="true">·</span>
                 <span className="sr-only">, </span>
                 <span className="shrink-0 tabular-nums">{card.children_rollup.total} {card.children_rollup.total === 1 ? "child" : "children"}</span>
@@ -2266,7 +2266,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
               className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
-              <span aria-hidden="true">‹</span><span className="truncate">{backParent.title}</span>
+              <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words">{backParent.title}</span>
             </BackLink>
           )}
           {fullscreen && !backParent && (

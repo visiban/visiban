@@ -142,6 +142,9 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/MentionTextarea.tsx': ['{userDisplayName(u)}'],
   'components/Card/RelationCardPicker.tsx': ['{columnName(c.column)}'],
   'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
+  // Fourth #2883 pass: the focus banner's lane name and the card sheet's parent label and back link.
+  'components/Board/BoardView.tsx': ['{focusedSwimlane?.name}'],
+  'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}'],
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */

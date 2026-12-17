@@ -5657,7 +5657,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <line x1="12" y1="8" x2="15" y2="8" />
           </svg>
           <span className="text-info-on-tint">Focused on:</span>
-          <span className="font-medium text-info-on-tint truncate max-w-[24rem]">{focusedSwimlane?.name}</span>
+          <span className="font-medium text-info-on-tint min-w-[8ch] max-w-[24rem] break-words">{focusedSwimlane?.name}</span>
           {/* Persistent live region (only its text is conditional) so the cue is announced when rules change. */}
           <span role="status" className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap">
             {focusedLaneFailsRules && (
