@@ -310,7 +310,7 @@ export default function LinksAndFiles(props: Props) {
     }
   };
   const phoneAdd = (
-    <button type="button" data-focus="phone-add" className={`${BUTTON_SECONDARY} sm:hidden`} aria-haspopup="dialog" onClick={() => { clearStatus(); setAddSheetOpen(true); }}
+    <button type="button" data-focus="phone-add" className={`${BUTTON_SECONDARY} min-w-11 sm:hidden`} aria-haspopup="dialog" onClick={() => { clearStatus(); setAddSheetOpen(true); }}
       data-testid="links-phone-add">Add</button>
   );
 
