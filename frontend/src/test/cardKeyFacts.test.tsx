@@ -45,8 +45,8 @@ vi.mock('../api/cards', () => ({
 vi.mock('../api/boards', () => ({ createLabel: vi.fn() }))
 vi.mock('../components/Card/ActivityTabPanel', () => ({ default: () => <div>Activity</div> }))
 vi.mock('../components/Card/MentionTextarea', () => ({
-  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <textarea data-testid="mention-textarea" value={value} onChange={(e) => onChange(e.target.value)} />
+  default: ({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) => (
+    <textarea data-testid="mention-textarea" className={className} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }))
 vi.mock('../components/Card/RichTextEditor', () => ({
