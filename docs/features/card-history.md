@@ -96,7 +96,8 @@ The activity log tracks field changes:
 Deleting a card, or the column or swimlane it is in, keeps its movements. Records are never edited. They are removed only with their board or by a superuser's [`purge_card_history`](../administration/card-history-retention.md) run.
 
 - **Board History view:** a deleted card's movements stay listed, but not under the **Swimlane** filter, which uses a card's current swimlane.
-- **Titles:** after deletion, each movement shows the title at that move. Imported and pre-1.2 movements carry the title as of the import or upgrade.
+- **Titles:** after deletion, each movement shows the title at that move.
+- **Imported and pre-1.2 movements** carry the title as of the import or upgrade.
 - **Metrics:** Summary, Analytics, and the stale check count only existing cards.
 - **Comments:** deleted with the card, like its description and checklist.
 - **Privacy:** a deleted card's title and movement notes stay visible to board members until the board is deleted or the history is purged.
@@ -151,15 +152,16 @@ The tint deepens with the card's age in its column, in multiples of that column'
 - **Age** counts from when the card entered its column *(1.3+)*, else its last move, else creation (such as a Trello or CSV import). Swimlane and sub-column moves don't reset it.
 - **Edges:** each step starts exactly at its edge. With a 14-day threshold, a card idle exactly 28 days is red.
 - **Fixed multiples:** 1×, 2×, and 3× are not settings.
-- **Stale and urgent:** from 2× the threshold, an Overdue, Due soon or Blocked status line adds the idle days, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
-- **No green step, age only:** the tint marks cards that need a look. It doesn't mean a card is stuck.
+- **Stale and something more urgent:** from 2× the threshold, an Overdue, Due soon or Blocked status line adds the idle days, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
+- **No green step:** the tint only marks cards that need a look.
+- **Age only:** it doesn't mean a card is stuck. A card waiting on an outside party ages the same way.
 - **Done columns:** no tint, no "Stale" badge, no digest entry.
 
 Color is never the only signal:
 
 - Card text fades as the card ages. The darkest step adds an outline inside the border, so an overdue card keeps its red border.
-- A stale card's status line reads `Stale 41d` (`41d` at Dense). Hovering a tinted card shows the idle days and threshold to board admins (other members see the fact only, such as `Stale: 41 days in Review · Review: age counts from entering the column`); a stale card adds the multiple and blockers: `Stale after 14 days without movement (set on this column) · Idle 41 days · 2.9× the 14d threshold · blocked by 2 cards`. A card nearing the threshold shows `warning at 7d` instead of the multiple.
-- Where no stale status shows (Compact layout, or an overdue or due-soon date on the status line), a bar meter starts the card title: one, two, or three solid bars for 1×, 2×, 3× and beyond, and a short outlined bar for the yellow step. It is hidden whenever the status line says Stale. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold".
+- A stale card's status line reads `Stale 41d` (`41d` at Dense). Hovering a tinted card shows the idle days and threshold to board admins (other members see the fact only, such as `Stale: 41 days in Review · Review: age counts from entering the column`); a stale card adds the multiple and blockers: `Stale after 14 days without movement (set on this column) · Idle 41 days · 2.9× the 14d threshold · Review: age counts from entering the column · blocked by 2 cards`. A card nearing the threshold shows `warning at 7d` instead of the multiple. A card with no column to name keeps the short form, `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
+- Where no stale status shows (Compact layout, or an overdue or due-soon date on the status line), a bar meter starts the card title: one, two, or three solid bars for 1×, 2×, 3× and beyond, and a short outlined bar for the yellow step. It is hidden whenever the status line says Stale. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold".
 
 The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set the warning point in **Board Settings → Rules & limits → Card aging settings**, and the thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
 

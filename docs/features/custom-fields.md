@@ -53,7 +53,7 @@ Click **+ Add field**, or **✎** on a field, to open the inline editor. Click *
 - **Thresholds** (number and date only): **Off**, **Above** or **Below** (**On or after** or **On or before** for dates), with a **Warn at** and an **Alert at** value; see [Threshold marking](#threshold-marking).
 - **Choices** (dropdown and multi-select): add rows with **+ Add choice**. The round swatch in front of each choice sets its color; see [Choice colors](#choice-colors).
     - **Reorder** by dragging the `⋮⋮` handle, or with the keyboard: Tab to the handle, Space to pick up, arrows to move, Space to drop, Escape to cancel.
-    - **Paste a list** bulk-adds choices: each line, and each cell of a row copied from a spreadsheet, becomes one. Existing choices are skipped, and **Add N choices** counts only new ones. Text left in the paste box is added when you click **Save field** or close the box.
+    - **Paste a list** bulk-adds choices: each line, and each cell of a row copied from a spreadsheet, becomes one. Existing choices are skipped, and **Add N choices** counts only new ones. **Leftover text:** text still in the paste box is added when you click **Save field** or close the box.
 - **Pin to card face:** toggle to show this field's value on the card face; see [Pinned fields on the card face](#pinned-fields-on-the-card-face).
 
 !!! warning "A field's type locks once it holds a value"
@@ -158,8 +158,9 @@ A **Preview** line shows how `1234.5` will look. A decimals value outside 0–10
 
 - **Display only:** formatting changes how a value **looks** on the card face, detail panel, hover peek, swimlane row chips and the filter bar's active-filter chip. The stored value stays the plain number; prefix and suffix sit beside the box as non-editable labels.
 - **Typing:** in a number field with a prefix, suffix, set decimals or a preset, the box adds thousands separators as you type (`1,234,567`). Pasting `$1,234.50` or `25%` keeps the number; other text is refused with a short message. Formats are US style (`.` decimal point, `,` thousands), so pasting `1,5` is refused; on a keyboard that types a decimal comma, `,` enters a decimal point. Up and Down step by 1 (10 with Shift). The number filter boxes and the entry-requirement value box work the same way. A field with no format option is never grouped while typing, so a year stays `2026`.
-- **Short form on the card face:** a pinned number of 1,000 or more shows at most one decimal (`$33k`, `$1.2M`); hover for the full value (`Deal value: $33,000`). Everywhere else it shows in full. On narrow chips only the field name shortens; the number ends in an ellipsis only if it alone is too wide.
-- **Negative numbers:** the minus sign goes before the prefix (`-$5.00`). A negative value that rounds to zero shows without a sign (`$0.00`).
+- **Short form on the card face:** a pinned number of 1,000 or more shows at most one decimal (`$33k`, `$1.2M`); hover for the full value (`Deal value: $33,000`). Everywhere else it shows in full. 
+- **Narrow chips:** only the field name shortens; the number ends in an ellipsis only if it alone is too wide.
+- **Negative numbers:** the minus sign goes before the prefix (`-$5.00`, not `$-5.00`). A negative value that rounds to zero shows without a sign (`$0.00`).
 - **Separators:** US conventions for every viewer; the **Number format** profile preference does not apply. There is no currency model or conversion: `$` is just text.
 - **Exports stay raw:** CSV and JSON contain the stored number (`1234.5`); the JSON export also lists each field's `number_prefix`, `number_suffix`, `number_decimals` and `number_style`.
 - **Filtering uses the raw number:** type `1234.5` in the filter bar, not the formatted text.
@@ -170,11 +171,12 @@ A **Preview** line shows how `1234.5` will look. A decimals value outside 0–10
 Every number the board shows is computed with decimal arithmetic, not floating point, so a total never shows noise such as `0.30000000000000004`. This covers the swimlane [rollup](swimlanes.md#swimlane-rollup), [computed values](computed-values.md), the settings preview and the sorted value on a swimlane band.
 
 - **Sums:** `0.1 + 0.2` is `0.3`; with Decimals set to 2 it shows `0.30`. Values stored as `1.50`, `+5` or `1e3` add as the numbers they are.
-- **Rounding:** half away from zero at the field's Decimals: `1.005` shows `1.01` and `-2.5` at 0 places shows `-3`. A value that rounds to zero has no sign.
+- **Rounding:** half away from zero at the field's Decimals: `1.005` shows `1.01` and `-2.5` at 0 places shows `-3`. A value that rounds to zero has no sign (`-0.004` shows `0.00`).
 - **Averages:** with Decimals empty, up to 2 places; with Decimals set, one more place than the field, at most 2. The average is rounded once, at display.
 - **Very large numbers:** digits beyond 2^53 (about 9 quadrillion) are kept in a single value shown with Decimals set, in the swimlane rollup, and in the lane sort. [Computed values](computed-values.md) are the exception: the server returns a JSON number and the settings preview adds browser numbers, so a total beyond 2^53 can show rounded digits there (ten values of `900719925474099.3` show `9007199254740992`). The stored value keeps every digit.
 - **Plain forms only:** a number counts when it is a plain decimal (`1.50`, `+5`, `1e3`). Text such as `0x10` is shown as typed and left out of sums. The rollup and lane sort leave out only a value beyond the browser's number range (such as `1e400`); computed values leave out magnitude 10^15 or more, or a nonzero value under 10^-30.
 - **Sorted lane value:** the value on a swimlane band during a lane sort is summed exactly, shows at most 3 decimal places, and is always grouped in US format (`1,234.5`).
+- **No server change:** the API returns the same computed values; only how the client adds and rounds them changed.
 
 ### Threshold marking
 
@@ -192,7 +194,7 @@ A number or date card field can mark values that cross a threshold, so a card wh
 - **Both values:** the alert must lie beyond the warning in the chosen direction. The editor refuses to save an invalid combination and says why. **Off** clears them.
 - **Boundaries count.** A value exactly at a threshold is marked: **Above** `5000` marks `5000`.
 - **Dates use days from today,** in your profile timezone (UTC if unset), the same "today" as due dates. `0` is today, `3` is three days from now, `-2` two days ago. So **On or before** with **Warn at** `14` and **Alert at** `0` warns two weeks ahead and alerts on the day and after.
-- **On the card face** a marked value gets bold text and a chevron: `›` at warning, `»` at alert, pointing left for **Below**. There is no red or amber, because those colors already mean priority and urgency.
+- **On the card face** a marked value gets bold text and a chevron: one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below**. There is no red or amber, because those colors already mean priority and urgency.
 - **In words:** the [hover peek](#hover-peek) and card detail panel spell it out (`Alert: at or above $6,000`, `Warning: 3 days from today or earlier`), screen readers hear the same, and the settings block shows the legend.
 - **Card fields only.** Swimlane fields, filter chips and the Summary view do not show threshold marks in this release. A value that is not a valid number or date is never marked.
 - **Changing the type clears them,** as it does the number format.
@@ -204,14 +206,17 @@ A URL field holds one web address (a runbook, a design file, a CRM record) as a 
 - **Entering a value:** type or paste the address and leave the field (or press Enter). Without a scheme, `https://` is added, so `example.com` saves as `https://example.com`. Escape puts back the last saved value.
 - **Rejected schemes:** only `http://` and `https://` are accepted. Anything else (such as `javascript:` or `ftp:`) shows an inline error and is **not** saved; your text stays in the box so you can fix it.
 - **Length:** at most **500 characters**, the cap for every custom field value. Longer addresses are rejected, not shortened.
-- **Opening the link:** an editable URL field has an **Open link ↗** line; read-only viewers see the address as a link. Pinned chips show just the hostname (a leading `www.` dropped); hover for the full address. Links always open in a new tab, and a stored value that isn't a valid web address shows as plain text.
+- **Opening the link:** an editable URL field has an **Open link ↗** line; read-only viewers see the address as a link. Pinned chips show just the hostname (a leading `www.` dropped); hover for the full address. 
+- **Links always open in a new tab,** and a stored value that isn't a valid web address shows as plain text.
 
 ### Multi-select fields
 
 A multi-select field holds **several** of a fixed list of choices at once (platforms, teams, affected regions), where a dropdown holds exactly one.
 
-- **Picking values:** click the field, type to narrow the list, and check or uncheck choices; the footer shows how many are selected. Uncheck everything to unset the field.
-- **Saving:** nothing saves while the list is open. Closing it (**Done**, Escape, Tab, or a click outside) saves the whole selection once. If the save fails, the field returns to its previous value with a message (*Couldn't save Platforms. Try again.*).
+- **Picking values:** click the field, type to narrow the list, and check or uncheck choices; the footer shows how many are selected.
+- **Saving:** nothing saves while the list is open. Closing it (**Done**, Escape, Tab, or a click outside) saves the whole selection once.
+- **Clearing:** uncheck everything and close the list; the field becomes unset.
+- **If the save fails,** the field returns to its previous value with a message (*Couldn't save Platforms. Try again.*).
 - **Keyboard:** ↑ and ↓ move, Enter (or Space, while the search box is empty) toggles the highlighted choice, typing filters. With a search typed, the first Escape clears it and the second closes the list.
 - **Order:** selected values are stored and shown in the order of the field's choices.
 - **Length:** all of a card's picks together are at most **500 characters** as stored; a longer selection is refused, not shortened.
@@ -237,7 +242,8 @@ A choice named **Blocked**, in any color, is only a chip. Cards have a built-in 
 - **Setting a color:** in the field editor, click the round swatch in front of a choice and pick one of eight colors: **Slate**, **Blue**, **Green**, **Amber**, **Red**, **Violet**, **Pink**, or **Teal**. **Reset to automatic** removes it. The color saves when you click **Save field**.
 - **Custom color** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** **+ Custom**, under the eight colors, opens a color square and hue slider with **Hex** and **R/G/B** fields, to match a brand or team color exactly. **Apply** sets it; **Cancel** or Escape goes back without a change. **+ Custom** then reads **Custom** with a dot of the color.
 - **Automatic:** a choice with no color keeps the small automatic color dot. In the editor its swatch is an empty dashed circle labelled *Automatic*.
-- **Where it shows:** a tinted badge inside the field's usual chip, on the card face, swimlane band, card detail panel and the multi-select picker's selected chips. The option list is unchanged. The choice's text is always shown, and every color, custom ones included, meets WCAG AA contrast in light and dark themes.
+- **Where it shows:** a tinted badge inside the field's usual chip, on the card face, swimlane band, card detail panel and the multi-select picker's selected chips. The option list is unchanged.
+- **Accessibility:** the choice's text is always shown, and every color, custom ones included, meets WCAG AA contrast in light and dark themes.
 - **Renaming or removing a choice resets its color:** the color belongs to the choice's text, so a renamed choice starts *Automatic* again and a removed choice's color is deleted. Values still stored under the old text (see [Renaming or removing a choice](#renaming-or-removing-a-choice)) render neutral.
 - **Changing the type:** switching a field away from Dropdown or Multi-select clears its colors. Switching between those two keeps them.
 - **Keyboard:** in the color popover, arrows move between swatches, Space or Enter picks one, and Escape closes just the popover (as does tabbing out). **+ Custom** and **Reset to automatic** follow the swatches in Tab order. In the custom panel, Escape returns to the eight colors first.
@@ -308,7 +314,7 @@ In the [Filter panel](filtering.md#filter-panel) (under **Advanced**), a number 
 - **between** takes a minimum and a maximum, both inclusive. Leave either one blank for an open range; **at least** and **at most** are the same filter with one bound. With both blank it is not a filter and shows no chip.
 - A card with no value for the field never matches **equals**, **between**, **at least** or **at most**; only **is empty** matches it.
 - Values compare as numbers, unrounded; type the raw number, not the formatted text. A minimum greater than the maximum shows a warning and matches no cards; the filter is kept so you can fix it.
-- Chips show the operator: `Estimate: 3–8`, `Estimate: ≥ 13`, `Estimate: ≤ 2`, `Estimate: empty`.
+- Chips show the operator: `Estimate: 3–8`, `Estimate: ≥ 13`, `Estimate: ≤ 2`, `Estimate: empty`, `Estimate: has a value`.
 - Switching operators keeps what you typed where it fits (**equals** becomes the **between** minimum, and back).
 - The filter bar's own number box sets **equals** only. While another operator is in use it shows that filter read-only (for example `3–8`); change it in the Filter panel, click it to open its editor, or remove its chip.
 - Saved filters keep the operator.
