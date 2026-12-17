@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
-import { getCardParent, getParentBoards, unlinkCardParent } from "../../api/cards";
+import { getCardParent, getParentBoards, linkCardParent, unlinkCardParent } from "../../api/cards";
 import type { BoardFull, Card, CardParent, ParentBoardOption } from "../../types";
+import { useToast } from "../../contexts/useToast";
 import LockGlyph from "./LockGlyph";
 import { descriptionDraftBlocks } from "./descriptionDraftGuard";
 import ParentCardPicker from "./ParentCardPicker";
@@ -37,6 +38,7 @@ const UNLINK_CLASS =
  */
 export default function CardParentSection({ board, card, canEdit, demoMode = false }: Props) {
   const inRouter = useInRouterContext();
+  const { notify, dismiss } = useToast();
   // A leftover parent on a board whose switch was turned off (#2446) is a parent, not a child: the
   // server offers it no parent board (a card is never both), so it gets no Parent row.
   const childBoard = !board.cards_can_have_children && card.children_rollup === undefined;
@@ -104,6 +106,40 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
   const offerLink = parent === null && canWrite && parentBoards.length > 0;
   if (parent === null && !offerLink) return null;
 
+  // Owner ruling (#1104, 2026-11-26): Unlink acts at once on both sides, with Undo on a toast. Mirrors
+  // CardChildrenTab's offerUndoUnlink. The toast outlives this row (it is raised app-wide), so Undo only
+  // uses captured values and the refetch event, never this component's state. A parent the viewer can't
+  // open sends no id (#1104), so there is nothing to relink by: that unlink gets no Undo.
+  const offerUndoUnlink = (unlinked: CardParent | null | undefined) => {
+    if (!unlinked) return;
+    const key = `unlink-parent:${card.id}`;
+    const boardId = board.id;
+    const cardId = card.id;
+    const parentId = unlinked.hidden ? null : unlinked.id;
+    const title = unlinked.hidden ? "the linked card" : unlinked.title;
+    notify({
+      key,
+      variant: "success",
+      title: unlinked.hidden ? "Unlinked the linked card" : `Unlinked ${title}`,
+      announce: false,
+      testId: "unlink-parent-toast",
+      action: parentId === null ? undefined : {
+        label: "Undo",
+        pendingLabel: "Undoing…",
+        undo: true,
+        onAction: async () => {
+          try {
+            await linkCardParent(boardId, cardId, parentId);
+            dismiss(key);
+            requestCardParentRefetch([cardId]);
+          } catch {
+            notify({ key, variant: "danger", title: `Couldn't link ${title} again`, message: "Link it again with Link a parent." });
+          }
+        },
+      },
+    });
+  };
+
   const unlink = async () => {
     if (unlinking) return;
     setUnlinking(true);
@@ -114,6 +150,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       focusAfterUnlink.current = true;
       setOverride({ value: null, base: storeParent });
       requestCardParentRefetch([card.id]);
+      offerUndoUnlink(parent);
     } catch (err) {
       // 404: there was no parent any more (unlinked elsewhere); show that.
       if ((err as { response?: { status?: number } })?.response?.status === 404) {
