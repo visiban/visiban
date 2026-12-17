@@ -3107,7 +3107,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
-              <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} focusRequest={staleFocus} onFocused={clearStaleFocus} />
+              <CardStaleStatus key={card.id} card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} focusRequest={staleFocus} onFocused={clearStaleFocus} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} onErrorChange={setTimePerStageFailed} />
               </div>
               </section>

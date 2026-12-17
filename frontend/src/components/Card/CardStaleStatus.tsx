@@ -58,7 +58,7 @@ export default function CardStaleStatus({ card, column, boardStalenessDays, user
         <>
           {`${staleReaderFact(ageDays, column.name, limit, card.is_stale)}, since ${date}.`}
           {" "}
-          <button type="button" className="underline hover:text-fg" aria-expanded={whyOpen} onClick={() => setWhyOpen((o) => !o)}>Why is this stale?</button>
+          <button type="button" className="inline-flex items-center rounded px-1 text-info underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11" aria-expanded={whyOpen} onClick={() => setWhyOpen((o) => !o)}>Why is this stale?</button>
           {whyOpen && ` ${staleWhy(limit, column.staleness_source)}. Age counts from when the card entered the column.`}
         </>
       )}
