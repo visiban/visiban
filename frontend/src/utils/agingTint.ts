@@ -164,7 +164,8 @@ export function formatAgingTooltip(
     if (aging.stage === "warning") {
       const warn = warningFraction(warningPct) ?? 0;
       parts.push(`warning at ${Math.floor(thresh * warn)}d`);
-    } else if (isStaleStage(aging.stage)) {
+    } else if (isStaleStage(aging.stage) && serverStale) {
+      // Only when the server agrees: the summary then says "Stale after...", so the multiple cannot contradict it.
       parts.push(`${(Math.floor(aging.ratio * 10) / 10).toFixed(1)}× the ${thresh}d threshold`);
     }
     parts.push(`${column.name}: age counts from entering the column`);
