@@ -17,7 +17,7 @@ export default function CardSheetDockToggle({ docked, onToggle }: { docked: bool
       aria-label={label}
       title={label}
       data-testid="card-sheet-dock-toggle"
-      className={`relative w-7 h-7 flex items-center justify-center rounded border transition shrink-0 hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`relative w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2 flex items-center justify-center rounded border transition shrink-0 hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         docked ? "bg-surface-hover border-line-strong text-fg" : "border-transparent text-fg-tertiary"
       }`}
     >

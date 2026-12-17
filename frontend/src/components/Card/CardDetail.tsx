@@ -2428,14 +2428,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           )}
           {/* #3213: Block…, Previous/Next, Dock and Close form one cluster that never wraps or shrinks, pinned to the
               row's right edge, so they stay on the first row whatever the fonts, the back link or the title. */}
-          <div className="ml-auto flex shrink-0 self-start items-center gap-3" data-testid="card-detail-header-actions">
+          <div className="ml-auto flex shrink-0 self-start items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions">
           {canBlock && !manuallyBlocked && (
             <button
               ref={(el) => { blockTriggerRef("block")(el); blockButtonRef.current = el; }}
               type="button"
               onClick={() => { setTab("details"); setBlockFormMode((m) => (m === "block" ? null : "block")); }}
               aria-expanded={blockFormMode === "block"}
-              className={`max-sm:min-h-11 px-3 py-1.5 -my-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+              className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 -my-1 [@media(pointer:coarse)]:-my-2 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               Block…
             </button>
@@ -2452,7 +2452,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-label={adjacentCardIds.previous == null ? "Previous card, this is the first card" : "Previous card"}
                 title={`Previous card (${formatShortcut({ alt: true, key: "↑" })})${adjacentCardIds.previous == null ? ", this is the first card" : ""}`}
                 onClick={() => stepCard("previous")}
-                className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                   <path fillRule="evenodd" d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832 6.29 12.77a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z" clipRule="evenodd" />
@@ -2466,7 +2466,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-label={adjacentCardIds.next == null ? "Next card, this is the last card" : "Next card"}
                 title={`Next card (${formatShortcut({ alt: true, key: "↓" })})${adjacentCardIds.next == null ? ", this is the last card" : ""}`}
                 onClick={() => stepCard("next")}
-                className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                   <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
@@ -2483,7 +2483,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           <button type="button"
             ref={closeButtonRef}
             onClick={requestClose}
-            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             title="Close"
             aria-label="Close"
           >×</button>

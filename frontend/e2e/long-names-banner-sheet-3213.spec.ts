@@ -112,6 +112,49 @@ test.describe('coarse pointer at tablet width', () => {
     const input = (await page.getByTestId('card-detail-title-block').locator('input, textarea').first().boundingBox())!
     expect(input.y, 'title input below the back link touch target').toBeGreaterThanOrEqual(backBox.y + backBox.height - 1)
   })
+
+  // #3219: the header's own controls get the same 44px coarse-pointer target at tablet width, outside the full-screen
+  // sheet: Block..., Previous, Next, Dock and Close, and the Move button. Fine-pointer sizes are unchanged (the
+  // unit pins in src/test/truncatedNames2747.test.ts). Targets must not overlap each other, and Close stays on the
+  // first row beside a long parent title.
+  test('Block..., Previous, Next, Dock, Close and Move are at least 44px and do not overlap (#3219)', async ({ page }) => {
+    const other = { ...CHILD, id: 11, uid: 'card000011c', title: 'Sibling', position: 2, parent: null }
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD, cards: [CHILD, other] } as unknown as typeof BOARD_FULL)
+    await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}&from_parent=${PARENT.id}`)
+    const sheet = page.getByRole('dialog').first()
+    await expect(page.getByTestId('back-to-parent')).toBeVisible({ timeout: 10_000 })
+    expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const header = page.getByTestId('card-detail-header-actions')
+    const targets: [string, Locator][] = [
+      ['Block...', header.getByRole('button', { name: 'Block…' })],
+      ['Previous', page.getByTestId('card-sheet-previous')],
+      ['Next', page.getByTestId('card-sheet-next')],
+      ['Dock', page.getByTestId('card-sheet-dock-toggle')],
+      ['Close', sheet.getByRole('button', { name: 'Close' })],
+      ['Move', page.getByTestId('card-move-button')],
+    ]
+    const boxes: [string, { x: number; y: number; width: number; height: number }][] = []
+    for (const [name, loc] of targets) {
+      await expect(loc, name).toBeVisible()
+      const b = (await loc.boundingBox())!
+      expect.soft(b.height, `${name} height`).toBeGreaterThanOrEqual(43.5)
+      expect.soft(b.width, `${name} width`).toBeGreaterThanOrEqual(43.5)
+      boxes.push([name, b])
+    }
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const [an, a] = boxes[i]; const [bn, b] = boxes[j]
+      const overlap = a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5
+      expect.soft(overlap, `${an} overlaps ${bn}`).toBe(false)
+    }
+    // The cluster still sits on the first row, at the sheet's right edge.
+    const sheetBox = (await sheet.boundingBox())!
+    const close = boxes.find(([n]) => n === 'Close')![1]
+    expect(sheetBox.x + sheetBox.width - (close.x + close.width), 'Close right edge').toBeLessThanOrEqual(24)
+    expect(close.y - sheetBox.y, 'Close on the first row').toBeLessThanOrEqual(60)
+  })
 })
 
 // The desktop sheet (540px at 768px) keeps Block..., Previous/Next, Dock and Close on the first row with a back link
