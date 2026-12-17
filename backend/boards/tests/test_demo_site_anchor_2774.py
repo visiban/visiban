@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from boards.management.commands._demo_site_connected import DIMENSION_PLANS
-from boards.management.commands import seed_demo_data as seed_module
+from boards.management.commands import seed_demo_data
 from boards.management.commands.seed_demo_data import DEMO_SITE_BOARDS, Command
 from boards.models import (
     Card,
@@ -54,16 +54,21 @@ class DemoSiteAnchorTests(TestCase):
         self.assertGreater(relative, 0)
 
     def test_the_connected_layer_is_dated_from_the_given_anchor(self):
-        # Only the boards the assertions read (#3170): Product Roadmap declares
-        # dimension plans and the Team Board carries the planned checklist item.
-        # The other gallery boards are not asserted on. Read the board list
-        # inside the patch so ``planned`` covers exactly the seeded boards.
+        # No gallery boards except Product Roadmap (declares dimension plans) and
+        # Team Board (carries the planned checklist item) (#3170). The helper drops
+        # only the gallery boards; the non-gallery specs still seed, so the saving
+        # is the other gallery boards. Read DEMO_SITE_BOARDS inside the patch so
+        # ``planned`` covers exactly what was seeded.
         with (
             _demo_site_without_gallery(keep={"Product Roadmap", "Team Board"}),
             mock.patch.object(Command, "_demo_site_anchor", return_value=ANCHOR),
         ):
             call_command("seed_demo_data", demo_site=True, stdout=io.StringIO(), stderr=io.StringIO())
-            seeded_specs = list(seed_module.DEMO_SITE_BOARDS)
+            seeded_specs = list(seed_demo_data.DEMO_SITE_BOARDS)
+        self.assertTrue(
+            any(s.get("dimension_plans") for s in seeded_specs),
+            "no seeded board declares dimension plans; the spec-plan branch would go unchecked",
+        )
 
         def day(offset):
             return ANCHOR.date() + datetime.timedelta(days=offset)
