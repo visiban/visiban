@@ -657,7 +657,7 @@ describe("parent-item naming on the child side (#2212)", () => {
 
 // #3222: the child side offers the same Undo toast as the parent side.
 describe("CardParentSection Undo toast (#3222)", () => {
-  type ToastArg = { key?: string; title: string; message?: string; variant: string; action?: { label: string; onAction: () => Promise<void> } };
+  type ToastArg = { key?: string; title: string; message?: string; variant: string; action?: { label: string; onAction: () => void | Promise<unknown> } };
   const setup = (parent: Card["parent"]) => {
     const notify = vi.fn((_t: ToastArg) => 1);
     const dismiss = vi.fn();
@@ -685,6 +685,7 @@ describe("CardParentSection Undo toast (#3222)", () => {
     expect(cardsApi.linkCardParent).toHaveBeenCalledWith(7, 51, 41);
     expect(dismiss).toHaveBeenCalledWith(toast.key);
     expect(onRefetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Linked Initech: security review again.");
     done();
   });
 

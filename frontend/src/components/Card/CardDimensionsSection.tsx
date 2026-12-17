@@ -673,7 +673,7 @@ export function CardDimensionsEmpty({ onOpenCardFields }: { onOpenCardFields: ()
     <section aria-labelledby="card-dimensions-empty-heading" className="flex flex-col gap-1" data-testid="card-dimensions-empty">
       <h3 id="card-dimensions-empty-heading" className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Dimensions</h3>
       <p className="text-sm text-fg-secondary">No dimensions on this board</p>
-      <button type="button" onClick={onOpenCardFields} className="self-start rounded text-sm text-info underline min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Open Board settings</button>
+      <button type="button" onClick={onOpenCardFields} className="self-start rounded text-sm text-info underline max-sm:min-h-11 max-sm:inline-flex max-sm:items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Open Board settings</button>
     </section>
   );
 }

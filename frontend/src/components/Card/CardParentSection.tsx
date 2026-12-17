@@ -49,6 +49,8 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
   const [pickerOpen, setPickerOpen] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Polite announcement of a successful Undo (the row flips back with no other cue).
+  const [notice, setNotice] = useState("");
   const linkButtonRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusAfterUnlink = useRef(false);
@@ -120,7 +122,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
     notify({
       key,
       variant: "success",
-      title: unlinked.hidden ? "Unlinked the linked card" : `Unlinked ${title}`,
+      title: `Unlinked ${title}`,
       announce: false,
       testId: "unlink-parent-toast",
       action: parentId === null ? undefined : {
@@ -130,6 +132,12 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
         onAction: async () => {
           try {
             await linkCardParent(boardId, cardId, parentId);
+            // The Undo button goes with its toast; hand focus to the heading before it unmounts.
+            const active = document.activeElement;
+            if (!active || active === document.body || active.closest('[data-testid="unlink-parent-toast"]')) {
+              document.getElementById(`card-parent-heading-${cardId}`)?.focus();
+            }
+            setNotice(`Linked ${title} again.`);
             dismiss(key);
             requestCardParentRefetch([cardId]);
           } catch {
@@ -237,7 +245,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       )}
 
       {/* Always mounted, so a failure is announced (#1421). */}
-      <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-xs text-danger" : "sr-only"}>{error ?? ""}</p>
+      <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-xs text-danger" : "sr-only"}>{error ?? notice}</p>
 
       {pickerOpen && parentBoards.length > 0 && (
         <ParentCardPicker
