@@ -14,7 +14,7 @@ const column = (over: Partial<Column> = {}) =>
 describe("CardStaleStatus (#2918)", () => {
   afterEach(() => vi.useRealTimers());
   const draw = (c: Card, col: Column | undefined, focusRequest?: number) =>
-    render(<CardStaleStatus card={c} column={col} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" focusRequest={focusRequest} />);
+    render(<CardStaleStatus card={c} column={col} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" canConfigureColumns focusRequest={focusRequest} />);
 
   it("says how long, since when and against which number, and takes focus on request", () => {
     vi.useFakeTimers();

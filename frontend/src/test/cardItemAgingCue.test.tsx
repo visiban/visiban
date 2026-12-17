@@ -257,7 +257,7 @@ describe('CardItem — per-column threshold (#2918)', () => {
     (idle, source, state, limit) => {
       const column = col(limit, source)
       const card = makeCard({ column_entered_at: daysAgo(idle), last_moved_at: daysAgo(idle), is_stale: state === 'stale' })
-      const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} />)
+      const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} canConfigureColumns />)
       fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
       const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
       expect(tip).toContain(staleSummary(limit, source, state))

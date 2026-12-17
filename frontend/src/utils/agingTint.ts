@@ -152,12 +152,16 @@ export function formatAgingTooltip(
   // card-face indicator. Optional so existing callers keep their output.
   manuallyBlocked = false,
   // #2913: names the column whose number applies and where it comes from.
-  column?: { name: string; summary: string }
+  // #3194: `reader` = the viewer cannot configure columns; the summary is then the fact alone and
+  // the ramp numbers that would reveal the threshold (warning point, the multiple) are left out.
+  column?: { name: string; summary: string; reader?: boolean }
 ): string | null {
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
   const parts: string[] = [];
-  if (column) {
+  if (column?.reader) {
+    parts.push(column.summary, `${column.name}: age counts from entering the column`);
+  } else if (column) {
     // #3177: lead with the shared stale sentence, then the idle time, then the ramp numbers the
     // sentence does not carry (warning point before the threshold, the multiple past it).
     parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`);

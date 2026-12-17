@@ -58,6 +58,8 @@ interface Props {
   compact?: boolean;
   staleness_threshold_days?: number;
   stale_warning_pct?: number;
+  /** #3194: forwarded to CardItem; board admins see the stale threshold and source. */
+  canConfigureColumns?: boolean;
   customFieldDefinitions?: CustomFieldDefinition[];
   onCardUpdated?: (card: Card) => void;
   /**
@@ -99,7 +101,7 @@ interface Props {
   dragOverId?: string | null;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, canModifyOthers = false, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, canModifyOthers = false, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, canConfigureColumns, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -252,6 +254,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         compact={compact}
         staleness_threshold_days={staleness_threshold_days}
         stale_warning_pct={stale_warning_pct}
+        canConfigureColumns={canConfigureColumns}
         staleColumn={column}
         inDoneColumn={column.is_done}
         customFieldDefinitions={customFieldDefinitions}

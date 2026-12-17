@@ -1006,6 +1006,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 compact={compact}
                 staleness_threshold_days={staleness_threshold_days}
                 stale_warning_pct={stale_warning_pct}
+                canConfigureColumns={isAdmin}
                 customFieldDefinitions={customFieldDefinitions}
                 onCardUpdated={onCardUpdated}
                 overlayCell={overlayCells?.get(cellKey(col.id, swimlane.id))}
