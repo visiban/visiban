@@ -99,7 +99,7 @@ Columns represent pipeline stages. Each column has:
 
 ### Column stale threshold
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then: **Stale 14d** (clock) or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the word goes first, then the number, and the icon stays. Select the pill to read what it means. Everyone gets **Show stale cards**, which turns the Stale chip on. Board admins also get **Change for** the column and **Edit all columns**; other members read that only board admins can change it. Hover the pill for a one-line summary, such as "Cards go stale after 14 days without movement (set on this column)". A card's hover note and the opened card's Status row use the same wording for board admins, for example "Stale after 14 days without movement (set on this column)". Everyone else sees the fact first, in whole days, such as "Stale: 14 days in Review", and finds the threshold and where it comes from behind **Why is this stale?** on the Status row. On a phone the pill shows the icon only, in the column's action row, with a 44 by 44 pixel touch target. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock.
+<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then: **Stale 14d** (clock) or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the word goes first, then the number, and the icon stays; on a phone it shows the icon only, in the column's action row. Select the pill to read what it means: everyone gets **Show stale cards** (turns the Stale chip on), and board admins also get **Change for** the column and **Edit all columns**. Hover for a one-line summary such as "Cards go stale after 14 days without movement (set on this column)"; for board admins, a card's hover note and Status row use the same wording. Everyone else sees the fact first, in whole days, such as "Stale: 14 days in Review", and finds the threshold and where it comes from behind **Why is this stale?** on the Status row. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock.
 
 A stale card still carries its **Stale** badge, and the opened card's **Status** line names the number of days it is measured against.
 
@@ -162,11 +162,11 @@ Dragging a column shows a **Hold ⌥ to delete** hint on the drag overlay.
 By default, WIP limit enforcement is "soft": board admins can bypass a full column by appending `?force=true` to the request. The **Hard mode (no admin override)** board setting removes this override entirely. When enabled:
 
 - Moving a card into a column at or over its WIP limit, creating a card in it, and restoring an archived card into it are blocked for **all roles**, including board admins and site admins.
-- The `?force=true` query parameter is ignored. There is no bypass.
+- `?force=true` is ignored. There is no bypass.
 - The API returns a `409` error with `code: "wip_hard_blocked"`.
 - The toast indicator uses a blocked icon instead of a warning icon to distinguish hard blocks from soft blocks.
 
-Hard enforcement is **off by default**. Enable it in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**. Toggling it on requires an inline confirmation step because the change takes effect immediately and applies board-wide.
+Hard enforcement is **off by default**. Enable it in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**; turning it on asks for inline confirmation because it applies board-wide immediately.
 
 !!! tip
     Hard WIP enforcement is useful for teams that treat WIP limits as a strict policy rather than a guideline. To unblock a column, move a card out of it or ask an admin to raise the WIP limit.
@@ -216,11 +216,11 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 - **Loading:** a skeleton of column headers, a lane band and cards, announced to screen readers as "Loading board".
 - **No cards yet:** the column headers stay, and below them a panel says "No cards yet" with **Add a card** for people who can add cards and **Import cards** for people who can create boards in the board's group. **Import cards** opens the group's import dialog, which imports a file as a new board in that group. The sentence leaves out what you can't do: "Add the first card to Prospect, or import cards from a file." when you can do both.
-- **Filters or a Show chip match nothing:** on a desktop each swimlane shrinks to its band, reading **No matching cards** (on a phone each lane's empty note reads **No matching cards in** the column name while a filter is active, and the line below sits above the lanes), and below the lanes a line names the cause: the chip ("No cards are due soon", "No cards are overdue", "No cards are stale") when the chip alone empties the board, or "No cards match the active filters" otherwise. **Show all cards** clears the card filters, the selected saved filter and the Show chip; it keeps your lane filters, including **Hide lanes with no matching cards**. With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows. This never shows on an empty board, which shows only "No cards yet" (unless lane filters hide every lane; then "No lanes match your lane filters" takes precedence), or when lane filters, together with **Hide lanes with no matching cards**, hide every lane while some card matches, which shows "No lanes match your lane filters" with **Clear lane filters**. When no card matches, the line and **Show all cards** show instead.
-- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the toolbar reads **Offline**. Moves are paused so a move never lands on a board that other people changed meanwhile: you cannot drag cards, columns or lanes, and **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and the card peek) are disabled with "Moves are paused while the board is offline" written beside them. Everything else still works. If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
+- **Filters or a Show chip match nothing:** on a desktop each swimlane shrinks to its band, reading **No matching cards** (on a phone each lane's empty note reads **No matching cards in** the column name while a filter is active, and the line below sits above the lanes), and below the lanes a line names the cause: the chip ("No cards are due soon", "No cards are overdue", "No cards are stale") when the chip alone empties the board, or "No cards match the active filters" otherwise. **Show all cards** clears the card filters, the selected saved filter and the Show chip; it keeps your lane filters, including **Hide lanes with no matching cards**. With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows. An empty board shows only "No cards yet". When lane filters (with **Hide lanes with no matching cards**) hide every lane, "No lanes match your lane filters" with **Clear lane filters** takes precedence, unless no card matches either, when the line and **Show all cards** show.
+- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the toolbar reads **Offline**. Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works. If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
 - **Dragging:** the card you drag tilts and casts a deep shadow (no tilt or lift with reduced motion), and its place in the cell stays dimmed. The cell under it gets a blue dashed edge, and a dashed placeholder after the last card shows where it will land; a cell that would put a column or lane over its limit turns amber instead and names the limit.
 - **Load error:** "The board didn't load." with **Try again**, which fetches the board again without reloading the page.
-- **Keyboard:** every way of moving a card by dragging has a keyboard equivalent. Focus a card (<kbd>Tab</kbd>, then the arrow keys to go card to card, [1.3+](keyboard-shortcuts.md#move-between-cards)) and press <kbd>V</kbd> to open **Move to…** directly, or <kbd>Menu</kbd> or <kbd>Shift+F10</kbd> and choose **Move to…**: **Move earlier in this cell** and **Move later in this cell** reorder the card one place among the cards shown in its cell (each appears only when there is a card that way), and the columns below them move it to another column. To change swimlane, open the card and use **Move** in its details. Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column. In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
+- **Keyboard:** every drag has a keyboard equivalent. Focus a card (<kbd>Tab</kbd>, then the arrow keys to go card to card, [1.3+](keyboard-shortcuts.md#move-between-cards)) and press <kbd>V</kbd>, or <kbd>Menu</kbd> or <kbd>Shift+F10</kbd> and choose **Move to…**: **Move earlier in this cell** and **Move later in this cell** reorder the card one place (each appears only when there is a card that way), and the columns below move it to another column. To change swimlane, open the card and use **Move** in its details. Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column. In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
 - **View only:** people who cannot edit the board (viewers and collaborators) see a line saying they can open cards and filter but not move or edit them.
 
 ## Real-time indicator
@@ -240,7 +240,7 @@ A right-hand panel that streams the most recent board events — card moves, cre
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The first time you open the drawer on a board, the **Recent** tab loads the board's saved card moves and creations from the last 7 days, newest first, and then adds new board events as they happen. Until then the tab shows "Loading activity…". If the load fails, a "Couldn't load earlier activity" line with a **Retry** button appears above any live events, and **Retry** loads it again. "No activity yet" means the board has no moves or creations in the last 7 days and nothing has happened since you opened it. Membership changes appear only as they happen, and archiving and unarchiving are not listed (the **Archived** tab and the **History** view show them). The drawer holds the 100 most recent rows. When a busy board has more than that and the window you're viewing reaches back past the oldest one, a note under the list says so; the **History** view has the full record.
+The first time you open the drawer on a board, the **Recent** tab loads the board's saved card moves and creations from the last 7 days, newest first, and then adds new board events as they happen. Until then it shows "Loading activity…"; if the load fails, "Couldn't load earlier activity" with **Retry** appears above any live events. "No activity yet" means no moves or creations in the last 7 days and nothing since you opened it. Membership changes appear only as they happen, and archiving and unarchiving are not listed (the **Archived** tab and the **History** view show them). The drawer holds the 100 most recent rows; a note under the list says when a busy board has more. The **History** view has the full record.
 
 The drawer has two tabs: **Recent** (the recent board events described here) and **Archived** (the board's archived cards, with **Unarchive**; see [Card archiving](card-archiving.md#viewing-archived-cards)). Press <kbd>Y</kbd> or choose **Show archived cards** in the **View** menu to open the drawer straight on the Archived tab. The drawer and the card detail sheet are never open together: opening one closes the other.
 
@@ -249,11 +249,11 @@ Each Recent row shows the actor's avatar, the card title, what happened beneath 
 The **Filter** button beside the tabs opens a small panel with two choices. Select a choice with the mouse or with <kbd>Tab</kbd> and <kbd>Enter</kbd>; <kbd>Escape</kbd> closes the panel and returns focus to the button (a second <kbd>Escape</kbd> closes the drawer):
 
 - **Kind**: *All*, *Moves* (includes creations), *Members*
-- **Window**: *1h*, *24h*, *7d*. It defaults to **24h** so the drawer stays focused on today's activity rather than all history. Widen to **7d** to scan back through the week, or narrow to **1h** for what's happened in the last hour. If nothing happened in the last 24 hours but something did in the last 7 days, the drawer opens on **7d** instead and says "Nothing in the last 24 hours. Showing the last 7 days." It does this once, when the saved activity loads, and never after you pick a window yourself (picking *24h* keeps *24h*). When the window you picked is what empties the list, the drawer says so ("No activity in the last 24 hours") and offers **Show the last 7 days**.
+- **Window**: *1h*, *24h*, *7d*. It defaults to **24h**. If nothing happened in the last 24 hours but something did in the last 7 days, the drawer opens on **7d** once, when the saved activity loads, and says "Nothing in the last 24 hours. Showing the last 7 days." It never switches after you pick a window yourself. When your window is what empties the list, the drawer says so ("No activity in the last 24 hours") and offers **Show the last 7 days**.
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **Comments and history** tab — see [Card History](card-history.md)).
+The drawer is a live summary, not the audit trail. For the full history with no window filter, click **Full history** at the bottom of the drawer (also reachable from a card's **Comments and history** tab; see [Card History](card-history.md)).
 
 ## Card sections
 
@@ -287,169 +287,40 @@ either (the priority stripe, the due date, the checklist count and the weight).
 
 ### Turning weight off on a board with weight limits
 
-If a column or swimlane on the board limits work by weight, turning **Weight** off would
-leave those limits refusing moves by a number nobody can see. So when a board admin turns
-Weight off while any weight limit is enforced, a choice opens under the switch,
-**This board limits work by weight**, with three answers:
+If a column or swimlane limits work by weight, hiding **Weight** would leave limits refusing moves by a number nobody can see. So when a board admin turns Weight off while any weight limit is enforced, a choice opens under the switch, **This board limits work by weight**:
 
-- **Switch these limits to card counts.** Weight enforcement turns off and every weight limit
-  is kept, unused. Each column or swimlane whose weight limit was enforced and that has no
-  WIP limit gets one:
-  the weight limit divided by the average weight of the open cards it counts, rounded up
-  (cards with weight 0 are left out; a swimlane counts the columns its limits count). With no
-  weighted card there, the board's average is used, and with none on the board, one card per
-  weight point. A WIP limit that is already set is kept as it is. This covers swimlanes that
-  chose their own **When the row is full** rule too: their weight limit stops applying, and
-  their WIP rule stays.
+- **Switch these limits to card counts.** Weight enforcement turns off and every weight limit is kept, unused. Each column or swimlane whose weight limit was enforced and that has no WIP limit gets one: the weight limit divided by the average weight of the open cards it counts, rounded up (weight-0 cards are left out; a swimlane counts the columns its limits count). With no weighted card there, the board's average is used, and with none on the board, one card per weight point. An existing WIP limit is kept. This covers swimlanes with their own **When the row is full** rule too: their weight limit stops applying and their WIP rule stays.
 
-  The switch never changes how WIP limits are enforced, and the choice says what that means
-  for each limit before you pick it:
+    The switch never changes how WIP limits are enforced, and the choice says what that means for each limit:
 
-  - **WIP limits off.** On a board with **Enforce WIP limits** and hard WIP limits both off,
-    a column's card count (or that of a swimlane following the board settings) is
-    informational: nothing refuses a move by it. The choice marks it "not enforced while WIP
-    limits are off", and after the switch the status line says the limits now have card
-    counts but nothing enforces them. A swimlane with its own **When the row is full** rule
-    enforces its card count whatever the board setting is.
-  - **Hard WIP limits.** On a board with hard WIP limits on, or for a swimlane whose own
-    rule is hard, the card count is a hard limit: even an admin cannot override it, while a
-    weight limit can be overridden. The choice marks it "hard: an admin cannot override it",
-    and the status line says so too.
-- **Remove these limits.** The enforced weight limits are deleted. This cannot be undone.
-  Other limits are unchanged.
+    - **WIP limits off:** with **Enforce WIP limits** and hard WIP limits both off, a card count (or that of a swimlane following the board settings) is informational. The choice marks it "not enforced while WIP limits are off". A swimlane with its own **When the row is full** rule enforces its card count regardless.
+    - **Hard WIP limits:** with hard WIP limits on, or a swimlane whose own rule is hard, the card count is a hard limit that even an admin cannot override, while a weight limit can be. The choice marks it "hard: an admin cannot override it".
+- **Remove these limits.** The enforced weight limits are deleted. This cannot be undone. Other limits are unchanged.
 - **Keep weight on** (or Escape). Nothing changes.
 
-Both answers act only on the weight limits that were enforced. On a board with **Enforce
-weight limits** already off, a column's weight limit (or that of a swimlane following the
-board settings) is informational: only swimlanes with their own **When the row is full**
-rule enforce one, so only they are switched or removed, and the other weight limits stay
-as they were.
+Both answers act only on the weight limits that were enforced. With **Enforce weight limits** already off, only swimlanes with their own **When the row is full** rule enforce one, so only they are switched or removed.
 
-Card weights are kept either way. After a switch to card counts, turning **Weight** back on
-asks **Restore the N weight limits?**: **Restore** puts weight enforcement back the way it
-was before the switch and the kept weight limits that were enforced apply again. The
-card-count limits the switch set stay: a restore brings back only the weight limits and how
-they were enforced, so it never overwrites a card-count limit you have changed since; change
-them in column and swimlane settings. If
-**Enforce weight limits** was off before the switch, it stays off, and only the swimlanes
-with their own rule enforce their weight limit again. **Keep card counts** just shows weight
-again. Turning **Enforce weight limits** on in **Rules & limits** also ends the switch: every
-weight limit applies, and the Weight section is turned back on in the same change, so no
-enforced limit is hidden. A board whose weight enforcement was simply off, rather than
-switched, is never offered a restore.
+Card weights are kept either way. After a switch to card counts, turning **Weight** back on asks **Restore the N weight limits?**:
 
-A JSON [export](export-import.md#board-settings-in-a-json-export) carries the switch, so an imported board keeps its weight
-limits switched to card counts and can still restore them.
+- **Restore** puts weight enforcement back as it was, and the kept weight limits that were enforced apply again. The card-count limits the switch set stay and are never overwritten; change them in column and swimlane settings. If **Enforce weight limits** was off before the switch, it stays off.
+- **Keep card counts** just shows weight again.
 
-Each outcome is one change, recorded in the board's setting history with every limit it set
-or removed. Only board admins can choose; the API is
-[`/boards/{id}/weight-limits/`](../api/boards.md).
+Turning **Enforce weight limits** on in **Rules & limits** also ends the switch: every weight limit applies and the Weight section turns back on in the same change. A board whose weight enforcement was simply off is never offered a restore.
+
+A JSON [export](export-import.md#board-settings-in-a-json-export) carries the switch, so an imported board can still restore its limits. Each outcome is one change, recorded in the board's setting history with every limit it set or removed. Only board admins can choose; the API is [`/boards/{id}/weight-limits/`](../api/boards.md).
 
 ## Find the rest of the board docs
 
-Each link opens that topic's section on its own page.
+- [Swimlanes and the dimension matrix](swimlanes.md)
+- [Child cards](child-cards.md)
+- [Cards and drag](cards.md)
+- [Filtering, overlays, presets, and views](filtering.md)
+- [Board settings and sharing](board-settings.md)
+- [Export and import](export-import.md)
+- [Sub-columns and tracks](sub-columns.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
 
-**[Swimlanes and the dimension matrix](swimlanes.md):**
-
-- <a id="swimlanes"></a>[Swimlanes](swimlanes.md#swimlanes)
-- <a id="sort-swimlanes"></a>[Sort swimlanes](swimlanes.md#sort-swimlanes)
-- <a id="swimlane-limits"></a>[Swimlane limits](swimlanes.md#swimlane-limits)
-- <a id="swimlane-default-team"></a>[Swimlane default team](swimlanes.md#swimlane-default-team)
-- <a id="swimlane-rollup"></a>[Swimlane rollup](swimlanes.md#swimlane-rollup)
-- <a id="swimlane-focus-mode"></a>[Swimlane focus mode](swimlanes.md#swimlane-focus-mode)
-- <a id="dimension-matrix"></a>[Dimension matrix](swimlanes.md#dimension-matrix)
-
-**[Child cards](child-cards.md):**
-
-- <a id="child-cards-setting"></a>[Child cards setting](child-cards.md#child-cards-setting)
-- <a id="what-a-parent-card-is-called"></a>[What a parent card is called](child-cards.md#what-a-parent-card-is-called)
-- <a id="parent-card-child-side"></a>[Parent card (child side)](child-cards.md#parent-card-child-side)
-- <a id="default-child-board-and-add-child"></a>[Default child board and Add child](child-cards.md#default-child-board-and-add-child)
-- <a id="planned-children"></a>[Planned children](child-cards.md#planned-children)
-- <a id="children-tab-parent-side"></a>[Children tab (parent side)](child-cards.md#children-tab-parent-side)
-- <a id="children-mode"></a>[Children mode](child-cards.md#children-mode)
-- <a id="child-cards"></a>[Child cards setting](child-cards.md#child-cards)
-- <a id="planned-child"></a>[Planned children](child-cards.md#planned-child)
-
-**[Cards and drag](cards.md):**
-
-- <a id="extension-sections-in-card-details"></a>[Extension sections in card details](cards.md#extension-sections-in-card-details)
-- <a id="cards"></a>[Cards](cards.md#cards)
-- <a id="card-density"></a>[Card density](cards.md#card-density)
-- <a id="show-chips"></a>[Show chips](cards.md#show-chips)
-- <a id="personal-density-override"></a>[Personal density override](cards.md#personal-density-override)
-- <a id="card-peek-sheet"></a>[Card summary](cards.md#card-peek-sheet)
-- <a id="card-detail-panel"></a>[Card detail panel](cards.md#card-detail-panel)
-- <a id="card-peek"></a>[Card peek](cards.md#card-peek)
-- <a id="drag-and-drop"></a>[Drag and drop](cards.md#drag-and-drop)
-- <a id="touch-screens"></a>[Touch screens](cards.md#touch-screens)
-- <a id="phone-layout"></a>[Phone layout](cards.md#phone-layout)
-- <a id="board-panning"></a>[Board panning](cards.md#board-panning)
-- <a id="bulk-card-operations"></a>[Bulk card operations](cards.md#bulk-card-operations)
-- <a id="notifications"></a>[Notifications](cards.md#notifications)
-- <a id="right-click-to-add"></a>[Right-click to add](cards.md#right-click-to-add)
-- <a id="card-actions-menu"></a>[Card actions menu](cards.md#card-actions-menu)
-- <a id="card-layout"></a>[Card layout](cards.md#card-layout)
-- <a id="overdue"></a>[Overdue](cards.md#overdue)
-- <a id="checklist"></a>[Checklist](cards.md#checklist)
-
-**[Filtering, overlays, presets, and views](filtering.md):**
-
-- <a id="filter-panel"></a>[Filter panel](filtering.md#filter-panel)
-- <a id="filtering"></a>[Filtering](filtering.md#filtering)
-- <a id="lane-filters"></a>[Lane filters](filtering.md#lane-filters)
-- <a id="text-operators-and-wildcards"></a>[Text operators and wildcards](filtering.md#text-operators-and-wildcards)
-- <a id="url-serialized-filter-state"></a>[URL-serialized filter state](filtering.md#url-serialized-filter-state)
-- <a id="saved-filters"></a>[Saved filters](filtering.md#saved-filters)
-- <a id="grid-overlays"></a>[Grid overlays](filtering.md#grid-overlays)
-- <a id="how-a-cell-is-shaded"></a>[How a cell is shaded](filtering.md#how-a-cell-is-shaded)
-- <a id="dwell-time"></a>[Dwell time](filtering.md#dwell-time)
-- <a id="notes"></a>[Notes](filtering.md#notes)
-- <a id="board-presets"></a>[Board presets](filtering.md#board-presets)
-- <a id="choosing-a-preset"></a>[Choosing a preset](filtering.md#choosing-a-preset)
-- <a id="modified-and-reset"></a>[Modified and Reset](filtering.md#modified-and-reset)
-- <a id="sharing-a-preset-link"></a>[Sharing a preset link](filtering.md#sharing-a-preset-link)
-- <a id="board-default-preset"></a>[Board default preset](filtering.md#board-default-preset)
-- <a id="views"></a>[Views](filtering.md#views)
-- <a id="history-view"></a>[History view](filtering.md#history-view)
-- <a id="filters"></a>[Filters](filtering.md#filters)
-- <a id="detail-panel"></a>[Detail panel](filtering.md#detail-panel)
-- <a id="archive-and-restore-events"></a>[Archive and restore events](filtering.md#archive-and-restore-events)
-
-**[Board settings and sharing](board-settings.md):**
-
-- <a id="board-settings"></a>[Board settings](board-settings.md#board-settings)
-- <a id="board-member-management"></a>[Board member management](board-settings.md#board-member-management)
-- <a id="board-sharing"></a>[Board sharing](board-settings.md#board-sharing)
-- <a id="how-fresh-the-public-view-is"></a>[How fresh the public view is](board-settings.md#how-fresh-the-public-view-is)
-- <a id="enabling-a-share-link"></a>[Enabling a share link](board-settings.md#enabling-a-share-link)
-- <a id="rotating-a-share-link"></a>[Rotating a share link](board-settings.md#rotating-a-share-link)
-- <a id="when-a-share-link-ends-automatically"></a>[When a share link ends automatically](board-settings.md#when-a-share-link-ends-automatically)
-- <a id="what-the-public-view-shows"></a>[What the public view shows](board-settings.md#what-the-public-view-shows)
-- <a id="revoking-a-share-link"></a>[Revoking a share link](board-settings.md#revoking-a-share-link)
-- <a id="rate-limiting"></a>[Rate limiting](board-settings.md#rate-limiting)
-- <a id="api"></a>[API](board-settings.md#api)
-
-**[Export and import](export-import.md):**
-
-- <a id="export-import"></a>[Export & import](export-import.md#export-import)
-- <a id="export"></a>[Export](export-import.md#export)
-- <a id="export-audit-history"></a>[Export audit history](export-import.md#export-audit-history)
-- <a id="board-settings-in-a-json-export-since-13"></a>[Board settings in a JSON export](export-import.md#board-settings-in-a-json-export)
-- <a id="import"></a>[Import](export-import.md#import)
-- <a id="choosing-what-to-import"></a>[Choosing what to import](export-import.md#choosing-what-to-import)
-- <a id="dates-on-import"></a>[Dates on import](export-import.md#dates-on-import)
-
-**[Sub-columns and tracks](sub-columns.md):**
-
-- <a id="sub-columns-and-tracks-13"></a>[Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks)
-- <a id="filtering-by-sub-column-and-track-state"></a>[Filtering by sub-column and track state](sub-columns.md#filtering-by-sub-column-and-track-state)
-- <a id="sub-columns-and-tracks"></a>[Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks)
-- <a id="stage-settings"></a>[Stage settings](sub-columns.md#stage-settings)
-
-**[Keyboard shortcuts](keyboard-shortcuts.md):**
-
-- <a id="keyboard-shortcuts"></a>[Drive the board from the keyboard](keyboard-shortcuts.md#keyboard-shortcuts)
+<a id="swimlanes"></a><a id="sort-swimlanes"></a><a id="swimlane-limits"></a><a id="swimlane-default-team"></a><a id="swimlane-rollup"></a><a id="swimlane-focus-mode"></a><a id="dimension-matrix"></a><a id="child-cards-setting"></a><a id="what-a-parent-card-is-called"></a><a id="parent-card-child-side"></a><a id="default-child-board-and-add-child"></a><a id="planned-children"></a><a id="children-tab-parent-side"></a><a id="children-mode"></a><a id="child-cards"></a><a id="planned-child"></a><a id="extension-sections-in-card-details"></a><a id="cards"></a><a id="card-density"></a><a id="show-chips"></a><a id="personal-density-override"></a><a id="card-peek-sheet"></a><a id="card-detail-panel"></a><a id="card-peek"></a><a id="drag-and-drop"></a><a id="touch-screens"></a><a id="phone-layout"></a><a id="board-panning"></a><a id="bulk-card-operations"></a><a id="notifications"></a><a id="right-click-to-add"></a><a id="card-actions-menu"></a><a id="card-layout"></a><a id="overdue"></a><a id="checklist"></a><a id="filter-panel"></a><a id="filtering"></a><a id="lane-filters"></a><a id="text-operators-and-wildcards"></a><a id="url-serialized-filter-state"></a><a id="saved-filters"></a><a id="grid-overlays"></a><a id="how-a-cell-is-shaded"></a><a id="dwell-time"></a><a id="notes"></a><a id="board-presets"></a><a id="choosing-a-preset"></a><a id="modified-and-reset"></a><a id="sharing-a-preset-link"></a><a id="board-default-preset"></a><a id="views"></a><a id="history-view"></a><a id="filters"></a><a id="detail-panel"></a><a id="archive-and-restore-events"></a><a id="board-settings"></a><a id="board-member-management"></a><a id="board-sharing"></a><a id="how-fresh-the-public-view-is"></a><a id="enabling-a-share-link"></a><a id="rotating-a-share-link"></a><a id="when-a-share-link-ends-automatically"></a><a id="what-the-public-view-shows"></a><a id="revoking-a-share-link"></a><a id="rate-limiting"></a><a id="api"></a><a id="export-import"></a><a id="export"></a><a id="export-audit-history"></a><a id="board-settings-in-a-json-export-since-13"></a><a id="import"></a><a id="choosing-what-to-import"></a><a id="dates-on-import"></a><a id="sub-columns-and-tracks-13"></a><a id="filtering-by-sub-column-and-track-state"></a><a id="sub-columns-and-tracks"></a><a id="stage-settings"></a><a id="keyboard-shortcuts"></a>
 
 ## The board toolbar
 
