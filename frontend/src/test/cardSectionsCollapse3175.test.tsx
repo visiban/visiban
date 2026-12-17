@@ -208,6 +208,39 @@ describe('Card tab sections: remembered per user (#3175)', () => {
   })
 })
 
+describe('Rule A: a state to act on opens its section for this card only (#3175)', () => {
+  const dealField = {
+    id: 55, uid: 'cfuid000055', name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true,
+    is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
+    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+  } as CustomFieldDefinition
+  const requiringBoard = () => makeBoard({
+    columns: [
+      { id: 10, uid: 'coluid000001', name: 'Review', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null,
+        entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: dealField.uid, field_set_uid: null, operator: 'filled', operand: null, position: 0 }] },
+    ],
+    custom_field_definitions: [dealField], custom_field_sets: [],
+  } as Partial<BoardFull>)
+
+  it('keeps About open while the column still requires a field, and stores nothing', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify([]))
+    render(<CardDetail {...baseProps()} board={requiringBoard()} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('required-to-enter')).toBeVisible()
+    // The stored choice is still "About collapsed".
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual([])
+  })
+
+  it('opens About when the requirement appears after the sheet is open, and stores nothing', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify([]))
+    const { rerender } = render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'false')
+    rerender(<CardDetail {...baseProps()} board={requiringBoard()} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual([])
+  })
+})
+
 describe('useCardSectionsOpenPref (#3175)', () => {
   it('falls back to About only on a malformed or foreign value', () => {
     localStorage.setItem(cardSectionsOpenKey(3), '{"about":true}')

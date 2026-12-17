@@ -388,7 +388,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // reaching a section is not choosing to keep it open.
   const [storedOpenSections, setStoredSectionOpen] = useCardSectionsOpenPref(currentUser?.id);
   const [revealedSections, setRevealedSections] = useState<ReadonlySet<CardTabSectionKey>>(() => new Set());
-  const isSectionOpen = (key: CardTabSectionKey) => storedOpenSections.has(key) || revealedSections.has(key);
+  // Rule A (#3175): a section that can surface an error or a required-field
+  // state opens itself, for this card only and unstored, while that state is
+  // present; a collapsed section must never hide something to act on.
+  const forcedOpenSection = (key: CardTabSectionKey): boolean => {
+    if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
+    if (key === "progress") return checklistError !== null;
+    if (key === "links") return attachError !== null;
+    return false;
+  };
+  const isSectionOpen = (key: CardTabSectionKey) => storedOpenSections.has(key) || revealedSections.has(key) || forcedOpenSection(key);
   const revealSection = (key: CardTabSectionKey) =>
     setRevealedSections((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const toggleSection = (key: CardTabSectionKey) => {
@@ -1812,6 +1821,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   if (!hadFieldSets && (board.custom_field_sets?.length ?? 0) > 0) setHadFieldSets(true);
   const [revealFieldId, setRevealFieldId] = useState<number | null>(null);
   /** `tint`: the field row is tinted for 2 seconds after the jump (a Dimensions "Change value" link, #2617). */
+  const jumpRetriedFor = useRef(-1);
   const jumpTo = (target: KeyFactTarget, opener?: HTMLElement, tint = false) => {
     if (target === "move") {
       if (!canEdit || !onMoveCard) return;
@@ -1837,8 +1847,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // #3175: a target in a collapsed section opens that section for this card,
     // then the jump runs again after the render that shows it.
     const collapsedBody = section.closest<HTMLElement>("[data-card-section-body]");
-    if (collapsedBody?.hidden) {
+    // One retry per jump: if the section is still hidden after it was opened, give up rather than loop.
+    if (collapsedBody?.hidden && jumpRetriedFor.current !== pendingJump.n) {
       const key = collapsedBody.dataset.cardSectionBody as CardTabSectionKey;
+      jumpRetriedFor.current = pendingJump.n + 1;
       setRevealedSections((prev) => new Set(prev).add(key));
       setPendingJump({ target, n: pendingJump.n + 1, tint });
       return;
