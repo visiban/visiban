@@ -14,9 +14,12 @@ const review = {
   id: 10, name: "Review", position: 1,
   sub_columns: [{ id: 101, uid: "s1", position: 0, name: "Doing" }, { id: 102, uid: "s2", position: 1, name: "Ready" }],
   tracks: [{ id: 1, field_id: 7, field_uid: "f7", name: "Technical", position: 0 }],
+  entry_enforcement: "warn", entry_requirements: [{ field_id: 7 }],
 } as unknown as Column;
+// A linked parent (child board), two lanes and an entry-requirement column make every Advanced row available.
+const linkedCard = { id: 1, title: "C", description: "", parent: { id: 50, title: "P", hidden: false, swimlane_id: 9 } };
 const defs = [{ id: 7, name: "Region", field_type: "text", position: 0, show_on_card: false }];
-const board = () => ({ id: 1, uid: "b", name: "B", cards: [], swimlanes: [], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] }) as unknown as BoardFull;
+const board = () => ({ id: 1, uid: "b", name: "B", cards: [linkedCard], swimlanes: [{ id: 1, name: "L1", position: 0 }, { id: 2, name: "L2", position: 1 }], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] }) as unknown as BoardFull;
 
 function setup(filters: FilterState = EMPTY_FILTER, extra: { advancedOpenSaved?: boolean; onAdvancedOpenChange?: (o: boolean) => void } = {}) {
   render(
@@ -40,10 +43,20 @@ describe("Filters Advanced membership and order (#3199)", () => {
     await openPanel(u);
     const advanced = screen.getByTestId("filter-panel-advanced");
     expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).toEqual(["Search", "Assignee", "Label", "Due date", "Blocked"]);
-    expect(labelsIn(advanced)).toEqual(["Priority", "Region", "Sub-column", "Track state"]);
-    // And/Or comes first inside Advanced once two filters are active.
-    expect(screen.queryByText("Card fields")).toBeNull();
+    expect(labelsIn(advanced)).toEqual(["Priority", "Parent", "Parent lane", "Region", "Entry requirements", "Sub-column", "Track state", "Lane filters"]);
+    expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).not.toContain("Entry requirements");
+    expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).not.toContain("Parent");
+    expect(screen.queryAllByText("Card fields").filter((e) => e.tagName !== "BUTTON")).toEqual([]);
     expect(screen.queryByText("Custom fields")).toBeNull();
+  });
+
+  it("puts the Match And/Or switch before the first Advanced row once two filters are active", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, assigneeIds: [-1], blockedOnly: true }, { advancedOpenSaved: true });
+    await openPanel(u);
+    const join = document.querySelector("[data-fp-join]") as HTMLElement;
+    const first = screen.getByTestId("filter-panel-advanced").querySelector("[data-fp-row]") as HTMLElement;
+    expect(join.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("opens by itself for Priority (now Advanced) and shows the Match switch first with two filters", async () => {
@@ -192,6 +205,15 @@ describe("Upgrade-day seeding (#3199)", () => {
     expect(filterUsesAdvancedField({ ...EMPTY_FILTER, subColumnIds: [1] })).toBe(true);
     expect(filterUsesAdvancedField({ ...EMPTY_FILTER, customFields: { 7: { kind: "text", value: "x" } } as never })).toBe(true);
     expect(filterUsesAdvancedField({ ...EMPTY_FILTER, assigneeIds: [1], labelIds: [2], blockedOnly: true })).toBe(false);
+    // One case per clause, so dropping any one of them fails here.
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, parentFilter: "any" })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, parentLaneFilter: 9 })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, entryFilter: "unmet" })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, trackStates: ["pending"] as never })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, laneFilter: { items: [{ kind: "rule", field: "name", op: "contains", value: "x" }] } as never })).toBe(true);
+    // "Or" counts only where the panel, chip and "N active" count honor it: two or more filters.
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, cardJoin: "or", assigneeIds: [1], labelIds: [2] })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, cardJoin: "or", assigneeIds: [1] })).toBe(false);
   });
 
   it("recents of Priority or a custom field seed; Assignee or Label recents do not; other users' recents are ignored", () => {

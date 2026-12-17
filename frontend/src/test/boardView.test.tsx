@@ -6679,6 +6679,33 @@ describe('BoardView Advanced open state (#3199)', () => {
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
   })
 
+  it('a failed seed write leaves the seed retryable on the next visit', async () => {
+    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    unmount()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1'))
+  })
+
+  it('never writes the seed back over a close the person just made on an account that was already true', async () => {
+    const u = userEvent.setup()
+    const open = { id: 7, advanced_filters_open: true } as never
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={open} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: false })
+    mockUpdateQuietDefaultsPrefs.mockClear()
+    rerender(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
   it('stores the toggle when the panel closes and hands the updated user up; a failed save is swallowed', async () => {
     const onUserUpdated = vi.fn()
     const u = userEvent.setup()

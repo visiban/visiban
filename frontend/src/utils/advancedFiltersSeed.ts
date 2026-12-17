@@ -26,7 +26,7 @@ export function filterUsesAdvancedField(f: Partial<FilterState>): boolean {
     || (f.trackStates?.length ?? 0) > 0
     || isLaneFilterActive(f.laneFilter)
     || Object.values(f.customFields ?? {}).some((v) => isCustomFieldFilterActive(v))
-    || // Same test as the panel, chip and "N active" count: "Or" with fewer than two filters has no effect.
+    // Same test as the panel, chip and "N active" count: "Or" with fewer than two filters has no effect.
     || (f.cardJoin === "or" && cardJoinDimensionCount({ ...EMPTY_FILTER, ...f }) >= 2);
 }
 
