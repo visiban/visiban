@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FirstMeetTip } from "./FirstMeetMessage";
 import HoverEscape from "../Card/HoverEscape";
 import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
@@ -95,9 +96,11 @@ interface Props {
   onOpenStalenessSetting?: () => void;
   /** #3056: the popover's "Show stale cards": turns the Stale Show chip on. */
   onShowStale?: () => void;
+  /** #3201: the visit's first-meet tip, when this is the first header where its concept appears. */
+  tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -796,6 +799,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           );
         })()}
+        {/* #3201 — a first-meet tip, under everything else in the header so the name line and its stats never move. */}
+        {tip && <FirstMeetTip text={tip.text} onDismiss={tip.onDismiss} />}
       </div>
 
       {policy && policyRect && (

@@ -1,0 +1,178 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, renderHook, act, fireEvent, waitFor } from "@testing-library/react";
+import type { BoardFull, Column, User } from "../types";
+
+const mockDismiss = vi.fn();
+const mockPrefs = vi.fn();
+vi.mock("../api/auth", () => ({
+  dismissNotice: (...a: unknown[]) => mockDismiss(...a),
+  updateQuietDefaultsPrefs: (...a: unknown[]) => mockPrefs(...a),
+}));
+
+import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
+import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT } from "../components/Board/FirstMeetMessage";
+import { markOnboardingTourRunning } from "../utils/onboardingTourRunning";
+
+const col = (id: number, extra: Partial<Column> = {}): Column => ({ id, uid: `c${id}`, name: `Col ${id}`, position: id, color: "#000", wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null, ...extra } as Column);
+const review = col(2, { name: "Review", sub_columns: [{ id: 1, uid: "s1", position: 0, name: "Ready" }, { id: 2, uid: "s2", position: 1, name: "Doing" }] });
+const tracked = col(3, { name: "Build", tracks: [{ id: 1, field_id: 9, field_uid: "f9", name: "Design", position: 0 }, { id: 2, field_id: 8, field_uid: "f8", name: "Legal", position: 1 }] });
+const gated = col(4, { name: "Ship", entry_enforcement: "block" as Column["entry_enforcement"], entry_requirements: [{ uid: "r1", field_uid: "f1", field_set_uid: null, operator: "is_set" as never, operand: null, position: 0 }] });
+const staleOwn = col(5, { staleness_source: "column" as Column["staleness_source"] });
+const board = (columns: Column[], extra: Partial<BoardFull> = {}) =>
+  ({ columns, custom_field_definitions: [{ uid: "f1", name: "Design link" }], custom_field_sets: [], always_show_column_rules: false, ...extra } as unknown as BoardFull);
+const user = (extra: Partial<User> = {}) => ({ id: 7, show_column_rules: null, dismissed_notices: [], ...extra } as unknown as User);
+
+const base = (extra: Partial<FirstMeetInput> = {}): FirstMeetInput => ({
+  board: board([col(1), review, tracked, gated]),
+  user: user(),
+  role: "member",
+  tourRunning: false,
+  visit: {},
+  localDismissed: new Set(),
+  showSubColumns: true,
+  hiddenColumnIds: new Set(),
+  collapsedColumnIds: new Set(),
+  upgradeLinesLive: true,
+  ...extra,
+});
+
+describe("pickFirstMeetMessage (#3201)", () => {
+  it("orders the upgrade line before tips, and tips sub-columns → tracks → entry requirements", () => {
+    expect(pickFirstMeetMessage(base())).toEqual({ kind: "upgrade", key: "upgrade_line" });
+    const noUpgrade = user({ dismissed_notices: ["upgrade_line", "upgrade_line_admin"] });
+    expect(pickFirstMeetMessage(base({ user: noUpgrade }))).toMatchObject({ kind: "tip", key: "tip_sub_columns", columnId: 2 });
+    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns"] }) }))).toMatchObject({ key: "tip_tracks", columnId: 3 });
+    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns", "tip_tracks"] }) }))).toMatchObject({ key: "tip_entry_requirements", columnId: 4 });
+  });
+
+  it("shows nothing while the tour runs, and no upgrade line in a visit that had the tour", () => {
+    expect(pickFirstMeetMessage(base({ tourRunning: true }))).toBeNull();
+    expect(pickFirstMeetMessage(base({ visit: { tourSeen: true } }))).toMatchObject({ kind: "tip", key: "tip_sub_columns" });
+  });
+
+  it("one message per visit: the visit's message stays, and once dismissed nothing else shows", () => {
+    expect(pickFirstMeetMessage(base({ visit: { shown: "tip_sub_columns" } }))).toMatchObject({ key: "tip_sub_columns" });
+    expect(pickFirstMeetMessage(base({ visit: { shown: "tip_sub_columns" }, localDismissed: new Set(["tip_sub_columns"]) }))).toBeNull();
+    // A board where the visit's message does not apply shows nothing either.
+    expect(pickFirstMeetMessage(base({ board: board([tracked]), visit: { shown: "tip_sub_columns" } }))).toBeNull();
+  });
+
+  it("fails closed: no dismissed_notices (older server) or no user shows nothing", () => {
+    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: undefined }) }))).toBeNull();
+    expect(pickFirstMeetMessage(base({ user: null }))).toBeNull();
+  });
+
+  it("admins get only the admin line and never a tip; viewers get no tip", () => {
+    expect(pickFirstMeetMessage(base({ role: "admin" }))).toEqual({ kind: "upgrade", key: "upgrade_line_admin" });
+    expect(pickFirstMeetMessage(base({ role: "admin", user: user({ dismissed_notices: ["upgrade_line_admin"] }) }))).toBeNull();
+    expect(pickFirstMeetMessage(base({ role: "viewer", user: user({ dismissed_notices: ["upgrade_line"] }) }))).toBeNull();
+    expect(pickFirstMeetMessage(base({ role: "collaborator", user: user({ dismissed_notices: ["upgrade_line"] }) }))).toMatchObject({ kind: "tip" });
+  });
+
+  it("the member line: never for the switch already on, a locked board, a board without column rules, or a new account", () => {
+    expect(pickFirstMeetMessage(base({ user: user({ show_column_rules: true }) }))?.kind).toBe("tip");
+    expect(pickFirstMeetMessage(base({ board: board([col(1), review, gated], { always_show_column_rules: true }) }))?.kind).toBe("tip");
+    expect(pickFirstMeetMessage(base({ board: board([col(1), review]) }))?.kind).toBe("tip");
+    expect(pickFirstMeetMessage(base({ board: board([col(1), staleOwn]) }))).toEqual({ kind: "upgrade", key: "upgrade_line" });
+    // The server lists both upgrade keys as dismissed for an account that joined after the upgrade.
+    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "upgrade_line_admin"] }), board: board([staleOwn]) }))).toBeNull();
+  });
+
+  it("the upgrade lines stay off until #3174's visibility pass ships", () => {
+    expect(pickFirstMeetMessage(base({ upgradeLinesLive: undefined }))).toMatchObject({ kind: "tip" });
+  });
+
+  it("names the real things on the board", () => {
+    const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
+    expect(pickTip(board([review]), new Set(), opts)?.text).toBe("Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.");
+    expect(pickTip(board([tracked]), new Set(), opts)?.text).toBe("Cards in Build track Design and Legal. Each one shows on the card as open or done.");
+    expect(pickTip(board([gated]), new Set(), opts)?.text).toBe("Ship asks for Design link before a card moves in.");
+    // Hidden, collapsed, or sub-columns switched off: the next header where the concept appears, or none.
+    expect(pickTip(board([review]), new Set(), { ...opts, showSubColumns: false })).toBeNull();
+    expect(pickTip(board([review, tracked]), new Set(), { ...opts, collapsedColumnIds: new Set([2]) })?.key).toBe("tip_tracks");
+    expect(pickTip(board([review, tracked]), new Set(), { ...opts, hiddenColumnIds: new Set([2, 3]) })).toBeNull();
+    expect(listNames(["A", "B", "C"])).toBe("A, B and C");
+    expect(boardHasColumnRules(board([col(1)]))).toBe(false);
+  });
+});
+
+describe("useFirstMeetMessage (#3201)", () => {
+  beforeEach(() => { sessionStorage.clear(); mockDismiss.mockReset().mockResolvedValue(undefined); mockPrefs.mockReset(); });
+  const args = (extra: Partial<Parameters<typeof useFirstMeetMessage>[0]> = {}) => ({
+    board: board([col(1), review, tracked]), currentUser: user({ dismissed_notices: ["upgrade_line"] }), role: "member" as const, demoMode: false,
+    showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>(), ...extra,
+  });
+
+  it("claims the visit in sessionStorage, retires on the account, and shows nothing else this visit", async () => {
+    const onUserUpdated = vi.fn();
+    const { result, unmount } = renderHook(() => useFirstMeetMessage(args({ onUserUpdated })));
+    expect(result.current.message).toMatchObject({ key: "tip_sub_columns" });
+    expect(JSON.parse(sessionStorage.getItem("visiban:first-meet-visit:7")!)).toEqual({ shown: "tip_sub_columns" });
+    act(() => result.current.retire("tip_sub_columns"));
+    expect(result.current.message).toBeNull();
+    expect(mockDismiss).toHaveBeenCalledWith("tip_sub_columns");
+    await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ dismissed_notices: ["upgrade_line", "tip_sub_columns"] })));
+    unmount();
+    // Same visit, another board mount: the tracks tip waits for the next visit.
+    const again = renderHook(() => useFirstMeetMessage(args({ currentUser: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns"] }) })));
+    expect(again.result.current.message).toBeNull();
+    sessionStorage.clear(); // next visit
+    const next = renderHook(() => useFirstMeetMessage(args({ currentUser: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns"] }) })));
+    expect(next.result.current.message).toMatchObject({ key: "tip_tracks" });
+  });
+
+  it("keeps a demo dismissal local and never calls the endpoint", () => {
+    const { result } = renderHook(() => useFirstMeetMessage(args({ demoMode: true })));
+    act(() => result.current.retire("tip_sub_columns"));
+    expect(result.current.message).toBeNull();
+    expect(mockDismiss).not.toHaveBeenCalled();
+  });
+
+  it("holds every message while the tour runs and records the tour for the visit", () => {
+    const clear = markOnboardingTourRunning();
+    const { result, rerender } = renderHook(() => useFirstMeetMessage(args({ currentUser: user(), upgradeLinesLive: true, board: board([gated]) })));
+    expect(result.current.message).toBeNull();
+    act(() => clear());
+    rerender();
+    // The upgrade line never follows the tour in the same visit; the tip may.
+    expect(result.current.message).toMatchObject({ kind: "tip", key: "tip_entry_requirements" });
+    expect(JSON.parse(sessionStorage.getItem("visiban:first-meet-visit:7")!)).toMatchObject({ tourSeen: true });
+  });
+
+  it("showEverything stores both switches on the account, or locally in the demo", async () => {
+    const onUserUpdated = vi.fn();
+    mockPrefs.mockResolvedValue({ show_column_rules: true, advanced_filters_open: true });
+    const { result } = renderHook(() => useFirstMeetMessage(args({ onUserUpdated })));
+    act(() => result.current.showEverything());
+    expect(mockPrefs).toHaveBeenCalledWith({ show_column_rules: true, advanced_filters_open: true });
+    await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ show_column_rules: true, advanced_filters_open: true })));
+    mockPrefs.mockClear();
+    const demo = renderHook(() => useFirstMeetMessage(args({ onUserUpdated, demoMode: true })));
+    act(() => demo.result.current.showEverything());
+    expect(mockPrefs).not.toHaveBeenCalled();
+  });
+});
+
+describe("FirstMeetTip and UpgradeLine (#3201)", () => {
+  it("the tip is focusable, Escape or Dismiss retires it", () => {
+    const onDismiss = vi.fn();
+    render(<FirstMeetTip text="Review has steps inside it." onDismiss={onDismiss} />);
+    const note = screen.getByRole("note", { name: "Tip" });
+    expect(note).toHaveAttribute("tabindex", "0");
+    fireEvent.keyDown(note, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("the member line offers Show everything; the admin line does not", () => {
+    const onShow = vi.fn();
+    const { unmount } = render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={onShow} />);
+    expect(screen.getByText(UPGRADE_LINE_MEMBER_TEXT)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show everything I used to see" }));
+    expect(onShow).toHaveBeenCalled();
+    unmount();
+    render(<UpgradeLine admin onDismiss={vi.fn()} onShowEverything={onShow} />);
+    expect(screen.getByText(UPGRADE_LINE_ADMIN_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Show everything/ })).toBeNull();
+  });
+});

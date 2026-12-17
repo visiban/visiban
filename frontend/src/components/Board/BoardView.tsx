@@ -16,6 +16,8 @@ import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/p
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
+import { useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
@@ -175,7 +177,7 @@ import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
 import { useBoardPreset } from "../../hooks/useBoardPreset";
 import { formatPresetDifference, getBoardPreset, listBoardPresets, presetSummary } from "../../boardPresets/registry";
 import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/activePresetStore";
-import type { BoardPresetId } from "../../types";
+import type { BoardPresetId, NoticeKey } from "../../types";
 import { usePresetNoticeToast } from "./usePresetNoticeToast";
 import { useOverlayClock } from "../../hooks/useOverlayClock";
 import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
@@ -592,11 +594,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // warning (#1102): drag, entry checklist, peek, phone, card detail and the
   // forced move all end here. The card menu and bulk toolbar move through
   // moveCardsToColumn and call the same notifyLeaveWarning.
+  // #3201 — set once useFirstMeetMessage has run (below): a move between a stage's steps is using sub-columns.
+  const retireNoticeRef = useRef<(key: NoticeKey) => void>(() => {});
   const onMoveCard = useCallback<typeof onMoveCardRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
+    const moved = !!before && !(outcome && outcome.ok === false);
+    if (moved && before.column === args[1]) {
+      const stage = b?.columns.find((c) => c.id === args[1]);
+      if (stage && stageSubColumns(stage).length > 0 && cardSubColumnIndex(before, stage) !== (args[4] ?? 0)) retireNoticeRef.current("tip_sub_columns");
+    }
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
@@ -4110,6 +4119,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A gated stage (#1102) takes one column's width per sub-column (#2531) while "Show sub-columns"
   // is on (#2278); off, it renders at normal width with progress bars.
   const showSubColumns = viewPrefs.showSubColumns !== false;
+  // #3201 — the one first-meet message this visit may show (tour → upgrade line → tips).
+  const firstMeet = useFirstMeetMessage({
+    board,
+    currentUser,
+    role: isAdmin ? "admin" : (board.current_user_role === "member" || board.current_user_role === "collaborator" ? board.current_user_role : "viewer"),
+    demoMode,
+    showSubColumns,
+    hiddenColumnIds,
+    collapsedColumnIds,
+    onUserUpdated,
+  });
+  retireNoticeRef.current = firstMeet.retire;
+  const firstMeetTip = firstMeet.message?.kind === "tip" ? firstMeet.message : null;
+  const firstMeetUpgrade = firstMeet.message?.kind === "upgrade" ? firstMeet.message : null;
   // What the board draws with a face, for Previous / Next in the card sheet (#2905): the same hidden / collapsed state the grid renders from.
   const cardStepDrawn = useMemo(
     () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
@@ -5524,6 +5547,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         )}
       </nav>
 
+      {firstMeetUpgrade && (
+        <UpgradeLine
+          admin={firstMeetUpgrade.key === "upgrade_line_admin"}
+          onDismiss={() => firstMeet.retire(firstMeetUpgrade.key)}
+          onShowEverything={() => {
+            firstMeet.showEverything();
+            firstMeet.retire("upgrade_line");
+            requestPanel("join", "join", null);
+          }}
+        />
+      )}
+
       {/* #1851 — the once-per-session values line, on a phone its own line under the toolbar. Always mounted
           (a live region announces text added to it); empty, it takes no space. */}
       {isPhone && (
@@ -5833,6 +5868,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && valuesNotice}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
+              tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
@@ -5940,6 +5976,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     boardStalenessDays={board.staleness_threshold_days ?? 14}
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onShowStale={showStaleChip}
+                    tip={firstMeetTip?.columnId === col.id ? { text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}

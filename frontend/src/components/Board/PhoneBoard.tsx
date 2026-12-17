@@ -1,4 +1,5 @@
 import { LaneTierDetails } from "./LaneFieldGrid";
+import { FirstMeetTip } from "./FirstMeetMessage";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { inProgressChip } from "../../utils/childrenMode";
 import { useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
@@ -39,6 +40,8 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { BlockedIcon } from "../Common/StatusIcons";
 
 interface Props {
+  /** #3201: the visit's first-meet tip and the column it belongs under. */
+  tip?: { columnId: number; text: string; onDismiss: () => void };
   columns: Column[];
   swimlanes: Swimlane[];
   cards: Card[];
@@ -216,6 +219,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
  * a one-column view needs none of it.
  */
 export default function PhoneBoard({
+  tip,
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
@@ -605,6 +609,9 @@ export default function PhoneBoard({
           )}
         </div>
       )}
+
+      {/* #3201 — the visit's first-meet tip, when the shown column is the first where its concept appears. */}
+      {tip && tip.columnId === column.id && <FirstMeetTip text={tip.text} onDismiss={tip.onDismiss} />}
 
       <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${column.id}`} className="flex flex-col gap-4">
         {swimlanes.length === 0 && <p className="text-sm text-fg-secondary">No swimlanes</p>}
