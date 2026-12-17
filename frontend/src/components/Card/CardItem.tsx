@@ -357,7 +357,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // More actions, quick-edit chips and the MR/PR link, and a button's children are
   // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
   const draggable = useDraggable({ id: card.id, disabled: readOnly || moveRefused, attributes: { role: "group" } });
-  const { attributes, listeners, setNodeRef, isDragging } = draggable;
+  const { attributes: dragAttributes, listeners, setNodeRef, isDragging } = draggable;
+  // #3174: never dnd-kit's aria-disabled on the root. A card the viewer can't move still opens, takes comments
+  // and has its card menu, so announcing the whole card as unavailable is wrong; the can't-move state lives on
+  // the move controls (Move to… is disabled with its reason) and the drag stays off.
+  const attributes = { ...dragAttributes, "aria-disabled": undefined };
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();
   // #3203 — the Needs reassignment cue, board admins only: the map is null for everyone else and
