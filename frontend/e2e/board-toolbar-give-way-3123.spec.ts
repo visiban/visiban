@@ -22,10 +22,22 @@ const CHILD_LANES = LANES.map((l, i) => ({
   done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null,
 }))
 
-async function openBoard(page: Page, { childBoards = false } = {}) {
+// #3124 completeness: the widest Lanes trigger is a personal sort label, capped at 18rem and truncated
+// ("Lanes (only you): Sorted by <field> <direction>"). A long lane field name reaches the cap.
+const LONG_FIELD = {
+  id: 77, uid: 'slf0000077x', name: 'Customer escalation priority tier', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0,
+  show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+  number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+}
+const SORT_LANES = LANES.map((l, i) => ({ ...l, custom_field_values: [{ field_definition: LONG_FIELD.id, value: ['Low', 'Critical', 'High'][i] }] }))
+
+async function openBoard(page: Page, { childBoards = false, longSort = false } = {}) {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS, cards_can_have_children: childBoards }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      ...BOARD_FULL, swimlanes: longSort ? SORT_LANES : LANES, cards: CARDS, cards_can_have_children: childBoards,
+      ...(longSort ? { swimlane_custom_field_definitions: [LONG_FIELD] } : {}),
+    }) }),
   )
   if (childBoards) {
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/children-view/**`, (route) =>
@@ -53,7 +65,8 @@ function rowControls(page: Page, withTabs: boolean) {
       ...(withTabs ? [controls.getByTestId('board-toolbar').getByRole('button', { name: 'Board', exact: true })] : []),
       controls.getByRole('group', { name: 'Quick filters', exact: true }),
       controls.locator('[data-filters-trigger]'),
-      controls.getByRole('button', { name: 'Lanes', exact: true }),
+      // By test id: with a personal sort its name is the sort label (#3124).
+      controls.getByTestId('lanes-menu-trigger'),
       // The trigger, by its tour marker: with a child-board hint its name is "View options, this board has …" (#3125).
       controls.locator('[data-tour-step="view-menu"]'),
       controls.getByTestId('board-count'),
@@ -117,6 +130,30 @@ test.describe('board toolbar give-way (#3123)', () => {
         await expectOneRow(page)
       })
     }
+  }
+
+  // #3124 completeness: the Lanes trigger at its widest, a personal sort with a long field name (18rem, truncated),
+  // with the child-board hint on View too. The row stays one line; the give-way steps may run, but the controls never wrap.
+  for (const width of [1280, 1440]) {
+    test(`one row at ${width}px with the widest Lanes label, a long personal sort`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openBoard(page, { childBoards: true, longSort: true })
+      const trigger = page.getByTestId('lanes-menu-trigger')
+      await trigger.click()
+      await page.getByRole('button', { name: /^Sort lanes by: Board order/ }).click()
+      await page.getByRole('dialog', { name: 'Lane order' }).getByRole('radio', { name: LONG_FIELD.name }).click()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Lanes' })).toBeHidden()
+      await expect(trigger).toHaveText(/^Lanes \(only you\): Sorted by Customer escalation priority tier/)
+      // At the 18rem cap, the label truncates inside it.
+      const w = (await trigger.boundingBox())!.width
+      expect(w).toBeLessThanOrEqual(288.5)
+      expect(w).toBeGreaterThan(250)
+      expect(await trigger.locator('span').first().evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+      // One line for the controls; at 1280 the tabs may take their own line above it (give-way step 4).
+      await expectOneRow(page, width >= 1440)
+    })
   }
 
   test('one row, tabs included, at 1600px with a long count and long lane labels', async ({ page }) => {

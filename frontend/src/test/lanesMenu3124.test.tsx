@@ -111,6 +111,24 @@ describe('LanesMenu (#3124)', () => {
     expect(screen.queryByRole('dialog', { name: 'Lanes' })).toBeNull()
   })
 
+  it('caps the widest trigger, a long personal sort label, at 18rem and truncates it, keeping the full name (#3124)', () => {
+    const label = 'Lanes (only you): Sorted by Customer escalation priority tier A to Z +2'
+    setup({ label, sortActive: true })
+    const trigger = screen.getByTestId('lanes-menu-trigger')
+    expect(trigger).toHaveClass('max-w-[18rem]')
+    expect(trigger).toHaveAccessibleName(label)
+    expect(within(trigger).getByText(label)).toHaveClass('truncate', 'min-w-0')
+  })
+
+  it('names the dialog by its visible title, not an aria-label (#3124 ux-review)', async () => {
+    const u = userEvent.setup()
+    setup()
+    await u.click(screen.getByTestId('lanes-menu-trigger'))
+    const dialog = screen.getByRole('dialog', { name: 'Lanes' })
+    expect(dialog).not.toHaveAttribute('aria-label')
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveTextContent('Lanes')
+  })
+
   it('shows the active sort label on the trigger', () => {
     setup({ label: 'Lanes (only you): Deal value', sortActive: true })
     expect(screen.getByRole('button', { name: 'Lanes (only you): Deal value' })).toBeInTheDocument()
