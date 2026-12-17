@@ -235,13 +235,16 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   // Fourth #2883 pass: the focus banner wraps and keeps Exit focus right-aligned; the card sheet's back link grows with its wrapped title.
   ['components/Board/BoardView.tsx', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex flex-wrap items-center', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center'],
   ['components/Board/BoardView.tsx', '<button onClick={exitFocus} className="ml-auto ', '<button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11'],
-  ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
+  ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
   ['components/Card/CardDetail.tsx', 'inline-flex max-w-full items-center text-left gap-1.5', 'inline-flex max-w-full items-center gap-1.5'],
   // Fifth pass (#3209, #3213): the breadcrumb wraps its row; the back link and parent chip get a 44px coarse-pointer target.
   ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0', 'flex items-center gap-0.5 mt-1 px-1 min-w-0'],
   ['components/Card/CardDetail.tsx', '"min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11', '"min-h-6 -ml-1"'],
   ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
-  ['components/Card/CardDetail.tsx', 'flex-1 ${titleFloor} ', 'flex-1 min-w-0 ${fullscreen'],
+  // #3213 fix: the header's controls are one shrink-0 cluster and the back link stacks above the title in a flex-1
+  // column, so no width depends on font metrics (the 6rem cap plus 9.5rem floor wrapped Close with Linux fonts).
+  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
+  ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
   ['components/Board/LaneFieldGrid.tsx', 'min-w-0 flex-1 text-sm font-medium text-fg break-words`', 'break-words ${def.field_type === "multi_select"'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],

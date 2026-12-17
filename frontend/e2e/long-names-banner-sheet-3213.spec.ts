@@ -70,6 +70,13 @@ for (const width of [320, 390, 768]) {
     const chip = page.getByTestId('card-detail-parent-chip')
     await expect(chip).toBeVisible()
     await expectContained(chip, sheet, 'parent chip')
+    // Close stays on the back link's row at the sheet's right edge (#3213): the long name wraps, the controls do not.
+    const sheetBox = (await sheet.boundingBox())!
+    const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!
+    const backBox = (await back.boundingBox())!
+    expect(sheetBox.x + sheetBox.width - (close.x + close.width), 'Close right edge').toBeLessThanOrEqual(24)
+    expect(close.y + close.height / 2, 'Close on the back link row').toBeGreaterThanOrEqual(backBox.y - 1)
+    expect(close.y + close.height / 2, 'Close on the back link row').toBeLessThanOrEqual(backBox.y + backBox.height + 1)
     // The back link keeps vertical room around a title that wraps to many lines (no text against the box edge).
     const pad = await back.evaluate((el) => parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom))
     expect(pad).toBeGreaterThanOrEqual(8)
@@ -103,10 +110,13 @@ test.describe('coarse pointer at tablet width', () => {
   })
 })
 
-// The desktop sheet (540px at 768px) keeps Block... and Close on the title's row beside a back link, with a
-// 40-character parent title, and the title block keeps its width floor (9.5rem, #3213).
-for (const blocked of [false, true]) {
-  test(`Close stays at the sheet's right edge on the title row beside a 40-character parent title${blocked ? ' (blocked card, no Block...)' : ''} at 768px (#3213)`, async ({ page }) => {
+// The desktop sheet (540px at 768px) keeps Block..., Previous/Next, Dock and Close on the first row with a back link
+// and a 40-character parent title, and the title block keeps room for the parent chip (#3213). CI's Linux fonts are
+// wider than macOS's and once pushed Close to a second row; the wide-font variant injects a wider face and letter
+// spacing so the same regression fails on any machine.
+const WIDE_FONT = '*, *::before, *::after { font-family: "DejaVu Sans", Verdana, "Liberation Sans", sans-serif !important; letter-spacing: 0.12em !important }'
+for (const [blocked, wide] of [[false, false], [true, false], [false, true]] as const) {
+  test(`Close stays at the sheet's right edge on the title row beside a 40-character parent title${blocked ? ' (blocked card, no Block...)' : ''}${wide ? ' with wide fonts' : ''} at 768px (#3213)`, async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 900 })
     const parent = { ...PARENT, title: 'A parent title that is forty characters!' }
     const child = { ...CHILD, parent, children_rollup: null, ...(blocked ? { blocked: true, blocked_at: '2026-01-01T00:00:00Z', blocked_reason: 'waiting' } : {}) }
@@ -115,14 +125,31 @@ for (const blocked of [false, true]) {
     await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
     await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}&from_parent=${PARENT.id}`)
-    await expect(page.getByTestId('back-to-parent')).toBeVisible({ timeout: 10_000 })
+    const back = page.getByTestId('back-to-parent')
+    await expect(back).toBeVisible({ timeout: 10_000 })
+    if (wide) await page.addStyleTag({ content: WIDE_FONT })
     const sheet = page.getByRole('dialog').first()
     const sheetBox = (await sheet.boundingBox())!
     const titleBox = (await page.getByTestId('card-detail-title-block').boundingBox())!
+    const backBox = (await back.boundingBox())!
     const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!
     expect(sheetBox.x + sheetBox.width - (close.x + close.width), 'Close right edge').toBeLessThanOrEqual(24)
-    expect(Math.abs(close.y - titleBox.y), 'Close top vs title block top').toBeLessThanOrEqual(8)
+    // The back link is the first line of the title column; Close shares its row.
+    expect(Math.abs(close.y - backBox.y), 'Close top vs back link top').toBeLessThanOrEqual(8)
+    expect(titleBox.y, 'title below the back link').toBeGreaterThanOrEqual(backBox.y + backBox.height - 1)
     expect(titleBox.width, 'title block width floor').toBeGreaterThanOrEqual(151)
+    // Every control shares Close's row.
+    const controls: Array<[string, Locator]> = [
+      ...(blocked ? [] : [['Block…', sheet.getByRole('button', { name: 'Block…' })] as [string, Locator]]),
+      ['Previous', sheet.getByTestId('card-sheet-previous')], ['Next', sheet.getByTestId('card-sheet-next')],
+      ['Dock', sheet.getByRole('button', { name: /dock/i })],
+    ]
+    for (const [name, loc] of controls) {
+      await expect(loc, name).toHaveCount(1)
+      const b = (await loc.boundingBox())!
+      expect(Math.abs(b.y + b.height / 2 - (close.y + close.height / 2)), `${name} on Close's row`).toBeLessThanOrEqual(4)
+      expect(b.x + b.width, `${name} left of Close`).toBeLessThanOrEqual(close.x + 1)
+    }
     if (!blocked) expect(await sheet.getByRole('button', { name: 'Block…' }).count()).toBe(1)
   })
 }

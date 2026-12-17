@@ -391,9 +391,12 @@ describe('CardDetail sheet — anchor rule (#1914)', () => {
       expect(c.querySelector('.truncate')).toBeNull()
     }
     expect(crumbs[0].className).toMatch(/min-w-\[8ch\].*break-words/)
-    // The first of Block… and Close takes the auto margin, so the pair stays at the right edge.
-    const block2 = screen.queryByRole('button', { name: 'Block…' })
-    expect((block2 ?? screen.getByRole('button', { name: 'Close' })).className).toContain('ml-auto')
+    // Block… and Close share one shrink-0 cluster with the auto margin, so the pair stays at the right edge (#3213).
+    const actions = screen.getByTestId('card-detail-header-actions')
+    expect(actions.className).toMatch(/ml-auto/)
+    expect(actions.className).toMatch(/shrink-0/)
+    expect(actions.className).not.toMatch(/flex-wrap/)
+    expect(within(actions).getByRole('button', { name: 'Close' })).toBeInTheDocument()
   })
 
   // #2410 (WCAG 2.4.3): DOM order is the tab order and, with no order-* class, the paint order.
@@ -1091,6 +1094,21 @@ describe('Back to parent from the Children tab (#2209)', () => {
     render(<CardDetail {...defaultProps()} card={card} backToParentId={900} />)
     const back = screen.getByRole('link', { name: 'Back to Initech: security review' })
     expect(back).toHaveAttribute('href', `/boards/3?card=900&tab=children&focus_child=${card.id}`)
+  })
+  // Class and structure only (jsdom has no layout); e2e/long-names-banner-sheet-3213.spec.ts measures it, also with wide fonts.
+  it('on the sheet stacks the link above the title in one column, with every control in the shrink-0 cluster (#3213)', () => {
+    setViewport(1280)
+    render(<CardDetail {...defaultProps()} card={makeCard({ parent })} backToParentId={900} />)
+    const heading = screen.getByTestId('card-detail-heading')
+    expect(heading.className).toMatch(/flex-1 min-w-0 flex flex-col/)
+    const back = screen.getByRole('link', { name: 'Back to Initech: security review' })
+    expect(Array.from(heading.children)).toEqual([back, screen.getByTestId('card-detail-title-block')])
+    expect(back.className).not.toMatch(/max-w-\[6rem\]|shrink-0/)
+    const actions = screen.getByTestId('card-detail-header-actions')
+    expect(actions.className).toMatch(/ml-auto flex shrink-0/)
+    expect(within(actions).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(within(actions).getByRole('button', { name: /Dock/ })).toBeInTheDocument()
+    expect(actions.parentElement!.className).not.toMatch(/(^|\s)flex-wrap/)
   })
   it('hands the parent board scroll back as restore_scroll (#2740)', () => {
     const card = makeCard({ parent })
