@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FilterPanel from "../components/Board/FilterPanel";
 import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
@@ -99,6 +99,31 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(document.querySelector("[data-fp-join]")).not.toBeNull();
     // the switch is no longer in the Active section
     expect(within(screen.getByTestId("filter-panel-active")).queryByText("Match filters with")).toBeNull();
+  });
+
+  it("ignores f_join=or with fewer than two filters: Advanced stays closed, no Matching any, no count", async () => {
+    for (const extra of [{}, { priorities: ["high"] }]) {
+      sessionStorage.removeItem(MEMO);
+      const u = userEvent.setup();
+      cleanup();
+      setup({ ...EMPTY_FILTER, ...extra, cardJoin: "or" } as FilterState);
+      await openPanel(u);
+      expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByTestId("filter-panel-advanced-any")).toBeNull();
+      expect(screen.queryByTestId("filter-panel-advanced-count")).toBeNull();
+      expect(advancedButton().getAttribute("aria-label") ?? "").not.toMatch(/matching any/);
+    }
+  });
+
+  it("lists Region, Sub-column and Track state in the flat Advanced fields list on a small board", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    await u.click(advancedButton());
+    const list = screen.getByRole("list", { name: "Advanced fields" });
+    expect(within(list).getByRole("button", { name: /^Region/ })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
   });
 
   it("keeps the active count and Active row after the user closes Advanced", async () => {

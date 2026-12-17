@@ -416,7 +416,7 @@ export default function FilterPanel({
     setShowAll(new Set());
     setActiveFolded(false);
     // An active advanced filter (or "Matching any") opens Advanced, so nothing that narrows the board is hidden.
-    setAdvancedOpen(readAdvancedMemo() || filters.cardJoin === "or" || rows.some((r) => r.value !== null && isAdvancedRow(r.id)));
+    setAdvancedOpen(readAdvancedMemo() || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id)));
   };
   const toggleAdvanced = () => {
     const next = !advancedOpen;
@@ -780,7 +780,9 @@ export default function FilterPanel({
   const advCardRows = restRows.filter((r) => rowGroup(r.id) === "card" && isAdvancedRow(r.id));
   const advRestRows = restRows.filter((r) => isAdvancedRow(r.id));
   const joinShown = cardJoinDimensionCount(filters) >= 2;
-  const advActiveCount = rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).length + (filters.cardJoin === "or" ? 1 : 0);
+  // Or only applies with 2+ filters (same predicate as the switch and the chip).
+  const orApplies = filters.cardJoin === "or" && joinShown;
+  const advActiveCount = rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).length + (orApplies ? 1 : 0);
   const hasAdvanced = joinShown || rows.some((r) => isAdvancedRow(r.id));
   // A group shows 5 rows; an expanded row stays visible even when it would sit behind "Show N more".
   const shownInGroup = (g: GroupId): Row[] => {
@@ -1208,14 +1210,14 @@ export default function FilterPanel({
                   type="button"
                   aria-expanded={advancedOpen}
                   aria-controls={`${id}-adv-body`}
-                  aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${filters.cardJoin === "or" ? ", matching any" : ""}` : undefined}
+                  aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${orApplies ? ", matching any" : ""}` : undefined}
                   onClick={toggleAdvanced}
                   {...roving("adv")}
                   className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 max-sm:min-h-11 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span>Advanced</span>
                   <span className="flex items-center gap-1.5 font-normal normal-case">
-                    {filters.cardJoin === "or" && <span data-testid="filter-panel-advanced-any">Matching any</span>}
+                    {orApplies && <span data-testid="filter-panel-advanced-any">Matching any</span>}
                     {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount}</span>}
                   </span>
                 </button>
