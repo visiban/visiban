@@ -27,6 +27,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import OverflowMenu from "../Layout/OverflowMenu";
 import type { LinkRemoval } from "./useLinkRemoval";
+import { namesSummary } from "./cardSectionSummary";
 
 const GLYPHS: Record<Kind, string> = {
   doc: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
@@ -110,6 +111,8 @@ interface Props {
   refreshSignal?: number;
   /** The item count once loaded, null while loading or after a failed read (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
+  /** #3210: the first item names, for the collapsed heading's summary (`namesSummary`); null while unknown or empty. */
+  onSummaryChange?: (summary: string | null) => void;
   /** Whether a failed read or a failed removal is on screen, so CardDetail holds the section open (#3175 Rule A). */
   onErrorChange?: (hasError: boolean) => void;
   formatDate: (iso: string) => string;
@@ -125,7 +128,7 @@ export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate, onCountChange, onErrorChange, headingHidden = false,
+    demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onErrorChange, headingHidden = false,
   } = props;
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -267,6 +270,9 @@ export default function LinksAndFiles(props: Props) {
   const loading = !!attachmentsLoading || !referencesLoaded;
   const knownCount = loading || loadFailed ? null : items.length;
   useEffect(() => { onCountChange?.(knownCount); }, [onCountChange, knownCount]);
+  // In list order (pinned first), so the summary names what the open section shows first.
+  const summary = knownCount === null ? null : namesSummary(items.map((i) => itemTitle(i)));
+  useEffect(() => { onSummaryChange?.(summary); }, [onSummaryChange, summary]);
   const errorShown = loadFailed || !!removal.error;
   useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 

@@ -9,6 +9,11 @@ interface Props {
   label: string;
   /** "2/5" or "3", shown as "(3)" so a collapsed section reads as one line (#3198); omitted while unknown. */
   count?: string;
+  /**
+   * What the section holds, in a few words (#3210): shown after the count while collapsed only,
+   * and read as the button's description, so its name stays "Progress (2/5)". Omitted when empty.
+   */
+  summary?: string | null;
   open: boolean;
   /**
    * Held open by Rule A (#3175): the section shows an error or a required
@@ -30,8 +35,11 @@ const SECTION_HELD_REASON = "Stays open while something here needs attention";
  * cue (fg-tertiary, at least 3:1); the count, "Label (N)", stays visible while collapsed, which is when it matters most.
  * The count rises to fg-secondary while the row is hovered: fg-tertiary on bg-surface-hover is 4.04:1 in dark, under AA.
  */
-export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, held = false, onToggle }: Props) {
+export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, summary, open, held = false, onToggle }: Props) {
   const reasonId = `${id}-held`;
+  const summaryId = `${id}-summary`;
+  const showSummary = !open && !!summary;
+  const describedBy = [held ? reasonId : "", showSummary ? summaryId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <h3 className="text-sm font-semibold text-fg">
       <button
@@ -39,7 +47,7 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
         aria-expanded={open}
         aria-controls={bodyId}
         aria-disabled={held || undefined}
-        aria-describedby={held ? reasonId : undefined}
+        aria-describedby={describedBy}
         title={held ? SECTION_HELD_REASON : undefined}
         onClick={() => { if (!held) onToggle(); }}
         data-testid={`card-section-toggle-${sectionKey}`}
@@ -53,11 +61,18 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
         >
           <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
         </svg>
-        <span>
+        <span className="min-w-0 break-words">
           <span id={id}>{label}</span>
           {/* A real space, so the name reads "Links and files (3)". */}
           {count !== undefined && " "}
           {count !== undefined && <span className="font-normal text-fg-tertiary group-hover/section:text-fg-secondary">({count})</span>}
+          {/* #3210: inline after the count, so it wraps under the label at 320px rather than clipping.
+              aria-hidden, read once as the button's description (aria-describedby may point at a hidden node). */}
+          {showSummary && (
+            <span aria-hidden="true" className="font-normal text-fg-tertiary group-hover/section:text-fg-secondary">
+              {" · "}<span id={summaryId} data-testid={`card-section-summary-${sectionKey}`}>{summary}</span>
+            </span>
+          )}
         </span>
       </button>
       {/* `hidden`, so it is neither the heading's text nor the button's name; aria-describedby still reads it. */}

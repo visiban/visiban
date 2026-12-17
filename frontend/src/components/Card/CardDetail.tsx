@@ -70,6 +70,7 @@ import { cardMoveAccess } from "../../utils/cardMoveAccess";
 import CardCommentComposer from "./CardCommentComposer";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
 import CardSectionHeading from "./CardSectionHeading";
+import { progressSummary } from "./cardSectionSummary";
 import CardTimePerStage from "./CardTimePerStage";
 import CardStaleStatus from "./CardStaleStatus";
 import type { CardTabSectionKey } from "./cardTabSections";
@@ -388,6 +389,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [activeSection, setActiveSection] = useState<CardTabSectionKey>("about");
   const [linksCount, setLinksCount] = useState<number | null>(null);
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
+  // #3210: collapsed-heading summaries, reported by the panels that own the lists.
+  const [linksSummary, setLinksSummary] = useState<string | null>(null);
+  const [connectedSummary, setConnectedSummary] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
   // #3175: which sections are open. The user's own choice (About only until
@@ -2926,7 +2930,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-progress-${card.id}`}
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((x) => x.key === "progress")?.count} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
+                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((x) => x.key === "progress")?.count} summary={progressSummary(localCard, board.columns, Date.now())} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
               <div id={`card-section-progress-body-${card.id}`} data-card-section-body="progress" hidden={!isSectionOpen("progress")} className={`${isSectionOpen("progress") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Definition of done (#1101): the current column's policy, shown
                   for reference to every reader. Display-only — it never blocks
@@ -3150,7 +3154,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 data-card-section="links"
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
+                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} summary={linksSummary} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
               <div id={`card-section-links-body-${card.id}`} data-card-section-body="links" hidden={!isSectionOpen("links")} className={`${isSectionOpen("links") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* MR/PR link (#352) — first in Links and files, above the list that
                   repeats its reference. Renders its own trailing divider, and
@@ -3184,6 +3188,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 demoReason={demoMode ? DEMO_LINK_REASON : undefined}
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
+                onSummaryChange={setLinksSummary}
                 onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden
@@ -3199,7 +3204,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
                 className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
               >
-                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
+                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} summary={connectedSummary} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
               {/* Hidden only behind its heading: with no heading there is nothing to show or toggle. */}
               <div id={`card-section-connected-body-${card.id}`} data-card-section-body="connected" hidden={showConnectedHeading && !isSectionOpen("connected")} className={`${showConnectedHeading && !isSectionOpen("connected") ? "hidden" : "flex"} flex-col gap-6`}>
               {/* Relations (#449) — the whole of the Connected section, last on the
@@ -3229,6 +3234,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 }
                 refreshSignal={refreshSignal}
                 onCountChange={setConnectedCount}
+                onSummaryChange={setConnectedSummary}
                 onErrorChange={setConnectedPanelError}
               />}
 

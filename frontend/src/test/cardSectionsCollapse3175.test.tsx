@@ -372,6 +372,43 @@ describe('Rule A: a state to act on opens its section for this card only (#3175)
   })
 })
 
+describe('Collapsed headings carry a summary (#3210)', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  it('Progress says how long the card has sat in its column, as the description, not the name, and only while collapsed', () => {
+    render(<CardDetail {...baseProps()} card={makeCard({ column_entered_at: new Date(Date.now() - 4 * DAY - 60_000).toISOString() })} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('4 days in Review')
+    expect(toggle('progress')).toHaveAccessibleName('Progress')
+    expect(toggle('progress')).toHaveAccessibleDescription('4 days in Review')
+    // About opens by default and has no summary.
+    expect(screen.queryByTestId('card-section-summary-about')).toBeNull()
+    fireEvent.click(toggle('progress'))
+    expect(screen.queryByTestId('card-section-summary-progress')).toBeNull()
+    expect(toggle('progress')).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('Links and files and Connected name their first items after the count', async () => {
+    const { getCardReferences, getCardRelations } = await import('../api/cards')
+    const ref = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: null, position: id, created_by: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' })
+    ;(getCardReferences as ReturnType<typeof vi.fn>).mockResolvedValueOnce([ref(1, 'Figma mock'), ref(2, 'Spec'), ref(3, 'Notes')])
+    const rel = (id: number, direction: string, title: string) => ({ id, relation_type: direction === 'relates_to' ? 'relates_to' : 'blocks', direction, card: { id: 100 + id, uid: `u${id}`, title, column: 10, archived: false }, created_at: '2026-01-01T00:00:00Z' })
+    ;(getCardRelations as ReturnType<typeof vi.fn>).mockResolvedValueOnce([rel(1, 'relates_to', 'Docs pass'), rel(2, 'blocked_by', 'Fix login')])
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('links')).toHaveAccessibleDescription('Figma mock, Spec +1'))
+    expect(toggle('links')).toHaveAccessibleName('Links and files (3)')
+    expect(toggle('links')).toHaveTextContent('Links and files (3) · Figma mock, Spec +1')
+    // Blocked by first, the order the open section lists them.
+    await waitFor(() => expect(toggle('connected')).toHaveAccessibleDescription('Fix login, Docs pass'))
+    expect(toggle('connected')).toHaveAccessibleName('Connected (2)')
+  })
+
+  it('an empty section shows its count alone', async () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('links')).toHaveTextContent('Links and files (0)'))
+    expect(screen.queryByTestId('card-section-summary-links')).toBeNull()
+    expect(screen.queryByTestId('card-section-summary-connected')).toBeNull()
+  })
+})
+
 describe('useCardSectionsOpenPref (#3175)', () => {
   it('falls back to About only on a malformed or foreign value', () => {
     localStorage.setItem(cardSectionsOpenKey(3), '{"about":true}')
