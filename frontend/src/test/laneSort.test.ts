@@ -13,6 +13,7 @@ import {
   newLaneSort,
   parseLaneSortParams,
   serverLaneSortValues,
+  wholeLaneSortKeys,
   computedValueSortKey,
   sortLanes,
   writeLaneSortParams,
@@ -401,5 +402,24 @@ describe('server computed values in the lane sort (#3225)', () => {
     const ls = [lane(1, 'A'), lane(2, 'B')]
     const cards = [card(1, 1, pts('9')), card(2, 2, pts('1'))]
     expect(names(sortLanes(ls, by('sum:30'), options, withServer(cards, undefined)).ordered)).toEqual(['A', 'B'])
+  })
+  it('the first definition in band order claims a key even with no result yet; the cards stand in, never a later definition', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B')]
+    const cards = [card(1, 1, pts('9')), card(2, 2, pts('1'))]
+    const server = serverLaneSortValues([def(1, 'sum', 30), def(2, 'sum', 30)], new Map([[2, result(2, [[1, 1], [2, 500]])]]))!
+    expect(server.has('sum:30')).toBe(false)
+    expect(names(sortLanes(ls, by('sum:30'), options, withServer(cards, server)).ordered)).toEqual(['A', 'B'])
+  })
+  it('wholeLaneSortKeys follows the claiming definition only', () => {
+    const wl = (id: number, mode: string) => ({ ...def(id, 'count', null), filter_mode: mode }) as ComputedValueDefinition
+    expect([...wholeLaneSortKeys([wl(1, 'follow'), wl(2, 'whole_lane')])]).toEqual([])
+    expect([...wholeLaneSortKeys([wl(1, 'whole_lane'), wl(2, 'follow')])]).toEqual(['card_count'])
+  })
+  it('a whole-lane Card count under a card filter reads the whole-lane number with no "shown"; follow mode keeps it', () => {
+    const l = lane(1, 'A')
+    const o = options.find((x) => x.key === 'card_count')
+    const base = { cards: [card(1, 1)], columns, shownCardIds: new Set([1]), serverValues: new Map([['card_count', new Map([[1, 7]])]]) }
+    expect(laneSortBandValue(l, o, { ...base, serverWholeLane: new Set(['card_count']) }, { fieldIds: new Set(), wipShown: false, valueKeysShown: new Set() })).toBe('7 cards')
+    expect(laneSortBandValue(l, o, base, { fieldIds: new Set(), wipShown: false, valueKeysShown: new Set() })).toBe('7 cards shown')
   })
 })
