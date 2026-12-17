@@ -241,7 +241,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0', 'flex items-center gap-0.5 mt-1 px-1 min-w-0'],
   ['components/Card/CardDetail.tsx', '"min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11', '"min-h-6 -ml-1"'],
   ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
-  ['components/Card/CardDetail.tsx', '${backParent && !fullscreen ? "min-w-[16rem]" : "min-w-0"}', 'flex-1 min-w-0 ${fullscreen'],
+  ['components/Card/CardDetail.tsx', 'flex-1 ${titleFloor} ', 'flex-1 min-w-0 ${fullscreen'],
   ['components/Board/LaneFieldGrid.tsx', 'min-w-0 flex-1 text-sm font-medium text-fg break-words`', 'break-words ${def.field_type === "multi_select"'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],

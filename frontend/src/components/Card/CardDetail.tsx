@@ -2085,9 +2085,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // tab order matches the paint order, and before Block… on larger screens, where the title is painted first.
   const inRouter = useInRouterContext();
   const backParent = backToParentId != null && card.parent && !card.parent.hidden && card.parent.id === backToParentId ? card.parent : null;
+  // #3213: beside a back link (up to 14rem) the title block keeps a 16rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
+  const titleFloor = backParent && !fullscreen ? "min-w-[16rem]" : "min-w-0";
   const titleBlock = (
-          // #3213: beside a back link (up to 14rem) the title block keeps a 16rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
-          <div className={`flex-1 ${backParent && !fullscreen ? "min-w-[16rem]" : "min-w-0"} ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">
+          <div className={`flex-1 ${titleFloor} ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">
             <input
               id="card-detail-title"
               aria-label="Card title"
@@ -2106,7 +2107,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             <div className="flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0">
               <button
                 onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
+                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
                 title={swimlane?.name}
               >
                 {swimlane?.name}
@@ -2114,11 +2115,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
               <button
                 onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
               >
                 <span className="min-w-[8ch] max-w-[10rem] break-words">{column?.name}</span>
-                {/* #3082: the sub-column of a split stage, truncated on its own so a long stage name never hides it. */}
+                {/* #3082: the sub-column of a split stage, wrapped on its own so a long stage name never hides it. */}
                 {columnSubName && <span className="min-w-[8ch] max-w-[8rem] break-words whitespace-pre-wrap">{` · ${columnSubName}`}</span>}
               </button>
               {canEdit && onMoveCard && (
@@ -2251,7 +2252,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         <div className={`flex h-full flex-col overflow-hidden ${anchored ? "rounded-[7px]" : ""}`}>
         {/* Header */}
         {/* Phone (#2401): the header wraps. Back to board, Block… and Close share the first line, and
-            the title and breadcrumb take the full second line, so a long lane or column name truncates
+            the title and breadcrumb take the full second line, so a long lane or column name wraps
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
             rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
