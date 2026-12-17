@@ -18,6 +18,13 @@ import { routeEmptyReads } from './emptyReads'
 
 export * from '@playwright/test'
 
+/** #3127: mark both "Moved here" notes spent in a context a spec makes itself with `browser.newContext()` (the fixture only seeds the default one). */
+export async function seedMovedHereSpent(context: import('@playwright/test').BrowserContext) {
+  await context.addInitScript(() => {
+    try { localStorage.setItem('user:prefs:board-chrome-moved', JSON.stringify(['board-actions', 'view'])) } catch { /* blocked */ }
+  })
+}
+
 export const test = base.extend<{ apiGuard: void; movedHereSeeded: void; showMovedHere: boolean }>({
   /**
    * #3127: the one-time "Moved here" notes float over the toolbar, so every spec starts with them spent. A spec that

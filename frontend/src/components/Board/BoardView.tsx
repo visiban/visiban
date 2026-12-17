@@ -2224,9 +2224,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3127: the one-time "Moved here" notes, Board actions first and View after it is dismissed.
   const movedHere = useMovedHereNotes();
   const [overflowOpen, setOverflowOpen] = useState(false);
-  const dismissBoardActionsNote = movedHere.dismiss;
-  // Opening Board actions is finding it: the note is spent.
-  useEffect(() => { if (overflowOpen) dismissBoardActionsNote("board-actions"); }, [overflowOpen, dismissBoardActionsNote]);
+  const movedHereRef = useRef(movedHere);
+  movedHereRef.current = movedHere;
+  // Opening Board actions is finding it: its note is spent, but only when that note was the one showing. A View note, or
+  // a note held back by the tour, was not shown, so opening this menu does not mark it seen. Runs on the open
+  // transition only, so a note that becomes current while the menu is already open is not spent unseen.
+  useEffect(() => {
+    if (overflowOpen && movedHereRef.current.current === "board-actions") movedHereRef.current.dismiss("board-actions");
+  }, [overflowOpen]);
   const isLargeViewport = useIsLargeViewport();
   const [confirmDeleteColumn, setConfirmDeleteColumn] = useState<Column | null>(null);
   // A drop into a confirm-on-entry column waiting on its checklist (#1101).
@@ -5255,7 +5260,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   icon={ViewMenuIcon}
                   phone={isPhone}
                   movedHereNote={movedHere.current === "view" ? <MovedHereNote id="view" phone={isPhone} onDismiss={() => movedHere.dismiss("view")} /> : undefined}
-                  onOpened={() => movedHere.dismiss("view")}
+                  onOpened={() => { if (movedHere.current === "view") movedHere.dismiss("view"); }}
                   showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
                   childBoards={childBoards}
                   childBoardsBadge={giveWayStep >= 2}
