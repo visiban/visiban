@@ -228,9 +228,7 @@ Because the overlay reads the cards that are currently *visible*, narrowing the 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The **Dwell time** overlay shows where work has stopped moving while you are looking at the board. Each cell shows the median of how long its visible cards have been in their current column, for example `4.0d`. It answers "where is the queue?" without opening a report, and it uses the median so that one forgotten card does not repaint a whole cell.
-
-*(1.3+)* The steps are a share of each column's [stale threshold](board.md#column-stale-threshold), so a long stay in a slow stage does not look like the same stay in a fast one:
+The **Dwell time** overlay shows where work has stopped moving. Each cell shows the median of how long its visible cards have been in their current column, for example `4.0d`; the median keeps one forgotten card from repainting a whole cell. The steps are a share of each column's [stale threshold](board.md#column-stale-threshold), so a long stay in a slow stage does not look like the same stay in a fast one:
 
 | Median in the cell, against the column's threshold | Tint and bottom bar |
 |---|---|
@@ -240,20 +238,18 @@ The **Dwell time** overlay shows where work has stopped moving while you are loo
 | At the threshold, up to twice it | 3px bar |
 | Twice the threshold or more | Darkest, 4px bar |
 
-A step includes its lower bound, and the step follows the number shown, so a cell reading `7.0d` in a 7-day column is always in the threshold step. The shade is one color that deepens, not a warning color: a long dwell is something to look at, not a verdict, and a column of waiting work can be doing its job.
+A step includes its lower bound and follows the number shown, so `7.0d` in a 7-day column is always in the threshold step. The shade is one color that deepens, not a warning: a column of waiting work can be doing its job.
 
 What counts:
 
 - **Time in the column, not in the cell.** Moving a card to another swimlane does not restart its time, and neither does reordering it. Moving it to another column does.
 - **Archiving ends the time, and restoring starts it again.** Reopening a card out of a done column also starts it again.
 - **Done columns and empty cells show nothing.** Time spent in a done column is not waiting. No shade there means no value, not "all clear".
-- **Cards with no usable history are left out.** A card imported without history, or moved by a direct admin edit, has no measured time in its column. The legend counts them, for example "2 cards with no recorded time in this column left out", and a cell's screen-reader reading says so too: "median dwell 3.0 days, 2 of 3 cards measured". If no card on the board can be measured, the legend says there are no values yet.
+- **Cards with no usable history are left out.** A card imported without history, or moved by a direct admin edit, has no measured time. The legend counts them ("2 cards with no recorded time in this column left out"), a cell's screen-reader reading says "median dwell 3.0 days, 2 of 3 cards measured", and if no card can be measured the legend says there are no values yet.
 - **Planned children show no dwell.** A child planned for a later parent column is left out of the median and counted as not measured; once released it is measured from its release, the same rule the analytics pages use.
-- **One card is enough.** A cell with a single card shows that card's time. The overlay describes what is on screen, so it does not need the minimum sample a chart's percentile does.
+- **One card is enough.** A cell with a single card shows that card's time.
 
-The overlay is live and follows the filter bar. It updates when a card moves, on your screen or anyone else's, and it keeps counting while the board stays open: values refresh every few minutes, and at once when you return to the tab. With a filter on, each median covers only the cards that match.
-
-Dwell time here is the same definition the rest of Visiban uses: see [Flow metric definitions](../architecture/decisions.md#flow-metric-definitions). This overlay shows *current* dwell, the cards still in the column. It has no date range, because it describes the board as it is now.
+The overlay is live and follows the filter bar: it updates when a card moves, refreshes every few minutes and when you return to the tab, and with a filter on each median covers only matching cards. It uses the shared [flow metric definition](../architecture/decisions.md#flow-metric-definitions) but shows *current* dwell, the cards still in the column, so it has no date range.
 
 ### Notes
 
