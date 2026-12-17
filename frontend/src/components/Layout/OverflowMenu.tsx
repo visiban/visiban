@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
@@ -77,6 +80,11 @@ interface OverflowMenuProps {
   triggerTestId?: string;
   /** #3122/#3043: a 44px trigger on coarse pointers at every width (the default trigger is 44px on phones only). */
   coarseTarget?: boolean;
+  /**
+   * #3126: below 640px, open as the shared phone bottom sheet with this title (Board actions ⋮ in the board header).
+   * Unset, the menu is a popover at every width.
+   */
+  phoneSheetTitle?: string;
   /** `aria-keyshortcuts` on the trigger, for a menu with its own shortcut (Board actions: `.`). */
   triggerAriaKeyshortcuts?: string;
   /** Which trigger edge the panel lines up with. Defaults to "right" (the kebab case). */
@@ -119,6 +127,7 @@ export default function OverflowMenu({
   externalOpen,
   onExternalOpenChange,
   ariaLabel = "Board actions",
+  phoneSheetTitle,
   triggerDescribedBy,
   triggerIcon,
   triggerClassName,
@@ -136,6 +145,8 @@ export default function OverflowMenu({
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isControlled ? externalOpen : internalOpen;
+  const isPhone = useIsPhoneViewport();
+  const sheet = !!phoneSheetTitle && isPhone;
 
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; right: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -151,6 +162,8 @@ export default function OverflowMenu({
   };
 
   useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
+  // The phone sheet is modal: Tab stays inside, and closing returns focus to the trigger (§ Phone toolbar sheets).
+  useFocusTrap(panelRef, open && sheet, () => triggerRef.current);
   const typeahead = useTypeahead({ wordsOnly: true });
 
   // Listeners registered by the placement hook always close via this render's setOpen.
@@ -307,25 +320,8 @@ export default function OverflowMenu({
   const notch = attached && placed && anchor && top !== null && top >= anchor.bottom && horizontalPlacement && "left" in horizontalPlacement
     ? <MenuNotch top={top} left={notchLeft(anchor.left, window.innerWidth - anchor.right - anchor.left, horizontalPlacement.left, panelWidth || PANEL_MIN_WIDTH)} />
     : null;
-  const panel = open && anchor ? (
+  const menuBody = (
     <>
-    {notch}
-    <div
-      ref={panelRef}
-      role="menu"
-      id={menuId}
-      aria-label={ariaLabel}
-      aria-describedby={footer !== undefined ? `${menuId}-footer` : undefined}
-      style={{
-        position: "fixed",
-        top: top ?? 0,
-        ...horizontalPlacement,
-        maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN),
-        // Hidden only for the pre-paint measuring pass.
-        visibility: placed ? undefined : "hidden",
-      }}
-      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[240px] max-w-[320px] overflow-y-auto max-sm:[&_[role=menuitem]]:min-h-11 [@media(pointer:coarse)]:[&_[role=menuitem]]:min-h-11"
-    >
       {heading !== undefined && (
         <div aria-hidden="true" data-testid="overflow-menu-heading" className="flex items-center gap-2 px-4 pt-1.5 pb-2 mb-1 border-b border-line text-xs font-semibold text-fg-secondary min-w-0">
           {heading}
@@ -401,8 +397,45 @@ export default function OverflowMenu({
           {footer}
         </div>
       )}
+    </>
+  );
+  const menuProps = {
+    role: "menu",
+    id: menuId,
+    "aria-label": ariaLabel,
+    "aria-describedby": footer !== undefined ? `${menuId}-footer` : undefined,
+  } as const;
+  const panel = open && anchor ? (
+    sheet ? (
+      // #3126: on a phone, a menu with `phoneSheetTitle` (Board actions ⋮) opens as the shared bottom sheet: scrim,
+      // handle, title and 44px Close around the same menu. `kbd` hints are hidden by PHONE_SHEET_PANEL.
+      <>
+        <div aria-hidden="true" data-testid="overflow-menu-scrim" className={PHONE_SHEET_SCRIM} />
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={`${menuId}-title`} data-variant="sheet" className={PHONE_SHEET_PANEL}>
+          <PhoneSheetHeader titleId={`${menuId}-title`} title={phoneSheetTitle ?? ariaLabel} onClose={() => setOpen(false)} />
+          <div {...menuProps} className="-mx-4 pb-1 [&_[role=menuitem]]:min-h-11">{menuBody}</div>
+        </div>
+      </>
+    ) : (
+    <>
+    {notch}
+    <div
+      ref={panelRef}
+      {...menuProps}
+      style={{
+        position: "fixed",
+        top: top ?? 0,
+        ...horizontalPlacement,
+        maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN),
+        // Hidden only for the pre-paint measuring pass.
+        visibility: placed ? undefined : "hidden",
+      }}
+      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[240px] max-w-[320px] overflow-y-auto max-sm:[&_[role=menuitem]]:min-h-11 [@media(pointer:coarse)]:[&_[role=menuitem]]:min-h-11"
+    >
+      {menuBody}
     </div>
     </>
+    )
   ) : null;
 
   return (

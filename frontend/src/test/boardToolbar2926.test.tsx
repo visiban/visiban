@@ -4,12 +4,12 @@
  * the Lanes control's toolbar variant and the width hook that picks the chips' line.
  */
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
-import { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from '../components/Board/ShowChips'
+import { BoardCountStatus, ToolbarShowChips } from '../components/Board/ShowChips'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { laneOrderToolbarLabel } from '../utils/laneSort'
 import { columnStatSentence, columnTooltipLines } from '../utils/columnTooltip'
@@ -161,27 +161,6 @@ describe('ToolbarShowChips + BoardCountStatus (#2926)', () => {
     render(<BoardCountStatus active="all" drawn={null} total={0} laneCount={0} onClear={() => {}} />)
     expect(screen.getByTestId('board-count')).toHaveTextContent('0 cards · 0 lanes')
     expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
-  })
-})
-
-describe('CollapseAllLanesButton (#2926)', () => {
-  it('says what a click does, with "lanes" for screen readers, and announces the result', async () => {
-    const onToggle = vi.fn()
-    const user = userEvent.setup()
-    const { rerender } = render(<CollapseAllLanesButton allLanesCollapsed={false} laneCount={3} onToggle={onToggle} />)
-    const btn = screen.getByRole('button', { name: 'Collapse all lanes' })
-    expect(btn).toHaveTextContent('Collapse all lanes')
-    expect(btn.className).not.toContain('border ')
-    await user.click(btn)
-    expect(onToggle).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(screen.getByTestId('show-chip-lanes-status').textContent).not.toBe(''))
-    rerender(<CollapseAllLanesButton allLanesCollapsed laneCount={3} onToggle={onToggle} />)
-    expect(screen.getByRole('button', { name: 'Expand all lanes' })).toBeInTheDocument()
-  })
-  it('is absent with no lanes, keeping its live region', () => {
-    render(<CollapseAllLanesButton allLanesCollapsed={false} laneCount={0} onToggle={() => {}} />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByTestId('show-chip-lanes-status')).toBeInTheDocument()
   })
 })
 

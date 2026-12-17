@@ -90,7 +90,7 @@ export default function LensToolbar({
   // "*" sentinel, so a partial collapse leaves the primary on "Collapse".
   // Every path (primary click, menu Hide all / Show all, by mouse or keyboard) goes
   // through these two, so each announces the new lane state (#2323), matching the
-  // Board Show row's wording.
+  // Board Lanes menu's wording (laneStateMessage).
   const { message: laneAnnouncement, announce } = useLiveAnnouncer();
   const collapseAll = () => {
     setSearchParams((prev) => { prev.set("lens_collapsed", "*"); return prev; }, { replace: true });

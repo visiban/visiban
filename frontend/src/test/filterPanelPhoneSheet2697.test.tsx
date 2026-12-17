@@ -52,6 +52,16 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(handle().querySelector('span')).toHaveClass('bg-line-boundary')
   })
 
+  it('has a 44px Close in the heading row (#3126) that closes the sheet and returns focus to the trigger', async () => {
+    const { trigger } = setup()
+    await userEvent.click(trigger)
+    const close = within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Close' })
+    expect(close).toHaveClass('min-h-11', 'min-w-11')
+    await userEvent.click(close)
+    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
   it('the full-width Filter bar switch has no F shortcut hint on a phone, the desktop one keeps it', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
@@ -132,6 +142,7 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByTestId('filter-sheet-scrim')).not.toBeInTheDocument()
     expect(screen.queryByTestId('filter-sheet-handle')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('filter-sheet-close')).not.toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })).toHaveAttribute('aria-keyshortcuts', 'f')
   })
 
@@ -166,6 +177,9 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
       phone.value = false
       const { trigger } = setup()
       await userEvent.click(trigger)
+      // The panel ignores scrolls for one animation frame after the filters change (#3122); wait it out so this
+      // test is not a race against that frame (it failed intermittently on main too).
+      await act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))) })
       fireEvent.scroll(document.body)
       expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
     })

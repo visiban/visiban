@@ -1,4 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import MenuNotch from "./MenuNotch";
 import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
@@ -38,6 +41,8 @@ export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAt
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** #3122: the board header's health menu, attached to its trigger: 8px below it with a notch. */
   attached?: boolean;
+  /** #3126: below 640px open as the shared phone bottom sheet (the board header's health pill). */
+  phoneSheet?: boolean;
   /** Close with no write. `refocus` returns focus to the trigger (Cancel, Escape). */
   onDismiss: (refocus: boolean) => void;
   /** Persist; resolve on success (the parent merges the response), reject on failure. */
@@ -207,7 +212,7 @@ function RadioCard({ name, value, checked, onSelect, shape, label, description, 
  * the state line but never the draft.
  */
 export default function HealthStatusPopover({
-  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false,
+  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false, phoneSheet = false,
   mode: requestedMode = "detailed", onConfirm, fetchHistory, readOnly = false, datePrefs, reviewCue = null,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at, health_status_changed_by, health_status_note, health_status_origin,
@@ -226,6 +231,8 @@ export default function HealthStatusPopover({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<HistoryState>({ status: "idle" });
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const isPhone = useIsPhoneViewport();
+  const sheet = phoneSheet && isPhone;
   const uid = useId();
   const noteId = `health-note-${uid}`;
   const noteHelpId = `health-note-help-${uid}`;
@@ -293,6 +300,8 @@ export default function HealthStatusPopover({
 
   // Default dropdown tier (25). Escape is swallowed while a save is in flight
   // so the request's outcome is never shown on a closed popover.
+  // The phone sheet is modal (§ Phone toolbar sheets): Tab stays inside; closing returns focus to the pill.
+  useFocusTrap(panelRef, sheet, () => triggerRef.current);
   useEscapeStack(() => {
     if (savingRef.current) return;
     onDismiss(true);
@@ -413,16 +422,24 @@ export default function HealthStatusPopover({
     : null;
   return createPortal(
     <>
-    {notch}
+    {sheet
+      // #3126: the board header's health pill opens the shared phone sheet; a press on the scrim is an outside press.
+      ? <div aria-hidden="true" data-testid="health-sheet-scrim" className={PHONE_SHEET_SCRIM} />
+      : notch}
     <div
       ref={panelRef}
       role="dialog"
       tabIndex={-1}
-      aria-label={entityKind === "swimlane" ? `Health status for lane ${entityName}` : `Health status for ${entityName}`}
+      aria-modal={sheet || undefined}
+      data-variant={sheet ? "sheet" : "popover"}
+      aria-labelledby={sheet ? `${noteId}-title` : undefined}
+      aria-label={sheet ? undefined : entityKind === "swimlane" ? `Health status for lane ${entityName}` : `Health status for ${entityName}`}
       aria-describedby={reviewCue ? (showCueHint ? `${reviewCueId} ${cueHintId}` : reviewCueId) : undefined}
       // Phone (#2351): one descendant rule lifts every button and the note field to 44px, so a control added later is covered.
-      className="fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none overflow-y-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_textarea]:min-h-11"
-      style={{
+      className={sheet
+        ? `${PHONE_SHEET_PANEL} focus:outline-none [&_button]:min-h-11 [&_button]:min-w-11 [&_textarea]:min-h-11`
+        : "fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none overflow-y-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_textarea]:min-h-11"}
+      style={sheet ? undefined : {
         top: top ?? 0,
         left,
         width: `min(${PANEL_WIDTH}px, calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px))`,
@@ -430,6 +447,7 @@ export default function HealthStatusPopover({
         maxHeight: visibleMaxHeight(),
       }}
     >
+      {sheet && <PhoneSheetHeader titleId={`${noteId}-title`} title="Health status" onClose={() => onDismiss(true)} />}
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onKeyDown={(e) => {
