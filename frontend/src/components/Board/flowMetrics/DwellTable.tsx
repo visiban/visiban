@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
+import { staleLimitShort } from "../../../utils/staleness";
 import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, rowsCapped, columnThreshold, thresholdChangesNote } from "./heatmap";
@@ -201,7 +202,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                       ) : col}
                       {data.column_stale_threshold_days && col in data.column_stale_threshold_days && (
                         <span className="block normal-case tracking-normal font-normal" data-testid="dwell-column-threshold">
-                          {data.column_stale_threshold_days[col] === null ? "Never stale" : `Stale ${data.column_stale_threshold_days[col]}d`}
+                          {staleLimitShort(data.column_stale_threshold_days[col])}
                         </span>
                       )}
                     </th>

@@ -86,3 +86,99 @@ export function withBoardStaleDays(columns: Column[], stored: number): Column[] 
       : c,
   );
 }
+
+// ---- #3200 / #3195: the card face, "Why is this stale?", the admin pill and the other cues ----
+// Every one of these strings is built here, so no surface hand-writes "Stale 14d", "Idle Nd" or
+// "stale at Nd" and a divergence test can fail when one stops using the builder.
+
+const daysWord = (n: number): string => `${n} ${n === 1 ? "day" : "days"}`;
+
+/** The status line switches to the short card-face form below this many px (#3200). */
+export const STALE_FACE_MIN_PX = 180;
+
+/** Decided once from the card's width: `true` = use the short "Stale 14d" form. 0 = unknown, long form. */
+export function staleFaceIsShort(availablePx: number): boolean {
+  return availablePx > 0 && availablePx < STALE_FACE_MIN_PX;
+}
+
+/** The card face, every role: "Stale: 14 days in Review" (whole days, rounded down); short form "Stale 14d". */
+export function staleCardFace(ageDays: number, columnName: string | undefined, short = false): string {
+  const d = Math.max(0, Math.floor(ageDays));
+  if (short || !columnName) return `Stale ${d}d`;
+  return `Stale: ${daysWord(d)} in ${columnName}`;
+}
+
+/** The exact age the popover shows ("14.2 days"), one decimal, rounded down so it never overstates. */
+export function staleExactAge(ageDays: number): string {
+  const tenths = Math.floor(Math.max(0, ageDays) * 10) / 10;
+  return tenths === 1 ? "1 day" : `${Number.isInteger(tenths) ? tenths : tenths.toFixed(1)} days`;
+}
+
+/** When the clock started later than column entry: "since it was released from planned on Dec 3". */
+export function staleReleasedClause(releasedOn: string | null | undefined): string {
+  return releasedOn ? `since it was released from planned on ${releasedOn}` : "";
+}
+
+/** The clock-start sentence for the opened card's Status row (wrong "entered the column" for released cards). */
+export function staleClockNote(releasedOn: string | null | undefined): string {
+  return releasedOn ? `Age counts from when it was released from planned on ${releasedOn}.` : "Age counts from when the card entered the column.";
+}
+
+export interface StaleWhyInput {
+  ageDays: number;
+  columnName: string;
+  limit: number | null;
+  source: Column["staleness_source"];
+  /** Formatted date when the clock started at release from planned, else null. */
+  releasedOn?: string | null;
+}
+
+/** The reader's popover text: exact age, the rule, the source (never a person), what does not restart the clock. */
+export function staleWhyReader({ ageDays, columnName, limit, source, releasedOn }: StaleWhyInput): string {
+  const released = staleReleasedClause(releasedOn);
+  const age = `This card has been in ${columnName} for ${staleExactAge(ageDays)}${released ? ` (${released})` : ""}.`;
+  const rule = limit === null
+    ? `Cards in ${columnName} never go stale.`
+    : `Cards in ${columnName} are marked stale after ${daysWord(limit)}. This limit is ${staleSourceLabel(source)}.`;
+  return `${age} ${rule} Moving it to another swimlane or sub-column doesn't restart the clock.`;
+}
+
+/** The admin text, shared by the popover, the tooltip and the opened card: "14.2 days in Review, stale after 14 days", then the source. */
+export function staleWhyAdmin({ ageDays, columnName, limit, source, releasedOn }: StaleWhyInput): string {
+  const released = staleReleasedClause(releasedOn);
+  const head = `${staleExactAge(ageDays)} in ${columnName}${released ? ` (${released})` : ""}`;
+  return limit === null ? `${head}, never goes stale (${staleSourceLabel(source)})` : `${head}, stale after ${daysWord(limit)} (${staleSourceLabel(source)})`;
+}
+
+/** The admin header pill (visible title and accessible name): the threshold plus the count, never "Stale 14d". */
+export function staleHeaderPill(limit: number | null, staleCount?: number): string {
+  if (limit === null) return "Never goes stale";
+  const base = `Stale after ${daysWord(limit)}`;
+  return staleCount === undefined ? base : `${base} · ${staleCount} stale ${staleCount === 1 ? "card" : "cards"}`;
+}
+
+/** The aging cue's accessible name (#3195): the full stale string; the warning rung is not yet stale. */
+export function staleCueLabel(stale: boolean, idleDays: number, columnName?: string): string {
+  if (stale) return staleCardFace(idleDays, columnName);
+  return columnName ? `${daysWord(Math.floor(idleDays))} in ${columnName}, approaching stale` : `${daysWord(Math.floor(idleDays))} idle, approaching stale`;
+}
+
+/** Home / Needs attention reason (#3195): time in the column against that column's own limit. */
+export function staleAttentionReason(ageText: string, columnName: string, limitText: string): string {
+  return `${ageText} in ${columnName}, stale after ${limitText}`;
+}
+
+/** The flow dwell table's per-column limit cell (#3195). */
+export function staleLimitShort(limit: number | null): string {
+  return limit === null ? "Never stale" : `Stale ${limit}d`;
+}
+
+/** The card tooltip's no-column fallback (#3195): idle time, then the rule through the shared sentence. */
+export function staleIdleAge(idleDays: number): string {
+  return `Idle ${idleDays}d`;
+}
+
+/** The no-column tooltip's rule part (#3195): "stale at 14d". */
+export function staleAtLimit(limitDays: number): string {
+  return `stale at ${limitDays}d`;
+}

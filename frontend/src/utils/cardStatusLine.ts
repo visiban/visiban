@@ -1,3 +1,5 @@
+import { staleCardFace } from "./staleness";
+
 /**
  * The card face's single status line (#2272): overdue, due soon or stale, with
  * a short form for the Dense tier. Pure so the wording is testable on its own.
@@ -8,7 +10,7 @@ export type CardStatusKind = "overdue" | "due-soon" | "stale";
 
 export interface CardStatusLine {
   kind: CardStatusKind;
-  /** Visible text, e.g. "Overdue Nov 12", "Due in 3 days", "Stale 39d". */
+  /** Visible text, e.g. "Overdue Nov 12", "Due in 3 days", "Stale: 14 days in Review". */
   text: string;
   /** Dense tier: "Overdue", "Due soon", "39d". */
   shortText: string;
@@ -30,8 +32,12 @@ export function buildCardStatusLine(input: {
   dueLabel: string | null;
   /** Whole idle days when an aging stage applies, else 0. */
   idleDays: number;
+  /** #3200: the column the card sits in; with it the long form reads "Stale: 14 days in Review". */
+  columnName?: string;
+  /** #3200: decided once from the card width (`staleFaceIsShort`): the short "Stale 14d" form. */
+  shortFace?: boolean;
 }): CardStatusLine {
-  const { kind, dueDate, dueLabel, idleDays } = input;
+  const { kind, dueDate, dueLabel, idleDays, columnName, shortFace = false } = input;
   if (kind === "overdue") {
     return {
       kind,
@@ -45,7 +51,7 @@ export function buildCardStatusLine(input: {
   }
   return {
     kind,
-    text: idleDays > 0 ? `Stale ${idleDays}d` : "Stale",
+    text: idleDays > 0 ? staleCardFace(idleDays, columnName, shortFace) : "Stale",
     shortText: idleDays > 0 ? `${idleDays}d` : "Stale",
     shortSrPrefix: idleDays > 0 ? "Stale " : "",
   };

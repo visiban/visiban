@@ -1,3 +1,4 @@
+import { staleAtLimit, staleIdleAge } from "./staleness";
 /**
  * Card aging: a graduated severity ramp driven by how long a card has been
  * idle, measured in multiples of the board's `staleness_threshold_days` (#1841).
@@ -139,7 +140,7 @@ function isStaleStage(stage: AgingStage): boolean {
  * "Stale" is only claimed when the server agrees (`serverStale`, from
  * `card.is_stale`): the tint is client-computed from `agingReference` (column
  * entry) and the two can disagree by a day at the edge, so a client-only stale tint reads
- * "Idle 15d · stale at 14d" instead of asserting a verdict the badge does not
+ * the idle and "stale at" parts (`staleIdleAge`, `staleAtLimit`) instead of asserting a verdict the badge does not
  * show. The ramp reports age, not that the card is stuck.
  */
 export function formatAgingTooltip(
@@ -164,7 +165,8 @@ export function formatAgingTooltip(
   } else if (column) {
     // #3177: lead with the shared stale sentence, then the idle time, then the ramp numbers the
     // sentence does not carry (warning point before the threshold, the multiple past it).
-    parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`);
+    // #3200: the admin summary carries the exact age, the limit and the source, so no separate idle part.
+    parts.push(column.summary);
     if (aging.stage === "warning") {
       const warn = warningFraction(warningPct) ?? 0;
       parts.push(`warning at ${Math.floor(thresh * warn)}d`);
@@ -177,13 +179,13 @@ export function formatAgingTooltip(
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never
     // exceed "Idle" (rounding put 10.5d at "11d" while a 10.6d card was tinted).
-    parts.push(`Idle ${aging.idleDays}d`, `warning at ${Math.floor(thresh * warn)}d`, `stale at ${thresh}d`);
+    parts.push(staleIdleAge(aging.idleDays), `warning at ${Math.floor(thresh * warn)}d`, staleAtLimit(thresh));
   } else if (serverStale) {
     // Floor to one decimal so a card at 2.96x never reads "3.0×" while still in the 2x stage.
     const multiple = (Math.floor(aging.ratio * 10) / 10).toFixed(1);
     parts.push("Stale", `${aging.idleDays}d`, `${multiple}× the ${thresh}d threshold`);
   } else {
-    parts.push(`Idle ${aging.idleDays}d`, `stale at ${thresh}d`);
+    parts.push(staleIdleAge(aging.idleDays), staleAtLimit(thresh));
   }
   if (isStaleStage(aging.stage) && (blockerCount > 0 || manuallyBlocked)) {
     const byCards = blockerCount === 1 ? "1 card" : `${blockerCount} cards`;

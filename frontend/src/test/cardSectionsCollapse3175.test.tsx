@@ -533,7 +533,7 @@ describe('Status row wording follows the role (#3194)', () => {
 
   it('an admin sees the threshold and source inline', () => {
     render(<CardDetail {...baseProps()} card={staleCard()} board={staleBoard('admin')} currentUser={alex} />)
-    expect(row()).toHaveTextContent('Stale after 14 days without movement (set on this column)')
+    expect(row()).toHaveTextContent('15 days in Review, stale after 14 days (set on this column)')
     expect(screen.queryByRole('button', { name: 'Why is this stale?', hidden: true })).toBeNull()
   })
 
@@ -549,6 +549,6 @@ describe('Status row wording follows the role (#3194)', () => {
     expect(row()).toHaveTextContent(/15 days in Review, since \d\d\/\d\d\/\d{4}\./)
     expect(row()).not.toHaveTextContent('Never goes stale')
     fireEvent.click(screen.getByRole('button', { name: 'Why is this stale?', hidden: true }))
-    expect(row()).toHaveTextContent('Never goes stale (set on this column)')
+    expect(row()).toHaveTextContent('Cards in Review never go stale.')
   })
 })

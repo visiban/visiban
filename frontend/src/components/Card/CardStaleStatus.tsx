@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Card, Column } from "../../types";
-import { agingReference } from "../../utils/agingTint";
-import { effectiveStaleDays, staleReaderFact, staleSummary, staleWhy } from "../../utils/staleness";
-import { formatDateStr, todayInTimezone } from "../../utils/date";
-import { instanceTimezone } from "../../utils/instanceTimezone";
+import { staleClock } from "../../utils/staleClock";
+import { effectiveStaleDays, staleClockNote, staleReaderFact, staleReleasedClause, staleWhyAdmin, staleWhyReader } from "../../utils/staleness";
 
 interface Props {
   card: Card;
@@ -24,8 +22,8 @@ interface Props {
  */
 export default function CardStaleStatus({ card, column, boardStalenessDays, userDateFormat, canConfigureColumns = false, focusRequest, onFocused }: Props) {
   const ref = useRef<HTMLParagraphElement>(null);
-  const since = column && !column.is_done ? agingReference(card) : null;
-  const shown = since !== null;
+  const clock = staleClock(card, column, userDateFormat);
+  const shown = clock !== null;
   const [whyOpen, setWhyOpen] = useState(false);
 
   useEffect(() => {
@@ -41,25 +39,26 @@ export default function CardStaleStatus({ card, column, boardStalenessDays, user
     return () => clearTimeout(t);
   }, [focusRequest, shown, onFocused]);
 
-  if (!column || since === null) return null;
-  const ageDays = Math.max(0, (Date.now() - Date.parse(since)) / 86_400_000);
+  if (!column || clock === null) return null;
+  const { ageDays, sinceOn: date, releasedOn } = clock;
   const limit = effectiveStaleDays(column, boardStalenessDays);
-  const date = formatDateStr(todayInTimezone(instanceTimezone(), new Date(since)), userDateFormat);
+  const why = { ageDays, columnName: column.name, limit, source: column.staleness_source, releasedOn };
+  // A released card counts from its release, not from column entry (#3200).
+  const sinceText = releasedOn ? staleReleasedClause(releasedOn) : `since ${date}`;
   return (
     <p ref={ref} tabIndex={-1} data-testid="card-stale-status" className="text-xs text-fg-secondary rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
       <span className="font-semibold text-fg">Status:</span>{" "}
       {canConfigureColumns ? (
         <>
-          {`In ${column.name} for ${Math.floor(ageDays)} ${Math.floor(ageDays) === 1 ? "day" : "days"}, since ${date}. `}
-          {`${staleSummary(limit, column.staleness_source, card.is_stale ? "stale" : "fresh")}.`}
-          {" Age counts from when the card entered the column."}
+          {`${staleWhyAdmin(why)}.`}
+          {` ${staleClockNote(releasedOn)}`}
         </>
       ) : (
         <>
-          {`${staleReaderFact(ageDays, column.name, limit, card.is_stale)}, since ${date}.`}
+          {`${staleReaderFact(ageDays, column.name, limit, card.is_stale)}, ${sinceText}.`}
           {" "}
           <button type="button" className="inline-flex items-center rounded px-1 text-info underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11" aria-expanded={whyOpen} onClick={() => setWhyOpen((o) => !o)}>Why is this stale?</button>
-          {whyOpen && ` ${staleWhy(limit, column.staleness_source)}. Age counts from when the card entered the column.`}
+          {whyOpen && ` ${staleWhyReader(why)}`}
         </>
       )}
     </p>
