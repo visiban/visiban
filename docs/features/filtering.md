@@ -249,7 +249,7 @@ What counts:
 - **Planned children show no dwell.** A child planned for a later parent column is left out of the median and counted as not measured; once released it is measured from its release, the same rule the analytics pages use.
 - **One card is enough.** A cell with a single card shows that card's time.
 
-The overlay is live and follows the filter bar: it updates when a card moves, refreshes every few minutes and when you return to the tab, and with a filter on each median covers only matching cards. It uses the shared [flow metric definition](../architecture/decisions.md#flow-metric-definitions) but shows *current* dwell, the cards still in the column, so it has no date range.
+The overlay is live and follows the filter bar: it updates when a card moves, refreshes every few minutes and when you return to the tab, and with a filter on each median covers only matching cards. It uses the shared [flow metric definition](../adr/0014-flow-metric-definitions.md) but shows *current* dwell, the cards still in the column, so it has no date range.
 
 ### Notes
 

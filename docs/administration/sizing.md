@@ -161,7 +161,7 @@ Every open board or group socket re-checks its user's access in the database, so
 **Yes, but:**
 
 - A backend process runs its WebSocket database work on one thread, so under load these checks queue behind each other: the cost shows as slower frame delivery, not as errors. Each process carries only its own sockets, so more backend replicas spread the load.
-- The window is not configurable. It bounds how long a removed user's socket can keep receiving frames when the frame that would evict it is lost; see [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction). Why it stays as it is: [WebSocket access re-check cost](../architecture/decisions.md#websocket-access-recheck-cost).
+- The window is not configurable. It bounds how long a removed user's socket can keep receiving frames when the frame that would evict it is lost; see [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction). Why it stays as it is: [WebSocket access re-check cost](../adr/0027-websocket-access-recheck-cost.md#websocket-access-recheck-cost).
 
 ## PostgreSQL lock table and the change feed
 
