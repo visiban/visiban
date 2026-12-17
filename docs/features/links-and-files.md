@@ -2,7 +2,7 @@
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Open a card and find **Links and files**. It lists the card's links, its uploaded files and its [pull or merge request](card-links.md) in one place.
+Open a card and expand **Links and files** (collapsed by default). It lists the card's links, its uploaded files and its [pull or merge request](card-links.md) in one place.
 
 **Why it matters:** the spec, the tracking sheet and the screenshot sit with the work, named so others know what they are, instead of buried in the description or the comments.
 

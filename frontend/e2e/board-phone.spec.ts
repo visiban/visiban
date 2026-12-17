@@ -900,7 +900,7 @@ test.describe('phone card detail panel (#2377)', () => {
     await expect(panel).toBeVisible()
     const sweep = () => smallControls(page, ['[data-testid="card-detail-dialog"]'])
     // Expand every collapsed section so its controls are measured too.
-    for (const name of [/^Relations/, /^Checklist/, /Custom fields/]) {
+    for (const name of [/^Progress/, /^Links and files/, /^Connected/, /^Relations/, /^Checklist/, /Custom fields/]) {
       const t = page.getByRole('button', { name }).first()
       if (await t.count() && (await t.getAttribute('aria-expanded')) !== 'true') await t.tap()
     }

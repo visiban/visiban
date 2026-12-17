@@ -977,6 +977,8 @@ describe('CardDetail sheet — shared demo and long content (#1914, frames 5 and
   it('shows the demo note at the top of the body and makes the PR/MR link read-only with its own reason', () => {
     render(<CardDetail {...defaultProps()} currentUser={fakeUser} />, { wrapper: flagsWrapper({ demo_mode: true }) })
     expect(screen.getByText(DEMO_CARD_DETAIL_NOTE)).toBeInTheDocument()
+    // The PR/MR link is in Links and files, collapsed by default (#3175).
+    fireEvent.click(screen.getByTestId('card-section-toggle-links'))
     const add = screen.getByRole('button', { name: '+ Link a pull or merge request' })
     expect(add).toHaveAttribute('aria-disabled', 'true')
     expect(add).toHaveAttribute('aria-describedby', 'ext-ref-demo-reason')

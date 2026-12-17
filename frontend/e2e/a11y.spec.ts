@@ -24,6 +24,7 @@ type StateName =
   | 'card summary editable'
   | 'card detail dialog'
   | 'card detail sections'
+  | 'card detail sections collapsed'
   | 'command palette'
   | 'filter bar expanded'
   | 'settings page'
@@ -225,6 +226,13 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         await openFace(page)
         await page.getByText(CARD.title).first().click()
         const dialog = page.getByRole('dialog')
+        // #3175: About opens alone; scan the collapsed headings, then open every section (the chips follow).
+        await expect(dialog.getByTestId('card-section-toggle-progress')).toHaveAttribute('aria-expanded', 'false', { timeout: 5_000 })
+        await scan(page, 'card detail sections collapsed')
+        for (const key of ['progress', 'links', 'connected']) {
+          const toggle = dialog.getByTestId(`card-section-toggle-${key}`)
+          if (await toggle.count()) await toggle.click()
+        }
         await expect(dialog.getByRole('toolbar', { name: 'Jump to section' })).toBeVisible({ timeout: 5_000 })
         await expect(dialog.getByTestId('card-time-per-stage').getByRole('img')).toBeVisible()
         await scan(page, 'card detail sections')

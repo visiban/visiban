@@ -13,6 +13,8 @@ interface Props {
   boardId: number;
   card: Card;
   columns: Column[];
+  /** Whether the failed read is on screen, so CardDetail holds Progress open (#3175 Rule A). */
+  onErrorChange?: (failed: boolean) => void;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * card stays open. A failed read says so with Retry, never an empty list
  * (card-detail.md, States).
  */
-export default function CardTimePerStage({ boardId, card, columns }: Props) {
+export default function CardTimePerStage({ boardId, card, columns, onErrorChange }: Props) {
   const [movements, setMovements] = useState<CardMovement[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -38,6 +40,7 @@ export default function CardTimePerStage({ boardId, card, columns }: Props) {
       .catch(() => { if (live) { setMovements(null); setFailed(true); } });
     return () => { live = false; };
   }, [boardId, card.id, card.version, card.column, attempt]);
+  useEffect(() => { onErrorChange?.(failed); }, [onErrorChange, failed]);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Retry unmounts itself, so focus moves to the heading first rather than being dropped.

@@ -2,7 +2,7 @@ import type { MoveOutcome } from '../hooks/useBoard'
 import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode, useState } from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
@@ -124,6 +124,21 @@ import { registerDescriptionDraftGuard } from '../components/Card/descriptionDra
 import { announced } from './confirmAnnouncer'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
+
+// #3175: these tests exercise what the Card tab's sections hold, so here every section starts open.
+// The real default (About only), its persistence and the chip-row trigger are covered in
+// cardSectionsCollapse3175.test.tsx.
+vi.mock('../hooks/useCardSectionsOpenPref', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useCardSectionsOpenPref')>()
+  return {
+    ...actual,
+    useCardSectionsOpenPref: (userId: number | string | null | undefined) => {
+      const key = actual.cardSectionsOpenKey(userId)
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(['about', 'progress', 'links', 'connected']))
+      return actual.useCardSectionsOpenPref(userId)
+    },
+  }
+})
 
 const mockUpdateCard = updateCard as ReturnType<typeof vi.fn>
 const mockGetCardRelations = getCardRelations as ReturnType<typeof vi.fn>
@@ -1666,9 +1681,10 @@ describe('CardDetail', () => {
     await waitFor(() => {
       expect(screen.getByText('Item 1')).toBeInTheDocument()
       expect(screen.getByText('Item 2')).toBeInTheDocument()
-      // The checklist heading and the Progress chip (#2905) both carry it.
+      // The checklist heading and the Progress section heading (#2905, #3175) both carry it; the
+      // chip row is not shown on a card that fits.
       expect(screen.getAllByText('1/2')).toHaveLength(2)
-      expect(screen.getByTestId('card-section-chip-progress')).toHaveTextContent('Progress 1/2')
+      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress 1/2')
     })
   })
 
@@ -5253,7 +5269,13 @@ describe('CardDetail — section chips (#2905)', () => {
     ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
     ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
     mockGetCardRelations.mockResolvedValue([])
+    // The chip row is only on a card taller than the body (#3175): every element overflows here.
+    scrollHeightSpy = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1200)
+    clientHeightSpy = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300)
   })
+  let scrollHeightSpy: ReturnType<typeof vi.spyOn> | undefined
+  let clientHeightSpy: ReturnType<typeof vi.spyOn> | undefined
+  afterEach(() => { scrollHeightSpy?.mockRestore(); clientHeightSpy?.mockRestore() })
 
   const chipBar = () => screen.getByRole('toolbar', { name: 'Jump to section' })
   const chip = (key: string) => screen.getByTestId(`card-section-chip-${key}`)

@@ -145,6 +145,8 @@ test.describe('hosted demo visitor loop', () => {
     // toast. Proves the SPA wiring for one representative surface among the
     // several #1193 fixed; the rest have dedicated unit coverage (cardDetail,
     // cardRelationsSection, navbar, boardPageStarButton, themeServerSync).
+    // Connected starts collapsed (#3175).
+    await dialog.getByTestId('card-section-toggle-connected').click()
     const addRelation = dialog.getByRole('button', { name: '+ Add relation' })
     await expect(addRelation).toHaveAttribute('aria-disabled', 'true', { timeout: 5_000 })
     await expect(addRelation).toHaveAccessibleDescription("This is a shared demo — card relations can't be added here.")

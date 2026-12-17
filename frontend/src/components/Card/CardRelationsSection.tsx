@@ -48,6 +48,11 @@ interface Props {
   refreshSignal?: number;
   /** The relation count once loaded, null before (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
+  /**
+   * Whether a failure is on screen (a failed read with the rows shown, or a
+   * failed add or remove), so CardDetail holds Connected open (#3175 Rule A).
+   */
+  onErrorChange?: (hasError: boolean) => void;
 }
 
 /** Rendered top to bottom: what blocks me, what I block, loose associations. */
@@ -90,6 +95,7 @@ export default function CardRelationsSection({
   demoMode = false,
   refreshSignal = 0,
   onCountChange,
+  onErrorChange,
 }: Props) {
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,6 +138,10 @@ export default function CardRelationsSection({
   // place, so the count stays known; only "never loaded" is unknown.
   const count = loaded ? relations.length : null;
   useEffect(() => { onCountChange?.(count); }, [onCountChange, count]);
+  // Only what a reader would see: a reader gets no panel, and the read failure
+  // shows only while the Relations rows are expanded.
+  const errorShown = canEdit && (loadError ? open : actionError !== null);
+  useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 
   // Refetch when another session adds/removes a relation on this card while
   // the panel is open (#1310). Keyed on whether the signal CHANGED rather than

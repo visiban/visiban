@@ -12,6 +12,8 @@ interface Props {
   chips: SectionChip[];
   active: CardTabSectionKey;
   onJump: (key: CardTabSectionKey) => void;
+  /** Focus left the row for somewhere outside it (the caller may now hide the row). */
+  onFocusLeave?: () => void;
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * field has focus. `-top-4` cancels the scroll body's `py-4`, so the bar
  * sits flush with the tabs instead of letting content show above it.
  */
-export default function CardSectionChips({ chips, active, onJump }: Props) {
+export default function CardSectionChips({ chips, active, onJump, onFocusLeave }: Props) {
   const refs = useRef<Partial<Record<CardTabSectionKey, HTMLButtonElement | null>>>({});
   const current = chips.some((c) => c.key === active) ? active : chips[0]?.key;
 
@@ -51,6 +53,7 @@ export default function CardSectionChips({ chips, active, onJump }: Props) {
       aria-label="Jump to section"
       aria-orientation="horizontal"
       data-testid="card-section-chips"
+      onBlur={onFocusLeave ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onFocusLeave(); } : undefined}
       className="sticky -top-4 z-10 -mx-5 -my-3 px-5 py-2 flex gap-1.5 overflow-x-auto bg-surface border-b border-line"
     >
       {chips.map((c, i) => {

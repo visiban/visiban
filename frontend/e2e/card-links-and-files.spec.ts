@@ -32,6 +32,8 @@ async function openCard(page: Page, references: unknown[]) {
   )
   await page.goto(`/boards/${BOARD_FULL.id}`)
   await page.getByText(CARD.title).first().click()
+  // Links and files starts collapsed (#3175).
+  await page.getByTestId('card-section-toggle-links').click({ timeout: 10_000 })
   const section = page.getByTestId('links-and-files')
   await expect(section).toBeVisible({ timeout: 10_000 })
   return section

@@ -16,6 +16,8 @@ vi.mock('../api/computedValues', async (importOriginal) => ({
 afterEach(() => {
   if (typeof localStorage === 'undefined') return
   for (const key of Object.keys(localStorage)) if (key.endsWith(':lane-details-open') || key.endsWith(':lane-values-open')) localStorage.removeItem(key)
+  // The card sheet's open sections are remembered per user (#3175); each test starts from the default.
+  for (const key of Object.keys(localStorage)) if (key.startsWith('user:prefs:card-sections-open:')) localStorage.removeItem(key)
 })
 
 // useConfirmAnnouncement (#1435) keeps one hidden live region on document.body
