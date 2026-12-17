@@ -1,14 +1,15 @@
 """Delete Preview as… history rows older than the retention window (#3202).
 
 ``BoardPreviewLog`` is a narrow operational log, not an audit product, so it
-keeps a bounded window and nothing older. Schedule it beside
-``prune_board_events``; an unscheduled install keeps every row.
+keeps a bounded window and nothing older. It is an opt-in scheduled job
+(``SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS`` for ``run_scheduler``, Helm
+``scheduledJobs.pruneBoardPreviewLogs``); an unscheduled install keeps every row.
 
 Usage::
 
     python manage.py prune_board_preview_logs
     python manage.py prune_board_preview_logs --days 30 --dry-run
-    # Add to cron: 0 3 * * * docker compose run --rm backend python manage.py prune_board_preview_logs
+    # Add to cron: 45 3 * * * docker compose run --rm backend python manage.py prune_board_preview_logs
 """
 
 import datetime

@@ -24,10 +24,11 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 | `notify_needs_reassignment` | *(1.3+)* Refreshes the [Needs reassignment](../features/needs-reassignment.md) bell notice for board admins and emails the daily digest to admins who opted in | 07:30 | Yes |
 | `prune_board_events` | **Deletes** [change-feed](../api/events.md) events older than the retention window (default 30 days) | 03:00 | Yes on Compose, No on Helm |
 | `prune_notifications` | **Deletes** notifications, read or unread, older than the retention window (default 90 days) | 03:30 | No |
+| `prune_board_preview_logs` | *(1.3+)* **Deletes** [Preview as…](../features/preview-as-a-member.md#preview-history) history older than the retention window (default 90 days) | 03:45 | No |
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
 | `compute_health_status` | *(1.3+)* Computes the [auto health status](../features/health-status.md) of every board that turned it on; other boards are untouched | 02:00 | Yes |
 
-**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on, the two notification scans run, and they only act for users who switched the matching preference on. On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned. `prune_notifications` deletes user data and stays off until you enable it. The Helm chart is unchanged: both prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
+**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on, the two notification scans run, and they only act for users who switched the matching preference on. On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned. `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them. The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
 
 **Deleted cards and boards:** change-feed events hold the full card payload (title, description, custom fields). Deleting a card or a board does not remove or redact them. They are retained until `prune_board_events` removes them, after `BOARD_EVENT_RETENTION_DAYS` (default 30). To erase a card's payloads sooner, use [`purge_card_history`](card-history-retention.md). `purge_card_history --board` refuses a board that has been deleted; use `--card`, or a date range without `--board`, instead.
 
@@ -82,6 +83,7 @@ Each job's time comes from an `.env` variable. A value is `HH:MM` (24-hour, **UT
 | `SCHEDULE_NOTIFY_NEEDS_REASSIGNMENT` | `07:30` |
 | `SCHEDULE_PRUNE_BOARD_EVENTS` | `03:00` |
 | `SCHEDULE_PRUNE_NOTIFICATIONS` | `off` |
+| `SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS` | `off` |
 | `SCHEDULE_COMPUTE_HEALTH` | `02:00` |
 | `SCHEDULE_SWEEP_WEBHOOK_SECRETS` | `04:00` |
 
@@ -116,6 +118,7 @@ Without the `scheduler` profile, schedule the same commands from host cron:
 0 4 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py sweep_webhook_secrets
 0 3 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_board_events
 30 3 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_notifications
+45 3 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_board_preview_logs
 ```
 
 ## Kubernetes (Helm)
@@ -144,7 +147,7 @@ scheduledJobs:
 |---|---|---|
 | `scheduledJobs.enabled` | `false` | Master switch. Nothing is rendered while it is off. |
 | `scheduledJobs.timeZone` | `""` | IANA zone for every schedule (CronJob `.spec.timeZone`, Kubernetes 1.27+). Empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) so the jobs run at local times. |
-| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents` and `pruneNotifications` | Per-job switch |
+| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents`, `pruneNotifications` and `pruneBoardPreviewLogs` | Per-job switch |
 | `scheduledJobs.<job>.schedule` | See the table at the top of this page | Standard 5-field cron expression |
 | `scheduledJobs.<job>.args` | `[]` | Extra arguments for `manage.py <command>` |
 | `scheduledJobs.activeDeadlineSeconds` | `3600` | A run still going after this is killed and marked failed. |
@@ -181,6 +184,7 @@ kubectl create job -n <namespace> --from=cronjob/visiban-notify-due-soon notify-
 |---|---|---|---|---|
 | `prune_board_events` | 30 days | 1 | `BOARD_EVENT_RETENTION_DAYS` in `.env` | `scheduledJobs.pruneBoardEvents.args: ["--days", "N"]` |
 | `prune_notifications` | 90 days | 14 | `NOTIFICATION_RETENTION_DAYS` in `.env` | `scheduledJobs.pruneNotifications.args: ["--days", "N"]` |
+| `prune_board_preview_logs` | 90 days | 1 | None: the scheduler runs the default window; for another, use a host cron line with `--days N` | `scheduledJobs.pruneBoardPreviewLogs.args: ["--days", "N"]` |
 
 On Compose and host cron, the window comes from the environment variable. The Helm chart sets neither variable on its pods, so on Helm use the job's `args`. A retention window takes effect only once its prune job is scheduled; until then nothing is deleted.
 

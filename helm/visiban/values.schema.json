@@ -934,6 +934,31 @@
               }
             }
           }
+        },
+        "pruneBoardPreviewLogs": {
+          "description": "manage.py prune_board_preview_logs — DELETES Preview as… history rows older than 90 days (--days N).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "description": "Standard 5-field cron expression, interpreted in scheduledJobs.timeZone.",
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "description": "Appended to `python manage.py <command>`.",
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          }
         }
       }
     },

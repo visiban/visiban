@@ -57,6 +57,12 @@ class LoadJobsTest(SimpleTestCase):
         jobs = load_jobs({"SCHEDULE_PRUNE_NOTIFICATIONS": "03:30"})
         self.assertIn(("prune_notifications", datetime.time(3, 30)), [(j.command, j.at) for j in jobs])
 
+    def test_board_preview_log_prune_is_opt_in(self):
+        # #3202: the Preview as… history prune deletes rows, so it is off by default.
+        self.assertNotIn("prune_board_preview_logs", [j.command for j in load_jobs({})])
+        jobs = load_jobs({"SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS": "03:45"})
+        self.assertIn(("prune_board_preview_logs", datetime.time(3, 45)), [(j.command, j.at) for j in jobs])
+
     def test_board_event_prune_can_be_turned_off(self):
         for value in ("off", "OFF", ""):
             with self.subTest(value=value):

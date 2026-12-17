@@ -30,6 +30,7 @@ Every pod:
 {{- $jobs := list
       (dict "key" "pruneBoardEvents" "command" "prune_board_events" "suffix" "prune-board-events")
       (dict "key" "pruneNotifications" "command" "prune_notifications" "suffix" "prune-notifications")
+      (dict "key" "pruneBoardPreviewLogs" "command" "prune_board_preview_logs" "suffix" "prune-board-preview-logs")
       (dict "key" "notifyDueSoon" "command" "notify_due_soon" "suffix" "notify-due-soon")
       (dict "key" "notifyStaleCards" "command" "notify_stale_cards" "suffix" "notify-stale-cards")
       (dict "key" "notifyNeedsReassignment" "command" "notify_needs_reassignment" "suffix" "notify-needs-reassignment" "fallback" (dict "enabled" true "schedule" "30 7 * * *" "args" (list)))
