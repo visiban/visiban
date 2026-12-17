@@ -192,10 +192,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const accentClass = overWip || overWeight ? "border-t-2 border-t-warning-emphasis" : "";
   // Meter fill: proportional to the limit, full at and over it. Never rendered without a limit.
   const meterPct = hasLimit ? Math.min(100, (cardCount / column.wip_limit!) * 100) : 0;
-  // #2926 — what the one-line header abbreviates, for the tooltip and the screen-reader sentence.
+  // #2926 — what the one-line header abbreviates, for the tooltip and the screen-reader sentence. #3174: the
+  // entry rule is in both only where the marker is (admin, Show column rules on, or cards failing it).
   const tooltipId = `col-tip-${column.id}`;
   const policyDescId = `col-policy-desc-${column.id}`;
-  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryLine?.text ?? null, entryUnmet };
+  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet };
   // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
   const tooltipLines = isAdmin ? [...columnTooltipLines(columnStats), "Click to rename"] : columnTooltipLines(columnStats);
   const statSentence = columnStatSentence(columnStats);

@@ -46,6 +46,20 @@ describe('column header rules, by role (#3174)', () => {
     expect(screen.queryByTestId('column-entry-line')).not.toBeInTheDocument()
   })
 
+  // #3174: the tooltip carries the entry rule only where the marker is (admin, Show column rules, or cards failing it).
+  it.each([
+    ['a reader with nothing unmet and the switch off', {}, false],
+    ['a reader with a card failing it', { cards: [card()] }, true],
+    ['a reader with Show column rules on', { showColumnRules: true }, true],
+    ['an admin', { isAdmin: true }, true],
+  ] as const)('the column-name tooltip names the entry rule for %s: %s', (_who, over, shown) => {
+    header(over as Partial<React.ComponentProps<typeof ColumnHeader>>)
+    fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
+    const tip = screen.getByTestId('column-header-tooltip')
+    if (shown) expect(tip).toHaveTextContent('Entry: Block')
+    else expect(tip).not.toHaveTextContent('Entry:')
+  })
+
   it('a reader still sees the entry marker while cards in the column fail it', () => {
     header({ cards: [card()] })
     expect(screen.getByTestId('column-entry-unmet')).toHaveTextContent('1')
