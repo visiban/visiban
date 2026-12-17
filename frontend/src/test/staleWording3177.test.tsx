@@ -66,7 +66,7 @@ describe("stale wording helper (#3177)", () => {
     it("builds the reader fact in whole days, with no threshold or source", () => {
       expect(staleReaderFact(14.9, "Review", 14, true)).toBe("Stale: 14 days in Review");
       expect(staleReaderFact(1.2, "Review", 14, false)).toBe("1 day in Review");
-      expect(staleReaderFact(3, "Review", null, false)).toBe("Never goes stale");
+      expect(staleReaderFact(3.5, "Review", null, false)).toBe("3 days in Review");
       expect(staleWhy(14, "board")).toBe(staleSummary(14, "board", "rule"));
     });
 

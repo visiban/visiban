@@ -55,10 +55,9 @@ export function staleSummary(limit: number | null, source: Column["staleness_sou
  * The reader wording (#3194): what a viewer who cannot configure columns sees on the card tooltip
  * and the opened card's Status row. The fact first, in whole days (rounded down), with no
  * threshold and no source; those sit behind "Why is this stale?" (`staleWhy`). `daysIn` is the
- * card's age in its column, `limit` is `null` for a column that never goes stale.
+ * card's age in its column. A never-stale column reads the same way (days in the column); "Never goes stale" sits behind "Why is this stale?".
  */
-export function staleReaderFact(daysIn: number, columnName: string, limit: number | null, stale: boolean): string {
-  if (limit === null) return "Never goes stale";
+export function staleReaderFact(daysIn: number, columnName: string, _limit: number | null, stale: boolean): string {
   const span = `${Math.floor(daysIn)} ${Math.floor(daysIn) === 1 ? "day" : "days"} in ${columnName}`;
   return stale ? `Stale: ${span}` : span;
 }

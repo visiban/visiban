@@ -471,3 +471,35 @@ describe('Section chip row only on a long card (#3175)', () => {
     }
   })
 })
+
+describe('Status row wording follows the role (#3194)', () => {
+  const staleBoard = (role: BoardFull['current_user_role'], never = false) => makeBoard({
+    current_user_role: role,
+    columns: makeBoard().columns.map((c) => c.id === 10
+      ? { ...c, effective_staleness_threshold_days: never ? null : 14, staleness_source: never ? 'never' : 'column' } as typeof c
+      : c),
+  })
+  const staleCard = () => makeCard({ is_stale: true, column_entered_at: new Date(Date.now() - 15 * 86_400_000).toISOString() })
+  const row = () => screen.getByTestId('card-stale-status')
+
+  it('an admin sees the threshold and source inline', () => {
+    render(<CardDetail {...baseProps()} card={staleCard()} board={staleBoard('admin')} currentUser={alex} />)
+    expect(row()).toHaveTextContent('Stale after 14 days without movement (set on this column)')
+    expect(screen.queryByRole('button', { name: 'Why is this stale?', hidden: true })).toBeNull()
+  })
+
+  it('a member sees the fact and a "Why is this stale?" toggle, not the threshold', () => {
+    render(<CardDetail {...baseProps()} card={staleCard()} board={staleBoard('member')} currentUser={alex} />)
+    expect(row()).toHaveTextContent('Stale: 15 days in Review')
+    expect(row()).not.toHaveTextContent(/set on this column|14 days/)
+    expect(screen.getByRole('button', { name: 'Why is this stale?', hidden: true })).toBeInTheDocument()
+  })
+
+  it('a reader in a never-stale column sees the days, not "Never goes stale", until they ask why', () => {
+    render(<CardDetail {...baseProps()} card={staleCard()} board={staleBoard('member', true)} currentUser={alex} />)
+    expect(row()).toHaveTextContent(/15 days in Review, since \d\d\/\d\d\/\d{4}\./)
+    expect(row()).not.toHaveTextContent('Never goes stale')
+    fireEvent.click(screen.getByRole('button', { name: 'Why is this stale?', hidden: true }))
+    expect(row()).toHaveTextContent('Never goes stale (set on this column)')
+  })
+})
