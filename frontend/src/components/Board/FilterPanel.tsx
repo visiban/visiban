@@ -75,7 +75,7 @@ interface Props {
   onOpenViewOptions?: (trigger: HTMLButtonElement) => void;
   /**
    * Phones (#2370 fix A10, canvas 2f g): the rows a child board's phone user reaches most come first, in this order:
-   * Assignee, Parent, Parent lane, Planned, Due date; every other row keeps its place after them.
+   * Assignee, Planned, Due date (Parent and Parent lane sit in Advanced); every other row keeps its place after them.
    */
   phoneOrder?: boolean;
   /** #2692 — keys the Recent rows (`board:{id}:user:{userId}:recent`); without it there are no Recent rows. */
@@ -189,7 +189,7 @@ export default function FilterPanel({
   const [addedNote, setAddedNote] = useState("");
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [activeFolded, setActiveFolded] = useState(false);
-  // #3176 — the Advanced disclosure; fixed at open from what is active (or the session memo), then the user's to toggle.
+  // #3176 — the Advanced disclosure; fixed at open from what is active, then the user's to toggle.
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // #3199 — the account's stored choice (or this tab's, in the demo where the account is read-only). Only an explicit
   // toggle changes it, and it is written once per open: when the panel closes with a different state.
@@ -228,6 +228,14 @@ export default function FilterPanel({
     if (refocus) editRulesRef.current?.focus();
   }).current;
 
+  // An auto-open (field search, chip, Enter) is never the person's stored choice: if it flips a manually closed
+  // Advanced open, forget the earlier toggle so closing the panel writes nothing.
+  const autoOpenAdvanced = (rowId: RowId) => {
+    if (!latest.current.open) toggledRef.current = false;
+    setAdvancedOpen(true);
+    setQuery("");
+    setFocusRow(rowId);
+  };
   const flushAdvancedChoice = (updateLocal: boolean) => {
     if (!toggledRef.current) return;
     toggledRef.current = false;
@@ -499,7 +507,7 @@ export default function FilterPanel({
     rows.push({ id: "parentLane", label: "Parent lane", value: laneValue, ariaLabel: `Parent lane filter: ${laneValue ?? "Any"}` });
   }
   if (phoneOrder) {
-    // A stable sort: the five ranked rows first (after Search), the rest in their desktop order.
+    // A stable sort: the three ranked rows first (after Search), the rest in their desktop order.
     const rank = (id: RowId) => { const i = PHONE_ROW_ORDER.indexOf(id); return i < 0 ? PHONE_ROW_ORDER.length : i; };
     const head = rows.splice(1).sort((a, b) => rank(a.id) - rank(b.id));
     rows.push(...head);
@@ -688,9 +696,7 @@ export default function FilterPanel({
         else if (visibleRows[0].id === "blocked") onChange({ ...filters, blockedOnly: !filters.blockedOnly });
         else if (isAdvancedRow(visibleRows[0].id)) {
           // #3199 — an Advanced field: leave the results, open Advanced and land on that field.
-          setAdvancedOpen(true);
-          setQuery("");
-          setFocusRow(visibleRows[0].id);
+          autoOpenAdvanced(visibleRows[0].id);
         } else setExpanded(visibleRows[0].id);
       } else if (laneNameHits[0]) { close(); onOpenLaneFilters(laneNameHits[0].fieldId); }
       else if (result.titleQuery) addTitle();
@@ -717,7 +723,10 @@ export default function FilterPanel({
     }
     setActiveFolded(false);
     // A chip for an advanced field, or "Matching any", lands inside Advanced: open it so the target exists.
-    if (request.target === "join" || (request.target === "editor" && isAdvancedRow(request.rowId))) setAdvancedOpen(true);
+    if (request.target === "join" || (request.target === "editor" && isAdvancedRow(request.rowId))) {
+      if (!latest.current.open) toggledRef.current = false;
+      setAdvancedOpen(true);
+    }
     if (!open) openPanel();
     setPendingFocus(request);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
@@ -811,7 +820,11 @@ export default function FilterPanel({
   const advActiveCount = rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).length + (orApplies ? 1 : 0);
   // #3199 — a name typed in the search that matches an Advanced field opens Advanced (the open state is not stored).
   const searchHitsAdvanced = needle !== "" && showNames && visibleRows.some((r) => isAdvancedRow(r.id));
-  useEffect(() => { if (searchHitsAdvanced) setAdvancedOpen(true); }, [searchHitsAdvanced]);
+  useEffect(() => {
+    if (!searchHitsAdvanced) return;
+    if (!latest.current.open) toggledRef.current = false; // an auto-open is not the person's choice
+    setAdvancedOpen(true);
+  }, [searchHitsAdvanced]);
   // Collapsed with something active: the header says "N active" and a line names what.
   const advSummary = advActiveCount > 0 && !advancedOpen
     ? [...(orApplies ? ["Matching any"] : []), ...rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).sort((x, y) => advancedRank(x.id) - advancedRank(y.id)).map((r) => `${r.label}: ${chipText(r)}`)].join(" · ")
@@ -867,6 +880,8 @@ export default function FilterPanel({
         onChange({ ...filters, blockedOnly: !filters.blockedOnly });
         return;
       }
+      // #3199 — a tap on an Advanced result does what Enter does: open Advanced and land on the field.
+      if (search && isAdvancedRow(row.id)) { autoOpenAdvanced(row.id); return; }
       setExpanded(isOpen ? null : row.id);
     };
     const button = (

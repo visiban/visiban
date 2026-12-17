@@ -1,4 +1,6 @@
 import type { FilterState } from "../components/Board/FilterBar";
+import { EMPTY_FILTER } from "../components/Board/FilterBar";
+import { cardJoinDimensionCount } from "./filterCards";
 import { isLaneFilterActive } from "./laneFilter";
 import { isCustomFieldFilterActive } from "../components/Board/filterOptions";
 import type { RecentEntry } from "./filterRecent";
@@ -11,8 +13,10 @@ import type { RecentEntry } from "./filterRecent";
  */
 const SEEDED_KEY = (userId: number) => `visiban:advanced-filters-seeded:${userId}`;
 
-/** Membership twin of ADVANCED_ORDER in FilterPanel.tsx: a new Advanced row must be added to both. */
-/** True when a filter state narrows by a field that now sits in Advanced (or uses "Matching any"). */
+/**
+ * True when a filter state narrows by a field that now sits in Advanced (or uses "Matching any").
+ * Membership twin of ADVANCED_ORDER in FilterPanel.tsx: a new Advanced row must be added to both.
+ */
 export function filterUsesAdvancedField(f: Partial<FilterState>): boolean {
   return (f.priorities?.length ?? 0) > 0
     || f.parentFilter !== undefined
@@ -22,7 +26,8 @@ export function filterUsesAdvancedField(f: Partial<FilterState>): boolean {
     || (f.trackStates?.length ?? 0) > 0
     || isLaneFilterActive(f.laneFilter)
     || Object.values(f.customFields ?? {}).some((v) => isCustomFieldFilterActive(v))
-    || f.cardJoin === "or";
+    || // Same test as the panel, chip and "N active" count: "Or" with fewer than two filters has no effect.
+    || (f.cardJoin === "or" && cardJoinDimensionCount({ ...EMPTY_FILTER, ...f }) >= 2);
 }
 
 /** True when a Recent row (every board, this user) is a Priority or custom-field value. */

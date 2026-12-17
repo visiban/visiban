@@ -3082,6 +3082,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // outside DEMO_ALLOWED_WRITES there, so the panel keeps the state locally.
   const storeAdvancedOpen = useCallback((open: boolean) => {
     if (!currentUser) return;
+    markAdvancedSeedDone(currentUser.id); // an explicit choice retires the one-time seed
     updateQuietDefaultsPrefs({ advanced_filters_open: open })
       .then((u) => onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? open }))
       .catch(() => { /* best effort: the panel keeps the state for this session */ });
@@ -3089,12 +3090,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3199 upgrade-day seeding: once per account per browser, when it has not opened Advanced yet, open it if the saved
   // filters or Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is client-side.
   const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
+  const seedInFlight = useRef(false);
+  // An account seen as already open needs no seed: retire it so a later manual close is never reversed.
+  const storedOpenUserId = currentUser && !demoMode && currentUser.advanced_filters_open === true ? currentUser.id : null;
+  useEffect(() => { if (storedOpenUserId !== null) markAdvancedSeedDone(storedOpenUserId); }, [storedOpenUserId]);
   useEffect(() => {
     // `loaded`, not `!loading`: the hook starts with loading=false, so the first commit would otherwise decide from recents alone.
-    if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId)) return;
-    markAdvancedSeedDone(seedingUserId);
-    if (shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) storeAdvancedOpen(true);
-  }, [seedingUserId, savedFiltersLoaded, savedFilters, hydrateFilter, storeAdvancedOpen]);
+    if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId) || seedInFlight.current) return;
+    if (!shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) { markAdvancedSeedDone(seedingUserId); return; }
+    // Marked done only once the write lands, so a failed PATCH is retried on the next visit. The in-flight ref
+    // keeps StrictMode's double effect from sending it twice.
+    seedInFlight.current = true;
+    const userId = seedingUserId;
+    updateQuietDefaultsPrefs({ advanced_filters_open: true })
+      .then((u) => { markAdvancedSeedDone(userId); if (currentUser) onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? true }); })
+      .catch(() => { /* retried next visit */ })
+      .finally(() => { seedInFlight.current = false; });
+  }, [seedingUserId, savedFiltersLoaded, savedFilters, hydrateFilter, currentUser, onUserUpdated]);
   const { activeFilterId, appliedId: appliedFilterId, setAppliedId: setAppliedFilterId, display: appliedFilter } =
     useAppliedSavedFilter(effectiveFilters, savedFilters, savedAsFilters);
 

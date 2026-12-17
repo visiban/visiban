@@ -147,6 +147,32 @@ describe("Advanced toggle edge cases (#3199)", () => {
 });
 
 describe("Panel search opens Advanced (#3199)", () => {
+  it("clicking an Advanced result row opens Advanced and focuses the field, like Enter", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
+    await u.click(screen.getByRole("button", { name: /^Card Region/ }));
+    expect(screen.getByRole("textbox", { name: "Search fields and values to filter" })).toHaveValue("");
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^Region/ })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("an auto-open after a manual close is not stored as a choice", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    setup(EMPTY_FILTER, { advancedOpenSaved: false, onAdvancedOpenChange: save });
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.click(advancedButton());
+    await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
+    await u.keyboard("{Enter}");
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    await u.keyboard("{Escape}");
+    await u.keyboard("{Escape}");
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("typing an Advanced field name opens Advanced; Enter lands on that field", async () => {
     const u = userEvent.setup();
     setup();
