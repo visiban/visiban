@@ -169,6 +169,7 @@ const fakeAdminUsers: AdminUser[] = [
     is_superuser: false,
     must_change_password: false,
     date_joined: '2024-01-01T00:00:00Z',
+    last_login: null,
     owned_boards: [],
   },
   {
@@ -185,6 +186,7 @@ const fakeAdminUsers: AdminUser[] = [
     is_superuser: false,
     must_change_password: false,
     date_joined: '2024-02-01T00:00:00Z',
+    last_login: null,
     owned_boards: [],
   },
 ]
@@ -382,6 +384,7 @@ describe('AdminPage — Users section', () => {
       is_superuser: false,
       must_change_password: true,
       date_joined: '2024-03-01T00:00:00Z',
+      last_login: null,
       owned_boards: [],
     }
     mockCreateAdminUser.mockResolvedValue(newUser)

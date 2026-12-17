@@ -39,7 +39,7 @@ function row(over: Partial<AdminUser>): AdminUser {
   return {
     id: 2, username: 'alice', email: 'alice@example.com', display_name: 'Alice', first_name: 'Alice', last_name: '',
     avatar_url: '', is_active: true, is_site_admin: false, can_access_all_content: false, is_superuser: false,
-    must_change_password: false, has_completed_tour: true, date_joined: '2024-01-01T00:00:00Z', owned_boards: [],
+    must_change_password: false, has_completed_tour: true, date_joined: '2024-01-01T00:00:00Z', last_login: null, owned_boards: [],
     ...over,
   } as AdminUser
 }
@@ -55,7 +55,9 @@ let db: AdminUser[] = ROWS
 
 type Params = { search?: string; offset?: number; status?: AdminUserStatus }
 const matches = (u: AdminUser, s: AdminUserStatus = 'all') =>
-  s === 'all' || (s === 'active' && u.is_active) || (s === 'deactivated' && !u.is_active) || (s === 'admins' && u.is_site_admin)
+  s === 'all' || (s === 'active' && u.is_active) || (s === 'deactivated' && !u.is_active) || (s === 'admins' && u.is_site_admin) ||
+  // #3184: the fake has no token use, so inactive is an active account that never signed in.
+  (s === 'inactive' && u.is_active && !u.last_login)
 
 /** A fake of the endpoint: filters `db` by search and status and pages it, like the server. */
 function serve({ total, pageSize }: { total?: number; pageSize?: number } = {}) {
@@ -64,7 +66,7 @@ function serve({ total, pageSize }: { total?: number; pageSize?: number } = {}) 
     const matching = searched.filter((u) => matches(u, p.status))
     const offset = p.offset ?? 0
     const results = pageSize ? matching.slice(offset, offset + pageSize) : matching
-    const counts = Object.fromEntries((['all', 'active', 'deactivated', 'admins'] as const).map((s) => [s, searched.filter((u) => matches(u, s)).length]))
+    const counts = Object.fromEntries((['all', 'active', 'deactivated', 'admins', 'inactive'] as const).map((s) => [s, searched.filter((u) => matches(u, s)).length]))
     return { count: total ?? matching.length, offset, page_size: pageSize ?? 50, results, counts }
   })
 }
@@ -242,7 +244,7 @@ describe('Users filter pills (#2501)', () => {
   it('the phone select carries the same filters and counts', async () => {
     await renderUsers()
     const select = screen.getByRole('combobox', { name: 'User status' })
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All (3)', 'Active (2)', 'Deactivated (1)', 'Admins (1)'])
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All (3)', 'Active (2)', 'Inactive (2)', 'Deactivated (1)', 'Admins (1)'])
     fireEvent.change(select, { target: { value: 'deactivated' } })
     await waitFor(() => expect(lastCall()).toMatchObject({ status: 'deactivated', offset: 0 }))
   })

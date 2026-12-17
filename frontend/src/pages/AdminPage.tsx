@@ -24,6 +24,13 @@ import BoardInvitesTab from "../components/Admin/BoardInvitesTab";
 import LegacyTokensTab from "../components/Admin/LegacyTokensTab";
 import EmailSettingsSection from "../components/Admin/EmailSettingsSection";
 import UserActionsSheet, { type SheetAction } from "../components/Admin/UserActionsSheet";
+import UsersActivityStrip from "../components/Admin/UsersActivityStrip";
+import UsersBulkBar from "../components/Admin/UsersBulkBar";
+import UsersBulkDialog from "../components/Admin/UsersBulkDialog";
+import { bulkSummary, useBulkUserActions, type BulkResult } from "../components/Admin/useBulkUserActions";
+import { bulkSelectRefusal, canToggleActive as canToggleActiveFor, canToggleAdmin as canToggleAdminFor, isSuperuserOnlyRow as isSuperuserOnlyRowFor } from "../components/Admin/userRowGates";
+import SelectDropdown from "../components/Common/SelectDropdown";
+import { formatLastSignIn } from "../utils/lastSignIn";
 import Navbar from "../components/Layout/Navbar";
 import OverflowMenu, { type OverflowItem } from "../components/Layout/OverflowMenu";
 import ModalWrapper from "../components/shared/ModalWrapper";
@@ -45,7 +52,7 @@ import {
   type StatusTone,
 } from "../components/Page";
 import type { AdminInviteLinkPage } from "../api/auth";
-import type { AdminInviteLink, AdminUser, AdminUserStatus, AdminUserStatusCounts, CreatedAdminInviteLink, RegistrationMode, SiteSettings } from "../types";
+import type { AdminInviteLink, AdminUser, AdminUserActivityCounts, AdminUserOrdering, AdminUserStatus, AdminUserStatusCounts, CreatedAdminInviteLink, RegistrationMode, SiteSettings } from "../types";
 import type { User } from "../types";
 import AnchoredMenuPanel from "../components/Common/AnchoredMenuPanel";
 import { setRuntimeDocsBase } from "../help/docsUrl";
@@ -1208,11 +1215,25 @@ function MaintenanceSwitch({ checked, onChange, busy }: { checked: boolean; onCh
 const USER_STATUS_FILTERS: { id: AdminUserStatus; label: string; empty: string }[] = [
   { id: "all", label: "All", empty: "No users found." },
   { id: "active", label: "Active", empty: "No active users." },
+  // #3184: active accounts with no sign-in and no personal access token use in 90 days.
+  { id: "inactive", label: "Inactive", empty: "No inactive accounts" },
   { id: "deactivated", label: "Deactivated", empty: "No deactivated users." },
   { id: "admins", label: "Admins", empty: "No admins." },
 ];
 
-/** Which status buckets `u` is in (`admins` overlaps the other two). */
+const INACTIVE_DESCRIPTION = "Active accounts with no sign-in or personal access token use in 90 days.";
+
+/** Sort choices for the Users list (#3184), sent as `ordering`. */
+const USER_ORDERINGS: { value: AdminUserOrdering; label: string }[] = [
+  { value: "username", label: "Name (A–Z)" },
+  { value: "-last_login", label: "Last sign-in (newest)" },
+  { value: "last_login", label: "Last sign-in (oldest)" },
+];
+
+/**
+ * Which status buckets `u` is in (`admins` overlaps the other two). `inactive` is left out: it
+ * depends on token use the row does not carry, so only the server can say (#3184).
+ */
 function userStatuses(u: Pick<AdminUser, "is_active" | "is_site_admin">): AdminUserStatus[] {
   return ["all", u.is_active ? "active" : "deactivated", ...(u.is_site_admin ? ["admins" as const] : [])];
 }
@@ -1261,6 +1282,12 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   const [shownStatus, setShownStatus] = useState<AdminUserStatus>("all");
   // Every pill's total for the current search; null until a response carries them.
   const [counts, setCounts] = useState<AdminUserStatusCounts | null>(null);
+  // Sign-ins by active accounts for the current search (#3184); null until a response carries them.
+  const [activity, setActivity] = useState<AdminUserActivityCounts | null>(null);
+  const [ordering, setOrdering] = useState<AdminUserOrdering>("username");
+  // Bulk selection (#3185): ids on the current page. Cleared whenever the page's query changes.
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkMessage, setBulkMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -1303,8 +1330,8 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   // The query on screen now. A row action or a create refetches after an await, by which time the
   // page or pill may have changed; its request is the newest, so it must ask for this query, not the
   // one its closure saw. `search` (the box), not `searched`: every pending fetch uses the box's text.
-  const queryRef = useRef({ search, offset, statusFilter });
-  queryRef.current = { search, offset, statusFilter };
+  const queryRef = useRef({ search, offset, statusFilter, ordering });
+  queryRef.current = { search, offset, statusFilter, ordering };
 
   const fetchUsers = useCallback(
     async (searchVal: string, offsetVal: number, statusVal: AdminUserStatus) => {
@@ -1313,7 +1340,8 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       setLoading(true);
       setError(null);
       try {
-        const data = await getAdminUsers({ search: searchVal || undefined, offset: offsetVal, status: statusVal });
+        // The sort is read from the ref, not a parameter: every caller wants the order on screen.
+        const data = await getAdminUsers({ search: searchVal || undefined, offset: offsetVal, status: statusVal, ordering: queryRef.current.ordering });
         if (seq !== fetchSeqRef.current) return;
         // A page emptied under us (its last row left the filter) steps back to the last page that has
         // rows; the offset effect fetches it, so loading stays on rather than flashing the empty state.
@@ -1330,6 +1358,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
         setSearched(searchVal);
         setShownStatus(statusVal);
         setCounts(data.counts ?? null);
+        setActivity(data.activity ?? null);
         // The nav count is the site's total users, not a search's or a filter's matches.
         const siteTotal = data.counts ? data.counts.all : statusVal === "all" ? data.count : null;
         if (!searchVal && siteTotal !== null) onTotal(siteTotal);
@@ -1351,8 +1380,38 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
     // search is read from the latest closure intentionally: typing updates
     // `search` without refetching here — handleSearchChange below debounces
     // and fetches directly, so this effect only needs to react to offset
-    // (pagination) and status pill changes.
-  }, [offset, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps -- search intentionally excluded, see comment above
+    // (pagination), status pill and sort changes.
+  }, [offset, statusFilter, ordering]); // eslint-disable-line react-hooks/exhaustive-deps -- search intentionally excluded, see comment above
+
+  // A selection belongs to the rows on screen: a new page, filter, search or sort drops it (#3185).
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setBulkMessage(null);
+  }, [offset, statusFilter, ordering, search]);
+
+  const handleOrderingChange = (next: AdminUserOrdering) => {
+    if (next === ordering) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    setOrdering(next);
+    setOffset(0);
+  };
+
+  /**
+   * Re-read the pill and activity counts without reloading the list. A change of `is_active` can
+   * move an account in or out of Inactive, which the row cannot tell (token use), so the server
+   * recounts. One row is enough: only the counts are read, so `page_size=1` keeps the server from
+   * serializing a page nobody shows.
+   */
+  const refreshCounts = useCallback(async () => {
+    const q = queryRef.current;
+    try {
+      const data = await getAdminUsers({ search: q.search || undefined, offset: 0, page_size: 1, status: q.statusFilter });
+      setCounts(data.counts ?? null);
+      setActivity(data.activity ?? null);
+    } catch {
+      // The counts stay as they were; the next fetch corrects them.
+    }
+  }, []);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -1380,7 +1439,12 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
     // counts. Its kebab unmounts, so focus moves to the visible filter control, a control that
     // outlives the row: the select on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
     const q = queryRef.current;
-    if (before && !userStatuses(updated).includes(q.statusFilter)) {
+    // Under Inactive, only a change of is_active can move a row out (the row cannot see token use,
+    // and no other row action changes sign-in or token activity), so other actions keep it in place.
+    const leftFilter = q.statusFilter === "inactive"
+      ? before !== null && before.is_active !== updated.is_active
+      : !userStatuses(updated).includes(q.statusFilter);
+    if (before && leftFilter) {
       void fetchUsers(q.search, q.offset, q.statusFilter);
       setTimeout(() => {
         const group = '[role="group"][aria-label="Filter users"]';
@@ -1389,6 +1453,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       return;
     }
     if (before) setCounts((c) => (c ? adjustStatusCounts(c, before, updated) : c));
+    if (before && before.is_active !== updated.is_active) void refreshCounts();
     setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
   };
 
@@ -1560,16 +1625,58 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   // not falsy: an actor whose status is unknown keeps the actions and gets the
   // server's answer, because hiding one the server permits is the worse mistake.
   // Make admin and Restart onboarding tour are not on the refused list and stay.
+  // The gates themselves live in components/Admin/userRowGates.ts, shared with the bulk actions.
   const actorIsKnownNonSuperuser = currentUser.is_superuser === false;
-  const isSuperuserOnlyRow = (u: AdminUser) =>
-    u.is_superuser && actorIsKnownNonSuperuser;
+  const isSuperuserOnlyRow = (u: AdminUser) => isSuperuserOnlyRowFor(u, currentUser);
 
   // The two highest-frequency actions (#1291) stay on the row on wider screens; on a phone they
   // move into the row's ⋯ bottom sheet with the rest, so nothing sits beside the row.
-  const canToggleActive = (u: AdminUser) => u.id !== currentUser.id && !isSuperuserOnlyRow(u);
-  // Demote is omitted on a superuser row: superuser status implies site admin and the API
-  // refuses to clear it, so the action is context-gated out.
-  const canToggleAdmin = (u: AdminUser) => u.id !== currentUser.id && !(u.is_site_admin && u.is_superuser);
+  const canToggleActive = (u: AdminUser) => canToggleActiveFor(u, currentUser);
+  // Demote is omitted on a superuser row (see userRowGates.ts).
+  const canToggleAdmin = (u: AdminUser) => canToggleAdminFor(u, currentUser);
+
+  // --- Bulk actions (#3185) ---------------------------------------------------
+  const selectedUsers = users.filter((u) => selectedIds.has(u.id));
+  const selectableUsers = users.filter((u) => bulkSelectRefusal(u, currentUser) === null);
+  const allSelected = selectableUsers.length > 0 && selectableUsers.every((u) => selectedIds.has(u.id));
+  const someSelected = selectableUsers.some((u) => selectedIds.has(u.id));
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected && !allSelected;
+  }, [someSelected, allSelected]);
+  const toggleSelected = (id: number) => {
+    setBulkMessage(null);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectAll = () => {
+    setBulkMessage(null);
+    setSelectedIds(allSelected ? new Set() : new Set(selectableUsers.map((u) => u.id)));
+  };
+  const handleBulkFinished = useCallback((results: BulkResult[]) => {
+    // Accounts that changed leave the selection: their state moved, so keeping them would make the
+    // next action's counts wrong. Skipped and failed ones stay selected to retry or act on.
+    setSelectedIds(new Set(results.filter((r) => r.outcome !== "ok").map((r) => r.user.id)));
+    const q = queryRef.current;
+    void fetchUsers(q.search, q.offset, q.statusFilter);
+  }, [fetchUsers]);
+  const bulk = useBulkUserActions({ actor: currentUser, onFinished: handleBulkFinished });
+  const closeBulk = () => {
+    if (bulk.phase === "done" && bulk.action) {
+      const summary = bulkSummary(bulk.action, bulk.results);
+      setBulkMessage(summary);
+      setActionMessage(summary);
+      if (actionMessageTimerRef.current) clearTimeout(actionMessageTimerRef.current);
+      actionMessageTimerRef.current = setTimeout(() => {
+        setActionMessage(null);
+        actionMessageTimerRef.current = null;
+      }, 3000);
+    }
+    bulk.close();
+  };
 
   // The phone sheet's primary group: the same two actions, under the same gates, as the row's
   // inline buttons. A board owner's Deactivate goes straight to the full-screen transfer dialog,
@@ -1728,6 +1835,8 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
         </SettingsCard>
       )}
 
+      {!loading && !error && activity && <UsersActivityStrip activity={activity} search={searched} />}
+
       <div>
         <label htmlFor="admin-user-search" className="sr-only">Search users</label>
         <input
@@ -1754,9 +1863,37 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
           className="sm:hidden h-11 w-full rounded border border-line-strong bg-surface px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {USER_STATUS_FILTERS.map((f) => (
-            <option key={f.id} value={f.id}>{counts ? `${f.label} (${counts[f.id]})` : f.label}</option>
+            <option key={f.id} value={f.id}>{counts?.[f.id] !== undefined ? `${f.label} (${counts[f.id]})` : f.label}</option>
           ))}
         </select>
+      </div>
+      {statusFilter === "inactive" && <p className="text-xs text-fg-secondary">{INACTIVE_DESCRIPTION}</p>}
+
+      {/* List toolbar (#3184, #3185): select every selectable row on this page, and the sort. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {selectableUsers.length > 0 && !loading && !error ? (
+          <label className="inline-flex items-center gap-2 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary cursor-pointer">
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleSelectAll}
+              className="h-4 w-4 accent-primary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            />
+            Select all on this page
+          </label>
+        ) : <span />}
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="text-sm text-fg-secondary">Sort</span>
+          <SelectDropdown
+            value={ordering}
+            onChange={(v) => handleOrderingChange(v)}
+            options={USER_ORDERINGS}
+            ariaLabel="Sort users"
+            phoneSheet
+            sheetLabel="Sort users"
+          />
+        </div>
       </div>
 
       <div role="status" aria-live="polite">
@@ -1775,16 +1912,30 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
           {users.length === 0 ? (
             <EmptyState
               title={searched ? `No users match "${searched}".` : USER_STATUS_FILTERS.find((f) => f.id === shownStatus)?.empty ?? "No users found."}
-              description={searched ? "Check the spelling, or clear the filter." : undefined}
+              description={searched ? "Check the spelling, or clear the filter." : shownStatus === "inactive" ? "Every active account has signed in or used a personal access token in the last 90 days." : undefined}
               headingLevel="h3"
             />
           ) : (
             <ListWell as="ul" label="Users">
               {users.map((u) => {
                 const isYou = u.id === currentUser.id;
+                const selectRefusal = bulkSelectRefusal(u, currentUser);
+                const signIn = formatLastSignIn(u.last_login);
                 return (
                   <li key={u.id}>
                     <ListRow as="div">
+                      <label className="inline-flex items-center justify-center min-h-11 min-w-11 -ml-2 shrink-0" title={selectRefusal ?? undefined}>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(u.id)}
+                          disabled={selectRefusal !== null}
+                          onChange={() => toggleSelected(u.id)}
+                          aria-label={`Select ${nameOf(u)}`}
+                          aria-describedby={selectRefusal ? `select-refusal-${u.id}` : undefined}
+                          className="h-4 w-4 accent-primary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
+                        />
+                        {selectRefusal && <span id={`select-refusal-${u.id}`} className="sr-only">{selectRefusal}</span>}
+                      </label>
                       <Avatar user={u} size="sm" />
                       <div className="min-w-0 flex-1 flex flex-col md:flex-row md:items-center md:gap-4">
                         <div className="min-w-0 md:w-72">
@@ -1820,7 +1971,17 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                           <span className="text-xs text-fg-secondary">@{u.username}</span>
                         </div>
                         <span className="min-w-0 break-all text-fg-secondary md:flex-1" title={u.email}>{u.email}</span>
-                        <span className="text-xs text-fg-secondary md:w-28">{formatDate(u.date_joined)}</span>
+                        <span className="text-xs text-fg-secondary md:w-48 flex flex-col">
+                          <span>Joined {formatDate(u.date_joined)}</span>
+                          {signIn.absolute ? (
+                            <span title={signIn.absolute}>
+                              Last sign-in {signIn.relative}
+                              <span className="sr-only">, {signIn.absolute}</span>
+                            </span>
+                          ) : (
+                            <span className="text-fg-muted">Last sign-in: never</span>
+                          )}
+                        </span>
                       </div>
                       {u.is_active ? <StatusPill tone="on_track" label="Active" /> : <StatusPill tone="at_risk" label="Deactivated" />}
                       <div className="flex items-center gap-1">
@@ -1968,6 +2129,40 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
           restoreFocusTo={() => sheetTriggerRef.current}
         />
       )}
+
+      {/* Room under the pager for the fixed bulk bar, so the last row stays reachable (#3185). */}
+      {selectedUsers.length > 0 && <div aria-hidden="true" className="h-[var(--bulk-toolbar-h,0px)]" />}
+
+      {/* Kept mounted through the confirm step, so Cancel returns focus to the action that opened it. */}
+      {selectedUsers.length > 0 && (bulk.phase === "idle" || bulk.phase === "confirm") && (
+        <UsersBulkBar
+          selected={selectedUsers}
+          actor={currentUser}
+          message={bulkMessage}
+          onAction={(a) => { setBulkMessage(null); bulk.start(a, selectedUsers); }}
+          onRefused={(reason) => {
+            // Cleared, then set on the next tick, so repeating the same refusal is announced again.
+            setBulkMessage(null);
+            setTimeout(() => setBulkMessage(reason), 0);
+          }}
+          onClear={() => { setSelectedIds(new Set()); setBulkMessage(null); }}
+        />
+      )}
+
+      <UsersBulkDialog
+        phase={bulk.phase}
+        action={bulk.action}
+        eligible={bulk.eligible}
+        preSkipped={bulk.preSkipped}
+        progress={bulk.progress}
+        results={bulk.results}
+        stopping={bulk.stopping}
+        halted={bulk.halted}
+        onConfirm={() => void bulk.confirm()}
+        onStop={bulk.stop}
+        onClose={closeBulk}
+        restoreFocusTo={() => headingRef.current}
+      />
 
       {offboardingUser && (
         <OffboardingModal

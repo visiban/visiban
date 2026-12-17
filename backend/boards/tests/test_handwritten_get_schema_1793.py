@@ -255,6 +255,8 @@ class OrderingParamSchemaTests(SimpleTestCase):
     # runtime (explicit ``ordering_fields`` on the card list, DRF's serializer
     # fallback elsewhere); /cards/ reads it in its cursor paginator.
     HONORED = (
+        # Hand-paged APIView with its own closed ``ordering`` allow-list (#3184).
+        "/api/v1/admin/users/",
         "/api/v1/boards/",
         "/api/v1/boards/{board_pk}/cards/",
         "/api/v1/boards/{board_pk}/columns/",

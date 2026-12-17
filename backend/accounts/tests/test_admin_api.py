@@ -130,12 +130,12 @@ class AdminUsersListTests(TestCase):
     def test_response_uses_offset_count_envelope(self):
         """#806 — AdminUserPagination must return the project-wide {count, offset, page_size, results} envelope.
 
-        Plus the additive ``counts`` field (#2501).
+        Plus the additive ``counts`` (#2501) and ``activity`` (#3184) fields.
         """
         r = self.client.get("/api/v1/admin/users/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         body = r.json()
-        self.assertEqual(set(body.keys()), {"count", "offset", "page_size", "results", "counts"})
+        self.assertEqual(set(body.keys()), {"count", "offset", "page_size", "results", "counts", "activity"})
         self.assertIsInstance(body["count"], int)
         self.assertEqual(body["offset"], 0)
         self.assertEqual(body["page_size"], 50)

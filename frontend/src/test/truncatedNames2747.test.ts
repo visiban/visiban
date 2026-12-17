@@ -50,6 +50,8 @@ function clippedWithTitle(): Record<string, number> {
 const ALLOWED: Record<string, number> = {
   // Another control or surface gives the full text, on activation or elsewhere on screen.
   'components/Admin/EmailSettingsSection.tsx': 1, // saved SMTP values, also in the form fields
+  'components/Admin/UsersBulkBar.tsx': 1, // result/refusal slot clamps to two lines by the bulk-operations rule (cards.md); the Users table row and the run summary carry the detail
+  'components/Admin/UsersBulkDialog.tsx': 1, // confirm list name; the Users table lists every name in full
   'components/Board/BoardSettingsFieldsTab.tsx': 1, // field set chip; Field sets lists the name in full
   'components/Board/BoardSettingsModal.tsx': 1, // share URL, copy button
   'components/Board/BoardView.tsx': 1, // column drag ghost

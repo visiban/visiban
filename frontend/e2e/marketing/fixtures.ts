@@ -639,6 +639,7 @@ const adminUser = (
   is_superuser: false,
   must_change_password: false,
   date_joined: ago(130 * DAY),
+  last_login: ago(2 * DAY),
   owned_boards: [],
   has_completed_tour: true,
   ...extra,
@@ -651,8 +652,8 @@ export const ADMIN_USERS: AdminUser[] = [
   }),
   adminUser(MARCUS, 'marcus.webb@meridiancloud.example', { is_site_admin: true, date_joined: ago(125 * DAY) }),
   adminUser(ELENA, 'elena.sokolova@meridiancloud.example', { date_joined: ago(100 * DAY) }),
-  adminUser(TOMAS, 'tomas.herrera@meridiancloud.example', { date_joined: ago(90 * DAY) }),
-  adminUser(AIKO, 'aiko.tanaka@meridiancloud.example', { date_joined: ago(45 * DAY) }),
+  adminUser(TOMAS, 'tomas.herrera@meridiancloud.example', { date_joined: ago(90 * DAY), last_login: ago(40 * DAY) }),
+  adminUser(AIKO, 'aiko.tanaka@meridiancloud.example', { date_joined: ago(45 * DAY), last_login: null }),
   adminUser(person(6, 'devon', 'Devon Clarke'), 'devon.clarke@meridiancloud.example', {
     is_active: false,
     date_joined: ago(200 * DAY),

@@ -107,7 +107,50 @@ Changes to the toggles in General (registration mode, file uploads, and maintena
 
 ## Users section
 
-Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. *(1.3+)* The **All**, **Active**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a select instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
+Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. *(1.3+)* The **All**, **Active**, **Inactive**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a select instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
+
+### Last sign-in and activity
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Each row shows when the account was created (**Joined**) and when it last signed in (**Last sign-in 3 days ago**, or **Last sign-in: never**). Hover the time, or listen to it with a screen reader, for the exact date and time. Past 30 days the row shows the date instead of a count of days.
+
+A line under the heading counts the **active** accounts that signed in within the last 7, 30 and 90 days, and those that have **never signed in**. Like the filter counts, it follows the search.
+
+Use **Sort** to order the list by **Name (A–Z)** (the default), **Last sign-in (newest)**, or **Last sign-in (oldest)**. Oldest first lists accounts that never signed in at the top, which is the quickest way to find dormant ones.
+
+The **Inactive** filter lists active accounts with **no sign-in and no personal access token use in the last 90 days**.
+
+**Yes, but:**
+
+- A "sign-in" means signing in through the browser (password or a sign-in provider). Using a [personal access token](../features/personal-access-tokens.md) or the MCP server does not update **Last sign-in**. So a person who works only through the API can show **never**.
+- **Inactive** also checks personal access token use, so that person is left out of **Inactive** while their token is in use. That is why the activity line and the **Inactive** count need not add up.
+- Use of the older API token that `POST /api/v1/auth/login/` returns is not recorded, so a script that signed in that way more than 90 days ago and has used the token since shows as **Inactive**. Deactivating it revokes that token. Check with its owner before deactivating an account that might be a script.
+- A browser session lasts about two weeks without signing in again. Someone who uses Visiban every day can therefore show a last sign-in up to two weeks old. Read the 7-day count as "signed in this week", not "used it this week".
+- Site admins (and tokens with the `admin` scope) are the only ones who can see last sign-in times. They are not shown on board member lists or profiles.
+
+### Act on several accounts at once
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Tick the box at the start of each row, or **Select all on this page**, to act on several accounts together. A bar appears at the bottom of the screen with **N selected** and four actions: **Deactivate**, **Reactivate**, **Make admin** and **Demote admin**. A number after an action, such as **Deactivate (3)**, is how many of the selected accounts it would change. An action that would change none of them is dimmed, and clicking it says why.
+
+You can't tick your own row. You also can't tick a superuser's row unless you are a superuser, because no action could change those accounts.
+
+Choosing an action opens a confirmation:
+
+- **Deactivate** and **Make admin** list every account that will change.
+- Accounts the action will skip are listed separately with the reason. For example, a user who owns boards is never deactivated in bulk: use **Deactivate** on their row to transfer their boards first.
+- **Cancel** changes nothing and keeps your selection.
+
+After you confirm, the accounts are changed one at a time, exactly as if you had used each row's own action. Every rule above still applies to each one, such as the last active site admin, and each change gets its own entry in [Change history](#change-history). A progress bar shows how far it has got. **Stop after this one** stops once the account in progress is done. Closing or reloading the tab while it runs asks you to confirm first.
+
+When it finishes, a summary such as **10 deactivated, 2 skipped** lists every account that was not changed and why. If your own access changes partway through (for example, another admin demotes you), it stops and says so. After you close the summary:
+
+- the changed accounts leave the selection
+- the skipped ones stay selected, so you can deal with them next
+
+Changing the page, filter, search or sort clears the selection. Selection covers the current page only, up to 50 accounts.
+
+On a phone the bar sits across the bottom of the screen with the actions two to a row, and the confirmation opens as a sheet from the bottom.
 
 ### User status badges
 

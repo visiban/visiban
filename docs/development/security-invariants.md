@@ -1256,6 +1256,8 @@ token would itself be a way to redeem it.
 | Management commands | none write `is_active` | Outside the threat model as for Rule 16 |
 | MCP, WebSocket | `mcp_server/tools.py`, `accounts/ws_auth.py` | Write neither `is_active` nor an invite link |
 
+The admin Users page's bulk actions (#3185) send one request per account to the deactivate endpoint and `AdminUserDetailView.patch`, so each account gets its own row through the routes above. Do not add a server-side bulk endpoint without listing it in this table and in Rule 2's.
+
 Coverage: `accounts/tests/test_privilege_audit_1129.py`.
 
 ## Rule 24: A legacy personal access token is refused on every transport once the cutoff is on
