@@ -48,7 +48,7 @@ export default function CardAddSheet({ onClose, onFiles, onLink, uploadsOff }: {
             <button type="button" className={ROW} onClick={() => files.current?.click()}>Files</button>
           </>
         )}
-        <button type="button" autoFocus={uploadsOff} className={ROW} onClick={() => { onClose(); onLink(); }}>Link</button>
+        <button type="button" autoFocus={uploadsOff} className={ROW} onClick={onLink}>Link</button>
         <input ref={camera} type="file" accept={UPLOAD_IMAGE_ACCEPT} capture="environment" className="hidden" onChange={chosen} data-testid="add-sheet-camera" />
         <input ref={library} type="file" accept={UPLOAD_IMAGE_ACCEPT} multiple className="hidden" onChange={chosen} data-testid="add-sheet-library" />
         <input ref={files} type="file" multiple className="hidden" onChange={chosen} data-testid="add-sheet-files" />

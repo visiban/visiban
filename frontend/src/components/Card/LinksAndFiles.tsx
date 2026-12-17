@@ -184,8 +184,12 @@ export default function LinksAndFiles(props: Props) {
   }, [references, attachments, externalRef, removal.hidden]);
   useEffect(() => {
     if (!focusTarget) return;
-    const find = (name: string) => sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
-    (find(focusTarget) ?? find("add"))?.focus();
+    // A `max-sm:hidden` control cannot take focus: fall through to one that is shown (#2895).
+    const find = (name: string) => {
+      const el = sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+      return el && getComputedStyle(el).display !== "none" ? el : null;
+    };
+    (find(focusTarget) ?? find("add") ?? find("phone-add"))?.focus();
     setFocusTarget(null);
   }, [focusTarget]);
 
@@ -354,7 +358,7 @@ export default function LinksAndFiles(props: Props) {
           }}
         />
       )}
-      {uploads && <CardUploadRows uploads={uploads} onAddAsLink={() => startAdd()} />}
+      {uploads && <CardUploadRows uploads={uploads} onAddAsLink={() => startAdd()} home={(prefer) => setFocusTarget(prefer ?? "undo-add")} />}
       {removal.pending && (
         <div className="flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 mb-1.5 text-sm" data-testid="links-undo-row">
           <span className="text-fg-secondary break-words min-w-0">Removed {itemTitle(removal.pending)}</span>
@@ -474,7 +478,8 @@ export default function LinksAndFiles(props: Props) {
           uploadsOff={!!uploadBlockedReason}
           onClose={() => { setAddSheetOpen(false); setFocusTarget("phone-add"); }}
           onFiles={(files) => uploads?.start(files)}
-          onLink={() => startAdd()}
+          // Link opens the form, which takes focus itself: close without the return to Add.
+          onLink={() => { setAddSheetOpen(false); startAdd(); }}
         />
       )}
       <input ref={replaceInputRef} type="file" className="hidden" onChange={(e) => void onReplaceChosen(e)} data-testid="links-replace-input" />

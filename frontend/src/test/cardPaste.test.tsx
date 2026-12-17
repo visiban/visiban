@@ -337,3 +337,24 @@ describe("screenshot name step", () => {
     expect(host.rename).not.toHaveBeenCalled();
   });
 });
+
+describe("focus never falls to the page (#2895 ux-review)", () => {
+  it("Skip, Undo and Dismiss call home with the right preference", async () => {
+    const home = vi.fn();
+    function H({ upload, files, nameStep }: { upload: UploadHost["upload"]; files: File[]; nameStep?: boolean }) {
+      const uploads = useCardUploads({ cardId: 3, upload, rename: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined), defaultName: () => "Shot" });
+      return <><button type="button" onClick={() => uploads.start(files, { nameStep })}>go</button><CardUploadRows uploads={uploads} onAddAsLink={vi.fn()} home={home} /></>;
+    }
+    const { unmount } = render(<H upload={vi.fn().mockResolvedValue(stored(4))} files={[png()]} nameStep />);
+    fireEvent.click(screen.getByText("go"));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect(home).toHaveBeenLastCalledWith();
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(home).toHaveBeenLastCalledWith("add");
+    unmount();
+    render(<H upload={vi.fn().mockRejectedValue({ response: { status: 400, data: { detail: "No." } } })} files={[pdf()]} />);
+    fireEvent.click(screen.getByText("go"));
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss plan.pdf" }));
+    expect(home).toHaveBeenCalledTimes(3);
+  });
+});

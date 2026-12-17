@@ -19,7 +19,7 @@ const BUTTON_QUIET =
   "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded text-fg-secondary hover:text-fg hover:bg-surface-hover " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const INPUT =
-  "w-full rounded border border-line bg-surface px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted " +
+  "w-full max-sm:min-h-11 rounded border border-line bg-surface px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent";
 
 const percent = (row: UploadRow) => (row.total ? Math.min(100, Math.round((row.loaded / row.total) * 100)) : 0);
@@ -34,7 +34,7 @@ function ProgressBar({ row, label }: { row: UploadRow; label: string }) {
   );
 }
 
-function NameStep({ row, uploads }: { row: UploadRow; uploads: CardUploads }) {
+function NameStep({ row, uploads, home }: { row: UploadRow; uploads: CardUploads; home: (prefer?: string) => void }) {
   const [title, setTitle] = useState(row.name);
   const [description, setDescription] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
@@ -49,11 +49,11 @@ function NameStep({ row, uploads }: { row: UploadRow; uploads: CardUploads }) {
   // The name is selected, so typing replaces the default.
   useEffect(() => { nameRef.current?.focus(); nameRef.current?.select(); }, []);
   // Above the sheet's own Escape: Escape keeps the default name and never closes the card.
-  useEscapeStack(() => { uploads.closeName(row.id); return true; }, LINKS_FORM_ESCAPE_PRIORITY);
+  useEscapeStack(() => { uploads.closeName(row.id); home(); return true; }, LINKS_FORM_ESCAPE_PRIORITY);
   const progress = row.status === "done" ? "Uploaded" : `Uploading ${percent(row)}%`;
   return (
     <form ref={formRef} data-testid="paste-name-step" className="mb-1.5 flex gap-3 rounded-lg border border-line-strong p-3"
-      onSubmit={(e) => { e.preventDefault(); uploads.saveName(row.id, title, description); }}
+      onSubmit={(e) => { e.preventDefault(); uploads.saveName(row.id, title, description); home(); }}
       onBlur={(e) => {
         // Leaving the group keeps the default name; moving between its own fields does not.
         const next = e.relatedTarget as Node | null;
@@ -76,14 +76,18 @@ function NameStep({ row, uploads }: { row: UploadRow; uploads: CardUploads }) {
         </label>
         <div className="flex gap-2">
           <button type="submit" className={BUTTON_PRIMARY}>Save</button>
-          <button type="button" className={BUTTON_QUIET} onClick={() => uploads.closeName(row.id)}>Skip</button>
+          <button type="button" className={BUTTON_QUIET} onClick={() => { uploads.closeName(row.id); home(); }}>Skip</button>
         </div>
       </div>
     </form>
   );
 }
 
-export default function CardUploadRows({ uploads, onAddAsLink }: { uploads: CardUploads; onAddAsLink: () => void }) {
+/**
+ * `home` puts focus on a surviving control once the focused one unmounts:
+ * the Undo row's button if one is shown, else the section's add control (never `body`).
+ */
+export default function CardUploadRows({ uploads, onAddAsLink, home = () => {} }: { uploads: CardUploads; onAddAsLink: () => void; home?: (prefer?: string) => void }) {
   const { rows, added } = uploads;
   if (!rows.length && !added) return null;
   return (
@@ -91,13 +95,13 @@ export default function CardUploadRows({ uploads, onAddAsLink }: { uploads: Card
       {added && (
         <div className="mb-1.5 flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 text-sm" data-testid="links-add-undo-row">
           <span className="min-w-0 break-words text-fg-secondary">Added {added.label}</span>
-          <button type="button" data-focus="undo-add" className={BUTTON_SECONDARY} onClick={uploads.undoAdd}>
+          <button type="button" data-focus="undo-add" className={BUTTON_SECONDARY} onClick={() => { uploads.undoAdd(); home("add"); }}>
             {added.ids.length > 1 ? "Undo all" : "Undo"}
           </button>
         </div>
       )}
       {rows.map((row) => {
-        if (row.naming) return <NameStep key={row.id} row={row} uploads={uploads} />;
+        if (row.naming) return <NameStep key={row.id} row={row} uploads={uploads} home={home} />;
         if (row.status === "done") return null;
         const active = row.status === "uploading" || row.status === "queued";
         const line = row.status === "queued"
@@ -114,12 +118,12 @@ export default function CardUploadRows({ uploads, onAddAsLink }: { uploads: Card
                 <p className={`break-words text-xs ${active ? "text-fg-muted" : "text-danger"}`}>{line}</p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                {active && <button type="button" className={BUTTON_QUIET} onClick={() => uploads.cancel(row.id)} aria-label={`Cancel upload of ${row.name}`}>Cancel</button>}
-                {row.status === "failed" && <button type="button" className={BUTTON_SECONDARY} onClick={() => uploads.retry(row.id)}>Retry</button>}
+                {active && <button type="button" className={BUTTON_QUIET} onClick={() => { uploads.cancel(row.id); home(); }} aria-label={`Cancel upload of ${row.name}`}>Cancel</button>}
+                {row.status === "failed" && <button type="button" className={BUTTON_SECONDARY} onClick={() => { uploads.retry(row.id); home(); }}>Retry</button>}
                 {row.status === "too_large" && (
                   <button type="button" className={BUTTON_SECONDARY} onClick={() => { uploads.dismiss(row.id); onAddAsLink(); }}>Add as link</button>
                 )}
-                {!active && <button type="button" className={BUTTON_QUIET} onClick={() => uploads.dismiss(row.id)} aria-label={`Dismiss ${row.name}`}>Dismiss</button>}
+                {!active && <button type="button" className={BUTTON_QUIET} onClick={() => { uploads.dismiss(row.id); home(); }} aria-label={`Dismiss ${row.name}`}>Dismiss</button>}
               </div>
             </div>
             {row.status === "uploading" && <ProgressBar row={row} label={`Uploading ${row.name}`} />}
