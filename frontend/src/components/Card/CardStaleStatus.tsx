@@ -18,7 +18,6 @@ interface Props {
  */
 export default function CardStaleStatus({ card, column, boardStalenessDays, userDateFormat, canConfigureColumns = false }: Props) {
   const clock = staleClock(card, column, userDateFormat);
-  const shown = clock !== null;
   const [whyOpen, setWhyOpen] = useState(false);
 
   if (!column || clock === null) return null;
