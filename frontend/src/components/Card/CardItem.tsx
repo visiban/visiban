@@ -8,7 +8,7 @@ import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSu
 import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
-import { effectiveStaleDays, staleSourceLabel } from "../../utils/staleness";
+import { effectiveStaleDays, staleSummary } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
@@ -563,7 +563,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
   const agingTooltip = overlayClass !== null
     ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
-        staleColumn && { name: staleColumn.name, sourceLabel: staleSourceLabel(staleColumn.staleness_source) })
+        staleColumn && { name: staleColumn.name, summary: staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") })
     : null;
   const hoverContentShown = peekVisible || (showTooltip && !!overlayClass && !!agingTooltip);
   hoverContentRef.current = hoverContentShown;

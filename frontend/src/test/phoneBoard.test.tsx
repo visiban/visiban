@@ -1187,7 +1187,7 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
   })
 
   it.each([
-    ['column', { staleness_source: 'column', effective_staleness_threshold_days: 14 }, 'Stale after 14 days (set on this column)'],
+    ['column', { staleness_source: 'column', effective_staleness_threshold_days: 14 }, 'Cards go stale after 14 days without movement (set on this column)'],
     ['never', { staleness_source: 'never', effective_staleness_threshold_days: null }, 'Never goes stale (set on this column)'],
   ])('names the threshold and its source in the hover tooltip (%s)', async (_n, extra, text) => {
     const user = userEvent.setup()

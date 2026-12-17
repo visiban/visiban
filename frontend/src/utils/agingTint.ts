@@ -152,12 +152,24 @@ export function formatAgingTooltip(
   // card-face indicator. Optional so existing callers keep their output.
   manuallyBlocked = false,
   // #2913: names the column whose number applies and where it comes from.
-  column?: { name: string; sourceLabel: string }
+  column?: { name: string; summary: string }
 ): string | null {
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
   const parts: string[] = [];
-  if (aging.stage === "warning") {
+  if (column) {
+    // #3177: lead with the shared stale sentence, then the idle time, then the ramp numbers the
+    // sentence does not carry (warning point before the threshold, the multiple past it).
+    parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`);
+    if (aging.stage === "warning") {
+      const warn = warningFraction(warningPct) ?? 0;
+      parts.push(`warning at ${Math.floor(thresh * warn)}d`);
+    } else if (isStaleStage(aging.stage) && serverStale) {
+      // Only when the server agrees: the summary then says "Stale after...", so the multiple cannot contradict it.
+      parts.push(`${(Math.floor(aging.ratio * 10) / 10).toFixed(1)}× the ${thresh}d threshold`);
+    }
+    parts.push(`${column.name}: age counts from entering the column`);
+  } else if (aging.stage === "warning") {
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never
     // exceed "Idle" (rounding put 10.5d at "11d" while a 10.6d card was tinted).
@@ -169,7 +181,6 @@ export function formatAgingTooltip(
   } else {
     parts.push(`Idle ${aging.idleDays}d`, `stale at ${thresh}d`);
   }
-  if (column) parts.push(`${column.name}: ${column.sourceLabel}`, "age counts from entering the column");
   if (isStaleStage(aging.stage) && (blockerCount > 0 || manuallyBlocked)) {
     const byCards = blockerCount === 1 ? "1 card" : `${blockerCount} cards`;
     parts.push(

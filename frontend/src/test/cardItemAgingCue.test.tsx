@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import AgingCue from '../components/Card/AgingCue'
+import { staleSummary } from '../utils/staleness'
 import type { Card, CardDensity } from '../types'
 
 // #1843 — non-color age cue (AgingCue stage glyph) wherever the stale status
@@ -250,6 +251,21 @@ describe('CardItem — per-column threshold (#2918)', () => {
     renderIn(col(90), 20)
     expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
   })
+
+  it.each([[15, 'column', 'stale', 14], [11, 'board', 'fresh', 14], [1, 'column', 'stale', 1]] as const)(
+    'card tooltip carries the shared stale summary (#3177), idle %s days, %s',
+    (idle, source, state, limit) => {
+      const column = col(limit, source)
+      const card = makeCard({ column_entered_at: daysAgo(idle), last_moved_at: daysAgo(idle), is_stale: state === 'stale' })
+      const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} />)
+      fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
+      const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
+      expect(tip).toContain(staleSummary(limit, source, state))
+      expect(tip).toContain(idle === 1 ? 'Idle 1 day ' : `Idle ${idle} days `)
+      expect(tip).toContain('Review: age counts from entering the column')
+      expect(tip).toMatch(idle >= limit ? /× the \d+d threshold/ : /warning at \d+d/)
+    },
+  )
 
   it('shows no aging at all in a never-stale column', () => {
     renderIn(col(null, 'never'), 400)
