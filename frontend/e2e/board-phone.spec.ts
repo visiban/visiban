@@ -248,17 +248,17 @@ test.describe('board phone layout', () => {
     await expect(view).toBeFocused()
   })
 
-  test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
+  test('the Filter panel is a full-screen sheet, Done returns focus (#2697, #3199)', async ({ page }) => {
     const filter = page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ })
     await filter.click()
     const sheet = page.getByTestId('filter-panel')
-    await expect(sheet).toHaveAttribute('data-sheet', 'open')
+    await expect(sheet).toHaveAttribute('data-sheet', 'full')
     const vh = page.viewportSize()!.height
     await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height) }).toBe(vh)
     const box = (await sheet.boundingBox())!
     expect(box.x).toBe(0)
     expect(Math.round(box.width)).toBe(390)
-    expect(Math.abs(box.height - vh * 0.82)).toBeLessThanOrEqual(2)
+    expect(Math.abs(box.height - vh)).toBeLessThanOrEqual(2)
     await expect(page.getByTestId('filter-sheet-scrim')).toBeVisible()
     // The Custom range editor's date inputs are 44px too (#2742).
     await sheet.getByRole('button', { name: /^Due date/ }).first().click()
@@ -271,6 +271,22 @@ test.describe('board phone layout', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
     await expect(filter).toBeFocused()
+  })
+
+  test('the Filter sheet fits 390 and 320 wide and its handle sits inside the header (#3214)', async ({ page }) => {
+    for (const [w, h] of [[390, 844], [320, 568]] as const) {
+      await page.setViewportSize({ width: w, height: h })
+      await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
+      const sheet = page.getByTestId('filter-panel')
+      await expect(sheet).toHaveAttribute('data-sheet', 'full')
+      const header = page.getByTestId('filter-panel-header')
+      const hb = (await header.boundingBox())!
+      const handle = (await page.getByTestId('filter-sheet-handle').boundingBox())!
+      expect(handle.y).toBeGreaterThanOrEqual(hb.y)
+      expect(Math.round(hb.width)).toBe(w)
+      await sheet.getByRole('button', { name: 'Done' }).click()
+      await expect(sheet).toBeHidden()
+    }
   })
 
   test('every control in the open panels, menus, drawer and notifications is at least 44px (#2341)', async ({ page }) => {
@@ -1474,7 +1490,7 @@ for (const width of [390, 320]) {
         expect(sb.x).toBeLessThanOrEqual(0.5)
         expect(Math.abs(sb.width - width)).toBeLessThanOrEqual(1)
         expect(sb.y + sb.height).toBeGreaterThanOrEqual(843)
-        const close = sheet.getByRole('button', { name: 'Close' })
+        const close = sheet.getByRole('button', { name: 'Close', exact: true })
         const cb = (await close.boundingBox())!
         expect(Math.min(cb.width, cb.height)).toBeGreaterThanOrEqual(43.5)
         // No shortcut hints in a phone sheet, and no aria-keyshortcuts (no keyboard).

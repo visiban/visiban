@@ -8,7 +8,6 @@ import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull, User } from '../types'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 const mk = (id: number, name: string): User => ({
   id, username: name, email: `${name}@example.com`, first_name: name, last_name: '', avatar_url: '', display_name: name,
@@ -41,13 +40,20 @@ function Harness({ b, spy }: { b: BoardFull; spy?: (f: FilterState) => void }) {
   const [f, setF] = useState<FilterState>(EMPTY_FILTER)
   return (
     <FilterPanel
+        advancedOpenSaved
       board={b} filters={f} onChange={(n) => { spy?.(n); setF(n) }} activeCount={countActiveFilters(f)} icon={null}
       savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
       onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} currentUserId={9}
     />
   )
 }
-const openPanel = (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
+
+// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+const openAdvanced = async (u: ReturnType<typeof userEvent.setup>) => {
+  const b = screen.queryByRole('button', { name: /^Advanced/ })
+  if (b && b.getAttribute('aria-expanded') === 'false') await u.click(b)
+}
+const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.click(screen.getByRole('button', { name: /^Filters/ })); await openAdvanced(u) }
 const row = (name: RegExp) => screen.getByRole('button', { name })
 const manyLabels = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 200 + i, uid: `l${i}`, name: `Label ${i + 1}`, color: '#EF4444' }))
 

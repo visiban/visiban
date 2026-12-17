@@ -37,12 +37,12 @@ const swipe = (dy: number) => {
 describe('Filter panel phone bottom sheet (#2697)', () => {
   beforeEach(() => { phone.value = true })
 
-  it('opens as a bottom sheet at 82% height with a scrim, a grab handle and pinned header and footer', async () => {
+  it('opens as a full-screen sheet (#3199) with a scrim, a grab handle and pinned header and footer', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(sheet()).toHaveAttribute('data-sheet', 'full')
     expect(sheet().style.bottom).toBe('0px')
-    expect(sheet().style.height).toBe(`calc(${0.82 * window.innerHeight}px)`)
+    expect(sheet().style.height).toBe(`${window.innerHeight}px`)
     expect(sheet()).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByTestId('filter-sheet-scrim')).toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-header')).getByTestId('filter-sheet-handle')).toBeInTheDocument()
@@ -71,26 +71,23 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('the handle expands to full height and back; a drag up expands, a drag down shrinks then closes', async () => {
+  it('the handle and a drag down close the full-screen sheet; a short drag or a drag up does not (#3199)', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
-    await userEvent.click(handle())
-    expect(sheet()).toHaveAttribute('data-sheet', 'full')
-    expect(handle()).toHaveAccessibleName('Shrink the Filters sheet')
-    await userEvent.click(handle())
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(handle()).toHaveAccessibleName('Close the Filters sheet')
     swipe(-120)
-    expect(sheet()).toHaveAttribute('data-sheet', 'full')
-    swipe(120)
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(sheet()).toBeInTheDocument()
     swipe(20) // too short to count
     expect(sheet()).toBeInTheDocument()
     swipe(120)
     expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+    await userEvent.click(trigger)
+    await userEvent.click(handle())
+    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
   })
 
-  it('typing grows the sheet to full height and hides the saved row', async () => {
+  it('typing keeps the sheet full height and hides the saved row', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
     expect(screen.getByTestId('filter-panel-saved')).toBeInTheDocument()
@@ -157,7 +154,6 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     it('the sheet bottom and height follow the visual viewport when the keyboard opens', async () => {
       const { trigger } = setup()
       await userEvent.click(trigger)
-      await userEvent.click(handle()) // full height
       expect(sheet().style.bottom).toBe('0px')
       act(() => { vv.height = window.innerHeight - 300; vv.dispatchEvent(new Event('resize')) })
       expect(sheet().style.bottom).toBe('300px')

@@ -125,6 +125,7 @@ vi.mock('../hooks/useSavedFilters', () => ({
   useSavedFilters: () => ({
     savedFilters: [],
     loading: false,
+    loaded: true,
     saveFilter: vi.fn(),
     removeFilter: vi.fn(),
     hydrateFilter: vi.fn(),

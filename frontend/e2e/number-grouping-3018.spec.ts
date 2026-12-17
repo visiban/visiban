@@ -81,8 +81,8 @@ test('filter box groups, and its chip and the swimlane rollup show the same form
   const box = panel.getByRole('textbox', { name: 'Deal value', exact: true })
   await box.pressSequentially('1234')
   await expect(box).toHaveValue('1,234')
-  // The first Escape may only clear the panel's search; the chip shows either way.
-  await page.keyboard.press('Escape')
+  // Picking an Advanced result clears the search (#3199), so one Escape closes the editor and the panel row shows
+  // the grouped value; a second would close the panel, whose chip sits in the hidden filter bar.
   await page.keyboard.press('Escape')
   await expect(page.getByText('$1,234', { exact: false }).first()).toBeVisible()
 })

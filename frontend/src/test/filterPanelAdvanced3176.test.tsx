@@ -5,11 +5,9 @@ import FilterPanel from "../components/Board/FilterPanel";
 import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
 import type { FilterState } from "../components/Board/FilterBar";
 import type { BoardFull, Column } from "../types";
-import { recentKey } from "../utils/filterRecent";
 
 // #3176 — Search, Assignee and Label stay up front; custom fields, Lane filters, tracks, sub-columns and the And/Or
 // switch sit behind an "Advanced" disclosure that an active filter inside always opens.
-const MEMO = "visiban:filter-panel-advanced-open";
 const review = {
   id: 10, name: "Review", position: 1,
   sub_columns: [{ id: 101, uid: "s1", position: 0, name: "Doing" }, { id: 102, uid: "s2", position: 1, name: "Ready" }],
@@ -45,7 +43,6 @@ const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.cli
 const advancedButton = () => screen.getByRole("button", { name: /^Advanced/ });
 
 describe("Filters panel Advanced disclosure (#3176)", () => {
-  beforeEach(() => { sessionStorage.removeItem(MEMO); });
 
   it("is closed with no advanced filter: common rows up front, advanced rows out of the tree", async () => {
     const u = userEvent.setup();
@@ -103,8 +100,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
   });
 
   it("ignores f_join=or with fewer than two filters: Advanced stays closed, no Matching any, no count", async () => {
-    for (const extra of [{}, { priorities: ["high"] }]) {
-      sessionStorage.removeItem(MEMO);
+    for (const extra of [{}, { assigneeIds: [-1] }]) {
       const u = userEvent.setup();
       cleanup();
       setup({ ...EMPTY_FILTER, ...extra, cardJoin: "or" } as FilterState);
@@ -137,19 +133,6 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
   });
 
-  it("remembers an open Advanced for the session, so the next open starts open", async () => {
-    const u = userEvent.setup();
-    setup();
-    await openPanel(u);
-    await u.click(advancedButton());
-    expect(sessionStorage.getItem(MEMO)).toBe("1");
-    await u.keyboard("{Escape}");
-    await openPanel(u);
-    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
-    await u.click(advancedButton());
-    expect(sessionStorage.getItem(MEMO)).toBeNull();
-  });
-
   it("still finds an advanced field by typing its name while Advanced is closed", async () => {
     const u = userEvent.setup();
     setup();
@@ -159,15 +142,15 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(screen.queryByRole("button", { name: /^Advanced/ })).toBeNull();
   });
 
-  it("moves an advanced filter set while open into Active when Advanced is closed", async () => {
+  it("a filter set while open shows as \"1 active\" with a short summary once Advanced is closed (#3199)", async () => {
     const u = userEvent.setup();
     const { rerender } = setupWithRerender();
     await openPanel(u);
     await u.click(advancedButton());
     rerender({ ...EMPTY_FILTER, trackStates: ["open"] });
     await u.click(advancedButton());
-    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
     expect(advancedButton()).toHaveAccessibleName("Advanced, 1 active");
+    expect(screen.getByTestId("filter-panel-advanced-summary")).toHaveTextContent("Track state");
   });
 
   // From 10 fields the panel is grouped; the session key is deliberately NOT set in these tests.
@@ -183,21 +166,20 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     );
     beforeEach(() => { localStorage.clear(); });
 
-    it("is closed by default: no Custom fields group and no Tracks and sub-columns list", async () => {
+    it("is closed by default: no Advanced fields list", async () => {
       const u = userEvent.setup();
       mount();
       await openPanel(u);
       expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByTestId("filter-group-custom")).toBeNull();
-      expect(screen.queryByRole("list", { name: "Tracks and sub-columns" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Advanced fields" })).toBeNull();
     });
 
-    it("an active custom field filter opens Advanced with the Custom fields group", async () => {
+    it("an active custom field filter opens Advanced and lists the field", async () => {
       const u = userEvent.setup();
       mount({ ...EMPTY_FILTER, customFields: { 50: { kind: "choice", values: ["Gold"] } } as never });
       await openPanel(u);
       expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
-      expect(screen.getByTestId("filter-group-custom")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Field 1/ })).toBeInTheDocument();
     });
 
     it("lists Sub-column and Track state in the Tracks and sub-columns list once opened", async () => {
@@ -205,18 +187,9 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
       mount();
       await openPanel(u);
       await u.click(advancedButton());
-      const list = screen.getByRole("list", { name: "Tracks and sub-columns" });
+      const list = screen.getByRole("list", { name: "Advanced fields" });
       expect(within(list).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
       expect(within(list).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
-    });
-
-    it("keeps Card fields open up front when the latest Recent entry is a custom field but Advanced is closed", async () => {
-      localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: "cf", defId: 50, value: "Gold" }]));
-      const u = userEvent.setup();
-      mount();
-      await openPanel(u);
-      expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
-      expect(screen.getByRole("button", { name: /^Card fields\s*\d/ })).toHaveAttribute("aria-expanded", "true");
     });
   });
 });

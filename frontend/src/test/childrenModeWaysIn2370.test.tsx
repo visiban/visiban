@@ -253,7 +253,7 @@ describe('Parent lane filter (#2370 way in 3)', () => {
     expect(onChange.mock.calls.at(-1)![0]).not.toHaveProperty('parentLaneFilter')
   })
 
-  it('Filter panel on phones: Assignee, Parent, Parent lane, Planned, Due date come first (#2370 fix A10)', async () => {
+  it('Filter panel on phones: Assignee, Planned, Due date come first; Parent and Parent lane sit in Advanced (#2370 fix A10, #3199)', async () => {
     const u = userEvent.setup()
     const order = async (phoneOrder: boolean) => {
       const { unmount } = render(
@@ -264,16 +264,18 @@ describe('Parent lane filter (#2370 way in 3)', () => {
         />,
       )
       await u.click(screen.getByRole('button', { name: /^Filters/ }))
+      await u.click(screen.getByRole('button', { name: /^Advanced/ }))
       const labels = within(screen.getByTestId('filter-panel')).getAllByRole('button').map((b) => b.textContent ?? '')
       const at = (re: RegExp) => labels.findIndex((t) => re.test(t))
-      const out = [/^Assignee/, /^Parent(?! lane)/, /^Parent lane/, /^Due date/, /^Label/].map((re) => at(re))
+      const out = [/^Assignee/, /^Advanced/, /^Parent(?! lane)/, /^Parent lane/, /^Due date/, /^Label/].map((re) => at(re))
       unmount()
       return out
     }
-    const [assignee, parent, parentLane, due, label] = await order(true)
+    const [assignee, advanced, parent, parentLane, due, label] = await order(true)
     expect(assignee).toBeGreaterThanOrEqual(0)
-    expect(assignee < parent && parent < parentLane && parentLane < due && due < label).toBe(true)
+    // Up front: Assignee, then Due date, then Label; Parent then Parent lane follow the Advanced header.
+    expect(assignee < due && due < label && label < advanced && advanced < parent && parent < parentLane).toBe(true)
     const desktop = await order(false)
-    expect(desktop[4]).toBeLessThan(desktop[3])
+    expect(desktop[5]).toBeLessThan(desktop[4])
   })
 })

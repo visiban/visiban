@@ -6,10 +6,9 @@ import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
 import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull, User } from '../types'
-import { applyRecent, addedValues, clearFilterRecentPrefs, entryKey, isRecentActive, loadGroupState, loadRecent, recentKey, recordRecent } from '../utils/filterRecent'
+import { applyRecent, addedValues, clearFilterRecentPrefs, entryKey, isRecentActive, loadRecent, recentKey, recordRecent } from '../utils/filterRecent'
 
-// #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
+// #3199 — Advanced opens at once here (the account's stored choice is open); its closed default is tested in filterPanelAdvanced3176.test.tsx.
 
 const mk = (id: number, name: string): User => ({
   id, username: name, email: `${name}@example.com`, first_name: name, last_name: '', avatar_url: '', display_name: name,
@@ -38,7 +37,7 @@ function Harness({ b, initial = EMPTY_FILTER, userId = 9, spy }: { b: BoardFull;
     <FilterPanel
       board={b} filters={f} onChange={(n) => { spy?.(n); setF(n) }} activeCount={countActiveFilters(f)} icon={null}
       savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
-      onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} currentUserId={userId}
+      onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} currentUserId={userId} advancedOpenSaved
     />
   )
 }
@@ -59,17 +58,18 @@ describe('Filter panel sections (#2692)', () => {
     expect(within(screen.getByRole('list', { name: 'Filterable fields' })).getByRole('button', { name: /^Assignee/ })).toBeInTheDocument()
   })
 
-  it('at 10 or more fields: Active first, then grouped rest; scope chips return; a field appears once', async () => {
+  it('at 10 or more fields: Active first, then the rest up front, then Advanced; scope chips return; a field appears once (#3199)', async () => {
     const u = userEvent.setup()
     render(<Harness b={board(8)} initial={{ ...EMPTY_FILTER, priorities: ['high'] }} />)
     await openPanel(u)
     expect(screen.getByRole('group', { name: 'Search in' })).toBeInTheDocument()
     const body = screen.getByTestId('filter-panel-body')
-    const order = Array.from(body.querySelectorAll('[data-testid="filter-panel-active"], [data-testid^="filter-group-"]')).map((e) => e.getAttribute('data-testid'))
-    expect(order).toEqual(['filter-panel-active', 'filter-group-card', 'filter-group-custom'])
+    const order = Array.from(body.querySelectorAll('[data-testid="filter-panel-active"], [data-testid="filter-panel-advanced"]')).map((e) => e.getAttribute('data-testid'))
+    expect(order).toEqual(['filter-panel-active', 'filter-panel-advanced'])
     expect(screen.getAllByRole('button', { name: /^Priority/ })).toHaveLength(1)
-    // Card fields counts the rest (Search, Assignee, Label, Due date, Blocked), not the active Priority.
-    expect(screen.getByRole('button', { name: /^Card fields\s*\d/ })).toHaveTextContent('5')
+    // No Card fields / Swimlane fields / Custom fields group headings any more.
+    expect(screen.queryByRole('button', { name: /^(Card|Custom) fields\s*\d/ })).toBeNull()
+    expect(screen.queryByTestId('filter-group-card')).toBeNull()
   })
 
   it('names the field count in the placeholder from 20 fields', async () => {
@@ -77,41 +77,6 @@ describe('Filter panel sections (#2692)', () => {
     render(<Harness b={board(20)} />)
     await openPanel(u)
     expect(search()).toHaveAttribute('placeholder', 'Find among 26 fields or values')
-  })
-
-  it('opens Card fields only; a group opened or closed by hand is remembered', async () => {
-    const u = userEvent.setup()
-    render(<Harness b={board(8)} />)
-    await openPanel(u)
-    expect(screen.getByRole('button', { name: /^Card fields\s*\d/ })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: /^Custom fields\s*\d/ })).toHaveAttribute('aria-expanded', 'false')
-    await u.click(screen.getByRole('button', { name: /^Custom fields\s*\d/ }))
-    await u.click(screen.getByRole('button', { name: /^Card fields\s*\d/ }))
-    expect(loadGroupState(7)).toEqual({ custom: true, card: false })
-    await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
-    await openPanel(u)
-    expect(screen.getByRole('button', { name: /^Custom fields\s*\d/ })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: /^Card fields\s*\d/ })).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('an open group shows 5 rows then "Show N more"', async () => {
-    const u = userEvent.setup()
-    render(<Harness b={board(8)} />)
-    await openPanel(u)
-    const card = screen.getByTestId('filter-group-card')
-    expect(within(card).getAllByRole('listitem')).toHaveLength(6) // 5 rows + the Show more item
-    await u.click(within(card).getByRole('button', { name: 'Show 1 more …' }))
-    expect(within(card).queryByRole('button', { name: /Show/ })).toBeNull()
-    expect(within(card).getByRole('switch', { name: /^Blocked/ })).toBeInTheDocument()
-  })
-
-  it('the default open group is the one holding the most recent filter', async () => {
-    localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'cf', defId: 50, value: 'Gold' }]))
-    const u = userEvent.setup()
-    render(<Harness b={board(8)} />)
-    await openPanel(u)
-    expect(screen.getByRole('button', { name: /^Custom fields\s*\d/ })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: /^Card fields\s*\d/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('folds the Active section to one summary line from 6 active filters', async () => {
@@ -141,21 +106,21 @@ describe('Filter panel sections (#2692)', () => {
     expect(row.querySelector('span.max-w-\\[210px\\]')).not.toBeNull()
   })
 
-  it('rows never re-sort while the panel is open: a newly filtered field stays in its group', async () => {
+  it('rows never re-sort while the panel is open: a newly filtered field stays in Advanced', async () => {
     const u = userEvent.setup()
     render(<Harness b={board(8)} />)
     await openPanel(u)
     await u.click(screen.getByRole('button', { name: /^Priority/ }))
     await u.click(screen.getByRole('checkbox', { name: 'High' }))
     expect(screen.queryByTestId('filter-panel-active')).toBeNull()
-    expect(within(screen.getByTestId('filter-group-card')).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
+    expect(within(screen.getByTestId('filter-panel-advanced')).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
     // Closed and reopened, it moves up into Active.
     await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
     await openPanel(u)
     expect(within(screen.getByTestId('filter-panel-active')).getByRole('button', { name: /^Priority/ })).toBeInTheDocument()
   })
 
-  it('arrow keys walk Active, Recent, group headers and rows as one list', async () => {
+  it('arrow keys walk Active, Recent, the rows and the Advanced header as one list', async () => {
     localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'assignee', value: '2' }]))
     const u = userEvent.setup()
     render(<Harness b={board(8)} initial={{ ...EMPTY_FILTER, priorities: ['high'] }} />)
@@ -163,7 +128,7 @@ describe('Filter panel sections (#2692)', () => {
     await u.keyboard('{ArrowDown}')
     const seen: string[] = []
     for (let i = 0; i < 4; i++) { seen.push((document.activeElement as HTMLElement).textContent ?? ''); await u.keyboard('{ArrowDown}') }
-    expect(seen).toEqual(['PriorityHigh', 'Assignee:Laura', 'Card fields5', 'SearchAny'])
+    expect(seen).toEqual(['PriorityHigh', 'Assignee:Laura', 'SearchAny', 'AssigneeAny'])
   })
 
   it('Delete on an Active row removes it; the neighbor, else the previous, else search takes focus', async () => {
@@ -224,7 +189,7 @@ describe('Filter panel Recent (#2692)', () => {
     await openPanel(u)
     await u.click(within(screen.getByTestId('filter-panel-recent')).getByRole('button', { name: 'Assignee: Laura' }))
     expect(screen.queryByTestId('filter-panel-active')).toBeNull()
-    expect(within(screen.getByTestId('filter-group-card')).getByRole('button', { name: /^Assignee/ })).toHaveTextContent('Laura')
+    expect(screen.getByRole('button', { name: /^Assignee/ })).toHaveTextContent('Laura')
   })
 
   it('without a user there is no Recent', async () => {
@@ -242,6 +207,22 @@ describe('Filter panel Recent (#2692)', () => {
     await openPanel(u)
     const recent = screen.getByTestId('filter-panel-recent')
     expect(within(recent).getAllByRole('button').map((b) => b.textContent)).toEqual(['Label:Bug'])
+  })
+
+  it('Active and Recent are headed sections, not labeled groups that repeat their list names (#3214)', async () => {
+    localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'label', value: '100' }]))
+    const u = userEvent.setup()
+    render(<Harness b={board(8)} initial={{ ...EMPTY_FILTER, priorities: ['high'] }} />)
+    await openPanel(u)
+    for (const testId of ['filter-panel-active', 'filter-panel-recent']) {
+      const section = screen.getByTestId(testId)
+      expect(section.getAttribute('role')).toBeNull()
+      expect(section.hasAttribute('aria-labelledby')).toBe(false)
+    }
+    expect(screen.getByRole('heading', { name: /^Active/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Active filters' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Recent filters' })).toBeInTheDocument()
   })
 })
 
@@ -291,10 +272,6 @@ describe('filterRecent store (#2692)', () => {
     expect(loadRecent(7, 9)).toEqual([])
     localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'nope', value: 1 }]))
     expect(loadRecent(7, 9)).toEqual([])
-    localStorage.setItem('board:7:filter-groups', '[1]')
-    expect(loadGroupState(7)).toEqual({})
-    localStorage.setItem('board:7:filter-groups', 'not json')
-    expect(loadGroupState(7)).toEqual({})
   })
 
   it('never throws when storage is unavailable', () => {
@@ -302,7 +279,6 @@ describe('filterRecent store (#2692)', () => {
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     expect(() => recordRecent(7, 9, [{ kind: 'label', value: '1' }], () => true)).not.toThrow()
     expect(loadRecent(7, 9)).toEqual([])
-    expect(loadGroupState(7)).toEqual({})
     spy.mockRestore()
     get.mockRestore()
   })
