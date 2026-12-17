@@ -497,3 +497,26 @@ The Board tab's Matrix layout (`DimensionMatrixView`, `DimensionMatrixPeek`, rul
 - The always-visible, keyboard-reachable add control is the toolbar's **+ Column** button (last in the toolbar row, after the counts; it stays in the row while the tabs are folded into `● Board ▾`; rules in `shell-and-navigation.md` § Board toolbar row). It appends. It is never a grid track or an overlay in the header row: an earlier trailing 44px track narrowed every column on admin boards (names truncated, sideways scroll at 1440px) and was removed, so the header row, lanes and bands use the same template for every role.
 - The separators' hover "+" stays the mouse shortcut for inserting between columns.
 - The column kebab (admins) ends its edit group with "Insert column left" / "Insert column right" (separator before the pair, Delete column… keeps its own separator; #3115 renamed them).
+
+## Quiet defaults: who sees each 1.3 board element (#3174)
+
+Each element added to the board in 1.3 is either shown to everyone, kept for board admins, or shown on demand.
+"Show column rules" is `resolveColumnRules` (`utils/columnRulesVisibility.ts`): the board's
+`always_show_column_rules` lock first, then the person's own `User.show_column_rules`, then the site default
+(deferred, #3197: off). Admins bypass it: an admin never sees less than a member. A new chip, pill or marker
+gets a row here before it ships.
+
+| Element | Audience | Visibility rule |
+|---|---|---|
+| Column stale count ("3 stale cards, 1 shown") | Every role | Only while the column holds a stale card (server `is_stale`); never on a done column. Selecting it opens the column stale quick filter |
+| Column stale quick-filter chip ("Stale in Review ×") | Every role | On demand: while that filter is on; × or Escape clears it |
+| Collapsed-strip stale count | Every role | In the one glyph slot only when no commitment, WIP or entry glyph needs it; always in the strip's accessible name |
+| Stale threshold pill ("Stale after 14 days", "Never goes stale") | Admins always; others on demand | Columns with their own threshold. Non-admins: Show column rules on |
+| Entry-requirement marker, bare rule | Admins always; others on demand | Non-admins: Show column rules on |
+| Entry-requirement marker with unmet cards ("2 unmet") | Every role | Whenever cards in the column fail it |
+| Drop forecast chip ("Will refuse: needs Design link") | Movers | While a card is being dragged; names the field when exactly one is unmet and it fits, else the count. Tooltip and accessible name list every field |
+| Move to… rules line ("Needs Design link · Stale after 14 days") | Movers | Always, whatever the switch says |
+| Needs reassignment cue | Board admins | Always (1.3), #3203 |
+| "Matching any" chip | Every role | While an Or filter is on; opens Filters with Advanced expanded |
+| View › Show column rules | Non-admins | First View item; locked on when the board's lock is on |
+| Rules & limits › Always show column rules | Board admins (read-only for others) | Always, beside the stale threshold |

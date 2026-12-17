@@ -1,0 +1,49 @@
+import { useId, useState } from "react";
+
+/**
+ * Board settings › Rules & limits, beside the stale threshold (#3174): "Always show column rules on this
+ * board" (`Board.always_show_column_rules`). On, members can't hide the rules with their own View › Show
+ * column rules switch here (`resolveColumnRules`: the lock decides first). Saves as soon as it changes; a
+ * failed save puts the box back and says so. Read-only for anyone but a board admin.
+ */
+export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
+  checked: boolean;
+  isAdmin: boolean;
+  onChange: (next: boolean) => Promise<void>;
+}) {
+  const id = useId();
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const value = pending ?? checked;
+  const change = async (next: boolean) => {
+    setPending(next);
+    setError(null);
+    try {
+      await onChange(next);
+    } catch {
+      setError("Couldn't save. Try again.");
+    } finally {
+      setPending(null);
+    }
+  };
+  return (
+    <section aria-labelledby={`${id}-heading`} data-testid="board-column-rules-lock">
+      <h3 id={`${id}-heading`} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Column rules</h3>
+      <label className="flex items-start gap-2 text-sm text-fg cursor-pointer max-sm:min-h-11">
+        <input
+          type="checkbox"
+          checked={value}
+          disabled={!isAdmin || pending !== null}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => void change(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        />
+        Always show column rules on this board
+      </label>
+      <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
+        Members can&apos;t hide them here. What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
+      </p>
+      {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+    </section>
+  );
+}

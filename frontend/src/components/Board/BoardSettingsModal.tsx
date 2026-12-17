@@ -46,6 +46,7 @@ import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
 import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
+import BoardColumnRulesLock from "./BoardColumnRulesLock";
 import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
 import { InlineConfirm } from "../Page";
 import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
@@ -2165,6 +2166,16 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 }}
                 onSaveColumn={async (columnId, data) => {
                   onColumnUpdated?.(await patchColumn(board.id, columnId, data));
+                }}
+              />
+
+              {/* #3174 — the board's column-rules lock, beside the stale threshold */}
+              <BoardColumnRulesLock
+                checked={board.always_show_column_rules === true}
+                isAdmin={isAdmin}
+                onChange={async (next) => {
+                  const updated = await patchBoard(board.id, { always_show_column_rules: next });
+                  onMergeBoardFields?.({ always_show_column_rules: updated.always_show_column_rules });
                 }}
               />
 

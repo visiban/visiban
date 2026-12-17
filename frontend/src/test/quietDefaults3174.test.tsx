@@ -195,3 +195,21 @@ describe('useColumnRulesSwitch (#3174)', () => {
     expect(updateQuietDefaultsPrefs).not.toHaveBeenCalled()
   })
 })
+
+describe('Rules & limits › Always show column rules (#3174)', () => {
+  it('saves the lock, puts the box back on a failed save, and is read-only for others', async () => {
+    const { default: BoardColumnRulesLock } = await import('../components/Board/BoardColumnRulesLock')
+    const save = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('nope'))
+    const { rerender } = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
+    const box = screen.getByRole('checkbox', { name: 'Always show column rules on this board' })
+    expect(box).toHaveAccessibleDescription(/What decides this: this board's lock if set, otherwise each person's own switch\./)
+    await act(async () => { fireEvent.click(box) })
+    expect(save).toHaveBeenCalledWith(true)
+    await act(async () => { fireEvent.click(box) })
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.")
+    expect(box).not.toBeChecked()
+    rerender(<BoardColumnRulesLock checked isAdmin={false} onChange={save} />)
+    expect(box).toBeChecked()
+    expect(box).toBeDisabled()
+  })
+})

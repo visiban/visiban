@@ -202,6 +202,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 Column headers and menus, grid cells, overlays, presets, swimlane bands, stages, limits and the lens.
 
 - **Board redesign reference (#2259)** — The Board view is rebuilt against one reference design; `docs/development/board-redesign.md` is the spec. → `frontend/ui-conventions/board-grid.md`
+- **Quiet defaults audience table (#3174)** — Every 1.3 chip, pill or marker has an audience (always / admin-only / on demand); "Show column rules" goes through `resolveColumnRules`, and admins never see less than a member. → `frontend/ui-conventions/board-grid.md`
 - **Column kebab menu (#965)** — Column-scoped actions live in the header's `⋮` kebab, the only keyboard path to settings and delete. → `frontend/ui-conventions/board-grid.md`
 - **Column delete confirmation (#965)** — Column delete uses a tiered confirmation that scales with how many cards the column holds. → `frontend/ui-conventions/board-grid.md`
 - **Column drag-to-trash gating (#965)** — The column trash drop zone is opt-in via Alt during a drag, never shown by default. → `frontend/ui-conventions/board-grid.md`

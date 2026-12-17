@@ -32,6 +32,10 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 **Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold. The clock restarts when a card enters a column; moving between swimlanes does not restart it.
 
+**Always show column rules on this board** <span class="vb-version" title="Added in 1.3">1.3+</span> sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker. Board admins always see them. Members, collaborators and viewers see them only when they turn on **View → Show column rules** (saved on their account; local to the tab in the public demo), except that an entry-requirement marker with unmet cards always shows. With this box checked, everyone sees the rules on this board and the View switch shows on and can't be changed. What decides this: this board's lock if set, otherwise each person's own switch.
+
+Every column header also shows its stale count to everyone, in amber, while the column holds a stale card: "1 stale card", "3 stale cards", or "3 stale cards, 1 shown" while your filters hide some (a done column never shows one). Select it to show that column's stale cards at once; a **Stale in Review** chip appears in the toolbar, and its × or Escape clears it. On a collapsed column the count takes the strip's one status glyph only when no WIP or entry glyph needs it, and is always part of the strip's accessible name.
+
 | Column | Meaning |
 |---|---|
 | Stale after | Days for this column. Empty uses the board default. |
