@@ -75,7 +75,8 @@ Usage:
         relations and, on Software Team, MR/PR links; #1363 also gives them a
         fresh/aging/stale and due-date mix and seeds the visitor's
         notification inbox) plus a site admin, the published visitor account
-        and two member accounts. Sales Territory (Overlay) is the shipped
+        and two member accounts. It also seeds an Acme Co group tree (#3196);
+        --wipe deletes it. Sales Territory (Overlay) is the shipped
         sales_overlay sample board, imported through the board importer
         (#1889). Every seeded card's history accounts for its state: each
         label, assignee, priority, weight, due date, checklist item, comment
@@ -691,7 +692,7 @@ class Command(BaseCommand):
                 "boards (Software Team, Property Management, Construction, Sales "
                 "Territory, Sales Territory (Overlay), Content Moderation, Logistics Exceptions, Rollout Waves), "
                 "a Trello import (#1908), a Simple Kanban board (#2600) and two connected boards (#2598) plus a site "
-                "admin, the published visitor account and two member accounts. Passwords are read from "
+                "admin, the published visitor account and two member accounts, and an Acme Co group tree (#3196; --wipe deletes it). Passwords are read from "
                 "DEMO_LOGIN_PASSWORD / DEMO_ADMIN_PASSWORD / "
                 "DEMO_MEMBER_PASSWORD. Off by default — the default output "
                 "is unchanged."

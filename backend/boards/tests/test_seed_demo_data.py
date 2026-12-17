@@ -48,6 +48,7 @@ from boards.models import (
 from groups.models import Group, GroupInviteLink, GroupLabel, GroupMembership, user_has_group_access
 
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
+from boards.management.commands._demo_site_data import DEMO_SITE_SUBGROUPS
 from boards.management.commands._demo_site_gallery import GALLERY_BOARDS
 
 BOARD_NAME = "Visiban Demo Board"
@@ -1076,15 +1077,32 @@ class SeedDemoSiteTests(TestCase):
                 _seed(demo_site=True)
 
     def test_wipe_reseed_leaves_one_copy_of_each_group(self):
-        """#3196: Board.group is SET_NULL, so --wipe must delete the groups itself."""
+        """#3196: Board.group is SET_NULL, so --wipe must delete the groups itself.
+
+        The seed uses get_or_create, so a plain reseed would pass without the
+        delete; plant state only a delete clears.
+        """
         with _demo_site_without_gallery():
             _seed(demo_site=True)
+            admin = User.objects.get(username="admin")
+            old_top = Group.objects.get(name="Acme Co", parent__isnull=True, owner=admin)
+            Group.objects.create(name="Stale", parent=old_top, owner=admin)
+            engineering = Group.objects.get(name="Engineering", parent=old_top)
+            GroupLabel.objects.create(group=engineering, name="Stale label", color="#000000")
+            other = User.objects.create_user(username="other-acme-owner", password="x")
+            other_top = Group.objects.create(name="Acme Co", owner=other)
             _seed(demo_site=True, wipe=True)
-            _seed(demo_site=True, wipe=True)
-        self.assertEqual(Group.objects.filter(name="Acme Co").count(), 1)
-        for name in ("Engineering", "Operations", "Revenue", "Trust & Safety"):
-            self.assertEqual(Group.objects.filter(name=name).count(), 1, name)
+        self.assertFalse(Group.objects.filter(name="Stale").exists())
+        self.assertFalse(GroupLabel.objects.filter(name="Stale label").exists())
+        tops = Group.objects.filter(name="Acme Co", parent__isnull=True, owner=admin)
+        self.assertEqual(tops.count(), 1)
+        self.assertNotEqual(tops.get().pk, old_top.pk)
+        self.assertEqual(
+            sorted(Group.objects.filter(parent=tops.get()).values_list("name", flat=True)),
+            sorted(spec["name"] for spec in DEMO_SITE_SUBGROUPS),
+        )
         self.assertEqual(GroupLabel.objects.filter(name="Internal").count(), 1)
+        self.assertTrue(Group.objects.filter(pk=other_top.pk).exists())
 
     @pytest.mark.slow
     def test_wipe_rerun_is_idempotent(self):
@@ -3261,10 +3279,16 @@ class DemoSiteConnectedBoardsTests(TestCase):
         names = self.PARENT_BOARDS + self.CHILD_BOARDS
         boards = list(Board.objects.filter(name__in=names).select_related(GROUP_ANCESTOR_SELECT_RELATED))
         roles = get_board_roles(self.visitor, boards)
+        placed = {
+            b: Group.objects.get(name=spec["name"], parent__name="Acme Co").pk
+            for spec in DEMO_SITE_SUBGROUPS
+            for b in spec["boards"]
+        }
         for board in boards:
-            # No seeded board sits in a group, so the role is the direct
-            # membership; the group-ancestor path has nothing to resolve (#2443).
-            self.assertIsNone(board.group_id, board.name)
+            # The board has a group ancestor (#3196), but the visitor's direct
+            # MEMBER membership still decides the role, and Children mode below
+            # must still answer with the group-ancestor path in play (#2443).
+            self.assertEqual(board.group_id, placed.get(board.name), board.name)
             self.assertEqual(roles[board.pk], BoardMembership.Role.MEMBER, board.name)
         client = APIClient()
         client.force_authenticate(self.visitor)

@@ -113,6 +113,8 @@ python manage.py seed_demo_data --force --wipe --demo-site
 
 `--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. A board is deleted only if its name matches one of these and the demo `admin` account owns it, so another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it. Any board with one of these names that `admin` owns is deleted, whoever created its content. The command also wipes the main demo board by name, as it does without `--demo-site`. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
 
+The flag also seeds an "Acme Co" group tree (four subgroups that hold the showcase boards; see [Group tree](../maintainers/demo-site-content.md#group-tree)). `--wipe` deletes that tree too, but only the one the demo `admin` owns; another user's group of the same name is kept.
+
 ### Boards
 
 | Board | Swimlane is a… |
@@ -266,7 +268,7 @@ Demo records carry no special marker: same fields, UID format and `archived_at` 
 - Archived demo cards show up beside real ones in any query on `archived_at`
 - Seeded movement history sits in `CardMovement` beside real records
 - Deleting a demo board cascades to its cards, movements, comments, swimlanes and labels (deleting one card keeps its movements); `demo1`–`demo5` persist
-- The demo Group survives (`Board.group` is `on_delete=SET_NULL`): delete it too, or "Visiban Demo Workspace" is orphaned
+- The default seed's demo Group survives (`Board.group` is `on_delete=SET_NULL`): delete it too, or "Visiban Demo Workspace" is orphaned. (`--demo-site --wipe` does delete its own Acme Co tree.)
 
 ## Cleaning up accidental seeding
 
