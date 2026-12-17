@@ -730,6 +730,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // #3203 — a card flagged Needs reassignment opens with focus on the Assignee control, once,
   // after the Close-button focus above (the control may mount only once the sections load).
   const assigneeFocusDone = useRef(false);
+  // StrictMode (dev, e2e) re-runs the mount effects with refs kept: without this reset the Close-button
+  // focus above would land after the Assignee focus and win.
+  useEffect(() => () => { assigneeFocusDone.current = false; }, []);
   useEffect(() => {
     if (!focusAssignee || assigneeFocusDone.current || tab !== "details") return;
     const section = panelRef.current?.querySelector<HTMLElement>('[data-fact-section="assignee"]');

@@ -46,6 +46,11 @@ describe('matrix dimension filters (#2746)', () => {
       .toEqual(['entry requirements (works only in Cards)'])
   })
 
+  it('names the Needs reassignment assignee value among the filters the matrix ignores (#3203)', () => {
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, assigneeIds: [-2] }, defs)).toEqual(['needs reassignment (works only in Cards)'])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, assigneeIds: [1, -1] }, defs)).toEqual([])
+  })
+
   it('keeps the filters it cannot apply, each with its reason (#3075)', () => {
     const lanes = { items: [{ kind: 'rule', field: 'builtin:health', op: 'is', values: ['on_track'] }] } as unknown as NonNullable<FilterState['laneFilter']>
     const f: FilterState = { ...EMPTY_FILTER, subColumnIds: [4], trackStates: ['open'], parentFilter: 9, parentLaneFilter: 3, laneFilter: lanes, customFields: { 13: { kind: 'text', query: 'abc' } } }

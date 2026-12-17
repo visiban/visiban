@@ -3078,11 +3078,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       columns: boardColumns,
     });
     const laneFilter = pruneLaneFilter(pruned.laneFilter, laneFields);
-    if (laneFilter === pruned.laneFilter) return pruned;
-    const next = { ...pruned, laneFilter };
+    // #3203 — Needs reassignment (-2) is a board-admin value. A link or saved filter that carries it
+    // to anyone else shows no chip, row or count (the URL keeps it). An admin whose first read has not
+    // returned yet keeps the chip while filterCards ignores the value, as before.
+    const assigneeIds = isAdmin ? pruned.assigneeIds : withoutNeedsReassignment(pruned.assigneeIds);
+    if (laneFilter === pruned.laneFilter && assigneeIds === pruned.assigneeIds) return pruned;
+    const next = { ...pruned, laneFilter, assigneeIds };
     if (!laneFilter) delete next.laneFilter;
     return next;
-  }, [boardLabels, boardCustomFieldDefs, boardColumns, laneFields]);
+  }, [boardLabels, boardCustomFieldDefs, boardColumns, laneFields, isAdmin]);
   const effectiveFilters = useMemo(() => pruneFilters(filters), [pruneFilters, filters]);
   // #2706 — a saved filter is compared after the same pruning the live filters get.
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
