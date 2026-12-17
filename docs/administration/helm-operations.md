@@ -402,7 +402,7 @@ Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 The check was made on 2026-11-30 with Ubuntu 26.04.1 LTS, kernel `7.0.0-44-generic`, AppArmor parser 5.0.2, k3s `v1.36.2+k3s1`, Visiban `v1.3.0-alpha.1`, and `values-demo.yaml`.
 
-**Not known:** whether the backend, frontend, and Valkey containers also have signals denied on shutdown or restart. See [what the workaround check showed](#apparmor-ubuntu-2604-workaround).
+**Only PostgreSQL has shown it so far.** When the backend, frontend, and Valkey containers were each restarted once on Ubuntu 26.04, the kernel log showed no signal denial. See [what the workaround check showed](#apparmor-ubuntu-2604-workaround).
 
 ### Confirm it
 
@@ -452,7 +452,9 @@ The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `
 - Both `helm test` suites passed.
 - The backend egress restriction still applied: the backend was denied, while an unlabeled control pod connected.
 
-No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install. Their shutdown and restart paths have not been exercised.
+No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install.
+
+Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each. All of them came back, the Valkey pod finished shutting down in under a second, and the kernel log showed no `operation="signal"` denials. The webhook dispatcher was not deployed on that release, so it was not checked.
 
 !!! warning "Not confirmed"
     `values-demo.yaml` turns PostgreSQL persistence off. The override is not confirmed with persistence on (a PersistentVolumeClaim), or when you upgrade an existing release. Other platforms are untested.
