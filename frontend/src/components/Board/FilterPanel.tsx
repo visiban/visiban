@@ -46,6 +46,8 @@ interface Props {
   advancedOpenSaved?: boolean;
   /** #3199 — store the open state on the account, once per panel open. Absent in the demo (the account is read-only there). */
   onAdvancedOpenChange?: (open: boolean) => void;
+  /** #3212 — the person changed Advanced from how this open began, whether or not that changes the stored value. */
+  onAdvancedChoice?: (open: boolean) => void;
   filters: FilterState;
   /** The same handler FilterBar gets: every edit clears the active saved-filter preset. */
   onChange: (next: FilterState) => void;
@@ -170,7 +172,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0, advancedOpenSaved, onAdvancedOpenChange,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0, advancedOpenSaved, onAdvancedOpenChange, onAdvancedChoice,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -199,8 +201,8 @@ export default function FilterPanel({
   const [focusRow, setFocusRow] = useState<RowId | null>(null);
   // close() runs from listeners registered once; read the live values through a ref, not a stale closure.
   const startOpenRef = useRef(false);
-  const latest = useRef({ open: false, stored: false, start: false, notify: onAdvancedOpenChange });
-  latest.current = { open: advancedOpen, stored: storedOpen, start: startOpenRef.current, notify: onAdvancedOpenChange };
+  const latest = useRef({ open: false, stored: false, start: false, notify: onAdvancedOpenChange, choice: onAdvancedChoice });
+  latest.current = { open: advancedOpen, stored: storedOpen, start: startOpenRef.current, notify: onAdvancedOpenChange, choice: onAdvancedChoice };
   useEffect(() => { if (advancedOpenSaved !== undefined) setStoredOpen(advancedOpenSaved); }, [advancedOpenSaved]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -239,9 +241,13 @@ export default function FilterPanel({
   const flushAdvancedChoice = (updateLocal: boolean) => {
     if (!toggledRef.current) return;
     toggledRef.current = false;
-    const { open: now, stored, start, notify } = latest.current;
+    const { open: now, stored, start, notify, choice } = latest.current;
     // Only a real change from how this open began is the person's choice (an auto-open is not).
-    if (now !== start && now !== stored) { if (updateLocal) setStoredOpen(now); notify?.(now); }
+    if (now === start) return;
+    // #3212 — reported even when it lands on the stored value (collapsing an auto-opened Advanced on an account that
+    // stores closed), so the caller can retire anything that would later override it; only a new value is written.
+    choice?.(now);
+    if (now !== stored) { if (updateLocal) setStoredOpen(now); notify?.(now); }
   };
   // A toggle is written when the panel closes; if the board unmounts with the panel still open, write it then
   // rather than lose it.
@@ -1150,9 +1156,9 @@ export default function FilterPanel({
       ) : (
         <>
           {activeRows.length > 0 && (
-            <div role="group" aria-labelledby={`${id}-active`} data-testid="filter-panel-active" className="space-y-0.5">
+            <div data-testid="filter-panel-active" className="space-y-0.5">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <h3 id={`${id}-active`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">Active <span className="font-normal normal-case">{activeRows.length}</span></h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">Active <span className="font-normal normal-case">{activeRows.length}</span></h3>
                 {activeRows.length >= ACTIVE_COLLAPSE_AT && (
                   <button type="button" aria-expanded={!foldedActive} onClick={() => setActiveFolded((v) => !v)} className={`text-xs text-fg-secondary hover:text-fg rounded px-1.5 py-0.5 ${MENU_ITEM_FOCUS_RING}`}>
                     {foldedActive ? "Expand" : "Collapse"}
@@ -1165,8 +1171,8 @@ export default function FilterPanel({
             </div>
           )}
           {recentRows.length > 0 && (
-            <div role="group" aria-labelledby={`${id}-recent`} data-testid="filter-panel-recent" className="space-y-0.5">
-              <h3 id={`${id}-recent`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Recent</h3>
+            <div data-testid="filter-panel-recent" className="space-y-0.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Recent</h3>
               <ul aria-label="Recent filters" className="space-y-0.5">
                 {recentRows.map(({ e, t }) => (
                   <li key={entryKey(e)}>

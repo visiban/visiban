@@ -3080,15 +3080,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
   // #3199 — store the Filters panel's Advanced open state on the account. Not in the demo: PATCH /auth/me/ is
   // outside DEMO_ALLOWED_WRITES there, so the panel keeps the state locally.
+  // #3212 — any toggle the person makes retires the seed, including one that lands on the stored value and so
+  // writes nothing (collapsing an auto-opened Advanced on an account that stores closed).
+  const retireAdvancedSeed = useCallback(() => { if (currentUser) markAdvancedSeedDone(currentUser.id); }, [currentUser]);
   const storeAdvancedOpen = useCallback((open: boolean) => {
     if (!currentUser) return;
-    markAdvancedSeedDone(currentUser.id); // an explicit choice retires the one-time seed
+    markAdvancedSeedDone(currentUser.id); // an explicit choice retires the seed
     updateQuietDefaultsPrefs({ advanced_filters_open: open })
       .then((u) => onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? open }))
       .catch(() => { /* best effort: the panel keeps the state for this session */ });
   }, [currentUser, onUserUpdated]);
-  // #3199 upgrade-day seeding: once per account per browser, when it has not opened Advanced yet, open it if the saved
-  // filters or Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is client-side.
+  // #3199, #3212 seeding: while the account stores Advanced closed, open it if a board's saved filters or this browser's
+  // Recent rows use a field that moved behind Advanced. It stays live per account per browser until the seed write lands
+  // or the person toggles Advanced; a negative result never retires it. Recents never reach the server, so this is client-side.
   const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
   const seedInFlight = useRef(false);
   // An account seen as already open needs no seed: retire it so a later manual close is never reversed.
@@ -5123,6 +5127,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 currentUserId={currentUser?.id ?? null}
                 advancedOpenSaved={currentUser?.advanced_filters_open}
                 onAdvancedOpenChange={demoMode || !currentUser ? undefined : storeAdvancedOpen}
+                onAdvancedChoice={demoMode || !currentUser ? undefined : retireAdvancedSeed}
                 board={board}
                 filters={effectiveFilters}
                 onChange={(next) => { endFilterUndoRun(); setFilters(next); }}

@@ -6734,6 +6734,29 @@ describe('BoardView Advanced open state (#3199)', () => {
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
   })
 
+  it('collapsing an auto-opened Advanced that matches the stored false still retires the seed (#3212)', async () => {
+    const u = userEvent.setup()
+    const user = { id: 7, advanced_filters_open: false } as never
+    // A shared link carries a Priority filter, which auto-opens Advanced; no saved filter uses an Advanced field.
+    mockSearchParams = new URLSearchParams('f_priorities=high')
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    expect(screen.getByRole('button', { name: /^Advanced/ })).toHaveAttribute('aria-expanded', 'true')
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    // Collapsed back to the stored false: nothing to write, but the choice is the person's.
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1')
+    unmount()
+    mockSearchParams = new URLSearchParams()
+    mockHydrateFilter.mockReturnValue(highFilter) // the next board's saved filter uses Priority
+    render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
+  })
+
   it('an account that already stores true is never seeded over, even with no local seed key (#3212)', async () => {
     render(<BoardView {...defaultProps()} currentUser={{ id: 9, advanced_filters_open: true } as never} />)
     await Promise.resolve()

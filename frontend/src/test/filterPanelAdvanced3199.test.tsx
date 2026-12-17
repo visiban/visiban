@@ -21,7 +21,7 @@ const linkedCard = { id: 1, title: "C", description: "", parent: { id: 50, title
 const defs = [{ id: 7, name: "Region", field_type: "text", position: 0, show_on_card: false }];
 const board = () => ({ id: 1, uid: "b", name: "B", cards: [linkedCard], swimlanes: [{ id: 1, name: "L1", position: 0 }, { id: 2, name: "L2", position: 1 }], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] }) as unknown as BoardFull;
 
-function setup(filters: FilterState = EMPTY_FILTER, extra: { advancedOpenSaved?: boolean; onAdvancedOpenChange?: (o: boolean) => void } = {}) {
+function setup(filters: FilterState = EMPTY_FILTER, extra: { advancedOpenSaved?: boolean; onAdvancedOpenChange?: (o: boolean) => void; onAdvancedChoice?: (o: boolean) => void } = {}) {
   render(
     <FilterPanel
       board={board()} filters={filters} onChange={vi.fn()} activeCount={countActiveFilters(filters)} icon={null}
@@ -125,6 +125,45 @@ describe("Advanced open state on the account (#3199)", () => {
   });
 });
 
+describe("The person's own Advanced choice (#3212)", () => {
+  it("reports a collapse of an auto-opened Advanced even when the stored value does not change", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    const choice = vi.fn();
+    // Stored closed; the active Priority filter auto-opens Advanced, and the person collapses it.
+    setup({ ...EMPTY_FILTER, priorities: ["high"] }, { advancedOpenSaved: false, onAdvancedOpenChange: save, onAdvancedChoice: choice });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    await u.click(advancedButton());
+    await u.keyboard("{Escape}");
+    expect(choice).toHaveBeenCalledWith(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not report a choice when the state ends where it started, nor for an auto-open", async () => {
+    const u = userEvent.setup();
+    const choice = vi.fn();
+    setup({ ...EMPTY_FILTER, priorities: ["high"] }, { advancedOpenSaved: false, onAdvancedChoice: choice });
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.click(advancedButton());
+    await u.keyboard("{Escape}");
+    expect(choice).not.toHaveBeenCalled();
+  });
+
+  it("reports a choice that also changes the stored value", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    const choice = vi.fn();
+    setup(EMPTY_FILTER, { advancedOpenSaved: false, onAdvancedOpenChange: save, onAdvancedChoice: choice });
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.keyboard("{Escape}");
+    expect(choice).toHaveBeenCalledWith(true);
+    expect(save).toHaveBeenCalledWith(true);
+  });
+});
+
 describe("Advanced toggle edge cases (#3199)", () => {
   it("writes a toggle made while the panel is open when the board unmounts", async () => {
     const u = userEvent.setup();
@@ -199,7 +238,7 @@ describe("Panel search opens Advanced (#3199)", () => {
   });
 });
 
-describe("Upgrade-day seeding (#3199)", () => {
+describe("Advanced seeding until a write lands or the person toggles (#3199, #3212)", () => {
   it("a filter state using an Advanced field counts; Assignee and Label alone do not", () => {
     expect(filterUsesAdvancedField({ ...EMPTY_FILTER, priorities: ["high"] })).toBe(true);
     expect(filterUsesAdvancedField({ ...EMPTY_FILTER, subColumnIds: [1] })).toBe(true);

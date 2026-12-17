@@ -208,6 +208,22 @@ describe('Filter panel Recent (#2692)', () => {
     const recent = screen.getByTestId('filter-panel-recent')
     expect(within(recent).getAllByRole('button').map((b) => b.textContent)).toEqual(['Label:Bug'])
   })
+
+  it('Active and Recent are headed sections, not labeled groups that repeat their list names (#3214)', async () => {
+    localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'label', value: '100' }]))
+    const u = userEvent.setup()
+    render(<Harness b={board(8)} initial={{ ...EMPTY_FILTER, priorities: ['high'] }} />)
+    await openPanel(u)
+    for (const testId of ['filter-panel-active', 'filter-panel-recent']) {
+      const section = screen.getByTestId(testId)
+      expect(section.getAttribute('role')).toBeNull()
+      expect(section.hasAttribute('aria-labelledby')).toBe(false)
+    }
+    expect(screen.getByRole('heading', { name: /^Active/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Active filters' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Recent filters' })).toBeInTheDocument()
+  })
 })
 
 describe('filterRecent store (#2692)', () => {
