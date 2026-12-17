@@ -381,13 +381,16 @@ describe('CardDetail sheet — anchor rule (#1914)', () => {
     expect(block.className).toContain('basis-full')
     expect(block.className).not.toContain('order-last')
     expect((block.parentElement as HTMLElement).className).toContain('flex-wrap')
-    // Full names stay in the DOM (accessible name, tooltip); only the paint truncates.
-    const crumbs = within(block).getAllByRole('button').filter((b) => b.className.includes('truncate'))
+    // The names wrap rather than clip (#3209): a touch user cannot hover, and these buttons close the sheet.
+    const crumbs = within(block).getAllByRole('button').filter((b) => b.className.includes('max-w-[10rem]') || b.querySelector('.max-w-\\[10rem\\]'))
     expect(crumbs.length).toBe(2)
     for (const c of crumbs) {
       expect(c.className).toContain('max-sm:min-h-11')
+      expect(c.className).not.toContain('truncate')
       expect(c).toHaveAttribute('title')
+      expect(c.querySelector('.truncate')).toBeNull()
     }
+    expect(crumbs[0].className).toMatch(/min-w-\[8ch\].*break-words/)
     // The first of Block… and Close takes the auto margin, so the pair stays at the right edge.
     const block2 = screen.queryByRole('button', { name: 'Block…' })
     expect((block2 ?? screen.getByRole('button', { name: 'Close' })).className).toContain('ml-auto')

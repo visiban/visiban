@@ -39,8 +39,8 @@ export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, d
             {def.name}
           </dt>
           {/* Chips and badges are inline-flex blocks that line-clamp would silently cut off after line 2, so
-              multi-select and choice values wrap unclamped; clamped text and URLs carry a `title`. */}
-          <dd className={`min-w-0 flex-1 text-sm font-medium text-fg break-words ${def.field_type === "multi_select" || def.field_type === "dropdown" ? "" : "line-clamp-2"}`}>
+              every value wraps in full (#2883): a clamp left the rest of a long text value to a `title` alone. */}
+          <dd className={`min-w-0 flex-1 text-sm font-medium text-fg break-words`}>
             <CustomFieldValueDisplay definition={def} value={value} variant="grid-value" userDateFormat={userDateFormat} />
           </dd>
         </div>

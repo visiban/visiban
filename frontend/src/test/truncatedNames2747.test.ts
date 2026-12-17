@@ -63,7 +63,6 @@ const ALLOWED: Record<string, number> = {
   'components/Board/flowMetrics/FlowChartPanels.tsx': 1, // opens the card
   'components/Board/webhooks/WebhookDetail.tsx': 1, // heading; the address row below wraps
   'components/Board/webhooks/WebhookList.tsx': 2, // opens the detail, which wraps both
-  'components/Card/CardDetail.tsx': 2, // breadcrumbs return to the board at that place
   'components/Card/CardItem.tsx': 5, // card face: one-row titles, and pinned-field NAMES, which give way so the value stays whole (#2910); labels and values are never cut (#2906)
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
@@ -145,7 +144,9 @@ const WRAPPED: Record<string, string[]> = {
   'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
   // Fourth #2883 pass: the focus banner's lane name and the card sheet's parent label and back link.
   'components/Board/BoardView.tsx': ['{focusedSwimlane?.name}'],
-  'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}'],
+  'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}', '{swimlane?.name}', '{column?.name}'],
+  // Fifth #2883 pass (#3209): the card sheet breadcrumb wraps, the phone group drill-down names wrap, the lane Details panel no longer clamps.
+  'components/Group/Browser/GroupsPhoneDrillDown.tsx': ['{level?.name ?? "Groups"}', '{level ? level.name : "Groups"}', '{`+ New subgroup in ${level.name}`}'],
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */
@@ -236,6 +237,12 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/BoardView.tsx', '<button onClick={exitFocus} className="ml-auto ', '<button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11'],
   ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
   ['components/Card/CardDetail.tsx', 'inline-flex max-w-full items-center text-left gap-1.5', 'inline-flex max-w-full items-center gap-1.5'],
+  // Fifth pass (#3209, #3213): the breadcrumb wraps its row; the back link and parent chip get a 44px coarse-pointer target.
+  ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0', 'flex items-center gap-0.5 mt-1 px-1 min-w-0'],
+  ['components/Card/CardDetail.tsx', '"min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11', '"min-h-6 -ml-1"'],
+  ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
+  ['components/Card/CardDetail.tsx', '${backParent && !fullscreen ? "min-w-[16rem]" : "min-w-0"}', 'flex-1 min-w-0 ${fullscreen'],
+  ['components/Board/LaneFieldGrid.tsx', 'min-w-0 flex-1 text-sm font-medium text-fg break-words`', 'break-words ${def.field_type === "multi_select"'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
   ['components/Card/ActivityTabPanel.tsx', 'min-w-0 text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
