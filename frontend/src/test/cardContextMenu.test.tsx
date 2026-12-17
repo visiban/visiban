@@ -431,6 +431,10 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
     const move = item(/Move to…/)
     expect(move).toHaveFocus()
     expect(move).toHaveAttribute('aria-disabled', 'true')
+    // #3174: a disabled Move to… opens nothing, so it carries no popup state and no submenu arrow.
+    expect(move).not.toHaveAttribute('aria-haspopup')
+    expect(move).not.toHaveAttribute('aria-expanded')
+    expect(move.textContent).not.toContain('▸')
     expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
     // The reason is the item's description, read on focus; the live region stays quiet (no double read).
     expect(move).toHaveAccessibleDescription(/\S/)
@@ -446,8 +450,8 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
 
 describe('Move submenu marks refused destinations (#2946)', () => {
   const wip: TrippedLimit = { scope: 'column', kind: 'wip', mode: 'block', name: 'Doing', current: 5, limit: 5, cardWeight: 1 }
-  const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>) => {
-    const utils = renderMenu([makeCard()], member, { moveRefusals })
+  const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>, extra: { moveCanOverride?: boolean } = { moveCanOverride: true }) => {
+    const utils = renderMenu([makeCard()], member, { moveRefusals, ...extra })
     fireEvent.keyDown(item(/Move to…/), { key: 'ArrowRight' })
     return { ...utils, sub: screen.getByRole('menu', { name: 'Move to column' }) }
   }
@@ -464,6 +468,24 @@ describe('Move submenu marks refused destinations (#2946)', () => {
     expect(doing).not.toBeDisabled()
     fireEvent.click(doing)
     expect(onAction).toHaveBeenCalledWith('move', 11)
+  })
+
+  // #3174: the wording reads the viewer's own override right; absent means no.
+  it.each([false, undefined])('never offers an override to a viewer who cannot override (moveCanOverride=%s)', (canOverride) => {
+    const entry: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Doing', current: 2, limit: 2, cardWeight: 1, fields: ['Design link', 'Estimate'] }
+    const { sub } = open(new Map([[11, entry]]), canOverride === undefined ? {} : { moveCanOverride: canOverride })
+    const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
+    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('Will refuse: 2 unmet')
+    expect(doing).toHaveAccessibleName(/Doing\s*Will refuse: needs Design link, Estimate · Doing/)
+    expect(doing.textContent).not.toMatch(/overrid/)
+  })
+
+  it('offers the override wording to a viewer who can override', () => {
+    const entry: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Doing', current: 2, limit: 2, cardWeight: 1, fields: ['Design link', 'Estimate'] }
+    const { sub } = open(new Map([[11, entry]]))
+    const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
+    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('2 unmet, can override')
+    expect(doing).toHaveAccessibleName(/Doing\s*Will refuse unless overridden: needs Design link, Estimate · Doing/)
   })
 
   it('says a hard refusal cannot be overridden', () => {

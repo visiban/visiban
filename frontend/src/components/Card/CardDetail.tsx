@@ -3672,7 +3672,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                   const refused = moveRefusals?.get(colId);
                   // #3198: each column's rules in one short line, even where a column's rules are otherwise hidden: this is the moment of choosing.
                   const rules = moveRules.get(colId);
-                  const description = [refused ? forecastFullLabel(refused) : "", rules ?? ""].filter(Boolean).join(". ");
+                  const description = [refused ? forecastFullLabel(refused, canOverride(eligibility)) : "", rules ?? ""].filter(Boolean).join(". ");
                   return { value: String(c.value), label: c.label, ...(description ? { description } : {}) };
                 })}
                 ariaDescribedBy={`${moveErrorId}-forecast`}
@@ -3687,7 +3687,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 disabled={moveForcing}
               />
             </div>
-            <MoveRefusalNote id={`${moveErrorId}-forecast`} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
+            <MoveRefusalNote id={`${moveErrorId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
             <PlannedMoveWarning text={plannedMoveWarningText(localCard, board.columns.find((c) => c.id === moveTargetColumn && c.id !== localCard.column), firstColumnId(board.columns), todayInTimezone(userTimezone))} />
             <div className="flex flex-col items-start gap-1">
               <p id={moveErrorId} role="alert" className="text-xs min-h-4 self-stretch">

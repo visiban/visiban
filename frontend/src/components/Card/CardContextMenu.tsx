@@ -67,6 +67,11 @@ interface Props {
    * picked: the server decides. Omitted or empty: nothing is marked.
    */
   moveRefusals?: ReadonlyMap<number, TrippedLimit>;
+  /**
+   * #3174: the viewer may override a Block refusal for this card (`canOverride(overrideEligibility(...))`).
+   * Absent means no, so the submenu never reads "unless overridden" to someone who cannot.
+   */
+  moveCanOverride?: boolean;
   /** #3198: each column's rules in one short line (`columnRulesById`), shown under its name in Move to…. */
   columnRules?: ReadonlyMap<number, string>;
   /**
@@ -91,7 +96,7 @@ interface Props {
  * second line (never hidden), so a keyboard user can read why; activating one
  * does nothing and re-announces the reason.
  */
-export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, columnRules, initialSubmenu, onAction, onClose }: Props) {
+export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, moveCanOverride = false, columnRules, initialSubmenu, onAction, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
@@ -301,7 +306,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
             {group.map((entry) => {
               const idx = rendered++;
               const danger = entry.id === "delete";
-              const hasSub = SUBMENU_IDS.has(entry.id);
+              // #3174: a disabled Move to… opens nothing, so it carries no arrow or popup state.
+              const hasSub = SUBMENU_IDS.has(entry.id) && entry.enabled;
               const reasonId = `${baseId}-reason-${entry.id}`;
               return (
                 <button
@@ -393,8 +399,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                 if (!refused) return null;
                 return (
                   <>
-                    <span aria-hidden="true" data-testid="move-refusal" className="ml-auto shrink-0 text-xs font-medium text-warning-on-tint"><LimitMark hard={refused.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(refused)}</span>
-                    <span className="sr-only">{forecastFullLabel(refused)}</span>
+                    <span aria-hidden="true" data-testid="move-refusal" className="ml-auto shrink-0 text-xs font-medium text-warning-on-tint"><LimitMark hard={refused.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(refused, moveCanOverride)}</span>
+                    <span className="sr-only">{forecastFullLabel(refused, moveCanOverride)}</span>
                   </>
                 );
               })()}

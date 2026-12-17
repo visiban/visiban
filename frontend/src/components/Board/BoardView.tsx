@@ -4320,9 +4320,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => drawnForecastAxes(board.columns, renderedLanes, cardStepDrawn),
     [board.columns, renderedLanes, cardStepDrawn],
   );
+  // #3174: the viewer's own override right for the card in hand. The chips, the hover pill and the pickup
+  // sentence all read it, so a Member who may not override is never told they can.
+  const activeCardCanOverride = useMemo(
+    () => activeCard != null && canOverride(overrideEligibility({
+      // A previewed board reads as the previewed member (#3202), never as the admin looking at it.
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
+      userId: currentUser?.id,
+      allowAssigneeOverride: board.allow_assignee_override,
+      card: activeCard,
+    })),
+    [activeCard, currentUser, board.current_user_role, board.allow_assignee_override, previewing],
+  );
   const cellDrag = useMemo<CellDrag | null>(
-    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
-    [activeCard, pickupHeight, activeColumn, activeSwimlane],
+    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight, canOverride: activeCardCanOverride } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
+    [activeCard, pickupHeight, activeColumn, activeSwimlane, activeCardCanOverride],
   );
   const dropForecast = useDropForecast(board, activeCard?.id, forecastAxes.columns, forecastAxes.lanes);
   const gridTracks = useMemo<BoardTrack[]>(
@@ -4542,14 +4554,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (announcedPickupRef.current === activeCard.id) return;
     announcedPickupRef.current = activeCard.id;
     const summary = summarizeForecast(dropForecast, forecastAxes.columns, forecastAxes.lanes, { column: activeCard.column, swimlane: activeCard.swimlane });
-    const viewerCanOverride = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
-      userId: currentUser?.id,
-      allowAssigneeOverride: board.allow_assignee_override,
-      card: activeCard,
-    }));
-    setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, viewerCanOverride)));
-  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override, previewing]);
+    setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, activeCardCanOverride)));
+  }, [activeCard, dropForecast, forecastAxes, activeCardCanOverride]);
 
   // One reset for every way a drag ends (drop, cancel, Escape, the paused-move cancel in
   // handleDragEnd): clears the drag state that the drop forecast, the hover highlight and the drag
@@ -6466,6 +6472,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
+            moveCanOverride={menuCards.length === 1 && canOverride(overrideEligibility({
+              role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+              userId: currentUser?.id,
+              allowAssigneeOverride: board.allow_assignee_override,
+              card: menuCards[0],
+            }))}
             columnRules={cardMenuColumnRules}
             initialSubmenu={cardMenu.submenu}
             reorder={menuCards.length === 1 ? [

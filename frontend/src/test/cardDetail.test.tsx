@@ -2548,6 +2548,19 @@ describe('CardDetail', () => {
         return { user, popover, columnTrigger }
       }
 
+      // #3174: the descriptions and the note read the viewer's own override right.
+      it('a Member who cannot override never sees "unless overridden"', async () => {
+        const { user, popover, columnTrigger } = await openPopover(forecastBoard({ current_user_role: 'member', allow_assignee_override: false }))
+        await user.click(columnTrigger)
+        const listbox = screen.getByRole('listbox')
+        const refused = within(listbox).getByRole('option', { name: /In Progress/ })
+        expect(refused).toHaveAccessibleDescription(/^Will refuse: WIP limit 1\/1 · In Progress\. /)
+        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription(/^Will refuse: 1 entry requirement unmet · Review\. /)
+        await user.click(refused)
+        expect(within(popover).getByTestId('move-refusal-note')).toHaveTextContent('Will refuse: WIP limit 1/1 · In Progress')
+        expect(within(popover).getByTestId('move-refusal-note').textContent).not.toMatch(/overrid/)
+      })
+
       it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard())
         await user.click(columnTrigger)

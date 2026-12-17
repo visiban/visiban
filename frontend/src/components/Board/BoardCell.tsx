@@ -28,6 +28,12 @@ import { LimitMark } from "../Common/StatusIcons";
 export interface CellDrag {
   cardId: number | null;
   height: number;
+  /**
+   * #3174: the viewer may override a Block refusal for the card in hand
+   * (`canOverride(overrideEligibility(...))`). Absent means no: the chips never offer an override
+   * this viewer does not have.
+   */
+  canOverride?: boolean;
 }
 
 interface Props {
@@ -131,6 +137,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   const blockedBy = isOver && isDraggingCard ? forecast ?? null : null;
   // Ambient forecast (#2930): a refusing cell is marked from drag start, before any hover.
   const forecastAhead = !isOver && isDraggingCard ? forecast ?? null : null;
+  // #3174: the override wording reads the viewer's own right for this card; absent is no.
+  const viewerCanOverride = drag?.canOverride === true;
   // Entry criteria (#1101): the drop message lists them while a card from
   // another column is over this one. A limit block wins: a blocked cell shows
   // only its verdict, since the move will be refused before anyone checks them.
@@ -340,11 +348,15 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         <span
           aria-hidden="true"
           data-testid="cell-drop-blocked"
+          // #3174: an entry refusal reads the verdict and names the field when one fits ("Will refuse: needs
+          // Design link"); a WIP or weight limit keeps the label that names its column or lane. The tooltip
+          // lists every field.
+          title={forecastFullLabel(blockedBy, viewerCanOverride)}
           // An opaque pill: the label sits over the first card or the empty
           // drop target, so it needs its own surface to stay legible.
           className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"
         >
-          <LimitMark hard={blockedBy.mode === "hard"} size={12} className="mr-1" />{trippedLimitLabel(blockedBy)}
+          <LimitMark hard={blockedBy.mode === "hard"} size={12} className="mr-1" />{blockedBy.kind === "entry" ? forecastChipLabel(blockedBy, viewerCanOverride) : trippedLimitLabel(blockedBy)}
         </span>
       )}
       {/* Ambient forecast chip (#2930, edge placement #2947): the hover label's pill, shorter text and
@@ -356,12 +368,12 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           data-testid="cell-drop-blocked"
           data-forecast="ahead"
           // #3174: the chip may count ("2 unmet"); its tooltip names every field.
-          title={forecastFullLabel(forecastAhead)}
+          title={forecastFullLabel(forecastAhead, viewerCanOverride)}
           // On the cell's bottom edge (#2947), straddling the 6px well padding and the gap below:
           // it never covers a card's corner. 16px tall (12px text, the informational floor) so only the padding and a sliver of the gap are crossed.
           className="absolute left-2 -bottom-2 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0 shadow text-xs leading-4 font-medium text-warning-on-tint pointer-events-none"
         >
-          <LimitMark hard={forecastAhead.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(forecastAhead)}
+          <LimitMark hard={forecastAhead.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(forecastAhead, viewerCanOverride)}
         </span>
       )}
       {/* Entry criteria drop message (#1101). aria-hidden for the same reason

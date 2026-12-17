@@ -196,9 +196,11 @@ const CHIP_FIELD_MAX = 24;
  * overridden: needs Design link" for a block rule this person may override. Otherwise the count: "Will refuse:
  * 2 unmet" / "2 unmet, can override". The accessible name and tooltip (`forecastFullLabel`) always list every field.
  * The mode mark (blocked for hard, warning otherwise) is drawn by the caller as a `LimitMark` SVG (#2932).
- * `canOverride` defaults to true: a block rule is one a board admin may override.
+ * `canOverride` is required (#3174): it is the viewer's own right for the card in hand
+ * (`canOverride(overrideEligibility(...))`), so a surface cannot forget it and tell a Member who may not
+ * override that they can.
  */
-export function forecastChipLabel(t: TrippedLimit, canOverride = true): string {
+export function forecastChipLabel(t: TrippedLimit, canOverride: boolean): string {
   if (t.kind === "entry") {
     const fields = t.fields ?? [];
     if (t.current === 1 && fields.length === 1 && fields[0].length <= CHIP_FIELD_MAX) return `${moveRefusalVerdict(t, canOverride)}: needs ${fields[0]}`;
@@ -213,7 +215,7 @@ export function forecastChipLabel(t: TrippedLimit, canOverride = true): string {
  * context menu, the summary Move form and the card detail Move popover share. Hard limits refuse outright; a
  * block rule reads "unless overridden" only when this person may override it.
  */
-export function moveRefusalVerdict(t: TrippedLimit, canOverride = true): string {
+export function moveRefusalVerdict(t: TrippedLimit, canOverride: boolean): string {
   return t.mode === "hard" || !canOverride ? "Will refuse" : "Will refuse unless overridden";
 }
 
@@ -221,7 +223,7 @@ export function moveRefusalVerdict(t: TrippedLimit, canOverride = true): string 
  * The full sentence for a refusal (#3174), the accessible name and tooltip of every chip and Move target:
  * the verdict, then every unmet field ("Will refuse: needs Design link, Estimate · Review"), or the limit.
  */
-export function forecastFullLabel(t: TrippedLimit, canOverride = true): string {
+export function forecastFullLabel(t: TrippedLimit, canOverride: boolean): string {
   const verdict = moveRefusalVerdict(t, canOverride);
   if (t.kind === "entry" && (t.fields?.length ?? 0) > 0) return `${verdict}: needs ${t.fields!.join(", ")} · ${t.name}`;
   return `${verdict}: ${trippedLimitLabel(t)}`;

@@ -55,6 +55,18 @@ describe('CardSummary Move form refusals (#2956)', () => {
     expect(option('Backlog')).toBeInTheDocument()
   })
 
+  // #3174: the option text and the note read the viewer's own override right. A Member on a board that does
+  // not let assignees override is never told "can override" or "unless overridden".
+  it('a Member who cannot override sees the plain verdict on the options and the note', async () => {
+    const { user, form } = await openForm(makeBoard({ current_user_role: 'member', allow_assignee_override: false } as Partial<BoardFull>))
+    const options = within(form).getAllByRole('option').map((o) => o.textContent ?? '')
+    expect(options.join('|')).not.toMatch(/overrid/)
+    expect(options).toContain('Review · Will refuse: 1 unmet')
+    await user.selectOptions(within(form).getByLabelText('Column'), 'Doing · WIP 1/1')
+    expect(within(form).getByTestId('move-refusal-note')).toHaveTextContent('Will refuse: WIP limit 1/1 · Doing')
+    expect(within(form).getByTestId('move-refusal-note').textContent).not.toMatch(/overrid/)
+  })
+
   it('names the chosen target\'s verdict in a polite live region, in warning text and never danger', async () => {
     const { user, form } = await openForm(makeBoard())
     const column = within(form).getByLabelText('Column')
