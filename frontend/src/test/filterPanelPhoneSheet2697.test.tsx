@@ -177,6 +177,9 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
       phone.value = false
       const { trigger } = setup()
       await userEvent.click(trigger)
+      // The panel ignores scrolls for one animation frame after the filters change (#3122); wait it out so this
+      // test is not a race against that frame (it failed intermittently on main too).
+      await act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))) })
       fireEvent.scroll(document.body)
       expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
     })
