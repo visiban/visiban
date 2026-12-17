@@ -34,7 +34,7 @@ Also leave out: persona-panel scores, and simulated feedback presented as custom
 
 ## How a snapshot is committed
 
-The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`), never on `main`, and opens an MR like any other change. The MR needs no changelog fragment: this directory is docs only. A snapshot is a docs page, so it also needs an entry in the Contributing group of `docs-site/sidebar.mjs` (`npm run check:sidebar` fails without one), and the table below.
+The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`), never on `main`, and opens an MR like any other change. The MR needs no changelog fragment: this directory is docs only. The directory is unpublished (it stays on GitLab and out of the docs site), so a snapshot needs only the file and, if wanted, a row in the table below.
 
 ## Snapshots
 

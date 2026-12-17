@@ -103,6 +103,9 @@
 # Unpublished pages (sidebar.mjs `unpublished`, #2797): each URL goes to the
 # file on GitLab. /next/ reads main; the root and /v1.2/ read the v1.2.0 tag,
 # or main for a page written after it. v1.0 and v1.1 keep their pages.
+/next/audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
+/audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
+/v1.2/audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
 /next/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/container-image-retention.md 302
 /administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
 /v1.2/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302

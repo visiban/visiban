@@ -14,6 +14,7 @@
 // needs a redirect in public/_redirects (`npm run test:versions` checks that).
 // See docs/maintainers/docs-site.md for when a page belongs here.
 export const unpublished = [
+  'audits',
   'maintainers',
   'administration/container-image-retention',
   'development/analytics-redesign',
@@ -308,7 +309,6 @@ export const sidebar = [
         ['nightly-load-test', 'Nightly Load Test'],
         ['load-test-version-benchmarks', 'Load Test Version Benchmarks'],
       ]),
-      ...pages('audits', [['', 'Audit snapshots']]),
     ],
   },
 ]

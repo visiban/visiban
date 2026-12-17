@@ -315,9 +315,9 @@ Never present this report's contents as user research or as a substitute for
 The report lives only in this session. Make it survive it (#1355): write a dated snapshot to `docs/audits/` and commit it on a branch.
 
 1. **Name it** `docs/audits/YYYY-MM-DD-kaizen-<scope>.md`, with the day the run happened and the window as `<scope>` (for example `mrs-2026-12`). The convention and the contents are in `docs/audits/index.md`.
-2. **Write the report's sections** (adoption, gate ledger, rescues, cost, findings, declined) with the per-gate yield and each narrowing candidate's evidence, plus what the window did not cover. Findings you accept or decline go in as the triage decision, with the issue number when one was filed.
+2. **Write the report's sections** (adoption, gate ledger, rescues, cost, findings, declined) with the per-gate yield and each narrowing candidate's evidence, plus what the window did not cover. Findings you accept or decline go in as the triage decision, with the issue number when one was filed. Record a finding as `undecided` until the user rules on it; never fill in a decision the user has not made.
 3. **Leave out every confidential finding.** A snapshot is public. A finding that belongs to a confidential issue (check the `confidential` flag through the API, not the body) stays there; name the issue by number and nothing more.
-4. **Commit it on a branch, never on `main`**: `git checkout main && git pull origin main && git checkout -b docs/audit-kaizen-<scope>`, add the file, its sidebar entry (the Contributing group in `docs-site/sidebar.mjs`) and its row in `docs/audits/index.md`, commit, push, and open an MR. A docs-only MR needs no changelog fragment. Do not merge it.
+4. **Commit it on a branch, never on `main`**: `git checkout main && git pull origin main && git checkout -b docs/audit-kaizen-<scope>`, add the file and its row in `docs/audits/index.md`, commit, push, and open an MR. A docs-only MR needs no changelog fragment. Do not merge it.
 5. **Report the branch and MR URL** after the report.
 
 ## Rules
