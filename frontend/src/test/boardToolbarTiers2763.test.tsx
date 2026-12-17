@@ -447,13 +447,14 @@ describe('the two tiers (#2763)', () => {
     }
   })
 
-  it('on a phone the board-wide controls stay in the toolbar row even with a header slot (#3122)', () => {
+  it('on a phone the board-wide controls go to the header slot too, for its two-line header (#3126)', () => {
     phone.on = true
     const slot = document.createElement('div')
     document.body.appendChild(slot)
     render(<MemoryRouter initialEntries={['/boards/1']}><BoardHeaderSlotContext.Provider value={slot}><BoardView /></BoardHeaderSlotContext.Provider></MemoryRouter>)
-    expect(within(slot).queryByTestId('board-actions')).toBeNull()
-    expect(within(screen.getByTestId('board-toolbar')).getByTestId('board-actions')).toBeInTheDocument()
+    // #3126 supersedes #3122's phone rule: Live, Activity and ⋮ sit on the header's lines, not in the toolbar row.
+    expect(within(slot).getByTestId('board-actions')).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-toolbar')).queryByTestId('board-actions')).toBeNull()
     slot.remove()
     phone.on = false
   })

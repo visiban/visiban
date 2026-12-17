@@ -57,7 +57,7 @@ test.describe('board toolbar row (#2926)', () => {
     const filters = controls.locator('[data-filters-trigger]')
     const centre = async (l: typeof chips) => { const b = await box(l); return b.y + b.height / 2 }
     expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)
-    await expect(controls.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeVisible()
+    await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
     await expect(controls.getByTestId('board-count')).toContainText(`${CARDS.length} cards`)
     await expect(controls.getByRole('button', { name: 'Add column', exact: true })).toBeVisible()
     // Nothing scrolls sideways inside the row.

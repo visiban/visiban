@@ -7,6 +7,7 @@ import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { ordinal } from '../utils/laneSort'
 import { useLaneSort } from '../hooks/useLaneSort'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 
 // #2702 — Lane order as a bottom sheet below sm, with Move up / Move down.
 
@@ -145,7 +146,9 @@ describe('Lane order bottom sheet (#2702)', () => {
     const user = setup()
     await user.click(trigger())
     const close = within(screen.getByRole('dialog', { name: 'Lane order' })).getByRole('button', { name: 'Close' })
-    expect(close).toHaveClass('min-h-11', 'min-w-11', 'sm:hidden')
+    // #3124 ux-review: the shared PhoneSheetHeader (handle, title, 44px Close), inside the swipe-to-dismiss grab area.
+    expect(close).toHaveClass('min-h-11', 'min-w-11')
+    expect(close.closest('[data-testid="phone-sheet-header"]')).not.toBeNull()
     expect(close.closest('[data-sheet-grab]')).not.toBeNull()
     await user.click(close)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -386,5 +389,69 @@ describe('Focus, Escape and reorder gating (#2702 ux-review)', () => {
       expect(labels).toEqual(names)
       for (const b of within(dialog).getAllByRole('button')) expect(b.className).not.toMatch(/(^|[ :])order-/)
     } finally { phone.value = true }
+  })
+})
+
+describe('"N more" in the Lanes menu variant (#3124)', () => {
+  // The control sits in the closed Lanes menu (a `hidden` panel), and its status lines render under the
+  // toolbar in `statusHost`. The "N more" button must go there too, or a phone can never reach line two.
+  function MenuHarness({ filterNotice }: { filterNotice: boolean }) {
+    const [host, setHost] = useState<HTMLDivElement | null>(null)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const state = useLaneSort({ swimlanes: initial, laneFieldDefs: [region], cardFieldDefs: [], isAdmin: true, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+    return (
+      <>
+        <button type="button" aria-controls="lanes-menu-3124">Lanes</button>
+        <div id="lanes-menu-3124" hidden>
+          <LaneOrderControl variant="menu" statusHost={host} state={state} lanes={initial} isAdmin hiddenLaneCount={1} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: () => {} } : null} />
+        </div>
+        <div ref={setHost} data-testid="status-host-3124" />
+      </>
+    )
+  }
+  function Toggle() {
+    const [on, setOn] = useState(true)
+    return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><MenuHarness filterNotice={on} /></>
+  }
+  const renderMenu = (lsort = 'f:8') => render(<MemoryRouter initialEntries={[`/b/1?view=board&lsort=${lsort}`]}><Toggle /></MemoryRouter>)
+  const host = () => screen.getByTestId('status-host-3124')
+  const hostLines = () => Array.from(host().querySelectorAll<HTMLElement>('[data-status-line]'))
+
+  it('renders "N more" in the status host beside the lines, and it opens and closes the rest', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    const more = within(host()).getByRole('button', { name: '2 more status messages' })
+    expect(more).toHaveClass('sm:hidden')
+    // Nothing of it is left in the hidden menu.
+    expect(document.getElementById('lanes-menu-3124')!.querySelector('[data-status-more]')).toBeNull()
+    expect(hostLines().filter((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toHaveLength(2)
+    await user.click(more)
+    const less = within(host()).getByRole('button', { name: 'Show less: hide 2 status messages' })
+    expect(less).toHaveFocus()
+    expect(hostLines().some((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toBe(false)
+    await user.click(less)
+    expect(within(host()).getByRole('button', { name: '2 more status messages' })).toHaveFocus()
+  })
+
+  it('Escape on a phone closes the Lane order sheet before the Lanes sheet it sits in (ux-review)', () => {
+    const parentEscape = vi.fn(() => undefined)
+    function LanesSheetEscape() { useEscapeStack(parentEscape, 25); return null }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><LanesSheetEscape /><MenuHarness filterNotice={false} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: /^Sort lanes by:/, hidden: true }))
+    expect(screen.getByRole('dialog', { name: 'Lane order', hidden: true })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Lane order', hidden: true })).toBeNull()
+    expect(parentEscape).not.toHaveBeenCalled()
+  })
+
+  it('moves focus to the control that opens the Lanes menu, not the hidden sort trigger, when the focused "N more" goes away', () => {
+    // A link to a field this user can't use: no sort, so two lines (the fallback notice and the filter notice).
+    renderMenu('f:999')
+    expect(screen.getByText(/You can't use the field this link sorts by/)).toBeInTheDocument()
+    const more = within(host()).getByRole('button', { name: '1 more status message' })
+    act(() => more.focus())
+    fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Lanes' })).toHaveFocus()
   })
 })
