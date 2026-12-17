@@ -5648,7 +5648,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {/* Focus mode banner — sits outside the scroll container so it does not scroll away */}
       {focusedSwimlaneId !== null && !childrenMode && (
-        <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info-on-tint transition-opacity duration-150">
+        <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-info-on-tint transition-opacity duration-150">
           <svg className="w-3.5 h-3.5 text-info-on-tint shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="8" cy="8" r="3" />
             <line x1="8" y1="1" x2="8" y2="4" />
@@ -5657,7 +5657,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <line x1="12" y1="8" x2="15" y2="8" />
           </svg>
           <span className="text-info-on-tint">Focused on:</span>
-          <span className="font-medium text-info-on-tint truncate max-w-[24rem]">{focusedSwimlane?.name}</span>
+          <span className="font-medium text-info-on-tint min-w-[8ch] max-w-[24rem] break-words">{focusedSwimlane?.name}</span>
           {/* Persistent live region (only its text is conditional) so the cue is announced when rules change. */}
           <span role="status" className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap">
             {focusedLaneFailsRules && (
@@ -5666,8 +5666,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               </>
             )}
           </span>
-          <div className="flex-1" />
-          <button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <button onClick={exitFocus} className="ml-auto text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             Exit focus
           </button>
         </div>
