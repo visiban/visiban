@@ -411,12 +411,14 @@ export default function FilterPanel({
     setRecent(stored);
     setOpenActive(new Set(rows.filter((r) => r.value !== null).map((r) => r.id)));
     const first = stored.find((e) => entryText(e) !== null);
-    setDefaultGroup(first && first.kind === "cf" ? "custom" : "card");
+    // An active advanced filter (or "Matching any") opens Advanced, so nothing that narrows the board is hidden.
+    const advOpen = readAdvancedMemo() || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id));
+    // Custom fields live inside Advanced: default to it only when Advanced opens, else Card fields, so one group is always open up front.
+    setDefaultGroup(first && first.kind === "cf" && advOpen ? "custom" : "card");
     setGroupState(loadGroupState(board.id));
     setShowAll(new Set());
     setActiveFolded(false);
-    // An active advanced filter (or "Matching any") opens Advanced, so nothing that narrows the board is hidden.
-    setAdvancedOpen(readAdvancedMemo() || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id)));
+    setAdvancedOpen(advOpen);
   };
   const toggleAdvanced = () => {
     const next = !advancedOpen;

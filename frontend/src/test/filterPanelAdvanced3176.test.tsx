@@ -5,6 +5,7 @@ import FilterPanel from "../components/Board/FilterPanel";
 import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
 import type { FilterState } from "../components/Board/FilterBar";
 import type { BoardFull, Column } from "../types";
+import { recentKey } from "../utils/filterRecent";
 
 // #3176 — Search, Assignee and Label stay up front; custom fields, Lane filters, tracks, sub-columns and the And/Or
 // switch sit behind an "Advanced" disclosure that an active filter inside always opens.
@@ -167,5 +168,55 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     await u.click(advancedButton());
     expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
     expect(advancedButton()).toHaveAccessibleName("Advanced, 1 active");
+  });
+
+  // From 10 fields the panel is grouped; the session key is deliberately NOT set in these tests.
+  describe("on a grouped board (10 or more fields)", () => {
+    const manyDefs = Array.from({ length: 8 }, (_, i) => ({ id: 50 + i, name: `Field ${i + 1}`, field_type: "dropdown", choices: ["Gold", "Silver"], position: i, show_on_card: false }));
+    const groupedBoard = () => ({ id: 7, uid: "b7", name: "B", cards: [], swimlanes: [], labels: [], members: [], columns: [review], custom_field_definitions: manyDefs, swimlane_custom_field_definitions: [] }) as unknown as BoardFull;
+    const mount = (filters: FilterState = EMPTY_FILTER) => render(
+      <FilterPanel
+        board={groupedBoard()} filters={filters} onChange={vi.fn()} activeCount={countActiveFilters(filters)} icon={null}
+        savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
+        onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} currentUserId={9}
+      />,
+    );
+    beforeEach(() => { localStorage.clear(); });
+
+    it("is closed by default: no Custom fields group and no Tracks and sub-columns list", async () => {
+      const u = userEvent.setup();
+      mount();
+      await openPanel(u);
+      expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByTestId("filter-group-custom")).toBeNull();
+      expect(screen.queryByRole("list", { name: "Tracks and sub-columns" })).toBeNull();
+    });
+
+    it("an active custom field filter opens Advanced with the Custom fields group", async () => {
+      const u = userEvent.setup();
+      mount({ ...EMPTY_FILTER, customFields: { 50: { kind: "choice", values: ["Gold"] } } as never });
+      await openPanel(u);
+      expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("filter-group-custom")).toBeInTheDocument();
+    });
+
+    it("lists Sub-column and Track state in the Tracks and sub-columns list once opened", async () => {
+      const u = userEvent.setup();
+      mount();
+      await openPanel(u);
+      await u.click(advancedButton());
+      const list = screen.getByRole("list", { name: "Tracks and sub-columns" });
+      expect(within(list).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
+      expect(within(list).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    });
+
+    it("keeps Card fields open up front when the latest Recent entry is a custom field but Advanced is closed", async () => {
+      localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: "cf", defId: 50, value: "Gold" }]));
+      const u = userEvent.setup();
+      mount();
+      await openPanel(u);
+      expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("button", { name: /^Card fields\s*\d/ })).toHaveAttribute("aria-expanded", "true");
+    });
   });
 });
