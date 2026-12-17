@@ -2141,6 +2141,26 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // tab order matches the paint order, and before Block… on larger screens, where the title is painted first.
   const inRouter = useInRouterContext();
   const backParent = backToParentId != null && card.parent && !card.parent.hidden && card.parent.id === backToParentId ? card.parent : null;
+  // #3213: the header's controls sit in one `shrink-0` cluster (below) that never wraps, so the title block takes
+  // whatever width is left and wraps its own lines instead. No width here depends on font metrics: an earlier
+  // 6rem back link plus a 9.5rem title floor fitted the row by a few pixels on macOS and pushed Close to a second
+  // row with CI's wider Linux fonts.
+  // Opened from a parent's Children tab (#2209 Back link): "‹ <parent>" in place of "‹ Board". Full-screen it leads the
+  // first row and may shrink (`min-w-0`, its title wraps) so Block… and Close never leave that row; on the sheet it
+  // is its own line above the title, as wide as the title column, so a long parent title wraps there (#3213).
+  const backLink = backParent && (
+    <BackLink
+      inRouter={inRouter}
+      to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}${backScroll ? `&restore_scroll=${backScroll}` : ""}`}
+      aria-label={`Back to ${backParent.title}`}
+      data-testid="back-to-parent"
+      // #3128: a changed description holds the link; Discard follows it.
+      onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
+      className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 self-start max-w-full"} px-2 flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+    >
+      <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words">{backParent.title}</span>
+    </BackLink>
+  );
   const titleBlock = (
           <div className={`flex-1 min-w-0 ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">
             <input
@@ -2158,23 +2178,26 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}
-            <div className="flex items-center gap-0.5 mt-1 px-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0">
+              {/* The separator shares a wrapper with the lane name so a wrapped row never starts with a lone ›. */}
+              <span className="inline-flex items-center max-w-full">
               <button
                 onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded truncate max-w-[10rem]"
+                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
                 title={swimlane?.name}
               >
                 {swimlane?.name}
               </button>
               <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
+              </span>
               <button
                 onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 flex items-center truncate text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 max-w-full flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
               >
-                <span className="truncate max-w-[10rem]">{column?.name}</span>
-                {/* #3082: the sub-column of a split stage, truncated on its own so a long stage name never hides it. */}
-                {columnSubName && <span className="truncate max-w-[8rem] whitespace-pre">{` · ${columnSubName}`}</span>}
+                <span className="min-w-[8ch] max-w-[10rem] break-words">{column?.name}</span>
+                {/* #3082: the sub-column of a split stage, wrapped on its own so a long stage name never hides it. */}
+                {columnSubName && <span className="min-w-[8ch] max-w-[8rem] break-words whitespace-pre-wrap">{` · ${columnSubName}`}</span>}
               </button>
             </div>
             {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
@@ -2188,9 +2211,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 type="button"
                 data-testid="card-detail-parent-chip"
                 onClick={() => selectTab("children")}
-                className="mt-1.5 ml-1 inline-flex max-w-full items-center gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="mt-1.5 ml-1 inline-flex max-w-full items-center text-left gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                <span className="font-semibold text-fg truncate">{parentSingular(board.parent_name_singular)}</span>
+                <span className="font-semibold text-fg min-w-[8ch] break-words">{parentSingular(board.parent_name_singular)}</span>
                 <span aria-hidden="true">·</span>
                 <span className="sr-only">, </span>
                 <span className="shrink-0 tabular-nums">{card.children_rollup.total} {card.children_rollup.total === 1 ? "child" : "children"}</span>
@@ -2268,25 +2291,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         <div className={`flex h-full flex-col overflow-hidden ${anchored ? "rounded-[7px]" : ""}`}>
         {/* Header */}
         {/* Phone (#2401): the header wraps. Back to board, Block… and Close share the first line, and
-            the title and breadcrumb take the full second line, so a long lane or column name truncates
+            the title and breadcrumb take the full second line, so a long lane or column name wraps
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
             rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
         <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap" : ""}`}>
-          {backParent && (
-            // Opened from a parent's Children tab (#2209 Back link): "‹ <parent>" in place of "‹ Board".
-            <BackLink
-              inRouter={inRouter}
-              to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}${backScroll ? `&restore_scroll=${backScroll}` : ""}`}
-              aria-label={`Back to ${backParent.title}`}
-              data-testid="back-to-parent"
-              // #3128: a changed description holds the link; Discard follows it.
-              onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
-              className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-            >
-              <span aria-hidden="true">‹</span><span className="truncate">{backParent.title}</span>
-            </BackLink>
-          )}
+          {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
+              a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
+              non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
+          <div className={`flex min-w-0 flex-1 basis-full gap-3 ${fullscreen ? "items-center" : "items-start"}`}>
+          {fullscreen && backLink}
           {fullscreen && !backParent && (
             // Full-screen (<= 640px, frame 4): a 44px "Board" back control.
             // It closes the sheet like Close and Escape do.
@@ -2300,14 +2314,23 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <span aria-hidden="true">‹</span> Board
             </button>
           )}
-          {!fullscreen && titleBlock}
+          {!fullscreen && (
+            // The title column takes the width the controls leave and wraps its own lines (#3213).
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading">
+              {backLink}
+              {titleBlock}
+            </div>
+          )}
+          {/* #3213: Block…, Previous/Next, Dock and Close form one cluster that never wraps or shrinks, pinned to the
+              row's right edge, so they stay on the first row whatever the fonts, the back link or the title. */}
+          <div className="ml-auto flex shrink-0 self-start items-center gap-3" data-testid="card-detail-header-actions">
           {canBlock && !manuallyBlocked && (
             <button
               ref={(el) => { blockTriggerRef("block")(el); blockButtonRef.current = el; }}
               type="button"
               onClick={() => { setTab("details"); setBlockFormMode((m) => (m === "block" ? null : "block")); }}
               aria-expanded={blockFormMode === "block"}
-              className={`max-sm:min-h-11 ${fullscreen ? "ml-auto" : ""} px-3 py-1.5 -my-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+              className={`max-sm:min-h-11 px-3 py-1.5 -my-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               Block…
             </button>
@@ -2355,10 +2378,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           <button type="button"
             ref={closeButtonRef}
             onClick={requestClose}
-            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} ${fullscreen && !(canBlock && !manuallyBlocked) ? "ml-auto" : ""} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             title="Close"
             aria-label="Close"
           >×</button>
+          </div>
+          </div>
           {fullscreen && titleBlock}
         </div>
 

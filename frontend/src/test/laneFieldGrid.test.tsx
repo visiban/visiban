@@ -37,7 +37,7 @@ describe("LaneFieldGrid (#2354)", () => {
     expect(onBand).not.toHaveBeenCalled();
   });
 
-  it("renders every multi-select chip unclamped and titles clamped text and URLs", () => {
+  it("renders every value unclamped, so no text is left to a title alone (#2883)", () => {
     const choices = Array.from({ length: 12 }, (_, i) => `choice-${i}`);
     const fields = laneGridFields(
       lane([[1, JSON.stringify(choices)], [2, "https://example.com/a/very/long/path"], [3, "plain text value"]]),
@@ -48,7 +48,8 @@ describe("LaneFieldGrid (#2354)", () => {
     const dds = screen.getByTestId("swimlane-field-grid").querySelectorAll("dd");
     expect(dds[0]).not.toHaveClass("line-clamp-2");
     for (const c of choices) expect(within(dds[0] as HTMLElement).getByText(c)).toBeInTheDocument();
-    expect(dds[1]).toHaveClass("line-clamp-2");
+    for (const dd of dds) expect(dd.className).not.toMatch(/line-clamp|truncate/);
+    expect(dds[2]).toHaveClass("break-words");
     expect(dds[1].querySelector("[title]")).toHaveAttribute("title", "https://example.com/a/very/long/path");
     expect(dds[2].querySelector("[title]")).toHaveAttribute("title", "plain text value");
   });
