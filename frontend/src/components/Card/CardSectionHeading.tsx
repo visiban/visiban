@@ -28,6 +28,7 @@ const SECTION_HELD_REASON = "Stays open while something here needs attention";
  * disclosure pattern, so the heading list and the Tab order both reach it and
  * a screen reader hears "About, expanded". The chevron is the visual state
  * cue (fg-tertiary, at least 3:1); the count, "Label (N)", stays visible while collapsed, which is when it matters most.
+ * The count rises to fg-secondary while the row is hovered: fg-tertiary on bg-surface-hover is 4.04:1 in dark, under AA.
  */
 export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, held = false, onToggle }: Props) {
   const reasonId = `${id}-held`;
@@ -56,7 +57,7 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
           <span id={id}>{label}</span>
           {/* A real space, so the name reads "Links and files (3)". */}
           {count !== undefined && " "}
-          {count !== undefined && <span className="font-normal text-fg-tertiary">({count})</span>}
+          {count !== undefined && <span className="font-normal text-fg-tertiary group-hover/section:text-fg-secondary">({count})</span>}
         </span>
       </button>
       {/* `hidden`, so it is neither the heading's text nor the button's name; aria-describedby still reads it. */}
