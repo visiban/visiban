@@ -10,8 +10,17 @@ interface Props {
   /** "2/5" or "3"; omitted while unknown, like the section chips. */
   count?: string;
   open: boolean;
+  /**
+   * Held open by Rule A (#3175): the section shows an error or a required
+   * field, so the toggle stays focusable but is `aria-disabled` and says why,
+   * like the History filter's last pressed button, and ignores activation.
+   */
+  held?: boolean;
   onToggle: () => void;
 }
+
+/** Why a held-open heading does not collapse: its `title` and accessible description. */
+const SECTION_HELD_REASON = "Stays open while something here needs attention";
 
 /**
  * A Card-tab section heading that is also its disclosure (#3175): an h3
@@ -21,16 +30,20 @@ interface Props {
  * cue (fg-tertiary, at least 3:1); the count follows the `Label N` rule and
  * stays visible while collapsed, which is when it matters most.
  */
-export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, onToggle }: Props) {
+export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, held = false, onToggle }: Props) {
+  const reasonId = `${id}-held`;
   return (
     <h3 className="text-sm font-semibold text-fg">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
-        onClick={onToggle}
+        aria-disabled={held || undefined}
+        aria-describedby={held ? reasonId : undefined}
+        title={held ? SECTION_HELD_REASON : undefined}
+        onClick={() => { if (!held) onToggle(); }}
         data-testid={`card-section-toggle-${sectionKey}`}
-        className="group/section max-sm:min-h-11 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-0.5 text-left transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="group/section max-sm:min-h-11 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-0.5 text-left transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:cursor-default"
       >
         <svg
           aria-hidden="true"
@@ -47,6 +60,8 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
           {count !== undefined && <span className="font-normal text-fg-tertiary">{count}</span>}
         </span>
       </button>
+      {/* `hidden`, so it is neither the heading's text nor the button's name; aria-describedby still reads it. */}
+      {held && <span id={reasonId} hidden>{SECTION_HELD_REASON}</span>}
     </h3>
   );
 }

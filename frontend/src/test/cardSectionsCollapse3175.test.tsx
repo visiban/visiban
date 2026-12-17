@@ -262,6 +262,114 @@ describe('Rule A: a state to act on opens its section for this card only (#3175)
     expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
     expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual(['about', 'progress'])
   })
+
+  const stored = () => JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')
+  const HELD_REASON = 'Stays open while something here needs attention'
+
+  it('stays open when the state clears with focus inside, and the stored choice is untouched', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify([]))
+    const { rerender } = render(<CardDetail {...baseProps()} board={requiringBoard()} currentUser={alex} />)
+    const editor = screen.getByTestId('rich-text-editor')
+    editor.focus()
+    expect(document.activeElement).toBe(editor)
+    // The requirement clears (the field was filled): About must not collapse under the user.
+    rerender(<CardDetail {...baseProps()} board={makeBoard()} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('about')).not.toHaveAttribute('aria-disabled')
+    expect(body('about')).toBeVisible()
+    expect(body('about').contains(document.activeElement)).toBe(true)
+    expect(stored()).toEqual([])
+    // Released, it is an ordinary toggle again: collapsing it keeps "About collapsed".
+    fireEvent.click(toggle('about'))
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'false')
+    expect(stored()).toEqual([])
+  })
+
+  it('a held-open heading is aria-disabled, says why, and stays focusable', () => {
+    render(<CardDetail {...baseProps()} board={requiringBoard()} currentUser={alex} />)
+    const heading = toggle('about')
+    expect(heading).toHaveAttribute('aria-disabled', 'true')
+    expect(heading).toHaveAttribute('title', HELD_REASON)
+    expect(heading).toHaveAccessibleDescription(HELD_REASON)
+    // The reason is neither the button's name nor the heading's.
+    expect(heading).toHaveAccessibleName('About')
+    expect(screen.getByRole('heading', { level: 3, name: 'About' })).toContainElement(heading)
+    heading.focus()
+    expect(document.activeElement).toBe(heading)
+    expect(toggle('progress')).not.toHaveAttribute('aria-disabled')
+    expect(toggle('progress')).not.toHaveAccessibleDescription(HELD_REASON)
+  })
+
+  it('holds About open while a label save has failed, unstored', async () => {
+    const { createLabel } = await import('../api/boards')
+    ;(createLabel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(screen.getByRole('button', { name: /New label/ }))
+    const input = screen.getByLabelText('New label name')
+    fireEvent.change(input, { target: { value: 'Urgent' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(screen.getByText(/Failed to create label/)).toBeVisible())
+    expect(toggle('about')).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(toggle('about'))
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(stored()).toEqual(['about'])
+  })
+
+  it('opens Links and files when an upload fails, unstored', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(toggle('links')).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.change(screen.getByTestId('card-file-input'), { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } })
+    await waitFor(() => expect(toggle('links')).toHaveAttribute('aria-expanded', 'true'))
+    expect(toggle('links')).toHaveAttribute('aria-disabled', 'true')
+    expect(stored()).toEqual(['about'])
+  })
+
+  it('opens Progress when Time per stage fails to load, and keeps it open after a Retry that succeeds', async () => {
+    const { getCardMovements } = await import('../api/cards')
+    ;(getCardMovements as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByText('Failed to load time per stage. Please try again.')).toBeVisible()
+    fireEvent.click(within(screen.getByTestId('card-time-per-stage')).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByText('Failed to load time per stage. Please try again.')).toBeNull())
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('progress')).not.toHaveAttribute('aria-disabled')
+    expect(stored()).toEqual(['about'])
+  })
+
+  it('opens Links and files when the links fail to load, unstored', async () => {
+    const { getCardReferences } = await import('../api/cards')
+    ;(getCardReferences as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('links')).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByText(/Could not load links/)).toBeVisible()
+    expect(stored()).toEqual(['about'])
+  })
+
+  it('opens Connected when the relations fail to load, unstored', async () => {
+    const { getCardRelations } = await import('../api/cards')
+    ;(getCardRelations as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    // A blocked card starts with its Relations rows expanded, where the read failure shows.
+    render(<CardDetail {...baseProps()} card={makeCard({ blocker_count: 1 })} currentUser={alex} />)
+    await waitFor(() => expect(toggle('connected')).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByText(/Failed to load relations/)).toBeVisible()
+    expect(stored()).toEqual(['about'])
+  })
+
+  it('toggles Connected like any other section when nothing holds it', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(toggle('connected'))
+    expect(toggle('connected')).toHaveAttribute('aria-expanded', 'true')
+    expect(stored()).toEqual(['about', 'connected'])
+  })
 })
 
 describe('useCardSectionsOpenPref (#3175)', () => {

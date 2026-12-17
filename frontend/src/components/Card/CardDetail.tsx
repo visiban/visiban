@@ -390,11 +390,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [revealedSections, setRevealedSections] = useState<ReadonlySet<CardTabSectionKey>>(() => new Set());
   // Rule A (#3175): a section that can surface an error or a required-field
   // state opens itself, for this card only and unstored, while that state is
-  // present; a collapsed section must never hide something to act on.
+  // present; a collapsed section must never hide something to act on. The
+  // child panels report their own failures up (`onErrorChange`), as they do
+  // their counts.
+  const [timePerStageFailed, setTimePerStageFailed] = useState(false);
+  const [linksPanelError, setLinksPanelError] = useState(false);
+  const [connectedPanelError, setConnectedPanelError] = useState(false);
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
     if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
-    if (key === "progress") return checklistError !== null;
-    if (key === "links") return attachError !== null;
+    if (key === "progress") return checklistError !== null || timePerStageFailed;
+    if (key === "links") return attachError !== null || linksPanelError;
+    if (key === "connected") return connectedPanelError;
     return false;
   };
   const isSectionOpen = (key: CardTabSectionKey) => storedOpenSections.has(key) || revealedSections.has(key) || forcedOpenSection(key);
@@ -1617,6 +1623,20 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const entryRequiredFor = column && entryDetailLine
     ? { columnName: column.name, fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
     : null;
+  // Rule A (#3175): a section held open also counts as revealed on this card
+  // (never stored), so it stays open when the state clears. Otherwise filling
+  // the required field, or a retry that succeeds, would collapse the section
+  // under the user's focus and drop it to the page. Here, below `entryRequiredFor`,
+  // the last value `forcedOpenSection` reads, so every one is initialized.
+  const heldOpenKeys = (["about", "progress", "links", "connected"] as const).filter((k) => forcedOpenSection(k)).join(",");
+  useEffect(() => {
+    if (!heldOpenKeys) return;
+    setRevealedSections((prev) => {
+      const held = heldOpenKeys.split(",") as CardTabSectionKey[];
+      if (held.every((k) => prev.has(k))) return prev;
+      return new Set([...prev, ...held]);
+    });
+  }, [heldOpenKeys]);
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -2572,7 +2592,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-about-${card.id}`}
                 className="flex flex-col gap-6 pt-3"
               >
-                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} onToggle={() => toggleSection("about")} />
+                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} held={forcedOpenSection("about")} onToggle={() => toggleSection("about")} />
               {/* #3175: the body stays mounted while collapsed (`hidden`), so its fetches, counts and drafts keep running.
                   The `hidden` class goes with the attribute: a `flex` class would otherwise override it and show the body. */}
               <div id={`card-section-about-body-${card.id}`} data-card-section-body="about" hidden={!isSectionOpen("about")} className={`${isSectionOpen("about") ? "flex" : "hidden"} flex-col gap-6`}>
@@ -2872,7 +2892,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-progress-${card.id}`}
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((c) => c.key === "progress")?.count} open={isSectionOpen("progress")} onToggle={() => toggleSection("progress")} />
+                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((c) => c.key === "progress")?.count} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
               <div id={`card-section-progress-body-${card.id}`} data-card-section-body="progress" hidden={!isSectionOpen("progress")} className={`${isSectionOpen("progress") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Definition of done (#1101): the current column's policy, shown
                   for reference to every reader. Display-only — it never blocks
@@ -3085,7 +3105,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
               <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} focusRequest={staleFocus} onFocused={clearStaleFocus} />
-              <CardTimePerStage boardId={board.id} card={card} columns={board.columns} />
+              <CardTimePerStage boardId={board.id} card={card} columns={board.columns} onErrorChange={setTimePerStageFailed} />
               </div>
               </section>
 
@@ -3096,7 +3116,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 data-card-section="links"
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} open={isSectionOpen("links")} onToggle={() => toggleSection("links")} />
+                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
               <div id={`card-section-links-body-${card.id}`} data-card-section-body="links" hidden={!isSectionOpen("links")} className={`${isSectionOpen("links") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* MR/PR link (#352) — first in Links and files, above the list that
                   repeats its reference. Renders its own trailing divider, and
@@ -3130,6 +3150,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 demoReason={demoMode ? DEMO_LINK_REASON : undefined}
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
+                onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden
               />
@@ -3144,7 +3165,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
                 className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
               >
-                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} open={isSectionOpen("connected")} onToggle={() => toggleSection("connected")} />}
+                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
               {/* Hidden only behind its heading: with no heading there is nothing to show or toggle. */}
               <div id={`card-section-connected-body-${card.id}`} data-card-section-body="connected" hidden={showConnectedHeading && !isSectionOpen("connected")} className={`${showConnectedHeading && !isSectionOpen("connected") ? "hidden" : "flex"} flex-col gap-6`}>
               {/* Relations (#449) — the whole of the Connected section, last on the
@@ -3174,6 +3195,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 }
                 refreshSignal={refreshSignal}
                 onCountChange={setConnectedCount}
+                onErrorChange={setConnectedPanelError}
               />}
 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}

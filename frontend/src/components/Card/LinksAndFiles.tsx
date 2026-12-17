@@ -110,6 +110,8 @@ interface Props {
   refreshSignal?: number;
   /** The item count once loaded, null while loading or after a failed read (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
+  /** Whether a failed read or a failed removal is on screen, so CardDetail holds the section open (#3175 Rule A). */
+  onErrorChange?: (hasError: boolean) => void;
   formatDate: (iso: string) => string;
   /**
    * The card sheet's section heading already says "Links and files" (#3175):
@@ -123,7 +125,7 @@ export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate, onCountChange, headingHidden = false,
+    demoReason, refreshSignal = 0, formatDate, onCountChange, onErrorChange, headingHidden = false,
   } = props;
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -265,6 +267,8 @@ export default function LinksAndFiles(props: Props) {
   const loading = !!attachmentsLoading || !referencesLoaded;
   const knownCount = loading || loadFailed ? null : items.length;
   useEffect(() => { onCountChange?.(knownCount); }, [onCountChange, knownCount]);
+  const errorShown = loadFailed || !!removal.error;
+  useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 
   const message = status || removal.error || uploadError
     || (loadFailed ? "Could not load links. Reopen the card to try again." : null);
