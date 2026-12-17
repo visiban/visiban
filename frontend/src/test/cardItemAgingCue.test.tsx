@@ -261,8 +261,21 @@ describe('CardItem — per-column threshold (#2918)', () => {
       const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
       // #3200: the admin text carries the exact age, the limit and the source (no separate idle part).
       expect(tip).toContain(`${idle === 1 ? '1 day' : `${idle} days`} in Review, stale after ${limit === 1 ? '1 day' : `${limit} days`} (${source === 'column' ? 'set on this column' : 'board default'})`)
-      expect(tip).toContain('Review: age counts from entering the column')
+      expect(tip).toContain('Age counts from when the card entered the column')
       expect(tip).toMatch(idle >= limit ? /× the \d+d threshold/ : /warning at \d+d/)
+    },
+  )
+
+  it.each([[true], [false]])(
+    'card tooltip for a card released from planned names the release, not column entry (#3200), admin=%s',
+    (canConfigureColumns) => {
+      const column = col(14, 'column')
+      const card = makeCard({ column_entered_at: daysAgo(40), planned_released_at: daysAgo(15), last_moved_at: daysAgo(15), is_stale: true })
+      const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} canConfigureColumns={canConfigureColumns} />)
+      fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
+      const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
+      expect(tip).toContain('Age counts from when it was released from planned on')
+      expect(tip).not.toContain('entered the column')
     },
   )
 

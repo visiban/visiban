@@ -248,6 +248,7 @@ let capturedSettingsProps: {
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
   bandSlots?: number
+  initialStaleColumnId?: number; initialSetting?: string
 } = {}
 vi.mock('../components/Board/BoardSettingsModal', () => ({
   default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
@@ -6615,6 +6616,22 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'why-stale' } })) })
     expect(await screen.findByTestId('stale-why-dialog')).toBeInTheDocument()
     expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+  })
+
+  it('the stale dialog Change link opens Rules & limits on that card\'s column (#3200)', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'why-stale' } })) })
+    await screen.findByTestId('stale-why-dialog')
+    // The admin text already ends with the source; the dialog must not repeat it.
+    expect(screen.getByTestId('stale-why-dialog').textContent?.match(/set on this column|board default/g)?.length).toBe(1)
+    const columnId = mockBoardContextValue.board!.cards.find((c) => c.id === 2)!.column
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(await screen.findByTestId('settings-modal')).toBeInTheDocument()
+    expect(capturedSettingsProps.initialTab).toBe('rules')
+    expect(capturedSettingsProps.initialStaleColumnId).toBe(columnId)
+    expect(capturedSettingsProps.initialSetting).toBe('Stale card threshold')
   })
 
   it('holds a ?card= link to another card on this board until Discard', async () => {

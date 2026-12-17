@@ -1,7 +1,7 @@
 import ModalWrapper from "../shared/ModalWrapper";
 import type { Card, Column } from "../../types";
 import { staleWhyText } from "../../utils/staleClock";
-import { effectiveStaleDays, staleSourceLabel } from "../../utils/staleness";
+import { effectiveStaleDays } from "../../utils/staleness";
 
 interface Props {
   card: Card;
@@ -29,10 +29,10 @@ export default function StaleWhyDialog({ card, column, boardStalenessDays, userD
     <ModalWrapper open onClose={onClose} title="Why is this stale?" maxWidth="max-w-sm" placement="bottom">
       <div data-testid="stale-why-dialog" className="flex flex-col gap-3">
         <p className="text-sm text-fg">{text}</p>
-        {canConfigureColumns && limit !== null && (
+        {/* The admin text already ends with the source ("set on this column"), so only the link is added here. */}
+        {canConfigureColumns && limit !== null && onChange && (
           <p className="text-xs text-fg-secondary">
-            Source: {staleSourceLabel(column.staleness_source)}.{" "}
-            {onChange && (
+            {(
               <button
                 type="button"
                 className="inline-flex items-center rounded px-1 text-info underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"

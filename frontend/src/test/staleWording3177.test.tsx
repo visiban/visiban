@@ -140,6 +140,14 @@ describe("stale wording helper (#3177)", () => {
       expect(row).not.toHaveTextContent("entered the column");
     });
 
+    it("a reader's Status row for a released-from-planned card names the release, not column entry (#3200)", () => {
+      const releasedCard = { ...card, column_entered_at: ago(40), planned_released_at: ago(5) } as Card;
+      render(<CardStaleStatus card={releasedCard} column={column} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" canConfigureColumns={false} />);
+      const row = screen.getByTestId("card-stale-status");
+      expect(row).toHaveTextContent("since it was released from planned on");
+      expect(row).not.toHaveTextContent("entered the column");
+    });
+
     it("the dialog shows the reader text, or the admin text with a Change link", () => {
       const onChange = vi.fn();
       const { unmount } = render(<StaleWhyDialog card={card} column={column} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" canConfigureColumns={false} onClose={() => {}} onChange={onChange} />);

@@ -35,6 +35,20 @@ describe("card face width switch (#3200)", () => {
     expect(face()).toBe(text);
   });
 
+  it("lets a long column name wrap inside the card instead of pushing it wider", () => {
+    width = 300;
+    const long = { ...column, name: "Waiting on third-party security review and legal sign-off" } as Column;
+    const { container } = render(<CardItem card={card} density="comfortable" staleness_threshold_days={14} staleColumn={long} />);
+    const line = container.querySelector('[data-testid="card-status-line"]') as HTMLElement;
+    expect(line.textContent).toContain("in Waiting on third-party security review and legal sign-off");
+    // jsdom has no layout: assert the classes that let the line shrink and wrap (not shrink-0 / truncate).
+    expect(line.className).toContain("min-w-0");
+    expect(line.className).toContain("max-w-full");
+    expect(line.className).toContain("break-words");
+    expect(line.className).not.toContain("shrink-0");
+    expect(line.className).not.toContain("truncate");
+  });
+
   it("reserves room for the due date before comparing", () => {
     width = 250;
     expect(face({ ...card, due_date: "2099-01-01" })).toBe("Stale 14d");

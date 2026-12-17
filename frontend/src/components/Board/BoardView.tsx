@@ -1921,6 +1921,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const openStalenessSetting = useCallback(() => {
     setSettingsInitialTab("rules");
     setSettingsInitialSetting("Stale card threshold");
+    setSettingsStaleColumnId(undefined);
+    setShowSettings(true);
+  }, []);
+  // #3200: the "Why is this stale?" dialog's Change link opens the same section on that column's field.
+  const [settingsStaleColumnId, setSettingsStaleColumnId] = useState<number | undefined>(undefined);
+  const openStalenessForColumn = useCallback((columnId: number) => {
+    setSettingsInitialTab("rules");
+    setSettingsInitialSetting("Stale card threshold");
+    setSettingsStaleColumnId(columnId);
     setShowSettings(true);
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
@@ -1930,6 +1939,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setShowSettings(false);
     setSettingsInitialTab(undefined);
     setSettingsEntryColumnId(undefined);
+    setSettingsStaleColumnId(undefined);
     setSettingsInitialSetting(undefined);
     setSummaryWidgetsOpen({});
     setWebhookDeepLink(false);
@@ -4841,6 +4851,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onClose={closeSettings}
         initialTab={settingsInitialTab}
         initialEntryColumnId={settingsEntryColumnId}
+        initialStaleColumnId={settingsStaleColumnId}
         initialSetting={settingsInitialSetting}
         focusFirstStoppedWebhook={webhookDeepLink}
         webhookTakeOverReturn={webhookTakeOverReturn}
@@ -6265,7 +6276,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             userDateFormat={userDateFormat}
             canConfigureColumns={isAdmin}
             onClose={() => setWhyStaleCardId(null)}
-            onChange={isAdmin ? openStalenessSetting : undefined}
+            onChange={isAdmin ? () => openStalenessForColumn(whyColumn.id) : undefined}
           />
         );
       })()}

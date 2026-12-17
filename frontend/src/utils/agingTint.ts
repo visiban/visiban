@@ -1,4 +1,4 @@
-import { staleAtLimit, staleIdleAge } from "./staleness";
+import { staleAtLimit, staleClockNote, staleIdleAge } from "./staleness";
 /**
  * Card aging: a graduated severity ramp driven by how long a card has been
  * idle, measured in multiples of the board's `staleness_threshold_days` (#1841).
@@ -143,6 +143,9 @@ function isStaleStage(stage: AgingStage): boolean {
  * the idle and "stale at" parts (`staleIdleAge`, `staleAtLimit`) instead of asserting a verdict the badge does not
  * show. The ramp reports age, not that the card is stuck.
  */
+// #3200: the clock note follows the card's real clock start (released from planned, else column entry).
+const clockNote = (releasedOn: string | null | undefined): string => staleClockNote(releasedOn).replace(/\.$/, "");
+
 export function formatAgingTooltip(
   aging: AgingTint,
   thresholdDays: number,
@@ -155,13 +158,13 @@ export function formatAgingTooltip(
   // #2913: names the column whose number applies and where it comes from.
   // #3194: `reader` = the viewer cannot configure columns; the summary is then the fact alone and
   // the ramp numbers that would reveal the threshold (warning point, the multiple) are left out.
-  column?: { name: string; summary: string; reader?: boolean }
+  column?: { name: string; summary: string; reader?: boolean; releasedOn?: string | null }
 ): string | null {
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
   const parts: string[] = [];
   if (column?.reader) {
-    parts.push(column.summary, `${column.name}: age counts from entering the column`);
+    parts.push(column.summary, clockNote(column.releasedOn));
   } else if (column) {
     // #3177: lead with the shared stale sentence, then the idle time, then the ramp numbers the
     // sentence does not carry (warning point before the threshold, the multiple past it).
@@ -174,7 +177,7 @@ export function formatAgingTooltip(
       // Only when the server agrees: the summary then says "Stale after...", so the multiple cannot contradict it.
       parts.push(`${(Math.floor(aging.ratio * 10) / 10).toFixed(1)}× the ${thresh}d threshold`);
     }
-    parts.push(`${column.name}: age counts from entering the column`);
+    parts.push(clockNote(column.releasedOn));
   } else if (aging.stage === "warning") {
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never

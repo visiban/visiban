@@ -8,7 +8,7 @@ import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSu
 import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
-import { staleWhyText } from "../../utils/staleClock";
+import { staleClock, staleWhyText } from "../../utils/staleClock";
 import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
@@ -311,7 +311,12 @@ const LONG_PRESS_CLICK_GUARD_MS = 700;
 const longPressPeekPending = { id: 0, at: 0 };
 const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
-/** The due-date text that shares the status line (about "Overdue Nov 12"), reserved before the 180px check (#3200). */
+/**
+ * The due-date text that shares the status line (about "Overdue Nov 12"), reserved before the 180px check (#3200).
+ * An estimate, not a measurement: it was picked by hand while building #3200 (about the width of "Overdue Nov 12"
+ * at `text-xs` plus the gap) and never measured against every date format or locale, so a longer due-date label can
+ * exceed it and the long face may then be kept one step too long. Re-measure if the date formats change.
+ */
 const STALE_DUE_RESERVE_PX = 90;
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
@@ -573,11 +578,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const thresholdDays = columnDays ?? staleness_threshold_days;
   const aging = agingTint(inDoneColumn || columnDays === null ? null : agingReference(card), thresholdDays, stale_warning_pct);
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
+  const releasedOn = staleColumn ? staleClock(card, staleColumn as Column, userDateFormat)?.releasedOn ?? null : null;
   const agingTooltip = overlayClass !== null
     ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
         staleColumn && (canConfigureColumns
-          ? { name: staleColumn.name, summary: staleWhyText(card, staleColumn as Column, staleness_threshold_days, userDateFormat, true) ?? staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") }
-          : { name: staleColumn.name, reader: true, summary: staleReaderFact(aging.idleDays, staleColumn.name, columnDays, card.is_stale) }))
+          ? { name: staleColumn.name, releasedOn, summary: staleWhyText(card, staleColumn as Column, staleness_threshold_days, userDateFormat, true) ?? staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") }
+          : { name: staleColumn.name, reader: true, releasedOn, summary: staleReaderFact(aging.idleDays, staleColumn.name, columnDays, card.is_stale) }))
     : null;
   const hoverContentShown = peekVisible || (showTooltip && !!overlayClass && !!agingTooltip);
   hoverContentRef.current = hoverContentShown;

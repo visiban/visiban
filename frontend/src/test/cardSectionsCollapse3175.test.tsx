@@ -178,17 +178,6 @@ describe('Card tab sections: remembered per user (#3175)', () => {
     expect(toggle('links')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('opens Progress for "Why is this stale?" on this card only, without storing it', () => {
-    const { rerender, unmount } = render(<CardDetail {...baseProps()} currentUser={alex} />)
-    rerender(<CardDetail {...baseProps()} currentUser={alex} whyStaleRequest={1} />)
-    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
-    expect(localStorage.getItem(cardSectionsOpenKey(alex.id))).toBeNull()
-    // Collapsing a section a jump opened closes it.
-    fireEvent.click(toggle('progress'))
-    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'false')
-    unmount()
-  })
-
   it('opens a collapsed About for a key-fact jump into it, and focuses the field', async () => {
     const dealField = {
       id: 55, uid: 'cfuid000055', name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true,

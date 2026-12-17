@@ -70,11 +70,11 @@ const board = {
 const onSaveBoardDays = vi.fn();
 const onSaveColumn = vi.fn();
 
-function Harness({ isAdmin = true, data = board }: { isAdmin?: boolean; data?: BoardFull }) {
+function Harness({ isAdmin = true, data = board, initialColumnId }: { isAdmin?: boolean; data?: BoardFull; initialColumnId?: number }) {
   const [draft, setDraft] = useState(EMPTY_STALENESS_DRAFT);
   return (
     <BoardSettingsStalenessSection board={data} isAdmin={isAdmin} draft={draft} onDraftChange={setDraft}
-      onSaveBoardDays={onSaveBoardDays} onSaveColumn={onSaveColumn} />
+      onSaveBoardDays={onSaveBoardDays} onSaveColumn={onSaveColumn} initialColumnId={initialColumnId} />
   );
 }
 
@@ -163,6 +163,19 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     expect(screen.queryByTestId("stale-now-4")).toBeNull();
     expect(days("Parked")).toBeDisabled();
     expect(days("Parked")).toHaveValue("5");
+  });
+
+  it("focuses the days field of the column the stale dialog's Change link names (#3200)", () => {
+    render(<Harness initialColumnId={2} />);
+    expect(days("Review")).toHaveFocus();
+  });
+
+  it("leaves focus alone when no column is named, or the column has no days field (#3200)", () => {
+    const { unmount } = render(<Harness />);
+    expect(days("Review")).not.toHaveFocus();
+    unmount();
+    render(<Harness initialColumnId={3} />);
+    expect(days("Parked")).not.toHaveFocus();
   });
 
   it("previews a draft with 'was N' and Discard drops it", async () => {
