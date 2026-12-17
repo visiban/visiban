@@ -310,6 +310,8 @@ async function settledCalls(spy: { mock: { calls: unknown[] } }): Promise<number
     stable = now === last ? stable + 1 : 0
     last = now
   }
+  // A never-settling load must fail loudly here, not hand back a wrong baseline.
+  expect(stable, 'initial read never settled').toBeGreaterThanOrEqual(4)
   return last
 }
 
