@@ -8,6 +8,8 @@ import { useNavbarSearchLabel } from "../../hooks/useNavbarSearchLabel";
 import { DEMO_MARK_READ_REASON } from "../../constants/demoCopy";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { useNavDrawer } from "../../contexts/ShellNavContext";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { OPEN_DRAWER_ACCOUNT_EVENT } from "./shellNavModel";
 import { shouldIgnoreGlobalShortcut } from "../../utils/keyboard";
 import { LogoTile, MenuIcon, SearchIcon } from "./shellIcons";
 
@@ -33,11 +35,16 @@ interface Props {
    * at 1180px and up, at most 240px from 900px, an icon below 900px.
    */
   afterBreadcrumb?: React.ReactNode;
+  /**
+   * #3126 — on a phone board page (with `afterBreadcrumb`), the empty slots BoardView portals Live and Activity into,
+   * drawn on the header's second line around Notifications so the DOM order is the drawn order.
+   */
+  phoneHeaderSlots?: { live: React.ReactNode; activity: React.ReactNode };
   /** The root crumb's label; the board header reads "Boards /" (#3122). Defaults to "Home". */
   rootCrumbLabel?: string;
 }
 
-export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly, afterBreadcrumb, rootCrumbLabel = "Home" }: Props) {
+export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly, afterBreadcrumb, phoneHeaderSlots, rootCrumbLabel = "Home" }: Props) {
   // Hosted demo (#1193): mark-read is not on DEMO_ALLOWED_WRITES.
   const demoMode = useInstanceFlags().demo_mode;
   const [unreadCount, setUnreadCount] = useState(0);
@@ -47,6 +54,10 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const bellRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const searchLabel = useNavbarSearchLabel(searchBoardsOnly);
+  // #3126: below 640px a board page draws the two-line header, with no account menu (it is in the drawer).
+  const phoneBoard = useIsPhoneViewport() && !!afterBreadcrumb;
+  const phoneBoardRef = useRef(phoneBoard);
+  phoneBoardRef.current = phoneBoard;
   // The header carries the drawer's menu button (#2473); the shell shows its
   // fallback bar only while no header is registered.
   const drawer = useNavDrawer();
@@ -136,7 +147,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     return () => document.removeEventListener("mousedown", handler);
   }, [showBell]);
 
-  // `g u` chord shortcut — opens the user menu.
+  // `g u` chord shortcut — opens the user menu (on a phone board page, the drawer's account section).
   // `g` primes the chord for 1 s; `u` commits. Typing contexts are ignored by
   // the same helper as `[` and `?` (#2473).
   useEffect(() => {
@@ -151,7 +162,9 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
       if (e.key === "u" && primedAt && Date.now() - primedAt < 1000) {
         e.preventDefault();
         primedAt = 0;
-        setUserMenuOpen((v) => (v ? v : true));
+        // A phone board page has no account menu in its header (#3126): open the drawer at its account section.
+        if (phoneBoardRef.current) window.dispatchEvent(new CustomEvent(OPEN_DRAWER_ACCOUNT_EVENT));
+        else setUserMenuOpen((v) => (v ? v : true));
         return;
       }
       primedAt = 0;
@@ -174,16 +187,8 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     ? [{ label: rootCrumbLabel, href: "/" }, ...breadcrumb]
     : [{ label: "Home" }];
 
-  return (
-    <>
-      {/* #3126 (fixes #3079): on a phone board page the header is two lines with 16px gutters. Line 1: menu, the board
-          name (the switcher, wrapping to two lines), Search and Board actions ⋮. Line 2: star, health, Live, a spacer,
-          Notifications and Activity (below 360px Live shows its dot only, so line 2 still fits). The board's controls are portaled
-          into the header, so the line each one takes is set by flex order here (BOARD_HEADER_ORDER). */}
-      <header role="banner" data-two-line={afterBreadcrumb ? "phone" : undefined} className={`h-14 max-sm:relative bg-sunken border-b border-line flex items-center px-4 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1 max-sm:h-auto max-sm:flex-wrap max-sm:py-1 max-sm:gap-x-1 max-sm:gap-y-0.5" : "max-sm:h-12 max-sm:px-1 max-sm:gap-1"} shrink-0`}>
-        {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
-            Home is reached from the breadcrumb root and the drawer. */}
-        {drawer && (
+  const menuButton = (
+drawer && (
           <button
             ref={drawer.menuButtonRef}
             type="button"
@@ -192,13 +197,15 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             aria-expanded={drawer.open}
             aria-keyshortcuts="["
             title="Menu  ["
-            className={`${afterBreadcrumb ? "max-sm:order-1 max-sm:-ml-2 " : ""}inline-flex items-center gap-1.5 h-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 shrink-0 rounded-md border border-line-strong max-sm:border-transparent text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis justify-center`}
+            className={`${phoneBoard ? "-ml-2 " : ""}inline-flex items-center gap-1.5 h-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 shrink-0 rounded-md border border-line-strong max-sm:border-transparent text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis justify-center`}
           >
             <MenuIcon />
             <LogoTile className="w-[26px] h-[26px] max-sm:hidden" />
           </button>
-        )}
-        <nav aria-label="Breadcrumb" className={`flex items-center min-w-0 ${afterBreadcrumb ? "max-sm:contents" : "max-sm:flex-1"}`}>
+        )
+  );
+  const breadcrumbNav = (
+        <nav aria-label="Breadcrumb" className={`flex items-center min-w-0 ${phoneBoard ? "flex-1" : "max-sm:flex-1"}`}>
           {crumbs.map((item, i) => {
             const isLast = i === crumbs.length - 1;
             // Phones (and a board header below 900px, #3122) show only the last crumb, so its star and health controls always fit
@@ -226,24 +233,19 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
               </span>
             );
             return (
-              <span key={i} className={`flex items-center ${isLast && afterBreadcrumb ? "max-sm:contents " : ""}${i > 0 && !isLast && afterBreadcrumb ? "min-w-16 shrink-[100]" : "min-w-0"}${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
+              <span key={i} className={`flex items-center ${isLast && phoneBoard ? "flex-1 " : ""}${i > 0 && !isLast && afterBreadcrumb ? "min-w-16 shrink-[100]" : "min-w-0"}${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
                 {i > 0 && <span className="text-fg-faint mx-1.5 select-none max-sm:hidden" aria-hidden="true">/</span>}
                 {/* The last crumb is the page's only h1 (#2473). */}
-                {isLast ? <h1 className={`min-w-0 flex items-center text-sm${afterBreadcrumb ? " max-sm:order-2 max-sm:flex-1 max-sm:text-base" : ""}`}>{body}</h1> : body}
-                {item.suffix && <span data-testid={afterBreadcrumb ? "board-header-line2-start" : undefined} className={`flex items-center ${afterBreadcrumb ? "shrink-0 max-sm:order-6 max-sm:-ml-2" : "max-sm:shrink-0"}`}>{item.suffix}</span>}
+                {isLast ? <h1 className={`min-w-0 flex items-center text-sm${phoneBoard ? " flex-1 text-base" : ""}`}>{body}</h1> : body}
+                {/* A phone board header draws the suffix (star, health) at the start of line 2 instead. */}
+                {item.suffix && !(isLast && phoneBoard) && <span className={`flex items-center ${afterBreadcrumb ? "shrink-0" : "max-sm:shrink-0"}`}>{item.suffix}</span>}
               </span>
             );
           })}
         </nav>
-        {afterBreadcrumb}
-        {afterBreadcrumb && (
-          <>
-            {/* Phone board header: the break between the two lines, and line 2's spacer. */}
-            <span aria-hidden="true" className="hidden max-sm:block max-sm:order-5 max-sm:basis-full max-sm:h-0" />
-            <span aria-hidden="true" className="hidden max-sm:block max-sm:order-8 max-sm:flex-1" />
-          </>
-        )}
-        <div className={`flex-1 flex justify-center min-w-0 max-sm:flex-none [@media(pointer:coarse)]:min-w-12${afterBreadcrumb ? " max-sm:order-3" : ""}`}>
+  );
+  const searchBox = (
+        <div className={`flex-1 flex justify-center min-w-0 max-sm:flex-none [@media(pointer:coarse)]:min-w-12`}>
           {/* Global search entry (#852, #869). Dispatches visiban:open-palette
               which GlobalCommandPalette at the shell / board-page level
               listens for. The placeholder adapts per surface (see
@@ -268,11 +270,9 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             <kbd aria-hidden="true" className={`max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted${afterBreadcrumb ? " max-[1179px]:hidden" : ""}`}>{formatShortcut({ mod: true, key: "K" })}</kbd>
           </button>
         </div>
-        <div className={`flex items-center gap-3 max-sm:gap-0 shrink-0${afterBreadcrumb ? " max-sm:contents" : ""}`}>
-          {primaryAction}
-
-          {/* Notification bell */}
-          <div ref={bellRef} className={`relative max-sm:static${afterBreadcrumb ? " max-sm:order-9" : ""}`}>
+  );
+  const bell = (
+          <div ref={bellRef} className={`relative max-sm:static`}>
             <button
               type="button"
               onClick={openBell}
@@ -345,16 +345,54 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
               </div>
             )}
           </div>
+  );
 
-          {/* #3126 (epic #3121 decision 2): on a phone board page the account menu is in the navigation drawer. */}
-          <div className={afterBreadcrumb ? "max-sm:hidden" : "contents"}>
+  if (phoneBoard) {
+    // #3126 (fixes #3079): a phone board header is two lines with 16px gutters, built in DOM order so Tab follows
+    // the drawn order (shell-and-navigation § Phone toolbar sheets). Line 1: menu, the board name (the switcher,
+    // wrapping to two lines), Search and Board actions ⋮ (the page's slot). Line 2: star and health, Live, a
+    // spacer, Notifications and Activity. BoardView portals Live and Activity into the two line-2 slots. The
+    // account menu is in the navigation drawer (epic #3121 decision 2); G then U opens the drawer there.
+    return (
+      <header role="banner" data-two-line="phone" className="relative shrink-0 bg-sunken border-b border-line flex flex-col px-4 py-1 gap-y-0.5">
+        <div data-testid="board-header-line1" className="flex items-center gap-x-1 min-w-0">
+          {menuButton}
+          {breadcrumbNav}
+          {searchBox}
+          {afterBreadcrumb}
+        </div>
+        <div data-testid="board-header-line2" className="flex items-center gap-x-1 min-w-0">
+          {crumbs[crumbs.length - 1].suffix && <span data-testid="board-header-line2-start" className="flex items-center shrink-0 -ml-2">{crumbs[crumbs.length - 1].suffix}</span>}
+          {phoneHeaderSlots?.live}
+          <span aria-hidden="true" className="flex-1" />
+          {bell}
+          {phoneHeaderSlots?.activity}
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <>
+      <header role="banner" className={`h-14 bg-sunken border-b border-line flex items-center px-4 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1" : "max-sm:h-12 max-sm:px-1 max-sm:gap-1"} shrink-0`}>
+        {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
+            Home is reached from the breadcrumb root and the drawer. */}
+        {menuButton}
+        {breadcrumbNav}
+        {afterBreadcrumb}
+        {searchBox}
+        <div className="flex items-center gap-3 max-sm:gap-0 shrink-0">
+          {primaryAction}
+
+          {/* Notification bell */}
+          {bell}
+
           <UserMenu
             user={user}
             open={userMenuOpen}
             onOpenChange={setUserMenuOpen}
             onLogout={onLogout}
           />
-          </div>
         </div>
       </header>
 

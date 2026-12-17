@@ -1,0 +1,138 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useMemo, useRef, useState } from 'react'
+import { render, screen, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import Navbar from '../components/Layout/Navbar'
+import NavDrawer from '../components/Layout/NavDrawer'
+import { NavDrawerContext, ShellNavDataContext } from '../contexts/ShellNavContext'
+import type { ShellNavData } from '../contexts/ShellNavContext'
+import { ThemeProvider } from '../context/ThemeContext'
+import type { User } from '../types'
+
+// #3126 (fixes #3079): the phone board header is two lines built in DOM order, with no account menu; the account
+// menu's Help & docs, Theme and Sign out live in the drawer, and G then U opens the drawer there.
+
+vi.mock('../api/notifications', () => ({
+  listNotifications: vi.fn().mockResolvedValue([]),
+  getUnreadCount: vi.fn().mockResolvedValue(0),
+  markAllRead: vi.fn().mockResolvedValue(undefined),
+  markRead: vi.fn().mockResolvedValue(undefined),
+}))
+
+const user = { id: 1, username: 'jdoe', email: 'j@example.com', display_name: 'Jane Doe', is_site_admin: false } as unknown as User
+const navData = { loading: false, groups: [], boards: [], starredBoards: [] } as unknown as ShellNavData
+
+let phone = true
+const realMatchMedia = window.matchMedia
+beforeEach(() => {
+  phone = true
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(max-width: 639px)' ? phone : false,
+    media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+afterEach(() => { window.matchMedia = realMatchMedia })
+
+function Shell({ board = true, onLogout = vi.fn() }: { board?: boolean; onLogout?: () => void }) {
+  const [open, setOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const drawer = useMemo(() => ({ open, setOpen, toggle: () => setOpen((v) => !v), menuButtonRef, registerHeader: () => () => {} }), [open])
+  return (
+    <MemoryRouter initialEntries={['/boards/1']}>
+      <ThemeProvider>
+        <NavDrawerContext.Provider value={drawer}>
+          <ShellNavDataContext.Provider value={navData}>
+            <Navbar
+              user={user}
+              onLogout={onLogout}
+              onUserUpdated={vi.fn()}
+              afterBreadcrumb={board ? <div data-testid="board-header-actions"><button type="button">Board actions</button></div> : undefined}
+              phoneHeaderSlots={board ? { live: <div data-testid="board-header-live"><span>Live</span></div>, activity: <div data-testid="board-header-activity"><button type="button">Activity</button></div> } : undefined}
+              breadcrumb={[{ label: 'Roadmap', suffix: <button type="button">Star board</button> }]}
+            />
+            <NavDrawer user={user} onLogout={onLogout} />
+          </ShellNavDataContext.Provider>
+        </NavDrawerContext.Provider>
+      </ThemeProvider>
+    </MemoryRouter>
+  )
+}
+
+describe('phone board header (#3126)', () => {
+  it('draws two lines in DOM order: menu, name, Search, ⋮ / star, Live, spacer, Notifications, Activity', () => {
+    render(<Shell />)
+    const banner = screen.getByRole('banner')
+    expect(banner).toHaveAttribute('data-two-line', 'phone')
+    const line1 = within(screen.getByTestId('board-header-line1'))
+    const line2 = within(screen.getByTestId('board-header-line2'))
+    expect(line1.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Open navigation', expect.stringMatching(/^Search/), 'Board actions',
+    ])
+    expect(line1.getByRole('heading', { level: 1 })).toHaveTextContent('Roadmap')
+    expect(line2.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Star board', 'Notifications', 'Activity',
+    ])
+    expect(screen.getByTestId('board-header-line2-start')).toContainElement(screen.getByRole('button', { name: 'Star board' }))
+    // Live comes before the spacer and Notifications.
+    const live = screen.getByTestId('board-header-live')
+    expect(live.compareDocumentPosition(screen.getByRole('button', { name: 'Notifications' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // No CSS order and no display: contents anywhere in the header (shell-and-navigation § Phone toolbar sheets).
+    expect(banner.outerHTML).not.toMatch(/\border-\d|max-sm:contents/)
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).className).not.toMatch(/contents/)
+    // The account menu is in the drawer, not the header.
+    expect(within(banner).queryByRole('button', { name: /Account menu/ })).toBeNull()
+  })
+
+  it('a desktop board header keeps one row with the account menu', () => {
+    phone = false
+    render(<Shell />)
+    expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-line')
+    expect(screen.queryByTestId('board-header-line1')).toBeNull()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
+  })
+
+  it('a phone page without a board keeps its one-row header and account menu', () => {
+    render(<Shell board={false} />)
+    expect(screen.queryByTestId('board-header-line1')).toBeNull()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
+  })
+
+  it('the drawer holds Help & docs, Theme and Sign out', async () => {
+    const onLogout = vi.fn()
+    const u = userEvent.setup()
+    render(<Shell onLogout={onLogout} />)
+    await u.click(screen.getByRole('button', { name: 'Open navigation' }))
+    const account = within(screen.getByTestId('drawer-account'))
+    const help = account.getByRole('link', { name: /Help & docs/ })
+    expect(help).toHaveAttribute('target', '_blank')
+    expect(help.getAttribute('href')).toMatch(/^https?:/)
+    const theme = account.getByRole('group', { name: 'Theme' })
+    const light = within(theme).getByRole('button', { name: 'Light' })
+    expect(within(theme).getAllByRole('button')).toHaveLength(3)
+    await u.click(light)
+    expect(light).toHaveAttribute('aria-pressed', 'true')
+    expect(within(theme).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'false')
+    await u.click(account.getByRole('button', { name: 'Sign out' }))
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+
+  it('G then U opens the drawer at its account section on a phone board page', async () => {
+    const u = userEvent.setup()
+    render(<Shell />)
+    expect(screen.queryByTestId('drawer-account')).toBeNull()
+    await u.keyboard('g')
+    await u.keyboard('u')
+    const help = await screen.findByRole('link', { name: /Help & docs/ })
+    expect(help).toHaveFocus()
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('opening the drawer with its button still focuses Close, not the account section', async () => {
+    const u = userEvent.setup()
+    render(<Shell />)
+    await act(async () => { await u.click(screen.getByRole('button', { name: 'Open navigation' })) })
+    expect(screen.getByRole('button', { name: /Close/ })).toHaveFocus()
+  })
+})

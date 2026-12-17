@@ -10,15 +10,25 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { shouldIgnoreGlobalShortcut, shouldIgnoreShortcut } from "../../utils/keyboard";
 import { useNavDrawer, useShellNavData } from "../../contexts/ShellNavContext";
-import { boardTone, buildFlowIndex, DOWNSTREAM_PREVIEW, homeGroupName, stepIndentRem } from "./shellNavModel";
+import { useTheme } from "../../context/ThemeContext";
+import type { ThemePreference } from "../../context/ThemeContext";
+import { docsUrl } from "../../help/docsUrl";
+import { helpTopicForPath } from "../../help/pageTopic";
+import { boardTone, buildFlowIndex, OPEN_DRAWER_ACCOUNT_EVENT, DOWNSTREAM_PREVIEW, homeGroupName, stepIndentRem } from "./shellNavModel";
 import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLiveDownstream";
-import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
+import { ArrowTurnIcon, CloseIcon, ExternalIcon, FolderIcon, GearIcon, HelpIcon, HomeIcon, LogoTile, MonitorIcon, MoonIcon, ShieldIcon, SignOutIcon, SunIcon } from "./shellIcons";
 
 
 const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const ROW = `${ROW_BASE} min-h-9`;
 const ROW_IDLE = "text-fg-secondary hover:bg-surface-hover hover:text-fg";
 const ROW_ACTIVE = "bg-surface-active text-fg font-medium";
+// #3126: the account menu's theme buttons, for the drawer's phone account section (same order and names).
+const THEME_CHOICES: { value: ThemePreference; label: string; icon: ReactNode }[] = [
+  { value: "dark", label: "Dark", icon: <MoonIcon /> },
+  { value: "light", label: "Light", icon: <SunIcon /> },
+  { value: "system", label: "System", icon: <MonitorIcon /> },
+];
 
 // Which boards' downstream lists are open, and which show all rows, on this
 // device (#2643). Browser storage can be blocked or empty: the drawer then
@@ -84,9 +94,21 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
 
   // Opened with `[` from the page body, the trap has no opener: fall back to the menu button.
   useFocusTrap(panelRef, open, () => drawer?.menuButtonRef.current ?? null);
+  // #3126: G then U on a phone board page (no account menu in that header) opens the drawer at its account section.
+  const accountRef = useRef<HTMLLIElement>(null);
+  const focusAccount = useRef(false);
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    const onOpenAccount = () => { focusAccount.current = true; drawer?.setOpen(true); };
+    window.addEventListener(OPEN_DRAWER_ACCOUNT_EVENT, onOpenAccount);
+    return () => window.removeEventListener(OPEN_DRAWER_ACCOUNT_EVENT, onOpenAccount);
+  }, [drawer]);
+  useEffect(() => {
+    if (!open) return;
+    const account = focusAccount.current ? accountRef.current?.querySelector<HTMLElement>("a, button") : null;
+    focusAccount.current = false;
+    (account ?? closeRef.current)?.focus();
   }, [open]);
+  const { preference, setPreference } = useTheme();
 
   // Focus goes back to the menu button after the drawer (and its focus trap)
   // unmounts; focusing it before then would be pulled back into the trap.
@@ -412,9 +434,33 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
             </li>
             {/* #3126 (epic #3121 decision 2): below 600px the account menu lives here, not in the board header. */}
             {onLogout && (
-              <li className="sm:hidden" data-testid="drawer-account">
+              // Everything the account menu holds that a phone can use: Help & docs, Theme and Sign out (Settings
+              // and Site admin are the rows above; Keyboard shortcuts is left out, a phone has no keyboard).
+              <li ref={accountRef} className="sm:hidden" data-testid="drawer-account">
                 <p className="px-3 pt-2 pb-1 text-xs text-fg-tertiary truncate">Signed in as {userDisplayName(user) || user.username}</p>
+                <a href={docsUrl(helpTopicForPath(pathname))} target="_blank" rel="noopener noreferrer" className={`${ROW} ${ROW_IDLE}`}>
+                  <HelpIcon className="w-4 h-4 text-fg-tertiary" />
+                  <span className="flex-1">Help &amp; docs</span>
+                  <ExternalIcon className="w-3.5 h-3.5 text-fg-tertiary" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+                <div role="group" aria-label="Theme" data-testid="drawer-theme" className="flex items-center gap-2 px-3 min-h-11">
+                  <span aria-hidden="true" className="flex-1 text-sm text-fg-secondary">Theme</span>
+                  {THEME_CHOICES.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-label={t.label}
+                      aria-pressed={preference === t.value}
+                      onClick={() => setPreference(t.value)}
+                      className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${preference === t.value ? "bg-surface-active text-fg ring-1 ring-inset ring-line-emphasis" : "text-fg-tertiary hover:bg-surface-hover hover:text-fg"}`}
+                    >
+                      {t.icon}
+                    </button>
+                  ))}
+                </div>
                 <button type="button" onClick={() => { drawer?.setOpen(false); onLogout(); }} className={`${ROW} ${ROW_IDLE} w-full text-left`}>
+                  <SignOutIcon className="w-4 h-4 text-fg-tertiary" />
                   <span className="flex-1">Sign out</span>
                 </button>
               </li>

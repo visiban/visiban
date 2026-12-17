@@ -1393,7 +1393,19 @@ for (const width of [390, 320]) {
       // The account menu is not in the header; it is in the navigation drawer.
       await expect(banner.getByRole('button', { name: /Account menu/ })).toBeHidden()
       await banner.getByRole('button', { name: 'Open navigation' }).click()
-      await expect(page.getByTestId('drawer-account').getByRole('button', { name: 'Sign out' })).toBeVisible()
+      const account = page.getByTestId('drawer-account')
+      await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible()
+      // Everything else the account menu holds that a phone can use (the regression-check finding on #3126).
+      await expect(account.getByRole('link', { name: /Help & docs/ })).toBeVisible()
+      await expect(account.getByRole('group', { name: 'Theme' }).getByRole('button')).toHaveCount(3)
+      for (const b of await account.getByRole('group', { name: 'Theme' }).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
+      await expect(account).toBeHidden()
+      // G then U opens the drawer at the account section, not a hidden menu.
+      await page.locator('body').press('g')
+      await page.locator('body').press('u')
+      await expect(account.getByRole('link', { name: /Help & docs/ })).toBeFocused()
+      await page.keyboard.press('Escape')
       expect(await overlappingControls(page)).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     })

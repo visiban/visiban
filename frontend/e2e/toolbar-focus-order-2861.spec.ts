@@ -59,11 +59,39 @@ for (const children of [false, true]) {
     // #3125: Show as lives in View, so the toolbar starts with the tabs whatever the board.
     expect(stops[0].name).toContain('Board')
     inOrder(stops)
-    // #3126 moved Live, Activity and Board actions out of the toolbar into the two-line header. That header places
-    // its controls with flex `order` (shell-and-navigation § Phone board header and toolbar), so its Tab order is
-    // not its drawn order and is not asserted here; the toolbar above is.
+    // #3126 moved Live, Activity and Board actions out of the toolbar into the two-line header (asserted below).
     await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board actions' })).toHaveCount(0)
   })
+}
+
+// #3126 — the two-line phone board header is built in DOM order (no CSS `order`, no `display: contents`), so Tab
+// walks it as drawn: menu, board name, Search, Board actions ⋮, then star, health, Live, Notifications, Activity.
+for (const width of [390, 320]) {
+  for (const offline of [false, true]) {
+    test(`the phone board header's Tab order is its drawn order at ${width}px${offline ? ', offline' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await routeAuth(page)
+      await routeBoard(page, BOARD_FULL)
+      if (offline) await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => { ws.close({ code: 1006 }) })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.locator('[data-tour-step="live-indicator"]')).toBeVisible({ timeout: 10_000 })
+      const stops = await toolbarStops(page, 'header[role="banner"]')
+      const names = stops.map((s) => s.name)
+      // Reading order: a later stop is on a lower line, or further right on the same line.
+      for (let i = 1; i < stops.length; i++) {
+        const [a, b] = [stops[i - 1], stops[i]]
+        const sameRow = Math.abs(a.y - b.y) < 20
+        expect(sameRow ? b.x > a.x : b.y > a.y, `"${b.name}" follows "${a.name}" in Tab order but not on screen (${names.join(' | ')})`).toBe(true)
+      }
+      expect(names[0]).toBe('Open navigation')
+      const at = (re: RegExp) => names.findIndex((n) => re.test(n))
+      expect(at(/^Board actions/)).toBeGreaterThan(at(/^Search/))
+      expect(at(/^Notifications/)).toBeGreaterThan(at(/^Board actions/))
+      expect(names[names.length - 1]).toBe('Activity')
+      // Two lines: ⋮ ends line 1, Activity ends line 2.
+      expect(stops[stops.length - 1].y).toBeGreaterThan(stops[at(/^Board actions/)].y + 20)
+    })
+  }
 }
 
 // #2907 — at 320px the view tab strip must keep room for the current tab in every connection state. Offline, an

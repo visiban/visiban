@@ -38,7 +38,7 @@ import { useIsStale } from "../../hooks/useIsStale";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
 import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
 import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from "../../hooks/useToolbarGiveWay";
-import { BoardHeaderSlotContext } from "./boardHeaderSlot";
+import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./boardHeaderSlot";
 import {
   DndContext,
   DragOverlay,
@@ -3177,7 +3177,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3122: on a desktop board page, Live, Activity and Board actions ⋮ are portaled into the board header row,
   // which never collapses; on a phone (and with no page header) they stay in the toolbar row.
   const boardHeaderSlot = useContext(BoardHeaderSlotContext);
-  // #3126: on phones too, where the two-line header places each control by flex order (Navbar).
+  const phoneHeaderSlots = useContext(BoardHeaderPhoneSlotsContext);
+  // #3126: on phones too, split across the two-line header's slots (BoardHeaderPhoneSlotsContext).
   const actionsInHeader = boardHeaderSlot !== null;
   // #3123: the desktop toolbar row, measured for the give-way order (useToolbarGiveWay).
   const [controlsRowEl, setControlsRowEl] = useState<HTMLDivElement | null>(null);
@@ -4673,12 +4674,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are
   // built here, above the per-tab branches, and every branch mounts them. Before, only the Board branch mounted
   // them, and on the other tabs the toolbar held the view tabs alone.
-  const tierOneButtons = (
-    <>
-      {/* #2763, #3122: one name in both states, "Activity", matching its visible label; aria-pressed carries
-          open/closed. The drawer still holds the Full history entry point. It is also the tour's history step. */}
-      {/* #3126: on a phone the header places Activity at the end of line 2 and ⋮ at the end of line 1. */}
-      <span className="contents max-sm:flex max-sm:order-10 max-sm:-mr-2">
+  // #2763, #3122: one name in both states, "Activity", matching its visible label; aria-pressed carries
+  // open/closed. The drawer still holds the Full history entry point. It is also the tour's history step.
+  // #3126: on a phone board page Activity and ⋮ are portaled apart (Activity to the end of the header's line 2, ⋮ to
+  // the end of line 1), so each is its own element.
+  const activityButton = (
       <Tooltip content={`Activity (${formatShortcut({ mod: true, key: "\\" })})`}>
         <button type="button"
           ref={activityButtonRef}
@@ -4696,8 +4696,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <span className="max-[899px]:sr-only">Activity</span>
         </button>
       </Tooltip>
-      </span>
-      <span className="contents max-sm:flex max-sm:order-4 max-sm:-mr-2">
+  );
+  const boardActionsMenu = (
       <OverflowMenu
         // #3126: no Keyboard shortcuts item on phones (no keyboard to use them with).
         items={isPhone ? overflowItems.filter((item) => item.id !== "shortcuts") : overflowItems}
@@ -4712,7 +4712,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         triggerAriaKeyshortcuts="."
         footer={isAdmin ? "Opens with . from anywhere on the board." : "Rename and Board settings are for board admins."}
       />
-      </span>
+  );
+  const tierOneButtons = (
+    <>
+      {activityButton}
+      {boardActionsMenu}
     </>
   );
   const liveStatus = (
@@ -4723,7 +4727,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         iconOnlyOnPhone={!actionsInHeader}
         // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
-        className={actionsInHeader ? "sm:mr-1 max-sm:order-7" : "sm:mr-1 max-sm:contents"}
+        className={actionsInHeader ? "sm:mr-1" : "sm:mr-1 max-sm:contents"}
         status={socketStatus}
         lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
@@ -4860,13 +4864,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // actions ⋮ (#3122): portaled into the board header on a desktop board page, after the tabs on a phone (where Live
   // shows only when the connection is not healthy, hideWhenHealthyOnPhone) or when there is no page header.
   const tierOneControls = (
-    <div data-testid="board-actions" className={`flex items-center gap-1 max-[899px]:gap-0.5 shrink-0${actionsInHeader ? " max-sm:contents" : ""}`}>
+    <div data-testid="board-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0">
       {liveStatus}
       {tierOneButtons}
     </div>
   );
   // #3122: in the board header row on a desktop board page (a portal keeps their state, handlers and overlays here).
-  const tierOneRight = actionsInHeader && boardHeaderSlot ? createPortal(tierOneControls, boardHeaderSlot) : tierOneControls;
+  // #3126: a phone board page splits them across the two-line header's slots, in drawn order: ⋮ ends line 1, Live
+  // follows star and health on line 2, Activity ends line 2 (after Notifications). DOM order is then the Tab order.
+  const phoneSplit = actionsInHeader && isPhone && phoneHeaderSlots.live && phoneHeaderSlots.activity ? phoneHeaderSlots : null;
+  const tierOneRight = actionsInHeader && boardHeaderSlot
+    ? phoneSplit
+      ? (
+        <>
+          {createPortal(boardActionsMenu, boardHeaderSlot, "board-actions")}
+          {createPortal(liveStatus, phoneSplit.live as HTMLElement, "live")}
+          {createPortal(activityButton, phoneSplit.activity as HTMLElement, "activity")}
+        </>
+      )
+      : createPortal(tierOneControls, boardHeaderSlot)
+    : tierOneControls;
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
