@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted 2026-12-16 (owner sign-off, #1743); implemented as recommended (option B, docs only) on 2026-12-12. A group join and a group role change send no frame on the board channel, as described below. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite. |
 | **Date** | 2026-12-16 |
-| **Issues** | #1743 |
+| **Issues** | #1743, #2625 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
 

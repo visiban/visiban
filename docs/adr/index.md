@@ -1,6 +1,6 @@
 # Architecture decision records
 
-One file per architecture decision, numbered in the order it was recorded. Each record is individually linkable, shows its own history in `git log`, and can be found by number. A new decision is a new file, so it never edits a shared one (#1354). This directory replaces the single log that was `docs/architecture/decisions.md`; that page now links to each record, so old links keep working.
+One file per architecture decision, numbered in order: records 0001 to 0033 keep the former log's order, and later records are numbered in the order they are recorded. Each record is individually linkable, shows its own history in `git log`, and can be found by number. A new decision is a new file, so it never edits a shared one (#1354). This directory replaces the single log that was `docs/architecture/decisions.md`; that page now links to each record, so old links keep working.
 
 ## Records
 

@@ -3,7 +3,7 @@
 
 # Technology decisions
 
-This page used to hold every architecture decision in one running log. Since #1354 each decision is its own file under [`docs/adr/`](../adr/index.md), numbered and individually linkable. The headings below are kept so that old links and anchors still resolve; each points to the decision record.
+This page used to hold every architecture decision in one running log. Since #1354 each decision is its own file under [`docs/adr/`](../adr/index.md), numbered and individually linkable. The section headings (`##`) below and every explicit anchor are kept so that old links and anchors to them still resolve; each points to the decision record.
 
 ## Guiding principle
 
@@ -57,12 +57,11 @@ This page used to hold every architecture decision in one running log. Since #13
 
 [ADR 0013](../adr/0013-api-pagination-shapes.md)
 
+<a id="swimlane-comparison-2266"></a>
+<a id="bottleneck-overlay-459"></a>
 ## Flow metric definitions
 
 [ADR 0014](../adr/0014-flow-metric-definitions.md)
-
-<a id="swimlane-comparison-2266"></a>
-<a id="bottleneck-overlay-459"></a>
 
 ## Charting approach for the flow-metrics dashboard
 
@@ -112,11 +111,10 @@ This page used to hold every architecture decision in one running log. Since #13
 [ADR 0024](../adr/0024-public-demo-mode.md)
 
 <a id="group-membership-board-frames"></a>
+<a id="group-tree-move-board-frames"></a>
 ## Board-channel frames for a group join or group role change
 
 [ADR 0025](../adr/0025-group-membership-board-frames.md)
-
-<a id="group-tree-move-board-frames"></a>
 
 <a id="bounded-blocked-peer-fan-out"></a>
 ## Bounded blocked-peer fan-out
