@@ -209,6 +209,9 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     const { rerender } = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
     const box = screen.getByRole('checkbox', { name: 'Always show column rules on this board' })
     expect(box).toHaveAccessibleDescription(/What decides this: this board's lock if set, otherwise each person's own switch\./)
+    // Off: members are not told they can't hide the rules.
+    expect(box).not.toHaveAccessibleDescription(/can't hide/)
+    expect(box).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
     await act(async () => { fireEvent.click(box) })
     expect(save).toHaveBeenCalledWith(true)
     await act(async () => { fireEvent.click(box) })
@@ -217,5 +220,32 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     rerender(<BoardColumnRulesLock checked isAdmin={false} onChange={save} />)
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.getByTestId('board-column-rules-lock-value')).toHaveTextContent('Always show column rules on this board: On')
+    // On: the read-only text says members can't hide them.
+    expect(screen.getByTestId('board-column-rules-lock')).toHaveTextContent("Members can't hide them here.")
+    rerender(<BoardColumnRulesLock checked={false} isAdmin={false} onChange={save} />)
+    expect(screen.getByTestId('board-column-rules-lock')).not.toHaveTextContent("can't hide")
+  })
+
+  it('names the lock in the hint only while it is on', async () => {
+    const { default: BoardColumnRulesLock } = await import('../components/Board/BoardColumnRulesLock')
+    render(<BoardColumnRulesLock checked isAdmin onChange={vi.fn()} />)
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(/^Members can't hide them here\. What decides this/)
+  })
+
+  it('keeps focus while saving: aria-disabled, not disabled, and a second change is ignored', async () => {
+    const { default: BoardColumnRulesLock } = await import('../components/Board/BoardColumnRulesLock')
+    let resolve: () => void = () => {}
+    const save = vi.fn(() => new Promise<void>((r) => { resolve = r }))
+    render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
+    const box = screen.getByRole('checkbox')
+    box.focus()
+    await act(async () => { fireEvent.click(box) })
+    expect(box).not.toBeDisabled()
+    expect(box).toHaveAttribute('aria-disabled', 'true')
+    expect(box).toHaveFocus()
+    await act(async () => { fireEvent.click(box) })
+    expect(save).toHaveBeenCalledTimes(1)
+    await act(async () => { resolve() })
+    expect(box).not.toHaveAttribute('aria-disabled')
   })
 })

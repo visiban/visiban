@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 /**
  * Board settings › Rules & limits, beside the stale threshold (#3174): "Always show column rules on this
@@ -15,7 +15,12 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
   const [pending, setPending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = pending ?? checked;
+  // #3174: a ref, not just `pending`, so a second click in the same tick is ignored too.
+  const saving = useRef(false);
   const change = async (next: boolean) => {
+    // While a save is in flight the box is aria-disabled, not disabled (which would drop focus): ignore changes.
+    if (saving.current) return;
+    saving.current = true;
     setPending(next);
     setError(null);
     try {
@@ -23,6 +28,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
     } catch {
       setError("Couldn't save. Try again.");
     } finally {
+      saving.current = false;
       setPending(null);
     }
   };
@@ -34,7 +40,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
           <input
             type="checkbox"
             checked={value}
-            disabled={pending !== null}
+            aria-disabled={pending !== null ? true : undefined}
             aria-describedby={`${id}-hint`}
             onChange={(e) => void change(e.target.checked)}
             className="mt-0.5 h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -48,7 +54,9 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
         </p>
       )}
       <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
-        Members can&apos;t hide them here. What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
+        {/* #3174: "can't hide" is true only while the lock is on; off, each person's own switch decides. */}
+        {value ? "Members can't hide them here. " : "Off, each person chooses with View › Show column rules. "}
+        What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>
       {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
     </section>
