@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ToastProvider } from '../contexts/ToastContext'
-import React, { memo, Profiler, type ReactNode } from 'react'
+import React, { memo, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import BoardView from '../components/Board/BoardView'
@@ -144,15 +144,11 @@ function context(board: BoardFull): BoardContextType {
   }
 }
 
-// Every commit under BoardView, for the recorded cost figure.
-const commits = { n: 0, ms: 0 }
 function renderBoard() {
   mockBoardContextValue = context(makeBoard())
   return render(
     <ToastProvider>
-      <Profiler id="board" onRender={(_id, _phase, actual) => { commits.n += 1; commits.ms += actual }}>
-        <BoardView currentUser={fakeUser} />
-      </Profiler>
+      <BoardView currentUser={fakeUser} />
     </ToastProvider>,
   )
 }
@@ -203,7 +199,6 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
       [null, { '104:201': 1 }],
     ]
     const counts: number[] = []
-    commits.n = 0; commits.ms = 0
     for (const [target, expected] of steps) {
       clearCells()
       await moveOver(target)
