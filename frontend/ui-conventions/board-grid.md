@@ -498,7 +498,7 @@ The Board tab's Matrix layout (`DimensionMatrixView`, `DimensionMatrixPeek`, rul
 - The separators' hover "+" stays the mouse shortcut for inserting between columns.
 - The column kebab (admins) ends its edit group with "Insert column left" / "Insert column right" (separator before the pair, Delete column… keeps its own separator; #3115 renamed them).
 
-## Quiet defaults: who sees each 1.3 board element (#3174)
+## Quiet defaults audience table (#3174)
 
 Each element added to the board in 1.3 is either shown to everyone, kept for board admins, or shown on demand.
 "Show column rules" is `resolveColumnRules` (`utils/columnRulesVisibility.ts`): the board's
