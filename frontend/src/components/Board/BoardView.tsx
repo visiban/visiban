@@ -939,6 +939,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const {
     savedFilters,
     loading: savedFiltersLoading,
+    loaded: savedFiltersLoaded,
     saveFilter,
     removeFilter,
     hydrateFilter,
@@ -3089,10 +3090,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // filters or Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is client-side.
   const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
   useEffect(() => {
-    if (seedingUserId === null || savedFiltersLoading || advancedSeedDone(seedingUserId)) return;
+    // `loaded`, not `!loading`: the hook starts with loading=false, so the first commit would otherwise decide from recents alone.
+    if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId)) return;
     markAdvancedSeedDone(seedingUserId);
     if (shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) storeAdvancedOpen(true);
-  }, [seedingUserId, savedFiltersLoading, savedFilters, hydrateFilter, storeAdvancedOpen]);
+  }, [seedingUserId, savedFiltersLoaded, savedFilters, hydrateFilter, storeAdvancedOpen]);
   const { activeFilterId, appliedId: appliedFilterId, setAppliedId: setAppliedFilterId, display: appliedFilter } =
     useAppliedSavedFilter(effectiveFilters, savedFilters, savedAsFilters);
 

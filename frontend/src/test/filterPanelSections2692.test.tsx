@@ -6,7 +6,7 @@ import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
 import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull, User } from '../types'
-import { applyRecent, addedValues, clearFilterRecentPrefs, entryKey, isRecentActive, loadGroupState, loadRecent, recentKey, recordRecent } from '../utils/filterRecent'
+import { applyRecent, addedValues, clearFilterRecentPrefs, entryKey, isRecentActive, loadRecent, recentKey, recordRecent } from '../utils/filterRecent'
 
 // #3199 — Advanced opens at once here (the account's stored choice is open); its closed default is tested in filterPanelAdvanced3176.test.tsx.
 
@@ -256,10 +256,6 @@ describe('filterRecent store (#2692)', () => {
     expect(loadRecent(7, 9)).toEqual([])
     localStorage.setItem(recentKey(7, 9), JSON.stringify([{ kind: 'nope', value: 1 }]))
     expect(loadRecent(7, 9)).toEqual([])
-    localStorage.setItem('board:7:filter-groups', '[1]')
-    expect(loadGroupState(7)).toEqual({})
-    localStorage.setItem('board:7:filter-groups', 'not json')
-    expect(loadGroupState(7)).toEqual({})
   })
 
   it('never throws when storage is unavailable', () => {
@@ -267,7 +263,6 @@ describe('filterRecent store (#2692)', () => {
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     expect(() => recordRecent(7, 9, [{ kind: 'label', value: '1' }], () => true)).not.toThrow()
     expect(loadRecent(7, 9)).toEqual([])
-    expect(loadGroupState(7)).toEqual({})
     spy.mockRestore()
     get.mockRestore()
   })

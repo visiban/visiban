@@ -28,13 +28,16 @@ import {
 export function useSavedFilters(boardId: number) {
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
   const [loading, setLoading] = useState(false);
+  // True only after a successful fetch: a failed load must not look like "no saved filters" (#3199 seeding).
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
+    setLoaded(false);
     setError(null);
     listSavedFilters(boardId)
-      .then((filters) => setSavedFilters(filters))
+      .then((filters) => { setSavedFilters(filters); setLoaded(true); })
       .catch(() => setError("Failed to load saved filters."))
       .finally(() => setLoading(false));
   }, [boardId]);
@@ -162,5 +165,5 @@ export function useSavedFilters(boardId: number) {
     setSavedFilters((prev) => prev.filter((f) => f.id !== filterId));
   }, []);
 
-  return { savedFilters, loading, error, saveFilter, removeFilter, hydrateFilter, refreshFilters, onSavedFilterEvicted };
+  return { savedFilters, loading, loaded, error, saveFilter, removeFilter, hydrateFilter, refreshFilters, onSavedFilterEvicted };
 }

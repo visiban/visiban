@@ -127,6 +127,7 @@ const ACTIVE_COLLAPSE_AT = 6;
  * Priority, Parent (with Parent lane), custom fields, Entry requirements, Sub-column, Track state, Lane filters.
  * Search, Assignee, Label, Due date, Planned and Blocked stay up front. An active one is also listed under Active.
  */
+// Membership twin of filterUsesAdvancedField (utils/advancedFiltersSeed.ts): a new Advanced row must be added to both.
 const ADVANCED_ORDER = ["priority", "parent", "parentLane", "cf", "entry", "subColumn", "trackState", "lanes"] as const;
 const advancedRank = (rid: string): number => ADVANCED_ORDER.indexOf((rid.startsWith("cf:") ? "cf" : rid) as (typeof ADVANCED_ORDER)[number]);
 const isAdvancedRow = (rid: string): boolean => advancedRank(rid) >= 0;

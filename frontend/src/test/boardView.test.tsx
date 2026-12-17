@@ -329,10 +329,13 @@ vi.mock('../components/Board/ArchivedCardsPanel', async () => {
 // #2301 — the Filter panel lists these; tests that need a preset set them.
 let mockSavedFilters: { id: number; name: string; state_json: Record<string, unknown>; state_version: number; created_at: string }[] = []
 const mockHydrateFilter = vi.fn()
+// #3199 — the hook reports `loaded` only after a successful fetch; the default mimics a finished load.
+let mockSavedFiltersLoaded = true
 vi.mock('../hooks/useSavedFilters', () => ({
   useSavedFilters: () => ({
     savedFilters: mockSavedFilters,
     loading: false,
+    loaded: mockSavedFiltersLoaded,
     saveFilter: vi.fn(),
     removeFilter: vi.fn(),
     hydrateFilter: mockHydrateFilter,
@@ -6627,7 +6630,7 @@ describe('BoardView Advanced open state (#3199)', () => {
     mockHydrateFilter.mockReset()
     mockHydrateFilter.mockReturnValue(highFilter)
   })
-  afterEach(() => { mockSavedFilters = [] })
+  afterEach(() => { mockSavedFilters = []; mockSavedFiltersLoaded = true })
 
   it('seeds Advanced open once when a saved filter uses a field that moved behind it', async () => {
     const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
@@ -6637,6 +6640,30 @@ describe('BoardView Advanced open state (#3199)', () => {
     render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
     await Promise.resolve()
     expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('waits for the saved-filter fetch: first commit has loading=false and no filters, then they arrive', async () => {
+    const saved = mockSavedFilters
+    mockSavedFilters = []
+    mockSavedFiltersLoaded = false
+    const user = { id: 7, advanced_filters_open: false } as never
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    // Not marked done by the empty first commit, and a failed fetch (loaded stays false) never marks it either.
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    mockSavedFilters = saved
+    mockSavedFiltersLoaded = true
+    rerender(<BoardView {...defaultProps()} currentUser={user} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
+  })
+
+  it('never seeds in demo mode, even when a saved filter uses an Advanced field', async () => {
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />, { wrapper: flagsWrapper({ demo_mode: true }) })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
   })
 
   it('does not seed when no saved filter uses an Advanced field, or the account already stores true', async () => {

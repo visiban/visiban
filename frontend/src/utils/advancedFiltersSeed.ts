@@ -11,6 +11,7 @@ import type { RecentEntry } from "./filterRecent";
  */
 const SEEDED_KEY = (userId: number) => `visiban:advanced-filters-seeded:${userId}`;
 
+/** Membership twin of ADVANCED_ORDER in FilterPanel.tsx: a new Advanced row must be added to both. */
 /** True when a filter state narrows by a field that now sits in Advanced (or uses "Matching any"). */
 export function filterUsesAdvancedField(f: Partial<FilterState>): boolean {
   return (f.priorities?.length ?? 0) > 0
