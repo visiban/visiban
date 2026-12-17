@@ -98,7 +98,8 @@ test.describe('board phone layout', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
     const small = await smallControls(page, ['[data-testid="phone-board"]', '[data-testid="show-chips"]', '[role="banner"]', '[data-testid="shell-fallback-bar"]', 'nav[aria-label="Board toolbar"]'])
-    expect(small).toEqual([])
+    // The quick-filter chips are 32px on a fine pointer and 44px on a coarse one (#3123); this project has no touch.
+    expect(small.filter((c) => !/^BUTTON (Overdue|Stale|Due soon)/.test(c))).toEqual([])
     expect(await overlappingControls(page)).toEqual([])
     const faces = await page.locator('[data-testid="phone-board"] [data-card-id]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
     expect(faces.length).toBeGreaterThan(0)
@@ -121,12 +122,13 @@ test.describe('board phone layout', () => {
       const box = (await ctl.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(390)
-      expect(box.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1)
+      // Star and Health are on header line 2 now (#3126), under the name.
+      expect(box.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1)
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5)
     }
     // The name truncates with an ellipsis instead of pushing the controls out.
-    // The board switcher's label span carries the truncation (#2473).
-    expect(await nameBtn.locator('span.truncate').evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')).toBe(true)
+    // The name wraps to two lines and clamps with an ellipsis (#3126).
+    expect(await nameBtn.getByTestId('board-name-text').evaluate((el) => getComputedStyle(el).webkitLineClamp)).toBe('2')
     expect(await overlappingControls(page)).toEqual([])
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
@@ -152,35 +154,57 @@ test.describe('board phone layout', () => {
     expect((await markAll.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
   })
 
-  test('the header and toolbar show icon buttons for Search, Activity and Filter, with names and the four tabs (#2333)', async ({ page }) => {
+  test('the header and toolbar show Search, Activity, Board actions, labeled Filters, Lanes and View, and the tabs (#2333, #3126)', async ({ page }) => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
-    // View has no button of its own on phones: the Filter button opens it (#2340).
-    await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', 'Activity', 'Board actions']) {
-      const btn = toolbar.getByRole('button', { name })
+    const banner = page.getByRole('banner')
+    // Filters, Lanes and View are labeled buttons in the toolbar's action row (#3126); Activity and Board actions are in the header.
+    for (const btn of [toolbar.getByRole('button', { name: /^Filters/ }), toolbar.getByTestId('lanes-menu-trigger'), toolbar.getByTestId('view-menu-trigger')]) {
+      await expect(btn).toBeVisible()
+      expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await expect(btn).not.toHaveText('')
+    }
+    for (const name of ['Activity', 'Board actions']) {
+      const btn = banner.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
       expect(box!.width).toBeGreaterThanOrEqual(43.5)
       expect(box!.height).toBeGreaterThanOrEqual(43.5)
-      // Icon-only: the visible label is gone, the accessible name stays.
-      expect(box!.width).toBeLessThan(60)
     }
     for (const tab of ['Board', 'Summary', 'Analytics']) {
       await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}(?! actions)`) })).toBeVisible()
     }
-    await expect(page.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Notifications/ })).toBeVisible()
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Open navigation' })).toBeVisible()
+    await expect(banner.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
+    await expect(banner.getByRole('button', { name: /^Notifications/ })).toBeVisible()
+    await expect(banner.getByRole('button', { name: 'Open navigation' })).toBeVisible()
   })
 
-  test('the navigation bar and the app header are one row, over the toolbar and tabs (#2344)', async ({ page }) => {
+  test('quick filters draw once, in the toolbar, and Collapse all lives only in the Lanes sheet (#3124, #3126)', async ({ page }) => {
+    const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
+    // The old phone Show row (All cards chip and a Collapse all lanes button above the column picker) is gone.
+    await expect(page.getByTestId('show-chips')).toHaveCount(1)
+    await expect(toolbar.getByRole('group', { name: 'Quick filters' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Show' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^All cards/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(Collapse|Expand) all lanes$/ })).toHaveCount(0)
+    const chips = await toolbar.getByRole('group', { name: 'Quick filters' }).boundingBox()
+    const picker = await page.getByTestId('phone-column-switcher').boundingBox()
+    expect(chips!.y + chips!.height).toBeLessThanOrEqual(picker!.y)
+    await toolbar.getByTestId('lanes-menu-trigger').click()
+    const sheet = page.getByRole('dialog', { name: 'Lanes' })
+    const collapse = sheet.getByRole('button', { name: 'Collapse all' })
+    await expect(collapse).toBeVisible()
+    expect((await collapse.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    await expect(page.getByRole('button', { name: /^Collapse all/ })).toHaveCount(1)
+  })
+
+  test('the navigation bar and the app header share line 1, over the toolbar and tabs (#2344, #3126)', async ({ page }) => {
     await expect(page.getByTestId('shell-fallback-bar')).toHaveCount(0)
     const banner = page.getByRole('banner')
     const hamburger = banner.getByRole('button', { name: 'Open navigation' })
     const nameBtn = banner.getByRole('button', { name: `${BOARD_FULL.name}, switch board` })
     const search = banner.getByRole('button', { name: /^Search/ })
     const [hb, nb, sb, bb] = await Promise.all([hamburger.boundingBox(), nameBtn.boundingBox(), search.boundingBox(), banner.boundingBox()])
-    // One row: the hamburger, the board name and the header icons share a line.
+    // Line 1: the hamburger, the board name and Search share a line.
     for (const box of [hb!, nb!, sb!]) {
       expect(box.y).toBeGreaterThanOrEqual(bb!.y - 1)
       expect(box.y + box.height).toBeLessThanOrEqual(bb!.y + bb!.height + 1)
@@ -188,55 +212,53 @@ test.describe('board phone layout', () => {
     expect(hb!.x + hb!.width).toBeLessThanOrEqual(nb!.x + 1)
     expect(nb!.x + nb!.width).toBeLessThanOrEqual(sb!.x + 1)
     expect(bb!.y).toBeLessThan(1)
-    // Header row, then one toolbar row (tabs plus Filter, Activity and More): the separate navigation bar no longer adds a third (#2348).
+    // The header is two lines (#3126); the toolbar sits under it.
     const toolbar = (await page.getByRole('navigation', { name: 'Board toolbar' }).boundingBox())!
-    expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(96)
+    expect(toolbar.y).toBeGreaterThanOrEqual(bb!.y + bb!.height - 1)
     await hamburger.click()
     await expect(page.getByRole('dialog', { name: 'Main navigation' })).toBeVisible()
   })
 
-  test('the header and toolbar stay on one row, 44px, without overlap in dark mode (#2344)', async ({ page }) => {
+  test('the header and toolbar stack without overlap, 44px, in dark mode (#2344, #3126)', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.reload()
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const toolbar = (await page.getByRole('navigation', { name: 'Board toolbar' }).boundingBox())!
-    expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(96)
+    const banner = (await page.getByRole('banner').boundingBox())!
+    expect(toolbar.y).toBeGreaterThanOrEqual(banner.y + banner.height - 1)
     expect(await overlappingControls(page)).toEqual([])
-    expect(await smallControls(page, ['[role="banner"]', 'nav[aria-label="Board toolbar"]'])).toEqual([])
+    const small = await smallControls(page, ['[role="banner"]', 'nav[aria-label="Board toolbar"]'])
+    expect(small.filter((c) => !/^BUTTON (Overdue|Stale|Due soon)/.test(c))).toEqual([])
   })
 
-  test('the Filter button opens the View options too, and focus comes back to it (#2340)', async ({ page }) => {
-    const filter = page.getByRole('button', { name: 'Filters and view options' })
-    await filter.click()
-    const filterPanel = page.getByTestId('filter-panel')
-    await expect(filterPanel).toBeVisible()
-    await filterPanel.getByRole('button', { name: 'View options' }).click()
-    await expect(filterPanel).toBeHidden()
-    const viewPanel = page.getByRole('dialog', { name: 'View options' })
+  test('the View button opens the View options sheet, and focus comes back to it (#2340, #3126)', async ({ page }) => {
+    const view = page.getByTestId('view-menu-trigger')
+    await view.click()
+    const viewPanel = page.getByRole('dialog', { name: /^View(?: options)?$/ })
     await expect(viewPanel).toBeVisible()
     await expect(viewPanel.getByRole('group', { name: 'Card density' })).toBeVisible()
     const box = (await viewPanel.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(390)
-    // The panel takes focus on open; Escape closes it and returns focus to the Filter button.
+    // The panel takes focus on open; Escape closes it and returns focus to the View button.
     await expect.poll(() => viewPanel.evaluate((el) => el.contains(document.activeElement))).toBe(true)
     await page.keyboard.press('Escape')
     await expect(viewPanel).toBeHidden()
-    await expect(filter).toBeFocused()
+    await expect(view).toBeFocused()
   })
 
-  test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
-    const filter = page.getByRole('button', { name: 'Filters and view options' })
+  test('the Filter panel is a full-screen sheet, Done returns focus (#2697, #3199)', async ({ page }) => {
+    const filter = page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ })
     await filter.click()
     const sheet = page.getByTestId('filter-panel')
-    await expect(sheet).toHaveAttribute('data-sheet', 'open')
+    await expect(sheet).toHaveAttribute('data-sheet', 'full')
     const vh = page.viewportSize()!.height
     await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height) }).toBe(vh)
     const box = (await sheet.boundingBox())!
     expect(box.x).toBe(0)
     expect(Math.round(box.width)).toBe(390)
-    expect(Math.abs(box.height - vh * 0.82)).toBeLessThanOrEqual(2)
+    expect(Math.abs(box.height - vh)).toBeLessThanOrEqual(2)
     await expect(page.getByTestId('filter-sheet-scrim')).toBeVisible()
     // The Custom range editor's date inputs are 44px too (#2742).
     await sheet.getByRole('button', { name: /^Due date/ }).first().click()
@@ -249,6 +271,22 @@ test.describe('board phone layout', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
     await expect(filter).toBeFocused()
+  })
+
+  test('the Filter sheet fits 390 and 320 wide and its handle sits inside the header (#3214)', async ({ page }) => {
+    for (const [w, h] of [[390, 844], [320, 568]] as const) {
+      await page.setViewportSize({ width: w, height: h })
+      await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
+      const sheet = page.getByTestId('filter-panel')
+      await expect(sheet).toHaveAttribute('data-sheet', 'full')
+      const header = page.getByTestId('filter-panel-header')
+      const hb = (await header.boundingBox())!
+      const handle = (await page.getByTestId('filter-sheet-handle').boundingBox())!
+      expect(handle.y).toBeGreaterThanOrEqual(hb.y)
+      expect(Math.round(hb.width)).toBe(w)
+      await sheet.getByRole('button', { name: 'Done' }).click()
+      await expect(sheet).toBeHidden()
+    }
   })
 
   test('every control in the open panels, menus, drawer and notifications is at least 44px (#2341)', async ({ page }) => {
@@ -268,7 +306,7 @@ test.describe('board phone layout', () => {
     await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [def(1, 'Estimate', 'number'), def(2, 'Review by', 'date')] } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}?f_blocked=1`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     const filterPanel = page.getByTestId('filter-panel')
     await sweep('[data-testid="filter-panel"]')
     // Custom-field rows (number, date) sit behind the Advanced disclosure (#3176).
@@ -281,7 +319,9 @@ test.describe('board phone layout', () => {
     await filterPanel.getByRole('button', { name: 'Save filter' }).click()
     await expect(filterPanel.getByLabel('Save current filters as:')).toBeVisible()
     await sweep('[data-testid="filter-panel"]')
-    await filterPanel.getByRole('button', { name: 'View options' }).click()
+    await filterPanel.getByRole('button', { name: 'Done' }).click()
+    await expect(filterPanel).toBeHidden()
+    await page.getByTestId('view-menu-trigger').click()
     await sweep('[data-testid="view-menu-panel"]')
     // The Preset and Overlay option menus render at document.body, outside the View panel.
     const viewPanel = page.getByTestId('view-menu-panel')
@@ -299,9 +339,6 @@ test.describe('board phone layout', () => {
     await page.getByRole('button', { name: 'Board actions' }).click()
     await sweep('[role="menu"]')
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: /Account menu/ }).click()
-    await sweep('[role="menu"]')
-    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /^Notifications/ }).click()
     await expect(page.getByText('Ada moved Fix login to Done')).toBeVisible()
     await sweep('[role="banner"] .shadow-xl')
@@ -313,7 +350,7 @@ test.describe('board phone layout', () => {
   test('a single-select facet menu is not clipped by the sideways-scrolling filter bar (#2697)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     await barSettled(page)
@@ -346,7 +383,7 @@ test.describe('board phone layout', () => {
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const rowHeights = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
     // Facet menus render at document.body, so they carry their own rules. The option's checkbox is a decorative 16px mark inside a 44px row (intended).
-    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     await barSettled(page)
@@ -405,72 +442,20 @@ test.describe('board phone layout', () => {
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
   })
 
-  test('the tab strip scrolls and fades its right edge instead of clipping silently (#2348)', async ({ page }) => {
+  test('the tab strip is equal-width tabs that never scroll or fade, Lens included (#2348, #3126)', async ({ page }) => {
     // Only the toolbar is under test: the Analytics body may show its error state.
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => route.abort('connectionrefused'))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const strip = page.getByTestId('view-tab-strip')
-    const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right, fade: el.getAttribute('data-fade') }))
-    expect(m.sw).toBeGreaterThan(m.cw)
-    expect(m.fade).toBe('true')
-    const filter = await page.getByRole('button', { name: 'Filters and view options' }).boundingBox()
-    expect(m.right).toBeLessThanOrEqual(filter!.x + 0.5)
-    // Switching to the last tab scrolls it into view.
+    const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, fade: el.getAttribute('data-fade') }))
+    expect(m.sw).toBeLessThanOrEqual(m.cw)
+    expect(m.fade).toBeNull()
     await page.getByRole('button', { name: 'Analytics' }).click()
-    // Each view mounts its own strip, so the click remounts it: wait for the new strip's Analytics tab to be the
-    // active one (aria-current="page") before measuring, since boundingBox() does not auto-wait.
     const analyticsTab = page.getByTestId('view-tab-strip').getByRole('button', { name: 'Analytics' })
     await expect(analyticsTab).toHaveAttribute('aria-current', 'page')
-    await expect(strip).toBeVisible()
-    // The scroll-into-view may settle over more than one frame.
-    await expect(async () => {
-      const analytics = await analyticsTab.boundingBox()
-      const box = await strip.boundingBox()
-      expect(analytics).not.toBeNull()
-      expect(box).not.toBeNull()
-      expect(analytics!.x + analytics!.width).toBeLessThanOrEqual(box!.x + box!.width + 1)
-    }).toPass({ timeout: 5_000 })
-  })
-
-  test('the tab strip fade turns on once the Lens tab mounts late, with no scroll or resize (#2395)', async ({ page }) => {
-    // #2876: this only fails without the late-tab observer if nothing else re-measures. So: the
-    // Summary view (its toolbar is the strip alone, so the strip's own box never changes when the tab
-    // arrives; the Board view switches to Lens and drops its icons, which resizes the strip), at a
-    // width where Board, Summary and Analytics fit and a fourth Lens tab does not. Without the Analytics
-    // Beta chip (#2647) the three tabs take 227px and all four 284px in the CI image; 280px gives a 256px
-    // strip, about 28px from either edge, so font differences cannot flip the result.
-    await page.setViewportSize({ width: 280, height: 700 })
-    const lensUser = { ...USER, git_lens_enabled: true }
-    let releaseConnection = () => {}
-    const connectionHeld = new Promise<void>((resolve) => { releaseConnection = resolve })
-    // Only the toolbar is under test: the Summary body may show its error state.
-    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/**`, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
-    await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
-      await connectionHeld
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, provider: 'gitlab', repo_slug: 'a/b', column_dim: 'status', swimlane_dim: 'milestone', created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' }, created_at: '', updated_at: '' }) })
-    })
-    // Lens is on for this user; its tab appears once the connection lookup resolves, after first paint.
-    for (const path of ['auth/user', 'auth/me']) {
-      await page.route(`**/api/v1/${path}/`, async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lensUser) })
-      })
-    }
-    await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
-    const strip = page.getByTestId('view-tab-strip')
-    await expect(strip.getByRole('button', { name: /^Analytics/ })).toBeVisible({ timeout: 10_000 })
-    const measure = () => strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft }))
-    const before = await measure()
-    expect(before.sw).toBeLessThanOrEqual(before.cw)
-    await expect(strip).not.toHaveAttribute('data-fade')
-
-    releaseConnection()
-    await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeAttached({ timeout: 15_000 })
-    await expect(strip).toHaveAttribute('data-fade', 'true')
-    const after = await measure()
-    expect(after.cw).toBe(before.cw)
-    expect(after.left).toBe(0)
-    expect(after.sw).toBeGreaterThan(after.cw)
+    const box = (await analyticsTab.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
   })
 
   test('the Exit focus and Show all cards banner buttons are at least 44px (#2333)', async ({ page }) => {
@@ -805,7 +790,7 @@ test.describe('phone reorder from the card detail panel (#2359)', () => {
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
-    const move = page.getByRole('button', { name: 'Move card to different column or swimlane' })
+    const move = page.getByRole('button', { name: /^Move card: in / })
     await expect(move).toBeVisible()
     const box = (await move.boundingBox())!
     expect(Math.round(Math.min(box.width, box.height))).toBeGreaterThanOrEqual(44)
@@ -970,8 +955,8 @@ test.describe('phone admin controls at rest (#2384)', () => {
     const card = page.locator(`[data-card-id="${CARD.id}"]`)
     await expect(card).toBeVisible()
     // The first card sits within the first screen, not pushed below rows of admin buttons.
-    // 480 (was 420): #2702's required full-width 44px Lanes row sits above the board.
-    expect((await card.boundingBox())!.y).toBeLessThan(480)
+    // 620 (was 480, 420): the two-line header and the labeled action row, quick filters and caption sit above the board (#3126).
+    expect((await card.boundingBox())!.y).toBeLessThan(620)
     for (const name of [/^Column settings for/, /^Edit swimlane/, /^Move column/, /^Move swimlane/, /^Field order/, /^Focus on /]) {
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     }
@@ -1014,11 +999,11 @@ test.describe('phone card detail header (#2401)', () => {
     const hb = (await header.boundingBox())!
     const m = await header.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }))
     expect(m.sw).toBeLessThanOrEqual(m.cw)
-    for (const name of ['Back to board', 'Block…', 'Close', 'Move card to different column or swimlane']) {
+    for (const name of ['Back to board', 'Block…', 'Close', /^Move card: in /]) {
       const b = (await panel.getByRole('button', { name }).boundingBox())!
-      expect(Math.min(b.width, b.height), name).toBeGreaterThanOrEqual(43.5)
-      expect(b.x, name).toBeGreaterThanOrEqual(hb.x)
-      expect(b.x + b.width, name).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
+      expect(Math.min(b.width, b.height), String(name)).toBeGreaterThanOrEqual(43.5)
+      expect(b.x, String(name)).toBeGreaterThanOrEqual(hb.x)
+      expect(b.x + b.width, String(name)).toBeLessThanOrEqual(hb.x + hb.width + 0.5)
     }
     for (const full of [longLane, longCol]) {
       const crumb = panel.getByRole('button', { name: full, exact: true })
@@ -1361,3 +1346,166 @@ test.describe('phone ModalWrapper modals, remaining sites (#2407)', () => {
     })
   }
 })
+
+// #3126 (fixes #3079): the two-line phone header and the labeled toolbar, at 390 and 320 with a long board name.
+// One phone-position assertion per moved control (frontend/CLAUDE.md § Phones and tablets).
+for (const width of [390, 320]) {
+  test.describe(`phone header and toolbar at ${width} (#3126, #3079)`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true })
+    const name = 'Enterprise Customer Onboarding · EMEA'
+
+    test.beforeEach(async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD_FULL, name } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
+    })
+
+    test('header: name, Search and ⋮ on line 1; star, health, Live and Activity on line 2; account in the drawer', async ({ page }) => {
+      const banner = page.getByRole('banner')
+      // The full name stays the switcher's accessible name however the visible text clamps.
+      const nameBtn = banner.getByRole('button', { name: `${name}, switch board` })
+      const box = async (l: Locator) => { await expect(l).toBeVisible(); return (await l.boundingBox())! }
+      const nameBox = await box(nameBtn)
+      const line1 = [banner.getByRole('button', { name: 'Open navigation' }), nameBtn, banner.getByRole('button', { name: /^Search/ }), banner.getByRole('button', { name: 'Board actions' })]
+      const live = width >= 360 ? banner.getByText('Live', { exact: true }) : banner.getByText('Live', { exact: true }).locator('xpath=..')
+      const line2 = [banner.getByRole('button', { name: 'Star board' }), banner.getByRole('button', { name: /^Health status/ }), live, banner.getByRole('button', { name: 'Activity' })]
+      const mid = (b: { y: number; height: number }) => b.y + b.height / 2
+      let prevRight = -1
+      for (const l of line1) {
+        const b = await box(l)
+        expect(Math.abs(mid(b) - mid(nameBox))).toBeLessThanOrEqual(nameBox.height / 2)
+        expect(b.x).toBeGreaterThanOrEqual(prevRight - 1)
+        prevRight = b.x + b.width
+      }
+      expect(prevRight).toBeLessThanOrEqual(width - 4)
+      const line1Bottom = nameBox.y + nameBox.height
+      prevRight = -1
+      for (const l of line2) {
+        const b = await box(l)
+        expect(b.y).toBeGreaterThanOrEqual(line1Bottom - 1)
+        expect(b.x).toBeGreaterThanOrEqual(prevRight - 1)
+        prevRight = b.x + b.width
+      }
+      expect(prevRight).toBeLessThanOrEqual(width)
+      // Activity ends line 2; ⋮ ends line 1 (16px gutters, the 44px targets' own padding taking 8px of each).
+      const activity = await box(banner.getByRole('button', { name: 'Activity' }))
+      expect(width - (activity.x + activity.width)).toBeLessThanOrEqual(10)
+      // Notifications sit on line 2 at every phone width (a design deviation below 360px, where Live shows its dot only).
+      const bell = await box(banner.getByRole('button', { name: /^Notifications/ }))
+      expect(bell.y).toBeGreaterThanOrEqual(line1Bottom - 1)
+      expect(bell.x + bell.width).toBeLessThanOrEqual(activity.x + 1)
+      // #3079: at least 12 characters of the name are drawn inside the clamped box, on at most two lines.
+      const visible = await nameBtn.getByTestId('board-name-text').evaluate((el) => {
+        const text = el.firstChild as Text
+        const r = document.createRange()
+        r.setStart(text, 0)
+        r.setEnd(text, 12)
+        const bottom = el.getBoundingClientRect().bottom
+        return Array.from(r.getClientRects()).every((rect) => rect.bottom <= bottom + 0.5)
+      })
+      expect(visible).toBe(true)
+      expect(await nameBtn.getByTestId('board-name-text').evaluate((el) => getComputedStyle(el).webkitLineClamp)).toBe('2')
+      // The account menu is not in the header; it is in the navigation drawer.
+      await expect(banner.getByRole('button', { name: /Account menu/ })).toBeHidden()
+      await banner.getByRole('button', { name: 'Open navigation' }).click()
+      const account = page.getByTestId('drawer-account')
+      await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible()
+      // Everything else the account menu holds that a phone can use (the regression-check finding on #3126).
+      await expect(account.getByRole('link', { name: /Help & docs/ })).toBeVisible()
+      await expect(account.getByRole('group', { name: 'Theme' }).getByRole('button')).toHaveCount(3)
+      for (const b of await account.getByRole('group', { name: 'Theme' }).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
+      await expect(account).toBeHidden()
+      // G then U opens the drawer at the account section, not a hidden menu.
+      await page.locator('body').press('g')
+      await page.locator('body').press('u')
+      await expect(account.getByRole('link', { name: /Help & docs/ })).toBeFocused()
+      await page.keyboard.press('Escape')
+      expect(await overlappingControls(page)).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    })
+
+    test('toolbar: equal tabs none clipped, one action row of labeled buttons, quick filters and the caption below', async ({ page }) => {
+      const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
+      const tabs = page.getByTestId('view-tab-strip').getByRole('button')
+      const n = await tabs.count()
+      expect(n).toBeGreaterThanOrEqual(3)
+      const widths: number[] = []
+      for (let i = 0; i < n; i++) {
+        const b = (await tabs.nth(i).boundingBox())!
+        expect(b.x).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width).toBeLessThanOrEqual(width)
+        expect(b.height).toBeGreaterThanOrEqual(43.5)
+        // No tab's own text is cut off.
+        expect(await tabs.nth(i).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+        widths.push(b.width)
+      }
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+      const row = page.getByTestId('board-controls')
+      const actions = [row.getByRole('button', { name: /^Filters/ }), row.getByTestId('lanes-menu-trigger'), row.getByTestId('view-menu-trigger'), row.getByRole('button', { name: 'Add column' })]
+      const first = (await actions[0].boundingBox())!
+      for (const [i, l] of actions.entries()) {
+        await expect(l).toBeVisible()
+        const b = (await l.boundingBox())!
+        // With tabs shown the action row is one line, even at 320.
+        expect(Math.abs(b.y - first.y)).toBeLessThanOrEqual(1)
+        expect(b.height).toBeGreaterThanOrEqual(43.5)
+        expect(b.x + b.width).toBeLessThanOrEqual(width - 15)
+        if (i < 3) await expect(l).not.toHaveText('')
+      }
+      await expect(actions[0]).toContainText('Filters')
+      await expect(actions[1]).toHaveText('Lanes')
+      await expect(actions[2]).toContainText('View')
+      // Quick filters and the caption sit under the action row.
+      const quick = (await page.getByTestId('board-phone-quick-filters').boundingBox())!
+      expect(quick.y).toBeGreaterThanOrEqual(first.y + first.height)
+      const caption = (await page.getByTestId('board-phone-caption').boundingBox())!
+      expect(caption.y).toBeGreaterThanOrEqual(quick.y + quick.height - 1)
+      await expect(page.getByTestId("board-phone-caption")).toContainText(/\d+ cards? · \d+ lanes?/)
+      // The old phone lane row is gone: Go to lane and sorting live in the Lanes sheet.
+      await expect(page.getByTestId('phone-lanes-row')).toHaveCount(0)
+      expect(await toolbar.evaluate((el) => Array.from(el.querySelectorAll("*")).filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 && c.getBoundingClientRect().width > 0).map((c) => `${c.tagName}.${c.getAttribute("data-testid") ?? ""} ${(c.textContent ?? "").trim().slice(0, 20)}`))).toEqual([])
+    })
+
+    test('Lanes, View, Filters, the switcher, health and ⋮ open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
+      const banner = page.getByRole('banner')
+      const sheets = [
+        [page.getByTestId('lanes-menu-trigger'), 'Lanes', 'Lanes'],
+        [page.getByTestId('view-menu-trigger'), 'View', 'View'],
+        [page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }), 'Filters', 'Filters'],
+        [banner.getByRole('button', { name: `${name}, switch board` }), 'Switch board', 'Switch board'],
+        [banner.getByRole('button', { name: /^Health status/ }), 'Health status', 'Health status'],
+        [banner.getByRole('button', { name: 'Board actions' }), 'Board actions', 'Board actions'],
+      ] as const
+      for (const [triggerEl, title, dialogName] of sheets) {
+        const triggerLocator = triggerEl
+        await triggerLocator.click()
+        const sheet = page.getByRole('dialog', { name: dialogName })
+        await expect(sheet).toBeVisible()
+        await expect(sheet.getByRole('heading', { name: title })).toBeVisible()
+        // The Filters sheet keeps its own draggable handle (#2697) in place of the shared one.
+        await expect(sheet.getByTestId(title === 'Filters' ? 'filter-sheet-handle' : 'phone-sheet-handle')).toBeVisible()
+        const sb = (await sheet.boundingBox())!
+        expect(sb.x).toBeLessThanOrEqual(0.5)
+        expect(Math.abs(sb.width - width)).toBeLessThanOrEqual(1)
+        expect(sb.y + sb.height).toBeGreaterThanOrEqual(843)
+        const close = sheet.getByRole('button', { name: 'Close', exact: true })
+        const cb = (await close.boundingBox())!
+        expect(Math.min(cb.width, cb.height)).toBeGreaterThanOrEqual(43.5)
+        // No shortcut hints in a phone sheet, and no aria-keyshortcuts (no keyboard).
+        await expect(sheet.locator('kbd:visible')).toHaveCount(0)
+        await expect(sheet.locator('[aria-keyshortcuts]')).toHaveCount(0)
+        await close.click()
+        await expect(sheet).toBeHidden()
+        await expect(triggerLocator).toBeFocused()
+      }
+      // Escape closes a sheet too, and focus goes back to its trigger.
+      await banner.getByRole('button', { name: 'Board actions' }).click()
+      await expect(page.getByRole('dialog', { name: 'Board actions' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Board actions' })).toBeHidden()
+      await expect(banner.getByRole('button', { name: 'Board actions' })).toBeFocused()
+    })
+  })
+}

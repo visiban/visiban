@@ -5,7 +5,7 @@ A CSV carries no field type, so #1449 imports every ``Custom:`` /
 the importer types a column ``number``, ``checkbox`` or ``date`` only when at
 least three non-empty cells all have that type's canonical shape, so no value
 is ever changed or dropped by the inference. Decision record:
-``csv-custom-field-type-inference`` in docs/architecture/decisions.md.
+``csv-custom-field-type-inference`` in docs/adr/0018-csv-custom-field-type-inference.md.
 """
 
 import csv

@@ -10,7 +10,7 @@ import { useShellNavData } from "../../contexts/ShellNavContext";
 import { HealthListingPill } from "./HealthStatusPill";
 import { paletteGroupMatches, type PaletteGroupMatch } from "../../utils/groupsBrowser";
 import {
-  PALETTE_COMMAND_LABELS, assignChoices, moveChoices, priorityChoices, paletteCardActions,
+  PALETTE_COMMAND_LABELS, assignChoices, moveChoices, parseMoveChoice, priorityChoices, paletteCardActions,
   type CardActionDetail, type CardActionEntry, type CardTargetInfo,
 } from "../../utils/cardActions";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -61,7 +61,7 @@ export interface StaticAction {
 }
 
 const STATIC_ACTIONS: StaticAction[] = [
-  { id: "my-cards", label: "Filter: assigned to me", hint: "M", boardOnly: true },
+  { id: "my-cards", label: "Filter: assigned to me", boardOnly: true },
   { id: "shortcuts", label: "Show keyboard shortcuts", hint: "?" },
   { id: "history", label: "Open full history", boardOnly: true },
   { id: "settings", label: "Open board settings", boardOnly: true },
@@ -95,6 +95,8 @@ interface Props {
    * actions only. */
   boardCards?: Card[];
   columns?: Column[];
+  /** #3211: each column's rules in one short line (`columnRulesById`), shown under its name in the Move choices. */
+  columnRules?: ReadonlyMap<number, string>;
   isAdmin?: boolean;
   /** Adaptive placeholder text. Supplied by the shell-level owner per
    * surface so the copy matches the scope the palette can actually cover. */
@@ -125,6 +127,7 @@ export default function CommandPalette({
   userId,
   boardCards,
   columns,
+  columnRules,
   isAdmin,
   placeholder = "Jump to anything…",
   onClose,
@@ -539,6 +542,9 @@ export default function CommandPalette({
                 : item.kind === "board"
                 ? (item.board!.group_name ?? "No group")
                 : null;
+            // #3211: a Move choice's column rules, under its name like the card menu's Move to….
+            const rulesLine = item.kind === "choice" && sub === "move" ? columnRules?.get(parseMoveChoice(item.choice!.value)?.columnId ?? -1) : undefined;
+            const rulesId = `palette-rules-${item.key}`;
 
             const sectionLabel =
               item.kind === "card-action" ? "Card actions"
@@ -604,7 +610,7 @@ export default function CommandPalette({
                   role="option"
                   aria-selected={isActive}
                   aria-disabled={disabled || undefined}
-                  aria-describedby={disabled ? `palette-reason-${item.key}` : undefined}
+                  aria-describedby={disabled ? `palette-reason-${item.key}` : rulesLine ? rulesId : undefined}
                   data-active={isActive}
                   onClick={() => activate(item)}
                   onMouseEnter={() => setActiveIndex(i)}
@@ -633,9 +639,17 @@ export default function CommandPalette({
                       <span id={`palette-reason-${item.key}`} className="text-xs text-fg-tertiary">{reason}</span>
                     </span>
                   ) : (
-                    <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
-                      {label}
-                    </span>
+                    rulesLine ? (
+                      <span className="flex flex-col min-w-0">
+                        <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>{label}</span>
+                        {/* aria-hidden here, read once as the option's description (aria-describedby may point at a hidden node). */}
+                        <span id={rulesId} aria-hidden="true" data-testid="move-rules" className={`text-xs break-words ${isActive ? "text-fg-secondary" : "text-fg-tertiary"}`}>{rulesLine}</span>
+                      </span>
+                    ) : (
+                      <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
+                        {label}
+                      </span>
+                    )
                   )}
                   {sublabel && (
                     <span className="text-xs text-fg-muted ml-auto shrink-0 break-words max-w-[140px]">

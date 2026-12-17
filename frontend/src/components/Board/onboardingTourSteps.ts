@@ -42,15 +42,16 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "view-tabs",
       selector: '[data-tour-step="view-tabs"]',
       title: "Switch between views",
-      body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot.",
+      body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot. Where a board offers Cards, Children, or Matrix, View › Show as switches between them, or press M.",
     },
     {
-      // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label.
+      // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label. #3124: Collapse
+      // all, lane sort and Go to lane have one home, the toolbar's Lanes menu, so the step names it.
       id: "swimlane",
       selector: '[data-tour-step="swimlane"]',
       title: "Swimlanes group your work",
       // A coarse pointer has no hover or keyboard (frontend/CLAUDE.md), so the C hint is for a mouse only.
-      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${coarsePointer ? "" : ", or press C while hovering it"}.`,
+      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${coarsePointer ? "" : ", or press C while hovering it"}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
     },
     canComment
       ? {
@@ -92,7 +93,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "filters",
       selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
       title: "Filter to focus",
-      body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, priority, or due date; press F to toggle the filter bar.",
+      body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, or due date, with priority and more under Advanced; press F to toggle the filter bar.",
     },
     {
       id: "live-indicator",

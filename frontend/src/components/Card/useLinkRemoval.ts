@@ -43,7 +43,7 @@ export function useLinkRemoval(
   const listener: LinkRemoval["listener"] = useRef(null);
   const removeAttachmentRef = useRef(onRemoveAttachment);
   removeAttachmentRef.current = onRemoveAttachment;
-  const toastKey = `links:${cardId}`;
+  const toastKey = `links-remove:${cardId}`;
 
   const unhide = (key: string) => setHidden((prev) => new Set([...prev].filter((k) => k !== key)));
   const send = (item: LinkItem): Promise<unknown> => {

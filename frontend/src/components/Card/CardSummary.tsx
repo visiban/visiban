@@ -40,6 +40,7 @@ import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
+import { columnRulesById } from "../../utils/columnRulesLine";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
@@ -159,6 +160,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   useLayoutEffect(() => { if (moveOpen) moveFirstRef.current?.focus(); }, [moveOpen]);
   // Move targets are stops (#2278): a plain column, or one sub-column of a gated stage.
   const stops = useMemo(() => moveStops(board.columns), [board.columns]);
+  // #3211: a native <option> cannot hold a second line, so the chosen column's rules show under the select.
+  const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
     s ? (s.gatesPassed === undefined ? String(s.columnId) : `${s.columnId}:${s.gatesPassed}`) : String(card.column);
@@ -790,13 +793,17 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
             <label className="block text-sm font-medium text-fg-secondary">
               Column
-              <select ref={moveFirstRef} className={selectClass} aria-describedby={`${refusalId}-forecast`} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
+              <select ref={moveFirstRef} className={selectClass} aria-describedby={`${refusalId}-rules ${refusalId}-forecast`} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => {
                   const refused = moveRefusals?.get(s.columnId);
                   return <option key={stopKey(s)} value={stopKey(s)}>{refused ? `${s.label} · ${forecastChipLabel(refused)}` : s.label}</option>;
                 })}
               </select>
             </label>
+            {/* #3211: the chosen column's rules (`columnRulesLine`), the select's description. A line under the
+                select rather than in the option text: iOS and Android pickers clip long options, and the
+                rules matter for the column being chosen, which is the selected one. Wraps, never truncates. */}
+            <p id={`${refusalId}-rules`} data-testid="summary-move-rules" className="-mt-1 text-xs text-fg-tertiary break-words">{moveRules.get(targetColumn)}</p>
             <label className="block text-sm font-medium text-fg-secondary">
               Swimlane
               <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>

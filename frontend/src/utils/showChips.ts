@@ -10,8 +10,6 @@ import { activeDueDate, type CardPlannedFields } from "./plannedFields";
  */
 export type ShowChipKey = "all" | "overdue" | "stale" | "due_soon";
 
-export const SHOW_CHIP_ORDER: readonly ShowChipKey[] = ["all", "overdue", "stale", "due_soon"];
-
 export const SHOW_CHIP_LABEL: Record<ShowChipKey, string> = {
   all: "All cards",
   overdue: "Overdue",
@@ -134,9 +132,8 @@ export function showChipCardIds(
 }
 
 /**
- * The quick-filter chips the desktop toolbar row draws (#2926): no "All cards" chip. `all`
+ * The quick-filter chips the toolbar draws (#2926; on phones too since #3126): no "All cards" chip. `all`
  * stays the internal "no chip on" state; clicking the active chip (or Clear) returns to it.
- * Phones keep SHOW_CHIP_ORDER and their All cards chip until #2909.
  */
 export const TOOLBAR_SHOW_CHIP_ORDER: readonly Exclude<ShowChipKey, "all">[] = ["overdue", "stale", "due_soon"];
 

@@ -9,6 +9,7 @@ import {
   CARD_ACTION_EVENT, CARD_TARGET_QUERY_EVENT, focusedCardFaceId,
   type CardActionDetail, type CardTargetInfo, type CardTargetQueryDetail,
 } from "../../utils/cardActions";
+import { columnRulesById } from "../../utils/columnRulesLine";
 import { getPageActions, usePageActions } from "../../utils/pageActions";
 
 /** Asks the board (BoardView) for a card target over the window-event contract (#2059). */
@@ -50,6 +51,8 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   const inBoardRoute = pathname.startsWith("/boards/");
   const board = inBoardRoute ? boardCtx?.board ?? null : null;
   const boardMode = board !== null;
+  // #3211: the Move choices show each column's rules, as the card menu's Move to… does.
+  const columnRules = useMemo(() => (board ? columnRulesById(board) : undefined), [board]);
   const isAdmin = board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
 
   // Global keydown for ⌘K / Ctrl+K. Fires even when focus is inside an
@@ -168,6 +171,7 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
         userId={userId}
         boardCards={board.cards}
         columns={board.columns}
+        columnRules={columnRules}
         members={board.members}
         cardTarget={cardTarget}
         resolveCardActions={resolveCardActions}

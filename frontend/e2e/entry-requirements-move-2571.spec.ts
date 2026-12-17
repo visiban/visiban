@@ -134,7 +134,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
     await page.goto(`/boards/${BOARD.id}`)
     await page.getByText(MOVER.title).first().click()
     const panel = page.getByRole('dialog', { name: MOVER.title })
-    await panel.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    await panel.getByRole('button', { name: /^Move card: in / }).click()
     const popover = panel.locator('[data-move-popover]')
     await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
     await page.getByRole('option', { name: PROPOSAL.name }).click()

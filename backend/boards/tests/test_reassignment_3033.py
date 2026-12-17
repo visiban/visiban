@@ -634,3 +634,210 @@ class ExAssigneeNoticeMatrixTests(TestCase):
         self.assertIsInstance(result, dict)
         self.assertIn("error", result)
         self.assertNotIn("Matrix card", str(result))
+
+
+# Pinned by perf-check: administered_boards (board + role reads) plus the fixed
+# five of cards_needing_reassignment, whatever the number of cards or assignees.
+CUE_QUERY_BUDGET = 9
+
+
+def _cue_url(board_id):
+    return f"/api/v1/boards/{board_id}/needs-reassignment/"
+
+
+class BoardCueEndpointTests(TestCase):
+    """The in-board Needs reassignment cue (#3203): board admins only.
+
+    Owner ruling 2026-12-16: in 1.3 the cue's card ids and reasons reach board
+    admins and nobody else, because a per-card flag tells its reader that a
+    teammate lost access or was deactivated. Served from its own endpoint, never
+    from a per-card transport.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.owner = _user("cue_owner")
+        self.group = Group.objects.create(name="CueGroup", owner=self.owner)
+        self.board = _board("Cue", self.owner, group=self.group)
+        self.explicit_admin = _user("cue_explicit_admin")
+        BoardMembership.objects.create(board=self.board, user=self.explicit_admin, role=R.ADMIN)
+        self.group_admin = _user("cue_group_admin")
+        GroupMembership.objects.create(group=self.group, user=self.group_admin, role=G.ADMIN)
+        # A group admin whose explicit board row is lower is not a board admin.
+        self.demoted = _user("cue_demoted")
+        GroupMembership.objects.create(group=self.group, user=self.demoted, role=G.ADMIN)
+        BoardMembership.objects.create(board=self.board, user=self.demoted, role=R.MEMBER)
+        self.site_admin = _user("cue_root", can_access_all_content=True, is_site_admin=True)
+        self.member = _user("cue_member")
+        BoardMembership.objects.create(board=self.board, user=self.member, role=R.MEMBER)
+        self.viewer = _user("cue_viewer")
+        BoardMembership.objects.create(board=self.board, user=self.viewer, role=R.VIEWER)
+        self.collaborator = _user("cue_collaborator")
+        BoardMembership.objects.create(board=self.board, user=self.collaborator, role=R.COLLABORATOR)
+        self.outsider = _user("cue_outsider")
+        self.gone = _user("cue_gone")
+        self.c_gone = _card(self.board, "Gone card", assignee=self.gone)
+        self.c_view = _card(self.board, "Viewer card", assignee=self.viewer)
+        _card(self.board, "Fine card", assignee=self.member)
+        _card(self.board, "Unassigned card")
+        _card(self.board, "Archived gone card", assignee=self.gone, archived_at=timezone.now())
+
+    def _get(self, user, board_id=None):
+        self.client.force_authenticate(user)
+        return self.client.get(_cue_url(board_id or self.board.pk))
+
+    def _expected(self):
+        return [
+            {"card_id": self.c_gone.pk, "reason": "no_access"},
+            {"card_id": self.c_view.pk, "reason": "view_only"},
+        ]
+
+    def test_role_by_field_only_board_admins_get_ids_and_reasons(self):
+        admins = {
+            "owner": self.owner,
+            "explicit admin": self.explicit_admin,
+            "inherited group admin": self.group_admin,
+            "site admin": self.site_admin,
+        }
+        for label, user in admins.items():
+            with self.subTest(role=label):
+                res = self._get(user)
+                self.assertEqual(res.status_code, 200)
+                body = res.json()
+                self.assertEqual(set(body), {"board", "count", "cards"})
+                self.assertEqual(body["board"], self.board.pk)
+                self.assertEqual(body["count"], 2)
+                self.assertEqual(body["cards"], self._expected())
+                for row in body["cards"]:
+                    self.assertEqual(set(row), {"card_id", "reason"})
+        refused = {
+            "member": (self.member, 403),
+            "viewer": (self.viewer, 403),
+            "collaborator": (self.collaborator, 403),
+            "group admin with a lower explicit row": (self.demoted, 403),
+            "no access": (self.outsider, 404),
+        }
+        for label, (user, status_code) in refused.items():
+            with self.subTest(role=label):
+                res = self._get(user)
+                self.assertEqual(res.status_code, status_code)
+                self.assertNotIn("cards", res.json())
+                self.assertNotIn("count", res.json())
+                for reason in ("no_access", "view_only"):
+                    self.assertNotIn(reason.encode(), res.content)
+        self.client.force_authenticate(None)
+        res = self.client.get(_cue_url(self.board.pk))
+        self.assertIn(res.status_code, (401, 403))
+        self.assertNotIn(b"no_access", res.content)
+
+    def test_unknown_board_is_a_404_like_a_board_without_access(self):
+        self.assertEqual(self._get(self.owner, board_id=999999).status_code, 404)
+        self.assertEqual(self._get(self.outsider).status_code, 404)
+
+    def test_access_change_is_reflected_on_the_next_read(self):
+        BoardMembership.objects.filter(board=self.board, user=self.explicit_admin).update(role=R.MEMBER)
+        self.assertEqual(self._get(self.explicit_admin).status_code, 403)
+        # The flag clears the moment the assignee's access comes back.
+        BoardMembership.objects.create(board=self.board, user=self.gone, role=R.MEMBER)
+        self.assertEqual(self._get(self.owner).json()["cards"], [{"card_id": self.c_view.pk, "reason": "view_only"}])
+
+    def test_pending_account_change_is_refused(self):
+        for field in ("must_change_password", "must_change_username"):
+            User.objects.filter(pk=self.owner.pk).update(**{field: True})
+            self.owner.refresh_from_db()
+            with self.subTest(field=field):
+                res = self._get(self.owner)
+                self.assertEqual(res.status_code, 403)
+                self.assertNotIn(b"no_access", res.content)
+            User.objects.filter(pk=self.owner.pk).update(**{field: False})
+
+    def test_count_matches_the_site_queue_for_a_board_admin(self):
+        # Same server predicate as the site Needs reassignment page: the board's
+        # count there (the ?board= filter and the board facet) equals the cue's.
+        for user in (self.owner, self.group_admin, self.site_admin):
+            with self.subTest(user=user.username):
+                cue = self._get(user).json()
+                site = self.client.get(URL, {"board": self.board.pk}).json()
+                self.assertEqual(cue["count"], site["count"])
+                facet = {b["id"]: b["count"] for b in self.client.get(URL).json()["boards"]}
+                self.assertEqual(cue["count"], facet[self.board.pk])
+                self.assertEqual(
+                    {r["card_id"] for r in cue["cards"]}, {r["card"]["id"] for r in site["results"]}
+                )
+
+    def test_query_count_does_not_grow_with_flagged_cards(self):
+        self.client.force_authenticate(self.owner)
+        with CaptureQueriesContext(connection) as small:
+            self.client.get(_cue_url(self.board.pk))
+        for i in range(6):
+            _card(self.board, f"More gone {i}", assignee=_user(f"cue_more_gone_{i}"))
+        with CaptureQueriesContext(connection) as large:
+            res = self.client.get(_cue_url(self.board.pk))
+        self.assertEqual(res.json()["count"], 8)
+        self.assertEqual(len(small), len(large))
+        self.assertEqual(len(large), CUE_QUERY_BUDGET, [q["sql"][:80] for q in large.captured_queries])
+
+    def test_no_flag_on_any_per_card_transport(self):
+        # The cue is never folded into a card payload: not the board's /full/,
+        # the card list, the card itself, nor the MCP card shape.
+        self.client.force_authenticate(self.owner)
+        urls = [
+            f"/api/v1/boards/{self.board.pk}/full/",
+            f"/api/v1/boards/{self.board.pk}/cards/",
+            f"/api/v1/boards/{self.board.pk}/cards/{self.c_gone.pk}/",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                res = self.client.get(url)
+                self.assertEqual(res.status_code, 200)
+                for marker in (b"needs_reassignment", b"no_access", b"view_only"):
+                    self.assertNotIn(marker, res.content)
+        from boards.serializers import CardSerializer
+
+        self.assertFalse([f for f in CardSerializer().fields if "reassign" in f])
+        from mcp_server.tools import _serialize_card
+
+        shape = _serialize_card(Card.objects.get(pk=self.c_gone.pk))
+        self.assertFalse([k for k in shape if "reassign" in k or k == "reason"])
+
+
+class BoardCueAbsentInputTests(TestCase):
+    """#1075: the cue's gate denies when its subject or board can't be resolved."""
+
+    def setUp(self):
+        self.owner = _user("cue_absent_owner")
+        self.board = _board("CueAbsent", self.owner)
+        _card(self.board, "Gone card", assignee=_user("cue_absent_gone"))
+
+    def _call(self, user, board_pk):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.test import APIRequestFactory
+
+        from boards.views.reassignment import BoardNeedsReassignmentView
+
+        request = APIRequestFactory().get("/")
+        request.user = user if user is not None else AnonymousUser()
+        return BoardNeedsReassignmentView().get(request, board_pk=board_pk)
+
+    def test_populated_case_serves_the_board(self):
+        self.assertEqual(self._call(self.owner, self.board.pk).data["count"], 1)
+
+    def test_missing_board_is_refused(self):
+        from rest_framework.exceptions import NotFound
+
+        with self.assertRaises(NotFound):
+            self._call(self.owner, None)
+
+    def test_missing_user_is_refused_not_served_empty(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        for user in (None, AnonymousUserLike()):
+            with self.subTest(user=user), self.assertRaises(PermissionDenied):
+                self._call(user, self.board.pk)
+
+
+class AnonymousUserLike:
+    """A user object with no session: ``is_authenticated`` is False."""
+
+    is_authenticated = False
+    can_access_all_content = False

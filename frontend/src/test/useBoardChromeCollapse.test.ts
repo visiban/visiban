@@ -225,6 +225,19 @@ describe("useBoardChromeCollapse (#2927)", () => {
     expect(result.current.collapsed).toBe(true);
   });
 
+  it("a closed panel kept mounted under `hidden` (the Lanes menu, #3124) does not freeze it", () => {
+    const { result } = setup();
+    const host = document.createElement("div");
+    host.setAttribute("hidden", "");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    host.appendChild(dialog);
+    document.body.appendChild(host);
+    wheelTo(500);
+    expect(result.current.collapsed).toBe(true);
+    host.remove();
+  });
+
   it("re-checks a crossing held back by an open overlay once the overlay closes, with no further scrolling", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const { result, unmount } = setup();

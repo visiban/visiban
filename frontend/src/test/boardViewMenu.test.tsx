@@ -19,12 +19,8 @@ function setup(overrides: Partial<React.ComponentProps<typeof BoardViewMenu>> = 
     onDensityChange: vi.fn(),
     cardLayout: 'expanded',
     onCardLayoutChange: vi.fn(),
-    allSwimlanesCollapsed: false,
-    allSwimlanesExpanded: true,
     allColumnsCollapsed: false,
     allColumnsExpanded: true,
-    onCollapseSwimlanes: vi.fn(),
-    onExpandSwimlanes: vi.fn(),
     onCollapseColumns: vi.fn(),
     onExpandColumns: vi.fn(),
     showArchived: false,
@@ -37,25 +33,6 @@ function setup(overrides: Partial<React.ComponentProps<typeof BoardViewMenu>> = 
 
 const trigger = () => screen.getByRole('button', { name: 'View' })
 
-// Phones (#2340): the Filter button stands in for the View button.
-function HandoffHarness({ initialRequest = 0 }: { initialRequest?: number }) {
-  const anchorRef = React.useRef<HTMLButtonElement | null>(null)
-  const [req, setReq] = React.useState(initialRequest)
-  return (
-    <>
-      <button type="button" ref={anchorRef} onClick={() => setReq((n) => n + 1)}>Filters</button>
-      <BoardViewMenu
-        presetPicker={<button type="button">Preset picker</button>}
-        overlayPicker={<button type="button">Overlay picker</button>}
-        density="standard" onDensityChange={vi.fn()} cardLayout="expanded" onCardLayoutChange={vi.fn()}
-        allSwimlanesCollapsed={false} allSwimlanesExpanded allColumnsCollapsed={false} allColumnsExpanded
-        onCollapseSwimlanes={vi.fn()} onExpandSwimlanes={vi.fn()} onCollapseColumns={vi.fn()} onExpandColumns={vi.fn()}
-        showArchived={false} onToggleArchived={vi.fn()}
-        phoneHandoff={{ openRequest: req, anchorRef }}
-      />
-    </>
-  )
-}
 const panel = () => within(screen.getByRole('dialog', { name: 'View options' }))
 
 describe('BoardViewMenu', () => {
@@ -71,10 +48,11 @@ describe('BoardViewMenu', () => {
 
   it('on phones says layout is for wider screens and density still applies (#3099)', async () => {
     const user = userEvent.setup()
-    setup({ cardLayout: 'compact', phoneHandoff: { openRequest: 0, anchorRef: { current: null } } })
+    setup({ cardLayout: 'compact', phone: true })
     await user.click(trigger())
-    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
-    expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
+    const sheet = within(screen.getByRole('dialog', { name: 'View' }))
+    expect(sheet.getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
+    expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
   })
 
   it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
@@ -169,34 +147,30 @@ describe('BoardViewMenu', () => {
     expect(props.onCardLayoutChange).toHaveBeenCalledWith('compact')
   })
 
-  it('shows the E hint on both the swimlane and column groups (E toggles both)', async () => {
+  it('shows the E hint on the Columns group; the Swimlanes group moved to the Lanes menu (#3124)', async () => {
     setup()
     await userEvent.setup().click(trigger())
-    for (const group of ['Swimlanes', 'Columns']) {
-      expect(within(panel().getByRole('group', { name: group })).getByText('E')).toBeInTheDocument()
-    }
+    expect(within(panel().getByRole('group', { name: 'Columns' })).getByText('E')).toBeInTheDocument()
+    expect(panel().queryByRole('group', { name: 'Swimlanes' })).toBeNull()
   })
 
-  it('disables the no-op half of the swimlane and column pairs', async () => {
+  it('disables the no-op half of the column pair, and has no lane pair (#3124: lanes moved to the Lanes menu)', async () => {
     const props = setup()
     const user = userEvent.setup()
     await user.click(trigger())
-    expect(panel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
     expect(panel().getByRole('button', { name: 'Show all' })).toBeDisabled()
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
+    expect(panel().queryByRole('button', { name: 'Collapse all' })).toBeNull()
+    expect(panel().queryByRole('button', { name: 'Expand all' })).toBeNull()
     await user.click(panel().getByRole('button', { name: 'Hide all' }))
-    expect(props.onCollapseSwimlanes).toHaveBeenCalledTimes(1)
     expect(props.onCollapseColumns).toHaveBeenCalledTimes(1)
   })
 
-  it('enables Expand and Show when everything is collapsed', async () => {
-    const props = setup({ allSwimlanesCollapsed: true, allSwimlanesExpanded: false, allColumnsCollapsed: true, allColumnsExpanded: false })
+  it('enables Show all when every column is hidden', async () => {
+    const props = setup({ allColumnsCollapsed: true, allColumnsExpanded: false })
     const user = userEvent.setup()
     await user.click(trigger())
-    expect(panel().getByRole('button', { name: 'Collapse all' })).toBeDisabled()
-    await user.click(panel().getByRole('button', { name: 'Expand all' }))
+    expect(panel().getByRole('button', { name: 'Hide all' })).toBeDisabled()
     await user.click(panel().getByRole('button', { name: 'Show all' }))
-    expect(props.onExpandSwimlanes).toHaveBeenCalledTimes(1)
     expect(props.onExpandColumns).toHaveBeenCalledTimes(1)
   })
 
@@ -289,92 +263,43 @@ describe('BoardViewMenu', () => {
         <BoardViewMenu
           presetPicker={null} overlayPicker={null} density="standard" onDensityChange={() => {}}
           cardLayout="expanded" onCardLayoutChange={() => {}}
-          allSwimlanesCollapsed={collapsed} allSwimlanesExpanded={!collapsed}
-          allColumnsCollapsed={false} allColumnsExpanded
-          onCollapseSwimlanes={() => setCollapsed(true)} onExpandSwimlanes={() => setCollapsed(false)}
-          onCollapseColumns={() => {}} onExpandColumns={() => {}} showArchived={false} onToggleArchived={() => {}}
+          allColumnsCollapsed={collapsed} allColumnsExpanded={!collapsed}
+          onCollapseColumns={() => setCollapsed(true)} onExpandColumns={() => setCollapsed(false)} showArchived={false} onToggleArchived={() => {}}
         />
       )
     }
     const user = userEvent.setup()
     render(<Harness />)
     await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    expect(panel().getByRole('button', { name: 'Expand all' })).toHaveFocus()
+    await user.click(panel().getByRole('button', { name: 'Hide all' }))
+    expect(panel().getByRole('button', { name: 'Show all' })).toHaveFocus()
   })
 })
 
-describe('BoardViewMenu lane announcements (#2323)', () => {
-  const status = () => screen.getByTestId('view-menu-lanes-status')
-
-  it('announces Collapse all and Expand all by mouse, with the lane count', async () => {
+describe('BoardViewMenu phone sheet shortcuts (#3126)', () => {
+  it('sets no aria-keyshortcuts and shows no kbd hint in the phone sheet, and keeps Y on a desktop', async () => {
     const user = userEvent.setup()
-    setup({ laneCount: 3, allSwimlanesExpanded: false })
+    setup({ phone: true })
     await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 3 lanes'))
-    await user.click(panel().getByRole('button', { name: 'Expand all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Expanded all 3 lanes'))
+    const sheet = screen.getByRole('dialog')
+    expect(sheet.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0)
+    expect(within(sheet).getByRole('button', { name: /archived cards/ })).not.toHaveAttribute('aria-keyshortcuts')
   })
 
-  it('announces by keyboard, and re-announces an identical repeat', async () => {
+  it('names the phone sheet through aria-labelledby on its visible title, not an aria-label (#3126)', async () => {
     const user = userEvent.setup()
-    setup({ laneCount: 1, allSwimlanesExpanded: false })
+    setup({ phone: true })
     await user.click(trigger())
-    const collapse = panel().getByRole('button', { name: 'Collapse all' })
-    collapse.focus()
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 1 lane'))
-    // The same message again must be cleared then re-set so a screen reader speaks it twice.
-    const seen: string[] = []
-    const obs = new MutationObserver(() => seen.push(status().textContent ?? ''))
-    obs.observe(status(), { childList: true, characterData: true, subtree: true })
-    collapse.focus()
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all 1 lane'))
-    obs.disconnect()
-    expect(seen).toContain('')
+    const sheet = screen.getByRole('dialog', { name: 'View' })
+    expect(sheet).not.toHaveAttribute('aria-label')
+    expect(sheet.getAttribute('aria-labelledby')).toBe(within(sheet).getByRole('heading', { name: 'View' }).id)
   })
 
-  it('omits the count when unknown', async () => {
+  it('keeps Y on the desktop Show archived button', async () => {
     const user = userEvent.setup()
-    setup({ allSwimlanesExpanded: false })
+    setup()
     await user.click(trigger())
-    await user.click(panel().getByRole('button', { name: 'Collapse all' }))
-    await waitFor(() => expect(status()).toHaveTextContent('Collapsed all lanes'))
-  })
-})
-
-describe('BoardViewMenu phone handoff from the Filter button (#2340)', () => {
-  it('hides its own button on phones and opens on a request, anchored to the Filter button', async () => {
-    const u = userEvent.setup()
-    render(<HandoffHarness />)
-    expect(trigger()).toHaveClass('max-sm:hidden')
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    await u.click(screen.getByRole('button', { name: 'Filters' }))
-    const dialog = screen.getByRole('dialog', { name: 'View options' })
-    expect(dialog).toHaveClass('max-sm:[&_button]:min-h-11')
-    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
-  })
-
-  it('Escape and Shift+Tab off the first control return focus to the Filter button', async () => {
-    const u = userEvent.setup()
-    render(<HandoffHarness />)
-    const filters = screen.getByRole('button', { name: 'Filters' })
-    await u.click(filters)
-    await u.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    expect(filters).toHaveFocus()
-    await u.click(filters)
-    await waitFor(() => expect(panel().getByRole('button', { name: 'Preset picker' })).toHaveFocus())
-    await u.tab({ shift: true })
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    expect(filters).toHaveFocus()
-  })
-
-  it('does not open on mount with an old request count', () => {
-    render(<HandoffHarness initialRequest={3} />)
-    expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
+    expect(panel().getByRole('button', { name: /archived cards/ })).toHaveAttribute('aria-keyshortcuts', 'Y')
   })
 })
 

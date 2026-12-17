@@ -40,6 +40,18 @@ describe('useSavedFilters', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('reports loaded only after a successful fetch (#3199)', async () => {
+    vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([makeFilter(1, 'Alpha')])
+    const ok = renderHook(() => useSavedFilters(1))
+    expect(ok.result.current.loaded).toBe(false)
+    await waitFor(() => expect(ok.result.current.loaded).toBe(true))
+
+    vi.mocked(savedFiltersApi.listSavedFilters).mockRejectedValue(new Error('Network error'))
+    const bad = renderHook(() => useSavedFilters(2))
+    await waitFor(() => expect(bad.result.current.error).not.toBeNull())
+    expect(bad.result.current.loaded).toBe(false)
+  })
+
   it('sets error when load fails', async () => {
     vi.mocked(savedFiltersApi.listSavedFilters).mockRejectedValue(new Error('Network error'))
 

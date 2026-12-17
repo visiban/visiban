@@ -137,7 +137,7 @@ describe('Card tab sections: default and disclosure (#3175)', () => {
       { id: 2, text: 'Two', is_checked: false, position: 1 },
     ])
     render(<CardDetail {...baseProps()} currentUser={alex} />)
-    await waitFor(() => expect(toggle('progress')).toHaveTextContent('Progress 1/2'))
+    await waitFor(() => expect(toggle('progress')).toHaveTextContent('Progress (1/2)'))
     expect(screen.getByText('One')).not.toBeVisible()
     fireEvent.click(toggle('progress'))
     expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
@@ -369,6 +369,55 @@ describe('Rule A: a state to act on opens its section for this card only (#3175)
     fireEvent.click(toggle('connected'))
     expect(toggle('connected')).toHaveAttribute('aria-expanded', 'true')
     expect(stored()).toEqual(['about', 'connected'])
+  })
+})
+
+describe('Collapsed headings carry a summary (#3210)', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  it('Progress says how long the card has sat in its column, as the description, not the name, and only while collapsed', () => {
+    render(<CardDetail {...baseProps()} card={makeCard({ column_entered_at: new Date(Date.now() - 4 * DAY - 60_000).toISOString() })} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('4 days in Review')
+    expect(toggle('progress')).toHaveAccessibleName('Progress')
+    expect(toggle('progress')).toHaveAccessibleDescription('4 days in Review')
+    // About opens by default and has no summary.
+    expect(screen.queryByTestId('card-section-summary-about')).toBeNull()
+    fireEvent.click(toggle('progress'))
+    expect(screen.queryByTestId('card-section-summary-progress')).toBeNull()
+    expect(toggle('progress')).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('follows the live card after a move, never the stale local copy', () => {
+    const doing = { id: 12, uid: 'coluid000003', name: 'Doing', position: 2, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null }
+    const board = makeBoard()
+    board.columns = [...board.columns, doing]
+    const stale = makeCard({ is_stale: true, column_entered_at: new Date(Date.now() - 16 * DAY).toISOString() })
+    const { rerender } = render(<CardDetail {...baseProps()} board={board} card={stale} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('Stale · 16 days in Review')
+    const moved = makeCard({ column: 12, is_stale: false, column_entered_at: new Date().toISOString(), version: 2 })
+    rerender(<CardDetail {...baseProps()} board={board} card={moved} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('Entered Doing today')
+  })
+
+  it('Links and files and Connected name their first items after the count', async () => {
+    const { getCardReferences, getCardRelations } = await import('../api/cards')
+    const ref = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: null, position: id, created_by: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' })
+    ;(getCardReferences as ReturnType<typeof vi.fn>).mockResolvedValueOnce([ref(1, 'Figma mock'), ref(2, 'Spec'), ref(3, 'Notes')])
+    const rel = (id: number, direction: string, title: string) => ({ id, relation_type: direction === 'relates_to' ? 'relates_to' : 'blocks', direction, card: { id: 100 + id, uid: `u${id}`, title, column: 10, archived: false }, created_at: '2026-01-01T00:00:00Z' })
+    ;(getCardRelations as ReturnType<typeof vi.fn>).mockResolvedValueOnce([rel(1, 'relates_to', 'Docs pass'), rel(2, 'blocked_by', 'Fix login')])
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('links')).toHaveAccessibleDescription('Figma mock, Spec +1'))
+    expect(toggle('links')).toHaveAccessibleName('Links and files (3)')
+    expect(toggle('links')).toHaveTextContent('Links and files (3) · Figma mock, Spec +1')
+    // Blocked by first, the order the open section lists them.
+    await waitFor(() => expect(toggle('connected')).toHaveAccessibleDescription('Fix login, Docs pass'))
+    expect(toggle('connected')).toHaveAccessibleName('Connected (2)')
+  })
+
+  it('an empty section shows its count alone', async () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('links')).toHaveTextContent('Links and files (0)'))
+    expect(screen.queryByTestId('card-section-summary-links')).toBeNull()
+    expect(screen.queryByTestId('card-section-summary-connected')).toBeNull()
   })
 })
 

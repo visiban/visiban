@@ -73,7 +73,7 @@ vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({ default: () => 
 vi.mock('../components/Board/BulkActionToolbar', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ArchivedCardsPanel', () => ({ default: () => <div /> }))
 vi.mock('../hooks/useSavedFilters', () => ({
-  useSavedFilters: () => ({ savedFilters: [], loading: false, saveFilter: vi.fn(), removeFilter: vi.fn(), hydrateFilter: vi.fn() }),
+  useSavedFilters: () => ({ savedFilters: [], loading: false, loaded: true, saveFilter: vi.fn(), removeFilter: vi.fn(), hydrateFilter: vi.fn() }),
 }))
 vi.mock('../components/Board/MovementHistoryView', () => ({ default: () => <div /> }))
 vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn(() => Promise.resolve(null)) }))

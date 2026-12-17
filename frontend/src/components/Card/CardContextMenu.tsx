@@ -67,6 +67,8 @@ interface Props {
    * picked: the server decides. Omitted or empty: nothing is marked.
    */
   moveRefusals?: ReadonlyMap<number, TrippedLimit>;
+  /** #3198: each column's rules in one short line (`columnRulesById`), shown under its name in Move to…. */
+  columnRules?: ReadonlyMap<number, string>;
   /**
    * Open with this submenu already showing (#3139: V on a focused board card opens Move to…).
    * When its entry is disabled, focus lands on that entry instead and its reason is announced,
@@ -89,7 +91,7 @@ interface Props {
  * second line (never hidden), so a keyboard user can read why; activating one
  * does nothing and re-announces the reason.
  */
-export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, initialSubmenu, onAction, onClose }: Props) {
+export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, columnRules, initialSubmenu, onAction, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
@@ -252,6 +254,9 @@ export default function CardContextMenu({ anchor, label, header, entries, column
     }
   };
 
+  // #3198: the destination column's rules, in Move to… only.
+  const ruleText = (item: { value?: unknown }): string | undefined =>
+    submenu?.id === "move" && typeof item.value !== "undefined" ? columnRules?.get(parseMoveChoice(item.value as number | string)?.columnId ?? -1) : undefined;
   const currentSubItems = submenu ? subItems(submenu.id) : [];
   const onSubKeyDown = (e: React.KeyboardEvent, idx: number) => {
     if (e.key === "ArrowLeft") { e.preventDefault(); closeSubmenu(); return; }
@@ -369,14 +374,19 @@ export default function CardContextMenu({ anchor, label, header, entries, column
               type="button"
               role="menuitem"
               tabIndex={-1}
+              aria-describedby={ruleText(item) ? `card-menu-rules-${item.key}` : undefined}
               onClick={() => onAction(submenu.id, item.value)}
               onKeyDown={(e) => onSubKeyDown(e, i)}
-              className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition hover:bg-surface-hover flex items-center gap-2 ${
+              className={`group w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition hover:bg-surface-hover flex items-center gap-2 ${
                 item.italic ? "italic text-fg-tertiary hover:text-fg-secondary" : "text-fg-secondary"
               } ${MENU_ITEM_FOCUS_RING}`}
             >
               {item.dot && <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />}
-              <span className="truncate min-w-0">{item.label}</span>
+              <span className="min-w-0">
+                <span className="block truncate">{item.label}</span>
+                {/* aria-hidden here, read once as the item's description (aria-describedby may point at a hidden node). */}
+                {ruleText(item) && <span id={`card-menu-rules-${item.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-xs text-fg-tertiary group-hover:text-fg-secondary">{ruleText(item)}</span>}
+              </span>
               {(() => {
                 // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.
                 const refused = submenu.id === "move" && typeof item.value !== "undefined" ? moveRefusals?.get(parseMoveChoice(item.value)?.columnId ?? -1) : undefined;

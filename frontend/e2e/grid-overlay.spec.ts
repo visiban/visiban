@@ -191,10 +191,18 @@ test.describe('board toolbar at phone width', () => {
     await expect(toolbar).toBeVisible()
     const { scroll, client } = await toolbar.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
     expect(scroll).toBeLessThanOrEqual(client)
-    // View has no button of its own on phones: the Filter button opens it (#2340).
-    await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters', 'Activity', 'Board actions']) {
-      const box = await toolbar.getByRole('button', { name: new RegExp(`^${name}`) }).first().boundingBox()
+    // #3126: Filters, Lanes and View are labeled toolbar buttons on a phone; Activity and Board actions are in the header.
+    const inToolbar = (name: string) => toolbar.getByRole('button', { name: new RegExp(`^${name}`) }).first()
+    const inHeader = (name: string) => page.getByRole('banner').getByRole('button', { name: new RegExp(`^${name}`) }).first()
+    const controls: Array<[string, ReturnType<typeof inToolbar>]> = [
+      ['Filters', inToolbar('Filters')],
+      ['Lanes', inToolbar('Lanes')],
+      ['View', inToolbar('View')],
+      ['Activity', inHeader('Activity')],
+      ['Board actions', inHeader('Board actions')],
+    ]
+    for (const [name, button] of controls) {
+      const box = await button.boundingBox()
       expect(box, name).not.toBeNull()
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(390)

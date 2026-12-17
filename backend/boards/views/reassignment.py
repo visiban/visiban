@@ -209,6 +209,65 @@ class NeedsReassignmentListView(APIView):
         )
 
 
+class BoardNeedsReassignmentView(APIView):
+    """GET /api/v1/boards/<board_pk>/needs-reassignment/ -- the in-board cue (#3203).
+
+    **Experimental in 1.3** (``scripts/compat-baseline/experimental.json``).
+
+    Which cards on one board need a new assignee, and why, for the board's
+    admins only. The threat model found that a per-card flag shown to anyone
+    else leaks account state (that a teammate was removed, demoted or
+    deactivated), so the flag is served from this separate, per-reader endpoint
+    and never from ``CardSerializer``, ``/full/``, broadcasts, the change feed,
+    MCP, export or webhooks. The board page fetches it lazily, only when the
+    reader's role is admin.
+
+    Same gate and same predicate as the site queue's ``?board=`` filter, so the
+    two counts agree: a board outside the caller's access is a 404 (Rule 7, no
+    existence oracle) and a board they can see but do not administer is a 403.
+    Neither response carries a card id or a reason.
+    """
+
+    permission_classes = _PERMISSIONS
+
+    @extend_schema(
+        summary="Cards on one board whose assignee is no longer assignable (board admins, experimental)",
+        operation_id="api_v1_boards_needs_reassignment_list",
+        responses=inline_serializer(
+            "BoardNeedsReassignment",
+            {
+                "board": serializers.IntegerField(),
+                "count": serializers.IntegerField(),
+                "cards": inline_serializer(
+                    "BoardNeedsReassignmentCard",
+                    {
+                        "card_id": serializers.IntegerField(),
+                        "reason": serializers.ChoiceField(choices=["no_access", "view_only"]),
+                    },
+                    many=True,
+                ),
+            },
+        ),
+    )
+    def get(self, request, board_pk=None):
+        # Absent-input guard (#1075): no board to resolve is a 404, and a
+        # caller who resolves to no administered board (anonymous, or a user
+        # object without a session) is refused, never served an empty pass.
+        if board_pk is None:
+            raise NotFound()
+        boards = administered_boards(request.user, board_id=board_pk)
+        if len(boards) != 1 or boards[0].pk != board_pk:
+            raise PermissionDenied("Only board admins can see cards that need reassignment.")
+        flagged = cards_needing_reassignment(boards)
+        return Response(
+            {
+                "board": board_pk,
+                "count": len(flagged),
+                "cards": [{"card_id": f.card_id, "reason": f.reason} for f in flagged],
+            }
+        )
+
+
 class NeedsReassignmentAssignView(APIView):
     """POST /api/v1/needs-reassignment/assign/ -- per-card partial result."""
 

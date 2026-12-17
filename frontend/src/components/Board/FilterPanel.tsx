@@ -1,3 +1,4 @@
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL, useNeedsReassignment } from "./needsReassignment";
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import { createPortal } from "react-dom";
@@ -37,11 +38,17 @@ import { isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { customFieldFilterText } from "../../utils/customFieldFilter";
 import { makeLaneValueFormatter } from "./filterChips";
 import { resolveCardSections } from "./cardSections";
-import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
+import { addedValues, applyRecent, entryKey, isRecentActive, loadRecent, recordRecent, RECENT_SHOWN, type RecentEntry } from "../../utils/filterRecent";
 import { EMPTY_FILTER, type FilterState } from "./FilterBar";
 
 interface Props {
   board: BoardFull;
+  /** #3199 — the account's `advanced_filters_open`; undefined from a server older than 1.3. */
+  advancedOpenSaved?: boolean;
+  /** #3199 — store the open state on the account, once per panel open. Absent in the demo (the account is read-only there). */
+  onAdvancedOpenChange?: (open: boolean) => void;
+  /** #3212 — the person changed Advanced from how this open began, whether or not that changes the stored value. */
+  onAdvancedChoice?: (open: boolean) => void;
   filters: FilterState;
   /** The same handler FilterBar gets: every edit clears the active saved-filter preset. */
   onChange: (next: FilterState) => void;
@@ -64,14 +71,8 @@ interface Props {
   onSaveFilter?: (name: string) => Promise<{ error?: string }>;
   userDateFormat?: string;
   /**
-   * Phones only (#2340): the Filter button also opens the View options, through a
-   * "View options" button in this panel's heading row. Called with the Filter trigger,
-   * which the View panel anchors to and returns focus to.
-   */
-  onOpenViewOptions?: (trigger: HTMLButtonElement) => void;
-  /**
    * Phones (#2370 fix A10, canvas 2f g): the rows a child board's phone user reaches most come first, in this order:
-   * Assignee, Parent, Parent lane, Planned, Due date; every other row keeps its place after them.
+   * Assignee, Planned, Due date (Parent and Parent lane sit in Advanced); every other row keeps its place after them.
    */
   phoneOrder?: boolean;
   /** #2692 — keys the Recent rows (`board:{id}:user:{userId}:recent`); without it there are no Recent rows. */
@@ -103,8 +104,6 @@ export interface FilterPanelRequest {
 const PANEL_WIDTH = 520;
 /** #2691 — the pinned shell's height cap, `min(600px, 80vh)`, under the visible viewport cap. */
 const panelMaxHeight = (visible: string) => `min(600px, 80vh, ${visible})`;
-/** #2697 — the phone sheet opens to this share of the visible viewport, and grows to all of it. */
-const SHEET_OPEN_FRACTION = 0.82;
 
 /** A control that takes typed text: F types there, it never toggles the filter bar (#2691 F rule). */
 function isTextEntry(el: EventTarget | null): boolean {
@@ -120,19 +119,15 @@ const GROUPED_AT = 10;
 const COUNT_PLACEHOLDER_AT = 20;
 /** #2692 — from this many active filters the Active header gets a Collapse control. */
 const ACTIVE_COLLAPSE_AT = 6;
-/** #2692 — an open group shows this many rows, then "Show N more …". */
-const GROUP_VISIBLE = 5;
-const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swimlane fields", custom: "Custom fields" };
 /**
- * #3176 — rows behind the "Advanced" disclosure: sub-column, Track state, Lane filters and custom fields (plus the And/Or
- * switch). Search, Assignee, Label and the other card rows stay up front. An active one is also listed under Active.
+ * #3199 — rows behind the "Advanced" disclosure, in the order the spec lists them (after the Match And/Or switch):
+ * Priority, Parent (with Parent lane), custom fields, Entry requirements, Sub-column, Track state, Lane filters.
+ * Search, Assignee, Label, Due date, Planned and Blocked stay up front. An active one is also listed under Active.
  */
-const isAdvancedRow = (rid: string): boolean => rid === "subColumn" || rid === "trackState" || rid === "lanes" || rid.startsWith("cf:");
-/** #3176 — the open state is remembered for the session, so a power user who opens Advanced finds it open next time. */
-const ADVANCED_MEMO_KEY = "visiban:filter-panel-advanced-open";
-const readAdvancedMemo = (): boolean => { try { return sessionStorage.getItem(ADVANCED_MEMO_KEY) === "1"; } catch { return false; } };
-const writeAdvancedMemo = (v: boolean) => { try { if (v) sessionStorage.setItem(ADVANCED_MEMO_KEY, "1"); else sessionStorage.removeItem(ADVANCED_MEMO_KEY); } catch { /* storage unavailable: the memo is best-effort */ } };
-const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
+// Membership twin of filterUsesAdvancedField (utils/advancedFiltersSeed.ts): a new Advanced row must be added to both.
+const ADVANCED_ORDER = ["priority", "parent", "parentLane", "cf", "entry", "subColumn", "trackState", "lanes"] as const;
+const advancedRank = (rid: string): number => ADVANCED_ORDER.indexOf((rid.startsWith("cf:") ? "cf" : rid) as (typeof ADVANCED_ORDER)[number]);
+const isAdvancedRow = (rid: string): boolean => advancedRank(rid) >= 0;
 /** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
 const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
   search: ["search"], assignee: ["assigneeIds"], label: ["labelIds", "labelJoin"], priority: ["priorities"], dueDate: ["dueDate", "dueRange"], planned: ["plannedFilter"],
@@ -141,8 +136,8 @@ const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
 /** "A, B +1": the first two values, then a count of the rest. */
 const chipText = (row: Row): string => (row.parts && row.parts.length > 2 ? `${row.parts.slice(0, 2).join(", ")} +${row.parts.length - 2}` : (row.value ?? ""));
 
-/** The phone Filter panel's leading rows (#2370 fix A10). */
-const PHONE_ROW_ORDER: readonly RowId[] = ["assignee", "parent", "parentLane", "planned", "dueDate"];
+/** The phone Filter panel's leading rows (#2370 fix A10); Parent and Parent lane moved into Advanced (#3199). */
+const PHONE_ROW_ORDER: readonly RowId[] = ["assignee", "planned", "dueDate"];
 
 type RowId = "search" | "assignee" | "label" | "priority" | "dueDate" | "planned" | "blocked" | "entry" | "parent" | "parentLane" | "subColumn" | "trackState" | "lanes" | `cf:${number}`;
 interface Row {
@@ -172,7 +167,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0, advancedOpenSaved, onAdvancedOpenChange, onAdvancedChoice,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -190,12 +185,20 @@ export default function FilterPanel({
   // #2693 — what the last type-ahead add said ("Deal type: Expansion added. 24 of 61 cards."): shown and announced.
   const [addedNote, setAddedNote] = useState("");
   const [recent, setRecent] = useState<RecentEntry[]>([]);
-  const [groupState, setGroupState] = useState<Partial<Record<GroupId, boolean>>>({});
-  const [defaultGroup, setDefaultGroup] = useState<GroupId>("card");
-  const [showAll, setShowAll] = useState<Set<GroupId>>(new Set());
   const [activeFolded, setActiveFolded] = useState(false);
-  // #3176 — the Advanced disclosure; fixed at open from what is active (or the session memo), then the user's to toggle.
+  // #3176 — the Advanced disclosure; fixed at open from what is active, then the user's to toggle.
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // #3199 — the account's stored choice (or this tab's, in the demo where the account is read-only). Only an explicit
+  // toggle changes it, and it is written once per open: when the panel closes with a different state.
+  const [storedOpen, setStoredOpen] = useState(advancedOpenSaved ?? false);
+  const toggledRef = useRef(false);
+  // #3199 — a field named in the panel search that sits in Advanced: open Advanced, then focus its row.
+  const [focusRow, setFocusRow] = useState<RowId | null>(null);
+  // close() runs from listeners registered once; read the live values through a ref, not a stale closure.
+  const startOpenRef = useRef(false);
+  const latest = useRef({ open: false, stored: false, start: false, notify: onAdvancedOpenChange, choice: onAdvancedChoice });
+  latest.current = { open: advancedOpen, stored: storedOpen, start: startOpenRef.current, notify: onAdvancedOpenChange, choice: onAdvancedChoice };
+  useEffect(() => { if (advancedOpenSaved !== undefined) setStoredOpen(advancedOpenSaved); }, [advancedOpenSaved]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef(0);
@@ -206,9 +209,8 @@ export default function FilterPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const id = useId();
-  // #2697 — below 640px the panel is a bottom sheet: 82% tall, full height when dragged up or while typing.
+  // #2697, #3199 — below 640px the panel is a full-screen sheet (it was an 82% bottom sheet that grew).
   const isPhone = useIsPhoneViewport();
-  const [sheetFull, setSheetFull] = useState(false);
   const scrimRef = useRef<HTMLDivElement>(null);
   const grabStart = useRef<number | null>(null);
 
@@ -223,10 +225,34 @@ export default function FilterPanel({
     if (refocus) editRulesRef.current?.focus();
   }).current;
 
+  // An auto-open (field search, chip, Enter) is never the person's stored choice: if it flips a manually closed
+  // Advanced open, forget the earlier toggle so closing the panel writes nothing.
+  const autoOpenAdvanced = (rowId: RowId) => {
+    if (!latest.current.open) toggledRef.current = false;
+    setAdvancedOpen(true);
+    setQuery("");
+    setFocusRow(rowId);
+  };
+  const flushAdvancedChoice = (updateLocal: boolean) => {
+    if (!toggledRef.current) return;
+    toggledRef.current = false;
+    const { open: now, stored, start, notify, choice } = latest.current;
+    // Only a real change from how this open began is the person's choice (an auto-open is not).
+    if (now === start) return;
+    // #3212 — reported even when it lands on the stored value (collapsing an auto-opened Advanced on an account that
+    // stores closed), so the caller can retire anything that would later override it; only a new value is written.
+    choice?.(now);
+    if (now !== stored) { if (updateLocal) setStoredOpen(now); notify?.(now); }
+  };
+  // A toggle is written when the panel closes; if the board unmounts with the panel still open, write it then
+  // rather than lose it.
+  const flushOnUnmount = useRef(flushAdvancedChoice);
+  flushOnUnmount.current = flushAdvancedChoice;
+  useEffect(() => () => flushOnUnmount.current(false), []);
   const close = () => {
+    flushAdvancedChoice(true);
     setOpen(false);
     setLaneEditor(null);
-    setSheetFull(false);
     setAnchor(null);
     setQuery("");
     setAddedNote("");
@@ -252,6 +278,13 @@ export default function FilterPanel({
     if (!open || expanded === null || laneEditor) return false;
     closeEditor();
   }, 26);
+  useEffect(() => {
+    if (focusRow === null || query !== "" || !advancedOpen) return;
+    const target = focusRow;
+    setFocusRow(null);
+    rowButton(target)?.focus();
+    setExpanded(target);
+  }, [focusRow, query, advancedOpen]);
   // A row that just opened moves focus to its editor's first control, so the keyboard lands where it is editing.
   useEffect(() => {
     if (expanded === null) return;
@@ -281,13 +314,15 @@ export default function FilterPanel({
     const frame = requestAnimationFrame(() => { filtersJustChanged.current = false; });
     return () => cancelAnimationFrame(frame);
   }, [filters]);
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       // The Lane filters popover opened from Edit rules (#2748) is portaled into the panel, so `contains` covers it.
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
-      close();
+      closeRef.current();
     };
     const onScroll = (e: Event) => {
       // On a phone the browser pans the page to keep a focused input above the keyboard; that is not an outside
@@ -296,7 +331,7 @@ export default function FilterPanel({
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (filtersJustChanged.current || isCompensatingScroll(e.target)) return;
-      close();
+      closeRef.current();
     };
     document.addEventListener("mousedown", onDown);
     // A soft keyboard resizes the viewport (height only) when the Find input
@@ -307,7 +342,7 @@ export default function FilterPanel({
       const widthChanged = window.innerWidth !== lastWidth;
       lastWidth = window.innerWidth;
       if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
-      close();
+      closeRef.current();
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
@@ -371,6 +406,8 @@ export default function FilterPanel({
   };
 
   const { assigneeUsers, subColumnOptions, counts, customDefs } = useFilterOptions(board);
+  // #3203: a Needs reassignment value already in the filter counts the same as on the board.
+  const needsReassignment = useNeedsReassignment();
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
@@ -386,6 +423,7 @@ export default function FilterPanel({
     switch (e.kind) {
       case "assignee": {
         if (e.value === "-1") return { field: "Assignee", value: "Unassigned" };
+        if (e.value === String(NEEDS_REASSIGNMENT_ASSIGNEE)) return { field: "Assignee", value: NEEDS_REASSIGNMENT_LABEL };
         const u = assigneeUsers.find((x) => String(x.id) === e.value);
         return u ? { field: "Assignee", value: userDisplayName(u) } : null;
       }
@@ -410,20 +448,15 @@ export default function FilterPanel({
     const stored = loadRecent(board.id, currentUserId);
     setRecent(stored);
     setOpenActive(new Set(rows.filter((r) => r.value !== null).map((r) => r.id)));
-    const first = stored.find((e) => entryText(e) !== null);
     // An active advanced filter (or "Matching any") opens Advanced, so nothing that narrows the board is hidden.
-    const advOpen = readAdvancedMemo() || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id));
-    // Custom fields live inside Advanced: default to it only when Advanced opens, else Card fields, so one group is always open up front.
-    setDefaultGroup(first && first.kind === "cf" && advOpen ? "custom" : "card");
-    setGroupState(loadGroupState(board.id));
-    setShowAll(new Set());
+    const advOpen = storedOpen || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id));
     setActiveFolded(false);
     setAdvancedOpen(advOpen);
+    startOpenRef.current = advOpen;
   };
   const toggleAdvanced = () => {
-    const next = !advancedOpen;
-    setAdvancedOpen(next);
-    writeAdvancedMemo(next);
+    setAdvancedOpen(!advancedOpen);
+    toggledRef.current = true;
   };
 
   // An id that no longer resolves (a removed user or label, e.g. from a shared URL) still
@@ -439,9 +472,9 @@ export default function FilterPanel({
     id: "assignee",
     label: "Assignee",
     value: filters.assigneeIds.length
-      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
+      ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
       : null,
-    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
+    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : i === NEEDS_REASSIGNMENT_ASSIGNEE ? NEEDS_REASSIGNMENT_LABEL : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
   });
   rows.push({
     id: "label",
@@ -478,7 +511,7 @@ export default function FilterPanel({
     rows.push({ id: "parentLane", label: "Parent lane", value: laneValue, ariaLabel: `Parent lane filter: ${laneValue ?? "Any"}` });
   }
   if (phoneOrder) {
-    // A stable sort: the five ranked rows first (after Search), the rest in their desktop order.
+    // A stable sort: the three ranked rows first (after Search), the rest in their desktop order.
     const rank = (id: RowId) => { const i = PHONE_ROW_ORDER.indexOf(id); return i < 0 ? PHONE_ROW_ORDER.length : i; };
     const head = rows.splice(1).sort((a, b) => rank(a.id) - rank(b.id));
     rows.push(...head);
@@ -646,7 +679,7 @@ export default function FilterPanel({
     const next = applyValueHit(filters, h);
     onChange(next);
     const name = `${h.fieldName}: ${h.label}`;
-    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions).length : null;
+    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions, undefined, undefined, undefined, undefined, undefined, needsReassignment).length : null;
     setAddedNote(shown === null ? `${name} added.` : `${name} added. ${shown} of ${board.cards.length} cards.`);
     setQuery("");
     if (closeAfter) { close(); triggerRef.current?.focus(); } else findRef.current?.focus();
@@ -665,7 +698,10 @@ export default function FilterPanel({
       else if (visibleRows[0]) {
         if (visibleRows[0].id === "lanes") { close(); onOpenLaneFilters(); }
         else if (visibleRows[0].id === "blocked") onChange({ ...filters, blockedOnly: !filters.blockedOnly });
-        else setExpanded(visibleRows[0].id);
+        else if (isAdvancedRow(visibleRows[0].id)) {
+          // #3199 — an Advanced field: leave the results, open Advanced and land on that field.
+          autoOpenAdvanced(visibleRows[0].id);
+        } else setExpanded(visibleRows[0].id);
       } else if (laneNameHits[0]) { close(); onOpenLaneFilters(laneNameHits[0].fieldId); }
       else if (result.titleQuery) addTitle();
     }
@@ -691,7 +727,10 @@ export default function FilterPanel({
     }
     setActiveFolded(false);
     // A chip for an advanced field, or "Matching any", lands inside Advanced: open it so the target exists.
-    if (request.target === "join" || (request.target === "editor" && isAdvancedRow(request.rowId))) setAdvancedOpen(true);
+    if (request.target === "join" || (request.target === "editor" && isAdvancedRow(request.rowId))) {
+      if (!latest.current.open) toggledRef.current = false;
+      setAdvancedOpen(true);
+    }
     if (!open) openPanel();
     setPendingFocus(request);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
@@ -770,41 +809,33 @@ export default function FilterPanel({
   const totalFields = rows.length + laneFields.filter((f) => !isLaneBuiltinField(f.id)).length;
   const grouped = totalFields >= GROUPED_AT;
   // #2692 sections (no query): who was active at open, then Recent, then the grouped rest.
-  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && (openActive.has(r.id) || (isAdvancedRow(r.id) && !advancedOpen)));
+  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && openActive.has(r.id));
   const activeIds = new Set<string>(activeRows.map((r) => r.id));
   const restRows = rows.filter((r) => !activeIds.has(r.id));
   const recentRows = needle || !grouped
     ? []
     : recent.flatMap((e) => { const t = entryText(e); return t && !isRecentActive(filters, e) && !hiddenSectionRecent(e) ? [{ e, t }] : []; }).slice(0, RECENT_SHOWN);
-  const groupOpen = (g: GroupId) => groupState[g] ?? g === defaultGroup;
-  // #3176 — "card" rows up front; every other group (and the card-group sub-column / Track state rows) is Advanced.
-  const groupRows = (g: GroupId) => restRows.filter((r) => rowGroup(r.id) === g && isAdvancedRow(r.id) === (g !== "card"));
-  const advCardRows = restRows.filter((r) => rowGroup(r.id) === "card" && isAdvancedRow(r.id));
-  const advRestRows = restRows.filter((r) => isAdvancedRow(r.id));
+  // #3199 — up front: every row that is not Advanced, in row order; Advanced: its rows in the spec's order.
+  const frontRows = restRows.filter((r) => !isAdvancedRow(r.id));
+  const advRestRows = restRows.filter((r) => isAdvancedRow(r.id)).sort((x, y) => advancedRank(x.id) - advancedRank(y.id));
   const joinShown = cardJoinDimensionCount(filters) >= 2;
   // Or only applies with 2+ filters (same predicate as the switch and the chip).
   const orApplies = filters.cardJoin === "or" && joinShown;
   const advActiveCount = rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).length + (orApplies ? 1 : 0);
+  // #3199 — a name typed in the search that matches an Advanced field opens Advanced (the open state is not stored).
+  const searchHitsAdvanced = needle !== "" && showNames && visibleRows.some((r) => isAdvancedRow(r.id));
+  useEffect(() => {
+    if (!searchHitsAdvanced) return;
+    if (!latest.current.open) toggledRef.current = false; // an auto-open is not the person's choice
+    setAdvancedOpen(true);
+  }, [searchHitsAdvanced]);
+  // Collapsed with something active: the header says "N active" and a line names what.
+  const advSummary = advActiveCount > 0 && !advancedOpen
+    ? [...(orApplies ? ["Matching any"] : []), ...rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).sort((x, y) => advancedRank(x.id) - advancedRank(y.id)).map((r) => `${r.label}: ${chipText(r)}`)].join(" · ")
+    : "";
   const hasAdvanced = joinShown || rows.some((r) => isAdvancedRow(r.id));
-  // A group shows 5 rows; an expanded row stays visible even when it would sit behind "Show N more".
-  const shownInGroup = (g: GroupId): Row[] => {
-    const all = groupRows(g);
-    return showAll.has(g) || all.findIndex((r) => r.id === expanded) >= GROUP_VISIBLE ? all : all.slice(0, GROUP_VISIBLE);
-  };
-  const toggleGroup = (g: GroupId) => {
-    const next = { ...groupState, [g]: !groupOpen(g) };
-    setGroupState(next);
-    saveGroupState(board.id, next);
-  };
   const foldedActive = activeFolded && activeRows.length >= ACTIVE_COLLAPSE_AT;
   const activeShown = foldedActive ? [] : activeRows;
-  // The roving keys of the grouped rows for these groups; an ungrouped board lists its common rows flat.
-  const groupKeys = (gs: GroupId[]): string[] => (grouped
-    ? gs.flatMap((g) => (groupRows(g).length === 0 ? [] : [
-      `grp:${g}`,
-      ...(groupOpen(g) ? [...shownInGroup(g).map((r) => `row:${r.id}`), ...(shownInGroup(g).length < groupRows(g).length ? [`more:${g}`] : [])] : []),
-    ]))
-    : gs.includes("card") ? restRows.filter((r) => !isAdvancedRow(r.id)).map((r) => `row:${r.id}`) : []);
   const resultKeys = needle
     ? [
       ...(showValues ? valueHits.map((h) => `val:${valueHitKey(h)}`) : []),
@@ -815,8 +846,8 @@ export default function FilterPanel({
     : [
       ...activeShown.map((r) => `row:${r.id}`),
       ...recentRows.map(({ e }) => `rec:${entryKey(e)}`),
-      ...groupKeys(["card"]),
-      ...(hasAdvanced ? ["adv", ...(advancedOpen ? [...(grouped ? advCardRows.map((r) => `row:${r.id}`) : []), ...groupKeys(["lane", "custom"]), ...(grouped ? [] : advRestRows.map((r) => `row:${r.id}`))] : [])] : []),
+      ...frontRows.map((r) => `row:${r.id}`),
+      ...(hasAdvanced ? ["adv", ...(advancedOpen ? advRestRows.map((r) => `row:${r.id}`) : [])] : []),
     ];
   const tabKey = rovingKey !== null && resultKeys.includes(rovingKey) ? rovingKey : resultKeys[0];
   // #2743 — one id per result, from its key and not its position, so the search input's aria-activedescendant
@@ -831,46 +862,6 @@ export default function FilterPanel({
     onKeyDown: onResultKeyDown,
   });
 
-  /** One group of rows under its collapsible heading (#2692); "card" is up front, "lane" and "custom" sit in Advanced (#3176). */
-  const renderGroup = (g: GroupId) => {
-            const all = groupRows(g);
-            if (all.length === 0) return null;
-            const isOpen = groupOpen(g);
-            const shown = shownInGroup(g);
-            return (
-              <div key={g} role="group" aria-labelledby={`${id}-grp-${g}`} data-testid={`filter-group-${g}`}>
-                <h3 id={`${id}-grp-${g}`} className="sticky top-0 z-10 bg-surface">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleGroup(g)}
-                    {...roving(`grp:${g}`)}
-                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
-                  >
-                    <span>{GROUP_LABEL[g]}</span>
-                    <span className="font-normal normal-case">{all.length}</span>
-                  </button>
-                </h3>
-                {isOpen && (
-                  <ul aria-label={GROUP_LABEL[g]} className="space-y-0.5">
-                    {shown.map((row) => renderRow(row, "plain"))}
-                    {shown.length < all.length && (
-                      <li>
-                        <button
-                          type="button"
-                          {...roving(`more:${g}`)}
-                          onClick={() => setShowAll((prev) => new Set(prev).add(g))}
-                          className={`w-full px-2 py-1.5 rounded text-sm text-left text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
-                        >
-                          Show {all.length - shown.length} more &hellip;
-                        </button>
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </div>
-            );
-  };
   /**
    * One field row. "active" is an Active-section row: the value reads as a removable chip (capped at 210px,
    * the full value in a tooltip) and Delete or the × removes the filter. "search" is a result of a typed
@@ -893,6 +884,8 @@ export default function FilterPanel({
         onChange({ ...filters, blockedOnly: !filters.blockedOnly });
         return;
       }
+      // #3199 — a tap on an Advanced result does what Enter does: open Advanced and land on the field.
+      if (search && isAdvancedRow(row.id)) { autoOpenAdvanced(row.id); return; }
       setExpanded(isOpen ? null : row.id);
     };
     const button = (
@@ -970,8 +963,7 @@ export default function FilterPanel({
     returnFocusRef.current = null;
     (back?.isConnected ? back : triggerRef.current)?.focus();
   };
-  // Typing grows the sheet to full height (the saved row hides with a query), so results stay above the keyboard.
-  const sheetIsFull = sheetFull || query !== "";
+  // The sheet is always the whole visible viewport (#3199), so results stay above the keyboard without it growing.
   const onGrabStart = (e: React.TouchEvent) => { grabStart.current = e.touches[0]?.clientY ?? null; };
   const onGrabEnd = (e: React.TouchEvent) => {
     const start = grabStart.current;
@@ -979,19 +971,14 @@ export default function FilterPanel({
     const y = e.changedTouches[0]?.clientY;
     if (start === null || y === undefined) return;
     const dy = y - start;
-    if (dy <= -SWIPE_DISMISS_DISTANCE) setSheetFull(true);
-    else if (dy >= SWIPE_DISMISS_DISTANCE) {
-      // Down from full height returns to 82%; down from 82% (or while typing) closes the sheet.
-      if (sheetFull && query === "") setSheetFull(false);
-      else closeAndRestore();
-    }
+    if (dy >= SWIPE_DISMISS_DISTANCE) closeAndRestore();
   };
   const visibleHeight = visibleMaxHeight(0);
   const vv = getVisibleViewport();
   // Gap between the layout viewport's bottom and the visible region's bottom: the keyboard's height.
   const sheetBottom = typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - (vv.top + vv.height));
   const panelStyle: React.CSSProperties = isPhone
-    ? { position: "fixed", left: 0, right: 0, bottom: sheetBottom, height: sheetIsFull ? visibleHeight : `calc(${visibleHeight} * ${SHEET_OPEN_FRACTION})` }
+    ? { position: "fixed", left: 0, right: 0, bottom: sheetBottom, height: visibleHeight }
     : { position: "fixed", top: anchor?.top, right: anchor?.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight((anchor?.top ?? 0) + POPOVER_VIEWPORT_MARGIN)) };
 
   const panel = open && anchor ? (
@@ -1005,20 +992,19 @@ export default function FilterPanel({
       data-testid="filter-panel"
       data-shortcut-scope="popover"
       onKeyDown={onPanelKeyDown}
-      data-sheet={isPhone ? (sheetIsFull ? "full" : "open") : undefined}
+      data-sheet={isPhone ? "full" : undefined}
       style={panelStyle}
-      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t rounded-t-xl transition-[height] duration-150 ease-out motion-reduce:transition-none" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11`}
+      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11 max-sm:[&_select]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
-      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-line">
+      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 space-y-2 border-b border-line">
         {isPhone && (
-          // The grab handle: drag up for full height, down to shrink or close; a tap toggles the height.
+          // The grab handle: drag down or tap to close the full-screen sheet.
           <button
             type="button"
             data-testid="filter-sheet-handle"
-            aria-label={sheetIsFull ? "Shrink the Filters sheet" : "Expand the Filters sheet to full height"}
-            aria-expanded={sheetIsFull}
-            onClick={() => setSheetFull(!sheetFull)}
+            aria-label="Close the Filters sheet"
+            onClick={closeAndRestore}
             onTouchStart={onGrabStart}
             onTouchEnd={onGrabEnd}
             onTouchCancel={() => { grabStart.current = null; }}
@@ -1034,17 +1020,16 @@ export default function FilterPanel({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {!isPhone && <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />}
-            {onOpenViewOptions && (
+            {isPhone && (
+              // #3126: the 44px Close every phone sheet has; the draggable handle above stays the Filters sheet's own.
               <button
                 type="button"
-                aria-haspopup="dialog"
-                onClick={() => { const t = triggerRef.current; close(); if (t) onOpenViewOptions(t); }}
-                className={`inline-flex items-center gap-1 text-sm text-fg border border-line-strong rounded px-3 hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                aria-label="Close"
+                data-testid="filter-sheet-close"
+                onClick={() => { close(); triggerRef.current?.focus(); }}
+                className="min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                View options
-                <svg className="w-3 h-3" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
+                <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"><path d="M3 3l8 8M11 3l-8 8" /></svg>
               </button>
             )}
           </div>
@@ -1168,9 +1153,9 @@ export default function FilterPanel({
       ) : (
         <>
           {activeRows.length > 0 && (
-            <div role="group" aria-labelledby={`${id}-active`} data-testid="filter-panel-active" className="space-y-0.5">
+            <div data-testid="filter-panel-active" className="space-y-0.5">
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <h3 id={`${id}-active`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">Active <span className="font-normal normal-case">{activeRows.length}</span></h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">Active <span className="font-normal normal-case">{activeRows.length}</span></h3>
                 {activeRows.length >= ACTIVE_COLLAPSE_AT && (
                   <button type="button" aria-expanded={!foldedActive} onClick={() => setActiveFolded((v) => !v)} className={`text-xs text-fg-secondary hover:text-fg rounded px-1.5 py-0.5 ${MENU_ITEM_FOCUS_RING}`}>
                     {foldedActive ? "Expand" : "Collapse"}
@@ -1183,8 +1168,8 @@ export default function FilterPanel({
             </div>
           )}
           {recentRows.length > 0 && (
-            <div role="group" aria-labelledby={`${id}-recent`} data-testid="filter-panel-recent" className="space-y-0.5">
-              <h3 id={`${id}-recent`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Recent</h3>
+            <div data-testid="filter-panel-recent" className="space-y-0.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Recent</h3>
               <ul aria-label="Recent filters" className="space-y-0.5">
                 {recentRows.map(({ e, t }) => (
                   <li key={entryKey(e)}>
@@ -1202,16 +1187,15 @@ export default function FilterPanel({
               </ul>
             </div>
           )}
-          {grouped ? renderGroup("card") : (
-            <ul aria-label="Filterable fields" className="space-y-0.5">{restRows.filter((r) => !isAdvancedRow(r.id)).map((row) => renderRow(row, "plain"))}</ul>
-          )}
+          <ul aria-label="Filterable fields" className="space-y-0.5">{frontRows.map((row) => renderRow(row, "plain"))}</ul>
           {hasAdvanced && (
-            <div role="group" aria-labelledby={`${id}-adv`} data-testid="filter-panel-advanced" className="space-y-0.5">
+            <div data-testid="filter-panel-advanced" className="space-y-0.5">
               <h3 id={`${id}-adv`} className="sticky top-0 z-10 bg-surface">
                 <button
                   type="button"
                   aria-expanded={advancedOpen}
                   aria-controls={`${id}-adv-body`}
+                  aria-describedby={advSummary ? `${id}-adv-summary` : undefined}
                   aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${orApplies ? ", matching any" : ""}` : undefined}
                   onClick={toggleAdvanced}
                   {...roving("adv")}
@@ -1220,10 +1204,11 @@ export default function FilterPanel({
                   <span>Advanced</span>
                   <span className="flex items-center gap-1.5 font-normal normal-case">
                     {orApplies && <span data-testid="filter-panel-advanced-any">Matching any</span>}
-                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount}</span>}
+                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount} active</span>}
                   </span>
                 </button>
               </h3>
+              {advSummary && <p id={`${id}-adv-summary`} data-testid="filter-panel-advanced-summary" className="px-2 pb-1 text-sm text-fg-secondary break-words">{advSummary}</p>}
               <div id={`${id}-adv-body`} hidden={!advancedOpen} className="space-y-0.5">
                 {advancedOpen && (
                   <>
@@ -1235,8 +1220,7 @@ export default function FilterPanel({
                         <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
                       </div>
                     )}
-                    {advCardRows.length > 0 && grouped && <ul aria-label="Tracks and sub-columns" className="space-y-0.5">{advCardRows.map((row) => renderRow(row, "plain"))}</ul>}
-                    {grouped ? <>{renderGroup("lane")}{renderGroup("custom")}</> : advRestRows.length > 0 && <ul aria-label="Advanced fields" className="space-y-0.5">{advRestRows.map((row) => renderRow(row, "plain"))}</ul>}
+                    {advRestRows.length > 0 && <ul aria-label="Advanced fields" className="space-y-0.5">{advRestRows.map((row) => renderRow(row, "plain"))}</ul>}
                   </>
                 )}
               </div>
@@ -1276,7 +1260,7 @@ export default function FilterPanel({
 
 
       </div>
-      <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 space-y-2">
+      <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2">
         <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
@@ -1354,13 +1338,13 @@ export default function FilterPanel({
   // The bar's visibility no longer tints the button; when filters keep applying behind a hidden bar, say so (#2459).
   const tooltipText = !filterBarShown && activeCount > 0
     ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active (bar hidden)`
-    : onOpenViewOptions ? "Filters and view options" : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
+    : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
 
   return (
     <>
       {/* Tooltip forwards its node to the child's own ref, so the trigger ref could sit on the span; it lives on the button inside it. */}
       <Tooltip content={tooltipText} disabled={open}>
-        <span className="inline-flex shrink-0">
+        <span className="inline-flex shrink-0 max-sm:flex-auto">
         <button
           ref={triggerRef}
           type="button"
@@ -1369,15 +1353,15 @@ export default function FilterPanel({
           aria-pressed={filterBarShown}
           onClick={toggle}
           onKeyDown={onTriggerKeyDown}
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:w-full max-sm:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-controls={open ? `${id}-panel` : undefined}
-          aria-label={`${onOpenViewOptions ? "Filters and view options" : "Filters"}${activeCount > 0 ? `, ${activeCount} active` : ""}`}
+          aria-label={`Filters${activeCount > 0 ? `, ${activeCount} active` : ""}`}
         >
-          {icon}
-          {/* Icon-only on phones (#2333); the count badge stays. aria-label above names the button. */}
-          <span className="max-sm:sr-only">Filters</span>
+          {/* #3126: on phones a labeled button with no icon, beside Lanes and View; the count badge stays. */}
+          {!isPhone && icon}
+          <span>Filters</span>
           {activeCount > 0 && " "}
           {activeCount > 0 && (
             // Scales in once as the bar hides (#2696): keyed on the bar so it replays only on that change, and not at all

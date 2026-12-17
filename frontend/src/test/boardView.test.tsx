@@ -329,10 +329,13 @@ vi.mock('../components/Board/ArchivedCardsPanel', async () => {
 // #2301 — the Filter panel lists these; tests that need a preset set them.
 let mockSavedFilters: { id: number; name: string; state_json: Record<string, unknown>; state_version: number; created_at: string }[] = []
 const mockHydrateFilter = vi.fn()
+// #3199 — the hook reports `loaded` only after a successful fetch; the default mimics a finished load.
+let mockSavedFiltersLoaded = true
 vi.mock('../hooks/useSavedFilters', () => ({
   useSavedFilters: () => ({
     savedFilters: mockSavedFilters,
     loading: false,
+    loaded: mockSavedFiltersLoaded,
     saveFilter: vi.fn(),
     removeFilter: vi.fn(),
     hydrateFilter: mockHydrateFilter,
@@ -349,6 +352,12 @@ vi.mock('../hooks/useCardSearch', () => ({
 // `realCardDetail.on` is set does every export not mocked below become a call that never settles
 // (so no loader hits the network or sets state); otherwise an unmocked export throws as vitest's
 // module mock always has, so the rest of this file still notices a missing mock.
+// #3199 — the account's Advanced open state is written through this call.
+const mockUpdateQuietDefaultsPrefs = vi.fn()
+vi.mock('../api/auth', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>()
+  return { ...original, updateQuietDefaultsPrefs: (...a: unknown[]) => mockUpdateQuietDefaultsPrefs(...a) }
+})
 vi.mock('../api/cards', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
   const mocked: Record<string, unknown> = {
@@ -377,7 +386,6 @@ import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 const mockedGetCardStatus = vi.mocked(getCardStatus)
 
 const fakeUser: User = {
@@ -2639,7 +2647,7 @@ describe('BoardView', () => {
       expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
     })
 
-    it('the toolbar button is not drawn on a phone (PhoneBoard has its own)', async () => {
+    it('on a phone the action row ends with a 44px "+" named Add column (#3126)', async () => {
       setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2649,7 +2657,9 @@ describe('BoardView', () => {
       try {
         render(<BoardView {...defaultProps()} />)
         await act(async () => {})
-        expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+        expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
+        expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
+        expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
       } finally {
         Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
@@ -3943,44 +3953,45 @@ describe('BoardView', () => {
   })
 
   // #853 — SplitButton + overflow kebab + responsive fold
-  describe('View menu collapse and expand (#853, #2269)', () => {
-    it('offers Collapse all / Expand all for swimlanes and Hide all / Show all for columns', () => {
+  describe('Lanes menu and View menu collapse and expand (#853, #2269, #3124)', () => {
+    const openLanesPanel = () => {
+      if (screen.getByTestId('lanes-menu-trigger').getAttribute('aria-expanded') !== 'true') fireEvent.click(screen.getByTestId('lanes-menu-trigger'))
+      return within(screen.getByRole('dialog', { name: 'Lanes' }))
+    }
+    it('offers Collapse all / Expand all for lanes in Lanes and Hide all / Show all for columns in View', () => {
       render(<BoardView {...defaultProps()} />)
-      const panel = openViewPanel()
-      for (const name of ['Collapse all', 'Expand all', 'Hide all', 'Show all']) {
-        expect(panel.getByRole('button', { name })).toBeInTheDocument()
-      }
+      for (const name of ['Hide all', 'Show all']) expect(openViewPanel().getByRole('button', { name })).toBeInTheDocument()
+      expect(openViewPanel().queryByRole('button', { name: 'Collapse all' })).toBeNull()
+      for (const name of ['Collapse all', 'Expand all']) expect(openLanesPanel().getByRole('button', { name })).toBeInTheDocument()
     })
 
     it('disables the no-op half of each pair (menu shape stays stable)', () => {
       render(<BoardView {...defaultProps()} />)
-      const panel = openViewPanel()
       // Default all-expanded state: the Expand/Show actions would do nothing.
-      expect(panel.getByRole('button', { name: 'Expand all' })).toBeDisabled()
-      expect(panel.getByRole('button', { name: 'Show all' })).toBeDisabled()
-      expect(panel.getByRole('button', { name: 'Collapse all' })).toBeEnabled()
+      expect(openViewPanel().getByRole('button', { name: 'Show all' })).toBeDisabled()
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
+      expect(openLanesPanel().getByRole('button', { name: 'Collapse all' })).toBeEnabled()
     })
 
     it('Collapse all then Expand all round-trips', async () => {
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(openViewPanel().getByRole('button', { name: 'Collapse all' }))
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
-      await user.click(openViewPanel().getByRole('button', { name: 'Expand all' }))
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
+      await user.click(openLanesPanel().getByRole('button', { name: 'Expand all' }))
+      expect(openLanesPanel().getByRole('button', { name: 'Expand all' })).toBeDisabled()
     })
 
-    it('the View menu announces the live lane count (#2323)', async () => {
-      // Guards BoardView's laneCount={board.swimlanes.length} wiring: without it the
-      // menu falls back to the count-less "Collapsed all lanes".
+    it('the Lanes menu announces the live lane count (#2323, #3124)', async () => {
+      // Guards BoardView's laneCount={board.swimlanes.length} wiring.
       const base = makeBoard()
       mockBoardContextValue = defaultContext({
         board: makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }),
       })
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(openViewPanel().getByRole('button', { name: 'Collapse all' }))
-      await waitFor(() => expect(screen.getByTestId('view-menu-lanes-status')).toHaveTextContent('Collapsed all 2 lanes'))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await waitFor(() => expect(screen.getByTestId('lanes-menu-status')).toHaveTextContent('Collapsed all 2 lanes'))
     })
 
     it('the e shortcut announces lanes and columns through the page-level region (#2338)', async () => {
@@ -4000,10 +4011,12 @@ describe('BoardView', () => {
     it('the collapsed-lanes strip Expand all swimlanes announces, by mouse and keyboard (#2338)', async () => {
       render(<BoardView {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await user.keyboard('{Escape}')
       await user.click(screen.getByRole('button', { name: 'Expand all swimlanes' }))
       await waitFor(() => expect(screen.getByTestId('bulk-lane-status')).toHaveTextContent('Expanded all 1 lane'))
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
+      await user.click(openLanesPanel().getByRole('button', { name: 'Collapse all' }))
+      await user.keyboard('{Escape}')
       screen.getByRole('button', { name: 'Expand all swimlanes' }).focus()
       await user.keyboard('{Enter}')
       await waitFor(() => expect(screen.getByTestId('bulk-lane-status')).toHaveTextContent('Expanded all 1 lane'))
@@ -4020,19 +4033,17 @@ describe('BoardView', () => {
       await waitFor(() => expect(screen.getByTestId('view-menu-lanes-status')).toHaveTextContent(`Showed all ${n} ${word}`))
     })
 
-    it('the Show row button collapses and expands every lane, in step with the View menu (#2308)', async () => {
+    it('Collapse all has one home: no toolbar button and no View menu pair (#3124)', () => {
       render(<BoardView {...defaultProps()} />)
-      const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'Collapse all lanes' }))
-      expect(screen.getByRole('button', { name: 'Expand all lanes' })).toBeInTheDocument()
-      expect(openViewPanel().getByRole('button', { name: 'Expand all' })).toBeEnabled()
-      await user.click(screen.getByRole('button', { name: 'Expand all lanes' }))
-      expect(screen.getByRole('button', { name: 'Collapse all lanes' })).toBeInTheDocument()
+      // #3124: the Lanes menu's pair is the one Collapse all.
+      expect(screen.getAllByTestId('lanes-menu-collapse-all')).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: 'Collapse all lanes' })).toBeNull()
+      expect(openViewPanel().queryByRole('group', { name: 'Swimlanes' })).toBeNull()
     })
 
     it('controls carry a visible keyboard-focus ring', () => {
       render(<BoardView {...defaultProps()} />)
-      expect(openViewPanel().getByRole('button', { name: 'Collapse all' }).className).toMatch(/focus:ring-2 focus:ring-primary-emphasis/)
+      expect(openLanesPanel().getByRole('button', { name: 'Collapse all' }).className).toMatch(/focus:ring-2 focus:ring-primary-emphasis/)
     })
   })
 
@@ -5826,6 +5837,7 @@ describe('BoardView lane filters (#2205)', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('filter-bar')).not.toBeInTheDocument()
       const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: /^Advanced/ })) // #3199
       await user.click(within(panel).getByRole('button', { name: /^Lane filters/ }))
       expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
       expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
@@ -5974,20 +5986,35 @@ describe('BoardView phone layout (#2277)', () => {
     expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
   })
 
-  it('one Filter button opens the View options on phones, and View keeps its own button above (#2340)', async () => {
+  it('on phones Filters, Lanes and View are labeled buttons, and View opens its own sheet (#3126)', async () => {
     mockPhone(true)
     mockSearchParams = new URLSearchParams()
     mockBoardContextValue = defaultContext({ board: makeBoard() })
     render(<BoardView currentUser={fakeUser} />)
-    const filter = screen.getByRole('button', { name: 'Filters and view options' })
-    expect(screen.getByRole('button', { name: 'View' })).toHaveClass('max-sm:hidden')
+    const row = screen.getByTestId('board-controls')
+    const filter = within(row).getByRole('button', { name: 'Filters' })
+    expect(filter).toHaveTextContent('Filters')
+    const view = within(row).getByTestId('view-menu-trigger')
+    expect(view).toHaveTextContent(/^View/)
+    expect(view).not.toHaveClass('max-sm:hidden')
+    // Filters no longer hands off to View: its sheet has no View options button.
     fireEvent.click(filter)
-    fireEvent.click(within(screen.getByTestId('filter-panel')).getByRole('button', { name: 'View options' }))
-    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
-    expect(await screen.findByRole('dialog', { name: 'View options' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('filter-panel')).queryByRole('button', { name: 'View options' })).not.toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'View options' })).not.toBeInTheDocument())
-    expect(filter).toHaveFocus()
+    await waitFor(() => expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument())
+    fireEvent.click(view)
+    const sheet = await screen.findByRole('dialog', { name: 'View' })
+    expect(sheet).toHaveAttribute('data-variant', 'sheet')
+    expect(sheet).toHaveAttribute('aria-modal', 'true')
+    expect(within(sheet).getByRole('heading', { name: 'View' })).toBeInTheDocument()
+    expect(within(sheet).getByTestId('phone-sheet-handle')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'View' })).not.toBeInTheDocument())
+    expect(view).toHaveFocus()
+    fireEvent.click(view)
+    await screen.findByRole('dialog', { name: 'View' })
+    fireEvent.click(screen.getByTestId('view-menu-scrim'))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'View' })).not.toBeInTheDocument())
   })
 
   it('keeps the grid above phone width', () => {
@@ -6232,7 +6259,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ columns, cards: cardList as never }), moveCard: moveSpy })
       const { container } = render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
       const user = userEvent.setup()
-      await user.click(await screen.findByRole('button', { name: /Move card to different column or swimlane/ }))
+      await user.click(await screen.findByRole('button', { name: /^Move card: in / }))
       const popover = container.ownerDocument.querySelector('[class*="w-64"]')! as HTMLElement
       const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes(currentColumn))!
       await user.click(colTrigger)
@@ -6603,5 +6630,190 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     unregister = registerDescriptionDraftGuard(() => false, () => false)
     fireEvent.click(screen.getAllByTestId('card-click-2')[0])
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+  })
+})
+
+
+// #3199 — Advanced open state on the account, and the one-time upgrade seeding.
+describe('BoardView Advanced open state (#3199)', () => {
+  const highFilter = { search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    mockSearchParams = new URLSearchParams()
+    mockUpdateQuietDefaultsPrefs.mockResolvedValue({ id: 7, advanced_filters_open: true })
+    vi.mocked(getCardStatus).mockResolvedValue(null)
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+    mockHydrateFilter.mockReset()
+    mockHydrateFilter.mockReturnValue(highFilter)
+  })
+  afterEach(() => { mockSavedFilters = []; mockSavedFiltersLoaded = true })
+
+  it('seeds Advanced open once when a saved filter uses a field that moved behind it', async () => {
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
+    unmount()
+    mockUpdateQuietDefaultsPrefs.mockClear()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('waits for the saved-filter fetch: first commit has loading=false and no filters, then they arrive', async () => {
+    const saved = mockSavedFilters
+    mockSavedFilters = []
+    mockSavedFiltersLoaded = false
+    const user = { id: 7, advanced_filters_open: false } as never
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    // Not marked done by the empty first commit, and a failed fetch (loaded stays false) never marks it either.
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    mockSavedFilters = saved
+    mockSavedFiltersLoaded = true
+    rerender(<BoardView {...defaultProps()} currentUser={user} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
+  })
+
+  it('never seeds in demo mode, even when a saved filter uses an Advanced field', async () => {
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />, { wrapper: flagsWrapper({ demo_mode: true }) })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+  })
+
+  it('does not seed when no saved filter uses an Advanced field, or the account already stores true', async () => {
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    unmount()
+    mockHydrateFilter.mockReturnValue(highFilter)
+    localStorage.clear()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 8, advanced_filters_open: true } as never} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('a failed seed write leaves the seed retryable on the next visit', async () => {
+    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    unmount()
+    render(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1'))
+  })
+
+  it('a negative result on one board does not retire the seed: a later board with a matching saved filter seeds (#3212)', async () => {
+    const user = { id: 7, advanced_filters_open: false } as never
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    unmount()
+    mockHydrateFilter.mockReturnValue(highFilter) // board B: the saved Priority filter
+    render(<BoardView {...defaultProps()} currentUser={user} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true }))
+  })
+
+  it('a successful seed write retires the seed; a failed one does not (#3212)', async () => {
+    const user = { id: 7, advanced_filters_open: false } as never
+    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await waitFor(() => expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBeNull()
+    unmount()
+    render(<BoardView {...defaultProps()} currentUser={user} />)
+    await waitFor(() => expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1'))
+  })
+
+  it('the person toggling Advanced retires the seed, so a matching saved filter never reverses their choice (#3212)', async () => {
+    const u = userEvent.setup()
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const user = { id: 7, advanced_filters_open: false } as never
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1')
+    unmount()
+    mockUpdateQuietDefaultsPrefs.mockClear()
+    mockHydrateFilter.mockReturnValue(highFilter)
+    render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
+  })
+
+  it('collapsing an auto-opened Advanced that matches the stored false still retires the seed (#3212)', async () => {
+    const u = userEvent.setup()
+    const user = { id: 7, advanced_filters_open: false } as never
+    // A shared link carries a Priority filter, which auto-opens Advanced; no saved filter uses an Advanced field.
+    mockSearchParams = new URLSearchParams('f_priorities=high')
+    mockHydrateFilter.mockReturnValue({ ...highFilter, priorities: [], labelIds: [3] })
+    const { unmount } = render(<BoardView {...defaultProps()} currentUser={user} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    expect(screen.getByRole('button', { name: /^Advanced/ })).toHaveAttribute('aria-expanded', 'true')
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    // Collapsed back to the stored false: nothing to write, but the choice is the person's.
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:7')).toBe('1')
+    unmount()
+    mockSearchParams = new URLSearchParams()
+    mockHydrateFilter.mockReturnValue(highFilter) // the next board's saved filter uses Priority
+    render(<BoardView {...defaultProps()} currentUser={user} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalledWith({ advanced_filters_open: true })
+  })
+
+  it('an account that already stores true is never seeded over, even with no local seed key (#3212)', async () => {
+    render(<BoardView {...defaultProps()} currentUser={{ id: 9, advanced_filters_open: true } as never} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    expect(localStorage.getItem('visiban:advanced-filters-seeded:9')).toBe('1')
+  })
+
+  it('never writes the seed back over a close the person just made on an account that was already true', async () => {
+    const u = userEvent.setup()
+    const open = { id: 7, advanced_filters_open: true } as never
+    const { rerender } = render(<BoardView {...defaultProps()} currentUser={open} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: false })
+    mockUpdateQuietDefaultsPrefs.mockClear()
+    rerender(<BoardView {...defaultProps()} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it('stores the toggle when the panel closes and hands the updated user up; a failed save is swallowed', async () => {
+    const onUserUpdated = vi.fn()
+    const u = userEvent.setup()
+    // Seeded already, so only the toggle writes.
+    localStorage.setItem('visiban:advanced-filters-seeded:7', '1')
+    render(<BoardView {...defaultProps()} onUserUpdated={onUserUpdated} currentUser={{ id: 7, advanced_filters_open: false } as never} />)
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    expect(mockUpdateQuietDefaultsPrefs).not.toHaveBeenCalled()
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledWith({ advanced_filters_open: true })
+    await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: 7, advanced_filters_open: true })))
+    mockUpdateQuietDefaultsPrefs.mockRejectedValueOnce(new Error('offline'))
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
+    await u.click(document.body)
+    expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2)
   })
 })

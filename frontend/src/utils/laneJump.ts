@@ -32,6 +32,9 @@ export interface LaneJumpEntry {
   /** A card filter or quick filter is on and no card in this lane matches. The lane is still listed. */
   noMatch: boolean;
   collapsed: boolean;
+  /** #3124: the lane's color and its card count, for the Lanes menu's list. */
+  color?: string;
+  cardCount?: number;
 }
 
 /** Case-insensitive substring match on the lane name; an empty query keeps every lane. */

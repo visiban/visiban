@@ -389,7 +389,7 @@ export default function SelectDropdown<T extends string>({
                   }}
                   className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition ${opt.disabled
                     ? "cursor-not-allowed text-fg-muted"
-                    : `cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
+                    : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
                 >
                   <span className="flex items-start gap-2">
                     {/* Non-color selection cue (#2171). Reserves its width on every option so labels stay aligned. */}
@@ -397,7 +397,7 @@ export default function SelectDropdown<T extends string>({
                     <span className="min-w-0">
                       <span id={`${optionIdPrefix}-${i}-label`}>{opt.label}</span>
                       {opt.description && (
-                        <span id={`${optionIdPrefix}-${i}-desc`} className="block text-xs text-fg-tertiary" data-testid="select-option-description">
+                        <span id={`${optionIdPrefix}-${i}-desc`} className={`block text-xs ${opt.disabled ? "text-fg-tertiary" : i === activeIndex ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`} data-testid="select-option-description">
                           {opt.description}
                         </span>
                       )}

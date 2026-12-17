@@ -46,6 +46,11 @@ describe('KeyboardShortcutsOverlay', () => {
     expect(rows('Card sheet')).toEqual([
       expect.stringMatching(/^(Alt\+|⌥)↑ \| Open the previous card$/),
       expect.stringMatching(/^(Alt\+|⌥)↓ \| Open the next card$/),
+      // #2895: Links and files.
+      expect.stringMatching(/^(Alt\+|⌥)L \| Add a link$/),
+      expect.stringMatching(/^(Alt\+|⌥)U \| Upload a file$/),
+      expect.stringMatching(/^(Alt\+|⌥)P \| On a focused link or file, pin or unpin it$/),
+      'F2 | On a focused link or file, rename it',
       '← → | On the section chips, move between sections',
     ])
     expect(rows('Card Children tab')).toEqual(expect.arrayContaining([

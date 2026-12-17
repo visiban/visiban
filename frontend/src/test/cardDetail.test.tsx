@@ -102,6 +102,8 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
+import { ToastContext } from '../contexts/useToast'
+import { DEMO_LINK_REASON as PASTE_DEMO_LINK_REASON, DEMO_UPLOAD_REASON as PASTE_DEMO_UPLOAD_REASON } from '../constants/demoCopy'
 import { REMOVE_UNDO_MS } from '../components/Card/linksAndFilesItems'
 
 /**
@@ -1683,8 +1685,9 @@ describe('CardDetail', () => {
       expect(screen.getByText('Item 2')).toBeInTheDocument()
       // The checklist heading and the Progress section heading (#2905, #3175) both carry it; the
       // chip row is not shown on a card that fits.
-      expect(screen.getAllByText('1/2')).toHaveLength(2)
-      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress 1/2')
+      expect(screen.getAllByText('1/2')).toHaveLength(1)
+      expect(screen.getByText('(1/2)')).toBeInTheDocument()
+      expect(screen.getByTestId('card-section-toggle-progress')).toHaveTextContent('Progress (1/2)')
     })
   })
 
@@ -2539,24 +2542,11 @@ describe('CardDetail', () => {
       const openPopover = async (board: BoardFull, props: Record<string, unknown> = {}) => {
         const user = userEvent.setup()
         render(<CardDetail {...defaultProps()} board={board} onMoveCard={vi.fn()} {...props} />)
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
         const columnTrigger = within(popover).getAllByRole('combobox')[1]
         return { user, popover, columnTrigger }
       }
-
-      it('Escape dismisses the Move button tooltip before it can close the card (#3155)', () => {
-        const onClose = vi.fn()
-        render(<CardDetail {...defaultProps()} onClose={onClose} onMoveCard={vi.fn()} />)
-        const button = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
-        const tip = screen.getByText('Move card')
-        fireEvent.mouseEnter(button.parentElement!)
-        fireEvent.keyDown(document.body, { key: 'Escape' })
-        expect(tip.className).not.toContain('group-hover/move:opacity-100')
-        expect(onClose).not.toHaveBeenCalled()
-        fireEvent.mouseLeave(button.parentElement!)
-        expect(tip.className).toContain('group-hover/move:opacity-100')
-      })
 
       it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard())
@@ -2564,11 +2554,13 @@ describe('CardDetail', () => {
         const listbox = screen.getByRole('listbox')
         const refused = within(listbox).getByRole('option', { name: /In Progress/ })
         expect(refused).not.toHaveAttribute('aria-disabled', 'true')
-        expect(refused).toHaveAccessibleDescription('Will be refused unless overridden (WIP 1/1)')
-        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription('Will be refused unless overridden (1 unmet)')
+        expect(refused).toHaveAccessibleDescription(/^Will be refused unless overridden \(WIP 1\/1\)\. /)
+        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription(/^Will be refused unless overridden \(1 unmet\)\. /)
         // Warn-only and open destinations carry no description.
-        expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription()
-        expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription()
+        expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription(/refused/)
+        expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription(/refused/)
+        // The rules line under every column, even where a column's rules are otherwise hidden (#3198).
+        for (const o of within(listbox).getAllByRole('option')) expect(o).toHaveAccessibleDescription(/Stale after \d+ days?|No rules/)
         await user.click(refused)
         const line = within(popover).getByTestId('move-refusal-note')
         expect(line).toHaveTextContent('Will be refused unless overridden: WIP limit 1/1 · In Progress')
@@ -2592,14 +2584,14 @@ describe('CardDetail', () => {
         const { user, columnTrigger } = await openPopover(forecastBoard({}, []))
         await user.click(columnTrigger)
         const listbox = screen.getByRole('listbox')
-        for (const o of within(listbox).getAllByRole('option')) expect(o).not.toHaveAccessibleDescription()
+        for (const o of within(listbox).getAllByRole('option')) expect(o).not.toHaveAccessibleDescription(/refused/)
         expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
       })
     })
 
     it('caps the popover at the visible viewport and scrolls inside it (#2571)', () => {
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
-      fireEvent.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
       const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
       expect(popover).toHaveClass('overflow-y-auto')
       expect(popover.style.maxHeight).toBe(`${window.innerHeight - parseFloat(popover.style.top) - 8}px`)
@@ -2607,19 +2599,19 @@ describe('CardDetail', () => {
 
     it('does not show move button when onMoveCard is not provided', () => {
       render(<CardDetail {...defaultProps()} />)
-      expect(screen.queryByRole('button', { name: /Move card to different column or swimlane/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
     })
 
     it('shows move button when onMoveCard is provided and canEdit', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Move card: in / })).toBeInTheDocument()
     })
 
     it('offline: the Move button stays but is disabled, says why in text, and opens nothing (#2325)', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} movesPaused />)
-      const btn = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const btn = screen.getByRole('button', { name: /^Move card: in / })
       expect(btn).toHaveAttribute('aria-disabled', 'true')
       expect(btn).toHaveAccessibleDescription('Moves are paused while the board is offline.')
       await userEvent.click(btn)
@@ -2687,9 +2679,9 @@ describe('CardDetail', () => {
       })
     })
 
-    it('offline: the Column key fact is inert, not a button (#2325)', () => {
+    it('offline: the Review ▾ button is aria-disabled (#2325)', () => {
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} movesPaused />)
-      expect(within(screen.getByRole('list', { name: 'Key facts' })).queryByRole('button', { name: /Go to Move/ })).not.toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })).toHaveAttribute('aria-disabled', 'true')
     })
 
     it('going offline with the Move popover open closes it and returns focus to the Move button (#2325)', async () => {
@@ -2697,7 +2689,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const props = { ...defaultProps(), board: makeBoardWithTwoCols(), onMoveCard }
       const { rerender } = render(<CardDetail {...props} />)
-      const btn = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const btn = screen.getByRole('button', { name: /^Move card: in / })
       await user.click(btn)
       expect(screen.getByText('Move to')).toBeInTheDocument()
       rerender(<CardDetail {...props} movesPaused />)
@@ -2715,13 +2707,13 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const board = makeBoardWithTwoCols()
       render(<CardDetail {...defaultProps()} board={{ ...board, current_user_role: 'viewer' }} onMoveCard={onMoveCard} />)
-      expect(screen.queryByRole('button', { name: /Move card to different column or swimlane/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
     })
 
     it('clicking move button opens popover with column and swimlane selectors', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       expect(screen.getByText('Move to')).toBeInTheDocument()
       expect(screen.getByText('Column')).toBeInTheDocument()
       expect(screen.getByText('Swimlane')).toBeInTheDocument()
@@ -2731,7 +2723,7 @@ describe('CardDetail', () => {
       const user = userEvent.setup()
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn().mockResolvedValue(undefined)} />)
       const open = async () => {
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         expect(screen.getByText('Move to')).toBeInTheDocument()
       }
       await open()
@@ -2742,7 +2734,7 @@ describe('CardDetail', () => {
       fireEvent.scroll(window)
       expect(screen.getByText('Move to')).toBeInTheDocument()
       // One that displaces the anchor dismisses it.
-      const moveButton = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const moveButton = screen.getByRole('button', { name: /^Move card: in / })
       const rect = vi.spyOn(moveButton, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 80, 24))
       fireEvent.scroll(window)
       expect(screen.queryByText('Move to')).not.toBeInTheDocument()
@@ -2755,7 +2747,7 @@ describe('CardDetail', () => {
     it('Move button is disabled when current location is pre-selected', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       // Move button disabled — card is already in the pre-selected column/swimlane
       const moveBtn = screen.getByRole('button', { name: 'Move' })
       expect(moveBtn).toBeDisabled()
@@ -2764,7 +2756,7 @@ describe('CardDetail', () => {
     it('clicking Cancel closes the popover', async () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
       expect(screen.getByText('Move to')).toBeInTheDocument()
       await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByText('Move to')).not.toBeInTheDocument()
@@ -2774,7 +2766,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue(undefined)
       const board = makeBoardWithTwoCols()
       const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await userEvent.setup().click(screen.getByRole('button', { name: /^Move card: in / }))
 
       // Scope the column dropdown trigger to buttons inside the popover to avoid
       // matching the breadcrumb "To Do" button (which calls onClose).
@@ -2796,7 +2788,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
       const card = makeCard({ planned: true, due_date: '2020-12-04' })
       const { container } = render(<CardDetail {...defaultProps()} card={card} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-      const trigger = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+      const trigger = screen.getByRole('button', { name: /^Move card: in / })
       await userEvent.setup().click(trigger)
       expect(screen.getByTestId('planned-move-warning')).toBeEmptyDOMElement()
       const popover = container.querySelector('[data-move-popover]')!
@@ -2815,7 +2807,7 @@ describe('CardDetail', () => {
       const board = makeBoardWithTwoCols()
       const user = userEvent.setup()
       const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} />)
-      await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      await user.click(screen.getByRole('button', { name: /^Move card: in / }))
       const popover = container.querySelector('[class*="w-64"]')!
       const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!
       await user.click(colTrigger)
@@ -2895,7 +2887,7 @@ describe('CardDetail', () => {
 
     describe('card prop changes underneath an open popover (#1773)', () => {
       const openPopover = async (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        user.click(screen.getByRole('button', { name: /^Move card: in / }))
 
       it('closes the popover, clears the error and follows the refreshed card after a version-conflict refresh', async () => {
         const onMoveCard = vi.fn().mockResolvedValue({ ok: false, error: axiosFailure(409, { code: 'version_conflict' }) })
@@ -3026,7 +3018,7 @@ describe('CardDetail', () => {
         expect(document.body).toHaveFocus()
         // e.g. the user's own title save returns through onUpdated.
         rerender(<CardDetail {...props} board={board} onMoveCard={onMoveCard} card={makeCard({ version: 2 })} />)
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).not.toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).not.toHaveFocus()
         expect(document.body).toHaveFocus()
         expect(screen.getByTestId('move-notice')).toBeEmptyDOMElement()
       })
@@ -3460,10 +3452,10 @@ describe('CardDetail', () => {
         ;(popover.querySelector('button') as HTMLButtonElement).focus()
         rerender(<CardDetail {...props} board={board} onMoveCard={onMoveCard} card={makeCard({ version: 2, column: 11 })} />)
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
-      const columnFact = () => within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ })
+      const columnFact = () => within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })
 
       it('returns focus to the Column fact when the refresh closes a popover it opened (#1916)', async () => {
         const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
@@ -3486,7 +3478,7 @@ describe('CardDetail', () => {
         await openPopover(user)
         await user.click(screen.getByRole('button', { name: 'Cancel' }))
         expect(screen.queryByText('Move to')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
       it('Cancel returns focus to the Column fact when it opened the popover (#1916)', async () => {
@@ -3543,7 +3535,7 @@ describe('CardDetail', () => {
         const props = defaultProps()
         const user = userEvent.setup()
         const utils = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} onEntryFillIn={opts.onEntryFillIn} />)
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = utils.container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
@@ -3563,7 +3555,7 @@ describe('CardDetail', () => {
             currentUser={me as never} onForceMoveCard={onForceMoveCard}
             onMoveCard={vi.fn().mockResolvedValue({ ok: false, error: axiosFailure(409, wipBody) })} />,
         )
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         const popover = utils.container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
@@ -3741,7 +3733,7 @@ describe('CardDetail', () => {
         expect(screen.getByText('Move to')).toBeInTheDocument()
         expect(props.onClose).not.toHaveBeenCalled()
         // The header Move trigger cannot toggle the popover closed either.
-        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        await user.click(screen.getByRole('button', { name: /^Move card: in / }))
         expect(screen.getByRole('button', { name: 'Moving anyway…' })).toBeInTheDocument()
         await act(async () => { resolveForce({ ok: true }) })
       })
@@ -3751,7 +3743,7 @@ describe('CardDetail', () => {
         await userEvent.setup().click(screen.getByRole('button', { name: overrideName }))
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
         expect(screen.getByTitle('In Progress')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /Move card to different column or swimlane/ })).toHaveFocus()
+        expect(screen.getByRole('button', { name: /^Move card: in / })).toHaveFocus()
         expect(screen.getByTestId('move-notice')).toBeEmptyDOMElement()
       })
 
@@ -3761,14 +3753,14 @@ describe('CardDetail', () => {
         const onForceMoveCard = vi.fn<ForceFn>().mockResolvedValue({ ok: true })
         const user = userEvent.setup()
         const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} />)
-        await user.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ }))
+        await user.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / }))
         const popover = container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
         await user.click(screen.getByRole('button', { name: 'Move' }))
         await user.click(await screen.findByRole('button', { name: overrideName }))
         await waitFor(() => expect(screen.queryByText('Move to')).not.toBeInTheDocument())
-        expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /Go to Move/ })).toHaveFocus()
+        expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: /^Move card: in / })).toHaveFocus()
       })
 
       it('stays silent when the forced move bumps the live card version mid-flight', async () => {
@@ -3847,32 +3839,6 @@ describe('CardDetail', () => {
         await user.click(screen.getByRole('option', { name: 'Customer B' }))
         expect(screen.getByRole('alert')).toBeEmptyDOMElement()
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
-      })
-    })
-
-    describe('first-encounter dot', () => {
-      it('shows dot when move-to-seen is absent from localStorage', () => {
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        // Dot is aria-hidden and has no text — find by its unique class combination
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).toBeInTheDocument()
-      })
-
-      it('dot disappears after the move button is clicked for the first time', async () => {
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        await userEvent.setup().click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).not.toBeInTheDocument()
-      })
-
-      it('dot is absent when move-to-seen is already true in localStorage', () => {
-        localStorage.setItem('user:prefs:move-to-seen', 'true')
-        const onMoveCard = vi.fn().mockResolvedValue(undefined)
-        render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={onMoveCard} />)
-        const wrapper = document.querySelector('.relative.shrink-0')
-        expect(wrapper?.querySelector('.bg-primary-emphasis.rounded-full')).not.toBeInTheDocument()
       })
     })
   })
@@ -4275,25 +4241,25 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
     }
     const uploaded = { id: 7, filename: 'a.txt', size: 1, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01' }
 
-    it('file upload: a second change event while the first is pending uploads once', async () => {
+    it('file upload: a second change event while the first is pending queues behind it (one request at a time)', async () => {
       const { uploadCardAttachment } = await import('../api/cards')
       const mockUp = uploadCardAttachment as ReturnType<typeof vi.fn>
       const d = deferred<unknown>()
       mockUp.mockImplementationOnce(() => d.promise)
+      mockUp.mockResolvedValueOnce({ ...uploaded, id: 8, url: '/f/8' })
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
-      // One act(): both events land before React re-renders, so only the ref
-      // (not `uploading` state) can stop the second upload.
       act(() => {
         fireEvent.change(input, { target: { files: [file] } })
         fireEvent.change(input, { target: { files: [file] } })
       })
+      // The second file waits for the first: never two requests at once.
       expect(mockUp).toHaveBeenCalledTimes(1)
       d.resolve(uploaded)
-      await waitFor(() => expect(screen.getByText('a.txt')).toBeInTheDocument())
+      await waitFor(() => expect(mockUp).toHaveBeenCalledTimes(2))
     })
 
-    it('file upload: a rejection shows an error in the attachment live region and allows retry', async () => {
+    it('file upload: a rejection shows the failed row and Retry uploads again', async () => {
       const { uploadCardAttachment } = await import('../api/cards')
       const mockUp = uploadCardAttachment as ReturnType<typeof vi.fn>
       mockUp.mockRejectedValueOnce(new Error('boom'))
@@ -4301,12 +4267,11 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...props} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      const err = await screen.findByText('Could not upload attachment.')
-      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect((await screen.findAllByText('Upload failed: connection lost at 0%')).length).toBeGreaterThan(0)
       expect(props.onUpdated).not.toHaveBeenCalled()
       mockUp.mockResolvedValueOnce(uploaded)
-      fireEvent.change(input, { target: { files: [file] } })
-      await waitFor(() => expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument())
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }))
+      await waitFor(() => expect(screen.queryAllByTestId('links-upload-row')).toHaveLength(0))
       expect(mockUp).toHaveBeenCalledTimes(2)
     })
 
@@ -4319,8 +4284,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      const err = await screen.findByText('This card already has 100 attachments.')
-      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect((await screen.findAllByText('This card already has 100 attachments.')).length).toBeGreaterThan(0)
       expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument()
     })
 
@@ -4331,7 +4295,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       const { container } = render(<CardDetail {...defaultProps()} />)
       const { input, file } = pick(container)
       fireEvent.change(input, { target: { files: [file] } })
-      expect(await screen.findByText('Too many uploads. Please wait a while and try again.')).toBeInTheDocument()
+      expect((await screen.findAllByText('Upload failed: too many uploads. Wait a while, then retry.')).length).toBeGreaterThan(0)
     })
   })
 
@@ -4479,7 +4443,7 @@ describe('CardDetail focus trap (#1732)', () => {
   it('keyboard users can reach the Move popover from the trapped panel', async () => {
     const user = userEvent.setup()
     render(<CardDetail {...defaultProps()} onMoveCard={vi.fn().mockResolvedValue(undefined)} />)
-    const trigger = screen.getByRole('button', { name: /Move card to different column or swimlane/ })
+    const trigger = screen.getByRole('button', { name: /^Move card: in / })
     trigger.focus()
     await user.keyboard('{Enter}')
     const moveTo = screen.getByText('Move to')
@@ -4947,7 +4911,7 @@ describe('Move popover offers sub-column stops (#1102)', () => {
     const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
     const user = userEvent.setup()
     const { container } = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} />)
-    await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+    await user.click(screen.getByRole('button', { name: /^Move card: in / }))
     const popover = container.querySelector('[class*="w-64"]')!
     const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes(own.name))!
     await user.click(colTrigger)
@@ -5047,13 +5011,11 @@ describe('CardDetail — Links and files (#2890)', () => {
     expect(upload).not.toHaveAttribute('aria-disabled')
   })
 
-  it('uploads off: Upload file is aria-disabled, keyboard-reachable and described by the visible reason (#1179)', async () => {
+  it('uploads off: Upload file is hidden and the visible reason line says why (#2895)', async () => {
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: false }} />)
-    const el = await screen.findByRole('button', { name: 'Upload file' })
-    expect(el).toHaveAttribute('aria-disabled', 'true')
-    expect(el).not.toBeDisabled()
-    expect(el.className).toContain('cursor-not-allowed')
-    expect(el).toHaveAccessibleDescription('File uploads are disabled by the site administrator.')
+    expect(await screen.findByText('File uploads are disabled by the site administrator.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upload file' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument()
   })
 
   it('demo: the list is read-only with the demo line and no add, upload, pin, edit or remove (#1179, #1193)', async () => {
@@ -5462,5 +5424,128 @@ describe("CardDetail dimension plans (#2617)", () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalled(), { timeout: 2000 })
     rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
     expect(within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')).toHaveValue('Theirs')
+  })
+})
+
+describe('CardDetail — paste and drop onto the open card (#2895)', () => {
+  const stored = { id: 9, filename: 'image.png', size: 10, url: '/f/9', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Screenshot', description: '' }
+  const clip = (over: Record<string, unknown>) => ({ files: [], items: [], types: [], getData: () => '', ...over })
+  const png = (name = 'image.png') => new File(['x'], name, { type: 'image/png' })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([])
+  })
+
+  function renderSheet(flags: Record<string, unknown> = {}, user = { ...fakeUser, uploads_enabled: true }) {
+    const toast = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() }
+    const Flags = flagsWrapper(flags)
+    render(<CardDetail {...defaultProps()} currentUser={user} />, {
+      wrapper: ({ children }) => <ToastContext.Provider value={toast}><Flags>{children}</Flags></ToastContext.Provider>,
+    })
+    return { toast, dialog: screen.getByTestId('card-detail-dialog') }
+  }
+
+  it('an image pasted with nothing focused uploads at once and opens the name step', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledWith(1, 1, expect.any(File), { title: expect.stringMatching(/^Screenshot /), source: 'paste' }, expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(await screen.findByTestId('paste-name-step')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3].title)
+  })
+
+  it('a pasted link opens Add link filled in; plain text shows the hint', async () => {
+    const { toast, dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: (t: string) => (t === 'text/plain' ? 'https://example.com/spec' : '') }) })
+    expect(await screen.findByLabelText('Link')).toHaveValue('https://example.com/spec')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: (t: string) => (t === 'text/plain' ? 'just words' : '') }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'Select a field to paste text.' }))
+  })
+
+  it('a javascript: link is text, never the Add link form', async () => {
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: () => 'javascript:alert(1)' }) })
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+  })
+
+  it('an image pasted into the title is not inserted; the toast offers to add it', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { toast } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(screen.getByLabelText('Card title'), { clipboardData: clip({ files: [png()] }) })
+    const call = toast.notify.mock.calls.find((c) => String(c[0].title).startsWith('Images can'))![0]
+    expect(call.title).toBe("Images can't go in Card title. Add to Links and files?")
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+    act(() => { call.action.onAction() })
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(1))
+    expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3]).toEqual({ title: 'image.png', source: 'paste' })
+  })
+
+  it('dragging files shows the overlay with the count; the drop uploads them without the name step', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    const files = [png('a.png'), png('b.png'), png('c.png')]
+    const dt = { types: ['Files'], items: files.map(() => ({ kind: 'file' })), files, dropEffect: 'none' }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 3 files to add them to Links and files')
+    fireEvent.dragOver(dialog, { dataTransfer: dt })
+    fireEvent.drop(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(3))
+    expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3]).toEqual({ title: 'a.png' })
+    expect(screen.queryByTestId('paste-name-step')).not.toBeInTheDocument()
+    expect(await screen.findByText('Added 3 files')).toBeInTheDocument()
+  })
+
+  it('drag leave hides the overlay; one file says "it"', async () => {
+    const { dialog } = renderSheet()
+    const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [] }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 1 file to add it to Links and files')
+    fireEvent.dragLeave(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+  })
+
+  it('demo: no overlay, no upload, no Add link; the demo reasons say why', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    const { toast, dialog } = renderSheet({ demo_mode: true })
+    const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [png()] }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+    fireEvent.drop(dialog, { dataTransfer: dt })
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: () => 'https://example.com' }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: PASTE_DEMO_UPLOAD_REASON }))
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: PASTE_DEMO_LINK_REASON }))
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+  })
+
+  it('uploads off: a pasted file says so and nothing is sent', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    const { toast, dialog } = renderSheet({}, { ...fakeUser, uploads_enabled: false })
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'Uploads are turned off on this site.' }))
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+  })
+
+  it('Alt+L opens Add link from the sheet, but not from a text field', async () => {
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.keyDown(screen.getByLabelText('Card title'), { key: '¬', code: 'KeyL', altKey: true })
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: '¬', code: 'KeyL', altKey: true })
+    expect(await screen.findByTestId('add-link-form')).toBeInTheDocument()
   })
 })
