@@ -3,12 +3,15 @@
 A board admin asks "what does Sam see here?". The answer is a small
 descriptor, never a read as Sam:
 
-* The board's content stays the admin's own read. The client renders it at
-  ``effective_role`` (the lower of the admin's role and the subject's) through
-  the existing ``current_user_role`` / ``capabilities`` shape.
+* The board's content stays the admin's own read. The client renders the
+  preview read-only (as a viewer, ``frontend/src/utils/boardPreview.ts``
+  ``previewBoard``); ``effective_role`` (the lower of the admin's role and the
+  subject's) and the ``can_*`` fields describe the subject for the banner and
+  for the rendering that follows the column-rules work.
 * Only two of the subject's own settings are read, because they change what a
   member sees on this board: ``show_column_rules`` (through the shared rule
-  below) and ``advanced_filters_open``. Nothing else of theirs is resolved:
+  below) and ``advanced_filters_open``. In 1.3 the client reports the first in
+  the banner and applies neither yet. Nothing else of theirs is resolved:
   not their cross-board links, saved filters, stars, notifications or
   per-user events. No session, token or WebSocket ticket is issued for them.
 

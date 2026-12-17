@@ -1650,7 +1650,7 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 
 ### `POST /api/v1/boards/{id}/preview/`
 
-*(Experimental in 1.3, #3202; listed in `scripts/compat-baseline/experimental.json`, so the shape may change in a minor release. See [Preview as a member](../features/preview-as-a-member.md).)* Describe how the board renders for one member, without reading as them. The response carries only the subject's role and two view settings. The board's content stays the caller's own read, which the client renders at `effective_role`; it is never read as the subject.
+*(Experimental in 1.3, #3202; listed in `scripts/compat-baseline/experimental.json`, so the shape may change in a minor release. See [Preview as a member](../features/preview-as-a-member.md).)* Describe how the board renders for one member, without reading as them. The response carries only the subject's role and two view settings. The board's content stays the caller's own read, which the 1.3 client renders read-only; it is never read as the subject. The 1.3 client reports `show_column_rules` and `deciding_layer` in its banner and does not yet apply `show_column_rules` or `advanced_open` to the board.
 
 **Permission:** board admins (the owner counts as admin) and site admins with all-content access. Any other board member gets `403 Forbidden`; a caller with no access to the board gets `404 Not Found`.
 

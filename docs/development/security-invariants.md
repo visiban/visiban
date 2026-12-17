@@ -1333,7 +1333,7 @@ not this scan.
 
 *Since 1.3 (#3202).* A board admin's **Preview as…** describes how the board
 renders for a member. It never reads as that member: the board's content stays
-the admin's own read, rendered at the lower of the two roles. Only two of the
+the admin's own read, rendered read-only (as a viewer). Only two of the
 subject's settings are read (`show_column_rules`, `advanced_filters_open`),
 and only into the descriptor. Nothing scoped to the subject's identity is
 resolved: cross-board links (`children_for_viewer`, `rollups_for_viewer`,

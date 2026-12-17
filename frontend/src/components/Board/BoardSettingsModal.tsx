@@ -1932,14 +1932,14 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 Rules affect all board members. Only admins can change these.
               </p>
 
-              {/* #3202 — Preview as a member, beside the column-rules lock (#3174). */}
+              {/* #3202 — Preview as a member, at the top of Rules & limits. */}
               {isAdmin && onPreviewAsMember && (
                 <section data-testid="preview-as-member-section">
                   <div className="flex items-center justify-between gap-3 py-2 border-b border-line/60 max-sm:flex-col max-sm:items-stretch">
                     <div className="min-w-0">
                       <span className="text-sm text-fg">See what a member sees</span>
                       <p className="text-xs text-fg-muted mt-0.5">
-                        A read-only preview at their role, with their column rules and filter settings. They are not notified.
+                        A read-only preview of the board that says whether their column rules show. They are not notified.
                       </p>
                     </div>
                     <button type="button" onClick={onPreviewAsMember} className={buttonClasses("secondary", { className: "shrink-0 max-sm:min-h-11" })}>

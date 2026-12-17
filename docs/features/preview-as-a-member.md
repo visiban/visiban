@@ -14,20 +14,19 @@ Board admins, the board owner, and site admins with all-content access. Other me
 
 ## Starting a preview
 
-Open **Board settings › Rules & limits** and choose **Preview as a member…** beside **Always show column rules**, or choose **Preview as a member…** from the board menu.
+Open **Board settings › Rules & limits** and choose **Preview as a member…** at the top of the tab, or choose **Preview as a member…** from the board menu.
 
 The list starts with **A member with default settings**, then the board's members, viewers and collaborators. Admins, the owner, site admins, all-content users and deactivated accounts aren't listed and can't be previewed.
 
 ## What the preview shows
 
-The board renders at the lower of your role and theirs, so a viewer's preview has no move, edit or assign actions. Two of their own settings are applied because they change what they see here:
+The board is shown read-only: no move, edit, assign, archive or other change is offered, from the card menu, card details, keyboard shortcuts or the command palette, and nothing you do is saved.
 
-- **Column rules.** Whether each column's rules show. The board's **Always show column rules** lock wins; otherwise their own **Show column rules** switch decides; otherwise the site default applies (hidden).
-- **Advanced filters.** Whether they keep the advanced filters open.
-
-The banner names the deciding layer, for example:
+The banner reports one of their own settings, because it changes what they see here: whether column rules show for them. A board-wide lock wins; otherwise their own **Show column rules** switch decides; otherwise the site default applies (hidden). The banner names the deciding layer, for example:
 
 > Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you do here is saved.
+
+In 1.3 the preview reports this setting but does not yet apply it: the board keeps your own column-rules and Filters layout. Applying their column rules and their Filters state to the preview follows in a later release.
 
 The cards and columns you see are your own view of the board. Their saved filters, stars, notifications and links to other boards are not read. The preview is read-only: nothing you do in it is saved. Choose **Exit preview** to return.
 
