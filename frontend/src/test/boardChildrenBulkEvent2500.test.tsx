@@ -297,6 +297,24 @@ const showAs = () => {
   return screen.getByTestId('show-mode')
 }
 
+// #3220: the baseline is taken once the initial Children-view read has settled. A single empty act() is not enough on a
+// slow runner: the load's own read can land after it and count as the "extra" read the test is about to assert on.
+// Advance a little fake time until the call count has been stable for several steps (well inside the 500ms jitter and
+// the 3s throttle windows, which these tests pin or step over).
+async function settledCalls(spy: { mock: { calls: unknown[] } }): Promise<number> {
+  let last = -1
+  let stable = 0
+  for (let i = 0; i < 40 && stable < 4; i++) {
+    await act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(20); else await new Promise((r) => setTimeout(r, 20)) })
+    const now = spy.mock.calls.length
+    stable = now === last ? stable + 1 : 0
+    last = now
+  }
+  // A never-settling load must fail loudly here, not hand back a wrong baseline.
+  expect(stable, 'initial read never settled').toBeGreaterThanOrEqual(4)
+  return last
+}
+
 describe('BoardView — card.children_bulk_changed (#2500)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -347,7 +365,7 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       mockBoardContextValue = ctx
       render(<BoardView />)
       await act(async () => {})
-      const before = view.mock.calls.length
+      const before = await settledCalls(view)
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [] } }) })
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
       expect(view.mock.calls.length).toBe(before + 1)
@@ -466,7 +484,7 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       mockBoardContextValue = ctx
       render(<BoardView />)
       await act(async () => {})
-      const before = view.mock.calls.length
+      const before = await settledCalls(view)
       const frame = { event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 10 } }
       await act(async () => { getOnEvent.dispatch(frame) })
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
@@ -502,7 +520,7 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       mockBoardContextValue = makeContext({ board: parentBoard() })
       render(<BoardView />)
       await act(async () => {})
-      const loaded = view.mock.calls.length
+      const loaded = await settledCalls(view)
       expect(loaded).toBeGreaterThan(0)
       await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
       expect(view.mock.calls.length).toBe(loaded)
@@ -536,7 +554,7 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       mockBoardContextValue = makeContext({ board: parentBoard() })
       render(<BoardView />)
       await act(async () => {})
-      const loaded = view.mock.calls.length
+      const loaded = await settledCalls(view)
       expect(loaded).toBeGreaterThan(0)
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
       await act(async () => { getOnEvent.firstConnect() })
@@ -564,10 +582,12 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       mockBoardContextValue = makeContext({ board: parentBoard() })
       render(<BoardView />)
       await act(async () => {})
-      const before = view.mock.calls.length
+      const before = await settledCalls(view)
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 0 } }) })
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: '10' } }) })
-      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      // In 1 s steps, each in its own act(): one 30 s jump runs a recheck's timer but not the re-render and read it
+      // schedules, so a stray recheck would go unseen (#3220 proved the guard-less code passed the jump).
+      for (let k = 0; k < 30; k++) await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
       // The one throttled read the frames ask for, and no trailing one.
       expect(view.mock.calls.length).toBe(before + 1)
     } finally {
@@ -592,7 +612,7 @@ describe('BoardView — Children lane counts re-read live, throttled (#2370 item
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [makeCard({ id: 7 })] }) })
       render(<BoardView />)
       await act(async () => {})
-      const before = spy.mock.calls.length
+      const before = await settledCalls(spy)
       expect(before).toBeGreaterThan(0)
       await act(async () => {
         getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [7] } })
@@ -629,7 +649,7 @@ describe('BoardView — Children lane counts re-read live, throttled (#2370 item
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [leaf, parent] }) })
       render(<BoardView />)
       await act(async () => {})
-      const before = spy.mock.calls.length
+      const before = await settledCalls(spy)
       // The Cards-mode lane counts read counts only.
       expect(spy.mock.calls[0][1]).toEqual({ lane: null, countsOnly: true })
       await act(async () => {
@@ -664,7 +684,7 @@ describe('BoardView — Children lane counts re-read live, throttled (#2370 item
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [makeCard({ id: 7 })] }) })
       render(<BoardView />)
       await act(async () => {})
-      const before = spy.mock.calls.length
+      const before = await settledCalls(spy)
       await act(async () => { getOnEvent.dispatch({ event: evt, data } as never) })
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
       expect(spy.mock.calls.length).toBe(before + 1)
@@ -688,7 +708,7 @@ describe('BoardView — Children lane counts re-read live, throttled (#2370 item
       mockBoardContextValue = ctx
       render(<BoardView />)
       await act(async () => {})
-      const before = spy.mock.calls.length
+      const before = await settledCalls(spy)
       const settle = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(3000) }) }
       // A comment on the parent (same title and assignee) and a leaf renamed: nothing.
       await act(async () => { getOnEvent.dispatch({ event: 'card.updated', data: { ...parent } as never }) })
@@ -721,7 +741,7 @@ describe('BoardView — Children lane counts re-read live, throttled (#2370 item
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [makeCard({ id: 7 })] }) })
       render(<BoardView />)
       await act(async () => {})
-      const before = spy.mock.calls.length
+      const before = await settledCalls(spy)
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_changed', data: { parent_id: 7 } }) })
       await act(async () => { await new Promise((r) => setTimeout(r, 600)) })
       expect(spy.mock.calls.length).toBe(before)

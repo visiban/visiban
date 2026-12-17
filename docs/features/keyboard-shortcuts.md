@@ -101,6 +101,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 - **`J` and `K`** move to the next or previous lane in the order the board draws them (a [lane sort](swimlanes.md#sort-swimlanes) included), the same jump as **Go to lane** in the toolbar's **Lanes** menu ([Go to a lane](swimlanes.md#go-to-a-lane)), which shows `J` `K` beside it. The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale". They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, leave a collapsed lane collapsed, and do nothing in Children mode, in Matrix or on a board with one lane. Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
+The board toolbar gives way in a fixed order when its row runs short; the dialog lists it under **Board**, and [The board toolbar](board.md#when-the-row-runs-short) describes each step. Every control that gives way keeps its button, its accessible name and its tooltip, except the count: it keeps its full text in its tooltip and accessible name until the last step, where it is hidden (only the unfiltered total stays, in the summary line of the **Lanes** menu; the filtered count is not shown at that step). The view tabs keep their keys above.
+
 ## Cards
 
 | Shortcut | Action |

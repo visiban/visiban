@@ -2,6 +2,7 @@ import HelpLink from "../Common/HelpLink";
 import { Fragment, useEffect, useRef } from "react";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import ModalWrapper from "../shared/ModalWrapper";
+import { giveWayOrderNote } from "../../hooks/useToolbarGiveWay";
 import { formatShortcut, isMacPlatform } from "../../utils/platform";
 
 interface Props {
@@ -89,6 +90,8 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs }
         ...(canExport ? [{ key: formatShortcut({ mod: true, shift: true, key: "E" }), description: "Export the board" }] : []),
         { key: "Space + drag", description: "Pan the board" },
       ],
+      // #3179: one source with the hook that takes the steps.
+      note: giveWayOrderNote(),
     },
     {
       heading: "Cards",

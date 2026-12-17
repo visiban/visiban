@@ -245,8 +245,12 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
   // #3213 fix: the header's controls are one shrink-0 cluster and the back link stacks above the title in a flex-1
   // column, so no width depends on font metrics (the 6rem cap plus 9.5rem floor wrapped Close with Linux fonts).
-  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
+  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
   ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
+  // #3219: the header's Block..., Previous, Next, Close and Dock take a 44px coarse-pointer target outside full-screen.
+  ['components/Card/CardDetail.tsx', '"w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"', '"w-7 h-7"'],
+  ['components/Card/CardDetail.tsx', 'max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 -my-1', 'max-sm:min-h-11 px-3 py-1.5 -my-1'],
+  ['components/Card/CardSheetDockToggle.tsx', 'w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11', 'relative w-7 h-7 flex'],
   ['components/Board/LaneFieldGrid.tsx', 'min-w-0 flex-1 text-sm font-medium text-fg break-words`', 'break-words ${def.field_type === "multi_select"'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
