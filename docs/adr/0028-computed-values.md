@@ -29,6 +29,19 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 **Cap: 8 per board for each placement,** checked under the board row lock so concurrent creates cannot pass it. Raising it later is backward compatible.
 
-**Permissions:** board admins (owners and site admins resolve to admin) write; every role that can open the board reads definitions and results. Anonymous share links are not served by this endpoint; the shared-board read lands with the web app half of #1851.
+**Permissions:** board admins (owners and site admins resolve to admin) write; every role that can open the board reads definitions and results. Anonymous share links are not served by this endpoint. Since #3224 the public share read (`GET /api/share/<token>/`) carries the swimlane values an admin opted in, as described below.
 
 **Existing rollup:** `Board.swimlane_rollup_field` (#2275) is unchanged and stays separate (owner decision 1); converting it is #2667.
+
+## Addendum: values on public share links (#3224, 2026-12-17)
+
+A threat model (anonymous read surface) preceded this; the owner decided a per-value opt-in, off by default, with no small-group suppression, and no Summary widgets on share links (#3227 tracks those).
+
+- **Opt-in column.** `ComputedValueDefinition.show_on_share_link`, `BooleanField(default=False, db_default=False)`, so existing definitions stay unshared at upgrade. The definition serializer refuses `true` on a Summary widget (400), and the share read filters on `placement="swimlane"` as well.
+- **Embedded, not a route.** Values ride the existing share body as an additive `computed_values` key, built inside `ShareBoardView`'s cache build after its gate (token hash, enabler standing, expiry), so they share its per-link cache, throttles and revocation. There is no anonymous computed-values endpoint.
+- **Whole lane, no request input.** `boards/services/public_share.py` evaluates with no shown or hidden card set, over `public_share_cards`, the same card-set helper `PublicBoardSerializer.get_cards` uses. The read takes no query parameter, which is what keeps one cached body safe for every holder.
+- **Allow-list.** `PublicComputedValueSerializer` serves `uid`, `label`, `aggregate`, a `number_format` (prefix, suffix, decimals; null for a count of cards) and per-lane `{swimlane_id, value, cards, without_number}`. No ids, scope, filter mode, field name or `groups`. It is not built from the authenticated serializers, so a field added there does not reach it.
+- **Cost.** A board with no opted-in value pays no added query (an `Exists` annotation on the existing board re-read); with any, evaluation adds a fixed number of queries.
+- **Caching.** Every share response sends `Cache-Control: no-store`.
+
+Rollback: older code ignores the column, and `db_default` keeps its inserts valid.

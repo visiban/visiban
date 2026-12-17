@@ -12,7 +12,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **By the numbers:** up to **8** swimlane values and, separately, up to **8** [Summary widgets](#summary-widgets) per board; labels up to **24** characters.
 
-**Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. Public share links do not show values yet.
+**Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. A board admin can show individual swimlane values on the board's public share link; see [On public share links](#on-public-share-links).
 
 ## Set them up in Board settings
 
@@ -79,7 +79,7 @@ A Summary widget is a computed value shown as a table on the board's **Summary**
 - **Groups:** columns and swimlanes in board order; dropdown choices in the field's order, then **Not a current choice** (cards whose stored value is no longer a choice) and **No value** (cards with nothing set), each only when it has cards.
 - **No numbers:** a sum, average, lowest or highest with no numbers shows a dash, never 0. A count of 0 is a real 0. Cards in scope that have no number are named under the table: "2 cards have no Seats number and are left out."
 - **Filters:** a widget follows the board filter (the Filter panel, Show chips and search) unless it is set to **Whole board**. While a filter is on, Summary says how many cards are shown, marks each widget **of shown** or **whole board**, and offers **Clear filter** (with Undo). The swimlane table under the widgets always counts every card. On a board with more than 1,000 shown and 1,000 hidden cards, widgets that follow the filter are not shown until the filter is cleared.
-- **Who sees them:** every board member, viewers included. Public share links do not show them. Only board admins add, edit, reorder or remove them; an admin with no widgets sees a short note on Summary with **Add a widget**.
+- **Who sees them:** every board member, viewers included. Public share links show only the swimlane values an admin opted in (see [On public share links](#on-public-share-links)). Only board admins add, edit, reorder or remove them; an admin with no widgets sees a short note on Summary with **Add a widget**.
 - **A dropdown field that changes type:** a widget grouped by a field that is no longer a dropdown says so on Summary and has nothing to group by until an admin regroups it.
 
 ## Who can do what
@@ -127,3 +127,20 @@ Adding, changing, reordering or removing a definition sends a `computed_value.*`
 ## Design record
 
 Why the server computes values, how they are stored, and the aggregate set: [Computed values](../adr/0028-computed-values.md#computed-values).
+
+## On public share links
+
+*Added in 1.3 (#3224).*
+
+Each swimlane value has a **Show on public share links** checkbox under **Public share link** in its form. It is off for every new value and for every value that existed before this setting, so nothing changes on a board that is already shared. When a board admin turns it on, anyone holding the board's [public share link](board-settings.md) sees that value in the share page's lane panel (on a phone, in the lane's header card).
+
+What a share-link visitor sees:
+
+- **The whole swimlane, always.** The share page has no filter, and a value set to follow the board filter still counts every card in the swimlane there.
+- **The label and the number format** (prefix, suffix and decimals). Field names are not shown, and no other field, card field value or setting is.
+- **Swimlane values only.** Summary widgets are never shown on a share link, and the setting cannot be turned on for one.
+- **The value as of the visit.** The share page does not update live; turning the setting off, deleting the value or turning the link off takes effect on the next visit.
+
+**What it reveals.** Sharing a value is a deliberate choice, and the form says so beside the checkbox: a minimum, a maximum, or a swimlane with one card in scope shows that card's exact number, and because the share page shows every card's title and swimlane, a visitor can tell which card it is. A visitor who loads the page before and after a card moves between swimlanes can also work out that card's value from the change in the two totals. Visiban does not hide small groups; share only values you are content to publish.
+
+In Board settings, the swimlane values list marks each shared value **On share link**, and the **Sharing** tab notes that these values appear on the link. An exported board carries the setting; an import keeps it, and never turns on a share link by itself.

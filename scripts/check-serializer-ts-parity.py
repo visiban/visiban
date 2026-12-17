@@ -394,6 +394,10 @@ COMPONENT_MAP = {
     "PublicAssignee": "PublicAssignee",
     "PublicBoard": "BoardPublic",
     "PublicCard": "PublicCard",
+    # #3224: computed values on the public share body.
+    "PublicComputedValue": "PublicComputedValue",
+    "PublicComputedValueLane": "PublicComputedValueLane",
+    "PublicNumberFormat": "PublicNumberFormat",
     # PublicColumnSerializer (#1101): Column without policy, on BoardPublic.columns.
     "PublicColumn": "PublicColumn",
     "PublicSwimlane": "PublicSwimlane",
