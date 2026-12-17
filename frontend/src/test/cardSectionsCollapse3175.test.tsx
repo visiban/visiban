@@ -239,6 +239,29 @@ describe('Rule A: a state to act on opens its section for this card only (#3175)
     expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
     expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual([])
   })
+
+  it('a click on a held-open heading changes nothing and never overwrites the stored choice', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} board={requiringBoard()} currentUser={alex} />)
+    fireEvent.click(toggle('about'))
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual(['about'])
+  })
+
+  it('opens Progress while a checklist save has failed, unstored', async () => {
+    const { addChecklistItem } = await import('../api/cards')
+    ;(addChecklistItem as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('nope'))
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(toggle('progress'))
+    const input = screen.getByPlaceholderText('Add item (Enter)…')
+    fireEvent.change(input, { target: { value: 'x' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(screen.getByText(/failed|could not|couldn't/i)).toBeInTheDocument())
+    fireEvent.click(toggle('progress'))
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual(['about', 'progress'])
+  })
 })
 
 describe('useCardSectionsOpenPref (#3175)', () => {

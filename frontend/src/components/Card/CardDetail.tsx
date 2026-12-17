@@ -401,6 +401,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const revealSection = (key: CardTabSectionKey) =>
     setRevealedSections((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const toggleSection = (key: CardTabSectionKey) => {
+    // Held open by Rule A: a click changes nothing and must not overwrite the stored choice.
+    if (forcedOpenSection(key)) return;
     const open = !isSectionOpen(key);
     setStoredSectionOpen(key, open);
     if (!open) setRevealedSections((prev) => { if (!prev.has(key)) return prev; const next = new Set(prev); next.delete(key); return next; });
