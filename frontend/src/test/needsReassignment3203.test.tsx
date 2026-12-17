@@ -172,6 +172,33 @@ describe('useBoardNeedsReassignment', () => {
     expect(result.current).toBeNull()
   })
 
+  it('keeps the last map when a refresh fails transiently, and clears it on 403 or 404', async () => {
+    get.mockResolvedValue({ data: { board: 1, count: 1, cards: [{ card_id: 7, reason: 'no_access' }] } })
+    const { result, rerender } = renderHook(({ b }) => useBoardNeedsReassignment(b, true), { initialProps: { b: board } })
+    await act(async () => { await vi.runAllTimersAsync() })
+    expect(result.current?.get(7)).toBe('no_access')
+    const change = (n: number) => ({ ...board, cards: [{ ...flagged, assignee: { ...fine.assignee!, id: 500 + n } }, fine] }) as BoardFull
+    get.mockRejectedValueOnce(Object.assign(new Error('503'), { response: { status: 503 } }))
+    rerender({ b: change(1) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(NEEDS_REASSIGNMENT_REFRESH_MS) })
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(result.current?.get(7)).toBe('no_access')
+    get.mockRejectedValueOnce(new Error('network'))
+    rerender({ b: change(2) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(NEEDS_REASSIGNMENT_REFRESH_MS) })
+    expect(result.current?.get(7)).toBe('no_access')
+    for (const [i, status] of [403, 404].entries()) {
+      get.mockResolvedValue({ data: { board: 1, count: 1, cards: [{ card_id: 7, reason: 'no_access' }] } })
+      rerender({ b: change(10 + i * 2) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(NEEDS_REASSIGNMENT_REFRESH_MS) })
+      expect(result.current?.get(7)).toBe('no_access')
+      get.mockRejectedValueOnce(Object.assign(new Error(String(status)), { response: { status } }))
+      rerender({ b: change(11 + i * 2) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(NEEDS_REASSIGNMENT_REFRESH_MS) })
+      expect(result.current).toBeNull()
+    }
+  })
+
   it('getBoardNeedsReassignment returns the body', async () => {
     get.mockResolvedValue({ data: { board: 3, count: 0, cards: [] } })
     await expect(getBoardNeedsReassignment(3)).resolves.toEqual({ board: 3, count: 0, cards: [] })

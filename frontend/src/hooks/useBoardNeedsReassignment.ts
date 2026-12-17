@@ -49,9 +49,13 @@ export function useBoardNeedsReassignment(board: BoardSlice, enabled: boolean): 
           loadedFor.current = boardId;
           setByCard(new Map(res.cards.map((c) => [c.card_id, c.reason])));
         })
-        .catch(() => {
-          // A demotion between the role read and this call answers 403: show no cue.
-          if (!cancelled) setByCard(null);
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          // A demotion between the role read and this call answers 403, a gone board 404: show no
+          // cue. Any other failure (a 429, a 5xx, offline) keeps the last map, so the cue does not
+          // vanish and an active Needs reassignment filter never falls open to every card.
+          const status = (err as { response?: { status?: number } })?.response?.status;
+          if (status === 403 || status === 404) setByCard(null);
         });
     }, delay);
     return () => {

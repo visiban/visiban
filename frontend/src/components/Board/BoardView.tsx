@@ -2520,6 +2520,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // click swaps the peek; "Open card" is the way into the detail panel from it.
   // A useCallback because every BoardCell takes it as a prop (#2955): a new function per BoardView
   // render would defeat the cells' memo and re-render all of them on each drag target change.
+  // The focus-Assignee request belongs to one open of the sheet (#3203): consume it as soon as the
+  // sheet closes or swaps to another card, so Previous/Next, a deep link or the palette reopening the
+  // same card never forces Details + Assignee over the remembered tab or the #2905 focus restore.
+  useEffect(() => {
+    if (assigneeFocusCardId !== null && selectedCard?.id !== assigneeFocusCardId) setAssigneeFocusCardId(null);
+  }, [selectedCard?.id, assigneeFocusCardId]);
   const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
     // #3128: swapping the open card unmounts its sheet; a changed description asks first.
     if (selectedCard && selectedCard.id !== card.id && descriptionDraftBlocks(() => handleCardClick(card, opts))) return;

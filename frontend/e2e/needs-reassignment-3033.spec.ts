@@ -134,8 +134,9 @@ test.describe('Needs reassignment cue on the board (#3203)', () => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await routeAuth(page)
     const flagged = { ...CARD, id: 901, uid: 'n3203flag00', title: 'Flagged card', column: COLUMN_TODO.id, swimlane: SWIMLANE.id, position: 0, due_date: null, assignee: sam }
+    const plain = { ...CARD, id: 902, uid: 'n3203plain0', title: 'Plain card', column: COLUMN_TODO.id, swimlane: SWIMLANE.id, position: 1, due_date: null, assignee: null }
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, cards: [flagged] }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, cards: [flagged, plain] }) }),
     )
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, cards: [{ card_id: 901, reason: 'no_access' }] }) }),
@@ -144,7 +145,7 @@ test.describe('Needs reassignment cue on the board (#3203)', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
     for (const sub of ['extensions', 'references']) {
-      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/901/${sub}/`, (route) =>
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/{901,902}/${sub}/`, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
       )
     }
@@ -160,6 +161,13 @@ test.describe('Needs reassignment cue on the board (#3203)', () => {
     const assignee = page.locator('[data-fact-section="assignee"]').locator('button:not([disabled]), [role="combobox"]').first()
     await expect(page.locator('[data-fact-section="assignee"]')).toBeVisible()
     await expect(assignee).toBeFocused()
+    // The request is consumed with the open: stepping away and back to the same card by another path
+    // (Next, Previous) must not force focus onto Assignee again.
+    await page.getByRole('button', { name: /^Next card/ }).click()
+    await expect(page.getByText('Plain card').first()).toBeVisible()
+    await page.getByRole('button', { name: /^Previous card/ }).click()
+    await expect(page.locator('[data-fact-section="assignee"]')).toBeVisible()
+    await expect(assignee).not.toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(0)
     await expect(face).toBeFocused()

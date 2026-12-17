@@ -122,7 +122,7 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | Parameter | Filter |
 |---|---|
 | `?f_search=` | Search term |
-| `?f_assignees=` | Comma-separated user IDs |
+| `?f_assignees=` | Comma-separated user IDs. `-1` is Unassigned; `-2` is Needs reassignment (board admins only, ignored for anyone else) |
 | `?f_labels=` | Comma-separated label IDs |
 | `?f_priorities=` | Comma-separated priority values (e.g. `high,urgent`) |
 | `?f_due=` | Due-date filter value (`overdue`, `today`, `this_week`, `none`) |
