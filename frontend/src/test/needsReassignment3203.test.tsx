@@ -61,6 +61,12 @@ describe('card cue', () => {
     expect(chip.getAttribute('title')).toContain('no longer has access')
   })
 
+  it('uses the short word on a one-row (compact) face, full words stay in the name', () => {
+    render(<CardItem card={flagged} compact />, { wrapper: withCue(cue) })
+    expect(screen.getByTestId('card-needs-reassignment')).toHaveTextContent(/^Reassign$/)
+    expect(document.body.textContent).toContain('needs reassignment, assignee no longer has access')
+  })
+
   it('names the view-only reason', () => {
     render(<CardItem card={flagged} />, { wrapper: withCue(new Map([[7, 'view_only']])) })
     expect(screen.getByTestId('card-needs-reassignment')).toHaveAttribute('data-reason', 'view_only')
@@ -139,6 +145,8 @@ describe('useBoardNeedsReassignment', () => {
     expect(result.current?.get(7)).toBe('no_access')
     // A re-render with the same cards does not re-read.
     rerender({ b: { ...board } as BoardFull })
+    // Nor does a reorder, or a new unassigned card.
+    rerender({ b: { ...board, cards: [fine, flagged, makeCard({ id: 99 })] } as BoardFull })
     await act(async () => { await vi.runAllTimersAsync() })
     expect(get).toHaveBeenCalledTimes(1)
     get.mockResolvedValue({ data: { board: 1, count: 0, cards: [] } })

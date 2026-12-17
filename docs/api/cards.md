@@ -2183,7 +2183,7 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 
 Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access (or their account was deactivated), or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
 
-Both endpoints are scoped to the boards where **your current role is board admin or site admin**, across every board you administer. A scoped token follows the usual scopes (`read` for `GET`, `write` for `POST`). Anonymous requests get `401`.
+The queue endpoints are scoped to the boards where **your current role is board admin or site admin**, across every board you administer. A scoped token follows the usual scopes (`read` for `GET`, `write` for `POST`). Anonymous requests get `401`.
 
 ### `GET /api/v1/needs-reassignment/`
 
@@ -2230,6 +2230,37 @@ A non-integer `board`, `group` or `page` answers `400` with the field name as th
 | `boards` | array | Per-board facet `{id, name, count}`, sorted by name. Counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected. |
 
 Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered, or a token without the `read` scope), `404` (`board` not accessible).
+
+### `GET /api/v1/boards/{id}/needs-reassignment/`
+
+!!! warning "Experimental in 1.3 (#3203)"
+    This endpoint may change in a minor release. It is listed in `scripts/compat-baseline/experimental.json` and is not covered by the 1.x compatibility promise until it is declared stable.
+
+The flagged cards on one board, for the in-board cue. **Board admins only**: your current role on the board must be admin, or you must be a site admin. It uses the same predicate and the same access gate as the queue's `?board=` filter, so `count` equals that board's count in the queue. Rows are ordered by card id. A board with nothing flagged returns `count` `0` and an empty `cards` array. The endpoint is unpaginated.
+
+```json
+{
+  "board": 31,
+  "count": 2,
+  "cards": [
+    {"card_id": 4812, "reason": "no_access"},
+    {"card_id": 4813, "reason": "view_only"}
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `board` | integer | The board id from the URL |
+| `count` | integer | Number of flagged cards on this board |
+| `cards[].card_id` | integer | A flagged card on this board |
+| `cards[].reason` | string | `no_access` or `view_only`, as in the queue. Treat an unrecognized value as a generic reason. |
+
+The flag is deliberately **not** a field on card payloads. It is absent from `CardSerializer`, `/full/`, WebSocket broadcasts, the change feed, MCP, export and webhooks, because showing it to non-admins would reveal that a teammate was removed, demoted or deactivated. Clients fetch this endpoint separately, and only when the reader is a board admin.
+
+A scoped token needs the `read` scope, as for the queue.
+
+Errors: `401` (unauthenticated); `403` (pending password or username change, a token without the `read` scope, or you can see the board but are not its admin; the body carries no card ids or reasons); `404` (the board does not exist or you have no access to it, indistinguishable from each other).
 
 ### `POST /api/v1/needs-reassignment/assign/`
 

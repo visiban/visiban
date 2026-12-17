@@ -24,7 +24,8 @@ export function useBoardNeedsReassignment(board: BoardSlice, enabled: boolean): 
   const [byCard, setByCard] = useState<ReadonlyMap<number, NeedsReassignmentReason> | null>(null);
   const signature = useMemo(
     () => enabled
-      ? `${board.cards.map((c) => `${c.id}:${c.assignee?.id ?? ""}`).join(",")}|${(board.members ?? []).map((m) => `${m.user.id}:${m.role}`).join(",")}`
+      // Assigned cards and member roles only, sorted: a reorder or an unassigned card never re-reads.
+      ? `${board.cards.filter((c) => c.assignee).map((c) => `${c.id}:${c.assignee?.id}`).sort().join(",")}|${(board.members ?? []).map((m) => `${m.user.id}:${m.role}`).sort().join(",")}`
       : "",
     [enabled, board.cards, board.members],
   );

@@ -1,4 +1,4 @@
-import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL } from "./needsReassignment";
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL, useNeedsReassignment } from "./needsReassignment";
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import { createPortal } from "react-dom";
@@ -372,6 +372,8 @@ export default function FilterPanel({
   };
 
   const { assigneeUsers, subColumnOptions, counts, customDefs } = useFilterOptions(board);
+  // #3203: a Needs reassignment value already in the filter counts the same as on the board.
+  const needsReassignment = useNeedsReassignment();
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
@@ -648,7 +650,7 @@ export default function FilterPanel({
     const next = applyValueHit(filters, h);
     onChange(next);
     const name = `${h.fieldName}: ${h.label}`;
-    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions).length : null;
+    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions, undefined, undefined, undefined, undefined, undefined, needsReassignment).length : null;
     setAddedNote(shown === null ? `${name} added.` : `${name} added. ${shown} of ${board.cards.length} cards.`);
     setQuery("");
     if (closeAfter) { close(); triggerRef.current?.focus(); } else findRef.current?.focus();

@@ -1510,7 +1510,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             title={`${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`}
             className={`${oneRow ? "shrink-0" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
           >
-            {NEEDS_REASSIGNMENT_LABEL}
+            {/* One-row faces (Dense, compact) use the short word so the title keeps its width. */}
+            {oneRow ? "Reassign" : NEEDS_REASSIGNMENT_LABEL}
           </span>
         )}
 

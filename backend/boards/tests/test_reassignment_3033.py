@@ -636,6 +636,11 @@ class ExAssigneeNoticeMatrixTests(TestCase):
         self.assertNotIn("Matrix card", str(result))
 
 
+# Pinned by perf-check: administered_boards (board + role reads) plus the fixed
+# five of cards_needing_reassignment, whatever the number of cards or assignees.
+CUE_QUERY_BUDGET = 9
+
+
 def _cue_url(board_id):
     return f"/api/v1/boards/{board_id}/needs-reassignment/"
 
@@ -667,6 +672,8 @@ class BoardCueEndpointTests(TestCase):
         BoardMembership.objects.create(board=self.board, user=self.member, role=R.MEMBER)
         self.viewer = _user("cue_viewer")
         BoardMembership.objects.create(board=self.board, user=self.viewer, role=R.VIEWER)
+        self.collaborator = _user("cue_collaborator")
+        BoardMembership.objects.create(board=self.board, user=self.collaborator, role=R.COLLABORATOR)
         self.outsider = _user("cue_outsider")
         self.gone = _user("cue_gone")
         self.c_gone = _card(self.board, "Gone card", assignee=self.gone)
@@ -706,6 +713,7 @@ class BoardCueEndpointTests(TestCase):
         refused = {
             "member": (self.member, 403),
             "viewer": (self.viewer, 403),
+            "collaborator": (self.collaborator, 403),
             "group admin with a lower explicit row": (self.demoted, 403),
             "no access": (self.outsider, 404),
         }
@@ -734,9 +742,14 @@ class BoardCueEndpointTests(TestCase):
         self.assertEqual(self._get(self.owner).json()["cards"], [{"card_id": self.c_view.pk, "reason": "view_only"}])
 
     def test_pending_account_change_is_refused(self):
-        User.objects.filter(pk=self.owner.pk).update(must_change_password=True)
-        self.owner.refresh_from_db()
-        self.assertEqual(self._get(self.owner).status_code, 403)
+        for field in ("must_change_password", "must_change_username"):
+            User.objects.filter(pk=self.owner.pk).update(**{field: True})
+            self.owner.refresh_from_db()
+            with self.subTest(field=field):
+                res = self._get(self.owner)
+                self.assertEqual(res.status_code, 403)
+                self.assertNotIn(b"no_access", res.content)
+            User.objects.filter(pk=self.owner.pk).update(**{field: False})
 
     def test_count_matches_the_site_queue_for_a_board_admin(self):
         # Same server predicate as the site Needs reassignment page: the board's
@@ -762,7 +775,7 @@ class BoardCueEndpointTests(TestCase):
             res = self.client.get(_cue_url(self.board.pk))
         self.assertEqual(res.json()["count"], 8)
         self.assertEqual(len(small), len(large))
-        self.assertLessEqual(len(large), 14)
+        self.assertEqual(len(large), CUE_QUERY_BUDGET, [q["sql"][:80] for q in large.captured_queries])
 
     def test_no_flag_on_any_per_card_transport(self):
         # The cue is never folded into a card payload: not the board's /full/,

@@ -27,11 +27,11 @@ Open it from the bell notice (**Review cards →** opens the queue filtered to t
 
 ## On the board
 
-Board admins also see the cue on the board itself. A card whose assignee can no longer be assigned shows a **Needs reassignment** chip under its title; hover it for the reason ("assignee no longer has access to this board" or "assignee can only view this board"). Screen readers hear it as part of the card's name, for example "Mobile nav, needs reassignment, assignee no longer has access to this board". Opening the card (click it, or press Enter on the focused card) opens the card on **Details** with focus on **Assignee**, so you can pick the new owner straight away.
+Board admins also see the cue on the board itself. A card whose assignee can no longer be assigned shows a **Needs reassignment** chip under its title; on Dense and compact cards it reads **Reassign**. Hover it for the reason ("assignee no longer has access to this board" or "assignee can only view this board"). Screen readers hear it as part of the card's name, for example "Mobile nav, needs reassignment, assignee no longer has access to this board". Opening the card (click it, or press Enter on the focused card) opens the card on **Details** with focus on **Assignee**, so you can pick the new owner straight away.
 
 The board's **Filter** panel gives board admins a **Needs reassignment** option under **Assignee**, with the number of cards it matches. That number comes from the same rule as this page, so it matches the board's count here. It combines with the other Assignee choices like any of them, and it is kept in the address and in saved filters.
 
-Only board admins see the chip and the filter option, the same people who can open this page for that board. Members, collaborators and viewers see neither, and nothing about it is added to the card itself: the chip would tell them that a teammate lost access or was deactivated. A shared link or saved filter that includes **Needs reassignment** has no effect for them.
+Only board admins see the chip and the filter option, the same people who can open this page for that board. Members, collaborators and viewers see neither, and nothing about it is added to the card data anyone else receives: the chip would tell them that a teammate lost access or was deactivated. A shared link or saved filter that includes **Needs reassignment** has no effect for them.
 
 !!! note "Experimental in 1.3"
     The board cue is read from `GET /api/v1/boards/{id}/needs-reassignment/`, which is experimental in 1.3 and may change in a minor release. See [Cards API](../api/cards.md).
