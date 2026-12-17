@@ -36,7 +36,7 @@ export const GIVE_WAY_STEPS: readonly { step: number; text: string }[] = [
 
 /** The same order as one sentence for the Keyboard shortcuts dialog. */
 export const giveWayOrderNote = (): string =>
-  `When the toolbar runs short it gives way in this order, whatever the window width: ${GIVE_WAY_STEPS.map((s, i) => `${i + 1}. ${s.text}`).join("; ")}. Filters, Lanes, View and Clear never give way, and every control that does keeps its button, its name for a screen reader and its tooltip; the view tabs keep B, S, H and A.`;
+  `When the toolbar runs short it gives way in this order, by measured width, not screen size: ${GIVE_WAY_STEPS.map((s, i) => `${i + 1}. ${s.text}`).join("; ")}. Filters, Lanes, View and Clear never give way, and every control that does keeps its button, its name for a screen reader and its tooltip; the view tabs keep B, S, H and A.`;
 
 export function useToolbarGiveWay(rowEl: HTMLElement | null, enabled: boolean, contentKey: string): number {
   const [step, setStep] = useState(0);
