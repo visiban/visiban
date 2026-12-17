@@ -1,12 +1,11 @@
 """Write the planned Analytics history onto a seeded board as rows (#2759).
 
-``boards/seed_data/analytics_history.py`` plans the finished, archived cards
-that give a board enough history for the Analytics Swimlanes tab (lane
-verdicts, trends, blocked share) and, in a gated stage, the gate passes that
-give the work/wait split. The sample generator writes those plans as import
-JSON; this writes them straight into the database for the boards the demo
-seed builds by hand (and the Trello-imported one), so the hosted demo and the
-gallery samples tell the same story.
+``_analytics_plan`` plans the finished, archived cards that give a board
+enough history for the Analytics Swimlanes tab (lane verdicts, trends, blocked
+share) and, in a gated stage, the gate passes that give the work/wait split.
+This writes those plans straight into the database for every demo board
+(including the Trello-imported one). The gallery samples are exported from
+those same seeded boards (#2774), so this is the one history path for both.
 
 Each card's history is complete in the forms the API writes (#1889): a
 creation movement noted "Card created", one movement per column, the
@@ -20,28 +19,23 @@ create-then-backdate pattern ``_seed_history`` uses.
 """
 
 import datetime
-import importlib.util
-import os
 import re
 import zlib
 
 from boards.models import Card, CardActivity, CardBlock, CardGateTransition, CardMovement, SubColumn
 
+from . import _analytics_plan
 from ._seed_history import CREATED_NOTE
 
-_PLANNER_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "seed_data", "analytics_history.py")
-# The same outcome words the sample generator treats as "lost" (generate_seed_data._LOST_RX):
+# Outcome words that mark a "lost" column:
 # history finishes in the win column, never in Lost or Denied.
 _LOST_RX = re.compile(r"lost|rejected|denied|churned", re.IGNORECASE)
 _BATCH = 500
 
 
 def planner():
-    """The shared planner module. ``seed_data`` is a script directory, not a package."""
-    spec = importlib.util.spec_from_file_location("boards_seed_analytics_history", _PLANNER_PATH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """The planner module (kept as a function so callers and tests read it one way)."""
+    return _analytics_plan
 
 
 def history_title(lane_name, seq):

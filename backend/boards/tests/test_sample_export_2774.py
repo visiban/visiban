@@ -70,7 +70,7 @@ class SampleBoardDriftTests(TestCase):
     """
 
     # Guards every sample a demo board exports (`_demo_site_gallery.py`), plus the manifest and the
-    # two generated docs tables; the samples the generator still writes are kept as committed.
+    # two generated docs tables; every gallery sample, Sales Overlay included, is exported from its demo board.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.
@@ -174,11 +174,13 @@ class SampleExportTests(TestCase):
         self.assertEqual(len(rows) - 1, len(active))
         self.assertLess(len(active), len(self._json()["cards"]))
 
-    def test_the_manifest_gains_the_entry_and_keeps_the_others_byte_for_byte(self):
-        committed = json.loads((self.paths["sample_dir"] / "manifest.json").read_text())
+    def test_the_manifest_lists_exactly_the_exported_specs(self):
+        # Since the generator was retired (#2774) every sample is a spec, so the
+        # manifest is built from the specs passed in and keeps no committed entry
+        # a spec does not back (a dropped spec drops its entry, and the drift
+        # check fails on it).
         manifest = json.loads(self.outputs[self.paths["sample_dir"] / "manifest.json"])
-        self.assertEqual([e["id"] for e in manifest], [e["id"] for e in committed] + ["logistics_probe"])
-        self.assertEqual(manifest[:-1], committed)
+        self.assertEqual([e["id"] for e in manifest], ["logistics_probe"])
         entry = manifest[-1]
         json_bytes = self.outputs[self.paths["sample_dir"] / "logistics_probe.json"]
         import hashlib

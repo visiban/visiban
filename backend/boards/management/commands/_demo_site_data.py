@@ -17,8 +17,8 @@ fields, not as a Trello-style grouping.
 
 Seven of the showcase boards are written out below, as are Simple Kanban and
 the two connected boards; the Trello import is a ``trello`` entry. The overlay
-board is a ``sample`` entry instead (#1889): the seeder imports that shipped sample board, so it is
-the gallery's Sales Overlay board rather than a second copy of it. Its place
+board's spec is ``_demo_site_gallery.SALES_OVERLAY`` (#2774), because it is
+also the gallery's Sales Overlay sample, exported from that one spec. Its place
 in ``BOARDS`` is load-bearing; see the comment on the entry.
 
 Everything here is deterministic — no ``random`` — so the hourly reset
@@ -62,6 +62,8 @@ A field value is the string the API would store, except that a
 ``days_from_today(n)``; the seeder runs every value through the same
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
+
+from ._demo_site_gallery import SALES_OVERLAY
 
 
 def days_from_today(days):
@@ -679,11 +681,10 @@ BOARDS = [
     },
     # ── #1412: a second account-coverage board, deliberately overlapping ──────
     # Sales Territory above: a layered enterprise overlay model (AD, AE, SA,
-    # services lead, plus an overlay AE/SA pod per account). Not hand-built
-    # since #1889: it is the shipped ``sales_overlay`` sample board
-    # (``boards/seed_data/sales_overlay.py``, generated into
-    # ``boards/sample_boards/sales_overlay.json``), imported through the board
-    # importer, so the demo and the gallery show one board with one writer.
+    # services lead, plus an overlay AE/SA pod per account). It is also the
+    # ``sales_overlay`` gallery sample, so its spec lives with the other gallery
+    # specs in ``_demo_site_gallery`` and ``export_sample_boards`` writes
+    # ``sample_boards/sales_overlay.json`` from it (#1889, #2774).
     #
     # Keep this entry FIFTH, and keep its name. The hosted demo's reset empties
     # the database and restarts its id sequences, so each board's id, and with
@@ -691,10 +692,7 @@ BOARDS = [
     # in: the generic demo board is 1 and this one is 6 (/boards/6). Moving
     # this entry, adding a board ahead of it, or creating any other board row
     # before it would move that URL. test_overlay_board_keeps_its_url pins it.
-    {
-        "name": "Sales Territory (Overlay)",
-        "sample": "sales_overlay",
-    },
+    SALES_OVERLAY,
     {
         "name": "Content Moderation",
         "description": "User reports by content queue. What has waited longest for review?",

@@ -396,11 +396,11 @@ class SeedErrorTests(TestCase):
 @override_settings(DEBUG=True)
 class SeedExportRetiredTests(TestCase):
     def test_export_flag_is_refused_and_writes_nothing(self):
-        """generate_seed_data.py is the only writer of the sample files (#1450, #1452)."""
+        """export_sample_boards is the only writer of the sample files (#1450, #1452, #2774)."""
         with mock.patch("builtins.open") as mock_open:
             with self.assertRaises(CommandError) as ctx:
                 _seed("sales_pipeline", export=True)
-        self.assertIn("generate_seed_data.py", str(ctx.exception))
+        self.assertIn("export_sample_boards", str(ctx.exception))
         mock_open.assert_not_called()
         self.assertFalse(Board.objects.filter(name="Template: Sales Pipeline").exists())
 
