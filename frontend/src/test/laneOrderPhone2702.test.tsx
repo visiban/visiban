@@ -388,3 +388,56 @@ describe('Focus, Escape and reorder gating (#2702 ux-review)', () => {
     } finally { phone.value = true }
   })
 })
+
+describe('"N more" in the Lanes menu variant (#3124)', () => {
+  // The control sits in the closed Lanes menu (a `hidden` panel), and its status lines render under the
+  // toolbar in `statusHost`. The "N more" button must go there too, or a phone can never reach line two.
+  function MenuHarness({ filterNotice }: { filterNotice: boolean }) {
+    const [host, setHost] = useState<HTMLDivElement | null>(null)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const state = useLaneSort({ swimlanes: initial, laneFieldDefs: [region], cardFieldDefs: [], isAdmin: true, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+    return (
+      <>
+        <button type="button" aria-controls="lanes-menu-3124">Lanes</button>
+        <div id="lanes-menu-3124" hidden>
+          <LaneOrderControl variant="menu" statusHost={host} state={state} lanes={initial} isAdmin hiddenLaneCount={1} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: () => {} } : null} />
+        </div>
+        <div ref={setHost} data-testid="status-host-3124" />
+      </>
+    )
+  }
+  function Toggle() {
+    const [on, setOn] = useState(true)
+    return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><MenuHarness filterNotice={on} /></>
+  }
+  const renderMenu = (lsort = 'f:8') => render(<MemoryRouter initialEntries={[`/b/1?view=board&lsort=${lsort}`]}><Toggle /></MemoryRouter>)
+  const host = () => screen.getByTestId('status-host-3124')
+  const hostLines = () => Array.from(host().querySelectorAll<HTMLElement>('[data-status-line]'))
+
+  it('renders "N more" in the status host beside the lines, and it opens and closes the rest', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    const more = within(host()).getByRole('button', { name: '2 more status messages' })
+    expect(more).toHaveClass('sm:hidden')
+    // Nothing of it is left in the hidden menu.
+    expect(document.getElementById('lanes-menu-3124')!.querySelector('[data-status-more]')).toBeNull()
+    expect(hostLines().filter((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toHaveLength(2)
+    await user.click(more)
+    const less = within(host()).getByRole('button', { name: 'Show less: hide 2 status messages' })
+    expect(less).toHaveFocus()
+    expect(hostLines().some((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toBe(false)
+    await user.click(less)
+    expect(within(host()).getByRole('button', { name: '2 more status messages' })).toHaveFocus()
+  })
+
+  it('moves focus to the control that opens the Lanes menu, not the hidden sort trigger, when the focused "N more" goes away', () => {
+    // A link to a field this user can't use: no sort, so two lines (the fallback notice and the filter notice).
+    renderMenu('f:999')
+    expect(screen.getByText(/You can't use the field this link sorts by/)).toBeInTheDocument()
+    const more = within(host()).getByRole('button', { name: '1 more status message' })
+    act(() => more.focus())
+    fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Lanes' })).toHaveFocus()
+  })
+})

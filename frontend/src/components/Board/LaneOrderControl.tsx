@@ -77,6 +77,15 @@ const PeopleIcon = (
 );
 
 
+/**
+ * The Lanes control, or, while the closed Lanes menu (#3124) hides it, the control that opens that menu (the one
+ * whose aria-controls names it). Focus that would land on a hidden trigger goes there instead of to <body>.
+ */
+function reachableTrigger(el: HTMLElement | null): HTMLElement | null {
+  const host = el?.closest<HTMLElement>("[hidden]");
+  return host?.id ? document.querySelector<HTMLElement>(`[aria-controls="${host.id}"]`) ?? el : el;
+}
+
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
 
@@ -166,11 +175,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const canSave = isAdmin && !!sort && !!onSaveAsBoardOrder && mode !== "reorder";
   // The save dialog is modal, so the Lanes menu (#3124) closes under it and this trigger goes `hidden` with the menu:
   // focus then returns to the control that opens that menu (the one whose aria-controls names it), never to <body>.
-  const saveReturnFocus = () => {
-    const el = triggerRef.current;
-    const host = el?.closest<HTMLElement>("[hidden]");
-    return host?.id ? document.querySelector<HTMLElement>(`[aria-controls="${host.id}"]`) ?? el : el;
-  };
+  const saveReturnFocus = () => reachableTrigger(triggerRef.current);
   const saveButton = canSave ? (
     <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(saveReturnFocus); }}>Save as board order…</button>
   ) : null;
@@ -246,13 +251,13 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
     const b = pressedLiveAction.current;
     if (!b) return;
     pressedLiveAction.current = null;
-    if (!b.isConnected) triggerRef.current?.focus();
+    if (!b.isConnected) reachableTrigger(triggerRef.current)?.focus();
   });
   // When only one line is left the panel closes itself; focus must not fall to the page.
   useEffect(() => {
     if (extraLines > 0) return;
     if (linesOpen) setLinesOpen(false);
-    if (moreHadFocus.current) { moreHadFocus.current = false; triggerRef.current?.focus(); }
+    if (moreHadFocus.current) { moreHadFocus.current = false; reachableTrigger(triggerRef.current)?.focus(); }
   }, [extraLines, linesOpen]);
 
   const toolbarText = laneOrderToolbarLabel(summary, !!sort);
@@ -346,6 +351,23 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       ))}
     </>
   );
+  // Phones show one status line; "N more" reveals the rest (#2702). In the toolbar and the Lanes menu (#3124) the lines
+  // render into `statusHost`, so the button goes there with them: beside the hidden menu trigger it could never be reached.
+  const moreButton = extraLines > 0 ? (
+    <button
+      ref={moreRef}
+      type="button"
+      data-status-more
+      aria-expanded={linesOpen}
+      aria-label={linesOpen ? `Show less: hide ${extraLines} status ${extraLines === 1 ? "message" : "messages"}` : `${extraLines} more status ${extraLines === 1 ? "message" : "messages"}`}
+      onFocus={() => { moreHadFocus.current = true; }}
+      onBlur={() => { moreHadFocus.current = false; }}
+      onClick={() => setLinesOpen((v) => !v)}
+      className={`sm:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
+    >
+      <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
+    </button>
+  ) : null;
   const hasStatus = !!(sort || filterNotice || noticeText || liveLines.length > 0);
 
   return (
@@ -357,6 +379,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
             <div data-lane-order-status className="px-1 pt-0.5 flex flex-col gap-1 text-xs text-fg-secondary">
               {sort && <div className="flex flex-wrap items-center gap-2">{besideSpan}{resetButton}</div>}
               {otherLines}
+              {moreButton}
             </div>,
             statusHost,
           )}
@@ -373,21 +396,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       )}
       {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}
       {live && <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-live-lane-announcer>{live.announcement}</div>}
-      {extraLines > 0 && !toolbar && (
-        <button
-          ref={moreRef}
-          type="button"
-          data-status-more
-          aria-expanded={linesOpen}
-          aria-label={linesOpen ? `Show less: hide ${extraLines} status ${extraLines === 1 ? "message" : "messages"}` : `${extraLines} more status ${extraLines === 1 ? "message" : "messages"}`}
-          onFocus={() => { moreHadFocus.current = true; }}
-          onBlur={() => { moreHadFocus.current = false; }}
-          onClick={() => setLinesOpen((v) => !v)}
-          className={`sm:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
-        >
-          <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
-        </button>
-      )}
+      {!toolbar && moreButton}
       {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. Opening the status panel announces nothing. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
       {open && <div aria-hidden="true" data-lane-order-scrim className="sm:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}

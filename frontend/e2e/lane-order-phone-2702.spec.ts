@@ -98,10 +98,8 @@ test.describe('lane order on a phone (#2702)', () => {
     await expect(page).not.toHaveURL(/lsort/)
   })
 
-  // OPEN (#3124 rebase, reported to the wave orchestrator): with the lane order inside the Lanes menu (variant "menu")
-  // the phone hides the second status line (lineCls max-sm:hidden) but draws no "N more" button, which only the old
-  // "row" variant rendered, so the second message cannot be reached on a phone. Fix in LaneOrderControl, then drop fixme.
-  test.fixme('shows at most one status line above the first lane with a sort on and a lane hidden by lane filters; "N more" opens the rest', async ({ page }) => {
+  // #3124: in the Lanes menu the status lines and their "N more" button render under the toolbar (statusHost).
+  test('shows at most one status line above the first lane with a sort on and a lane hidden by lane filters; "N more" opens the rest', async ({ page }) => {
     const rules = [{ f: PRIORITY.id, o: 'is', v: 'Low' }]
     await setupFields(page, `lsort=f%3A8&f_lanes=${encodeURIComponent(`1.${JSON.stringify(rules)}`)}`)
     // #3124: the sort's status lines stay under the toolbar while the Lanes menu that holds the control is closed.
