@@ -50,8 +50,9 @@ describe('BoardViewMenu', () => {
     const user = userEvent.setup()
     setup({ cardLayout: 'compact', phone: true })
     await user.click(trigger())
-    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
-    expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
+    const sheet = within(screen.getByRole('dialog', { name: 'View' }))
+    expect(sheet.getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
+    expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
   })
 
   it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
@@ -283,6 +284,15 @@ describe('BoardViewMenu phone sheet shortcuts (#3126)', () => {
     const sheet = screen.getByRole('dialog')
     expect(sheet.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0)
     expect(within(sheet).getByRole('button', { name: /archived cards/ })).not.toHaveAttribute('aria-keyshortcuts')
+  })
+
+  it('names the phone sheet through aria-labelledby on its visible title, not an aria-label (#3126)', async () => {
+    const user = userEvent.setup()
+    setup({ phone: true })
+    await user.click(trigger())
+    const sheet = screen.getByRole('dialog', { name: 'View' })
+    expect(sheet).not.toHaveAttribute('aria-label')
+    expect(sheet.getAttribute('aria-labelledby')).toBe(within(sheet).getByRole('heading', { name: 'View' }).id)
   })
 
   it('keeps Y on the desktop Show archived button', async () => {

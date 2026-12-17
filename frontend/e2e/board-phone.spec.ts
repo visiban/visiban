@@ -235,7 +235,7 @@ test.describe('board phone layout', () => {
   test('the View button opens the View options sheet, and focus comes back to it (#2340, #3126)', async ({ page }) => {
     const view = page.getByTestId('view-menu-trigger')
     await view.click()
-    const viewPanel = page.getByRole('dialog', { name: 'View options' })
+    const viewPanel = page.getByRole('dialog', { name: /^View(?: options)?$/ })
     await expect(viewPanel).toBeVisible()
     await expect(viewPanel.getByRole('group', { name: 'Card density' })).toBeVisible()
     const box = (await viewPanel.boundingBox())!
@@ -1452,11 +1452,12 @@ for (const width of [390, 320]) {
       expect(await toolbar.evaluate((el) => Array.from(el.querySelectorAll("*")).filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 && c.getBoundingClientRect().width > 0).map((c) => `${c.tagName}.${c.getAttribute("data-testid") ?? ""} ${(c.textContent ?? "").trim().slice(0, 20)}`))).toEqual([])
     })
 
-    test('Lanes, View, the switcher, health and ⋮ open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
+    test('Lanes, View, Filters, the switcher, health and ⋮ open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
       const banner = page.getByRole('banner')
       const sheets = [
         [page.getByTestId('lanes-menu-trigger'), 'Lanes', 'Lanes'],
-        [page.getByTestId('view-menu-trigger'), 'View', 'View options'],
+        [page.getByTestId('view-menu-trigger'), 'View', 'View'],
+        [page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }), 'Filters', 'Filters'],
         [banner.getByRole('button', { name: `${name}, switch board` }), 'Switch board', 'Switch board'],
         [banner.getByRole('button', { name: /^Health status/ }), 'Health status', 'Health status'],
         [banner.getByRole('button', { name: 'Board actions' }), 'Board actions', 'Board actions'],
@@ -1467,7 +1468,8 @@ for (const width of [390, 320]) {
         const sheet = page.getByRole('dialog', { name: dialogName })
         await expect(sheet).toBeVisible()
         await expect(sheet.getByRole('heading', { name: title })).toBeVisible()
-        await expect(sheet.getByTestId('phone-sheet-handle')).toBeVisible()
+        // The Filters sheet keeps its own draggable handle (#2697) in place of the shared one.
+        await expect(sheet.getByTestId(title === 'Filters' ? 'filter-sheet-handle' : 'phone-sheet-handle')).toBeVisible()
         const sb = (await sheet.boundingBox())!
         expect(sb.x).toBeLessThanOrEqual(0.5)
         expect(Math.abs(sb.width - width)).toBeLessThanOrEqual(1)

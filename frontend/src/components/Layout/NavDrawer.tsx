@@ -437,7 +437,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
                 <span className="flex-1">Settings</span>
               </Link>
             </li>
-            {/* #3126 (epic #3121 decision 2): below 600px the account menu lives here, not in the board header. */}
+            {/* #3126 (epic #3121 decision 2): below 640px the account menu lives here, not in the board header. */}
             {onLogout && (
               // Everything the account menu holds that a phone can use: Help & docs, Theme and Sign out (Settings
               // and Site admin are the rows above; Keyboard shortcuts is left out, a phone has no keyboard).

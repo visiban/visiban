@@ -75,7 +75,7 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByTestId('show-mode')).toHaveCount(0)
       const show = await openShowAs(page, width === 390)
       // Phone position (#3125): Show as is the first section of the View options sheet, above everything else in it.
-      const viewPanel = page.getByRole('dialog', { name: 'View options' })
+      const viewPanel = page.getByRole('dialog', { name: /^View(?: options)?$/ })
       await expect(viewPanel.getByTestId('show-mode')).toBeVisible()
       await expect(show).toBeInViewport()
       const showY = (await show.boundingBox())!.y

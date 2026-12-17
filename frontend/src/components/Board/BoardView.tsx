@@ -5346,7 +5346,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
-          // #3126 (fixes #3079): below 600px the toolbar is an equal-width tab bar, then an action row of labeled
+          // #3126 (fixes #3079): below 640px the toolbar is an equal-width tab bar, then an action row of labeled
           // buttons that each open a bottom sheet (Filters, Lanes, View, then + for admins), the quick filters, and
           // the counts as a caption. Every row wraps; nothing scrolls sideways. Phones never fold the tabs (#2927).
           <>

@@ -53,7 +53,7 @@ interface Props {
   cardFieldNames?: string[];
   onChangeCardFields?: () => void;
   /**
-   * #3126 — below 600px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
+   * #3126 — below 640px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
    * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
    */
   phone?: boolean;
@@ -243,7 +243,8 @@ export default function BoardViewMenu(props: Props) {
       ref={panelRef}
       id={panelId}
       role="dialog"
-      aria-label="View options"
+      aria-label={phone ? undefined : "View options"}
+      aria-labelledby={phone ? `${panelId}-title` : undefined}
       aria-modal={phone || undefined}
       data-testid="view-menu-panel"
       data-variant={phone ? "sheet" : "popover"}
@@ -256,7 +257,7 @@ export default function BoardViewMenu(props: Props) {
         : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"}
     >
       {phone
-        ? <PhoneSheetHeader title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
+        ? <PhoneSheetHeader titleId={`${panelId}-title`} title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
         : <h2 className="text-sm font-semibold text-fg">View</h2>}
 
       {props.showAs && (

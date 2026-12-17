@@ -1028,6 +1028,18 @@ export default function FilterPanel({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {!isPhone && <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />}
+            {isPhone && (
+              // #3126: the 44px Close every phone sheet has; the draggable handle above stays the Filters sheet's own.
+              <button
+                type="button"
+                aria-label="Close"
+                data-testid="filter-sheet-close"
+                onClick={() => { close(); triggerRef.current?.focus(); }}
+                className="min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"><path d="M3 3l8 8M11 3l-8 8" /></svg>
+              </button>
+            )}
           </div>
         </div>
         <div className="relative">
