@@ -18,7 +18,6 @@ import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDem
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
-import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
@@ -723,7 +722,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // replaced the card out from under a failed move, because the popover that
   // showed the failure closes with it (#1773).
   const [moveNotice, setMoveNotice] = useState("");
-  const [, setMoveToSeen] = useMoveToSeenPref();
   // Loading (#1914, design frame 6): the sheet opens at once with the title,
   // breadcrumb and tabs from the board card; the three fetched sections show
   // skeletons until they settle (success or failure), the body is
@@ -1828,7 +1826,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // Offline pauses moves (#2325): nothing opens; the reason line under the header says why.
     if (movesPaused && !showMovePopover) return;
     moveOpenerRef.current = null;
-    setMoveToSeen(true);
     // Calculate fixed position from the button's viewport rect so the
     // popover isn't clipped by the panel's overflow-hidden container.
     const rect = moveButtonRef.current?.getBoundingClientRect();

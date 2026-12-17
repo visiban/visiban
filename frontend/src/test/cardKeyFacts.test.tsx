@@ -291,6 +291,22 @@ describe('CardKeyFacts overflow (#1916)', () => {
     expect(document.querySelectorAll('li[hidden]')).toHaveLength(0)
   })
 
+  it('counts the leading Review button as a line start: a wrapped button leaves room for one line of facts (#3198)', () => {
+    // The leading button sits on line one and the facts wrap below it: 20,20,40,40,60 are lines two, two, three...
+    const tops = [20, 20, 40, 40, 60]
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.dataset.factLeading !== undefined) return 0
+        if (this.dataset.factMore !== undefined) return 20
+        return tops[Number(this.dataset.factIndex ?? 0)]
+      },
+    })
+    render(<CardKeyFacts facts={facts} onJump={vi.fn()} leading={<button type="button">Review</button>} />)
+    // Only the two facts on line two stay; measured without the leading li, four would (and the row would use three lines).
+    expect(document.querySelectorAll('li[data-fact-index]:not([hidden])')).toHaveLength(2)
+  })
+
   it('shrinks the visible count until +N sits on line two or earlier', async () => {
     const tops = [0, 0, 20, 20, 40]
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', {

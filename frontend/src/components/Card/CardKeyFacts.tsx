@@ -84,9 +84,12 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
   useLayoutEffect(() => {
     const ul = listRef.current;
     if (!ul || expanded) return;
+    // The leading Review button is measured too (it shares the wrapping row), but is never collapsed.
+    const leadEl = ul.querySelector<HTMLElement>("[data-fact-leading]");
     const items = [...ul.querySelectorAll<HTMLElement>("[data-fact-index]")];
+    const lead = leadEl ? [leadEl] : [];
     if (visibleCount === null) {
-      const lines = lineIndexes(items);
+      const lines = lineIndexes([...lead, ...items]).slice(lead.length);
       const fit = lines.filter((l) => l < maxLines).length;
       // Everything fits: no +N. Otherwise start from what fits and let the
       // decrement pass below make room for +N only when it does not fit.
@@ -95,7 +98,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
     }
     const more = ul.querySelector<HTMLElement>("[data-fact-more]");
     if (!more) return;
-    const lines = lineIndexes([...items.filter((el) => !el.hidden), more]);
+    const lines = lineIndexes([...lead, ...items.filter((el) => !el.hidden), more]);
     if (lines[lines.length - 1] >= maxLines && visibleCount > 1) setVisibleCount(visibleCount - 1);
   }, [visibleCount, expanded, signature, maxLines]);
 
