@@ -8,7 +8,7 @@ import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSu
 import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
-import { effectiveStaleDays, staleSummary } from "../../utils/staleness";
+import { effectiveStaleDays, staleSummary, staleReaderFact } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
@@ -111,6 +111,8 @@ interface Props {
    * dragged preview's height differs. Never makes anything interactive.
    */
   canEdit?: boolean;
+  /** #3194: board admins see the stale threshold and its source; everyone else sees the fact only. Absent = reader. */
+  canConfigureColumns?: boolean;
   /**
    * Called after a quick-edit write succeeds, with the full updated card —
    * same shape as the WS `card.updated` → `onCardUpdated` path in
@@ -254,6 +256,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.customFieldDefinitions === next.customFieldDefinitions &&
     prev.boardId === next.boardId &&
     prev.canEdit === next.canEdit &&
+    prev.canConfigureColumns === next.canConfigureColumns &&
     prev.onCardUpdated === next.onCardUpdated &&
     prev.onOpenMenu === next.onOpenMenu &&
     prev.contextTarget === next.contextTarget &&
@@ -306,7 +309,7 @@ const LONG_PRESS_CLICK_GUARD_MS = 700;
 const longPressPeekPending = { id: 0, at: 0 };
 const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -563,7 +566,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
   const agingTooltip = overlayClass !== null
     ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
-        staleColumn && { name: staleColumn.name, summary: staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") })
+        staleColumn && (canConfigureColumns
+          ? { name: staleColumn.name, summary: staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") }
+          : { name: staleColumn.name, reader: true, summary: staleReaderFact(aging.idleDays, staleColumn.name, columnDays, card.is_stale) }))
     : null;
   const hoverContentShown = peekVisible || (showTooltip && !!overlayClass && !!agingTooltip);
   hoverContentRef.current = hoverContentShown;

@@ -51,6 +51,22 @@ export function staleSummary(limit: number | null, source: Column["staleness_sou
   return `${staleFact(limit, state)} (${staleSourceLabel(source)})`;
 }
 
+/**
+ * The reader wording (#3194): what a viewer who cannot configure columns sees on the card tooltip
+ * and the opened card's Status row. The fact first, in whole days (rounded down), with no
+ * threshold and no source; those sit behind "Why is this stale?" (`staleWhy`). `daysIn` is the
+ * card's age in its column. A never-stale column reads the same way (days in the column); "Never goes stale" sits behind "Why is this stale?".
+ */
+export function staleReaderFact(daysIn: number, columnName: string, _limit: number | null, stale: boolean): string {
+  const span = `${Math.floor(daysIn)} ${Math.floor(daysIn) === 1 ? "day" : "days"} in ${columnName}`;
+  return stale ? `Stale: ${span}` : span;
+}
+
+/** The threshold and its source, for the reader's "Why is this stale?" detail (never a person). */
+export function staleWhy(limit: number | null, source: Column["staleness_source"]): string {
+  return staleSummary(limit, source, "rule");
+}
+
 /** A saved board default as the server applies it: a 0 stored before 1.3 reads
  *  back as 0 and counts as 1 (`board_stale_days`, #3022). */
 export function boardStaleDays(stored: number): number {
