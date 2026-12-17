@@ -14,7 +14,7 @@ Run `python manage.py seed_demo_data` to populate a board with realistic fake da
 
 ## Overview
 
-> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link, and a group label.
+> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link (default seed only; `--demo-site` seeds none), and a group label.
 
 It creates a "Visiban Demo Board":
 
@@ -238,9 +238,9 @@ Each move is recorded in the card's History.
 
 - create, rename or delete boards, columns, swimlanes, labels or custom fields
 - delete cards, comments or attachments; comment; upload attachments
-- add or remove card relations; star or unstar a board; mark a notification read
+- add or remove card relations; star or unstar a board or group; mark a notification read
 - change their profile, password or preferences; mint personal access tokens
-- register, request a password reset (so the demo cannot be used as an email relay), or use invites and groups
+- register, request a password reset (so the demo cannot be used as an email relay), or create, join, leave, star or change groups (group pages are read-only)
 - connect a lens; import; or reach anything under the admin API
 
 **Archive is hidden only in the UI.** The bulk toolbar, context menu, command palette and card panel do not offer Archive or Delete, but the server still permits archive.

@@ -860,7 +860,7 @@ bounds how long a leaked link is useful.
 | Group admin invite redemption (REST) | `groups/views.py` `JoinGroupView.get` (preview), `JoinGroupView.post` (join) | Both refuse any link with role `admin`, shareable or emailed, with `404`, the same as a revoked link, so one reactivated, written by a script or emailed before #2006 grants nothing (#1940, #2006). Migration `groups/0023` revokes the shareable ones that existed at upgrade |
 | Group admin invite redemption (registration) | `groups/invite_registration.py` `group_link_registration_refusal` (validation, and the grant at email confirmation) | An `admin` role answers `invite_invalid`, so a pre-#2006 emailed admin invite can't create an account into the group either (#2006) |
 | Changing an existing link | none | No route updates a board or group invite link: the group routes are `GET`/`POST` `invite-links/` and `DELETE` `invite-links/{link_id}/`, and the board routes are the same; `PATCH` and `PUT` answer `405`. Neither model is registered in the Django admin |
-| Seeded data | `boards/management/commands/seed_demo_data.py` (the demo group's link) | Created with the `member` role and a 30-day expiry |
+| Seeded data | `boards/management/commands/seed_demo_data.py` (the demo group's link) | Created with the `member` role and a 30-day expiry, by the default seed only; `--demo-site` seeds no invite link (#3196) |
 | MCP, WebSocket, import | none | No tool, consumer or import format creates an invite link |
 
 Site invite links (`accounts/admin_views.py` `InviteLinkCreateSerializer`) are

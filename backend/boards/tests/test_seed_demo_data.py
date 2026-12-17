@@ -1076,14 +1076,14 @@ class SeedDemoSiteTests(TestCase):
             with self.assertRaises(CommandError):
                 _seed(demo_site=True)
 
-    def test_wipe_reseed_leaves_one_copy_of_each_group(self):
-        """#3196: Board.group is SET_NULL, so --wipe must delete the groups itself.
-
-        The seed uses get_or_create, so a plain reseed would pass without the
-        delete; plant state only a delete clears.
-        """
+    @pytest.mark.slow
+    def test_wipe_rerun_is_idempotent(self):
+        # No gallery boards (#3168): only BOARD_NAMES and accounts are asserted on.
         with _demo_site_without_gallery():
             _seed(demo_site=True)
+            # #3196: Board.group is SET_NULL, so --wipe must delete the groups
+            # itself. The seed uses get_or_create, so a plain reseed would pass
+            # without the delete; plant state only a delete clears.
             admin = User.objects.get(username="admin")
             old_top = Group.objects.get(name="Acme Co", parent__isnull=True, owner=admin)
             Group.objects.create(name="Stale", parent=old_top, owner=admin)
@@ -1092,6 +1092,10 @@ class SeedDemoSiteTests(TestCase):
             other = User.objects.create_user(username="other-acme-owner", password="x")
             other_top = Group.objects.create(name="Acme Co", owner=other)
             _seed(demo_site=True, wipe=True)
+        for name in self.BOARD_NAMES:
+            self.assertEqual(Board.objects.filter(name=name).count(), 1)
+            self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), self.spec_card_count(name))
+        self.assertEqual(User.objects.filter(username="admin").count(), 1)
         self.assertFalse(Group.objects.filter(name="Stale").exists())
         self.assertFalse(GroupLabel.objects.filter(name="Stale label").exists())
         tops = Group.objects.filter(name="Acme Co", parent__isnull=True, owner=admin)
@@ -1103,17 +1107,6 @@ class SeedDemoSiteTests(TestCase):
         )
         self.assertEqual(GroupLabel.objects.filter(name="Internal").count(), 1)
         self.assertTrue(Group.objects.filter(pk=other_top.pk).exists())
-
-    @pytest.mark.slow
-    def test_wipe_rerun_is_idempotent(self):
-        # No gallery boards (#3168): only BOARD_NAMES and accounts are asserted on.
-        with _demo_site_without_gallery():
-            _seed(demo_site=True)
-            _seed(demo_site=True, wipe=True)
-        for name in self.BOARD_NAMES:
-            self.assertEqual(Board.objects.filter(name=name).count(), 1)
-            self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), self.spec_card_count(name))
-        self.assertEqual(User.objects.filter(username="admin").count(), 1)
 
     @pytest.mark.slow
     def test_wipe_removes_boards_retired_by_1389(self):
@@ -1211,7 +1204,26 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             GroupMembership.objects.get(group__name="Acme Co", user__username="admin").role,
             GroupMembership.Role.ADMIN,
         )
-        self.assertFalse(GroupInviteLink.objects.filter(group__name__in=["Acme Co", "Engineering", "Operations", "Revenue", "Trust & Safety"]).exists())
+        # No invite link anywhere, the default seed's "Visiban Demo Workspace"
+        # link included: the whole table, not just the Acme groups (#3196).
+        self.assertFalse(GroupInviteLink.objects.exists())
+
+    def test_visitor_sees_the_group_tree_through_the_api(self):
+        """#3196 AC1: the sidebar's `/groups/` list holds all five groups and a
+        subgroup's `/boards/` returns exactly its seeded boards."""
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(User.objects.get(username="visitor"))
+        response = client.get("/api/v1/groups/", {"page_size": 200})
+        self.assertEqual(response.status_code, 200)
+        names = {g["name"] for g in response.data["results"]}
+        self.assertTrue({"Acme Co", *(spec["name"] for spec in DEMO_SITE_SUBGROUPS)} <= names)
+        engineering = Group.objects.get(name="Engineering", parent__name="Acme Co")
+        response = client.get(f"/api/v1/groups/{engineering.pk}/boards/")
+        self.assertEqual(response.status_code, 200)
+        expected = next(spec for spec in DEMO_SITE_SUBGROUPS if spec["name"] == "Engineering")["boards"]
+        self.assertEqual(sorted(b["name"] for b in response.data), sorted(expected))
 
     def test_visitor_reaches_every_subgroup_by_inheritance(self):
         """#3196: access resolves through the top-level membership; per-board

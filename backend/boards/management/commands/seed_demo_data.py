@@ -948,7 +948,9 @@ class Command(BaseCommand):
             # board only — the --scale load-test board (#1082) is ephemeral
             # CI fixture data with no schemathesis route dependency on these
             # rows.
-            self._create_demo_group(board, users[0], users[1:])
+            self._create_demo_group(
+                board, users[0], users[1:], invite_link=not options.get("demo_site"),
+            )
             self._create_custom_field(board, cards)
             self._create_saved_filter(board, users[0])
             self._create_attachment(cards, users[0])
@@ -1102,8 +1104,8 @@ class Command(BaseCommand):
         n = self._create_demo_site_notifications(seeded, users, anchor)
         if n:
             self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
-        connected.keep_overlay_board_first(seeded)
         self._seed_demo_site_groups(users, demo_boards)
+        connected.keep_overlay_board_first(seeded)
 
     def _seed_demo_site_groups(self, users, demo_boards):
         """Group the showcase boards under one tree (#3196).
@@ -2534,7 +2536,7 @@ class Command(BaseCommand):
             created.append(notif)
         return created
 
-    def _create_demo_group(self, board, owner, members=()):
+    def _create_demo_group(self, board, owner, members=(), invite_link=True):
         """Create a demo Group and attach the demo board to it (#1125).
 
         `seed_demo_data` previously left `Board.group` null, so the
@@ -2583,15 +2585,19 @@ class Command(BaseCommand):
                 group=group, user=member, defaults={"role": GroupMembership.Role.MEMBER},
             )
         GroupLabel.objects.create(group=group, name="Demo", color="#6366F1")
-        # Expires like any shareable link created through the API (#1727),
-        # so the demo never shows a "Never" row the UI can no longer create.
-        GroupInviteLink.generate(
-            group=group,
-            created_by=owner,
-            name="Demo invite link",
-            role=GroupInviteLink.Role.MEMBER,
-            expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
-        )
+        # --demo-site seeds no invite link (#3196): the hosted demo refuses
+        # invites, so a visible link would be unusable. The link uses
+        # `secrets`, not `random`, so skipping it leaves the seeded random
+        # stream untouched. Expires like any shareable link created through
+        # the API (#1727), so the demo never shows a "Never" row.
+        if invite_link:
+            GroupInviteLink.generate(
+                group=group,
+                created_by=owner,
+                name="Demo invite link",
+                role=GroupInviteLink.Role.MEMBER,
+                expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
+            )
         return group
 
     def _create_member_fixture_card(self, board, member):

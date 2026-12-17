@@ -23,6 +23,7 @@ export const DEMO_SETTINGS_REASON = demoReason("settings can't be changed here")
 export const DEMO_DELETE_COMMENT_REASON = demoReason("comments can't be deleted here");
 export const DEMO_ADD_RELATION_REASON = demoReason("card relations can't be added here");
 export const DEMO_STAR_REASON = demoReason("boards can't be starred here");
+export const DEMO_GROUP_STAR_REASON = demoReason("groups can't be starred here");
 export const DEMO_MARK_READ_REASON = demoReason("notifications can't be marked read here");
 // #1133 — the board and group health status trigger.
 export const DEMO_HEALTH_STATUS_REASON = demoReason("health status can't be changed here");
