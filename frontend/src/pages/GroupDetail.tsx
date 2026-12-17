@@ -1431,6 +1431,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const firstViewRef = useRef(true);
   useEffect(() => {
     if (firstViewRef.current) { firstViewRef.current = false; return; }
+    // A tab link that is still mounted keeps focus (the strip persists across views, #3229); only a
+    // switch that unmounted the pressed control moves focus to the new view's heading.
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
     viewHeadingRef.current?.focus();
   }, [view]);
   const openSettings = (section?: string) => {

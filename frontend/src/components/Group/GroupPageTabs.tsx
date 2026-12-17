@@ -22,7 +22,7 @@ export default function GroupPageTabs({ active }: { active: GroupPageTab }) {
           key={t.id}
           to={{ search: t.search }}
           aria-current={active === t.id ? "page" : undefined}
-          className={`shrink-0 whitespace-nowrap px-3.5 py-2 max-sm:min-h-11 max-sm:inline-flex max-sm:items-center text-sm font-medium -mb-px border-b-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`shrink-0 whitespace-nowrap px-3.5 py-2 max-sm:min-h-11 max-sm:inline-flex max-sm:items-center text-sm font-medium -mb-px border-b-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
             active === t.id ? "text-fg border-primary-emphasis" : "text-fg-secondary border-transparent hover:text-fg"
           }`}
         >

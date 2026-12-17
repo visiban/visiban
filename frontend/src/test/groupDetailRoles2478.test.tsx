@@ -177,7 +177,7 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
 
   describe('shared header (#3229)', () => {
     it('shows the same header and strip on every tab; description and meta only on Overview', async () => {
-      renderPage(setup({ description: 'Platform work' }, admin), '/groups/1')
+      renderPage(setup({ description: 'Platform work', can_place_boards: true }, admin), '/groups/1')
       await h2('Engineering')
       const meta = /\d+ members?/
       expect(screen.getByText('Platform work')).toBeInTheDocument()
@@ -187,12 +187,14 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(strip.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       // Access renders from its own paged API (covered by e2e/group-access-3034.spec.ts).
       for (const tab of ['History', 'Settings']) {
+        // Import and New board stay in the top bar on every tab (#3229).
         fireEvent.click(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: tab }))
         await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page'))
         const header = screen.getByTestId('group-page-header')
         expect(within(header).getByRole('heading', { level: 2, name: 'Engineering' })).toBeInTheDocument()
         expect(within(header).getByRole('button', { name: 'Invite' })).toBeInTheDocument()
         expect(within(header).getByRole('button', { name: 'Group settings' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'New board' })).toBeInTheDocument()
         expect(screen.queryByText('Platform work')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
       }
