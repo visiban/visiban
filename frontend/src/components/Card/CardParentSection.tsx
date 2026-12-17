@@ -125,7 +125,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       title: `Unlinked ${title}`,
       announce: false,
       testId: "unlink-parent-toast",
-      action: unlinked.hidden || !parentBoards.some((b) => b.id === unlinked.board_id) ? undefined : {
+      action: parentId === null || unlinked.hidden || !parentBoards.some((b) => b.id === unlinked.board_id) ? undefined : {
         label: "Undo",
         pendingLabel: "Undoing…",
         undo: true,
