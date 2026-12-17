@@ -176,6 +176,16 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
   })
 
   describe('shared header (#3229)', () => {
+    it('a still-mounted tab link keeps focus when pressed; a switch from the body focuses the heading', async () => {
+      renderPage(setup({}, admin), '/groups/1')
+      await h2('Engineering')
+      const link = within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'History' })
+      link.focus()
+      fireEvent.click(link)
+      await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page'))
+      expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'History' })).toHaveFocus()
+    })
+
     it('shows the same header and strip on every tab; description and meta only on Overview', async () => {
       renderPage(setup({ description: 'Platform work', can_place_boards: true }, admin), '/groups/1')
       await h2('Engineering')

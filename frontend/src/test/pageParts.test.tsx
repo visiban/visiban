@@ -348,6 +348,15 @@ describe("layouts", () => {
     return <span data-testid="loc">{useLocation().search}</span>;
   }
 
+  it("Settings is 1240px wide by default and 1200px with width=\"page\" (#3229)", () => {
+    const { container, rerender } = render(<MemoryRouter><SettingsLayout sections={sections} /></MemoryRouter>);
+    expect(container.querySelector('[data-layout="settings"] > div')).toHaveClass("max-w-[1240px]");
+    rerender(<MemoryRouter><SettingsLayout sections={sections} width="page" /></MemoryRouter>);
+    const box = container.querySelector('[data-layout="settings"] > div');
+    expect(box).toHaveClass("max-w-[1200px]");
+    expect(box).not.toHaveClass("max-w-[1240px]");
+  });
+
   it("Settings reads the active section from ?tab= so deep links keep working", () => {
     render(<MemoryRouter initialEntries={["/admin?tab=users"]}><SettingsLayout sections={sections} title={<PageHeading title="Site admin" />} /><Loc /></MemoryRouter>);
     expect(screen.getByText("Users body")).toBeInTheDocument();

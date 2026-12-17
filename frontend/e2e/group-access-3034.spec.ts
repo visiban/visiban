@@ -159,16 +159,15 @@ test('phone widths: the table stacks and nothing overflows', async ({ page }) =>
 })
 
 // Screenshots last: run as the final Playwright pass (`--grep screenshots`).
-const SHOTS = 'test-results/3034-shots'
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1440, 390]) {
-    test(`screenshots ${width} ${theme}`, async ({ page }) => {
+    test(`screenshots ${width} ${theme}`, async ({ page }, testInfo) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
       await mock(page, 'admin', theme)
       await openAccess(page, theme)
       await expect(page.getByTestId('access-people-table')).toContainText('Lee Kim')
-      const path = `${process.cwd()}/../test-results/3034-shots/08-group-access-direct-vs-inherited-${width}-${theme}.png`
+      const path = testInfo.outputPath(`08-group-access-direct-vs-inherited-${width}-${theme}.png`)
       if (width === 1440) {
         await page.screenshot({ path })
       } else {
@@ -180,7 +179,6 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 }
-void SHOTS
 
 // #3229: switching tabs never moves the strip or the content's left edge.
 for (const width of [1440, 390]) {
@@ -189,32 +187,37 @@ for (const width of [1440, 390]) {
     await page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, results: [] })))
     await page.setViewportSize({ width, height: 900 })
     const strip = page.getByRole('navigation', { name: 'Group sections' })
-    const seen: { tab: string; y: number; x: number }[] = []
-    for (const [tab, path, content] of [
+    // The first content box of each view: its left edge must be the same on every tab. On Settings that is the
+    // section rail (a select on phones), not the h3, which sits to the right of the rail.
+    const tabs = [
       ['Overview', '/groups/11', page.getByRole('heading', { name: 'Boards' }).first()],
       ['Access', '/groups/11?tab=access', page.getByTestId('group-access-tab')],
       ['History', '/groups/11?tab=history', page.getByRole('region', { name: 'History entries' })],
-      ['Settings', '/groups/11?tab=settings', page.getByRole('heading', { name: 'Members', level: 3 })],
-    ] as const) {
+      ['Settings', '/groups/11?tab=settings', page.getByRole('navigation', { name: 'Group settings sections' }).or(page.getByRole('combobox', { name: 'Section', exact: true }))],
+    ] as const
+    const stripBoxes: { y: number; x: number }[] = []
+    const contentX: number[] = []
+    for (const [tab, path, content] of tabs) {
       await page.goto(path)
       await expect(strip.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
       await expect(content).toBeVisible()
       const s = (await strip.boundingBox())!
-      // The strip's own left edge is the page container's content edge (the same on every view).
-      seen.push({ tab, y: Math.round(s.y), x: Math.round(s.x) })
-      // The page container (width and left edge) is the same element box on every view.
-      const c = (await page.locator('main [data-layout] > div').first().boundingBox())!
-      seen.push({ tab: tab + ' container', y: Math.round(c.width), x: Math.round(c.x) })
+      stripBoxes.push({ y: Math.round(s.y), x: Math.round(s.x) })
+      contentX.push(Math.round((await content.boundingBox())!.x))
     }
-    console.log(`#3229 ${width}px`, JSON.stringify(seen))
-    const stripBoxes = seen.filter((v) => !v.tab.endsWith('container'))
-    const containers = seen.filter((v) => v.tab.endsWith('container'))
-    expect(new Set(stripBoxes.map((v) => v.y)).size).toBe(1)
-    expect(new Set(stripBoxes.map((v) => v.x)).size).toBe(1)
-    // For a container, `y` holds its width: same width and same left edge on all four tabs.
-    expect(new Set(containers.map((v) => v.y)).size).toBe(1)
-    expect(new Set(containers.map((v) => v.x)).size).toBe(1)
-    const strip0 = (await strip.boundingBox())!
-    expect(strip0.width).toBeLessThanOrEqual(width)
+    expect(new Set(stripBoxes.map((v) => v.y)).size, `strip y per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
+    expect(new Set(stripBoxes.map((v) => v.x)).size, `strip x per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
+    expect(new Set(contentX).size, `content x per tab ${JSON.stringify(contentX)}`).toBe(1)
   })
 }
+
+test('the Access tab carries the shared header and the top-bar actions', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/groups/11?tab=access')
+  const header = page.getByTestId('group-page-header')
+  await expect(header).toContainText('Infrastructure')
+  await expect(header.getByRole('button', { name: 'Invite' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Group settings' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New board' })).toBeVisible()
+})
