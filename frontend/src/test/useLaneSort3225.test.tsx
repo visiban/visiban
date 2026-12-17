@@ -11,7 +11,7 @@ const card = (id: number, swimlane: number) =>
 const columns = [{ id: 1, is_done: false }] as unknown as Column[]
 
 describe('useLaneSort server values (#3225)', () => {
-  const args = (serverValues?: Map<string, Map<number, number | null>>) => ({
+  const args = (serverValues?: Map<string, Map<number, number | null>>, serverWholeLane?: Set<string>) => ({
     swimlanes: [lane(1, 'A'), lane(2, 'B')],
     laneFieldDefs: [],
     cardFieldDefs: [],
@@ -21,6 +21,7 @@ describe('useLaneSort server values (#3225)', () => {
     columns,
     shownCardIds: null,
     serverValues,
+    serverWholeLane,
     searchParams: new URLSearchParams('lsort=card_count'),
     setSearchParams: () => {},
   })
@@ -31,6 +32,12 @@ describe('useLaneSort server values (#3225)', () => {
     expect(result.current.sort?.key).toBe('card_count')
     expect(result.current.ordered.map((l) => l.name)).toEqual(['B', 'A'])
     expect(result.current.ctx.serverValues).toBe(server)
+  })
+
+  it('forwards serverWholeLane to ctx', () => {
+    const whole = new Set(['card_count'])
+    const { result } = renderHook(() => useLaneSort(args(undefined, whole)))
+    expect(result.current.ctx.serverWholeLane).toBe(whole)
   })
 
   it('follows the cards while no server values are given', () => {
