@@ -28,6 +28,8 @@ interface Args {
   columns: readonly Column[];
   /** The cards the board shows; null when no card filter is on. */
   shownCardIds: ReadonlySet<number> | null;
+  /** The server numbers the band draws, by sort key (#3225); undefined while they load or when the read failed. */
+  serverValues?: LaneSortContext["serverValues"];
   /** The board page's own `useSearchParams()` pair (one router subscription per page). */
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
@@ -64,7 +66,7 @@ export interface LaneSortState {
  * board. A key this board cannot resolve falls back to the board order and
  * says why, once.
  */
-export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, searchParams, setSearchParams }: Args): LaneSortState {
+export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, serverValues, searchParams, setSearchParams }: Args): LaneSortState {
   const requested = useMemo(() => parseLaneSortParams(searchParams), [searchParams]);
   const options = useMemo(() => laneSortOptions(laneFieldDefs, cardFieldDefs, isAdmin), [laneFieldDefs, cardFieldDefs, isAdmin]);
   const [notice, setNotice] = useState<LaneSortNotice | null>(null);
@@ -109,7 +111,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     return { ...requested, thenBy: thenOk ? requested.thenBy : null, pins: requested.pins.filter((id) => laneIds.has(id)) };
   }, [requested, mainOk, thenOk, swimlanes]);
 
-  const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds }), [cards, columns, shownCardIds]);
+  const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds, serverValues }), [cards, columns, shownCardIds, serverValues]);
 
   const result = useMemo(() => (sort ? sortLanes(swimlanes, sort, options, ctx) : null), [sort, swimlanes, options, ctx]);
 

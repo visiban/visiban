@@ -8,7 +8,7 @@
  * ignored), never in browser storage or on the server. Phase B ("My view",
  * #2705) will add a server-side saved order; nothing here assumes there is none.
  */
-import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
+import type { Card, Column, ComputedValueDefinition, ComputedValueResult, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
@@ -162,6 +162,38 @@ export interface LaneSortContext {
   cards: readonly Card[];
   columns: readonly Column[];
   shownCardIds: ReadonlySet<number> | null;
+  /**
+   * The server's number for a sort key a swimlane value draws (#3225): sort key to lane id to value
+   * (null = a dash). Absent while the read loads or has failed, so the shown cards stand in.
+   */
+  serverValues?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
+}
+
+/** The sort key a swimlane value's number answers: a Card count or a Sum of one number field. */
+export function computedValueSortKey(def: Pick<ComputedValueDefinition, "aggregate" | "field">): string | null {
+  if (def.aggregate === "sum" && def.field !== null) return `sum:${def.field}`;
+  if (def.aggregate === "count" && def.field === null) return "card_count";
+  return null;
+}
+
+/**
+ * The server numbers the band draws, by sort key (#3225), so a sorted order never disagrees with the
+ * band for a whole-lane, scoped or not-loaded-cards value. When several values answer one key the
+ * first in band order wins (the one the band lists first). Null while results load.
+ */
+export function serverLaneSortValues(
+  definitions: readonly ComputedValueDefinition[],
+  results: ReadonlyMap<number, ComputedValueResult> | null,
+): ReadonlyMap<string, ReadonlyMap<number, number | null>> | undefined {
+  if (!results) return undefined;
+  const out = new Map<string, ReadonlyMap<number, number | null>>();
+  for (const def of definitions) {
+    const key = computedValueSortKey(def);
+    const result = results.get(def.id);
+    if (key === null || !result || out.has(key)) continue;
+    out.set(key, new Map(result.lanes.map((l) => [l.swimlane_id, l.value])));
+  }
+  return out;
 }
 
 /**
@@ -193,6 +225,9 @@ function laneFieldRaw(lane: Swimlane, fieldId: number): string | null {
  * float (#3016).
  */
 export function laneSortValue(lane: Swimlane, opt: LaneSortOption, ctx: LaneSortContext): number | string | null {
+  // The band's own number wins (#3225); a lane the read does not list yet (just created) uses the shown cards.
+  const server = opt.kind === "count" || opt.kind === "sum" ? ctx.serverValues?.get(opt.key)?.get(lane.id) : undefined;
+  if (server !== undefined) return server === null ? null : opt.kind === "sum" ? String(server) : server;
   switch (opt.kind) {
     case "health": return lane.effective_health_status ?? null;
     case "count": return cardsInLane(lane, ctx).length;

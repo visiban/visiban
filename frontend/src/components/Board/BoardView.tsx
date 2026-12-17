@@ -106,7 +106,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, serverLaneSortValues, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -3641,6 +3641,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [filteredCardIds, board.cards, renderHiddenSwimlaneIds],
   );
 
+  // #3225 — a Card count or Sum sort reads the number the band draws (the server's), not the loaded cards.
+  const laneSortServerValues = useMemo(
+    () => (valuesFailed ? undefined : serverLaneSortValues(bandValueDefinitions, valueResults.results)),
+    [valuesFailed, bandValueDefinitions, valueResults.results],
+  );
   // #2698 — the per-viewer lane sort (URL state only; never a write).
   const laneSort = useLaneSort({
     swimlanes: board.swimlanes,
@@ -3650,6 +3655,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     cards: board.cards,
     columns: board.columns,
     shownCardIds: filteredCardIds,
+    serverValues: laneSortServerValues,
     searchParams,
     setSearchParams,
   });

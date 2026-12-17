@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Card, Column, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
+import type { Card, Column, ComputedValueDefinition, ComputedValueResult, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import {
   laneSortAccessibleName,
   laneSortBandMeter,
@@ -12,6 +12,8 @@ import {
   laneSortSummary,
   newLaneSort,
   parseLaneSortParams,
+  serverLaneSortValues,
+  computedValueSortKey,
   sortLanes,
   writeLaneSortParams,
   type LaneSort,
@@ -350,5 +352,54 @@ describe('sorted value on the band, and the no-value group label (#2714)', () =>
     expect(noValueGroupLabel(opt('card_count'), 3, false)).toBeNull()
     expect(noValueGroupLabel(opt('f:13'), 0, false)).toBeNull()
     expect(noValueGroupLabel(undefined, 2, false)).toBeNull()
+  })
+})
+
+// #3225 — a Card count or Sum sort reads the number the band draws (the server's), not the loaded cards.
+describe('server computed values in the lane sort (#3225)', () => {
+  const def = (id: number, aggregate: string, field: number | null) => ({ id, aggregate, field }) as ComputedValueDefinition
+  const result = (id: number, lanes: [number, number | null][]) =>
+    ({ id, lanes: lanes.map(([swimlane_id, value]) => ({ swimlane_id, value })) }) as unknown as ComputedValueResult
+  const withServer = (cards: Card[], server: LaneSortContext['serverValues']): LaneSortContext => ({ ...ctx(cards), serverValues: server })
+  const pts = (v: string) => ({ custom_field_values: [val(30, v)] })
+
+  it('maps only a Sum of a field and a plain Card count to a sort key', () => {
+    expect(computedValueSortKey(def(1, 'sum', 30))).toBe('sum:30')
+    expect(computedValueSortKey(def(2, 'count', null))).toBe('card_count')
+    expect(computedValueSortKey(def(3, 'average', 30))).toBeNull()
+    expect(computedValueSortKey(def(4, 'count', 30))).toBeNull()
+  })
+  it('is undefined while results load, and the first value in band order wins a key', () => {
+    expect(serverLaneSortValues([def(1, 'sum', 30)], null)).toBeUndefined()
+    const m = serverLaneSortValues([def(1, 'sum', 30), def(2, 'sum', 30), def(3, 'average', 30)], new Map([[1, result(1, [[1, 5]])], [2, result(2, [[1, 99]])], [3, result(3, [[1, 7]])]]))!
+    expect([...m.keys()]).toEqual(['sum:30'])
+    expect(m.get('sum:30')!.get(1)).toBe(5)
+  })
+  it('orders a whole-lane Sum by the server number when the loaded cards sum differently', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B')]
+    // Client sums say A (9) > B (1); the whole-lane server numbers say B (500) > A (20).
+    const cards = [card(1, 1, pts('9')), card(2, 2, pts('1'))]
+    expect(names(sortLanes(ls, by('sum:30'), options, ctx(cards)).ordered)).toEqual(['A', 'B'])
+    const server = serverLaneSortValues([def(1, 'sum', 30)], new Map([[1, result(1, [[1, 20], [2, 500]])]]))
+    expect(names(sortLanes(ls, by('sum:30'), options, withServer(cards, server)).ordered)).toEqual(['B', 'A'])
+  })
+  it('orders Card count by the server number', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B')]
+    const cards = [card(1, 1), card(2, 1), card(3, 2)]
+    const server = serverLaneSortValues([def(1, 'count', null)], new Map([[1, result(1, [[1, 2], [2, 40]])]]))
+    expect(names(sortLanes(ls, by('card_count'), options, withServer(cards, server)).ordered)).toEqual(['B', 'A'])
+  })
+  it('a null server Sum is a no-value lane; a lane the read lacks falls back to its cards', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B'), lane(3, 'C')]
+    const cards = [card(1, 1, pts('100')), card(2, 3, pts('3'))]
+    const server = serverLaneSortValues([def(1, 'sum', 30)], new Map([[1, result(1, [[1, null], [2, 8]])]]))
+    const r = sortLanes(ls, by('sum:30'), options, withServer(cards, server))
+    expect(names(r.ordered)).toEqual(['B', 'C', 'A'])
+    expect([...r.noValueIds]).toEqual([1])
+  })
+  it('keeps the loaded cards while results are absent', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B')]
+    const cards = [card(1, 1, pts('9')), card(2, 2, pts('1'))]
+    expect(names(sortLanes(ls, by('sum:30'), options, withServer(cards, undefined)).ordered)).toEqual(['A', 'B'])
   })
 })
