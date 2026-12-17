@@ -29,17 +29,24 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
   return (
     <section aria-labelledby={`${id}-heading`} data-testid="board-column-rules-lock">
       <h3 id={`${id}-heading`} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Column rules</h3>
-      <label className="flex items-start gap-2 text-sm text-fg cursor-pointer max-sm:min-h-11">
-        <input
-          type="checkbox"
-          checked={value}
-          disabled={!isAdmin || pending !== null}
-          aria-describedby={`${id}-hint`}
-          onChange={(e) => void change(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        />
-        Always show column rules on this board
-      </label>
+      {isAdmin ? (
+        <label className="flex items-start gap-2 text-sm text-fg cursor-pointer max-sm:min-h-11">
+          <input
+            type="checkbox"
+            checked={value}
+            disabled={pending !== null}
+            aria-describedby={`${id}-hint`}
+            onChange={(e) => void change(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          />
+          Always show column rules on this board
+        </label>
+      ) : (
+        // Anyone but a board admin reads the setting; a disabled checkbox would look like a control they lack.
+        <p className="text-sm text-fg" aria-describedby={`${id}-hint`} data-testid="board-column-rules-lock-value">
+          Always show column rules on this board: {checked ? "On" : "Off"}
+        </p>
+      )}
       <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
         Members can&apos;t hide them here. What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>

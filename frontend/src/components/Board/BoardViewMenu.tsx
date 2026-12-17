@@ -275,16 +275,18 @@ export default function BoardViewMenu(props: Props) {
 
       {props.columnRules && (
         <div data-testid="view-menu-column-rules">
-          <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-sm:min-h-11">
+          <label className={`flex items-center justify-between gap-2 text-sm text-fg max-sm:min-h-11 ${props.columnRules.locked ? "" : "cursor-pointer"}`}>
             Show column rules
+            {/* aria-disabled, not disabled, when the board's lock decides: the box stays in the tab order so a
+                keyboard user reaches it and hears the hint saying why it cannot change. */}
             <input
               type="checkbox"
               checked={props.columnRules.locked || props.columnRules.checked}
-              disabled={props.columnRules.locked}
+              aria-disabled={props.columnRules.locked || undefined}
               aria-describedby={`${panelId}-rules-hint`}
-              onChange={(e) => props.columnRules?.onChange(e.target.checked)}
+              onChange={(e) => { if (!props.columnRules?.locked) props.columnRules?.onChange(e.target.checked); }}
               data-testid="view-menu-show-column-rules"
-              className="h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
+              className="h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-60 aria-disabled:cursor-not-allowed"
             />
           </label>
           <p id={`${panelId}-rules-hint`} className="text-xs text-fg-secondary">

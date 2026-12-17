@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useOptionalBoardContext } from "../../contexts/BoardContext";
+import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useColumnRulesSwitchSnapshot } from "../../utils/columnRulesSwitchStore";
 import CommandPalette, { type StaticAction } from "./CommandPalette";
 import type { BoardPresetId, Card } from "../../types";
 import { listBoardPresets } from "../../boardPresets/registry";
@@ -11,6 +12,10 @@ import {
 } from "../../utils/cardActions";
 import { columnRulesById } from "../../utils/columnRulesLine";
 import { getPageActions, usePageActions } from "../../utils/pageActions";
+
+/** #3174 — the board view commands BoardView handles (`columnRulesSwitchStore`). */
+const COLUMN_RULES_ACTION_ID = "column-rules";
+const ADVANCED_FILTERS_ACTION_ID = "advanced-filters";
 
 /** Asks the board (BoardView) for a card target over the window-event contract (#2059). */
 function queryCardTarget(detail: CardTargetQueryDetail): CardTargetInfo | null {
@@ -99,6 +104,7 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
   // preset is never offered as "Apply": unmodified it would do nothing, and
   // modified it is offered as "Reset to preset: …" instead.
   const activePreset = useActivePreset();
+  const columnRulesSwitch = useColumnRulesSwitchSnapshot();
   const presetActions = useMemo((): StaticAction[] => {
     if (!board) return [];
     const snap = activePreset && activePreset.boardId === board.id ? activePreset : null;
@@ -107,8 +113,20 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
       .map((p) => ({ id: `${PRESET_APPLY_PREFIX}${p.id}`, label: `Apply preset: ${p.name}`, boardOnly: true }));
     const active = snap?.modified ? listBoardPresets().find((p) => p.id === snap.activePresetId) : undefined;
     if (active) actions.push({ id: PRESET_RESET_ID, label: `Reset to preset: ${active.name}`, boardOnly: true });
+    // #3174 — the View menu's Show column rules switch, omitted for admins (nothing published for them), and
+    // Open Advanced filters for everyone. Board-wide, so hidden with the presets while a card is targeted.
+    const rules = columnRulesSwitch && columnRulesSwitch.boardId === board.id ? columnRulesSwitch : null;
+    if (rules) {
+      actions.push({
+        id: COLUMN_RULES_ACTION_ID,
+        label: rules.locked || !rules.checked ? "Show column rules" : "Hide column rules",
+        boardOnly: true,
+        ...(rules.locked ? { disabledReason: COLUMN_RULES_LOCKED_REASON } : {}),
+      });
+    }
+    actions.push({ id: ADVANCED_FILTERS_ACTION_ID, label: "Open Advanced filters", boardOnly: true });
     return actions;
-  }, [board, activePreset]);
+  }, [board, activePreset, columnRulesSwitch]);
 
   // #3024: the current page's commands (Home publishes New board, Import board, New group).
   const pageActions = usePageActions();
@@ -154,6 +172,15 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
     }
     if (actionId === "settings") {
       window.dispatchEvent(new Event("visiban:open-settings"));
+      return;
+    }
+    if (actionId === COLUMN_RULES_ACTION_ID) {
+      window.dispatchEvent(new Event(TOGGLE_COLUMN_RULES_EVENT));
+      return;
+    }
+    if (actionId === ADVANCED_FILTERS_ACTION_ID) {
+      // A tick later, as page actions: the palette has closed and handed focus back first.
+      setTimeout(() => window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)), 0);
       return;
     }
     if (actionId === PRESET_RESET_ID || actionId.startsWith(PRESET_APPLY_PREFIX)) {

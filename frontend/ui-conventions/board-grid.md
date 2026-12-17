@@ -519,4 +519,9 @@ gets a row here before it ships.
 | Needs reassignment cue | Board admins | Always (1.3), #3203 |
 | "Matching any" chip | Every role | While an Or filter is on; opens Filters with Advanced expanded |
 | View › Show column rules | Non-admins | First View item; locked on when the board's lock is on |
-| Rules & limits › Always show column rules | Board admins (read-only for others) | Always, beside the stale threshold |
+| Rules & limits › Always show column rules | Board admins (read-only text for others: "Always show column rules on this board: On") | Always, beside the stale threshold |
+| Phone column stale count | Every role | As the desktop count, in the phone column header; selecting it opens the same stale quick filter |
+| Forecast override wording ("Will refuse unless overridden: needs Amount") | Movers | "unless overridden" only on a column whose rule can be overridden; the bare "Will refuse" otherwise |
+| ⌘K "Show column rules" / "Hide column rules" | Non-admins | Board routes; the label follows the person's switch; listed disabled with "This board always shows column rules" when the board's lock is on; omitted for admins |
+| ⌘K "Open Advanced filters" | Every role | Board routes; opens Filters with Advanced expanded, as the "Matching any" chip does |
+| Can't-move card (assigned to someone else, not yours) | Members without moderator entitlement | No drag on the card face; Move to… is disabled with "Assigned to Jordan. Ask Jordan or a board admin to move it.", or "Ask a board admin to move it." when the assignee left the board. Same rule (`cardRefusal`) as the card sheet |

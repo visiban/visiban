@@ -153,11 +153,17 @@ describe('View › Show column rules (#3174)', () => {
   })
 
   it('reads on and locked when the board always shows column rules', () => {
-    menu({ checked: false, locked: true, onChange: vi.fn() })
+    const onLocked = vi.fn()
+    menu({ checked: false, locked: true, onChange: onLocked })
     const box = screen.getByRole('checkbox', { name: 'Show column rules' })
     expect(box).toBeChecked()
-    expect(box).toBeDisabled()
+    // aria-disabled, so it stays reachable by keyboard; a click does not change it.
+    expect(box).not.toBeDisabled()
+    expect(box).toHaveAttribute('aria-disabled', 'true')
     expect(box).toHaveAccessibleDescription('This board always shows column rules.')
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(onLocked).not.toHaveBeenCalled()
   })
 
   it('is not offered when omitted (board admins)', () => {
@@ -209,7 +215,7 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.")
     expect(box).not.toBeChecked()
     rerender(<BoardColumnRulesLock checked isAdmin={false} onChange={save} />)
-    expect(box).toBeChecked()
-    expect(box).toBeDisabled()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-column-rules-lock-value')).toHaveTextContent('Always show column rules on this board: On')
   })
 })

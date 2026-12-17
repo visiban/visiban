@@ -139,6 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
+import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -3370,6 +3371,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
+  // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
+  // clear it from, so switching to either drops it.
+  useEffect(() => {
+    if (childrenMode || matrixMode) setStaleColumnId(null);
+  }, [childrenMode, matrixMode]);
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
   // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
@@ -3911,6 +3917,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
     setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
   }, []);
+  // #3174 — ⌘K: the viewer's Show column rules switch (published for the palette; null for admins, who get
+  // no switch), and "Open Advanced filters", which opens Filters on Advanced as the "Matching any" chip does.
+  const columnRulesSwitch = columnRules.switchProps;
+  useEffect(() => {
+    publishColumnRulesSwitch(columnRulesSwitch ? { boardId: board.id, checked: columnRulesSwitch.checked, locked: columnRulesSwitch.locked } : null);
+  }, [board.id, columnRulesSwitch?.checked, columnRulesSwitch?.locked, columnRulesSwitch]);
+  useEffect(() => () => publishColumnRulesSwitch(null), []);
+  const columnRulesSwitchRef = useRef(columnRulesSwitch);
+  columnRulesSwitchRef.current = columnRulesSwitch;
+  useEffect(() => {
+    const toggle = () => {
+      const sw = columnRulesSwitchRef.current;
+      if (sw && !sw.locked) sw.onChange(!sw.checked);
+    };
+    const openAdvanced = () => {
+      setShowFilters(true);
+      requestPanel("join", "join", null);
+    };
+    window.addEventListener(TOGGLE_COLUMN_RULES_EVENT, toggle);
+    window.addEventListener(OPEN_ADVANCED_FILTERS_EVENT, openAdvanced);
+    return () => {
+      window.removeEventListener(TOGGLE_COLUMN_RULES_EVENT, toggle);
+      window.removeEventListener(OPEN_ADVANCED_FILTERS_EVENT, openAdvanced);
+    };
+  }, [requestPanel]);
   // #2741 — a chip edits in a popover anchored to it. Lane rules keep their own popover, and a phone keeps the
   // Filters sheet: the bar there scrolls sideways and a soft keyboard would resize an anchored popover away.
   const [chipEditor, setChipEditor] = useState<ChipEditorRequest | null>(null);
