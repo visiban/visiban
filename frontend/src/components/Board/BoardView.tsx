@@ -5340,8 +5340,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Toolbar (#2269, #3122, #3123): on a desktop board page Live, Activity and Board actions (`tierOneRight`) are
           portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
-      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Live, Activity and Board actions after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
-      {/* Show as (Cards / Children / Matrix) lives in View (#3125); on a phone, Filters hands off to it. */}
+      {/* Phone (#3126): equal-width tabs, then labeled Filters, Lanes and View (each a bottom sheet), the quick filters and the counts caption; Live, Activity and Board actions are in the two-line header. */}
+      {/* Show as (Cards / Children / Matrix) lives in View (#3125), on a phone too (the View sheet, #3126). */}
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />

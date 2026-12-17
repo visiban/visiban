@@ -23,7 +23,7 @@ Left to right:
 5. The page's **primary action**, where a page has one.
 6. **Notifications** and your **account menu**.
 
-On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. Every control is at least 44 px. <span class="vb-version" title="Added in 1.3">1.3+</span>
+On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. On a board it is two lines: the menu button, the board name, search and **Board actions** on the first; star, status, Live, notifications and **Activity** on the second. There your account (Help & docs, theme and Sign out) is in the [navigation drawer](#the-navigation-drawer); <kbd>G</kbd> then <kbd>U</kbd> opens the drawer there. Every control is at least 44 px. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 Public join, share, and account-recovery pages work at any screen size.
 

@@ -194,7 +194,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Board search scope toggle** — The filter bar search scope toggle is URL-persisted via `?scope=all`. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Filter panel shell (#2691)** — Pinned header and footer, only the body scrolls, 520px wide; one name, "filter bar", for the switch, chevron and tooltips; focus is trapped. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Hosted demo surfaces (#1179)** — Hosted demo surfaces: read `demo_mode` from site config and show refused writes up front. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Phone toolbar sheets (#3124, #3126)** — Phone sheets use the shared PhoneSheetHeader/PHONE_SHEET_* parts; DOM order equals Tab order; no `display: contents` on landmarks. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Phone toolbar sheets (#3124, #3126)** — Phone sheets use the sticky PhoneSheetHeader/PHONE_SHEET_* parts, named by aria-labelledby; DOM order equals Tab order; no `display: contents` on landmarks; menu section labels use SECTION_LABEL. → `frontend/ui-conventions/shell-and-navigation.md`
 
 ### Board grid, columns and swimlanes — `frontend/ui-conventions/board-grid.md`
 
