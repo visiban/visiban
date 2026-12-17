@@ -1231,3 +1231,23 @@ describe('PhoneBoard card face: ownership and lane marks (#3089, #3092)', () => 
     expect(document.querySelector('li[data-dimension-state]')).toHaveAttribute('data-dimension-state', 'not_applicable')
   })
 })
+
+// #3174 quiet defaults at 390: the column's own threshold pill shows for an admin, or for anyone with Show column
+// rules on (their switch or the board lock); a reader with it off does not see it.
+describe('PhoneBoard threshold pill follows the column-rules rule (#3174)', () => {
+  const own = [col(1, 'Prospect', { staleness_source: 'column', effective_staleness_threshold_days: 5 } as Partial<Column>)]
+  it.each([
+    ['an admin, switch off', { isAdmin: true, showColumnRules: false }, true],
+    ['a reader, switch off', { isAdmin: false, showColumnRules: false }, false],
+    ['a reader, switch on', { isAdmin: false, showColumnRules: true }, true],
+  ] as const)('%s: pill shown = %s', (_who, over, shown) => {
+    setup({ ...over, columns: own, staleness_threshold_days: 14 })
+    if (shown) expect(screen.getByTestId('column-stale-pill')).toBeInTheDocument()
+    else expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
+  })
+
+  it('a column on the board default shows no pill, even for an admin', () => {
+    setup({ isAdmin: true, columns: [col(1, 'Prospect', { staleness_source: 'board' } as Partial<Column>)], staleness_threshold_days: 14 })
+    expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
+  })
+})
