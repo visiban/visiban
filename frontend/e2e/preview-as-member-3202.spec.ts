@@ -1,0 +1,83 @@
+import { test, expect, type Page } from './fixtures/test'
+import { routeAuth } from './helpers'
+import { BOARD_FULL } from './fixtures/board'
+
+// #3202 — Preview as… a member: board menu → picker → banner → Exit preview. jsdom has no
+// layout, so the banner's wrapping, its 44px Exit button and the picker sheet are measured
+// here at 390, 320 and 768 (mobile is near first class) and at a desktop width.
+
+const sam = { id: 41, username: 'sam', display_name: 'Sam Kim', avatar_url: '' }
+const MEMBERS = [
+  { id: 1, user: { id: 1, username: 'admin', display_name: 'Ada Admin', avatar_url: '' }, role: 'admin' },
+  { id: 2, user: sam, role: 'member' },
+  { id: 3, user: { id: 42, username: 'vic', display_name: 'Vic Viewer', avatar_url: '' }, role: 'viewer' },
+]
+const DESCRIPTOR = {
+  subject: sam, subject_kind: 'member', effective_role: 'member', can_move_others: true, can_assign: true,
+  show_column_rules: true, deciding_layer: 'own_switch', advanced_open: null,
+}
+
+async function openBoard(page: Page) {
+  await routeAuth(page)
+  const board = { ...BOARD_FULL, members: MEMBERS, current_user_role: 'admin' }
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }),
+  )
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/preview/`, async (route) => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ subject: sam.id })
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(DESCRIPTOR) })
+  })
+  await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+  })
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+}
+
+for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]] as const) {
+  test(`preview a member from the board menu and exit, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openBoard(page)
+    const actions = page.getByRole('button', { name: 'Board actions', exact: true }).first()
+    await expect(actions).toBeVisible({ timeout: 10_000 })
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Preview as a member…' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Preview as a member' })
+    await expect(dialog).toBeVisible()
+    const rows = dialog.getByRole('list', { name: 'Who to preview' }).getByRole('button')
+    // The default first, then members and viewers; admins are not offered.
+    await expect(rows).toHaveText([/A member with default settings/, /Sam Kim/, /Vic Viewer/])
+    for (const row of await rows.all()) {
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    await rows.nth(1).click()
+
+    const banner = page.getByTestId('board-preview-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText(
+      "Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you do here is saved.",
+    )
+    const box = (await banner.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    const exit = banner.getByRole('button', { name: 'Exit preview' })
+    const exitBox = (await exit.boundingBox())!
+    if (width < 640) expect(exitBox.height).toBeGreaterThanOrEqual(44)
+    expect(exitBox.x + exitBox.width).toBeLessThanOrEqual(width)
+
+    // Read-only: the admin-only menu entries are gone while previewing.
+    await actions.click()
+    await expect(page.getByRole('menuitem', { name: 'Board settings' })).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Preview as a member…' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await exit.click()
+    await expect(banner).toHaveCount(0)
+    await actions.click()
+    await expect(page.getByRole('menuitem', { name: 'Board settings' })).toBeVisible()
+  })
+}

@@ -36,6 +36,8 @@ import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
 import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
+import { BoardPreviewBanner } from "./BoardPreviewBanner";
+import { PreviewAsDialog } from "./PreviewAsDialog";
 import { noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
 import { useIsStale } from "../../hooks/useIsStale";
@@ -51,7 +53,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import type { BoardMembership, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
+import type { BoardMembership, BoardPreviewDescriptor, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
@@ -421,6 +423,13 @@ const SettingsIcon = (
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </svg>
 );
+// #3202 — Preview as a member: an eye.
+const PreviewIcon = (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
 const ShortcutsIcon = (
   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
     <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -735,7 +744,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // reads (#1289) — so they are distinct handlers.
   const onCardDeleted = removeCard;
   const onCardArchived = archiveCard;
-  const isAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
+  // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
+  // names who is previewed. The descriptor never carries the subject's content; the board
+  // stays this user's own read. Cleared when the board changes.
+  const [preview, setPreview] = useState<BoardPreviewDescriptor | null>(null);
+  const [showPreviewPicker, setShowPreviewPicker] = useState(false);
+  useEffect(() => { setPreview(null); setShowPreviewPicker(false); }, [board.id]);
+  const previewing = preview != null;
+  const canPreview = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  const isAdmin = canPreview && !previewing;
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
@@ -754,7 +772,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const blockedByMaintenance =
     maintenanceMode && !(currentUser?.is_site_admin ?? false);
   const canEdit =
-    !blockedByMaintenance && (isAdmin || board.current_user_role === "member");
+    !blockedByMaintenance && !previewing && (isAdmin || board.current_user_role === "member");
   // #843 — mirror of the backend per-board export gate. Owner / site_admin
   // always bypass; everyone else must meet ``board.export_min_role``. When
   // the threshold flips via WebSocket, the Export button re-evaluates on
@@ -763,11 +781,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // An unrecognized threshold is treated as admin-only, as on the server (#1725).
   const EXPORT_ROLE_RANK: Record<string, number> = { viewer: 0, collaborator: 1, member: 2, admin: 3 };
   const exportMinRole = board.export_min_role || "viewer";
-  const canExport =
+  const canExport = !previewing && (
     board.current_user_role === "site_admin" ||
     board.current_user_role === "admin" ||
     (board.current_user_role != null &&
-      EXPORT_ROLE_RANK[board.current_user_role] >= (EXPORT_ROLE_RANK[exportMinRole] ?? EXPORT_ROLE_RANK.admin));
+      EXPORT_ROLE_RANK[board.current_user_role] >= (EXPORT_ROLE_RANK[exportMinRole] ?? EXPORT_ROLE_RANK.admin)));
 
   const validColumnIds = useMemo(() => new Set(board.columns.map((c) => c.id)), [board.columns]);
   const validSwimlaneIds = useMemo(() => new Set(board.swimlanes.map((s) => s.id)), [board.swimlanes]);
@@ -4747,6 +4765,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onSelect: () => setShowExport(true),
       });
     }
+    if (canPreview && !previewing) {
+      items.push({
+        id: "preview-as-member",
+        label: "Preview as a member…",
+        icon: PreviewIcon,
+        onSelect: () => setShowPreviewPicker(true),
+      });
+    }
     items.push({
       id: "full-history",
       label: "Full history",
@@ -4768,7 +4794,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -4899,10 +4925,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   const boardWideOverlays = (
     <>
+    {showPreviewPicker && (
+      <PreviewAsDialog
+        boardId={board.id}
+        members={board.members}
+        ownerId={board.owner?.id}
+        callerId={currentUser?.id}
+        onClose={() => setShowPreviewPicker(false)}
+        onStarted={(d) => { setShowPreviewPicker(false); setShowSettings(false); setPreview(d); }}
+      />
+    )}
     {showSettings && (
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
+        onPreviewAsMember={canPreview ? () => setShowPreviewPicker(true) : undefined}
         computedValues={computedValues}
         summaryWidgetsOpenAdd={summaryWidgetsOpen.openAdd}
         summaryWidgetsEditId={summaryWidgetsOpen.editId}
@@ -5756,7 +5793,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       )}
       {(socketStatus === "reconnecting" || socketStatus === "failed") && <BoardOfflineBanner failed={socketStatus === "failed"} />}
-      {!canEdit && !blockedByMaintenance && <ViewOnlyNotice />}
+      {preview && <BoardPreviewBanner preview={preview} onExit={() => setPreview(null)} />}
+      {!canEdit && !blockedByMaintenance && !previewing && <ViewOnlyNotice />}
       {cardActionNotice}
 
       {/* Collapsed swimlanes strip — shows count and "Expand all swimlanes" button */}

@@ -69,7 +69,7 @@ import {
   deleteSwimlaneCustomFieldDefinition,
   reorderSwimlaneCustomFields,
   getStalenessChanges,
-  getBoardExportHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields,
+  getBoardExportHistory, startBoardPreview, getBoardPreviewHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields,
 } from '../api/boards'
 import { moveCard, createCard } from '../api/cards'
 
@@ -710,6 +710,21 @@ describe('getCustomFieldDefinition (#2202)', () => {
 // #1759: request shape for wrappers that were only ever mocked by component tests.
 describe('export history and card custom field definitions (#1759)', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('startBoardPreview POSTs the subject, or the default sentinel (#3202)', async () => {
+    vi.mocked(client.post).mockResolvedValueOnce({ data: { deciding_layer: 'own_switch' } })
+    await expect(startBoardPreview(3, 7)).resolves.toEqual({ deciding_layer: 'own_switch' })
+    expect(client.post).toHaveBeenCalledWith('/api/v1/boards/3/preview/', { subject: 7 })
+    await startBoardPreview(3, 'default')
+    expect(client.post).toHaveBeenLastCalledWith('/api/v1/boards/3/preview/', { subject: 'default' })
+  })
+
+  it('getBoardPreviewHistory GETs the preview history with the paging params (#3202)', async () => {
+    const page = { results: [], count: 0, next: null, previous: null }
+    vi.mocked(client.get).mockResolvedValueOnce({ data: page })
+    await expect(getBoardPreviewHistory(3, { page: 2 })).resolves.toEqual(page)
+    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/preview-history/', { params: { page: 2 } })
+  })
 
   it('getBoardExportHistory GETs the board export history with the paging params', async () => {
     const page = { results: [], count: 0, next: null, previous: null }
