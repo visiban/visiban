@@ -82,6 +82,8 @@ interface Props {
   getEntryCriteria?: (cardId: number, column: Column) => string[];
   /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
   entryUnmetByCard?: ReadonlyMap<number, number>;
+  /** #3174: cards this viewer may not drag (`moveRefusedCardIds`). */
+  moveRefusedIds?: ReadonlySet<number>;
   /** Opens the card context menu (#2059); passed through to every CardItem. */
   onOpenCardMenu?: (card: Card, anchor: CardMenuAnchor) => void;
   /** The card the context menu targets alone (outside the selection), for its transient outline. */
@@ -101,7 +103,7 @@ interface Props {
   dragOverId?: string | null;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, canModifyOthers = false, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, canConfigureColumns, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, canModifyOthers = false, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, canConfigureColumns, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, moveRefusedIds, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -266,6 +268,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         laneNotApplicableIds={swimlane.not_applicable_field_ids}
         gateProgress={subColumns.length >= 2 ? gateProgressById.get(card.id) ?? null : null}
         entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
+        moveRefused={moveRefusedIds?.has(card.id) ?? false}
       />
   );
 

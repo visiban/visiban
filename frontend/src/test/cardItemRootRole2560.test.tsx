@@ -56,3 +56,16 @@ describe('CardItem root role (#2560)', () => {
     expect(face(container)).not.toHaveAttribute('aria-describedby')
   })
 })
+
+describe('CardItem when the viewer may not move it (#3174)', () => {
+  it('drops the drag (aria-disabled) but keeps opening and the card menu', () => {
+    const onClick = vi.fn()
+    const { container, rerender } = render(<CardItem card={card} onClick={onClick} onOpenMenu={() => {}} />)
+    expect(face(container)).toHaveAttribute('aria-disabled', 'false')
+    rerender(<CardItem card={card} onClick={onClick} onOpenMenu={() => {}} moveRefused />)
+    expect(face(container)).toHaveAttribute('aria-disabled', 'true')
+    expect(face(container)).toHaveAccessibleDescription(/Press Shift\+F10 for card actions/)
+    fireEvent.keyDown(face(container), { key: 'Enter' })
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+})

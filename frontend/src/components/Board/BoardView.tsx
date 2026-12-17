@@ -138,6 +138,7 @@ import {
   cardTargetSummary, contextMenuTargetIds, moveCardsToColumn, parseMoveChoice, reorderChoices, resolveCardTarget, setCardsPriority, successMessage,
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
+import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -2580,6 +2581,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     stalenessDays: board.staleness_threshold_days ?? 14,
     staleWarningPct: board.stale_warning_pct ?? 50,
   };
+  // #3174: cards this Member may not drag (assigned to someone else, not theirs), by the menu's rule.
+  const moveRefusedIds = useMemo(
+    () => moveRefusedCardIds(board.cards, cardActionContext),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cardActionContext is rebuilt each render; these are the fields cardRefusal reads
+    [board.cards, board.current_user_role, currentUser?.id, isBoardModerator, demoMode],
+  );
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -2769,7 +2776,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         cardIds: cards.map((c) => c.id),
         source: target.source,
         summary: cardTargetSummary(cards, target.source),
-        actions: cardActionEntries(cards, ctx),
+        actions: withMoveRefusalSentence(cardActionEntries(cards, ctx), cards, current, ctx),
       };
     };
     const onAction = (ev: Event) => {
@@ -6013,6 +6020,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onCurrentColumn={setPhoneColumnId}
               tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
+              moveRefusedIds={moveRefusedIds}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
@@ -6309,6 +6317,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       laneDragCue={activeSwimlane?.id === swimlane.id ? laneDragCue : undefined}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
+                      moveRefusedIds={moveRefusedIds}
                     />
                   </React.Fragment>
                 ));
@@ -6422,7 +6431,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             anchor={cardMenu.anchor}
             label={menuCards.length === 1 ? `Card actions: ${menuCards[0].title}` : `Actions for ${menuCards.length} cards`}
             header={menuCards.length > 1 ? `${menuCards.length} cards` : undefined}
-            entries={cardActionEntries(menuCards, cardActionContext)}
+            entries={withMoveRefusalSentence(cardActionEntries(menuCards, cardActionContext), menuCards, board, cardActionContext)}
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}

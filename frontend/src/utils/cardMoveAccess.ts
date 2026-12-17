@@ -1,6 +1,6 @@
 import type { BoardFull, Card } from "../types";
 import { userDisplayName } from "../types";
-import { cardRefusal, type CardActionContext } from "./cardActions";
+import { MOVE_ASSIGNED_REASON, cardRefusal, type CardActionContext, type CardActionEntry } from "./cardActions";
 
 /**
  * What the opened card's move control is for this viewer (#3198):
@@ -27,4 +27,33 @@ export function cardMoveAccess(
   if (!still) return { kind: "refused", sentence: "Ask a board admin to move it." };
   const name = userDisplayName(a);
   return { kind: "refused", sentence: `Assigned to ${name}. Ask ${name} or a board admin to move it.` };
+}
+
+/**
+ * #3174: the cards on the board this viewer may not drag, by the same `cardRefusal` rule the menu
+ * uses. The card face drops its drag handle for these, so a Member gets no drag that the server
+ * would refuse. Writers only: Collaborators and Viewers have no drag at all.
+ */
+export function moveRefusedCardIds(cards: Card[], ctx: CardActionContext): ReadonlySet<number> {
+  const writer = ctx.role === "admin" || ctx.role === "site_admin" || ctx.role === "member";
+  if (!writer) return new Set();
+  return new Set(cards.filter((c) => cardRefusal(c, "move", ctx) !== undefined).map((c) => c.id));
+}
+
+/**
+ * #3174: for one card the viewer cannot move, Move to… names who to ask ("Assigned to Jordan. Ask
+ * Jordan or a board admin to move it.") instead of the generic clause. The sentence is
+ * `cardMoveAccess`'s, so the menu, the palette and the card sheet word it identically. Every other
+ * entry, and a multi-card set, is returned unchanged.
+ */
+export function withMoveRefusalSentence(
+  entries: CardActionEntry[],
+  cards: Card[],
+  board: Pick<BoardFull, "members">,
+  ctx: CardActionContext,
+): CardActionEntry[] {
+  if (cards.length !== 1) return entries;
+  const access = cardMoveAccess(cards[0], board, ctx, true);
+  if (access.kind !== "refused") return entries;
+  return entries.map((e) => (e.id === "move" && !e.enabled && e.reason === MOVE_ASSIGNED_REASON ? { ...e, reason: access.sentence } : e));
 }

@@ -77,6 +77,8 @@ interface Props {
   customFieldDefinitions?: CustomFieldDefinition[];
   /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
   entryUnmetByCard?: ReadonlyMap<number, number>;
+  /** #3174: cards this viewer may not drag. */
+  moveRefusedIds?: ReadonlySet<number>;
   /** Editing surfaces (#2277): the same gates and modals as the grid, so phones lose no controls. */
   isAdmin?: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers` (a board with no tiers set grows it to fit, #2658). */
@@ -230,7 +232,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
+  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -868,6 +870,7 @@ export default function PhoneBoard({
                         laneNotApplicableIds={lane.not_applicable_field_ids}
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
                         entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
+                        moveRefused={moveRefusedIds?.has(card.id) ?? false}
                       />
                     ))}
                   </div>
