@@ -32,7 +32,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       onClick={onSubmit}
       aria-disabled={demoMode ? true : undefined}
       aria-describedby={demoMode ? reasonId : undefined}
-      className={`max-sm:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
+      className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
     >
       {buttonLabel}
     </button>
@@ -46,7 +46,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       placeholder="Add a comment… (Enter to submit, @ to mention)"
       ariaLabel="Add a comment"
       rows={compact ? 1 : 2}
-      className="w-full max-sm:min-h-11 text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
+      className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
     />
   );
   const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;

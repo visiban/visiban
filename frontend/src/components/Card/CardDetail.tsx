@@ -3443,7 +3443,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             left under the title, with the chip row and key facts hidden. */}
         {tab === "details" && canComment && (
           <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
-            <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? `Comment posted (${justPosted.id})` : ""}</p>
+            <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
             {!keyboardUp && (justPosted || latestComment) && (
               <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
@@ -3451,7 +3451,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     <span className="shrink-0">Posted · You, just now:</span>
                     <span className="min-w-0 truncate">{justPosted.body}</span>
                     <span className="shrink-0" aria-hidden="true">·</span>
-                    <button type="button" onClick={() => { selectTab("comments"); }} className="shrink-0 max-sm:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                    <button type="button" onClick={() => { selectTab("comments"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                       All {comments.length} {comments.length === 1 ? "comment" : "comments"}
                     </button>
                   </>

@@ -774,7 +774,12 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
     await user.click(within(composer).getByRole('button', { name: 'Post' }))
     await waitFor(() => expect(screen.getByTestId('card-tab-composer-echo')).toHaveTextContent('Posted · You, just now:shipped it·All 1 comment'))
     expect(within(composer).getByTestId('mention-textarea')).toHaveValue('')
-    expect(composer.querySelector('[role="status"].sr-only')).toHaveTextContent(/Comment posted/)
+    const status = composer.querySelector('[role="status"].sr-only')
+    expect(status).toHaveTextContent(/^Comment posted$/)
+    // A coarse-pointer tablet at any width keeps the 44px target on every new control (#3198).
+    expect(within(composer).getByTestId('mention-textarea').className).toContain('[@media(pointer:coarse)]:min-h-11')
+    expect(within(composer).getByRole('button', { name: 'Post' }).className).toContain('[@media(pointer:coarse)]:min-h-11')
+    expect(screen.getByRole('button', { name: 'All 1 comment' }).className).toContain('[@media(pointer:coarse)]:min-h-11')
     await user.click(screen.getByRole('button', { name: 'All 1 comment' }))
     expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('mention-textarea')).toHaveValue('')
