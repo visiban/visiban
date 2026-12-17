@@ -6,8 +6,8 @@ const NAMED_MAX = 2;
 
 /**
  * One short line of what a column asks of a card that enters it (#3198): "Needs Design link ·
- * WIP limit 5 · Stale after 14 days". The Move to… lists show it under every column whatever the
- * person's Show column rules setting says, because choosing a destination is the moment the rules
+ * WIP limit 5 · Stale after 14 days". The Move to… lists show it under every column even where a
+ * column's rules are otherwise hidden, because choosing a destination is the moment the rules
  * matter. A column with no rules reads "No rules", so every row has a line. Display only: the
  * server's verdict on the move is `moveRefusalsFor`.
  */

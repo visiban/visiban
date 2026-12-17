@@ -2557,7 +2557,7 @@ describe('CardDetail', () => {
         // Warn-only and open destinations carry no description.
         expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription(/refused/)
         expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription(/refused/)
-        // The rules line under every column, whatever Show column rules says (#3198).
+        // The rules line under every column, even where a column's rules are otherwise hidden (#3198).
         for (const o of within(listbox).getAllByRole('option')) expect(o).toHaveAccessibleDescription(/Stale after \d+ days?|No rules/)
         await user.click(refused)
         const line = within(popover).getByTestId('move-refusal-note')

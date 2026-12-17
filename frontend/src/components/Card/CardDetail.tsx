@@ -3535,7 +3535,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   // A refused target stays selectable; its reason is the option's description (#2956).
                   const colId = parseMoveChoice(c.value)?.columnId ?? -1;
                   const refused = moveRefusals?.get(colId);
-                  // #3198: each column's rules in one short line, whatever Show column rules says: this is the moment of choosing.
+                  // #3198: each column's rules in one short line, even where a column's rules are otherwise hidden: this is the moment of choosing.
                   const rules = moveRules.get(colId);
                   const description = [refused ? `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` : "", rules ?? ""].filter(Boolean).join(". ");
                   return { value: String(c.value), label: c.label, ...(description ? { description } : {}) };
