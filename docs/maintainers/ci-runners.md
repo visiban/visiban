@@ -73,7 +73,7 @@ Expect dell-01 to take roughly 3x as long as a NUC. The cause is not established
 CPU quota, vitest worker count, and coverage instrumentation under contention were not
 measured, so do not assume any one of them. Tests that sit near the global 15s CI timeout
 (`frontend/vitest.config.ts`) fail there while passing on a NUC. `boardViewRenderCount2955`
-used 13.9s of 15s on nuc-2 and timed out on dell-01, so it and `adminUsersFilters2501`
+used 13.9s of 15s on nuc-2 and timed out on dell-01, and `adminUsersFilters2501` timed out there too, so both
 carry an explicit 60s CI budget. A new test that needs more than about 5s on a NUC should do
 the same, with a comment, rather than raise the global timeout. A red `frontend-test` also fails
 `added-files-coverage-check`, because no coverage artifact is uploaded.
