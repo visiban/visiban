@@ -1684,8 +1684,8 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 | `subject` | object or null | `{id, username, display_name, avatar_url}`; `null` when `subject_kind` is `"default"`. |
 | `subject_kind` | string | `"member"` or `"default"`. |
 | `effective_role` | string | The lower of the caller's role and the subject's role (`"default"` counts as `member`): `viewer`, `collaborator`, `member`, `admin` or `site_admin`. |
-| `can_move_others` | boolean | Whether that role can move cards other people own. `true` for `member` and above; `false` for `collaborator` and `viewer`. |
-| `can_assign` | boolean | Whether that role can assign cards. Same rule as `can_move_others`. |
+| `can_move_others` | boolean | Whether the previewed person can move cards other people created and that are assigned to someone else. The server's ownership rule: `true` for a `member` with the moderator flag (and for admins); `false` for a plain `member` (who moves only cards they created, unassigned cards and cards assigned to them), for `collaborator` and `viewer`, and for the `"default"` sentinel. |
+| `can_assign` | boolean | Whether the previewed person can assign cards other people created. Same rule as `can_move_others`; a plain `member` assigns only cards they created. |
 | `show_column_rules` | boolean | Whether column rules show for the subject. |
 | `deciding_layer` | string | Which layer decided `show_column_rules`: `"board_lock"` (the board's `always_show_column_rules`), `"own_switch"` (the subject's own switch) or `"site_default"`. |
 | `advanced_open` | boolean or null | Whether the subject keeps the advanced filters open; `null` when not set, and always `null` for `"default"`. |

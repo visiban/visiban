@@ -71,7 +71,8 @@ class DescriptorRoleFieldTests(_World, TestCase):
 
     def test_role_by_field(self):
         expected = {
-            "member": ("member", True, True),
+            # A plain member acts only on their own cards (ownership gate).
+            "member": ("member", False, False),
             "collaborator": ("collaborator", False, False),
             "viewer": ("viewer", False, False),
         }
@@ -94,12 +95,25 @@ class DescriptorRoleFieldTests(_World, TestCase):
                     "show_column_rules", "deciding_layer", "advanced_open",
                 })
 
+    def test_moderator_member_acts_on_others_cards(self):
+        """The moderator flag is what lets a member move and assign others' cards."""
+        member = self.by_role["member"]
+        BoardMembership.objects.filter(board=self.board, user=member).update(is_moderator=True)
+        body = self.start(member.pk).json()
+        self.assertEqual(body["effective_role"], "member")
+        self.assertEqual((body["can_move_others"], body["can_assign"]), (True, True))
+        # A stored flag on a collaborator is ignored (#1944), as the server ignores it.
+        collab = self.by_role["collaborator"]
+        BoardMembership.objects.filter(board=self.board, user=collab).update(is_moderator=True)
+        body = self.start(collab.pk).json()
+        self.assertEqual((body["can_move_others"], body["can_assign"]), (False, False))
+
     def test_default_sentinel_is_a_member_with_default_settings(self):
         res = self.start(DEFAULT_SUBJECT)
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json(), {
             "subject": None, "subject_kind": "default", "effective_role": "member",
-            "can_move_others": True, "can_assign": True, "show_column_rules": False,
+            "can_move_others": False, "can_assign": False, "show_column_rules": False,
             "deciding_layer": "site_default", "advanced_open": None,
         })
 

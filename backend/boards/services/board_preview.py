@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from ..invites import ROLE_RANK
 from ..models import Board, BoardMembership, BoardPreviewLog
-from ..permissions import SITE_ADMIN, get_board_role
+from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 
 #: Layer names, shared with the TS twin and the case table.
 LAYER_BOARD_LOCK = "board_lock"
@@ -133,15 +133,22 @@ def build_descriptor(board: Board, caller_role, subject: PreviewSubject) -> dict
     show, layer = resolve_column_rules(bool(board.always_show_column_rules), own_switch)
     # Read defensively: advanced_filters_open may become tri-state (!2480).
     advanced = getattr(user, "advanced_filters_open", None) if user is not None else None
-    # Member and above move and assign any card; collaborators and viewers
-    # change no card state (BoardMembership docstring, the 1.0 contract).
+    # Acting on other people's cards follows the server's own ownership gate,
+    # not the role alone: a plain member moves and assigns only cards they
+    # created (or, for a move, an unassigned card or one assigned to them); a
+    # member with the moderator flag, like an admin, acts on any card. Both
+    # fields therefore ask ``can_modify_others_content`` (the predicate
+    # ``move_card`` and ``_require_own_content`` use), never a copy of it. The
+    # default sentinel is a plain member with no moderator flag, so False.
+    # Collaborators and viewers change no card state at all.
     can_change_cards = ROLE_RANK.get(role, 0) >= ROLE_RANK[BoardMembership.Role.MEMBER]
+    acts_on_others = can_change_cards and user is not None and can_modify_others_content(board, role, user)
     return {
         "subject": user,
         "subject_kind": subject.kind,
         "effective_role": role,
-        "can_move_others": can_change_cards,
-        "can_assign": can_change_cards,
+        "can_move_others": acts_on_others,
+        "can_assign": acts_on_others,
         "show_column_rules": show,
         "deciding_layer": layer,
         "advanced_open": advanced if advanced in (True, False) else None,
