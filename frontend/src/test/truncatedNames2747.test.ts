@@ -97,7 +97,8 @@ const ALLOWED: Record<string, number> = {
   'components/Common/ToastRegion.tsx': 1,
   // Title-only by owner decision (2026-12-04): fixed 56px headers, where the name gives way by rule
   // (#2333). The recorded open exception to #2747. This scan sees only clips paired with a `title`;
-  // the untitled sites fixed so far are pinned below, and the rest are not audited yet.
+  // the untitled sites are pinned below, and the sites that stay clipped, with reasons, are listed in
+  // frontend/ui-conventions/board-grid.md.
   // Navbar's third site is the search placeholder, app copy that the button's aria-label carries.
   'components/Board/InlineBoardName.tsx': 2,
   'components/Board/ShareBoardHeader.tsx': 1,
@@ -216,6 +217,10 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Layout/NavDrawer.tsx', '{d.name}', 1, 'min-w-[8ch]'],
   ['components/Common/CommandPalette.tsx', '{label}', 2, 'break-words'],
   ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
+  // Fourth pass: names beside content-sized siblings keep a floor so they wrap rather than stack by character.
+  ['components/Board/BoardView.tsx', '{focusedSwimlane?.name}', 1, 'min-w-[8ch] max-w-[24rem] break-words'],
+  ['components/Card/CardDetail.tsx', '{backParent.title}', 1, 'min-w-[8ch] break-words'],
+  ['components/Card/CardDetail.tsx', '{parentSingular(board.parent_name_singular)}', 1, 'min-w-[8ch] break-words'],
 ]
 
 // The second #2883 pass wrapped these where the text is mixed with other children, so no one

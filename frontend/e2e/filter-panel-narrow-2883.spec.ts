@@ -4,6 +4,8 @@ import { BOARD_FULL, SWIMLANE, CARD } from './fixtures/board'
 
 // #2883 — in search mode a Filter panel hit row (mark, scope tag, label, field-type badge, value)
 // must stay inside the panel at 320px even with a long unbroken field name.
+// This spec MEASURES that the rows stay inside the panel at 320, 390 and 768px; it does not guard the wrap.
+// The wrap itself is pinned by WRAPPED_CLASSES in src/test/truncatedNames2747.test.ts.
 const LONG = 'Extraordinarily-long-unbroken-field-name-for-a-phone'
 const TIER = {
   id: 61, uid: 'sfuid000061', name: LONG, field_type: 'dropdown', choices: ['gold-standard-tier-value', 'silver'], position: 0,
@@ -12,7 +14,7 @@ const TIER = {
 }
 
 for (const width of [320, 390, 768]) {
-  test(`Filter panel search rows stay inside the panel at ${width}px (#2883)`, async ({ page }) => {
+  test(`Filter panel search rows measured inside the panel at ${width}px (#2883)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     const board = {
       ...BOARD_FULL,
