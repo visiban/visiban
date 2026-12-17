@@ -799,8 +799,15 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           );
         })()}
-        {/* #3201 — a first-meet tip, under everything else in the header so the name line and its stats never move. */}
-        {tip && <FirstMeetTip text={tip.text} onDismiss={tip.onDismiss} />}
+        {/* #3201 — a first-meet tip hangs below the header box (anchored, not in flow): the header row has one fixed
+            height for the whole board, so an in-flow tip would overflow it. Dismissing returns focus to the name. */}
+        {tip && (
+          <FirstMeetTip
+            text={tip.text}
+            onDismiss={() => { tip.onDismiss(); nameSpanRef.current?.focus(); }}
+            className="absolute left-0 right-0 top-full z-20 mt-1 bg-surface shadow-md"
+          />
+        )}
       </div>
 
       {policy && policyRect && (

@@ -85,8 +85,8 @@ describe("pickFirstMeetMessage (#3201)", () => {
   it("names the real things on the board", () => {
     const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
     expect(pickTip(board([review]), new Set(), opts)?.text).toBe("Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.");
-    expect(pickTip(board([tracked]), new Set(), opts)?.text).toBe("Cards in Build track Design and Legal. Each one shows on the card as open or done.");
-    expect(pickTip(board([gated]), new Set(), opts)?.text).toBe("Ship asks for Design link before a card moves in.");
+    expect(pickTip(board([tracked]), new Set(), opts)?.text).toBe("Build has tracks: Design and Legal. Each one shows on the card as open or done.");
+    expect(pickTip(board([gated]), new Set(), opts)?.text).toBe("A card needs Design link before it moves into Ship.");
     // Hidden, collapsed, or sub-columns switched off: the next header where the concept appears, or none.
     expect(pickTip(board([review]), new Set(), { ...opts, showSubColumns: false })).toBeNull();
     expect(pickTip(board([review, tracked]), new Set(), { ...opts, collapsedColumnIds: new Set([2]) })?.key).toBe("tip_tracks");
@@ -157,7 +157,7 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
   it("the tip is focusable, Escape or Dismiss retires it", () => {
     const onDismiss = vi.fn();
     render(<FirstMeetTip text="Review has steps inside it." onDismiss={onDismiss} />);
-    const note = screen.getByRole("note", { name: "Tip" });
+    const note = screen.getByRole("note", { name: "Review has steps inside it." });
     expect(note).toHaveAttribute("tabindex", "0");
     fireEvent.keyDown(note, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));

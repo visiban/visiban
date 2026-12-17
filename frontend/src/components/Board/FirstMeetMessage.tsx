@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { useId, type KeyboardEvent } from "react";
 
 /**
  * #3201 — the two shapes of the one message a visit can show (`hooks/useFirstMeetMessage.ts` decides which).
@@ -21,19 +21,21 @@ const onEscape = (dismiss: () => void) => (e: KeyboardEvent) => {
  * A first-meet tip under a column header (ColumnHeader), or under the phone column's header (PhoneBoard). It is a
  * tab stop of its own (role="note", tabIndex 0) so a keyboard user reaches the sentence, then its Dismiss.
  */
-export function FirstMeetTip({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+export function FirstMeetTip({ text, onDismiss, className = "mt-1.5" }: { text: string; onDismiss: () => void; className?: string }) {
+  // Named by its sentence, so focusing the note reads the tip itself, not just "note".
+  const textId = useId();
   return (
     <div
       role="note"
-      aria-label="Tip"
+      aria-labelledby={textId}
       data-testid="first-meet-tip"
       tabIndex={0}
       onKeyDown={onEscape(onDismiss)}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      className="mt-1.5 flex items-start gap-2 rounded-md border border-line bg-sunken px-2 py-1.5 text-xs leading-4 text-fg-secondary whitespace-normal focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+      className={`${className} flex items-start gap-2 rounded-md border border-line bg-sunken px-2 py-1.5 text-xs leading-4 text-fg-secondary whitespace-normal focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
     >
-      <p className="min-w-0 flex-1">{text}</p>
+      <p id={textId} className="min-w-0 flex-1">{text}</p>
       <button type="button" className={dismissCls} onClick={onDismiss} aria-label="Dismiss tip">
         Dismiss
       </button>

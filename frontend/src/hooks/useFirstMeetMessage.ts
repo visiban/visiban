@@ -74,14 +74,14 @@ function tipText(key: TipKey, column: Column, board: TipBoard): string {
   }
   if (key === "tip_tracks") {
     const tracks = (column.tracks ?? []).map((t) => t.name);
-    return `Cards in ${column.name} track ${listNames(tracks)}. Each one shows on the card as open or done.`;
+    return `${column.name} has ${tracks.length === 1 ? "a track" : "tracks"}: ${listNames(tracks)}. Each one shows on the card as open or done.`;
   }
   const names = (column.entry_requirements ?? []).map((r) =>
     board.custom_field_definitions?.find((d) => d.uid === r.field_uid)?.name
       ?? board.custom_field_sets?.find((s) => s.uid === r.field_set_uid)?.name,
   ).filter((n): n is string => !!n);
   return names.length > 0
-    ? `${column.name} asks for ${listNames(names)} before a card moves in.`
+    ? `A card needs ${listNames(names)} before it moves into ${column.name}.`
     : `${column.name} has entry requirements: a card needs some fields filled in before it moves in.`;
 }
 

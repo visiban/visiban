@@ -42,7 +42,7 @@ function server() {
   return { open, posts, dismissed }
 }
 
-const tip = (page: Page) => page.getByRole('note', { name: 'Tip' })
+const tip = (page: Page) => page.getByTestId('first-meet-tip')
 
 test.describe('First-meet tips (#3201)', () => {
   test('a dismissal survives a reload and holds in a second browser context', async ({ browser }) => {
