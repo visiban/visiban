@@ -290,6 +290,13 @@ function makeContext(overrides: Partial<BoardContextType> = {}): BoardContextTyp
 // Tests
 // ---------------------------------------------------------------------------
 
+// #3125: Show as lives in the View menu; these open it on demand.
+const viewTrigger = () => document.querySelector<HTMLButtonElement>('[data-tour-step="view-menu"]')!
+const showAs = () => {
+  if (!screen.queryByTestId('show-mode')) fireEvent.click(viewTrigger())
+  return screen.getByTestId('show-mode')
+}
+
 describe('BoardView — card.children_bulk_changed (#2500)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -786,7 +793,7 @@ describe('BoardView — Children mode shows only the controls it honors (#2370 r
     }
   })
 
-  it('hides the Filters button, the filter row and the grid shortcuts in Children mode; the Show control carries ActiveMark (#2370 fix A8, A9, A11)', async () => {
+  it('hides the Filters button, the filter row and the grid shortcuts in Children mode; View › Show as carries ActiveMark (#2370 fix A8, A9, #3125, A11)', async () => {
     const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
     const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
     vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue({ visible: true, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, last_moved_at: null })
@@ -802,17 +809,18 @@ describe('BoardView — Children mode shows only the controls it honors (#2370 r
       render(<BoardView />)
       await act(async () => {})
       expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
-      // #2763: the active segment is shown by fill alone (no check), and every segment is the same w-24 with its
-      // label centered, so switching never changes the control's width. The group is named "Show on board".
-      expect(screen.getByRole('group', { name: 'Show on board' })).toBe(screen.getByTestId('show-mode'))
-      const active = within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })
-      const idle = within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Cards' })
+      // #3125: Show as left the toolbar for View's first section, a segmented control with a check on the current mode.
+      expect(screen.queryByTestId('show-mode')).toBeNull()
+      expect(showAs()).toBe(screen.getByRole('group', { name: 'Show as' }))
+      const active = within(showAs()).getByRole('button', { name: 'Children' })
+      const idle = within(showAs()).getByRole('button', { name: 'Cards' })
       expect(active).toHaveAttribute('aria-pressed', 'true')
       expect(idle).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.getByTestId('show-mode').querySelector('[data-testid="active-mark"], [aria-hidden="true"]')).toBeNull()
-      for (const b of [active, idle]) expect(b).toHaveClass('w-24', 'justify-center')
-      expect(active).toHaveClass('bg-primary')
-      expect(within(screen.getByTestId('show-mode')).queryByText('Show')).toBeNull()
+      expect(within(active).getByTestId('active-mark')).toBeInTheDocument()
+      expect(within(idle).queryByTestId('active-mark')).toBeNull()
+      expect(within(showAs()).getByText('M')).toHaveAttribute('aria-hidden', 'true')
+      // Close View again so the grid keys below reach the board.
+      fireEvent.click(viewTrigger())
       fireEvent.keyDown(document, { key: 'e' })
       fireEvent.keyDown(document, { key: 'c' })
       await act(async () => {})
@@ -865,9 +873,13 @@ describe('BoardView — leaving Focus from Children mode restores the grid (#237
     await act(async () => { fireEvent.click(screen.getByTestId('lane-focus-20')) })
     expect(mockSearchParams.get('focus')).toBe('20')
   }
-  const show = (name: 'Cards' | 'Children') => within(screen.getByTestId('show-mode')).getByRole('button', { name })
+  const show = async (name: 'Cards' | 'Children') => {
+    if (!screen.queryByTestId('show-mode')) await act(async () => { fireEvent.click(viewTrigger()) })
+    return within(screen.getByTestId('show-mode')).getByRole('button', { name })
+  }
   const backToCards = async () => {
-    await act(async () => { fireEvent.click(show('Cards')) })
+    const cards = await show('Cards')
+    await act(async () => { fireEvent.click(cards) })
     expect(mockSearchParams.get('focus')).toBeNull()
     expect(screen.getByTestId('lane-21').dataset.collapsed).toBe('false')
     expect(screen.getByTestId('lane-20').dataset.collapsed).toBe('false')
@@ -875,7 +887,8 @@ describe('BoardView — leaving Focus from Children mode restores the grid (#237
 
   it('un-pressing Focus in Children mode restores the pre-focus collapse state', async () => {
     await setup()
-    await act(async () => { fireEvent.click(show('Children')) })
+    const children = await show('Children')
+    await act(async () => { fireEvent.click(children) })
     const focus = await screen.findByRole('button', { name: 'Focus on Customer A' })
     expect(focus).toHaveAttribute('aria-pressed', 'true')
     await act(async () => { fireEvent.click(focus) })
@@ -899,14 +912,14 @@ describe('BoardView — the Matrix layout (#1924)', () => {
       mockBoardContextValue = makeContext({ board: makeBoard() })
       render(<BoardView />)
       await act(async () => {})
-      const group = screen.getByTestId('show-mode')
+      const group = showAs()
       expect(within(group).queryByRole('button', { name: 'Children' })).toBeNull()
       await act(async () => { fireEvent.click(within(group).getByRole('button', { name: 'Matrix' })) })
       expect(mockSearchParams.get('layout')).toBe('matrix')
       expect(localStorage.getItem(`board:${mockBoardContextValue.board!.id}:show-mode`)).toBe('matrix')
       expect(await screen.findByText('This board has no dimensions yet')).toBeInTheDocument()
-      expect(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Matrix' })).toHaveAttribute('aria-pressed', 'true')
-      await act(async () => { fireEvent.click(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Cards' })) })
+      expect(within(showAs()).getByRole('button', { name: 'Matrix' })).toHaveAttribute('aria-pressed', 'true')
+      await act(async () => { fireEvent.click(within(showAs()).getByRole('button', { name: 'Cards' })) })
       expect(mockSearchParams.get('layout')).toBeNull()
       expect(screen.queryByTestId('dimension-matrix')).toBeNull()
     } finally {
@@ -919,7 +932,14 @@ describe('BoardView — the Matrix layout (#1924)', () => {
     mockBoardContextValue = makeContext({ board: makeBoard({ current_user_role: 'member' }) })
     render(<BoardView />)
     await act(async () => {})
+    // #3125: View opens with no Show as section, and M does nothing.
+    fireEvent.click(viewTrigger())
+    expect(screen.getByTestId('view-menu-panel')).toBeInTheDocument()
     expect(screen.queryByTestId('show-mode')).toBeNull()
+    expect(screen.queryByTestId('show-as-definitions')).toBeNull()
+    fireEvent.click(viewTrigger())
+    fireEvent.keyDown(document, { key: 'm' })
+    expect(mockSearchParams.get('layout')).toBeNull()
   })
 
   it('restores a remembered Matrix layout for a member on a board with a dimension', async () => {
@@ -940,27 +960,27 @@ describe('BoardView — the Matrix layout (#1924)', () => {
   })
 })
 
-describe('BoardView — toolbar DOM order follows the screen (#2861)', () => {
-  // The Show control has its own row above the tabs on a phone and sits after them elsewhere. DOM order must
-  // follow (WCAG 2.4.3), so it moves in the tree instead of being reordered with CSS.
-  it.each([
-    [true, Node.DOCUMENT_POSITION_PRECEDING],
-    [false, Node.DOCUMENT_POSITION_FOLLOWING],
-  ])('places the Show control by viewport (phone: %s)', async (phone, relation) => {
-    const original = window.matchMedia
-    window.matchMedia = ((query: string) => ({
-      matches: phone && query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia
+describe('BoardView — Show as order inside View (#2861, #3125)', () => {
+  // #2861 kept the toolbar switch's DOM order equal to its drawn order. Show as now lives in View, so the same rule
+  // applies inside the panel: it is the first section, before Preset in Cards mode and before Children's options.
+  it.each([['cards', 'Preset'], ['children', 'Lanes']])('Show as precedes the rest of View in %s mode', async (mode, next) => {
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
     try {
+      mockSearchParams = new URLSearchParams(mode === 'children' ? 'show=children' : '')
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
       render(<BoardView />)
       await act(async () => {})
-      const tabs = screen.getByTestId('view-tab-strip')
-      const show = screen.getByTestId('show-mode')
-      expect(tabs.compareDocumentPosition(show) & relation).toBeTruthy()
-      expect(show.className).not.toContain('order-')
+      const group = showAs()
+      const panel = screen.getByTestId('view-menu-panel')
+      expect(panel.querySelector('h2')!.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const after = within(panel).getAllByText(next)[0]
+      expect(group.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(group.className).not.toContain('order-')
+      expect(screen.queryByRole('group', { name: 'Show on board' })).toBeNull()
     } finally {
-      window.matchMedia = original
+      spy.mockRestore()
+      mockSearchParams = new URLSearchParams()
     }
   })
 })
@@ -1035,5 +1055,91 @@ describe('BoardView — Children mode drag is off while moves are paused or a ca
     fireEvent.click(screen.getByRole('button', { name: /Alpha/ }))
     await screen.findByTestId('card-detail')
     expect(document.querySelector('[data-child-drag]')).toBeNull()
+  })
+})
+
+describe('BoardView — View › Show as, M and the child-board hint (#3125)', () => {
+  const lane = (id: number, childBoards: number, inProgress = 2) => ({ id, name: `Lane ${id}`, position: id, parents: 1, child_boards: childBoards, total: 3, in_progress: inProgress, done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null })
+  const viewOf = (lanes: ReturnType<typeof lane>[]) => ({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes, rows: [], child_boards: [], next_cursor: null })
+  beforeEach(() => { localStorage.clear(); mockSearchParams = new URLSearchParams(); liveParams.on = true })
+  afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); mockSearchParams = new URLSearchParams(); liveParams.on = false })
+
+  it('M cycles Cards → Children → Matrix → Cards on a board offering all three, and remembers each', async () => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([]) as never)
+    const board = makeBoard({ cards_can_have_children: true })
+    mockBoardContextValue = makeContext({ board })
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+    expect(mockSearchParams.get('show')).toBe('children')
+    expect(localStorage.getItem(`board:${board.id}:show-mode`)).toBe('children')
+    await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+    expect(mockSearchParams.get('layout')).toBe('matrix')
+    expect(mockSearchParams.get('show')).toBeNull()
+    await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+    expect(mockSearchParams.get('layout')).toBeNull()
+    expect(mockSearchParams.get('show')).toBeNull()
+  })
+
+  it('M skips a mode the board does not offer, and never fires while typing or with a modifier', async () => {
+    mockBoardContextValue = makeContext({ board: makeBoard() })
+    render(<BoardView />)
+    await act(async () => {})
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    try {
+      fireEvent.keyDown(input, { key: 'm' })
+      fireEvent.keyDown(document, { key: 'm', metaKey: true })
+      fireEvent.keyDown(document, { key: 'm', ctrlKey: true })
+      expect(mockSearchParams.get('layout')).toBeNull()
+      // Cards → Matrix: no Children on this board.
+      await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+      expect(mockSearchParams.get('layout')).toBe('matrix')
+      expect(mockSearchParams.get('show')).toBeNull()
+    } finally {
+      input.remove()
+    }
+  })
+
+  it('shows the exact count when only one lane has child boards, and quotes a lane under Show as', async () => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([lane(1, 4, 12), lane(2, 0, 0)]) as never)
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(viewTrigger()).toHaveAttribute('aria-label', 'View options, this board has 4 child boards')
+    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· 4 child boards')
+    expect(within(showAs()).getByText('One row per parent card, with its child cards from 4 child boards in their columns.')).toBeInTheDocument()
+    expect(within(showAs()).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
+  })
+
+  it('shows the hint without a number when more than one lane has child boards', async () => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([lane(1, 4), lane(2, 1)]) as never)
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(viewTrigger()).toHaveAttribute('aria-label', 'View options, this board has child boards')
+    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· Child boards')
+    expect(within(screen.getByTestId('view-child-boards-badge')).queryByText(/\d/)).toBeNull()
+  })
+
+  it('in Children mode takes the hint from its own lanes and still never reads counts_only (#2370 fix A12)', async () => {
+    const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([lane(1, 1)]) as never)
+    vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue({ visible: true, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, last_moved_at: null })
+    mockSearchParams = new URLSearchParams('show=children')
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(viewTrigger()).toHaveAttribute('aria-label', 'View options, this board has 1 child board')
+    expect(spy.mock.calls.some((c) => (c[1] as { countsOnly?: boolean }).countsOnly)).toBe(false)
+  })
+
+  it('has no hint, and the plain View name, on a board with no child boards', async () => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([lane(1, 0, 0)]) as never)
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(viewTrigger()).not.toHaveAttribute('aria-label')
+    expect(screen.queryByTestId('view-child-boards-badge')).toBeNull()
+    expect(within(showAs()).getByText(`Also from any lane's "Children" action. Visiban remembers your choice for each board.`)).toBeInTheDocument()
   })
 })

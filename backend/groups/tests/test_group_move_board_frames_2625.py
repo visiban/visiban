@@ -2,7 +2,7 @@
 
 Pins today's documented behavior (``docs/api/websockets.md`` § Member events,
 decision record ``group-membership-board-frames`` in
-``docs/architecture/decisions.md``): each of these three writes changes the
+``docs/adr/0025-group-membership-board-frames.md``): each of these three writes changes the
 effective roster that ``GET /api/v1/boards/{id}/full/`` returns for an open
 board, and none of them sends a board-channel ``member.*`` frame about it.
 The same reasoning as #1743 (option B) applies: the roster converges on the

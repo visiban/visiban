@@ -136,7 +136,7 @@ EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 # frames are unchanged, so a client that predates this event (and ignores it,
 # as the contract says) only misses the refresh above the cap. Ids only, and
 # ``card_ids`` is always empty while ``reload`` is the only form (decision
-# record "Bounded blocked-peer fan-out", docs/architecture/decisions.md).
+# record "Bounded blocked-peer fan-out", docs/adr/0026-bounded-blocked-peer-fan-out.md).
 EVT_CARD_BULK_UPDATED = "card.bulk_updated"
 
 EVT_MEMBER_ADDED = "member.added"

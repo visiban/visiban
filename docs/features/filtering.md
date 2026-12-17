@@ -38,7 +38,7 @@ Click **Filters** in the toolbar to open the [Filter panel](#filter-panel), then
 |---|---|
 | Search | Matches card title, description, assignee name, and label names, and (1.3+) the custom-field values shown on the card: text and URL as written, a dropdown choice by its text, each multi-select entry on its own, a number as formatted (for example `$33,000`) or as stored, and a date in your date format or as stored (`2026-03-07`). Checkbox fields are not searched, and a value whose field has been deleted never matches. Custom-field values are matched in your browser from the cards already loaded, so a card found only by a field value appears alongside the server matches. Search runs on the server and fetches every match in pages of 200 (up to 5,000); if a very broad search exceeds that, a notice above the board says "Showing the first N of M matches" so cards are never hidden silently. The same notice appears if a later page fails to load (for example, when rate limited), showing the matches loaded so far |
 | **My cards** | Quick filter — shows only cards assigned to the current user. Click the **My cards** button in the filter bar to toggle. Active state is indicated by a blue highlight on the button. |
-| Assignee | Any board member, or "Unassigned" |
+| Assignee | Any board member, or "Unassigned". Board admins also get **Needs reassignment**, for cards whose assignee can no longer be assigned (Cards view only; see [Needs reassignment](needs-reassignment.md#on-the-board)) |
 | Labels | One or more labels (card must have all selected) |
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week · **Custom range** (1.3+): a **From** and a **To** date, both included; leave one empty for "from" or "until" a date. A card with no due date never matches a range, and a From after To matches nothing (the editor says so). A range and a preset never apply together: picking one clears the other. The range adds one removable chip ("Due Mar 1, 2026 – Mar 31, 2026"), the filter bar's **Due date** control reads it ("Due date: Mar 1, 2026 – Mar 31, 2026") and shows as active, travels in the board URL as `f_due_from` / `f_due_to` (YYYY-MM-DD), and is kept in saved filters. Range dates are calendar dates, compared with the card's due date as written |
@@ -128,7 +128,7 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | Parameter | Filter |
 |---|---|
 | `?f_search=` | Search term |
-| `?f_assignees=` | Comma-separated user IDs |
+| `?f_assignees=` | Comma-separated user IDs. `-1` is Unassigned; `-2` is Needs reassignment (board admins only, ignored for anyone else) |
 | `?f_labels=` | Comma-separated label IDs |
 | `?f_priorities=` | Comma-separated priority values (e.g. `high,urgent`) |
 | `?f_due=` | Due-date filter value (`overdue`, `today`, `this_week`, `none`) |
@@ -255,7 +255,7 @@ What counts:
 - **Planned children show no dwell.** A child planned for a later parent column is left out of the median and counted as not measured; once released it is measured from its release, the same rule the analytics pages use.
 - **One card is enough.** A cell with a single card shows that card's time.
 
-The overlay is live and follows the filter bar: it updates when a card moves, refreshes every few minutes and when you return to the tab, and with a filter on each median covers only matching cards. It uses the shared [flow metric definition](../architecture/decisions.md#flow-metric-definitions) but shows *current* dwell, the cards still in the column, so it has no date range.
+The overlay is live and follows the filter bar: it updates when a card moves, refreshes every few minutes and when you return to the tab, and with a filter on each median covers only matching cards. It uses the shared [flow metric definition](../adr/0014-flow-metric-definitions.md) but shows *current* dwell, the cards still in the column, so it has no date range.
 
 ### Notes
 

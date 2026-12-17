@@ -61,6 +61,8 @@ export interface KeyFactsInput {
   userDateFormat: string;
   /** "Now" for date thresholds; injectable for tests. */
   now?: Date;
+  /** #3198: the Review ▾ button stands for the column, so a viewer who can move leaves it out. */
+  omitColumn?: boolean;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -77,13 +79,13 @@ function firstName(user: NonNullable<Card["assignee"]>): string {
   return name.split(/\s+/)[0] || name;
 }
 
-export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now = new Date() }: KeyFactsInput): KeyFact[] {
+export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now = new Date(), omitColumn = false }: KeyFactsInput): KeyFact[] {
   const facts: KeyFact[] = [];
 
   // Column: always shown. The swimlane is appended only when it disambiguates.
   const column = board.columns.find((c) => c.id === card.column);
   const swimlane = board.swimlanes.find((s) => s.id === card.swimlane);
-  if (column) {
+  if (column && !omitColumn) {
     const withLane = board.swimlanes.length > 1 && !!swimlane;
     // #3082: a split stage names the sub-column the card is in.
     const sub = isGatedStage(column) ? stageSubColumns(column)[cardSubColumnIndex(card, column)] : undefined;

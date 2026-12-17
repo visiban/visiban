@@ -57,6 +57,16 @@ export interface NeedsReassignmentPage {
   boards: { id: number; name: string; count: number }[];
 }
 
+/**
+ * `GET /api/v1/boards/<id>/needs-reassignment/` (#3203, experimental in 1.3): the in-board cue.
+ * Board admins only; anyone else gets 403/404 and the page never asks. Never on a card payload.
+ */
+export interface BoardNeedsReassignment {
+  board: number;
+  count: number;
+  cards: { card_id: number; reason: NeedsReassignmentReason }[];
+}
+
 /** One row of `GET /api/v1/cards/mine/` (#3138): an open card assigned to the caller. Mirrors `MyCardRowSerializer`. */
 export interface MyCardRow {
   id: number;

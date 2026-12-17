@@ -75,6 +75,7 @@ In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd>
 | <kbd>H</kbd> | Open **Full history** (the full movement table; also in the Activity drawer footer and the **⋮** menu) |
 | <kbd>A</kbd> | Switch to **Analytics** view |
 | <kbd>L</kbd> | Switch to the [Issue Board Lens](issue-board-lens.md) view (only when a lens is configured on the board) |
+| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any mode the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
@@ -96,8 +97,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>.</kbd> | Open the **Board actions ⋮** menu in the board header: **Rename board** and **Board settings** (board admins), **Export board** (when you can export), **Full history** and **Keyboard shortcuts**. The header never folds away, so it opens at once even while the tabs are folded into **Board ▾** |
 | <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
 
-- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
-- **`J` and `K`** move to the next or previous lane in the order the board draws them (a [lane sort](swimlanes.md#sort-swimlanes) included), the same jump as the toolbar's **Go to lane** picker ([Go to a lane](swimlanes.md#go-to-a-lane)). The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale". They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, leave a collapsed lane collapsed, and do nothing in Children mode, in Matrix or on a board with one lane. Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
+- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **Lanes** menu shows the key on its **All lanes** group (**Collapse all** / **Expand all**) and the **View** menu on its **Columns** group (**Hide all** / **Show all**); each acts on its own set. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
+- **`J` and `K`** move to the next or previous lane in the order the board draws them (a [lane sort](swimlanes.md#sort-swimlanes) included), the same jump as **Go to lane** in the toolbar's **Lanes** menu ([Go to a lane](swimlanes.md#go-to-a-lane)), which shows `J` `K` beside it. The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale". They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, leave a collapsed lane collapsed, and do nothing in Children mode, in Matrix or on a board with one lane. Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 ## Cards
@@ -109,6 +110,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in its column and lane |
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>V</kbd> | *(1.3+)* Open the focused card's [actions menu](cards.md#card-actions-menu) with **Move to…** open |
+| <kbd>R</kbd> | *(1.3+)* In an open card, on the **Card** tab: put the cursor in the comment box pinned at its foot |
+| <kbd>V</kbd> | *(1.3+)* In an open card: open the **Move** list from the card's column button (for people who can move the card) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
@@ -116,6 +119,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
 
 <a id="move-between-cards"></a>
+
+**R and V inside an open card** <span class="vb-version" title="Added in 1.3">1.3+</span>. <kbd>R</kbd> and <kbd>V</kbd> act while focus is anywhere in the open card except a text box, a menu or a popover, and never with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held. Like the other single-letter keys, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 
 **Moving between cards** <span class="vb-version" title="Added in 1.3">1.3+</span>. The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>V</kbd> work while a card on the board has focus (press <kbd>Tab</kbd> to reach one):
 

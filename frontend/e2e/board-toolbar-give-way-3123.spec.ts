@@ -3,8 +3,8 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
 // #3122 / #3123 / #3077 — the board header row holds this board's controls (Live, Activity, Board actions ⋮), and
-// the board toolbar's target is one row at 1280px and wider (the one-row test is test.fixme until #3124), giving way in a fixed order on measured overflow. Geometry, so
-// it runs in a real browser.
+// the board toolbar is one row at 1280px and wider, giving way in a fixed order on measured overflow. Geometry, so it
+// runs in a real browser.
 
 // Long lane names make the Lanes and Go to lane labels long, as the issue's test line asks.
 const LANES = ['Alpha platform reliability', 'Bravo customer onboarding', 'Charlie billing migration'].map((name, i) => ({
@@ -15,11 +15,35 @@ const CARDS = Array.from({ length: 129 }, (_, k) => ({
   ...CARD, id: 1000 + k, uid: `g${String(k).padStart(10, '0')}`, title: `Give-way card ${k + 1}`, swimlane: LANES[k % 3].id, position: k, due_date: null,
 }))
 
-async function openBoard(page: Page) {
+// #3125: a board whose cards have children, with one lane drawing from 4 child boards, so the View button carries
+// the full hint "View · 4 child boards" (the widest View the design draws at 1280 and 1440).
+const CHILD_LANES = LANES.map((l, i) => ({
+  id: l.id, name: l.name, position: i, parents: i === 0 ? 3 : 0, child_boards: i === 0 ? 4 : 0, total: i === 0 ? 12 : 0, in_progress: i === 0 ? 12 : 0,
+  done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null,
+}))
+
+// #3124 completeness: the widest Lanes trigger is a personal sort label, capped at 18rem and truncated
+// ("Lanes (only you): Sorted by <field> <direction>"). A long lane field name reaches the cap.
+const LONG_FIELD = {
+  id: 77, uid: 'slf0000077x', name: 'Customer escalation priority tier', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0,
+  show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+  number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+}
+const SORT_LANES = LANES.map((l, i) => ({ ...l, custom_field_values: [{ field_definition: LONG_FIELD.id, value: ['Low', 'Critical', 'High'][i] }] }))
+
+async function openBoard(page: Page, { childBoards = false, longSort = false } = {}) {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      ...BOARD_FULL, swimlanes: longSort ? SORT_LANES : LANES, cards: CARDS, cards_can_have_children: childBoards,
+      ...(longSort ? { swimlane_custom_field_definitions: [LONG_FIELD] } : {}),
+    }) }),
   )
+  if (childBoards) {
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/children-view/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ board_total: { in_progress: 12, total: 12, blocked: 0, hidden: 0, planned: 0 }, lanes: CHILD_LANES, rows: [], child_boards: [], next_cursor: null }) }),
+    )
+  }
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
@@ -41,8 +65,10 @@ function rowControls(page: Page, withTabs: boolean) {
       ...(withTabs ? [controls.getByTestId('board-toolbar').getByRole('button', { name: 'Board', exact: true })] : []),
       controls.getByRole('group', { name: 'Quick filters', exact: true }),
       controls.locator('[data-filters-trigger]'),
-      controls.getByRole('button', { name: /^Lanes \(shared\)/ }),
-      controls.getByRole('button', { name: 'View', exact: true }),
+      // By test id: with a personal sort its name is the sort label (#3124).
+      controls.getByTestId('lanes-menu-trigger'),
+      // The trigger, by its tour marker: with a child-board hint its name is "View options, this board has …" (#3125).
+      controls.locator('[data-tour-step="view-menu"]'),
       controls.getByTestId('board-count'),
       controls.getByRole('button', { name: 'Add column', exact: true }),
     ],
@@ -92,16 +118,41 @@ test.describe('board header row (#3122)', () => {
 })
 
 test.describe('board toolbar give-way (#3123)', () => {
-  // The design's target: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440.
-  // It assumes children C and D have taken the lane order, Go to lane, Collapse all and the Cards / Children / Matrix
-  // switch out of the row; until C ships those four are still in it and the row is about 360px too wide, so at 1440
-  // and 1280 the give-way order reaches step 4 (the tabs take their own line). Measured 2026-12-13, Linux fonts.
+  // The design: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440, now that
+  // the lane controls (#3124, the Lanes menu) and Cards / Children / Matrix (#3125, View › Show as) left the row. With
+  // the child-board hint too, the View button's widest form.
   for (const width of [1280, 1440]) {
-    test(`one row at ${width}px with a long count and long lane labels`, async ({ page }) => {
-      test.fixme(true, 'SUPPRESSED-UNTIL(#3124): the lane order, Go to lane and Collapse all still sit in the toolbar row')
+    for (const childBoards of [false, true]) {
+      test(`one row at ${width}px with a long count and long lane labels${childBoards ? ', and the child-board hint' : ''}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await openBoard(page, { childBoards })
+        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· 4 child boards')
+        await expectOneRow(page)
+      })
+    }
+  }
+
+  // #3124 completeness: the Lanes trigger at its widest, a personal sort with a long field name (18rem, truncated),
+  // with the child-board hint on View too. The row stays one line; the give-way steps may run, but the controls never wrap.
+  for (const width of [1280, 1440]) {
+    test(`one row at ${width}px with the widest Lanes label, a long personal sort`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
-      await openBoard(page)
-      await expectOneRow(page)
+      await openBoard(page, { childBoards: true, longSort: true })
+      const trigger = page.getByTestId('lanes-menu-trigger')
+      await trigger.click()
+      await page.getByRole('button', { name: /^Sort lanes by: Board order/ }).click()
+      await page.getByRole('dialog', { name: 'Lane order' }).getByRole('radio', { name: LONG_FIELD.name }).click()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Lanes' })).toBeHidden()
+      await expect(trigger).toHaveText(/^Lanes \(only you\): Sorted by Customer escalation priority tier/)
+      // At the 18rem cap, the label truncates inside it.
+      const w = (await trigger.boundingBox())!.width
+      expect(w).toBeLessThanOrEqual(288.5)
+      expect(w).toBeGreaterThan(250)
+      expect(await trigger.locator('span').first().evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+      // One line for the controls; at 1280 the tabs may take their own line above it (give-way step 4).
+      await expectOneRow(page, width >= 1440)
     })
   }
 
@@ -124,12 +175,21 @@ test.describe('board toolbar give-way (#3123)', () => {
     })
   }
 
-  // #3077 (stays open): the controls line must not wrap whatever fonts the runner has; the tabs may take their own
-  // line (step 4), so this is one measured row, not the one-row target, which is the fixme test above. Letter spacing widens every glyph by the
-  // same amount on any font, so this stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
-  test('the controls stay on one measured line at 1440px with wider font metrics injected, by giving way (#3077)', async ({ page }) => {
+  // #3077: the controls line must not wrap whatever fonts the runner has. Font-independent: the window is first sized
+  // so the row only just fits at step 0 with this runner's own fonts (24px to spare), so the wider metrics injected
+  // after it overflow on every OS, and the row has to give way to stay on one line. Letter spacing widens every glyph
+  // by the same amount on any font, so it stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
+  test('the controls stay on one measured line with wider font metrics injected, by giving way (#3077)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await openBoard(page)
+    const row = page.getByTestId('board-controls')
+    await expect(row).toHaveAttribute('data-give-way', '0')
+    // The spare room at step 0 is the spacer before the counts (`flex-1`), the row's only stretchy child.
+    const spare = await row.evaluate((el) => Array.from(el.children).filter((c) => c.classList.contains('flex-1')).reduce((w, c) => w + c.getBoundingClientRect().width, 0))
+    expect(spare).toBeGreaterThan(24)
+    await page.setViewportSize({ width: Math.floor(1440 - spare + 24), height: 800 })
+    await expect.poll(() => row.evaluate((el) => Array.from(el.children).filter((c) => c.classList.contains('flex-1')).reduce((w, c) => w + c.getBoundingClientRect().width, 0))).toBeLessThanOrEqual(26)
+    await expect(row).toHaveAttribute('data-give-way', '0')
     await page.addStyleTag({ content: '[data-testid="board-controls"] * { letter-spacing: 0.06em !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })
     await expect.poll(() => page.getByTestId('board-controls').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     // No wrap: every control of the row on one line (the tabs too, unless the give-way order moved them above it).
@@ -150,8 +210,8 @@ test.describe('board toolbar give-way (#3123)', () => {
       seen.push(step)
       // What each step gives up, and what never goes.
       await expect(controls.locator('[data-filters-trigger]')).toBeVisible()
-      await expect(controls.getByRole('button', { name: /^Lanes \(shared\)/ })).toBeVisible()
-      await expect(controls.getByRole('button', { name: 'View', exact: true })).toBeVisible()
+      await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
+      await expect(controls.locator('[data-tour-step="view-menu"]')).toBeVisible()
       const count = controls.getByTestId('board-count')
       if (step >= 5) await expect(count).toHaveCount(0)
       else if (step >= 1) { await expect(count).toHaveAttribute('data-short', 'true'); await expect(count).toContainText('129 cards') }
@@ -189,10 +249,10 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
       const tabBox = (await boardTab.boundingBox())!
       for (const control of [activity, kebab]) {
         const box = (await control.boundingBox())!
-        expect(box.x).toBeGreaterThan(tabBox.x)
         expect(box.x + box.width).toBeLessThanOrEqual(width)
         expect(box.height).toBeGreaterThanOrEqual(44)
-        expect(Math.abs(box.y + box.height / 2 - (tabBox.y + tabBox.height / 2))).toBeLessThanOrEqual(6)
+        // #3126: Activity and Board actions are in the two-line phone header, above the tabs.
+        expect(box.y + box.height).toBeLessThanOrEqual(tabBox.y + 1)
       }
       await kebab.click()
       await expect(page.getByRole('menu', { name: 'Board actions' }).getByRole('menuitem', { name: /Full history/ })).toBeVisible()

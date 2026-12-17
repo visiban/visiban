@@ -62,11 +62,21 @@ Card creation requires the column's *Allow card creation* setting and at least t
 - **Activity**, which opens the Activity drawer (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>); below 900px it shows only its icon
 - **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Rename board** (board admins; the name turns into a text field), **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>). For a viewer the menu ends with "Rename and Board settings are for board admins."
 
-The header never tucks away. On a phone, Live, Activity and the menu stay in the toolbar row after the tabs, as before.
+The header never tucks away.
+
+**On a phone** (below 640px) the header is two lines. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Live shows only its dot. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
+
+Under the header, the phone toolbar is:
+
+- The **Board | Summary | Analytics** tabs, each taking an equal share of the width, so none is ever cut off.
+- A row of labeled buttons: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins). The row wraps onto a second line rather than scrolling sideways.
+- The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
+
+Filters, Lanes and View each open a sheet from the bottom of the screen, titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in the **Lanes** sheet (before, they were a row of their own under the toolbar). Show as, density and the other display options are in the **View** sheet (before, they were reached through Filters). Lane value filters are in the **Filters** sheet.
 
 **The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
-**View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
+**View menu:** a panel with the display controls, in order: **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one, with a line defining each; <kbd>M</kbd> cycles them), **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), **Show archived cards**, and an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only). **Collapse all** / **Expand all** for swimlanes are in the Lanes menu. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
 **Board actions menu (⋮):** see the header list above. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
@@ -318,20 +328,20 @@ A JSON [export](export-import.md#board-settings-in-a-json-export) carries the sw
 
 ## The board toolbar
 
-On the Board tab the toolbar is one measured row that gives way step by step (below) instead of wrapping. From left to right:
+On the Board tab the toolbar is one measured row that gives way step by step (below) instead of wrapping. It fits on one row at 1280px and wider; a narrower window or a wider system font makes it give way, and only past the last step does it wrap. From left to right:
 
 - **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
 - **Filters**, which opens the [Filter panel](filtering.md#filter-panel), with a count while any filter is on.
-- **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning. **Go to lane** and **Collapse all** (or **Expand all**) follow it.
-- **View**, which opens the View menu, then **Cards / Children / Matrix** when the board offers more than one.
+- **Lanes** opens the [Lanes menu](swimlanes.md#the-lanes-menu), the one home for **Go to lane**, **Filter by lane…**, **Sort lanes by**, **Collapse all** / **Expand all** and **Hide lanes with no matching cards**. While a personal sort is on, the button reads **Lanes (only you):** and the sort, for example **Lanes (only you): Sorted by Priority ↓**, and the line under the toolbar says only you see it.
+- **View**, which opens the View menu. Its first section, **Show as**, switches **Cards / Children / Matrix** when the board offers more than one (<kbd>M</kbd> cycles them). On a board whose cards have children the button reads **View · 4 child boards**, or **View · Child boards** when more than one lane draws from child boards and no exact count is known.
 - The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
 - **+ Column** (board admins) appends a column.
 
 **When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
 
 1. The count shortens to **N cards** (point at it for the full text).
-2. *(Reserved for the View button's child-board hint.)*
+2. The View button's child-board hint shortens to a badge: the child-board glyph and the count (just the glyph when there is no exact count).
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
 5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").

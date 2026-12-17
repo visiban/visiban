@@ -3,8 +3,7 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, USER } from './fixtures/board'
 import { ANALYTICS, FLOW_OVERVIEW, LONG_CARD, LONG_LANE, MOVEMENTS, SUMMARY } from './fixtures/toolbar-views'
 
-// #2302: the Lens tab uses the Board tab's wrapping toolbar. #2308: the Show row
-// carries a Collapse all lanes button that drives the same lane state as the View menu.
+// #2302: the Lens tab uses the Board tab's wrapping toolbar. #2308 / #3124: Collapse all lanes lives in the Lanes menu.
 const LENS_CONNECTION = {
   id: 1,
   provider: 'gitlab',
@@ -102,11 +101,13 @@ test.describe('Lens toolbar', () => {
       await page.goto(`/boards/${BOARD_FULL.id}?view=${view.toLowerCase()}`, { timeout: 60_000 })
       await showsView(page, view)
       await showsContent(page, view)
-      // Owner decision on #2763: a phone's Summary and Analytics keep the tab strip alone, as on main; History keeps tier 1.
-      await expect(page.getByTestId('board-actions'), `${view} tier-1 buttons on a phone`).toHaveCount(view === 'History' ? 1 : 0)
+      // #3126: Activity and Board actions are in the phone header on every view, so both are always mounted there.
+      const header = page.getByRole('banner')
+      await expect(header.getByRole('button', { name: 'Board actions', exact: true }), `${view} Board actions on a phone`).toHaveCount(1)
+      await expect(header.getByRole('button', { name: /^Activity/ }), `${view} Activity on a phone`).toHaveCount(1)
       const box = await boxOf(strip)
       expect(Math.abs(box.y - base.y), `${view} tab y`).toBeLessThanOrEqual(1)
-      expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(5) // equal-width tabs (#3126) re-divide per view
       const noSideScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(noSideScroll, `${view} no sideways scroll`).toBe(true)
       // The app shell is overflow-hidden, so the page check above cannot see view content that is too
@@ -136,7 +137,8 @@ test.describe('Lens toolbar', () => {
     await tab.click()
     await showsView(page, 'Lens')
     const after = await boxOf(page.getByRole('button', { name: 'Board', exact: true }))
-    expect(Math.abs(after.x - boardTabY.x)).toBeLessThan(1)
+    // Equal-width tabs (#3126) re-divide the strip when Lens joins, so x may move a few px; y must not.
+    expect(Math.abs(after.x - boardTabY.x)).toBeLessThan(8)
     expect(Math.abs(after.y - boardTabY.y)).toBeLessThan(1)
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -213,16 +215,17 @@ test.describe('Lens toolbar at 1440px', () => {
   })
 })
 
-test.describe('Collapse all lanes button', () => {
-  test('toggles every lane and flips its label', async ({ page }) => {
+test.describe('Collapse all in the Lanes menu (#3124)', () => {
+  test('toggles every lane; the no-op half is disabled', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await setup(page)
     await page.goto(`/boards/${BOARD_FULL.id}?view=board`)
-    const collapse = page.getByRole('button', { name: 'Collapse all lanes' })
-    await expect(collapse).toBeVisible({ timeout: 10_000 })
-    await collapse.click()
-    await expect(page.getByRole('button', { name: 'Expand all lanes' })).toBeVisible()
-    await page.getByRole('button', { name: 'Expand all lanes' }).click()
-    await expect(page.getByRole('button', { name: 'Collapse all lanes' })).toBeVisible()
+    await page.getByTestId('lanes-menu-trigger').click({ timeout: 10_000 })
+    const menu = page.getByRole('dialog', { name: 'Lanes' })
+    await expect(menu.getByRole('button', { name: 'Expand all' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Collapse all' }).click()
+    await expect(menu.getByRole('button', { name: 'Collapse all' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Expand all' }).click()
+    await expect(menu.getByRole('button', { name: 'Expand all' })).toBeDisabled()
   })
 })

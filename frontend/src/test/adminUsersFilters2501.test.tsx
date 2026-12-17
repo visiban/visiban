@@ -155,7 +155,10 @@ beforeEach(() => {
   serveDeactivate()
 })
 
-describe('Users filter pills (#2501)', () => {
+// Per-file CI budget (#3215): this file timed out at the 15s global budget on dell-01, which runs
+// frontend-test ~3x slower (~950s vs ~330s). The global 15s left ~1s of headroom. Only the
+// timeout is raised; local runs keep a strict 5s so a real slowdown is still noticed.
+describe('Users filter pills (#2501)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
   it('shows each pill with its server count, All selected', async () => {
     await renderUsers()
     expect(screen.getByRole('group', { name: 'Filter users' })).toBeInTheDocument()

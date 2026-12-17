@@ -126,4 +126,4 @@ Adding, changing, reordering or removing a definition sends a `computed_value.*`
 
 ## Design record
 
-Why the server computes values, how they are stored, and the aggregate set: [Computed values](../architecture/decisions.md#computed-values).
+Why the server computes values, how they are stored, and the aggregate set: [Computed values](../adr/0028-computed-values.md#computed-values).

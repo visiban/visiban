@@ -88,7 +88,8 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
     if (frozenRef.current) return true;
     const active = document.activeElement;
     if (active && chromeRef.current?.contains(active) && isVisibleFocus(active)) return true;
-    return document.querySelector(OPEN_OVERLAY_SELECTOR) !== null;
+    // A closed panel kept mounted under `hidden` (the Lanes menu, #3124) is not open.
+    return Array.from(document.querySelectorAll(OPEN_OVERLAY_SELECTOR)).some((el) => !el.closest("[hidden]"));
   };
 
   const evaluate = useCallback(() => {

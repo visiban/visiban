@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ComponentProps } from 'react'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -114,6 +114,31 @@ describe('BulkActionToolbar', () => {
     expect(screen.getByText('Delete')).toBeInTheDocument()
   })
 
+  it('shows each column\'s rules under its name, read as the item\'s description, never in its name (#3211)', async () => {
+    const board = makeBoard()
+    board.columns[0] = { ...board.columns[0], wip_limit: 3 }
+    render(
+      <BulkActionToolbar
+        board={board}
+        selectedCardIds={selectedIds}
+        onCardsUpdated={vi.fn()}
+        onCardsDeleted={vi.fn()}
+        onCardsArchived={vi.fn()}
+        onClearSelection={vi.fn()}
+      />
+    )
+    await userEvent.setup().click(screen.getByText('Move to...'))
+    const todo = screen.getByRole('menuitem', { name: 'To Do' })
+    expect(todo).toHaveAccessibleDescription('WIP limit 3 · Stale after 7 days')
+    expect(screen.getByRole('menuitem', { name: 'Done' })).toHaveAccessibleDescription('Stale after 7 days')
+    // Wraps, never truncates (#2747).
+    expect(within(todo).getByTestId('move-rules')).toHaveClass('break-words')
+    expect(within(todo).getByTestId('move-rules')).not.toHaveClass('truncate')
+    // Hover contrast (#3211): the row is the group and the line lifts on hover.
+    expect(todo).toHaveClass('group')
+    expect(within(todo).getByTestId('move-rules')).toHaveClass('group-hover:text-fg-secondary')
+  })
+
   it('shows move dropdown on click', async () => {
     render(
       <BulkActionToolbar
@@ -129,7 +154,7 @@ describe('BulkActionToolbar', () => {
     expect(screen.getByText('To Do')).toBeInTheDocument()
     expect(screen.getByText('Done')).toBeInTheDocument()
     // #2094: the column color dot carries the neutral ring
-    expect(screen.getByText('To Do').parentElement?.querySelector('.color-dot')).not.toBeNull()
+    expect(screen.getByText('To Do').closest('button')?.querySelector('.color-dot')).not.toBeNull()
   })
 
   it.each([

@@ -157,7 +157,8 @@ function domBusy(): boolean {
   if (typeof document === "undefined") return false;
   const a = document.activeElement as HTMLElement | null;
   if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return true;
-  return !!document.querySelector('[role="menu"], [role="listbox"], [role="dialog"]');
+  // A closed panel kept mounted (`hidden`, e.g. the Lanes menu, #3124) is not open.
+  return Array.from(document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"]')).some((el) => !el.closest("[hidden]"));
 }
 
 const laneEl = (id: number) => document.querySelector<HTMLElement>(`[data-swimlane-id="${id}"]:not([data-board-cell])`);

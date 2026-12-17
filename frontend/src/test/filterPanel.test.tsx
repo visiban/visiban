@@ -41,7 +41,7 @@ const saved: SavedFilter[] = [
   { id: 5, name: 'My open work', state_json: {}, state_version: 1, created_at: '' },
 ]
 
-function setup(over: { activeCount?: number; filters?: FilterState; board?: BoardFull; savedFilters?: SavedFilter[]; activeFilterId?: number | null; onSaveFilter?: (name: string) => Promise<{ error?: string }>; onOpenViewOptions?: (t: HTMLButtonElement) => void } = {}) {
+function setup(over: { activeCount?: number; filters?: FilterState; board?: BoardFull; savedFilters?: SavedFilter[]; activeFilterId?: number | null; onSaveFilter?: (name: string) => Promise<{ error?: string }> } = {}) {
   const onChange = vi.fn()
   const onLoadSaved = vi.fn()
   const onToggleFilterBar = vi.fn()
@@ -60,7 +60,6 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
       onToggleFilterBar={onToggleFilterBar}
       onOpenLaneFilters={onOpenLaneFilters}
       onSaveFilter={over.onSaveFilter}
-      onOpenViewOptions={over.onOpenViewOptions}
     />
   )
   const { rerender } = render(element(over.filters ?? EMPTY_FILTER))
@@ -740,26 +739,13 @@ describe('FilterPanel Active rows (#2315, #2692)', () => {
   })
 })
 
-describe('FilterPanel on phones: one Filter button for filters and View (#2340)', () => {
-  it('has no View options button without the phone handoff', async () => {
+describe('FilterPanel on phones (#2340, #3126: View is its own button, no handoff)', () => {
+  it('has no View options button', async () => {
     const u = userEvent.setup()
     setup()
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
     await open(u)
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()
-  })
-
-  it('names the trigger for both panels and hands it to the View panel from the heading row', async () => {
-    const u = userEvent.setup()
-    const onOpenViewOptions = vi.fn()
-    setup({ onOpenViewOptions, activeCount: 2 })
-    const trigger = screen.getByRole('button', { name: 'Filters and view options, 2 active' })
-    await open(u)
-    const viewBtn = within(screen.getByTestId('filter-panel')).getByRole('button', { name: 'View options' })
-    expect(viewBtn).toHaveAttribute('aria-haspopup', 'dialog')
-    await u.click(viewBtn)
-    expect(screen.queryByTestId('filter-panel')).toBeNull()
-    expect(onOpenViewOptions).toHaveBeenCalledWith(trigger)
   })
 
   it('lifts every panel button and text input to 44px at phone width', async () => {

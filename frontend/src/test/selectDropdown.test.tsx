@@ -131,6 +131,25 @@ describe('SelectDropdown', () => {
     expect(opts[1].className).toContain('bg-surface-hover')
   })
 
+  // #3211 — fg-tertiary is 4.04:1 on the hover fill in dark theme; the rules line lifts on hover and on the keyboard-active row.
+  it('lifts an enabled option description to fg-secondary on hover and on the active row', () => {
+    const withDesc = [
+      { value: 'a', label: 'Option A', description: 'Rules A' },
+      { value: 'b', label: 'Option B', description: 'Rules B' },
+    ]
+    render(<SelectDropdown value="a" onChange={() => undefined} options={withDesc} />)
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const opts = screen.getAllByRole('option')
+    const descs = screen.getAllByTestId('select-option-description')
+    expect(opts[0].className).toMatch(/(^|\s)group(\s|$)/)
+    expect(descs[0].className).toContain('group-hover:text-fg-secondary')
+    expect(descs[0].className).not.toMatch(/(^|\s)text-fg-secondary/)
+    expect(descs[1].className).toMatch(/(^|\s)text-fg-secondary/)
+  })
+
   it('closes with Escape key', () => {
     render(<SelectDropdown value="a" onChange={() => undefined} options={options} />)
     const trigger = screen.getByRole('combobox')

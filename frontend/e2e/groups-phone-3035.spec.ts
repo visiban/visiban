@@ -252,3 +252,26 @@ for (const theme of ['light', 'dark'] as const) {
     await noAxeViolations(page)
   })
 }
+
+// #3209: a long group name wraps in "+ New subgroup in <name>", and the button grows with it rather than
+// letting the lines spill out of a fixed 44px box. Group names can be 255 characters.
+test.describe('touch 320, long group name', () => {
+  test.use({ hasTouch: true, isMobile: false })
+  test('the new-subgroup bar grows to hold a wrapped long name (#3209)', async ({ page }) => {
+    const long = grp('A group name that is deliberately long enough to wrap onto several lines inside the new subgroup bar', null, { can_place_boards: true, current_user_role: 'admin' })
+    expect(long.name.length).toBeGreaterThanOrEqual(100)
+    listed = [...GROUPS, long]
+    await page.setViewportSize({ width: 320, height: 844 })
+    await page.goto(`/groups?in=${long.id}`)
+    const bar = page.getByRole('button', { name: `+ New subgroup in ${long.name}` })
+    await expect(bar).toBeVisible()
+    const box = (await bar.boundingBox())!
+    const label = (await bar.locator('span').first().boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(label.height, 'the name wraps').toBeGreaterThan(40)
+    expect(label.y, 'label top').toBeGreaterThanOrEqual(box.y - 0.5)
+    expect(label.y + label.height, 'label bottom').toBeLessThanOrEqual(box.y + box.height + 0.5)
+    expect(label.x, 'label left').toBeGreaterThanOrEqual(box.x - 0.5)
+    expect(label.x + label.width, 'label right').toBeLessThanOrEqual(box.x + box.width + 0.5)
+  })
+})

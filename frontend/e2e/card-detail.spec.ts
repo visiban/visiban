@@ -215,7 +215,7 @@ test.describe('card detail', () => {
     await expect(dialog.locator('[data-fact-section="assignee"] button').first()).toBeFocused()
 
     // The Column fact opens the same Move popover as the Move button.
-    await facts.getByRole('button', { name: /Go to Move/ }).click()
+    await facts.getByRole('button', { name: /^Move card: in / }).click()
     await expect(page.locator('[data-move-popover]')).toBeVisible()
     await expect(page.locator('[data-move-popover] :focus')).toHaveCount(1)
     // A body scroll leaves the header's Move button in place, so it must not
@@ -260,7 +260,9 @@ test.describe('card detail', () => {
 
       const dialogBox = (await dialog.boundingBox())!
       const bodyBox = (await dialog.getByRole('tabpanel').boundingBox())!
-      expect(bodyBox.height).toBeGreaterThanOrEqual(dialogBox.height * 0.5)
+      // The Card tab's pinned composer (#3198) sits under the scrolling body: the writing area counts with it.
+      const composerBox = (await dialog.getByTestId('card-tab-composer').boundingBox())!
+      expect(bodyBox.height + composerBox.height).toBeGreaterThanOrEqual(dialogBox.height * 0.5)
     })
   })
 
@@ -362,7 +364,7 @@ test.describe('card detail', () => {
     const dialog = page.locator('[role="dialog"]')
     await expect(dialog).toBeVisible({ timeout: 5_000 })
 
-    await dialog.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    await dialog.getByRole('button', { name: /^Move card: in / }).click()
     const popover = dialog.locator('div.fixed.w-64')
     await expect(popover.getByText('Move to')).toBeVisible()
     await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
@@ -408,7 +410,7 @@ test.describe('card detail', () => {
     expect(moveUrls[0]).not.toContain('force=true')
     expect(moveUrls[1]).toContain('force=true')
     await expect(dialog.getByTitle(COLUMN_DONE.name)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Move card to different column or swimlane' })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: /^Move card: in / })).toBeFocused()
     // The forced move cleared the refusal, so its mirror left the region.
     await expect(mirror).toHaveCount(0)
   })
@@ -557,7 +559,7 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await first.click()
     const dialog = page.getByRole('dialog', { name: /./ })
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    await dialog.getByRole('button', { name: /^Move card: in / }).click()
     await expect(dialog.getByText('Move to')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog.getByText('Move to')).toHaveCount(0)
@@ -565,6 +567,65 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(first).toBeFocused()
+  })
+
+  // #3198: move a card with Review ▾ and post a comment without leaving the Card tab.
+  for (const [label, width, height] of [['1280', 1280, 900], ['390', 390, 844]] as const) {
+    test(`moves with the column button and posts from the pinned composer, never leaving the Card tab at ${label}px (#3198)`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      const posted: string[] = []
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/comments/`, (route) => {
+        if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+        posted.push(route.request().postData() ?? '')
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 77, body: 'Ready for review', author: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', imported_from_username: null }) })
+      })
+      await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/move\/(\?.*)?$/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ card: { ...CARD, column: COLUMN_DONE.id, version: 2 } }) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.getByRole('dialog', { name: /./ })
+      await expect(dialog).toBeVisible()
+      const cardTab = dialog.getByRole('tab', { name: 'Card', exact: true })
+      await expect(cardTab).toHaveAttribute('aria-selected', 'true')
+
+      await dialog.getByRole('button', { name: `Move card: in ${COLUMN_TODO.name}` }).click()
+      const popover = page.locator('[data-move-popover]')
+      await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
+      // The destination's rules sit under its name, described, in the choosing moment.
+      await expect(page.getByRole('option', { name: COLUMN_DONE.name })).toHaveAccessibleDescription(/Stale after|No rules|WIP limit/)
+      await page.getByRole('option', { name: COLUMN_DONE.name }).click()
+      await popover.getByRole('button', { name: 'Move', exact: true }).click()
+      await expect(dialog.getByRole('button', { name: `Move card: in ${COLUMN_DONE.name}` })).toBeVisible()
+
+      const box = dialog.getByLabel('Add a comment')
+      await box.fill('Ready for review')
+      await dialog.getByRole('button', { name: 'Post' }).click()
+      await expect(dialog.getByTestId('card-tab-composer-echo')).toContainText('Posted · You, just now')
+      await expect(box).toHaveValue('')
+      expect(posted).toHaveLength(1)
+      await expect(cardTab).toHaveAttribute('aria-selected', 'true')
+    })
+  }
+
+  test('R reaches the pinned composer and V opens the Move list (#3198)', async ({ page }) => {
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.getByRole('dialog', { name: /./ })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
+    const urlBefore = page.url()
+    await page.keyboard.press('r')
+    await expect(dialog.getByLabel('Add a comment')).toBeFocused()
+    // R is the sheet's alone: no board shortcut acted behind it (no second dialog, no popover, no route change).
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(page.locator('[data-move-popover]')).toHaveCount(0)
+    await expect(dialog.getByRole('tab', { name: 'Card', exact: true })).toHaveAttribute('aria-selected', 'true')
+    expect(page.url()).toBe(urlBefore)
+    await expect(dialog.getByLabel('Add a comment')).toHaveValue('')
+    await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
+    await page.keyboard.press('v')
+    await expect(page.locator('[data-move-popover]')).toBeVisible()
   })
 })
 
@@ -720,7 +781,8 @@ test.describe('card detail sheet — section chips (#2905)', () => {
 
 // #3175: the Card tab opens on About with the other sections collapsed, a short card has no chip row,
 // a heading is a keyboard disclosure, and the choice is remembered for the next card. Phone, tablet, desktop.
-for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+// 1440x1000, not 900: the pinned composer (#3198) makes this About-collapsed card overflow by ~54px at 900, where the chips stay (frontend/ui-conventions/card-detail.md).
+for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }]) {
   test.describe(`Card tab sections at ${viewport.width}px (#3175)`, () => {
     test.use({ viewport })
     test.beforeEach(async ({ page }) => { await routeTwoCardBoard(page) })

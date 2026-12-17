@@ -110,8 +110,11 @@ test.describe('board redesign baseline', () => {
 
     test('collapsed lanes', async ({ page }) => {
       await openBoard(page, 'dark')
-      await page.getByRole('button', { name: 'Collapse all lanes' }).click()
-      await expect(page.getByRole('button', { name: 'Expand all lanes' })).toBeVisible()
+      // #3124: Collapse all lives in the Lanes menu; Escape closes it before the shot.
+      await page.getByTestId('lanes-menu-trigger').click()
+      await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Collapse all' }).click()
+      await expect(page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Expand all' })).toBeEnabled()
+      await page.keyboard.press('Escape')
       await expectShot(page, 'board-collapsed.png', SHOT)
     })
 

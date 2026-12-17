@@ -23,6 +23,6 @@ Technical documentation for developers and self-hosters.
 | [Field Enforcement](field-enforcement.md) | Which constraint-shaped API fields are binding, advisory, or scaffold, and how the OpenAPI schema says so |
 | [API Versioning](api-versioning.md) | The `/api/v1/` backward-compatibility contract and how deprecation works |
 | [Open-Core Boundary](open-core-boundary.md) | OSS vs Enterprise classification for every feature area, and the extension points enterprise plugs into |
-| [Technology Decisions](decisions.md) | Technology choices and the reasoning behind each decision |
+| [Architecture Decision Records](../adr/index.md) | One file per decision: technology choices and the reasoning behind each. The former Technology Decisions page ([`decisions.md`](decisions.md)) links to each record |
 
 The CI/CD pipeline moved to the contributor docs: [CI/CD pipeline](../development/ci-pipeline.md).

@@ -433,7 +433,7 @@ describe('BoardView — board presets (#1146)', () => {
       expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
     })
 
-    it('returns focus to the Filter button on phones, where View is hidden (#2344)', async () => {
+    it('returns focus to the View button on phones, where View is its own labeled button (#2344, #3126)', async () => {
       const user = userEvent.setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -444,10 +444,10 @@ describe('BoardView — board presets (#1146)', () => {
         renderBoard()
         await choosePreset(user, 'Default')
         await user.click(within(screen.getByTestId('preset-notice')).getByRole('button', { name: 'Undo' }))
-        expect(screen.getByRole('button', { name: /^Filters and view options/ })).toHaveFocus()
+        expect(screen.getByTestId('view-menu-trigger')).toHaveFocus()
         await choosePreset(user, 'Classic')
         await user.click(screen.getByRole('button', { name: 'Dismiss notification' }))
-        expect(screen.getByRole('button', { name: /^Filters and view options/ })).toHaveFocus()
+        expect(screen.getByTestId('view-menu-trigger')).toHaveFocus()
       } finally {
         Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
@@ -1217,7 +1217,7 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     .filter((el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'))
 
   // #3123: one row, DOM order = drawn order = tab order, at every width (no breakpoint moves anything any more): the
-  // tabs, the quick filters, Filters, the lane controls (until #3124), View, the mode switch (until #3125), the count's
+  // tabs, the quick filters, Filters, the Lanes menu (#3124: Go to lane, sort and Collapse all live in it), View (#3125: Cards / Children / Matrix moved into View › Show as, so no mode switch follows it), the count's
   // Clear, then the admin's "+ Column". With no page header (BoardView alone) Live, Activity and Board actions end the row.
   it.each([[true], [false]])('tab order inside the toolbar row follows the drawn order (wide=%s)', (wide) => {
     wideMatches(wide)
@@ -1225,7 +1225,7 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
     const names = tabStops().map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim())
     const key = names.map((n) => (/^(Board|Summary|Analytics)$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)\d/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : n === 'Add column' ? 'add-column' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
-    expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'jump', 'collapse', 'view', 'mode', 'mode', 'clear', 'add-column', 'live', 'activity', 'actions'])
+    expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'view', 'clear', 'add-column', 'live', 'activity', 'actions'])
   })
 })
 
