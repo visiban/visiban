@@ -32,7 +32,13 @@ function setup(filters: FilterState = EMPTY_FILTER) {
   return { onChange, onOpenLaneFilters }
 }
 
-const openPanel = () => userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+
+// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+const openAdvanced = async () => {
+  const b = screen.queryByRole('button', { name: /^Advanced/ })
+  if (b && b.getAttribute('aria-expanded') === 'false') await userEvent.click(b)
+}
+const openPanel = async () => { await userEvent.click(screen.getByRole('button', { name: /^Filters/ })); await openAdvanced() }
 const editRules = () => within(screen.getByTestId('filter-panel')).getByRole('button', { name: 'Edit rules' })
 const lanePopover = () => screen.queryByRole('dialog', { name: 'Lane filters' })
 

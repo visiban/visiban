@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import FilterPanel from "../components/Board/FilterPanel";
+import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
+import type { FilterState } from "../components/Board/FilterBar";
+import type { BoardFull, Column } from "../types";
+import { advancedSeedDone, filterUsesAdvancedField, markAdvancedSeedDone, recentUsesAdvancedField, shouldSeedAdvancedOpen } from "../utils/advancedFiltersSeed";
+import { recentKey } from "../utils/filterRecent";
+
+// #3199 — Advanced holds Match, Priority, Parent, custom fields, Entry requirements, Sub-column, Track state, Lane filters,
+// and its open state lives on the account.
+const review = {
+  id: 10, name: "Review", position: 1,
+  sub_columns: [{ id: 101, uid: "s1", position: 0, name: "Doing" }, { id: 102, uid: "s2", position: 1, name: "Ready" }],
+  tracks: [{ id: 1, field_id: 7, field_uid: "f7", name: "Technical", position: 0 }],
+} as unknown as Column;
+const defs = [{ id: 7, name: "Region", field_type: "text", position: 0, show_on_card: false }];
+const board = () => ({ id: 1, uid: "b", name: "B", cards: [], swimlanes: [], labels: [], members: [], columns: [review], custom_field_definitions: defs, swimlane_custom_field_definitions: [] }) as unknown as BoardFull;
+
+function setup(filters: FilterState = EMPTY_FILTER, extra: { advancedOpenSaved?: boolean; onAdvancedOpenChange?: (o: boolean) => void } = {}) {
+  render(
+    <FilterPanel
+      board={board()} filters={filters} onChange={vi.fn()} activeCount={countActiveFilters(filters)} icon={null}
+      savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown={false}
+      onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} {...extra}
+    />,
+  );
+}
+const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.click(screen.getByRole("button", { name: /^Filters/ })); };
+const advancedButton = () => screen.getByRole("button", { name: /^Advanced/ });
+const labelsIn = (el: HTMLElement) => Array.from(el.querySelectorAll("[data-fp-row]")).map((r) => (r.textContent ?? "").replace(/Any$/, ""));
+
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+
+describe("Filters Advanced membership and order (#3199)", () => {
+  it("keeps Search, Assignee, Label, Due date and Blocked up front and the rest in Advanced, in spec order", async () => {
+    const u = userEvent.setup();
+    setup(EMPTY_FILTER, { advancedOpenSaved: true });
+    await openPanel(u);
+    const advanced = screen.getByTestId("filter-panel-advanced");
+    expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).toEqual(["Search", "Assignee", "Label", "Due date", "Blocked"]);
+    expect(labelsIn(advanced)).toEqual(["Priority", "Region", "Sub-column", "Track state"]);
+    // And/Or comes first inside Advanced once two filters are active.
+    expect(screen.queryByText("Card fields")).toBeNull();
+    expect(screen.queryByText("Custom fields")).toBeNull();
+  });
+
+  it("opens by itself for Priority (now Advanced) and shows the Match switch first with two filters", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, assigneeIds: [-1], priorities: ["high"] });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("filter-panel-advanced-count")).toHaveTextContent("1 active");
+    expect(document.querySelector("[data-fp-join]")).not.toBeNull();
+  });
+
+  it("collapsed with one active shows '1 active' and a one-line summary", async () => {
+    const u = userEvent.setup();
+    setup({ ...EMPTY_FILTER, priorities: ["high"] });
+    await openPanel(u);
+    await u.click(advancedButton());
+    expect(advancedButton()).toHaveAccessibleName("Advanced, 1 active");
+    expect(screen.getByTestId("filter-panel-advanced-summary")).toHaveTextContent("Priority: High");
+  });
+});
+
+describe("Advanced open state on the account (#3199)", () => {
+  it("starts open from the stored account value", async () => {
+    const u = userEvent.setup();
+    setup(EMPTY_FILTER, { advancedOpenSaved: true });
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("writes once per open, when the panel closes with a changed state, not on every toggle", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    setup(EMPTY_FILTER, { advancedOpenSaved: false, onAdvancedOpenChange: save });
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.click(advancedButton());
+    await u.click(advancedButton());
+    expect(save).not.toHaveBeenCalled();
+    await u.keyboard("{Escape}");
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(true);
+  });
+
+  it("does not write when the state ends where it started, nor for an auto-open", async () => {
+    const u = userEvent.setup();
+    const save = vi.fn();
+    setup({ ...EMPTY_FILTER, priorities: ["high"] }, { advancedOpenSaved: false, onAdvancedOpenChange: save });
+    await openPanel(u);
+    await u.keyboard("{Escape}");
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.click(advancedButton());
+    await u.keyboard("{Escape}");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the state local when there is no save handler (the demo)", async () => {
+    const u = userEvent.setup();
+    setup(EMPTY_FILTER, { advancedOpenSaved: false });
+    await openPanel(u);
+    await u.click(advancedButton());
+    await u.keyboard("{Escape}");
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe("Panel search opens Advanced (#3199)", () => {
+  it("typing an Advanced field name opens Advanced; Enter lands on that field", async () => {
+    const u = userEvent.setup();
+    setup();
+    await openPanel(u);
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
+    await u.type(screen.getByRole("textbox", { name: "Search fields and values to filter" }), "Region");
+    await u.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Search fields and values to filter" })).toHaveValue("");
+    expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^Region/ })).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("Upgrade-day seeding (#3199)", () => {
+  it("a filter state using an Advanced field counts; Assignee and Label alone do not", () => {
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, priorities: ["high"] })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, subColumnIds: [1] })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, customFields: { 7: { kind: "text", value: "x" } } as never })).toBe(true);
+    expect(filterUsesAdvancedField({ ...EMPTY_FILTER, assigneeIds: [1], labelIds: [2], blockedOnly: true })).toBe(false);
+  });
+
+  it("recents of Priority or a custom field seed; Assignee or Label recents do not; other users' recents are ignored", () => {
+    localStorage.setItem(recentKey(1, 9), JSON.stringify([{ kind: "assignee", value: "2" }, { kind: "label", value: "3" }]));
+    expect(recentUsesAdvancedField(9)).toBe(false);
+    localStorage.setItem(recentKey(2, 8), JSON.stringify([{ kind: "cf", defId: 7, value: "x" }]));
+    expect(recentUsesAdvancedField(9)).toBe(false);
+    localStorage.setItem(recentKey(2, 9), JSON.stringify([{ kind: "priority", value: "high" }]));
+    expect(recentUsesAdvancedField(9)).toBe(true);
+    expect(shouldSeedAdvancedOpen(9, [])).toBe(true);
+    expect(shouldSeedAdvancedOpen(5, [{ ...EMPTY_FILTER, trackStates: ["open"] }])).toBe(true);
+    expect(shouldSeedAdvancedOpen(5, [EMPTY_FILTER])).toBe(false);
+  });
+
+  it("remembers per account that seeding ran, and tolerates unreadable recents", () => {
+    expect(advancedSeedDone(9)).toBe(false);
+    markAdvancedSeedDone(9);
+    expect(advancedSeedDone(9)).toBe(true);
+    expect(advancedSeedDone(10)).toBe(false);
+    localStorage.setItem(recentKey(3, 9), "not json");
+    expect(recentUsesAdvancedField(9)).toBe(false);
+  });
+});

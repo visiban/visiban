@@ -14,7 +14,8 @@ import { boardColorsInUse } from "../../utils/boardColors";
 import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../api/cards";
 import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
-import { resetTour } from "../../api/auth";
+import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
+import { advancedSeedDone, markAdvancedSeedDone, shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
@@ -3076,6 +3077,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const effectiveFilters = useMemo(() => pruneFilters(filters), [pruneFilters, filters]);
   // #2706 — a saved filter is compared after the same pruning the live filters get.
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
+  // #3199 — store the Filters panel's Advanced open state on the account. Not in the demo: PATCH /auth/me/ is
+  // outside DEMO_ALLOWED_WRITES there, so the panel keeps the state locally.
+  const storeAdvancedOpen = useCallback((open: boolean) => {
+    if (!currentUser) return;
+    updateQuietDefaultsPrefs({ advanced_filters_open: open })
+      .then((u) => onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? open }))
+      .catch(() => { /* best effort: the panel keeps the state for this session */ });
+  }, [currentUser, onUserUpdated]);
+  // #3199 upgrade-day seeding: once per account per browser, when it has not opened Advanced yet, open it if the saved
+  // filters or Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is client-side.
+  const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
+  useEffect(() => {
+    if (seedingUserId === null || savedFiltersLoading || advancedSeedDone(seedingUserId)) return;
+    markAdvancedSeedDone(seedingUserId);
+    if (shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) storeAdvancedOpen(true);
+  }, [seedingUserId, savedFiltersLoading, savedFilters, hydrateFilter, storeAdvancedOpen]);
   const { activeFilterId, appliedId: appliedFilterId, setAppliedId: setAppliedFilterId, display: appliedFilter } =
     useAppliedSavedFilter(effectiveFilters, savedFilters, savedAsFilters);
 
@@ -5088,6 +5105,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <FilterPanel
                 phoneOrder={isPhone}
                 currentUserId={currentUser?.id ?? null}
+                advancedOpenSaved={currentUser?.advanced_filters_open}
+                onAdvancedOpenChange={demoMode || !currentUser ? undefined : storeAdvancedOpen}
                 board={board}
                 filters={effectiveFilters}
                 onChange={(next) => { endFilterUndoRun(); setFilters(next); }}

@@ -121,6 +121,7 @@ describe('FilterPanel stage rows (#2367)', () => {
     const u = userEvent.setup()
     const onChange = setup({ columns: [review, backlog] })
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    await u.click(screen.getByRole('button', { name: /^Advanced/ }))
     await u.click(screen.getByRole('button', { name: /^Sub-column/ }))
     await u.click(screen.getByRole('checkbox', { name: 'Review: Ready' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, subColumnIds: [102] })

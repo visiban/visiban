@@ -68,13 +68,17 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
   return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters, setFilters: (next: FilterState) => rerender(element(next)) }
 }
 
-// Opens the panel only; the sections (#2692) start with Card fields open and the rest collapsed.
+// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+const openAdvanced = async (u: ReturnType<typeof userEvent.setup>) => {
+  const b = screen.queryByRole('button', { name: /^Advanced/ })
+  if (b && b.getAttribute('aria-expanded') === 'false') await u.click(b)
+}
+// Opens the panel only.
 const openOnly = async (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
-// Opens the panel and every group and "Show N more" so the older assertions see every row (#2692).
+// Opens the panel and Advanced so the older assertions see every row.
 const open = async (u: ReturnType<typeof userEvent.setup>) => {
   await openOnly(u)
-  for (const g of screen.queryAllByRole('button', { expanded: false, name: /^(Card|Swimlane|Custom) fields/ })) await u.click(g)
-  for (const m of screen.queryAllByRole('button', { name: /^Show \d+ more/ })) await u.click(m)
+  await openAdvanced(u)
   screen.getByRole('textbox', { name: 'Search fields and values to filter' }).focus()
 }
 
@@ -91,8 +95,9 @@ describe('FilterPanel (#2301)', () => {
     // Blocked is a switch (#2694), so rows are found by their marker, not their role.
     const rows = Array.from(screen.getByTestId('filter-panel-body').querySelectorAll('[data-fp-row]')).filter((r) => r.textContent?.endsWith('Any'))
     expect(rows.map((r) => r.textContent)).toEqual([
-      'SearchAny', 'AssigneeAny', 'LabelAny', 'PriorityAny', 'Due dateAny', 'BlockedAny',
-      'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
+      'SearchAny', 'AssigneeAny', 'LabelAny', 'Due dateAny', 'BlockedAny',
+      // #3199 — Advanced, in the spec's order: Priority, then the custom fields.
+      'PriorityAny', 'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
     ])
     expect(within(screen.getByTestId('filter-panel-header')).getByRole('list', { name: 'Saved filters' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My open work' })).toBeInTheDocument()
@@ -1242,7 +1247,7 @@ describe('FilterPanel pinned shell and Filter bar switch (#2691)', () => {
   it('the field list is one Tab stop with arrows inside; the last row focused keeps the stop', async () => {
     const u = userEvent.setup()
     setup()
-    await open(u)
+    await openOnly(u)
     const list = screen.getByTestId('filter-panel-body')
     const rows = within(list).getAllByRole('button')
     expect(rows.filter((r) => r.tabIndex === 0)).toEqual([rows[0]])

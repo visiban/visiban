@@ -47,7 +47,13 @@ function Harness({ b, spy }: { b: BoardFull; spy?: (f: FilterState) => void }) {
     />
   )
 }
-const openPanel = (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
+
+// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+const openAdvanced = async (u: ReturnType<typeof userEvent.setup>) => {
+  const b = screen.queryByRole('button', { name: /^Advanced/ })
+  if (b && b.getAttribute('aria-expanded') === 'false') await u.click(b)
+}
+const openPanel = async (u: ReturnType<typeof userEvent.setup>) => { await u.click(screen.getByRole('button', { name: /^Filters/ })); await openAdvanced(u) }
 const row = (name: RegExp) => screen.getByRole('button', { name })
 const manyLabels = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 200 + i, uid: `l${i}`, name: `Label ${i + 1}`, color: '#EF4444' }))
 
