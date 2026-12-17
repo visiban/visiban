@@ -714,6 +714,26 @@ describe("CardParentSection Undo toast (#3222)", () => {
     done();
   });
 
+  it("announces the unlink in the status region, since the toast is not announced", async () => {
+    const { done } = setup(visibleParent);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
+    await screen.findByRole("button", { name: "Link a parent" });
+    expect(screen.getByRole("status")).toHaveTextContent("Unlinked Initech: security review.");
+    done();
+  });
+
+  it("offers no Undo when the viewer has no write access to the parent's board", async () => {
+    vi.mocked(cardsApi.getParentBoards).mockResolvedValue([{ id: 99, name: "Other", parent_name_singular: "", parent_name_plural: "" }]);
+    const { notify, done } = setup(visibleParent);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
+    await screen.findByRole("button", { name: "Link a parent" });
+    expect(notify.mock.calls[0][0].title).toBe("Unlinked Initech: security review");
+    expect(notify.mock.calls[0][0].action).toBeUndefined();
+    done();
+  });
+
   it("raises no toast when the unlink fails", async () => {
     vi.mocked(cardsApi.unlinkCardParent).mockRejectedValue({ response: { status: 500 } });
     const { notify, done } = setup(visibleParent);

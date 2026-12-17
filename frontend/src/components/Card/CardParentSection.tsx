@@ -125,7 +125,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       title: `Unlinked ${title}`,
       announce: false,
       testId: "unlink-parent-toast",
-      action: parentId === null ? undefined : {
+      action: unlinked.hidden || !parentBoards.some((b) => b.id === unlinked.board_id) ? undefined : {
         label: "Undo",
         pendingLabel: "Undoing…",
         undo: true,
@@ -158,6 +158,8 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       focusAfterUnlink.current = true;
       setOverride({ value: null, base: storeParent });
       requestCardParentRefetch([card.id]);
+      // The toast is announce:false (it would double-read); this status line is the screen-reader copy.
+      setNotice(`Unlinked ${parent?.hidden ? "the linked card" : parent?.title}.`);
       offerUndoUnlink(parent);
     } catch (err) {
       // 404: there was no parent any more (unlinked elsewhere); show that.

@@ -107,7 +107,7 @@ Each dimension on a card can carry an owner (an assignable board member), a next
 
 ## Dimensions in the card sheet
 
-A board with at least one dimension field shows a **Dimensions** section in the card sheet, after Custom fields. On a board with none, board admins see **No dimensions on this board** in that place, with an **Open Board settings** button that opens Card fields, where you make a field a dimension; everyone else sees nothing.
+A board with at least one dimension field shows a **Dimensions** section in the card sheet, after Custom fields. On a board with none, board admins see **No dimensions on this board** in that place, with an **Open Board settings** button that opens Card fields, where you make a field a dimension; everyone else sees nothing. A board admin can hide that empty state with the board's Dimensions section switch.
 
 - **Summary:** it reads "2 of 4 done · 1 needs attention · 1 not applicable". Not applicable dimensions are left out of the count.
 - **Readiness:** this key fact in the sheet's key-facts row ("Readiness: 2 of 4 done · 1 needs attention") jumps to the section.
