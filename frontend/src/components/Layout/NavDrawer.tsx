@@ -98,7 +98,12 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
   const accountRef = useRef<HTMLLIElement>(null);
   const focusAccount = useRef(false);
   useEffect(() => {
-    const onOpenAccount = () => { focusAccount.current = true; drawer?.setOpen(true); };
+    const onOpenAccount = () => {
+      // Already open: the [open] effect will not run again, so focus the account section now.
+      if (drawer?.open) { accountRef.current?.querySelector<HTMLElement>("a, button")?.focus(); return; }
+      focusAccount.current = true;
+      drawer?.setOpen(true);
+    };
     window.addEventListener(OPEN_DRAWER_ACCOUNT_EVENT, onOpenAccount);
     return () => window.removeEventListener(OPEN_DRAWER_ACCOUNT_EVENT, onOpenAccount);
   }, [drawer]);
@@ -466,7 +471,8 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
               </li>
             )}
           </ul>
-          <p className="px-3 pt-2 text-xs text-fg-tertiary">
+          {/* No keyboard hint on a phone (#3126, as the sheets). */}
+          <p className="px-3 pt-2 text-xs text-fg-tertiary max-sm:hidden">
             Press <kbd className="font-mono px-1 rounded border border-line-strong bg-surface">[</kbd> to toggle this drawer
           </p>
         </div>

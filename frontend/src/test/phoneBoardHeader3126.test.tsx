@@ -93,8 +93,10 @@ describe('phone board header (#3126)', () => {
     expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
   })
 
-  it('a phone page without a board keeps its one-row header and account menu', () => {
+  it('a phone page without a board keeps its one-row header and account menu, anchoring the bell panel to the header', () => {
     render(<Shell board={false} />)
+    // The notifications panel is max-sm:top-full on the header (bell wrapper max-sm:static), so the header is positioned.
+    expect(screen.getByRole('banner')).toHaveClass('max-sm:relative')
     expect(screen.queryByTestId('board-header-line1')).toBeNull()
     expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
   })
@@ -127,6 +129,20 @@ describe('phone board header (#3126)', () => {
     const help = await screen.findByRole('link', { name: /Help & docs/ })
     expect(help).toHaveFocus()
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('G then U with the drawer already open focuses the account section, and a later open still focuses Close', async () => {
+    const u = userEvent.setup()
+    render(<Shell />)
+    await u.click(screen.getByRole('button', { name: 'Open navigation' }))
+    expect(screen.getByRole('button', { name: /Close/ })).toHaveFocus()
+    await u.keyboard('g')
+    await u.keyboard('u')
+    expect(screen.getByRole('link', { name: /Help & docs/ })).toHaveFocus()
+    await u.keyboard('{Escape}')
+    expect(screen.queryByTestId('drawer-account')).toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Open navigation' }))
+    expect(screen.getByRole('button', { name: /Close/ })).toHaveFocus()
   })
 
   it('opening the drawer with its button still focuses Close, not the account section', async () => {
