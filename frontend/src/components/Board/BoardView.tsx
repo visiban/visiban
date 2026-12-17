@@ -205,6 +205,8 @@ import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolv
 import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
+import { useBoardNeedsReassignment } from "../../hooks/useBoardNeedsReassignment";
+import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -721,6 +723,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onCardDeleted = removeCard;
   const onCardArchived = archiveCard;
   const isAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
+  // (never a card payload). null for everyone else, which hides the cue and the filter option.
+  const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  const needsReassignmentRef = useRef(needsReassignment);
+  needsReassignmentRef.current = needsReassignment;
+  // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.
+  const [assigneeFocusCardId, setAssigneeFocusCardId] = useState<number | null>(null);
   // While the instance is in maintenance mode (#783) every write this user
   // could attempt would come back 503, so fold it into the existing per-board
   // write gate rather than bolting a second one alongside it. Routing it
@@ -2502,10 +2511,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // click swaps the peek; "Open card" is the way into the detail panel from it.
   // A useCallback because every BoardCell takes it as a prop (#2955): a new function per BoardView
   // render would defeat the cells' memo and re-render all of them on each drag target change.
+  // The focus-Assignee request belongs to one open of the sheet (#3203): consume it as soon as the
+  // sheet closes or swaps to another card, so Previous/Next, a deep link or the palette reopening the
+  // same card never forces Details + Assignee over the remembered tab or the #2905 focus restore.
+  useEffect(() => {
+    if (assigneeFocusCardId !== null && selectedCard?.id !== assigneeFocusCardId) setAssigneeFocusCardId(null);
+  }, [selectedCard?.id, assigneeFocusCardId]);
   const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
     // #3128: swapping the open card unmounts its sheet; a changed description asks first.
     if (selectedCard && selectedCard.id !== card.id && descriptionDraftBlocks(() => handleCardClick(card, opts))) return;
     clearSelection();
+    setAssigneeFocusCardId(!opts?.peek && needsReassignmentRef.current?.has(card.id) ? card.id : null);
     if (selectedCard) { setSelectedCard(card); return; }
     setDrawerOpen(false);
     setShowArchived(false);
@@ -3067,11 +3083,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       columns: boardColumns,
     });
     const laneFilter = pruneLaneFilter(pruned.laneFilter, laneFields);
-    if (laneFilter === pruned.laneFilter) return pruned;
-    const next = { ...pruned, laneFilter };
+    // #3203 — Needs reassignment (-2) is a board-admin value. A link or saved filter that carries it
+    // to anyone else shows no chip, row or count (the URL keeps it). An admin whose first read has not
+    // returned yet keeps the chip while filterCards ignores the value, as before.
+    const assigneeIds = isAdmin ? pruned.assigneeIds : withoutNeedsReassignment(pruned.assigneeIds);
+    if (laneFilter === pruned.laneFilter && assigneeIds === pruned.assigneeIds) return pruned;
+    const next = { ...pruned, laneFilter, assigneeIds };
     if (!laneFilter) delete next.laneFilter;
     return next;
-  }, [boardLabels, boardCustomFieldDefs, boardColumns, laneFields]);
+  }, [boardLabels, boardCustomFieldDefs, boardColumns, laneFields, isAdmin]);
   const effectiveFilters = useMemo(() => pruneFilters(filters), [pruneFilters, filters]);
   // #2706 — a saved filter is compared after the same pruning the live filters get.
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
@@ -3233,7 +3253,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [effectiveFilters.laneFilter, board.swimlanes, laneFilterHiddenIds]);
   const matrixFilters = useMemo(
     () => ({
-      search: effectiveFilters.search, assigneeIds: effectiveFilters.assigneeIds, labelIds: effectiveFilters.labelIds, priorities: effectiveFilters.priorities as string[],
+      // #3203: the matrix endpoint does not know the Needs reassignment value (-2).
+      search: effectiveFilters.search, assigneeIds: withoutNeedsReassignment(effectiveFilters.assigneeIds), labelIds: effectiveFilters.labelIds, priorities: effectiveFilters.priorities as string[],
       dimension: matrixDimensionFilters(effectiveFilters.customFields, board.custom_field_definitions),
       // #3075 — the rest of the Filter panel the matrix endpoint applies.
       labelJoin: effectiveFilters.labelJoin, dueDate: effectiveFilters.dueDate, dueRange: effectiveFilters.dueRange, blockedOnly: effectiveFilters.blockedOnly,
@@ -3373,8 +3394,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx));
-  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
+    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
+  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
@@ -5334,6 +5355,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   return (
+    <NeedsReassignmentContext.Provider value={needsReassignment}>
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
@@ -6272,7 +6294,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             key={selectedCard.id}
             card={liveSelectedCard ?? selectedCard}
             board={board}
-            initialTab={selectedCard.id === tourCardId ? "comments" : undefined}
+            initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
+            focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
@@ -6485,5 +6508,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </RollupLoadingContext.Provider>
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
+    </NeedsReassignmentContext.Provider>
   );
 }

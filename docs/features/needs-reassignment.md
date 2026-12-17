@@ -25,6 +25,17 @@ Only board admins, and only for boards where they are an admin right now. A grou
 
 Open it from the bell notice (**Review cards →** opens the queue filtered to that board), from the digest email, from **Cards needing reassignment** on a group's page (shown to admins of that group; it opens the queue filtered to that group's boards), or at `/needs-reassignment`. Filter by board with the chips at the top; each chip shows how many cards that board has, and **All** shows the total. Add `?board=<id>` to the address to open it on one board, or `?group=<id>` to open it on the boards of one group (and its subgroups) that you administer. The group filter only narrows the list; it never adds boards you don't administer. The list shows 50 cards per page.
 
+## On the board
+
+Board admins also see the cue on the board itself. A card whose assignee can no longer be assigned shows a **Needs reassignment** chip under its title; on Dense and compact cards it reads **Reassign**. Hover it for the reason ("assignee no longer has access to this board" or "assignee can only view this board"). Screen readers hear it as part of the card's name, for example "Mobile nav, needs reassignment, assignee no longer has access to this board". Opening the card (click it, or press Enter on the focused card) opens the card on **Details** with focus on **Assignee**, so you can pick the new owner straight away.
+
+The board's **Filter** panel gives board admins a **Needs reassignment** option under **Assignee**, with the number of cards it matches. That number comes from the same rule as this page, so it matches the board's count here. It combines with the other Assignee choices like any of them in the **Cards** view, and it is kept in the address and in saved filters. The **Matrix** view does not apply it: a note above the matrix says the filter works only in Cards.
+
+Only board admins see the chip and the filter option, the same people who can open this page for that board. Members, collaborators and viewers see neither, and nothing about it is added to the card data anyone else receives: the chip would tell them that a teammate lost access or was deactivated. A shared link or saved filter that includes **Needs reassignment** has no effect for them.
+
+!!! note "Experimental in 1.3"
+    The board cue is read from `GET /api/v1/boards/{id}/needs-reassignment/`, which is experimental in 1.3 and may change in a minor release. See [Cards API](../api/cards.md).
+
 ## Reassigning
 
 - **Reassign** on a row opens a picker of the people who can be assigned on that card's board (members, collaborators and admins; never viewers). Pick a person to assign the card to them, or choose **Unassign** to leave it with no assignee.

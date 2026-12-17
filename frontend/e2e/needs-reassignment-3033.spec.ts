@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth } from './helpers'
+import { BOARD_FULL, CARD, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
 // #3033 — the Needs reassignment queue (artboard 10). jsdom has no layout, so the phone
 // stacking, touch targets and sideways scroll are measured here; screenshots for the MR's
@@ -125,4 +126,87 @@ test.describe('Needs reassignment queue (#3033)', () => {
     await expect(page.getByText('No cards need reassignment')).toBeVisible()
     await shoot(page, '10-needs-reassignment-empty-1440')
   })
+})
+
+// #3203 — the board wiring: the cue map reaches the card, Enter opens the card with focus on Assignee.
+test.describe('Needs reassignment cue on the board (#3203)', () => {
+  test('Enter on a flagged card opens it with focus on Assignee; Escape closes it and returns focus', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await routeAuth(page)
+    const flagged = { ...CARD, id: 901, uid: 'n3203flag00', title: 'Flagged card', column: COLUMN_TODO.id, swimlane: SWIMLANE.id, position: 0, due_date: null, assignee: sam }
+    const plain = { ...CARD, id: 902, uid: 'n3203plain0', title: 'Plain card', column: COLUMN_TODO.id, swimlane: SWIMLANE.id, position: 1, due_date: null, assignee: null }
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, cards: [flagged, plain] }) }),
+    )
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, cards: [{ card_id: 901, reason: 'no_access' }] }) }),
+    )
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    for (const sub of ['extensions', 'references']) {
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/{901,902}/${sub}/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+    }
+    await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
+      ws.send(JSON.stringify({ event: 'connected', data: {} }))
+    })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const face = page.locator('[data-board-cell] [data-card-id="901"]')
+    await expect(face).toBeVisible({ timeout: 10_000 })
+    await expect(face.getByTestId('card-needs-reassignment')).toBeVisible()
+    await face.focus()
+    await page.keyboard.press('Enter')
+    const assignee = page.locator('[data-fact-section="assignee"]').locator('button:not([disabled]), [role="combobox"]').first()
+    await expect(page.locator('[data-fact-section="assignee"]')).toBeVisible()
+    await expect(assignee).toBeFocused()
+    // The request is consumed with the open: stepping away and back to the same card by another path
+    // (Next, Previous) must not force focus onto Assignee again.
+    await page.getByRole('button', { name: /^Next card/ }).click()
+    await expect(page.getByText('Plain card').first()).toBeVisible()
+    await page.getByRole('button', { name: /^Previous card/ }).click()
+    // While the sheet swaps cards both sheets can be in the DOM for a beat, and a bare locator trips
+    // strict mode on that transient pair. Match the flagged card's own section (its assignee is Sam).
+    // Wait for the swap to settle (one section left) before the strict locator below: on a slow runner the
+    // outgoing sheet lingers and both sheets can carry the flagged card's assignee for several polls.
+    await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(1)
+    const flaggedSection = page.locator('[data-fact-section="assignee"]').filter({ hasText: 'Sam Alvarez' })
+    await expect(flaggedSection).toBeVisible()
+    await expect(flaggedSection.locator('button:not([disabled]), [role="combobox"]').first()).not.toBeFocused()
+    await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(0)
+    await expect(face).toBeFocused()
+  })
+
+  for (const role of ['admin', 'member'] as const) {
+    test(`a link carrying the Needs reassignment filter, opened as ${role}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await routeAuth(page)
+      const mk = (id: number, title: string, position: number) => ({ ...CARD, id, uid: `n3203lnk${id}`, title, column: COLUMN_TODO.id, swimlane: SWIMLANE.id, position, due_date: null, assignee: sam })
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, current_user_role: role, cards: [mk(911, 'Flagged link card', 0), mk(912, 'Fine link card', 1)] }) }),
+      )
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, cards: [{ card_id: 911, reason: 'no_access' }] }) }),
+      )
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+      await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
+        ws.send(JSON.stringify({ event: 'connected', data: {} }))
+      })
+      await page.goto(`/boards/${BOARD_FULL.id}?f_assignees=-2`)
+      await expect(page.locator('[data-board-cell] [data-card-id="911"]')).toBeVisible({ timeout: 10_000 })
+      if (role === 'admin') {
+        await expect(page.locator('[data-board-cell] [data-card-id="912"]')).toHaveCount(0)
+        await expect(page.getByText('Needs reassignment').first()).toBeVisible()
+      } else {
+        // Ignored for a non-admin: the board is unfiltered and no chip names the value.
+        await expect(page.locator('[data-board-cell] [data-card-id="912"]')).toBeVisible()
+        await expect(page.getByText('Needs reassignment')).toHaveCount(0)
+      }
+    })
+  }
 })
