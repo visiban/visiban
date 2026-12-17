@@ -121,6 +121,8 @@ vi.mock('../api/boards', () => ({
   listBoards: vi.fn(() => Promise.resolve([])),
   // A lane drag saves as a manual board-order change (#2701).
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
+  // Preview as… a member (#3202).
+  startBoardPreview: vi.fn(),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({
@@ -205,10 +207,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null } }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -382,6 +384,7 @@ vi.mock('../api/cards', async (importOriginal) => {
 })
 
 import { archiveCard, deleteCard, getCardStatus, moveCard, updateCard } from '../api/cards'
+import { startBoardPreview } from '../api/boards'
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
@@ -5149,6 +5152,62 @@ describe('BoardView card actions (#2059)', () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, { assignee_id: 1 }))
     expect(await screen.findByTestId('card-action-status')).toHaveTextContent('Assigned “Fix payout rounding” to Jane Doe.')
     await waitFor(() => expect(screen.queryByTestId('bulk-toolbar')).not.toBeInTheDocument())
+  })
+
+  it('a preview is read-only: card menu, palette actions and card detail write nothing (#3202)', async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    const moveCardCtx = vi.fn().mockResolvedValue({ ok: true })
+    const forceMoveCardTo = vi.fn().mockResolvedValue({ ok: true })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveCardCtx, forceMoveCardTo })
+    const user = userEvent.setup()
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    const writes = ['move', 'assign', 'priority', 'block', 'unblock', 'archive', 'delete']
+    const enabledWrites = () => (query({ focusedCardId: 2 })?.actions ?? []).filter((a) => a.enabled && writes.includes(a.id)).map((a) => a.id)
+    // The admin's own board offers writes; the preview turns every one of them off.
+    expect(enabledWrites()).toContain('archive')
+    await user.click(screen.getByRole('button', { name: 'Board actions' }))
+    await user.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    await user.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    expect(enabledWrites()).toEqual([])
+
+    // Card menu: no enabled write, and choosing one anyway calls nothing.
+    fireEvent.click(screen.getByTestId('open-menu-2'))
+    const menu = screen.getByRole('menu', { name: 'Card actions: Second card' })
+    for (const item of within(menu).queryAllByRole('menuitem')) {
+      if (/Move|Assign|Priority|Block|Archive|Delete/.test(item.textContent ?? '')) expect(item).toHaveAttribute('aria-disabled', 'true')
+    }
+    const archiveItem = within(menu).queryByRole('menuitem', { name: 'Archive card' })
+    if (archiveItem) fireEvent.click(archiveItem)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+
+    // Palette / keyboard actions dispatched straight at the board are refused.
+    for (const detail of [
+      { cardIds: [2], action: 'archive' }, { cardIds: [2], action: 'priority', value: 'high' },
+      { cardIds: [2], action: 'assign', value: 1 }, { cardIds: [2], action: 'move', value: 11 }, { cardIds: [2], action: 'delete' },
+    ]) {
+      act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail })) })
+    }
+    // Board settings from the palette does not open over a preview.
+    act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
+
+    // Card detail is handed the read-only role, and its move hand-off is refused.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } })) })
+    const detail = await screen.findByTestId('card-detail')
+    expect(detail).toHaveAttribute('data-role', 'viewer')
+    await user.click(within(detail).getByRole('button', { name: 'Force From Detail' }))
+    await act(async () => {})
+
+    expect(archiveCard).not.toHaveBeenCalled()
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(moveCard).not.toHaveBeenCalled()
+    expect(deleteCard).not.toHaveBeenCalled()
+    expect(moveCardCtx).not.toHaveBeenCalled()
+    expect(forceMoveCardTo).not.toHaveBeenCalled()
   })
 
   it('never runs an action the target may not take (viewer)', async () => {

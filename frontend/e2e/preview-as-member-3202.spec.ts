@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth } from './helpers'
 import { BOARD_FULL } from './fixtures/board'
@@ -13,7 +14,7 @@ const MEMBERS = [
   { id: 3, user: { id: 42, username: 'vic', display_name: 'Vic Viewer', avatar_url: '' }, role: 'viewer' },
 ]
 const DESCRIPTOR = {
-  subject: sam, subject_kind: 'member', effective_role: 'member', can_move_others: true, can_assign: true,
+  subject: sam, subject_kind: 'member', effective_role: 'member', can_move_others: false, can_assign: false,
   show_column_rules: true, deciding_layer: 'own_switch', advanced_open: null,
 }
 
@@ -69,11 +70,31 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     if (width < 640) expect(exitBox.height).toBeGreaterThanOrEqual(44)
     expect(exitBox.x + exitBox.width).toBeLessThanOrEqual(width)
 
-    // Read-only: the admin-only menu entries are gone while previewing.
+    // Read-only: no write leaves the browser while previewing, from any surface below.
+    const writes: string[] = []
+    const onRequest = (r: Request) => {
+      if (r.url().includes('/api/') && r.method() !== 'GET' && !r.url().includes('/preview/')) writes.push(`${r.method()} ${r.url()}`)
+    }
+    page.on('request', onRequest)
+    // The card menu offers no enabled write: move, assign, priority, block, archive, delete.
+    await page.locator('[data-card-id]').first().click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: /^Card actions:/ })
+    await expect(menu).toBeVisible()
+    const writeItems = menu.getByRole('menuitem', { name: /Move|Assign|Priority|Block|Archive|Delete/ })
+    for (const item of await writeItems.all()) await expect(item).toHaveAttribute('aria-disabled', 'true')
+    const archive = menu.getByRole('menuitem', { name: 'Archive card' })
+    if (await archive.count()) await archive.click({ force: true })
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    // The admin-only menu entries are gone while previewing.
     await actions.click()
     await expect(page.getByRole('menuitem', { name: 'Board settings' })).toHaveCount(0)
     await expect(page.getByRole('menuitem', { name: 'Preview as a member…' })).toHaveCount(0)
     await page.keyboard.press('Escape')
+
+    expect(writes).toEqual([])
+    page.off('request', onRequest)
 
     await exit.click()
     await expect(banner).toHaveCount(0)

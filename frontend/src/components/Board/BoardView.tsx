@@ -38,6 +38,7 @@ import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
 import { BoardPreviewBanner } from "./BoardPreviewBanner";
 import { PreviewAsDialog } from "./PreviewAsDialog";
+import { PREVIEW_READ_ONLY_REASON, previewBoard } from "../../utils/boardPreview";
 import { noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
 import { useIsStale } from "../../hooks/useIsStale";
@@ -563,6 +564,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // is read at call time, so a stale closure cannot slip a move through.
   const movesPausedRef = useRef(false);
   const { notify: notifyToast, dismiss: dismissToast } = useToast();
+  // #3202 — Preview as… a member. Declared before every mutation path so each can refuse
+  // while a preview is on (the banner promises "Nothing you do here is saved").
+  const [preview, setPreview] = useState<BoardPreviewDescriptor | null>(null);
+  const previewing = preview != null;
+  const previewingRef = useRef(previewing);
+  previewingRef.current = previewing;
   // The board at call time, for the leave warning's pre-move copy of the card.
   const latestBoardRef = useRef(boardOrNull);
   latestBoardRef.current = boardOrNull;
@@ -610,6 +617,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const retireNoticeRef = useRef<(key: NoticeKey) => void>(() => {});
   const onMoveCard = useCallback<typeof onMoveCardRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
+    if (previewingRef.current) return { ok: false, error: new Error(PREVIEW_READ_ONLY_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
@@ -621,6 +629,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [onMoveCardRaw, notifyToast, moveBack]);
   const forceMoveCardTo = useCallback<typeof forceMoveCardToRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
+    if (previewingRef.current) return { ok: false, error: new Error(PREVIEW_READ_ONLY_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
@@ -631,13 +640,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // BoardView is only rendered when board is non-null (guarded by the parent).
   // The non-null assertion keeps the existing contract without changing every
   // downstream reference from BoardFull to BoardFull | null.
-  const board = boardOrNull!;
+  const rawBoard = boardOrNull!;
+  // #3202 — while a preview is on, everything below renders the board as a viewer: one rule
+  // (`previewBoard`) instead of a `previewing` check at every role read, so card detail, the
+  // card menu, keyboard and palette card actions, sub-column steps, archived-card restore and
+  // the filter admin controls all go read-only together. The server still enforces the
+  // admin's real role; this only keeps the preview from writing.
+  const board = useMemo(() => (previewing ? previewBoard(rawBoard) : rawBoard), [previewing, rawBoard]);
 
   // Mirror the current board into a ref so cross-component event handlers
   // (e.g. GlobalCommandPalette's open-card dispatch) can resolve a card by id
   // without re-registering the listener on every cards-array identity change.
-  const boardRef = useRef(board);
-  boardRef.current = board;
+  // The real board (not the preview's), so the admin-only member-flag refresh keeps running.
+  const boardRef = useRef(rawBoard);
+  boardRef.current = rawBoard;
 
   // Re-fetch board state when the user returns to a backgrounded tab.
   useBoardResync(silentReload);
@@ -748,11 +764,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
   // names who is previewed. The descriptor never carries the subject's content; the board
   // stays this user's own read. Cleared when the board changes.
-  const [preview, setPreview] = useState<BoardPreviewDescriptor | null>(null);
   const [showPreviewPicker, setShowPreviewPicker] = useState(false);
   useEffect(() => { setPreview(null); setShowPreviewPicker(false); }, [board.id]);
-  const previewing = preview != null;
-  const canPreview = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  const canPreview = rawBoard.current_user_role === "admin" || rawBoard.current_user_role === "site_admin";
   const isAdmin = canPreview && !previewing;
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
@@ -2533,7 +2547,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const cardActionContext: CardActionContext = {
     role: board.current_user_role,
     currentUserId: currentUser?.id ?? null,
-    isModerator: isBoardModerator,
+    isModerator: isBoardModerator && !previewing,
     demoMode,
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
@@ -3019,7 +3033,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (selectedCardIdRef.current != null && descriptionDraftBlocks(() => setViewRef.current("history"))) return;
       setViewRef.current("history");
     };
-    const openSettings = () => setShowSettings(true);
+    // #3202: the palette reads the real role from context; a preview stays read-only.
+    const openSettings = () => { if (!previewingRef.current) setShowSettings(true); };
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);
     window.addEventListener("visiban:show-history", showHistory);
@@ -4454,13 +4469,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     announcedPickupRef.current = activeCard.id;
     const summary = summarizeForecast(dropForecast, forecastAxes.columns, forecastAxes.lanes, { column: activeCard.column, swimlane: activeCard.swimlane });
     const viewerCanOverride = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,
       allowAssigneeOverride: board.allow_assignee_override,
       card: activeCard,
     }));
     setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, viewerCanOverride)));
-  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override]);
+  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override, previewing]);
 
   // One reset for every way a drag ends (drop, cancel, Escape, the paused-move cancel in
   // handleDragEnd): clears the drag state that the drop forecast, the hover highlight and the drag
@@ -4517,7 +4532,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2656: "You can override." only for a viewer the server would let force this move.
     const dragged = board.cards.find((c) => c.id === cardId);
     const viewerCanOverrideEntry = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,
       allowAssigneeOverride: board.allow_assignee_override,
       card: dragged ?? null,

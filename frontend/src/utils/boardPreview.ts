@@ -4,7 +4,21 @@
  * The descriptor comes from `POST /boards/{id}/preview/`; it never carries the
  * subject's content, only how the board renders for them.
  */
-import type { BoardPreviewDescriptor, BoardUser, EffectiveBoardMember } from "../types";
+import type { BoardFull, BoardPreviewDescriptor, BoardUser, EffectiveBoardMember } from "../types";
+
+/** Why a write is refused while a preview is on (a move that reached the board's own handler). */
+export const PREVIEW_READ_ONLY_REASON = "Nothing is saved while you preview the board";
+
+/**
+ * The board as the preview renders it: read-only. One rule for every reader of
+ * `current_user_role` under BoardView (card detail, card menu, keyboard and
+ * palette card actions, sub-column steps, archived-card restore, filter admin
+ * controls): they all see a viewer, so none of them offers a write. The real
+ * role is untouched on the server, which still enforces it.
+ */
+export function previewBoard<B extends Pick<BoardFull, "current_user_role">>(board: B): B {
+  return { ...board, current_user_role: "viewer" };
+}
 
 const PREVIEWABLE_ROLES = new Set(["member", "collaborator", "viewer"]);
 

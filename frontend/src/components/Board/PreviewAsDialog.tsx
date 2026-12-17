@@ -65,14 +65,14 @@ export function PreviewAsDialog({
     >
       <ul className="-mx-3 max-h-[60dvh] overflow-y-auto" aria-label="Who to preview" aria-busy={pending != null}>
         <li>
-          <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => start("default")}>
+          <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => void start("default")}>
             <span className="font-medium">A member with default settings</span>
             <span className="text-fg-secondary" aria-hidden="true">{pending === "default" ? "Starting…" : "Member"}</span>
           </button>
         </li>
         {rows.map((m) => (
           <li key={m.user.id}>
-            <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => start(m.user.id)}>
+            <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => void start(m.user.id)}>
               <span className="min-w-0 truncate">{previewName(m.user)}</span>
               <span className="shrink-0 text-fg-secondary">{pending === m.user.id ? "Starting…" : (ROLE_LABEL[m.role] ?? m.role)}</span>
             </button>
