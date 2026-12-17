@@ -134,6 +134,9 @@ describe('BulkActionToolbar', () => {
     // Wraps, never truncates (#2747).
     expect(within(todo).getByTestId('move-rules')).toHaveClass('break-words')
     expect(within(todo).getByTestId('move-rules')).not.toHaveClass('truncate')
+    // Hover contrast (#3211): the row is the group and the line lifts on hover.
+    expect(todo).toHaveClass('group')
+    expect(within(todo).getByTestId('move-rules')).toHaveClass('group-hover:text-fg-secondary')
   })
 
   it('shows move dropdown on click', async () => {

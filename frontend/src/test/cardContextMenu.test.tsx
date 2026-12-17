@@ -492,6 +492,9 @@ describe('Move to… rules line (#3198)', () => {
     const first = within(sub).getByRole('menuitem', { name: columns[0].name })
     expect(first).toHaveAccessibleDescription('Needs Design link · Stale after 14 days')
     expect(within(sub).getAllByTestId('move-rules')).toHaveLength(columns.length)
+    // Hover contrast (#3211): the row is the group and the line lifts on hover.
+    expect(first).toHaveClass('group')
+    expect(within(first).getByTestId('move-rules')).toHaveClass('group-hover:text-fg-secondary')
   })
 
   it('without a rules map the list is unchanged', () => {

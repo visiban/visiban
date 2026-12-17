@@ -386,6 +386,18 @@ describe('Collapsed headings carry a summary (#3210)', () => {
     expect(toggle('progress')).not.toHaveAttribute('aria-describedby')
   })
 
+  it('follows the live card after a move, never the stale local copy', () => {
+    const doing = { id: 12, uid: 'coluid000003', name: 'Doing', position: 2, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null }
+    const board = makeBoard()
+    board.columns = [...board.columns, doing]
+    const stale = makeCard({ is_stale: true, column_entered_at: new Date(Date.now() - 16 * DAY).toISOString() })
+    const { rerender } = render(<CardDetail {...baseProps()} board={board} card={stale} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('Stale · 16 days in Review')
+    const moved = makeCard({ column: 12, is_stale: false, column_entered_at: new Date().toISOString(), version: 2 })
+    rerender(<CardDetail {...baseProps()} board={board} card={moved} currentUser={alex} />)
+    expect(screen.getByTestId('card-section-summary-progress')).toHaveTextContent('Entered Doing today')
+  })
+
   it('Links and files and Connected name their first items after the count', async () => {
     const { getCardReferences, getCardRelations } = await import('../api/cards')
     const ref = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: null, position: id, created_by: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' })

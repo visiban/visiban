@@ -2930,7 +2930,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-progress-${card.id}`}
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((x) => x.key === "progress")?.count} summary={progressSummary(localCard, board.columns, Date.now())} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
+                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((x) => x.key === "progress")?.count} summary={progressSummary(card, board.columns, Date.now())} open={isSectionOpen("progress")} held={forcedOpenSection("progress")} onToggle={() => toggleSection("progress")} />
               <div id={`card-section-progress-body-${card.id}`} data-card-section-body="progress" hidden={!isSectionOpen("progress")} className={`${isSectionOpen("progress") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Definition of done (#1101): the current column's policy, shown
                   for reference to every reader. Display-only — it never blocks
