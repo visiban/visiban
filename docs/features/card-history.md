@@ -130,7 +130,7 @@ A [JSON import](export-import.md#import) with **Card history** included brings t
 
 **Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one.
 
-See the [flow metric definition](../adr/0014-flow-metric-definitions.md#flow-metric-definitions). Analytics measures the gap between consecutive movement records and averages the gaps per stage to flag outliers; see [Analytics](analytics.md#flow-metric-definitions).
+See the [flow metric definition](../adr/0014-flow-metric-definitions.md). Analytics measures the gap between consecutive movement records and averages the gaps per stage to flag outliers; see [Analytics](analytics.md#flow-metric-definitions).
 
 ## Stale card detection
 
