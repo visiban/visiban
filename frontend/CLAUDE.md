@@ -261,6 +261,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Child progress live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
 - **Field sets (#2570)** — Field set size toggles use `aria-pressed`; progress excludes some field types. → `frontend/ui-conventions/card-detail.md`
 - **Links and files (#2890)** — One list of links, files and the PR/MR row; names wrap; Remove is a delayed DELETE with Undo; Replace file is upload-then-delete. → `frontend/ui-conventions/card-detail.md`
+- **Paste and drop (#2895)** — One handler at the sheet routes by focus (`cardPaste.ts`); http(s) links only, never fetched; uploads via `useCardUploads` with spec copy; Undo DELETEs at once; Alt+L/U/P and F2 by `e.code`; phone Add sheet; demo adds nothing. → `frontend/ui-conventions/card-detail.md`
 - **Next action panel (#2893)** — Plain text, typed → checklist → child; viewers see no controls; Escape at priority 41. → `frontend/ui-conventions/card-detail.md`
 - **Card tab composer, Review ▾ and the move rules line (#3198)** — One comment draft rendered twice (Card tab and Comments); R focuses it, V opens Move; Review ▾ replaces the Move icon; Move to… shows each column's rules. → `frontend/ui-conventions/card-detail.md`
 

@@ -29,8 +29,14 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
+import type { LinksCommand } from "./LinksAndFiles";
+import { useCardUploads } from "./useCardUploads";
+import { dragFileCount, fieldName, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
+import type { PasteAction } from "./cardPaste";
+import { useToast } from "../../contexts/useToast";
 import { useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
+import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "../../utils/stages";
@@ -411,7 +417,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
     if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
     if (key === "progress") return checklistError !== null || timePerStageFailed;
-    if (key === "links") return attachError !== null || linksPanelError;
+    // A failed or refused upload row is something to act on (Retry, Add as link), so it holds the section open.
+    if (key === "links") return linksPanelError || cardUploads.rows.some((r) => r.status !== "queued" && r.status !== "uploading" && r.status !== "done");
     if (key === "connected") return connectedPanelError;
     return false;
   };
@@ -1361,8 +1368,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   };
 
   /** Uploads one file and adds it to the list and the card's count; rejects with the API error. */
-  const uploadAttachment = async (file: File, details?: AttachmentUploadDetails) => {
-    const attachment = await uploadCardAttachment(board.id, localCard.id, file, details);
+  const uploadAttachment = async (file: File, details?: AttachmentUploadDetails, options?: AttachmentUploadOptions) => {
+    const attachment = options
+      ? await uploadCardAttachment(board.id, localCard.id, file, details, options)
+      : await uploadCardAttachment(board.id, localCard.id, file, details);
     setAttachments((prev) => [attachment, ...prev]);
     setLocalCard((c) => ({ ...c, attachment_count: c.attachment_count + 1 }));
     const base = liveCardBase();
@@ -1418,31 +1427,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (uploadInFlight.current) return;
-    uploadInFlight.current = true;
-    setUploading(true);
-    setAttachError(null);
-    try {
-      await uploadAttachment(file);
-    } catch (err) {
-      setAttachError(uploadErrorText(err));
-    } finally {
-      uploadInFlight.current = false;
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+  // The section's Upload buttons and Alt+U (#2895): the same rows, progress, Cancel and Undo as a drop.
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    cardUploads.start(files);
   };
-
-  const [attachError, setAttachError] = useState<string | null>(null);
 
   const handleDeleteAttachment = async (id: number) => {
     if (attachDeleteInFlight.current.has(id)) return;
     attachDeleteInFlight.current.add(id);
     try {
-      setAttachError(null);
       await deleteCardAttachment(board.id, localCard.id, id);
       setAttachments((prev) => prev.filter((a) => a.id !== id));
       setLocalCard((c) => ({ ...c, attachment_count: Math.max(0, c.attachment_count - 1) }));
@@ -1459,6 +1454,20 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   // Held here, not in the list: the list unmounts on a tab switch.
   const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment);
+  // Paste, drop and the phone Add sheet (#2895): held here so an upload in flight survives a tab switch.
+  const cardUploads = useCardUploads({
+    cardId: card.id,
+    upload: uploadAttachment,
+    rename: (id, patch) => updateCardAttachment(board.id, localCard.id, id, patch)
+      .then((next) => setAttachments((prev) => prev.map((a) => (a.id === next.id ? next : a)))),
+    remove: handleDeleteAttachment,
+    defaultName: () => screenshotName(formatDateTimeUser(new Date(), currentUser)),
+  });
+  const toast = useToast();
+  const [linksCommand, setLinksCommand] = useState<LinksCommand | null>(null);
+  const linksSeq = useRef(0);
+  const dragDepth = useRef(0);
+  const [dropCount, setDropCount] = useState<number | null>(null);
 
   const handleAddChecklistItem = async () => {
     if (!newItemText.trim()) return;
@@ -2057,7 +2066,91 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   };
   // Alt+↑ / Alt+↓ anywhere in the sheet (#2893 § Keys), never while a text field, select or popover
   // has the key: Alt+↓ opens a native select, and a text field owns its arrows (#2767).
+  /** An event from a dialog opened over the sheet (portaled or nested): it is that dialog's, not the sheet's. */
+  const fromOtherDialog = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement)) return false;
+    const owner = target.closest('[aria-modal="true"], [role="dialog"]');
+    return !!owner && owner !== panelRef.current;
+  };
+  // Paste and drop (#2895): one handler for the whole sheet, routed by where focus is (cardPaste.ts).
+  const pasteContext = { canAdd: canComment && !demoMode, demoMode, uploadsOff: currentUser?.uploads_enabled === false };
+  const showLinks = () => {
+    if (tab !== "details") selectTab("details");
+    revealSection("links");
+  };
+  const sendLinksCommand = (type: LinksCommand["type"], url?: string) => {
+    showLinks();
+    linksSeq.current += 1;
+    setLinksCommand({ type, url, seq: linksSeq.current });
+  };
+  const pasteToastKey = `paste:${card.id}`;
+  // `source` records a paste on the stored file (#2890); a drop is an ordinary upload.
+  const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }, source?: "paste") => {
+    if (action.type === "default") return;
+    e.preventDefault();
+    if (action.type === "notice") {
+      toast.notify({ key: pasteToastKey, variant: action.variant, title: action.message, testId: "card-paste-toast" });
+    } else if (action.type === "upload") {
+      showLinks();
+      cardUploads.start(action.files, { nameStep: action.nameStep, source });
+    } else if (action.type === "offer") {
+      const files = action.files;
+      toast.notify({
+        key: pasteToastKey,
+        variant: "info",
+        title: `Images can't go in ${action.field}. Add to Links and files?`,
+        action: { label: "Add", onAction: () => { toast.dismiss(pasteToastKey); showLinks(); cardUploads.start(files, { source }); } },
+        testId: "card-paste-toast",
+      });
+    } else if (action.type === "add-link") {
+      sendLinksCommand("add-link", action.url);
+    }
+  };
+  const handleSheetPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || fromOtherDialog(e.target)) return;
+    const target = pasteTarget(e.target);
+    runPasteAction(routePaste(readTransfer(e.clipboardData), target, pasteContext, fieldName(e.target)), e, "paste");
+  };
+  const canDropFiles = pasteContext.canAdd && !pasteContext.uploadsOff;
+  const handleSheetDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(e.dataTransfer) || fromOtherDialog(e.target)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    // No overlay where a drop adds nothing (demo, view only, uploads off): the drop explains why.
+    if (canDropFiles) setDropCount(dragFileCount(e.dataTransfer));
+  };
+  const handleSheetDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(e.dataTransfer)) return;
+    // Always accept, so a refused drop still reaches the handler and says why instead of opening the file.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const handleSheetDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(e.dataTransfer)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDropCount(null);
+  };
+  const handleSheetDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current = 0;
+    setDropCount(null);
+    if (fromOtherDialog(e.target)) return;
+    runPasteAction(routeDrop(Array.from(e.dataTransfer.files ?? []), pasteContext), e);
+  };
+  const dropCopy = dropCount === 1
+    ? "Drop 1 file to add it to Links and files"
+    : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
+
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.code === "KeyL" || e.code === "KeyU")) {
+      if (e.defaultPrevented || shouldIgnoreShortcut(e.target) || fromOtherDialog(e.target) || !pasteContext.canAdd) return;
+      e.preventDefault();
+      sendLinksCommand(e.code === "KeyL" ? "add-link" : "upload");
+      return;
+    }
     // R and V (#3198), plain letters only: R focuses the Card tab's composer, V opens the Move list.
     // Never while a text field, select or popover has the key, nor from a dialog opened over the sheet.
     if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isImeComposing(e) && !e.defaultPrevented && !shouldIgnoreShortcut(e.target)) {
@@ -2240,7 +2333,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   return (
     // `contents`: no box of its own, so each layer below positions itself;
     // the wrapper only marks pointer events from this React tree as inside.
-    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} onKeyDown={handleSheetKeyDown} data-shortcut-scope="card-sheet">
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} onKeyDown={handleSheetKeyDown} data-shortcut-scope="card-sheet"
+      onPaste={handleSheetPaste} onDragEnter={handleSheetDragEnter} onDragOver={handleSheetDragOver} onDragLeave={handleSheetDragLeave} onDrop={handleSheetDrop}>
       {/* Docked only: a light dimming layer that is visual, not a click
           target, so the cards behind stay clickable to swap (#1914). Anchored
           and full-screen sheets have none. */}
@@ -2262,6 +2356,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         style={panelStyle}
         className={`fixed z-50 bg-surface outline-none ${panelModeClass}`}
       >
+        {/* Drop overlay (#2895). The sub-line about dropping on the description or a
+            comment comes with #2896, which adds those inline targets. */}
+        {dropCount !== null && (
+          <div aria-hidden="true" data-testid="card-drop-overlay"
+            className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center">
+            <svg viewBox="0 0 24 24" className="h-8 w-8 text-primary" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </svg>
+            <p className="text-sm font-medium text-fg">{dropCopy}</p>
+          </div>
+        )}
         {/* Notch (#1946): a speech-bubble tail on the sheet's outer edge. A
             child of the root, which is overflow-visible so the tail can sit
             outside it; the clip moves to the wrapper below. Tracking: an
@@ -2660,7 +2765,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   The `hidden` class goes with the attribute: a `flex` class would otherwise override it and show the body. */}
               <div id={`card-section-about-body-${card.id}`} data-card-section-body="about" hidden={!isSectionOpen("about")} className={`${isSectionOpen("about") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Description */}
-              <div>
+              <div data-paste-target="description">
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
                 <RichTextEditor
                   value={localCard.description ?? ""}
@@ -3206,7 +3311,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 onUploadClick={() => fileInputRef.current?.click()}
                 uploading={uploading}
                 uploadBlockedReason={uploadsBlockedReason || null}
-                uploadError={attachError}
                 canWrite={canComment && !demoMode}
                 canModifyOthers={canModifyOthers}
                 currentUserId={currentUser?.id ?? null}
@@ -3217,8 +3321,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden
+                uploads={cardUploads}
+                command={linksCommand}
+                onCommandHandled={() => setLinksCommand(null)}
               />
-              <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
+              <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
               </div>
               </div>
 

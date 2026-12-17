@@ -105,7 +105,13 @@ export interface AttachmentUploadDetails {
   source?: CardAttachmentSource;
 }
 
-export const uploadCardAttachment = (boardId: number, cardId: number, file: File, details: AttachmentUploadDetails = {}) => {
+/** #2895: progress and cancel for any card file upload (paste, drop, the Add sheet, the Upload buttons). */
+export interface AttachmentUploadOptions {
+  onProgress?: (loaded: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+export const uploadCardAttachment = (boardId: number, cardId: number, file: File, details: AttachmentUploadDetails = {}, options: AttachmentUploadOptions = {}) => {
   const form = new FormData();
   form.append("file", file);
   if (details.title) form.append("title", details.title);
@@ -113,6 +119,10 @@ export const uploadCardAttachment = (boardId: number, cardId: number, file: File
   if (details.source) form.append("source", details.source);
   return client.post<CardAttachment>(`/api/v1/boards/${boardId}/cards/${cardId}/attachments/`, form, {
     headers: { "Content-Type": "multipart/form-data" },
+    signal: options.signal,
+    onUploadProgress: options.onProgress
+      ? (e) => options.onProgress?.(e.loaded, e.total ?? file.size)
+      : undefined,
   }).then((r) => r.data);
 };
 

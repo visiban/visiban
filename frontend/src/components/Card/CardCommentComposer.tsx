@@ -57,7 +57,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     </p>
   );
   return (
-    <div data-tour-step={tourStep} data-testid={`comment-composer-${idSuffix}`} className={`flex flex-col gap-2 ${className}`}>
+    <div data-tour-step={tourStep} data-paste-target="comment" data-testid={`comment-composer-${idSuffix}`} className={`flex flex-col gap-2 ${className}`}>
       {compact ? (
         <>
           <div className="flex items-start gap-2">

@@ -27,7 +27,19 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import OverflowMenu from "../Layout/OverflowMenu";
 import type { LinkRemoval } from "./useLinkRemoval";
+import type { CardUploads } from "./useCardUploads";
+import CardUploadRows from "./CardUploadRows";
+import CardAddSheet from "./CardAddSheet";
+import { shouldIgnoreShortcut } from "../../utils/keyboard";
+
 import { namesSummary } from "./cardSectionSummary";
+
+/** A request from the card sheet (#2895): paste of a link, Alt+L, Alt+U. `seq` makes a repeat a new request. */
+export interface LinksCommand {
+  type: "add-link" | "upload";
+  url?: string;
+  seq: number;
+}
 
 const GLYPHS: Record<Kind, string> = {
   doc: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
@@ -122,6 +134,12 @@ interface Props {
    * hidden and not a heading, so neither the eye nor the heading list gets it twice.
    */
   headingHidden?: boolean;
+  /** Uploads from paste, drop and the phone Add sheet (#2895), held by the sheet. */
+  uploads?: CardUploads;
+  /** The paste/keyboard request to act on (#2895). */
+  command?: LinksCommand | null;
+  /** The command was acted on: the sheet clears it so a remount (tab switch) does not replay it. */
+  onCommandHandled?: () => void;
 }
 
 export default function LinksAndFiles(props: Props) {
@@ -129,7 +147,11 @@ export default function LinksAndFiles(props: Props) {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
     demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onErrorChange, headingHidden = false,
+    uploads, command, onCommandHandled,
   } = props;
+  const [initialUrl, setInitialUrl] = useState("");
+  const [addKey, setAddKey] = useState(0);
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [referencesLoaded, setReferencesLoaded] = useState(false);
@@ -168,8 +190,12 @@ export default function LinksAndFiles(props: Props) {
   }, [references, attachments, externalRef, removal.hidden]);
   useEffect(() => {
     if (!focusTarget) return;
-    const find = (name: string) => sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
-    (find(focusTarget) ?? find("add"))?.focus();
+    // A `max-sm:hidden` control cannot take focus: fall through to one that is shown (#2895).
+    const find = (name: string) => {
+      const el = sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+      return el && getComputedStyle(el).display !== "none" ? el : null;
+    };
+    (find(focusTarget) ?? find("add") ?? find("phone-add"))?.focus();
     setFocusTarget(null);
   }, [focusTarget]);
 
@@ -263,7 +289,34 @@ export default function LinksAndFiles(props: Props) {
     a.rel = "noopener";
     a.click();
   };
-  const startAdd = () => { clearStatus(); setAdding(true); };
+  const startAdd = (url = "") => { clearStatus(); setInitialUrl(url); setAddKey((k) => k + 1); setAdding(true); };
+  // One request per `seq` from the sheet: a pasted link, Alt+L or Alt+U.
+  useEffect(() => {
+    if (!command) return;
+    if (writable) {
+      if (command.type === "add-link") startAdd(command.url ?? "");
+      else if (!uploadBlockedReason) upload();
+    }
+    // Consumed either way: a command is one-shot and must not replay when this list remounts.
+    onCommandHandled?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- acts once per request; `seq` is its identity
+  }, [command?.seq]);
+  /** Alt+P pins and F2 renames the focused item, only when no text field has focus (#2895). */
+  const onRowKeyDown = (e: React.KeyboardEvent, item: LinkItem) => {
+    if (!writable || item.type === "pull_request" || e.ctrlKey || e.metaKey || shouldIgnoreShortcut(e.target)) return;
+    if (e.altKey && !e.shiftKey && e.code === "KeyP") {
+      e.preventDefault();
+      void togglePin(item);
+    } else if (e.key === "F2" && !e.altKey && ownsItem(item)) {
+      e.preventDefault();
+      clearStatus();
+      setEditingKey(item.key);
+    }
+  };
+  const phoneAdd = (
+    <button type="button" data-focus="phone-add" className={`${BUTTON_SECONDARY} min-w-11 sm:hidden`} aria-haspopup="dialog" onClick={() => { clearStatus(); setAddSheetOpen(true); }}
+      data-testid="links-phone-add">Add</button>
+  );
 
   const pasteHint = `Paste (${formatShortcut({ mod: true, key: "V" })}) anywhere on the open card adds what is on your clipboard`;
   // Until both halves have loaded once, the count is unknown, not zero (#1916).
@@ -295,8 +348,9 @@ export default function LinksAndFiles(props: Props) {
         )}
         {writable && items.length > 0 && (
           <div className="flex items-center gap-1.5">
-            <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={startAdd}>Add link</button>
-            <UploadButton onClick={upload} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload" />
+            <button type="button" data-focus="add" className={`${BUTTON_SECONDARY} max-sm:hidden`} onClick={() => startAdd()}>Add link</button>
+            {!uploadBlockedReason && <UploadButton onClick={upload} uploading={uploading} label="Upload" />}
+            {phoneAdd}
           </div>
         )}
       </div>
@@ -306,6 +360,8 @@ export default function LinksAndFiles(props: Props) {
       )}
       {adding && writable && (
         <AddLinkForm
+          key={addKey}
+          initialUrl={initialUrl}
           onCancel={closeAddForm}
           onAdd={async (body) => {
             const ref = await addCardReference(boardId, cardId, body);
@@ -315,6 +371,7 @@ export default function LinksAndFiles(props: Props) {
           }}
         />
       )}
+      {uploads && <CardUploadRows uploads={uploads} onAddAsLink={() => startAdd()} home={(prefer) => setFocusTarget(prefer ?? "undo-add")} />}
       {removal.pending && (
         <div className="flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 mb-1.5 text-sm" data-testid="links-undo-row">
           <span className="text-fg-secondary break-words min-w-0">Removed {itemTitle(removal.pending)}</span>
@@ -326,15 +383,15 @@ export default function LinksAndFiles(props: Props) {
       ) : items.length === 0 ? (
         // A failed load is not an empty list, and the open form replaces the zone.
         loadFailed || adding ? null : (
-        <div className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center" data-testid="links-empty"
-          // Until drop handling ships (#2895), a dropped file must not navigate away.
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+        // Drops anywhere on the open card are handled by the sheet (#2895).
+        <div className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center" data-testid="links-empty">
           {writable ? (
             <>
               <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
               <div className="mt-3 flex justify-center gap-2">
-                <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={startAdd}>Add link</button>
-                <UploadButton onClick={upload} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload file" />
+                <button type="button" data-focus="add" className={`${BUTTON_SECONDARY} max-sm:hidden`} onClick={() => startAdd()}>Add link</button>
+                {!uploadBlockedReason && <UploadButton onClick={upload} uploading={uploading} label="Upload file" />}
+                {phoneAdd}
               </div>
               <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
             </>
@@ -372,7 +429,8 @@ export default function LinksAndFiles(props: Props) {
               ? () => setViewerIndex(images.findIndex((i) => i.key === item.key))
               : undefined;
             return (
-              <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover" data-testid="links-row">
+              <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover" data-testid="links-row"
+                onKeyDown={(e) => onRowKeyDown(e, item)}>
                 {openImage ? (
                   <button type="button" onClick={openImage} aria-label={`View ${itemTitle(item)}`} className="rounded-md focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                     <GlyphTile item={item} />
@@ -427,6 +485,16 @@ export default function LinksAndFiles(props: Props) {
           })}
         </ul>
       )}
+      {uploads && <p role="status" aria-live="polite" className="sr-only" data-testid="links-upload-status">{uploads.announcement}</p>}
+      {addSheetOpen && (
+        <CardAddSheet
+          uploadsOff={!!uploadBlockedReason}
+          onClose={() => { setAddSheetOpen(false); setFocusTarget("phone-add"); }}
+          onFiles={(files) => uploads?.start(files)}
+          // Link opens the form, which takes focus itself: close without the return to Add.
+          onLink={() => { setAddSheetOpen(false); startAdd(); }}
+        />
+      )}
       <input ref={replaceInputRef} type="file" className="hidden" onChange={(e) => void onReplaceChosen(e)} data-testid="links-replace-input" />
       <p role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4 mt-1">
         {message && <span className={message === "Link copied." ? "text-fg-muted" : "text-danger"}>{message}</span>}
@@ -444,26 +512,20 @@ export default function LinksAndFiles(props: Props) {
   );
 }
 
-function UploadButton({ onClick, uploading, blockedReason, reasonId, label }: {
-  onClick: () => void; uploading?: boolean; blockedReason?: string | null; reasonId: string; label: string;
-}) {
-  if (blockedReason) {
-    // aria-disabled, not disabled: it stays focusable and its description is
-    // the visible reason line above the list (#1179).
-    return (
-      <button type="button" aria-disabled="true" aria-describedby={reasonId}
-        onClick={(e) => e.preventDefault()} className={`${BUTTON_SECONDARY} opacity-40 cursor-not-allowed`}>{label}</button>
-    );
-  }
+/**
+ * With uploads turned off on the site the button is not rendered at all
+ * (#2895): the reason line above the list says why, and a pasted file says it again.
+ */
+function UploadButton({ onClick, uploading, label }: { onClick: () => void; uploading?: boolean; label: string }) {
   return (
-    <button type="button" className={BUTTON_SECONDARY} onClick={onClick} disabled={uploading}>
+    <button type="button" className={`${BUTTON_SECONDARY} max-sm:hidden`} onClick={onClick} disabled={uploading}>
       {uploading ? "Uploading…" : label}
     </button>
   );
 }
 
-function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void }) {
-  const [url, setUrl] = useState("");
+function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void; initialUrl?: string }) {
+  const [url, setUrl] = useState(initialUrl);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -491,7 +553,7 @@ function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: 
     <form className="mb-2 flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="add-link-form"
       onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <label className="text-xs font-medium text-fg-secondary">Link
-        <input type="url" autoFocus className={INPUT} value={url} placeholder="https://"
+        <input type="url" autoFocus={!initialUrl} className={INPUT} value={url} placeholder="https://"
           onChange={(e) => setUrl(e.target.value)}
           // Focus moves only after pasting a usable link, never on blur (Shift+Tab must work).
           onPaste={(e) => {
@@ -503,7 +565,8 @@ function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: 
         {rec && rec.kind !== "link" && <p className="text-xs text-fg-muted" data-testid="add-link-recognized">Recognized: {rec.name}{rec.number ? ` ${rec.number}` : ""} · {rec.domain}</p>}
       </div>
       <label className="text-xs font-medium text-fg-secondary">Title
-        <input ref={titleRef} className={INPUT} value={title} maxLength={200} placeholder="Name it so others know what it is"
+        {/* A pasted link arrives filled in, so Title takes focus (#2895). */}
+        <input ref={titleRef} autoFocus={!!initialUrl} className={INPUT} value={title} maxLength={200} placeholder="Name it so others know what it is"
           onChange={(e) => setTitle(e.target.value)} />
       </label>
       {suggestion && !title && (
