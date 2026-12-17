@@ -121,3 +121,29 @@ test.describe('card Links and files (#2890)', () => {
     expect(clipped).toBe(false)
   })
 })
+
+test.describe('collapsed section summary at 320px (#3210)', () => {
+  test.use({ viewport: { width: 320, height: 800 } })
+
+  test('long link names wrap under the label and never clip', async ({ page }) => {
+    const long = (id: number, title: string) => ({ ...sheetRef, id, title, position: id })
+    await openCard(page, [
+      long(1, 'A very long design review document title that keeps going well past the edge'),
+      long(2, 'Another extremely long reference name with no reason to stop anywhere soon'),
+      long(3, 'Third'),
+    ])
+    const toggle = page.getByTestId('card-section-toggle-links')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const summary = page.getByTestId('card-section-summary-links')
+    await expect(summary).toBeVisible()
+    const box = await toggle.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+    const fits = await toggle.evaluate((el) => el.scrollWidth <= el.clientWidth)
+    expect(fits).toBe(true)
+    const summaryFits = await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)
+    expect(summaryFits).toBe(true)
+  })
+})

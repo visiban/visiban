@@ -993,7 +993,8 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
         <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
       </div>
       {/* No `columnRulesLine` here (#3211): the children read's columns carry no entry requirements or stale
-          threshold, so the line would say "No rules" for a column that has some. WIP is already in the label. */}
+          threshold, so the line would say "No rules" for a column that has some. WIP is already in the label.
+          Deferred to #3218; ChildrenModeView hosts this same popover. */}
       <div role="radiogroup" aria-label={`Column on ${boardName}`} className="flex flex-col gap-1">
         {columns.map((c) => {
           const current = c.id === child.column_id;
