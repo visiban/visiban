@@ -23,7 +23,7 @@ describe('KeyboardShortcutsOverlay', () => {
   it('documents the toolbar give-way order under Board, and not off a board (#3179)', () => {
     const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getByText(/gives way in this order/)).toHaveTextContent('1. the count shortens to N cards; 2. View')
-    expect(screen.getByText(/gives way in this order/)).toHaveTextContent('except the count, which keeps its full text in its tooltip until the last step and is hidden there')
+    expect(screen.getByText(/gives way in this order/)).toHaveTextContent('except the count, which keeps its full text in its tooltip until the last step and is hidden there (only the unfiltered total stays, in the Lanes menu\'s summary line; the filtered count is not shown at that step)')
     unmount()
     render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
     expect(screen.queryByText(/gives way in this order/)).toBeNull()

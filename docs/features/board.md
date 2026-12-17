@@ -350,7 +350,7 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 
 **Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar. The same order is listed under **Board** in the [Keyboard shortcuts](keyboard-shortcuts.md) dialog (<kbd>?</kbd>).
 
-Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (its figures, including "N in progress", stay in the summary line at the top of the **Lanes** menu). A quick filter keeps its button and its name, **+ Column** keeps its button and its "Add column" name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
+Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step). A quick filter keeps its button and its name, **+ Column** keeps its button and its "Add column" name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
 
 <a id="the-tabs-row-tucks-away-while-you-scroll"></a>
 
