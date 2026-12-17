@@ -143,7 +143,8 @@ Previous and Next follow the cards you can see: archived cards and cards the act
 
 | Shortcut | Action |
 |---|---|
-| <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the panel's rows (Active, Recent, group headers, fields) |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the panel's rows (Active, Recent, group headers, the Advanced header, fields) |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | On the **Advanced** header, open or close it (an active advanced filter keeps it open on the next open) |
 | <kbd>Enter</kbd> / <kbd>→</kbd> | On a field row (not the search box), open its editor inside the row and move focus to it |
 | <kbd>←</kbd> | On an open row, or on a checkbox inside its editor, close the editor and return to the row |
 | <kbd>Esc</kbd> | Close the open editor, then clear the search box, then close the panel, one level per press |

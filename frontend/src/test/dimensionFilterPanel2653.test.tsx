@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -7,6 +7,9 @@ import FilterBar, { EMPTY_FILTER, countActiveFilters } from '../components/Board
 import type { FilterState } from '../components/Board/FilterBar'
 import { buildFilterChips } from '../components/Board/filterChips'
 import type { BoardFull } from '../types'
+
+// #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
+beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 // #2653 — a dimension field's Resolution / Unassigned / Stale controls and chips.
 const board = {

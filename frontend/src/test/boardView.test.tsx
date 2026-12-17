@@ -375,6 +375,9 @@ import { archiveCard, deleteCard, getCardStatus, moveCard, updateCard } from '..
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
+
+// #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
+beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 const mockedGetCardStatus = vi.mocked(getCardStatus)
 
 const fakeUser: User = {

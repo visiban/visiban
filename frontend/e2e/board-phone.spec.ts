@@ -271,6 +271,8 @@ test.describe('board phone layout', () => {
     await page.getByRole('button', { name: 'Filters and view options' }).click()
     const filterPanel = page.getByTestId('filter-panel')
     await sweep('[data-testid="filter-panel"]')
+    // Custom-field rows (number, date) sit behind the Advanced disclosure (#3176).
+    await filterPanel.getByRole('button', { name: /^Advanced/ }).click()
     // One row of each editor kind: checkbox list (Label), radio list (Due date), number, date.
     for (const row of [/^Label/, /^Due date/, /^Estimate/, /^Review by/]) {
       await filterPanel.getByRole('button', { name: row }).first().click()

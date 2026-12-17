@@ -26,6 +26,8 @@ test.describe('custom field filter operators and match any (#1847, #1309)', () =
 
     await page.getByRole('button', { name: /^Filters/ }).click()
     const panel = page.getByRole('dialog', { name: 'Filters' })
+    // #3176 — custom fields sit behind the Advanced disclosure.
+    await panel.getByRole('button', { name: /^Advanced/ }).click()
     await panel.getByRole('button', { name: /^Launch/ }).click()
     await panel.getByRole('button', { name: /, Launch operator$/ }).click()
     await page.getByRole('menuitem', { name: 'before', exact: true }).click()

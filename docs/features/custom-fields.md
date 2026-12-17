@@ -288,7 +288,7 @@ The filter bar shows one control per **pinned** custom field by default. Click *
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-In the [Filter panel](filtering.md#filter-panel) (or the editor that opens at a chip), a date, text, URL, dropdown or multi-select field's row has an **is** menu above its inputs, like a [number field's](#number-filter-operators). A checkbox has none: a card that was never checked is **No**, so "empty" would mean nothing. [Dimension fields](dimension-fields.md#dimension-filters) keep their own Resolution, Unassigned and Stale filters instead.
+In the [Filter panel](filtering.md#filter-panel) (under **Advanced**, or the editor that opens at a chip), a date, text, URL, dropdown or multi-select field's row has an **is** menu above its inputs, like a [number field's](#number-filter-operators). A checkbox has none: a card that was never checked is **No**, so "empty" would mean nothing. [Dimension fields](dimension-fields.md#dimension-filters) keep their own Resolution, Unassigned and Stale filters instead.
 
 | Type | Operators | Chip reads |
 |---|---|---|
@@ -312,7 +312,7 @@ In the [Filter panel](filtering.md#filter-panel) (or the editor that opens at a 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-In the [Filter panel](filtering.md#filter-panel), a number field's row has an **is** menu above its input: **equals**, **between**, **at least**, **at most**, **is empty** and **has a value**. Use it for filters like "Estimate 3–8" or "Estimate ≥ 13".
+In the [Filter panel](filtering.md#filter-panel) (under **Advanced**), a number field's row has an **is** menu above its input: **equals**, **between**, **at least**, **at most**, **is empty** and **has a value**. Use it for filters like "Estimate 3–8" or "Estimate ≥ 13".
 
 - **between** takes a minimum and a maximum, both inclusive. Leave either one blank for an open range; **at least** and **at most** are the same filter with one bound. With both blank it is not a filter and shows no chip.
 - A card with no value for the field never matches **equals**, **between**, **at least** or **at most**; only **is empty** matches it.

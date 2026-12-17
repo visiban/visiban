@@ -8,6 +8,9 @@ import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull, User } from '../types'
 import { applyRecent, addedValues, clearFilterRecentPrefs, entryKey, isRecentActive, loadGroupState, loadRecent, recentKey, recordRecent } from '../utils/filterRecent'
 
+// #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
+beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
+
 const mk = (id: number, name: string): User => ({
   id, username: name, email: `${name}@example.com`, first_name: name, last_name: '', avatar_url: '', display_name: name,
   is_site_admin: false, must_change_password: false, must_change_username: false,

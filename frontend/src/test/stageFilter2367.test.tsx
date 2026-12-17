@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
@@ -8,6 +8,9 @@ import { buildFilterChips } from '../components/Board/filterChips'
 import { filterCards, hasActiveClientFilters } from '../utils/filterCards'
 import { matchesStageFilters, sanitizeSubColumnIds, sanitizeTrackStates } from '../utils/stageFilter'
 import type { BoardFull, Card, Column } from '../types'
+
+// #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
+beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 // #2367 — sub-column and Track state filters. Review (id 10) is split into
 // Doing (101) and Ready (102) with one track (Technical, field 7) whose

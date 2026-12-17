@@ -47,6 +47,8 @@ test.describe('lane filters', () => {
     await page.getByRole('button', { name: /^filters/i }).click()
 
     // #2301 — the panel's Lanes row hands off to the real Lanes popover.
+    // #3176 — Lane filters sit behind the Advanced disclosure.
+    await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Advanced/ }).click()
     await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Lane filters/ }).click()
     await expect(page.getByRole('dialog', { name: 'Lane filters' })).toBeVisible()
     await page.keyboard.press('Escape')

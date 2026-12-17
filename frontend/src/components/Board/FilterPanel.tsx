@@ -122,8 +122,16 @@ const COUNT_PLACEHOLDER_AT = 20;
 const ACTIVE_COLLAPSE_AT = 6;
 /** #2692 — an open group shows this many rows, then "Show N more …". */
 const GROUP_VISIBLE = 5;
-const GROUP_ORDER: GroupId[] = ["card", "lane", "custom"];
 const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swimlane fields", custom: "Custom fields" };
+/**
+ * #3176 — rows behind the "Advanced" disclosure: sub-column, Track state, Lane filters and custom fields (plus the And/Or
+ * switch). Search, Assignee, Label and the other card rows stay up front. An active one is also listed under Active.
+ */
+const isAdvancedRow = (rid: string): boolean => rid === "subColumn" || rid === "trackState" || rid === "lanes" || rid.startsWith("cf:");
+/** #3176 — the open state is remembered for the session, so a power user who opens Advanced finds it open next time. */
+const ADVANCED_MEMO_KEY = "visiban:filter-panel-advanced-open";
+const readAdvancedMemo = (): boolean => { try { return sessionStorage.getItem(ADVANCED_MEMO_KEY) === "1"; } catch { return false; } };
+const writeAdvancedMemo = (v: boolean) => { try { if (v) sessionStorage.setItem(ADVANCED_MEMO_KEY, "1"); else sessionStorage.removeItem(ADVANCED_MEMO_KEY); } catch { /* storage unavailable: the memo is best-effort */ } };
 const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
 /** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
 const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
@@ -186,6 +194,8 @@ export default function FilterPanel({
   const [defaultGroup, setDefaultGroup] = useState<GroupId>("card");
   const [showAll, setShowAll] = useState<Set<GroupId>>(new Set());
   const [activeFolded, setActiveFolded] = useState(false);
+  // #3176 — the Advanced disclosure; fixed at open from what is active (or the session memo), then the user's to toggle.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef(0);
@@ -401,10 +411,19 @@ export default function FilterPanel({
     setRecent(stored);
     setOpenActive(new Set(rows.filter((r) => r.value !== null).map((r) => r.id)));
     const first = stored.find((e) => entryText(e) !== null);
-    setDefaultGroup(first && first.kind === "cf" ? "custom" : "card");
+    // An active advanced filter (or "Matching any") opens Advanced, so nothing that narrows the board is hidden.
+    const advOpen = readAdvancedMemo() || (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) || rows.some((r) => r.value !== null && isAdvancedRow(r.id));
+    // Custom fields live inside Advanced: default to it only when Advanced opens, else Card fields, so one group is always open up front.
+    setDefaultGroup(first && first.kind === "cf" && advOpen ? "custom" : "card");
     setGroupState(loadGroupState(board.id));
     setShowAll(new Set());
     setActiveFolded(false);
+    setAdvancedOpen(advOpen);
+  };
+  const toggleAdvanced = () => {
+    const next = !advancedOpen;
+    setAdvancedOpen(next);
+    writeAdvancedMemo(next);
   };
 
   // An id that no longer resolves (a removed user or label, e.g. from a shared URL) still
@@ -671,6 +690,8 @@ export default function FilterPanel({
       return;
     }
     setActiveFolded(false);
+    // A chip for an advanced field, or "Matching any", lands inside Advanced: open it so the target exists.
+    if (request.target === "join" || (request.target === "editor" && isAdvancedRow(request.rowId))) setAdvancedOpen(true);
     if (!open) openPanel();
     setPendingFocus(request);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
@@ -749,14 +770,22 @@ export default function FilterPanel({
   const totalFields = rows.length + laneFields.filter((f) => !isLaneBuiltinField(f.id)).length;
   const grouped = totalFields >= GROUPED_AT;
   // #2692 sections (no query): who was active at open, then Recent, then the grouped rest.
-  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && openActive.has(r.id));
+  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && (openActive.has(r.id) || (isAdvancedRow(r.id) && !advancedOpen)));
   const activeIds = new Set<string>(activeRows.map((r) => r.id));
   const restRows = rows.filter((r) => !activeIds.has(r.id));
   const recentRows = needle || !grouped
     ? []
     : recent.flatMap((e) => { const t = entryText(e); return t && !isRecentActive(filters, e) && !hiddenSectionRecent(e) ? [{ e, t }] : []; }).slice(0, RECENT_SHOWN);
   const groupOpen = (g: GroupId) => groupState[g] ?? g === defaultGroup;
-  const groupRows = (g: GroupId) => restRows.filter((r) => rowGroup(r.id) === g);
+  // #3176 — "card" rows up front; every other group (and the card-group sub-column / Track state rows) is Advanced.
+  const groupRows = (g: GroupId) => restRows.filter((r) => rowGroup(r.id) === g && isAdvancedRow(r.id) === (g !== "card"));
+  const advCardRows = restRows.filter((r) => rowGroup(r.id) === "card" && isAdvancedRow(r.id));
+  const advRestRows = restRows.filter((r) => isAdvancedRow(r.id));
+  const joinShown = cardJoinDimensionCount(filters) >= 2;
+  // Or only applies with 2+ filters (same predicate as the switch and the chip).
+  const orApplies = filters.cardJoin === "or" && joinShown;
+  const advActiveCount = rows.filter((r) => r.value !== null && isAdvancedRow(r.id)).length + (orApplies ? 1 : 0);
+  const hasAdvanced = joinShown || rows.some((r) => isAdvancedRow(r.id));
   // A group shows 5 rows; an expanded row stays visible even when it would sit behind "Show N more".
   const shownInGroup = (g: GroupId): Row[] => {
     const all = groupRows(g);
@@ -769,6 +798,13 @@ export default function FilterPanel({
   };
   const foldedActive = activeFolded && activeRows.length >= ACTIVE_COLLAPSE_AT;
   const activeShown = foldedActive ? [] : activeRows;
+  // The roving keys of the grouped rows for these groups; an ungrouped board lists its common rows flat.
+  const groupKeys = (gs: GroupId[]): string[] => (grouped
+    ? gs.flatMap((g) => (groupRows(g).length === 0 ? [] : [
+      `grp:${g}`,
+      ...(groupOpen(g) ? [...shownInGroup(g).map((r) => `row:${r.id}`), ...(shownInGroup(g).length < groupRows(g).length ? [`more:${g}`] : [])] : []),
+    ]))
+    : gs.includes("card") ? restRows.filter((r) => !isAdvancedRow(r.id)).map((r) => `row:${r.id}`) : []);
   const resultKeys = needle
     ? [
       ...(showValues ? valueHits.map((h) => `val:${valueHitKey(h)}`) : []),
@@ -779,12 +815,8 @@ export default function FilterPanel({
     : [
       ...activeShown.map((r) => `row:${r.id}`),
       ...recentRows.map(({ e }) => `rec:${entryKey(e)}`),
-      ...(grouped
-        ? GROUP_ORDER.flatMap((g) => (groupRows(g).length === 0 ? [] : [
-          `grp:${g}`,
-          ...(groupOpen(g) ? [...shownInGroup(g).map((r) => `row:${r.id}`), ...(shownInGroup(g).length < groupRows(g).length ? [`more:${g}`] : [])] : []),
-        ]))
-        : restRows.map((r) => `row:${r.id}`)),
+      ...groupKeys(["card"]),
+      ...(hasAdvanced ? ["adv", ...(advancedOpen ? [...(grouped ? advCardRows.map((r) => `row:${r.id}`) : []), ...groupKeys(["lane", "custom"]), ...(grouped ? [] : advRestRows.map((r) => `row:${r.id}`))] : [])] : []),
     ];
   const tabKey = rovingKey !== null && resultKeys.includes(rovingKey) ? rovingKey : resultKeys[0];
   // #2743 — one id per result, from its key and not its position, so the search input's aria-activedescendant
@@ -799,6 +831,46 @@ export default function FilterPanel({
     onKeyDown: onResultKeyDown,
   });
 
+  /** One group of rows under its collapsible heading (#2692); "card" is up front, "lane" and "custom" sit in Advanced (#3176). */
+  const renderGroup = (g: GroupId) => {
+            const all = groupRows(g);
+            if (all.length === 0) return null;
+            const isOpen = groupOpen(g);
+            const shown = shownInGroup(g);
+            return (
+              <div key={g} role="group" aria-labelledby={`${id}-grp-${g}`} data-testid={`filter-group-${g}`}>
+                <h3 id={`${id}-grp-${g}`} className="sticky top-0 z-10 bg-surface">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(g)}
+                    {...roving(`grp:${g}`)}
+                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                  >
+                    <span>{GROUP_LABEL[g]}</span>
+                    <span className="font-normal normal-case">{all.length}</span>
+                  </button>
+                </h3>
+                {isOpen && (
+                  <ul aria-label={GROUP_LABEL[g]} className="space-y-0.5">
+                    {shown.map((row) => renderRow(row, "plain"))}
+                    {shown.length < all.length && (
+                      <li>
+                        <button
+                          type="button"
+                          {...roving(`more:${g}`)}
+                          onClick={() => setShowAll((prev) => new Set(prev).add(g))}
+                          className={`w-full px-2 py-1.5 rounded text-sm text-left text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                        >
+                          Show {all.length - shown.length} more &hellip;
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            );
+  };
   /**
    * One field row. "active" is an Active-section row: the value reads as a removable chip (capped at 210px,
    * the full value in a tooltip) and Delete or the × removes the filter. "search" is a result of a typed
@@ -1105,14 +1177,6 @@ export default function FilterPanel({
                   </button>
                 )}
               </div>
-              {/* #1309 — how the active filters combine; only meaningful with 2 or more. Search and lane
-                  filters always narrow, so they are not counted and the copy says "filters". */}
-              {cardJoinDimensionCount(filters) >= 2 && (
-                <div data-fp-join="" className="flex items-center gap-2 px-0.5 py-1">
-                  <span aria-hidden="true" className="text-xs text-fg-secondary">Match filters with</span>
-                  <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
-                </div>
-              )}
               {foldedActive
                 ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary truncate">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
                 : <ul aria-label="Active filters" className="space-y-0.5">{activeRows.map((row) => renderRow(row, "active"))}</ul>}
@@ -1138,46 +1202,45 @@ export default function FilterPanel({
               </ul>
             </div>
           )}
-          {grouped ? GROUP_ORDER.map((g) => {
-            const all = groupRows(g);
-            if (all.length === 0) return null;
-            const isOpen = groupOpen(g);
-            const shown = shownInGroup(g);
-            return (
-              <div key={g} role="group" aria-labelledby={`${id}-grp-${g}`} data-testid={`filter-group-${g}`}>
-                <h3 id={`${id}-grp-${g}`} className="sticky top-0 z-10 bg-surface">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleGroup(g)}
-                    {...roving(`grp:${g}`)}
-                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
-                  >
-                    <span>{GROUP_LABEL[g]}</span>
-                    <span className="font-normal normal-case">{all.length}</span>
-                  </button>
-                </h3>
-                {isOpen && (
-                  <ul aria-label={GROUP_LABEL[g]} className="space-y-0.5">
-                    {shown.map((row) => renderRow(row, "plain"))}
-                    {shown.length < all.length && (
-                      <li>
-                        <button
-                          type="button"
-                          {...roving(`more:${g}`)}
-                          onClick={() => setShowAll((prev) => new Set(prev).add(g))}
-                          className={`w-full px-2 py-1.5 rounded text-sm text-left text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
-                        >
-                          Show {all.length - shown.length} more &hellip;
-                        </button>
-                      </li>
+          {grouped ? renderGroup("card") : (
+            <ul aria-label="Filterable fields" className="space-y-0.5">{restRows.filter((r) => !isAdvancedRow(r.id)).map((row) => renderRow(row, "plain"))}</ul>
+          )}
+          {hasAdvanced && (
+            <div role="group" aria-labelledby={`${id}-adv`} data-testid="filter-panel-advanced" className="space-y-0.5">
+              <h3 id={`${id}-adv`} className="sticky top-0 z-10 bg-surface">
+                <button
+                  type="button"
+                  aria-expanded={advancedOpen}
+                  aria-controls={`${id}-adv-body`}
+                  aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${orApplies ? ", matching any" : ""}` : undefined}
+                  onClick={toggleAdvanced}
+                  {...roving("adv")}
+                  className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 max-sm:min-h-11 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                >
+                  <span>Advanced</span>
+                  <span className="flex items-center gap-1.5 font-normal normal-case">
+                    {orApplies && <span data-testid="filter-panel-advanced-any">Matching any</span>}
+                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount}</span>}
+                  </span>
+                </button>
+              </h3>
+              <div id={`${id}-adv-body`} hidden={!advancedOpen} className="space-y-0.5">
+                {advancedOpen && (
+                  <>
+                    {/* #1309 — how the active filters combine; only meaningful with 2 or more. Search and lane
+                        filters always narrow, so they are not counted and the copy says "filters". */}
+                    {cardJoinDimensionCount(filters) >= 2 && (
+                      <div data-fp-join="" className="flex items-center gap-2 px-0.5 py-1">
+                        <span aria-hidden="true" className="text-xs text-fg-secondary">Match filters with</span>
+                        <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
+                      </div>
                     )}
-                  </ul>
+                    {advCardRows.length > 0 && grouped && <ul aria-label="Tracks and sub-columns" className="space-y-0.5">{advCardRows.map((row) => renderRow(row, "plain"))}</ul>}
+                    {grouped ? <>{renderGroup("lane")}{renderGroup("custom")}</> : advRestRows.length > 0 && <ul aria-label="Advanced fields" className="space-y-0.5">{advRestRows.map((row) => renderRow(row, "plain"))}</ul>}
+                  </>
                 )}
               </div>
-            );
-          }) : (
-            <ul aria-label="Filterable fields" className="space-y-0.5">{restRows.map((row) => renderRow(row, "plain"))}</ul>
+            </div>
           )}
         </>
       )}

@@ -39,7 +39,7 @@ Not in this release: a rule that every track must be done before a card reaches 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-When the board has a gated stage, the **Filter** panel gains a **Sub-column** row listing every sub-column as "Stage: Sub-column". When any stage has tracks, it also gains a **Track state** row with **Done**, **Open** and **Not applicable**. Pick one or more in either row; each pick adds a chip you can dismiss, like any other filter.
+When the board has a gated stage, the **Filter** panel gains, under its **Advanced** section, a **Sub-column** row listing every sub-column as "Stage: Sub-column". When any stage has tracks, it also gains a **Track state** row there with **Done**, **Open** and **Not applicable**. Pick one or more in either row; each pick adds a chip you can dismiss, like any other filter.
 
 - **Sub-column** shows only cards currently in a picked sub-column. Cards on a plain stage are hidden while it is active.
 - **Track state** shows a card when at least one of its tracks on its own stage is in a picked state. A lane's not-applicable exception counts as **Not applicable**.
