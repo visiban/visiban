@@ -166,8 +166,12 @@ test.describe('Needs reassignment cue on the board (#3203)', () => {
     await page.getByRole('button', { name: /^Next card/ }).click()
     await expect(page.getByText('Plain card').first()).toBeVisible()
     await page.getByRole('button', { name: /^Previous card/ }).click()
-    await expect(page.locator('[data-fact-section="assignee"]')).toBeVisible()
-    await expect(assignee).not.toBeFocused()
+    // While the sheet swaps cards both sheets can be in the DOM for a beat, and a bare locator trips
+    // strict mode on that transient pair. Match the flagged card's own section (its assignee is Sam).
+    const flaggedSection = page.locator('[data-fact-section="assignee"]').filter({ hasText: 'Sam Alvarez' })
+    await expect(flaggedSection).toBeVisible()
+    await expect(flaggedSection.locator('button:not([disabled]), [role="combobox"]').first()).not.toBeFocused()
+    await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-fact-section="assignee"]')).toHaveCount(0)
     await expect(face).toBeFocused()
