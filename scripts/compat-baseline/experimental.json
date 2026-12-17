@@ -9,6 +9,11 @@
    "path_pattern": "/api/v1/admin/git-lens/usage/",
    "issue": "#1875",
    "reason": "Git Lens admin usage endpoint is part of the experimental REST surface documented in docs/api/git-lens.md"
+  },
+  {
+   "path_pattern": "/api/v1/boards/{board_pk}/needs-reassignment/",
+   "issue": "#3203",
+   "reason": "In-board Needs reassignment cue for board admins; experimental in 1.3 until the moderator/card-creator widening is ruled on (docs/api/cards.md)"
   }
  ]
 }
