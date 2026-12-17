@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
 import { daysText } from "../../utils/stalenessSettings";
-import { boardStaleDays, staleFact, staleSummary } from "../../utils/staleness";
+import { boardStaleDays, staleFact, staleHeaderPill, staleLimitShort, staleSummary } from "../../utils/staleness";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -53,7 +53,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
-        aria-label={`${never ? "Never stale" : `Stale ${days}d`}, ${columnName}: ${staleFact(days)}`}
+        aria-label={isAdmin ? `${staleHeaderPill(days, staleCount)}, ${columnName}` : `${staleLimitShort(days)}, ${columnName}: ${staleFact(days)}`}
         data-testid="column-stale-pill"
         onClick={(e) => {
           e.stopPropagation();
@@ -68,9 +68,10 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         {phone ? (
           <span data-testid="column-stale-pill-drawn" className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-line-strong"><ClockGlyph never={never} /></span>
         ) : <ClockGlyph never={never} />}
-        {!phone && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>}
-        {!phone && !never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
-        {!phone && never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
+        {!phone && isAdmin && <span aria-hidden="true" data-testid="column-stale-pill-text" className="hidden [@container(min-width:300px)]:inline tabular-nums">{staleHeaderPill(days, staleCount)}</span>}
+        {!phone && !isAdmin && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>}
+        {!phone && !isAdmin && !never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
+        {!phone && !isAdmin && never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
       </button>
   );
   return (

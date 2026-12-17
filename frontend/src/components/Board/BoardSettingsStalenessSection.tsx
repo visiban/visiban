@@ -22,6 +22,8 @@ interface Props {
   onDraftChange: React.Dispatch<React.SetStateAction<StalenessDraft>>;
   onSaveBoardDays: (days: number) => Promise<void>;
   onSaveColumn: (columnId: number, patch: Partial<Column>) => Promise<void>;
+  /** #3200: the stale dialog's Change link focuses this column's days field on open (mount-only). */
+  initialColumnId?: number;
 }
 
 const DECIDES = [
@@ -39,7 +41,7 @@ const SECONDARY = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hove
 const joinNames = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
-export default function BoardSettingsStalenessSection({ board, isAdmin, draft, onDraftChange, onSaveBoardDays, onSaveColumn }: Props) {
+export default function BoardSettingsStalenessSection({ board, isAdmin, draft, onDraftChange, onSaveBoardDays, onSaveColumn, initialColumnId }: Props) {
   const isPhone = useIsPhoneViewport();
   const [now] = useState(() => Date.now());
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
@@ -49,6 +51,14 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const [lastChange, setLastChange] = useState<BoardSettingChange | null>(null);
   const [changeVersion, setChangeVersion] = useState(0);
   const inputs = useRef(new Map<FieldKey, HTMLInputElement>());
+
+  // #3200: land on the column the dialog was opened for. A never-stale column has no days field, so it stays put.
+  useEffect(() => {
+    if (initialColumnId === undefined) return;
+    const input = inputs.current.get(initialColumnId);
+    input?.scrollIntoView?.({ block: "center" });
+    input?.focus();
+  }, [initialColumnId]);
 
   useEffect(() => {
     if (!isAdmin) return;

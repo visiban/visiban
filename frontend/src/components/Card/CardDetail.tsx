@@ -203,8 +203,6 @@ interface Props {
   /** #3203: opened from a card with the Needs reassignment cue; focus lands on Assignee instead of Close. */
   focusAssignee?: boolean;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
-  /** #2913: bumped by the card menu's "Why is this stale?"; focuses the Status row. */
-  whyStaleRequest?: number;
 }
 
 /**
@@ -277,7 +275,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -402,7 +400,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const chipJumpUntil = useRef(0);
   // #3175: which sections are open. The user's own choice (About only until
   // they change it) is remembered per user; a section a jump opened (a chip,
-  // a key fact, "Why is this stale?") stays open for this card only, because
+  // a key fact) stays open for this card only, because
   // reaching a section is not choosing to keep it open.
   const [storedOpenSections, setStoredSectionOpen] = useCardSectionsOpenPref(currentUser?.id);
   const [revealedSections, setRevealedSections] = useState<ReadonlySet<CardTabSectionKey>>(() => new Set());
@@ -1760,16 +1758,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setTab("details");
     setBlockFormMode(blockFormRequest.mode);
   }, [blockFormRequest, canBlock, manuallyBlocked]);
-  // #2913: "Why is this stale?" lands on the Details tab; the request is dropped once the row takes focus.
-  const [staleFocus, setStaleFocus] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (!whyStaleRequest) return;
-    setTab("details");
-    // The stale row is in Progress; a collapsed Progress opens for this card (#3175).
-    setRevealedSections((prev) => (prev.has("progress") ? prev : new Set(prev).add("progress")));
-    setStaleFocus(whyStaleRequest);
-  }, [whyStaleRequest]);
-  const clearStaleFocus = useCallback(() => setStaleFocus(undefined), []);
   useEffect(() => {
     if (!manuallyBlocked && focusBlockButtonNext.current) {
       focusBlockButtonNext.current = false;
@@ -3272,7 +3260,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
-              <CardStaleStatus key={card.id} card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} focusRequest={staleFocus} onFocused={clearStaleFocus} />
+              <CardStaleStatus key={card.id} card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} onErrorChange={setTimePerStageFailed} />
               </div>
               </section>

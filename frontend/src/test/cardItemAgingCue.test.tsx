@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import AgingCue from '../components/Card/AgingCue'
-import { staleSummary } from '../utils/staleness'
 import type { Card, CardDensity } from '../types'
 
 // #1843 — non-color age cue (AgingCue stage glyph) wherever the stale status
@@ -72,9 +71,9 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
   })
 
   it.each([
-    [15.5, 'stale', 1, 'text-warning-on-tint', 'Idle 15 days, past the stale threshold'],
-    [30.5, 'stale2x', 2, 'text-danger-on-tint', 'Idle 30 days, at least 2 times the stale threshold'],
-    [45.5, 'stale3x', 3, 'text-danger-on-tint', 'Idle 45 days, at least 3 times the stale threshold'],
+    [15.5, 'stale', 1, 'text-warning-on-tint', 'Stale 15d'],
+    [30.5, 'stale2x', 2, 'text-danger-on-tint', 'Stale 30d'],
+    [45.5, 'stale3x', 3, 'text-danger-on-tint', 'Stale 45d'],
   ])('compact dense card idle %sd shows the %s meter', (idle, stage, bars, tone, label) => {
     const { container } = renderAged(idle)
     const svg = screen.getByRole('img', { name: label })
@@ -91,7 +90,7 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
 
   it.each<CardDensity>(['comfortable', 'standard'])('compact %s stale card shows the cue (no status line in compact)', (density) => {
     renderAged(30.5, {}, { density })
-    expect(screen.getByRole('img', { name: /^Idle 30 days, at least 2 times/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Stale 30d/ })).toBeInTheDocument()
     expect(screen.queryByTestId('card-status-line')).not.toBeInTheDocument()
   })
 
@@ -111,13 +110,13 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
     renderAged(30.5, { due_date: daysAgo(3).slice(0, 10) }, { density: 'comfortable', compact: false })
     // One status line, and it is the overdue one: the stale status is preempted.
     expect(screen.getByTestId('card-status-line')).toHaveAttribute('data-status-kind', 'overdue')
-    expect(screen.getByRole('img', { name: /at least 2 times/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Stale 30d' })).toBeInTheDocument()
   })
 
   it('client-stale card the server does not yet call stale shows the cue (no status line)', () => {
     renderAged(15.5, { is_stale: false }, { density: 'comfortable', compact: false })
     expect(screen.queryByTestId('card-status-line')).not.toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Idle 15 days, past the stale threshold' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Stale 15d' })).toBeInTheDocument()
   })
 
   it('fresh card (below the warning point) has no cue', () => {
@@ -132,7 +131,7 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
 
   it('uses the singular for one idle day', () => {
     renderAged(1.5, {}, { threshold: 1 })
-    expect(screen.getByRole('img', { name: 'Idle 1 day, past the stale threshold' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Stale 1d' })).toBeInTheDocument()
   })
 
   it('has no title attribute (the card aging tooltip covers hover)', () => {
@@ -177,7 +176,7 @@ describe('AgingCue on warning-stage cards (#1863)', () => {
     ['non-compact standard', { compact: false, density: 'standard' }],
   ])('%s warning card shows the hollow-bar cue in the title', (_name, opts) => {
     const { container } = renderAged(9, {}, opts)
-    const svg = screen.getByRole('img', { name: 'Idle 9 days, approaching the stale threshold' })
+    const svg = screen.getByRole('img', { name: '9 days idle, approaching stale' })
     expect(svg).toHaveAttribute('data-aging-cue', 'warning')
     expect(svg.getAttribute('class')).toContain('text-warning-on-tint')
     expect(screen.getByText('Aging cue card').firstElementChild).toBe(svg)
@@ -207,7 +206,7 @@ describe('AgingCue component', () => {
 
   it('warning: hollow shortest bar at full opacity, no solid bars, two ghosts', () => {
     render(<AgingCue stage="warning" idleDays={9} />)
-    const svg = screen.getByRole('img', { name: 'Idle 9 days, approaching the stale threshold' })
+    const svg = screen.getByRole('img', { name: '9 days idle, approaching stale' })
     expect(svg.querySelectorAll('rect')).toHaveLength(3)
     expect(solidBars(svg)).toBe(0)
     const hollow = hollowBars(svg)
@@ -225,7 +224,7 @@ describe('AgingCue component', () => {
 
   it('warning uses the singular for one idle day', () => {
     render(<AgingCue stage="warning" idleDays={1} />)
-    expect(screen.getByRole('img', { name: 'Idle 1 day, approaching the stale threshold' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '1 day idle, approaching stale' })).toBeInTheDocument()
   })
 
   it.each(['stale', 'stale2x', 'stale3x'] as const)('%s draws no hollow bar', (stage) => {
@@ -244,12 +243,12 @@ describe('CardItem — per-column threshold (#2918)', () => {
 
   it("judges the card against its column's number and names it", () => {
     renderIn(col(30), 40)
-    expect(screen.getByRole('img', { name: 'Idle 40 days, past the 30-day stale threshold for Review' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Stale: 40 days in Review' })).toBeInTheDocument()
   })
 
   it('shows no aging inside the column number, though past the board default', () => {
     renderIn(col(90), 20)
-    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Stale/ })).not.toBeInTheDocument()
   })
 
   it.each([[15, 'column', 'stale', 14], [11, 'board', 'fresh', 14], [1, 'column', 'stale', 1]] as const)(
@@ -260,15 +259,28 @@ describe('CardItem — per-column threshold (#2918)', () => {
       const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} canConfigureColumns />)
       fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
       const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
-      expect(tip).toContain(staleSummary(limit, source, state))
-      expect(tip).toContain(idle === 1 ? 'Idle 1 day ' : `Idle ${idle} days `)
-      expect(tip).toContain('Review: age counts from entering the column')
+      // #3200: the admin text carries the exact age, the limit and the source (no separate idle part).
+      expect(tip).toContain(`${idle === 1 ? '1 day' : `${idle} days`} in Review, stale after ${limit === 1 ? '1 day' : `${limit} days`} (${source === 'column' ? 'set on this column' : 'board default'})`)
+      expect(tip).toContain('Age counts from when the card entered the column')
       expect(tip).toMatch(idle >= limit ? /× the \d+d threshold/ : /warning at \d+d/)
+    },
+  )
+
+  it.each([[true], [false]])(
+    'card tooltip for a card released from planned names the release, not column entry (#3200), admin=%s',
+    (canConfigureColumns) => {
+      const column = col(14, 'column')
+      const card = makeCard({ column_entered_at: daysAgo(40), planned_released_at: daysAgo(15), last_moved_at: daysAgo(15), is_stale: true })
+      const { container } = render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} canConfigureColumns={canConfigureColumns} />)
+      fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
+      const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
+      expect(tip).toContain('Age counts from when it was released from planned on')
+      expect(tip).not.toContain('entered the column')
     },
   )
 
   it('shows no aging at all in a never-stale column', () => {
     renderIn(col(null, 'never'), 400)
-    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Stale/ })).not.toBeInTheDocument()
   })
 })

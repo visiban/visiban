@@ -178,17 +178,6 @@ describe('Card tab sections: remembered per user (#3175)', () => {
     expect(toggle('links')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('opens Progress for "Why is this stale?" on this card only, without storing it', () => {
-    const { rerender, unmount } = render(<CardDetail {...baseProps()} currentUser={alex} />)
-    rerender(<CardDetail {...baseProps()} currentUser={alex} whyStaleRequest={1} />)
-    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
-    expect(localStorage.getItem(cardSectionsOpenKey(alex.id))).toBeNull()
-    // Collapsing a section a jump opened closes it.
-    fireEvent.click(toggle('progress'))
-    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'false')
-    unmount()
-  })
-
   it('opens a collapsed About for a key-fact jump into it, and focuses the field', async () => {
     const dealField = {
       id: 55, uid: 'cfuid000055', name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true,
@@ -533,7 +522,7 @@ describe('Status row wording follows the role (#3194)', () => {
 
   it('an admin sees the threshold and source inline', () => {
     render(<CardDetail {...baseProps()} card={staleCard()} board={staleBoard('admin')} currentUser={alex} />)
-    expect(row()).toHaveTextContent('Stale after 14 days without movement (set on this column)')
+    expect(row()).toHaveTextContent('15 days in Review, stale after 14 days (set on this column)')
     expect(screen.queryByRole('button', { name: 'Why is this stale?', hidden: true })).toBeNull()
   })
 
@@ -549,6 +538,6 @@ describe('Status row wording follows the role (#3194)', () => {
     expect(row()).toHaveTextContent(/15 days in Review, since \d\d\/\d\d\/\d{4}\./)
     expect(row()).not.toHaveTextContent('Never goes stale')
     fireEvent.click(screen.getByRole('button', { name: 'Why is this stale?', hidden: true }))
-    expect(row()).toHaveTextContent('Never goes stale (set on this column)')
+    expect(row()).toHaveTextContent('Cards in Review never go stale.')
   })
 })

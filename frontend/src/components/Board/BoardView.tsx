@@ -189,6 +189,7 @@ import LaneJumpPicker from "./LaneJumpPicker";
 import LanesMenu from "./LanesMenu";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import ModalWrapper from "../shared/ModalWrapper";
+import StaleWhyDialog from "../Card/StaleWhyDialog";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
@@ -1920,6 +1921,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const openStalenessSetting = useCallback(() => {
     setSettingsInitialTab("rules");
     setSettingsInitialSetting("Stale card threshold");
+    setSettingsStaleColumnId(undefined);
+    setShowSettings(true);
+  }, []);
+  // #3200: the "Why is this stale?" dialog's Change link opens the same section on that column's field.
+  const [settingsStaleColumnId, setSettingsStaleColumnId] = useState<number | undefined>(undefined);
+  const openStalenessForColumn = useCallback((columnId: number) => {
+    setSettingsInitialTab("rules");
+    setSettingsInitialSetting("Stale card threshold");
+    setSettingsStaleColumnId(columnId);
     setShowSettings(true);
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
@@ -1929,6 +1939,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setShowSettings(false);
     setSettingsInitialTab(undefined);
     setSettingsEntryColumnId(undefined);
+    setSettingsStaleColumnId(undefined);
     setSettingsInitialSetting(undefined);
     setSummaryWidgetsOpen({});
     setWebhookDeepLink(false);
@@ -2388,7 +2399,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [selectedCard]);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
-  const [whyStaleRequest, setWhyStaleRequest] = useState<number | undefined>(undefined);
+  // #3200: the card whose "Why is this stale?" dialog is open (the menu entry no longer opens the card).
+  const [whyStaleCardId, setWhyStaleCardId] = useState<number | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   // Outcome of a menu/palette action (#2059, #2107). A failure is a `danger`
   // toast (persists until dismissed, WCAG 2.2.1); a `shown` success is a
@@ -2565,8 +2577,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (isWholeSelection()) clearSelection();
     };
     switch (action) {
-      case "open":
       case "why-stale":
+        setWhyStaleCardId(cards[0].id);
+        return;
+      case "open":
       case "block":
       case "unblock": {
         // #3128: on a search result (`detail.cardIds`) the target can be a card other than the open
@@ -2577,8 +2591,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setSelectedCard(cards[0]);
         // Only the board and analytics views render the card sheet.
         if (viewRef.current !== "board" && viewRef.current !== "analytics") setView("board");
-        if (action === "why-stale") setWhyStaleRequest(Date.now());
-        else if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
+        if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
         return;
       }
       case "summary": {
@@ -2729,7 +2742,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     else document.querySelector<HTMLElement>("[data-board-scroll]")?.focus();
   }, [drawerOpen, selectedCard]);
   // A sheet closing ends its block-form request.
-  useEffect(() => { if (!selectedCard) { setBlockFormRequest(null); setWhyStaleRequest(undefined); } }, [selectedCard]);
+  useEffect(() => { if (!selectedCard) { setBlockFormRequest(null); } }, [selectedCard]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -4838,6 +4851,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onClose={closeSettings}
         initialTab={settingsInitialTab}
         initialEntryColumnId={settingsEntryColumnId}
+        initialStaleColumnId={settingsStaleColumnId}
         initialSetting={settingsInitialSetting}
         focusFirstStoppedWebhook={webhookDeepLink}
         webhookTakeOverReturn={webhookTakeOverReturn}
@@ -5116,7 +5130,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
-            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
@@ -6250,6 +6263,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         );
       })()}
 
+      {whyStaleCardId !== null && (() => {
+        const whyCard = board.cards.find((c) => c.id === whyStaleCardId);
+        const whyColumn = whyCard && board.columns.find((c) => c.id === whyCard.column);
+        // The card or column vanished (a live update): close instead of leaving a dead id.
+        if (!whyCard || !whyColumn) { queueMicrotask(() => setWhyStaleCardId(null)); return null; }
+        return (
+          <StaleWhyDialog
+            card={whyCard}
+            column={whyColumn}
+            boardStalenessDays={board.staleness_threshold_days ?? 14}
+            userDateFormat={userDateFormat}
+            canConfigureColumns={isAdmin}
+            onClose={() => setWhyStaleCardId(null)}
+            onChange={isAdmin ? () => openStalenessForColumn(whyColumn.id) : undefined}
+          />
+        );
+      })()}
       {deleteTargetIds && (() => {
         const delCards = deleteTargetIds.map((id) => board.cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
         return (
@@ -6361,7 +6391,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
-            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}

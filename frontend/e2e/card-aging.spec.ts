@@ -41,7 +41,7 @@ test.describe('card aging indicator', () => {
     expect(await staleCard.evaluate((el) => (el as HTMLElement).style.borderColor)).toBe('')
 
     // The status line states the idle days, not just "Stale" (#2272).
-    await expect(staleCard.getByTestId('card-status-line')).toHaveText(/^Stale \d+d$/)
+    await expect(staleCard.getByTestId('card-status-line')).toHaveText(/^Stale(: \d+ days? in .+| \d+d)$/)
 
     // Regression guard: the fresh card has no aging overlay at all.
     const freshCard = page.getByText(CARD.title).first().locator('xpath=ancestor::div[contains(@class, "rounded-md")][1]')

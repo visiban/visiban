@@ -110,6 +110,8 @@ interface Props {
   initialSetting?: string;
   /** #1923: Column settings' "Edit in Board settings › Rules" deep link (#3115) selects this column (with `initialTab="rules"`). */
   initialEntryColumnId?: number;
+  /** #3200: the stale dialog's Change link focuses this column's "Stale after" field (with `initialTab="rules"`). */
+  initialStaleColumnId?: number;
   /** #863 — opened from a `webhook_disabled` notification: the Webhooks tab focuses the first webhook that was turned off automatically. */
   focusFirstStoppedWebhook?: boolean;
   /** #2057 — the latest `webhook.changed` frame; the Webhooks tab refetches on each. */
@@ -285,7 +287,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -1240,7 +1242,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // #2931: `initialSetting` seeds the jump once, on mount, so the same highlight
   // effect that serves Find a setting serves a deep link.
   const [pendingJump, setPendingJump] = useState<SettingEntry | null>(
-    () => (initialSetting ? SETTINGS_INDEX.find((e) => e.target === initialSetting) ?? null : null),
+    // #3200: a column given too means the Stale section focuses that column's own field; the heading
+    // scroll and ring would pull it out of view on a board with many columns.
+    () => (initialSetting && initialStaleColumnId === undefined ? SETTINGS_INDEX.find((e) => e.target === initialSetting) ?? null : null),
   );
   const highlightTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(highlightTimerRef.current), []);
@@ -2134,6 +2138,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 isAdmin={isAdmin}
                 draft={stalenessDraft}
                 onDraftChange={setStalenessDraft}
+                initialColumnId={initialStaleColumnId}
                 onSaveBoardDays={async (days) => {
                   const updated = await patchBoard(board.id, { staleness_threshold_days: days });
                   onMergeBoardFields?.({ staleness_threshold_days: updated.staleness_threshold_days });

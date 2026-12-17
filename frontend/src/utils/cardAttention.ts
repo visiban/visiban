@@ -11,6 +11,7 @@
 import {
   BLOCKED_LABEL_REASON_MAX, blockedElapsedMs, formatBlockedDuration, isManuallyBlocked,
 } from "./blockedState";
+import { staleCardFace } from "./staleness";
 import type { CardStatusLine, PlannedStatusLine } from "./cardStatusLine";
 
 export type AttentionKind =
@@ -138,7 +139,7 @@ export function staleCallout(
   if (!lead || !CALLOUT_LEADS.has(lead.kind) || !serverStale) return null;
   if (aging.stage !== "stale2x" && aging.stage !== "stale3x") return null;
   const d = Math.max(0, aging.idleDays);
-  return { text: `Stale ${d}d`, shortText: `${d}d`, srPrefix: "Stale " };
+  return { text: staleCardFace(d, undefined, true), shortText: `${d}d`, srPrefix: "Stale " };
 }
 
 /** The whole lead line as words, callout included (`Due in 2 days · Stale 43d`). */

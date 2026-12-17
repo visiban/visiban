@@ -29,24 +29,24 @@ describe("column stale clock (#2918)", () => {
   it("keeps the warning point before the threshold and the column name (#3177)", () => {
     const aging = agingTint("2026-06-20T12:00:00Z", 14, 50, NOW);
     const text = formatAgingTooltip(aging, 14, 50, false, 0, false, { name: "Review", summary: staleSummary(14, "column", "fresh") });
-    expect(text).toBe("Goes stale after 14 days without movement (set on this column) · Idle 10 days · warning at 7d · Review: age counts from entering the column");
+    expect(text).toBe("Goes stale after 14 days without movement (set on this column) · warning at 7d · Age counts from when the card entered the column");
   });
 
   it("omits the multiple when the tint is stale but the server says not stale (#3177)", () => {
     const aging = agingTint("2026-06-15T12:00:00Z", 14, 50, NOW);
     const text = formatAgingTooltip(aging, 14, 50, false, 0, false, { name: "Review", summary: staleSummary(14, "column", "fresh") });
-    expect(text).toBe("Goes stale after 14 days without movement (set on this column) · Idle 15 days · Review: age counts from entering the column");
+    expect(text).toBe("Goes stale after 14 days without movement (set on this column) · Age counts from when the card entered the column");
   });
 
   it("names the column and the source in the tooltip", () => {
     const aging = agingTint("2026-06-15T12:00:00Z", 14, 50, NOW);
     const text = formatAgingTooltip(aging, 14, 50, true, 0, false, { name: "Review", summary: staleSummary(14, "column", "stale") });
-    expect(text).toContain("Stale after 14 days without movement (set on this column) · Idle 15 days · 1.0× the 14d threshold · Review: age counts from entering the column");
+    expect(text).toContain("Stale after 14 days without movement (set on this column) · 1.0× the 14d threshold · Age counts from when the card entered the column");
     expect(staleSourceLabel("board")).toBe("board default");
   });
 
   it("names the column's threshold in the cue", () => {
     render(<AgingCue stage="stale" idleDays={15} thresholdDays={14} columnName="Review" />);
-    expect(screen.getByRole("img", { name: "Idle 15 days, past the 14-day stale threshold for Review" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Stale: 15 days in Review" })).toBeInTheDocument();
   });
 });

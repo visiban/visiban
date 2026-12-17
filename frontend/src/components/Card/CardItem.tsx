@@ -8,7 +8,8 @@ import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSu
 import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
-import { effectiveStaleDays, staleSummary, staleReaderFact } from "../../utils/staleness";
+import { staleClock, staleWhyText } from "../../utils/staleClock";
+import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
@@ -310,6 +311,14 @@ const LONG_PRESS_CLICK_GUARD_MS = 700;
 const longPressPeekPending = { id: 0, at: 0 };
 const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
+/**
+ * The due-date text that shares the status line (about "Overdue Nov 12"), reserved before the 180px check (#3200).
+ * An estimate, not a measurement: it was picked by hand while building #3200 (about the width of "Overdue Nov 12"
+ * at `text-xs` plus the gap) and never measured against every date format or locale, so a longer due-date label can
+ * exceed it and the long face may then be kept one step too long. Re-measure if the date formats change.
+ */
+const STALE_DUE_RESERVE_PX = 90;
+
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
@@ -569,11 +578,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const thresholdDays = columnDays ?? staleness_threshold_days;
   const aging = agingTint(inDoneColumn || columnDays === null ? null : agingReference(card), thresholdDays, stale_warning_pct);
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
+  const releasedOn = staleColumn ? staleClock(card, staleColumn as Column, userDateFormat)?.releasedOn ?? null : null;
   const agingTooltip = overlayClass !== null
     ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
         staleColumn && (canConfigureColumns
-          ? { name: staleColumn.name, summary: staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") }
-          : { name: staleColumn.name, reader: true, summary: staleReaderFact(aging.idleDays, staleColumn.name, columnDays, card.is_stale) }))
+          ? { name: staleColumn.name, releasedOn, summary: staleWhyText(card, staleColumn as Column, staleness_threshold_days, userDateFormat, true) ?? staleSummary(columnDays, staleColumn.staleness_source, card.is_stale ? "stale" : "fresh") }
+          : { name: staleColumn.name, reader: true, releasedOn, summary: staleReaderFact(aging.idleDays, staleColumn.name, columnDays, card.is_stale) }))
     : null;
   const hoverContentShown = peekVisible || (showTooltip && !!overlayClass && !!agingTooltip);
   hoverContentRef.current = hoverContentShown;
@@ -670,6 +680,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // AgingCue glyph and has no status line.
   // The compact layout's stale signal stays the AgingCue glyph before the title (#1843), so its lead
   // never takes the stale rung (one stale glyph per card, not two).
+  // #3200: the stale line reads "Stale: 14 days in Review" and drops to "Stale 14d" only when less than
+  // STALE_FACE_MIN_PX is left after the due date. Measured from the card body's width, so it switches once
+  // (0 = unknown, before layout and in jsdom: the long form). Observed only on a card that can show it.
+  const faceWidth = useContentWidth(bodyRef, !compact && !oneRow && card.is_stale && !inDoneColumn);
+  const shortFace = staleFaceIsShort(faceWidth > 0 ? faceWidth - (dueInfo ? STALE_DUE_RESERVE_PX : 0) : 0);
   const statusUrgency = classifyCardUrgency({ due_date: activeDue, closed: cardClosed, is_stale: !compact && card.is_stale && !inDoneColumn, last_moved_at: null }, urgencyNow);
   const status = statusUrgency && (statusUrgency.kind === "overdue" || statusUrgency.kind === "due-soon" || statusUrgency.kind === "stale")
     ? buildCardStatusLine({
@@ -679,6 +694,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
         dueDate: sections.due_date ? card.due_date : null,
         dueLabel: dueInfo?.label ?? null,
         idleDays: aging.stage !== "none" ? aging.idleDays : 0,
+        columnName: staleColumn?.name,
+        shortFace,
       })
     : null;
   // #2371: the planned-child line, only when there is no overdue, due-soon or stale line.
@@ -797,7 +814,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-status-line"
       data-status-kind={status.kind}
-      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${statusToneClass}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold min-w-0 max-w-full break-words ${statusToneClass}`}
       title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
