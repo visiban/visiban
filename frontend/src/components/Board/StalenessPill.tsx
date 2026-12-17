@@ -161,7 +161,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
         {staleFact(days)}
       </h2>
       {days === null ? (
-        <p className="text-xs text-fg-secondary">Cards in {columnName} show no Stale callout or aging cue, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>
+        <p className="text-xs text-fg-secondary">Cards in {columnName} show no stale label or aging color, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>
       ) : (
         <>
           <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardStaleDays(boardDays))}.</p>

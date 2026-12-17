@@ -157,7 +157,10 @@ export function formatAgingTooltip(
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
   const parts: string[] = [];
-  if (aging.stage === "warning") {
+  if (column) {
+    // #3177: lead with the shared stale sentence; the ramp numbers (warning at, multiples) would restate it.
+    parts.push(column.summary, `Idle ${aging.idleDays} days`, "age counts from entering the column");
+  } else if (aging.stage === "warning") {
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never
     // exceed "Idle" (rounding put 10.5d at "11d" while a 10.6d card was tinted).
@@ -169,7 +172,6 @@ export function formatAgingTooltip(
   } else {
     parts.push(`Idle ${aging.idleDays}d`, `stale at ${thresh}d`);
   }
-  if (column) parts.push(`${column.name}: ${column.summary}`, "age counts from entering the column");
   if (isStaleStage(aging.stage) && (blockerCount > 0 || manuallyBlocked)) {
     const byCards = blockerCount === 1 ? "1 card" : `${blockerCount} cards`;
     parts.push(

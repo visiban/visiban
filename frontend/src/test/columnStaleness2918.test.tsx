@@ -29,7 +29,7 @@ describe("column stale clock (#2918)", () => {
   it("names the column and the source in the tooltip", () => {
     const aging = agingTint("2026-06-15T12:00:00Z", 14, 50, NOW);
     const text = formatAgingTooltip(aging, 14, 50, true, 0, false, { name: "Review", summary: staleSummary(14, "column", "stale") });
-    expect(text).toContain("the 14d threshold · Review: Stale: no movement in 14 days (set on this column) · age counts from entering the column");
+    expect(text).toContain("Stale: over 14 days without movement (set on this column) · Idle 15 days · age counts from entering the column");
     expect(staleSourceLabel("board")).toBe("board default");
   });
 

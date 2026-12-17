@@ -31,7 +31,7 @@ export function staleSourceLabel(source: Column["staleness_source"]): string {
 /**
  * The one wording of the stale fact (#3177), shared by the column header pill (tooltip, popover
  * title, accessible name), the card's aging tooltip and the opened card's Status row, so the
- * three never differ. It leads with what happened to the card ("No movement in 14 days"), not
+ * three never differ. It leads with what happened to the card ("Cards go stale after 14 days without movement"), not
  * with threshold jargon; the source follows in `staleSummary`, and the full number-and-source
  * explanation sits behind "Why is this stale?". `limit` is days, `null` = never stale.
  * - `rule`: the column's rule; `stale`: a card past it; `fresh`: a card not there yet.
@@ -41,9 +41,9 @@ export type StaleState = "rule" | "stale" | "fresh";
 export function staleFact(limit: number | null, state: StaleState = "rule"): string {
   if (limit === null) return "Never goes stale";
   const span = `${limit} ${limit === 1 ? "day" : "days"}`;
-  if (state === "stale") return `Stale: no movement in ${span}`;
-  if (state === "fresh") return `Goes stale after no movement in ${span}`;
-  return `No movement in ${span} makes a card stale`;
+  if (state === "stale") return `Stale: over ${span} without movement`;
+  if (state === "fresh") return `Goes stale after ${span} without movement`;
+  return `Cards go stale after ${span} without movement`;
 }
 
 /** `staleFact` plus where the number comes from: "No movement in 14 days makes a card stale (set on this column)". */

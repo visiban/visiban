@@ -17,10 +17,10 @@ describe("stale wording helper (#3177)", () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
-    [14, "rule", "No movement in 14 days makes a card stale"],
-    [1, "rule", "No movement in 1 day makes a card stale"],
-    [14, "stale", "Stale: no movement in 14 days"],
-    [14, "fresh", "Goes stale after no movement in 14 days"],
+    [14, "rule", "Cards go stale after 14 days without movement"],
+    [1, "rule", "Cards go stale after 1 day without movement"],
+    [14, "stale", "Stale: over 14 days without movement"],
+    [14, "fresh", "Goes stale after 14 days without movement"],
     [null, "rule", "Never goes stale"],
     [null, "stale", "Never goes stale"],
   ] as const)("staleFact(%s, %s)", (limit, state, text) => {
@@ -28,7 +28,7 @@ describe("stale wording helper (#3177)", () => {
   });
 
   it("leads with the fact and keeps the jargon-free source after it", () => {
-    expect(staleSummary(7, "board", "fresh")).toBe("Goes stale after no movement in 7 days (board default)");
+    expect(staleSummary(7, "board", "fresh")).toBe("Goes stale after 7 days without movement (board default)");
     expect(staleSourceLabel("never")).toBe("set on this column");
     expect(staleSourceLabel("done")).toBe("board default");
   });
