@@ -111,13 +111,19 @@ interface Props {
   /** The item count once loaded, null while loading or after a failed read (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
   formatDate: (iso: string) => string;
+  /**
+   * The card sheet's section heading already says "Links and files" (#3175):
+   * the label is kept for the region's name and the count, but visually
+   * hidden and not a heading, so neither the eye nor the heading list gets it twice.
+   */
+  headingHidden?: boolean;
 }
 
 export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate, onCountChange,
+    demoReason, refreshSignal = 0, formatDate, onCountChange, headingHidden = false,
   } = props;
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -265,11 +271,18 @@ export default function LinksAndFiles(props: Props) {
 
   return (
     <section ref={sectionRef} aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className={`flex items-center gap-2 ${headingHidden ? "justify-end" : "justify-between"} ${headingHidden && !(writable && items.length > 0) ? "" : "mb-2"}`}>
+        {headingHidden ? (
+          <span id={`links-files-${cardId}`} className="sr-only">
+            Links and files
+            {!loading && !loadFailed && <span data-testid="links-files-count"> {items.length}</span>}
+          </span>
+        ) : (
         <h3 id={`links-files-${cardId}`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
           Links and files
           {!loading && !loadFailed && <span className="ml-1.5 normal-case font-normal" data-testid="links-files-count">{items.length}</span>}
         </h3>
+        )}
         {writable && items.length > 0 && (
           <div className="flex items-center gap-1.5">
             <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={startAdd}>Add link</button>

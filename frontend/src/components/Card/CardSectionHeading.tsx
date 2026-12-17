@@ -1,0 +1,52 @@
+import type { CardTabSectionKey } from "./cardTabSections";
+
+interface Props {
+  sectionKey: CardTabSectionKey;
+  /** The label's id: the section landmark is named by the label alone, never the count. */
+  id: string;
+  /** The id of the section body this heading shows and hides. */
+  bodyId: string;
+  label: string;
+  /** "2/5" or "3"; omitted while unknown, like the section chips. */
+  count?: string;
+  open: boolean;
+  onToggle: () => void;
+}
+
+/**
+ * A Card-tab section heading that is also its disclosure (#3175): an h3
+ * holding one button with `aria-expanded` and `aria-controls`, the WAI-ARIA
+ * disclosure pattern, so the heading list and the Tab order both reach it and
+ * a screen reader hears "About, expanded". The chevron is the visual state
+ * cue (fg-tertiary, at least 3:1); the count follows the `Label N` rule and
+ * stays visible while collapsed, which is when it matters most.
+ */
+export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, open, onToggle }: Props) {
+  return (
+    <h3 className="text-sm font-semibold text-fg">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={onToggle}
+        data-testid={`card-section-toggle-${sectionKey}`}
+        className="group/section max-sm:min-h-11 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-0.5 text-left transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className={`h-3.5 w-3.5 shrink-0 text-fg-tertiary transition-transform group-hover/section:text-fg motion-reduce:transition-none ${open ? "" : "-rotate-90"}`}
+        >
+          <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+        </svg>
+        <span>
+          <span id={id}>{label}</span>
+          {/* A real space, so the name reads "Progress 2/5". */}
+          {count !== undefined && " "}
+          {count !== undefined && <span className="font-normal text-fg-tertiary">{count}</span>}
+        </span>
+      </button>
+    </h3>
+  );
+}

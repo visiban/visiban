@@ -9,6 +9,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, isBoardTreePointerEvent, useCardSheetPlacement } from "../../hooks/useCardSheetPlacement";
 import type { SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
+import { useCardSectionsOpenPref } from "../../hooks/useCardSectionsOpenPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
@@ -67,6 +68,7 @@ import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
 import SectionSkeleton from "./SectionSkeleton";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
+import CardSectionHeading from "./CardSectionHeading";
 import CardTimePerStage from "./CardTimePerStage";
 import CardStaleStatus from "./CardStaleStatus";
 import type { CardTabSectionKey } from "./cardTabSections";
@@ -249,6 +251,8 @@ const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, labe
 
 /** How long scroll tracking pauses after a chip jump starts its smooth scroll. */
 const CHIP_JUMP_SETTLE_MS = 1000;
+/** #3175: the chip row hides only when the card fits with this much room to spare, so rounding never makes it flicker. */
+const CHIP_ROW_HIDE_SLACK_PX = 4;
 /** A section is "in view" once its top is this far below the scroll body's top (under the chip bar). */
 const SECTION_ACTIVE_OFFSET_PX = 72;
 
@@ -378,6 +382,23 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
+  // #3175: which sections are open. The user's own choice (About only until
+  // they change it) is remembered per user; a section a jump opened (a chip,
+  // a key fact, "Why is this stale?") stays open for this card only, because
+  // reaching a section is not choosing to keep it open.
+  const [storedOpenSections, setStoredSectionOpen] = useCardSectionsOpenPref(currentUser?.id);
+  const [revealedSections, setRevealedSections] = useState<ReadonlySet<CardTabSectionKey>>(() => new Set());
+  const isSectionOpen = (key: CardTabSectionKey) => storedOpenSections.has(key) || revealedSections.has(key);
+  const revealSection = (key: CardTabSectionKey) =>
+    setRevealedSections((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+  const toggleSection = (key: CardTabSectionKey) => {
+    const open = !isSectionOpen(key);
+    setStoredSectionOpen(key, open);
+    if (!open) setRevealedSections((prev) => { if (!prev.has(key)) return prev; const next = new Set(prev); next.delete(key); return next; });
+  };
+  // #3175: the chip row shows only when the Card tab's content is taller than
+  // the body. Measured with the body shadows below, on the same observer.
+  const [chipsNeeded, setChipsNeeded] = useState(false);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
@@ -695,6 +716,22 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const above = el.scrollTop > 0;
     const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
     setBodyShadows((p) => (p.above === above && p.below === below ? p : { above, below }));
+    // #3175: does the content, without the chip row, overflow the body? While
+    // the row is shown, the height it adds (its box, its negative margins and
+    // the column gap) is taken off first, so a card that fits only without the
+    // row loses it. Hiding needs a few pixels of room to spare
+    // (CHIP_ROW_HIDE_SLACK_PX), so rounding can never toggle the row back and
+    // forth at the boundary.
+    const bar = el.querySelector<HTMLElement>('[data-testid="card-section-chips"]');
+    let added = 0;
+    if (bar) {
+      const cs = getComputedStyle(bar);
+      const gap = bar.parentElement ? parseFloat(getComputedStyle(bar.parentElement).rowGap) || 0 : 0;
+      added = bar.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) + gap;
+    }
+    const content = el.scrollHeight - added;
+    const needed = bar ? content > el.clientHeight - CHIP_ROW_HIDE_SLACK_PX : content > el.clientHeight + 1;
+    setChipsNeeded((p) => (p === needed ? p : needed));
   };
   // Content height changes (a section loads, the history timeline fills in)
   // without a scroll event; observe it rather than measuring every render.
@@ -1660,6 +1697,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   useEffect(() => {
     if (!whyStaleRequest) return;
     setTab("details");
+    // The stale row is in Progress; a collapsed Progress opens for this card (#3175).
+    setRevealedSections((prev) => (prev.has("progress") ? prev : new Set(prev).add("progress")));
     setStaleFocus(whyStaleRequest);
   }, [whyStaleRequest]);
   const clearStaleFocus = useCallback(() => setStaleFocus(undefined), []);
@@ -1795,6 +1834,15 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const run = () => {
     const section = bodyScrollRef.current?.querySelector<HTMLElement>(`[data-fact-section="${target}"]`);
     if (!section) return;
+    // #3175: a target in a collapsed section opens that section for this card,
+    // then the jump runs again after the render that shows it.
+    const collapsedBody = section.closest<HTMLElement>("[data-card-section-body]");
+    if (collapsedBody?.hidden) {
+      const key = collapsedBody.dataset.cardSectionBody as CardTabSectionKey;
+      setRevealedSections((prev) => new Set(prev).add(key));
+      setPendingJump({ target, n: pendingJump.n + 1, tint });
+      return;
+    }
     if (typeof section.scrollIntoView === "function") {
       // Instant under reduced motion; the body's scroll-padding keeps the
       // target clear of the top fade.
@@ -1879,6 +1927,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // it passes on the way (or to the last one, for a section that cannot
     // reach the top), so scroll tracking pauses briefly.
     chipJumpUntil.current = Date.now() + CHIP_JUMP_SETTLE_MS;
+    // A chip leads to a section's content (#3175): a collapsed one opens for
+    // this card, committed before the scroll so the target has its height.
+    if (!isSectionOpen(key)) flushSync(() => revealSection(key));
     const el = sectionRefs.current[key];
     if (el && typeof el.scrollIntoView === "function") {
       el.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
@@ -2497,8 +2548,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 />
               </div>
 
-              {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them. */}
-              <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} />
+              {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
+                  Only when the content is taller than the body (#3175): a short card needs no navigation. */}
+              {chipsNeeded && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} />}
 
               <section
                 ref={(el) => { sectionRefs.current.about = el; }}
@@ -2506,7 +2558,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-about-${card.id}`}
                 className="flex flex-col gap-6 pt-3"
               >
-                <h3 id={`card-section-about-${card.id}`} className="text-sm font-semibold text-fg">About</h3>
+                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} onToggle={() => toggleSection("about")} />
+              {/* #3175: the body stays mounted while collapsed (`hidden`), so its fetches, counts and drafts keep running.
+                  The `hidden` class goes with the attribute: a `flex` class would otherwise override it and show the body. */}
+              <div id={`card-section-about-body-${card.id}`} data-card-section-body="about" hidden={!isSectionOpen("about")} className={`${isSectionOpen("about") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Description */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
@@ -2794,6 +2849,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   renders its own trailing divider; with none registered nothing renders at all. */}
               <CardExtensionSections boardId={board.id} cardId={localCard.id} userDateFormat={userDateFormat} />
 
+              </div>
               </section>
 
               <section
@@ -2802,7 +2858,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={`card-section-progress-${card.id}`}
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-                <h3 id={`card-section-progress-${card.id}`} className="text-sm font-semibold text-fg">Progress</h3>
+                <CardSectionHeading sectionKey="progress" id={`card-section-progress-${card.id}`} bodyId={`card-section-progress-body-${card.id}`} label="Progress" count={sectionChips.find((c) => c.key === "progress")?.count} open={isSectionOpen("progress")} onToggle={() => toggleSection("progress")} />
+              <div id={`card-section-progress-body-${card.id}`} data-card-section-body="progress" hidden={!isSectionOpen("progress")} className={`${isSectionOpen("progress") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* Definition of done (#1101): the current column's policy, shown
                   for reference to every reader. Display-only — it never blocks
                   moving the card out — so bullets, not boxes that read as
@@ -3015,14 +3072,18 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
               <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} focusRequest={staleFocus} onFocused={clearStaleFocus} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} />
+              </div>
               </section>
 
-              {/* Links and files is a region of its own (LinksAndFiles), so this wrapper is a plain div. */}
+              {/* Links and files is a region of its own (LinksAndFiles), so this wrapper is a plain div.
+                  Its heading here is the disclosure (#3175); the region keeps its name from a hidden label. */}
               <div
                 ref={(el) => { sectionRefs.current.links = el; }}
                 data-card-section="links"
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
+                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} open={isSectionOpen("links")} onToggle={() => toggleSection("links")} />
+              <div id={`card-section-links-body-${card.id}`} data-card-section-body="links" hidden={!isSectionOpen("links")} className={`${isSectionOpen("links") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* MR/PR link (#352) — first in Links and files, above the list that
                   repeats its reference. Renders its own trailing divider, and
                   nothing at all for a read-only reader when no link is set.
@@ -3056,8 +3117,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
+                headingHidden
               />
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
+              </div>
               </div>
 
               {cardSections.relations && (
@@ -3067,7 +3130,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
                 className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
               >
-                {showConnectedHeading && <h3 id={`card-section-connected-${card.id}`} className="text-sm font-semibold text-fg">Connected</h3>}
+                {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} open={isSectionOpen("connected")} onToggle={() => toggleSection("connected")} />}
+              {/* Hidden only behind its heading: with no heading there is nothing to show or toggle. */}
+              <div id={`card-section-connected-body-${card.id}`} data-card-section-body="connected" hidden={showConnectedHeading && !isSectionOpen("connected")} className={`${showConnectedHeading && !isSectionOpen("connected") ? "hidden" : "flex"} flex-col gap-6`}>
               {/* Relations (#449) — the whole of the Connected section, last on the
                   Card tab (#2905). The panel renders its own trailing divider,
                   and renders nothing at all for a reader with no relations to
@@ -3100,6 +3165,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
               {/* Add child moved to the Children tab (#2209). */}
 
+              </div>
               </section>
               )}
 

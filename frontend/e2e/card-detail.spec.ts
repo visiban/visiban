@@ -696,6 +696,11 @@ test.describe('card detail sheet — section chips (#2905)', () => {
     await page.getByText(CARD.title).first().click()
     const dialog = page.getByRole('dialog')
     const chips = dialog.getByRole('toolbar', { name: 'Jump to section' })
+    // #3175: About opens alone; open the rest so the card is taller than the body and the chips show.
+    for (const key of ['progress', 'links', 'connected']) {
+      const toggle = dialog.getByTestId(`card-section-toggle-${key}`)
+      if (await toggle.count()) await toggle.click()
+    }
     await expect(chips).toBeVisible({ timeout: 5_000 })
     await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: /^Time per stage: / })).toBeVisible()
     const progress = chips.getByRole('button', { name: /^Progress/ })
@@ -712,3 +717,64 @@ test.describe('card detail sheet — section chips (#2905)', () => {
     expect(sectionBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height - 1)
   })
 })
+
+// #3175: the Card tab opens on About with the other sections collapsed, a short card has no chip row,
+// a heading is a keyboard disclosure, and the choice is remembered for the next card. Phone, tablet, desktop.
+for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+  test.describe(`Card tab sections at ${viewport.width}px (#3175)`, () => {
+    test.use({ viewport })
+    test.beforeEach(async ({ page }) => { await routeTwoCardBoard(page) })
+
+    test('opens on About, Enter toggles a section, chips only while the card overflows, and it is remembered', async ({ page }) => {
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.getByRole('dialog')
+      const chips = dialog.getByRole('toolbar', { name: 'Jump to section' })
+      const about = dialog.getByTestId('card-section-toggle-about')
+      const progress = dialog.getByTestId('card-section-toggle-progress')
+      await expect(about).toHaveAttribute('aria-expanded', 'true', { timeout: 5_000 })
+      await expect(progress).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog.getByTestId('card-section-toggle-links')).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog.getByTestId('card-time-per-stage')).toBeHidden()
+      // The heading is a level-3 heading holding the disclosure button.
+      await expect(dialog.getByRole('heading', { level: 3, name: /^Progress/ }).getByRole('button')).toHaveAttribute('aria-controls', /card-section-progress-body-/)
+      if (viewport.width < 640) expect((await progress.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      // This card's About is taller than the rest of the body, so the chips show (a long card).
+      await expect(chips).toBeVisible()
+      await about.focus()
+      await page.keyboard.press('Enter')
+      await expect(about).toHaveAttribute('aria-expanded', 'false')
+      if (viewport.width >= 640) {
+        // Collapsed, it fits the sheet and the chips go.
+        await expect(chips).toHaveCount(0)
+      } else {
+        // The phone sheet's body is short enough that the collapsed card still overflows: chips as
+        // before, and ← → still move between them, opening the section they land on.
+        await expect(chips).toBeVisible()
+        const first = chips.getByRole('button').first()
+        await first.focus()
+        await page.keyboard.press('ArrowRight')
+        await expect(chips.getByRole('button', { name: /^Progress/ })).toBeFocused()
+        await expect(progress).toHaveAttribute('aria-expanded', 'true')
+        await page.keyboard.press('ArrowLeft')
+        await expect(first).toBeFocused()
+        // A chip's reveal is for this card only; collapse it again for the steps below.
+        await progress.click()
+        await expect(progress).toHaveAttribute('aria-expanded', 'false')
+      }
+      await progress.focus()
+      await page.keyboard.press('Enter')
+      await expect(progress).toHaveAttribute('aria-expanded', 'true')
+      await expect(dialog.getByTestId('card-time-per-stage')).toBeVisible()
+      await page.keyboard.press('Space')
+      await expect(progress).toHaveAttribute('aria-expanded', 'false')
+      await page.keyboard.press('Enter')
+      // Remembered: the next open (here after a reload) starts with About collapsed and Progress open.
+      await page.reload()
+      await page.getByText(CARD.title).first().click()
+      const again = page.getByRole('dialog')
+      await expect(again.getByTestId('card-section-toggle-progress')).toHaveAttribute('aria-expanded', 'true', { timeout: 5_000 })
+      await expect(again.getByTestId('card-section-toggle-about')).toHaveAttribute('aria-expanded', 'false')
+    })
+  })
+}

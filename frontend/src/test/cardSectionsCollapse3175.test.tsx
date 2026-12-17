@@ -1,0 +1,287 @@
+/**
+ * #3175: the Card tab opens on About with the other sections collapsed, each section heading is a
+ * disclosure, the open sections are remembered per user, and the section chip row shows only on a card
+ * whose content is taller than the body. cardDetail.test.tsx opens every section on purpose; this file
+ * runs the real default.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
+import CardDetail from '../components/Card/CardDetail'
+import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { useCardSectionsOpenPref, cardSectionsOpenKey } from '../hooks/useCardSectionsOpenPref'
+import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
+
+vi.mock('../api/cards', () => ({
+  // Time per stage (#2905): the Progress section reads the card's movements on mount.
+  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
+  getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
+  blockCard: vi.fn(),
+  unblockCard: vi.fn(),
+  getCardBlocks: vi.fn().mockResolvedValue([]),
+  getCardParent: vi.fn().mockResolvedValue(null),
+  getParentBoards: vi.fn().mockResolvedValue([]),
+  deleteCard: vi.fn(),
+  archiveCard: vi.fn(),
+  getCardComments: vi.fn().mockResolvedValue([]),
+  getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [], counts: { move: 0, gate: 0, comment: 0, field: 0, checklist: 0, attachment: 0, system: 0 } }),
+  addCardComment: vi.fn(),
+  deleteComment: vi.fn(),
+  updateCard: vi.fn(),
+  getCardAttachments: vi.fn().mockResolvedValue([]),
+  getCardReferences: vi.fn().mockResolvedValue([]),
+  uploadCardAttachment: vi.fn(),
+  deleteCardAttachment: vi.fn(),
+  getChecklist: vi.fn().mockResolvedValue([]),
+  addChecklistItem: vi.fn(),
+  updateChecklistItem: vi.fn(),
+  deleteChecklistItem: vi.fn(),
+  getCardRelations: vi.fn().mockResolvedValue([]),
+  addCardRelation: vi.fn(),
+  deleteCardRelation: vi.fn(),
+  searchCards: vi.fn().mockResolvedValue([]),
+  // The Dimensions section (#2617) reads the card's activity rows for its history lines.
+  getCardActivities: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('../api/boards', () => ({ createLabel: vi.fn() }))
+vi.mock('../components/Card/ActivityTabPanel', () => ({ default: () => <div>Activity</div> }))
+vi.mock('../components/Card/MentionTextarea', () => ({
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <textarea data-testid="mention-textarea" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}))
+vi.mock('../components/Card/RichTextEditor', () => ({
+  default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
+}))
+
+import { getChecklist } from '../api/cards'
+
+const alex: User = {
+  id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
+  display_name: 'Alex Brown', is_site_admin: false, must_change_password: false, must_change_username: false,
+}
+
+function makeCard(overrides: Partial<Card> = {}): Card {
+  return {
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Test Card', description: 'A test card',
+    priority: 'medium', assignee: null, labels: [], due_date: null, weight: 1, position: 0,
+    created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null,
+    attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+    custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    ...overrides,
+  }
+}
+
+
+function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
+  return {
+    health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
+    swimlane_rollup_field: null,
+    commitment_column_uid: null,
+    time_zone: null,
+    cards_can_have_children: false,
+    default_child_board: null,
+    parent_name_singular: "",
+    parent_name_plural: "",
+    id: 1, uid: 'boarduid0001', name: 'Test Board', description: '', group: null, group_name: null,
+    archived_card_count: 0,
+    columns: [
+      { id: 10, uid: 'coluid000001', name: 'Review', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null },
+      { id: 11, uid: 'coluid000002', name: 'Done', position: 1, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: true, policy: null },
+    ],
+    swimlanes: [{ id: 20, uid: 'laneuid00001', name: 'Platform', contact_email: '', notes: '', position: 0, color: '#6B7280', is_collapsed: false, created_at: '2026-01-01', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null }],
+    cards: [], labels: [],
+    members: [{ id: 1, user: alex, role: 'admin', is_moderator: false, joined_at: '' }],
+    staleness_threshold_days: 7, stale_warning_pct: 50, allowed_priorities: [],
+    enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false, show_wip_at_limit: false,
+    show_row_chip_field_names: true, lane_details_cap: 6, export_min_role: 'viewer', card_density: 'comfortable', is_starred: false,
+    created_at: '', updated_at: '', current_user_role: 'admin',
+    owner: { id: 1, username: 'jdoe', display_name: 'Jane Doe', avatar_url: '' },
+    capabilities: { movement_export: false }, share_token: null, share_token_expires_at: null, share_link_active: false,
+    custom_field_definitions: [], swimlane_custom_field_definitions: [],
+    ...overrides,
+  }
+}
+
+const baseProps = () => ({
+  card: makeCard(), board: makeBoard(), onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn(),
+})
+
+beforeEach(() => {
+  rememberCardDetailTab('details')
+  vi.clearAllMocks()
+})
+
+const toggle = (key: string) => screen.getByTestId(`card-section-toggle-${key}`)
+const body = (key: string) => document.getElementById(toggle(key).getAttribute('aria-controls') ?? '') as HTMLElement
+
+describe('Card tab sections: default and disclosure (#3175)', () => {
+  it('opens on About; Progress, Links and files and Connected start collapsed', () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    for (const key of ['progress', 'links', 'connected']) {
+      expect(toggle(key)).toHaveAttribute('aria-expanded', 'false')
+      expect(body(key)).not.toBeVisible()
+    }
+    expect(body('about')).toBeVisible()
+    // Each heading is an h3 holding the disclosure button, and the landmark keeps the bare label.
+    expect(screen.getByRole('heading', { level: 3, name: 'Progress' })).toContainElement(toggle('progress'))
+    expect(screen.getByRole('region', { name: 'Progress' })).toBeInTheDocument()
+  })
+
+  it('shows the Progress count on the collapsed heading, and the checklist stays mounted', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 1, text: 'One', is_checked: true, position: 0 },
+      { id: 2, text: 'Two', is_checked: false, position: 1 },
+    ])
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await waitFor(() => expect(toggle('progress')).toHaveTextContent('Progress 1/2'))
+    expect(screen.getByText('One')).not.toBeVisible()
+    fireEvent.click(toggle('progress'))
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('One')).toBeVisible()
+  })
+
+  it('collapses About too, leaving the first screen in place', () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(toggle('about'))
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('rich-text-editor')).not.toBeVisible()
+  })
+
+  it('keeps the comment box one tab away whatever the sections do', () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(toggle('about'))
+    fireEvent.click(screen.getByRole('tab', { name: /Comments and history/ }))
+    expect(screen.getByTestId('mention-textarea')).toBeVisible()
+  })
+})
+
+describe('Card tab sections: remembered per user (#3175)', () => {
+  it('opens the next card the way the user left the last one', () => {
+    const { unmount } = render(<CardDetail {...baseProps()} currentUser={alex} />)
+    fireEvent.click(toggle('progress'))
+    fireEvent.click(toggle('about'))
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual(['progress'])
+    unmount()
+    render(<CardDetail {...baseProps()} card={makeCard({ id: 2, title: 'Another card' })} currentUser={alex} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('does not carry one account\'s choice to another on the same device', () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['links']))
+    render(<CardDetail {...baseProps()} currentUser={{ ...alex, id: 8, username: 'sam' }} />)
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('links')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('opens Progress for "Why is this stale?" on this card only, without storing it', () => {
+    const { rerender, unmount } = render(<CardDetail {...baseProps()} currentUser={alex} />)
+    rerender(<CardDetail {...baseProps()} currentUser={alex} whyStaleRequest={1} />)
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+    expect(localStorage.getItem(cardSectionsOpenKey(alex.id))).toBeNull()
+    // Collapsing a section a jump opened closes it.
+    fireEvent.click(toggle('progress'))
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'false')
+    unmount()
+  })
+
+  it('opens a collapsed About for a key-fact jump into it, and focuses the field', async () => {
+    const dealField = {
+      id: 55, uid: 'cfuid000055', name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true,
+      is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
+      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+    } as CustomFieldDefinition
+    const card = makeCard({ custom_field_values: [{ field_definition: 55, value: '$40k' }] })
+    render(<CardDetail {...baseProps()} card={card} board={makeBoard({ custom_field_definitions: [dealField] })} currentUser={alex} />)
+    fireEvent.click(toggle('about'))
+    expect(toggle('about')).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Deal value $40k. Go to Deal value' }))
+    await waitFor(() => expect(toggle('about')).toHaveAttribute('aria-expanded', 'true'))
+    const field = document.querySelector('[data-fact-section="field:55"]') as HTMLElement
+    await waitFor(() => expect(field.contains(document.activeElement)).toBe(true))
+    // Opened for this card only: the stored choice is still "About collapsed".
+    expect(JSON.parse(localStorage.getItem(cardSectionsOpenKey(alex.id)) ?? 'null')).toEqual([])
+  })
+})
+
+describe('useCardSectionsOpenPref (#3175)', () => {
+  it('falls back to About only on a malformed or foreign value', () => {
+    localStorage.setItem(cardSectionsOpenKey(3), '{"about":true}')
+    expect([...renderHook(() => useCardSectionsOpenPref(3)).result.current[0]]).toEqual(['about'])
+    localStorage.setItem(cardSectionsOpenKey(3), 'not json')
+    expect([...renderHook(() => useCardSectionsOpenPref(3)).result.current[0]]).toEqual(['about'])
+    localStorage.setItem(cardSectionsOpenKey(3), '["links","bogus"]')
+    expect([...renderHook(() => useCardSectionsOpenPref(3)).result.current[0]]).toEqual(['links'])
+  })
+
+  it('still applies a choice when storage is blocked, and keys an anonymous reader apart', () => {
+    expect(cardSectionsOpenKey(null)).toBe('user:prefs:card-sections-open:anon')
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    const { result } = renderHook(() => useCardSectionsOpenPref(null))
+    expect([...result.current[0]]).toEqual(['about'])
+    act(() => result.current[1]('links', true))
+    expect(result.current[0].has('links')).toBe(true)
+    get.mockRestore()
+    set.mockRestore()
+  })
+})
+
+describe('Section chip row only on a long card (#3175)', () => {
+  let spies: { mockRestore: () => void }[] = []
+  afterEach(() => { spies.forEach((s) => s.mockRestore()); spies = [] })
+  const overflow = (scrollHeight: number, clientHeight: number) => {
+    spies.push(vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight))
+    spies.push(vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight))
+  }
+
+  it('has no chip row on a card that fits', () => {
+    overflow(400, 600)
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(screen.queryByRole('toolbar', { name: 'Jump to section' })).not.toBeInTheDocument()
+  })
+
+  it('shows the chips on a card taller than the body; Left and Right move and a jump opens the section for this card only', () => {
+    overflow(1600, 600)
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    const bar = screen.getByRole('toolbar', { name: 'Jump to section' })
+    const about = within(bar).getByTestId('card-section-chip-about')
+    about.focus()
+    fireEvent.keyDown(about, { key: 'ArrowRight' })
+    const progress = within(bar).getByTestId('card-section-chip-progress')
+    expect(progress).toHaveFocus()
+    expect(progress).toHaveAttribute('aria-current', 'true')
+    expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(progress, { key: 'ArrowLeft' })
+    expect(about).toHaveFocus()
+    fireEvent.keyDown(about, { key: 'ArrowLeft' })
+    expect(within(bar).getAllByRole('button').at(-1)).toHaveFocus()
+    // Reaching a section is not choosing to keep it open.
+    expect(localStorage.getItem(cardSectionsOpenKey(alex.id))).toBeNull()
+  })
+
+  it('re-measures when the content grows: a resize observer callback brings the chips in', () => {
+    let fire: () => void = () => {}
+    const RO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class { constructor(cb: () => void) { fire = cb } observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    try {
+      let tall = false
+      spies.push(vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => (tall ? 1600 : 400)))
+      spies.push(vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600))
+      render(<CardDetail {...baseProps()} currentUser={alex} />)
+      expect(screen.queryByRole('toolbar', { name: 'Jump to section' })).not.toBeInTheDocument()
+      tall = true
+      act(() => fire())
+      expect(screen.getByRole('toolbar', { name: 'Jump to section' })).toBeInTheDocument()
+      tall = false
+      act(() => fire())
+      expect(screen.queryByRole('toolbar', { name: 'Jump to section' })).not.toBeInTheDocument()
+    } finally {
+      globalThis.ResizeObserver = RO
+    }
+  })
+})
