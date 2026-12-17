@@ -18,7 +18,7 @@ Answer the question "should this still exist?" about a surface that already ship
 
 Ported from Blueprint (`macrodream/blueprint`, `.claude/skills/sunset-check/`) and adapted
 to Visiban: personas come from the root `CLAUDE.md`, decisions live in
-`docs/architecture/decisions.md`, and the reversibility check is the *Backward
+`docs/adr/`, and the reversibility check is the *Backward
 compatibility* section of `CLAUDE.md`. This skill decides **whether** a surface should go;
 it does not scan for deprecations whose removal window has already closed.
 
@@ -58,7 +58,7 @@ feature *as shipped*, and on a half-built surface those are different products.
    entry path a user could actually reach, that is the single most important finding in
    the run — say so in the first line of the report.
 2. **Read what the project claims about it** — `docs/features/`, `docs/administration/`,
-   `docs/api/`, `docs/architecture/decisions.md`, `README.md`, www.visiban.com copy if the
+   `docs/api/`, `docs/adr/`, `README.md`, www.visiban.com copy if the
    surface is marketed (the `visiban-www` repo), and the changelog entry that introduced it.
 3. **Diff claim against code** and classify the surface into exactly one of:
 

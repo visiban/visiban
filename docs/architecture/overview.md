@@ -6,7 +6,7 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 
 **Why it matters:** no microservices, queues, or search index: a self-hoster operates two datastores.
 
-**Go deeper:** [Data Model](data-model.md), [Deployment](deployment.md), [Technology Decisions](decisions.md).
+**Go deeper:** [Data Model](data-model.md), [Deployment](deployment.md), [Architecture Decision Records](../adr/index.md).
 
 ## System components
 

@@ -1396,7 +1396,7 @@ def _csv_custom_columns(fieldnames):
 
 
 # Opt-in field type inference for CSV import (#1527; decision record
-# ``csv-custom-field-type-inference`` in docs/architecture/decisions.md).
+# ``csv-custom-field-type-inference`` in docs/adr/0018-csv-custom-field-type-inference.md).
 # Deliberately narrow: a field's type is frozen once it holds a value (#1121),
 # so a column typed wrongly here could never be retyped without deleting its
 # values. Only shapes that the type's normalizer stores byte-for-byte are

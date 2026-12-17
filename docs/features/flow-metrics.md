@@ -13,7 +13,7 @@ Mark your done columns first, then read every flow number against the definition
 
 ## Flow metric definitions
 
-Every chart, API response and MCP tool uses these. The [flow metric definitions](../architecture/decisions.md#flow-metric-definitions) decision record has the full rules, including reopened cards, missing history, percentiles and time zones.
+Every chart, API response and MCP tool uses these. The [flow metric definitions](../adr/0014-flow-metric-definitions.md) decision record has the full rules, including reopened cards, missing history, percentiles and time zones.
 
 | Metric | Definition |
 |---|---|
@@ -98,7 +98,7 @@ Analytics includes archived cards as part of the historical record.
 - **Archive and restore events:** archiving ends a stay and restoring starts a new one, so the archived period is not counted as time in the stage, in either mode.
 - **Swimlane moves:** moving a card to another swimlane does not end its stay, in either mode.
 
-> **Changed in 1.3** — **Current** and **In period** (the [table modes](analytics.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
+> **Changed in 1.3** — **Current** and **In period** (the [table modes](analytics.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../adr/0014-flow-metric-definitions.md): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
 
 ## Terminology
 
