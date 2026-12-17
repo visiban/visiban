@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  cardSubColumnIndex, currentStopIndex, gatesOpen, getTrackStates, isDimensionField, isGatedStage, leftWithGatesOpenWarning,
+  cardSubColumnIndex, currentStopIndex, movedBetweenSteps, gatesOpen, getTrackStates, isDimensionField, isGatedStage, leftWithGatesOpenWarning,
   movementGateNote, moveStops, splitCellBySubColumn, stageSubColumns, subColumnCounts, subColumnNeighbors, trackStateLabel,
 } from '../utils/stages'
 import { applyStageRemap } from '../hooks/useBoard'
@@ -162,5 +162,25 @@ describe('applyStageRemap (#1102 column.updated remapped)', () => {
     expect(applyStageRemap(cards, undefined)).toBe(cards)
     expect(applyStageRemap(cards, [])).toBe(cards)
     expect(applyStageRemap(cards, [{ id: 1, gates_passed: 0, version: 1 }])).toBe(cards)
+  })
+})
+
+describe('movedBetweenSteps (#3201)', () => {
+  const stage = col({ id: 1, sub_columns: [sub(11, 0, 'Doing'), sub(12, 1, 'Ready')] })
+  const on = (g: number) => [card({ id: 7, column: 1, gates_passed: g })]
+  const done = [{ id: 7 }]
+  it('a move with no step on the same column is not a step move', () => {
+    expect(movedBetweenSteps(on(0), done, stage, undefined)).toBe(false)
+  })
+  it('a card on step 1 reordered without a step is not a step move', () => {
+    expect(movedBetweenSteps(on(1), done, stage, undefined)).toBe(false)
+  })
+  it('a real step change is a step move', () => {
+    expect(movedBetweenSteps(on(0), done, stage, 1)).toBe(true)
+    expect(movedBetweenSteps(on(1), done, stage, 0)).toBe(true)
+    expect(movedBetweenSteps(on(1), done, stage, 1)).toBe(false)
+  })
+  it('a column change is not a step move', () => {
+    expect(movedBetweenSteps([card({ id: 7, column: 2, gates_passed: 0 })], done, stage, 1)).toBe(false)
   })
 })

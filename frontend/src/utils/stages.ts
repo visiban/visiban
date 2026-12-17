@@ -47,7 +47,9 @@ export function movedBetweenSteps(
   gatesPassed?: number,
 ): boolean {
   if (stageSubColumns(column).length === 0) return false;
-  return before.some((b) => b.column === column.id && done.some((d) => d.id === b.id) && cardSubColumnIndex(b, column) !== (gatesPassed ?? 0));
+  // No step given on a same-column move: the server keeps the card's step, so a reorder or lane change is not a step move.
+  if (gatesPassed === undefined) return false;
+  return before.some((b) => b.column === column.id && done.some((d) => d.id === b.id) && cardSubColumnIndex(b, column) !== gatesPassed);
 }
 
 /** A cell's cards split per sub-column, each in `position` order. */

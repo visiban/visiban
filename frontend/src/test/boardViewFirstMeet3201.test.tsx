@@ -94,8 +94,11 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onClose }: { card: { title: string }; onClose: () => void }) => (
-    <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button></div>
+  default: ({ card, onClose, onMoveCard }: { card: { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown> }) => (
+    <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button>
+      <button onClick={() => { void onMoveCard?.(500, 11, 20, 0, 0) }}>Step Move</button>
+      <button onClick={() => { void onMoveCard?.(500, 11, 20, 3) }}>Reorder No Step</button>
+    </div>
   ),
 }))
 vi.mock('../components/Board/AddColumnModal', () => ({
@@ -298,6 +301,15 @@ describe('BoardView — first-meet tips wiring (#3201)', () => {
     expect(mockDismiss).not.toHaveBeenCalled()
   })
 
+  it('a move between a stage\'s steps through onMoveCard retires the tip; a same-column reorder without a step does not', async () => {
+    mockSearchParams = new URLSearchParams('card=500')
+    renderBoard('member', { cards: [{ ...CARD, gates_passed: 1 } as Card] })
+    await act(async () => { fireEvent.click(await screen.findByText('Reorder No Step')) })
+    expect(mockDismiss).not.toHaveBeenCalled()
+    await act(async () => { fireEvent.click(screen.getByText('Step Move')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))
+  })
+
   it('on a phone only the shown column\'s tip can claim the visit', async () => {
     phone.on = true
     renderBoard('member')
@@ -311,5 +323,14 @@ describe('BoardView — first-meet tips wiring (#3201)', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [{ ...COLUMNS[1], position: 0 }, { ...COLUMNS[0], position: 1 }], current_user_role: 'member', cards: [CARD] }) })
     render(<BoardView currentUser={member()} />)
     expect(screen.getByTestId('first-meet-tip').textContent).toContain('Review has steps inside it')
+  })
+
+  it('on a phone dismissing the tip returns focus to the shown column\'s tab', async () => {
+    phone.on = true
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [{ ...COLUMNS[1], position: 0 }, { ...COLUMNS[0], position: 1 }], current_user_role: 'member', cards: [CARD] }) })
+    render(<BoardView currentUser={member()} />)
+    fireEvent.keyDown(screen.getByTestId('first-meet-tip'), { key: 'Escape' })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))
+    expect(document.activeElement).toBe(document.querySelector('[role="tab"][data-phone-column="11"]'))
   })
 })

@@ -615,7 +615,7 @@ export default function PhoneBoard({
       )}
 
       {/* #3201 — the visit's first-meet tip, when the shown column is the first where its concept appears. */}
-      {tip && tip.columnId === column.id && <FirstMeetTip text={tip.text} onDismiss={tip.onDismiss} />}
+      {tip && tip.columnId === column.id && <FirstMeetTip text={tip.text} onDismiss={() => { tip.onDismiss(); document.getElementById(`${uid}-tab-${column.id}`)?.focus(); }} />}
 
       <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${column.id}`} className="flex flex-col gap-4">
         {swimlanes.length === 0 && <p className="text-sm text-fg-secondary">No swimlanes</p>}
