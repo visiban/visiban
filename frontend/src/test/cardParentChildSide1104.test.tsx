@@ -267,6 +267,7 @@ describe("CardParentSection (#1104)", () => {
   it("keeps the row and says so when unlink fails", async () => {
     vi.mocked(cardsApi.unlinkCardParent).mockRejectedValue({ response: { status: 500 } });
     render(<CardParentSection board={childBoard} card={makeCard({ parent: visibleParent })} canEdit />);
+    await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
     expect(await screen.findByText("Failed to unlink the parent. Please try again.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Initech: security review" })).toBeInTheDocument();
@@ -274,6 +275,7 @@ describe("CardParentSection (#1104)", () => {
 
   it("a store refresh of card.parent replaces the local result", async () => {
     const { rerender } = render(<CardParentSection board={childBoard} card={makeCard({ parent: visibleParent })} canEdit />);
+    await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
     await screen.findByRole("button", { name: "Link a parent" });
     rerender(<CardParentSection board={childBoard} card={makeCard({ parent: { hidden: true } })} canEdit />);
@@ -743,4 +745,48 @@ describe("CardParentSection Undo toast (#3222)", () => {
     expect(notify).not.toHaveBeenCalled();
     done();
   });
+
+  it("announces the unlink in the toast when the section unmounts with it (no parent board to offer)", async () => {
+    vi.mocked(cardsApi.getParentBoards).mockResolvedValue([]);
+    const { notify, done } = setup(visibleParent);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
+    await waitFor(() => expect(screen.queryByTestId("card-parent-section")).toBeNull());
+    expect(notify.mock.calls[0][0]).toMatchObject({ announce: true });
+    done();
+  });
+
+  it("keeps the toast silent while the section stays mounted (the status line announces)", async () => {
+    const { notify, done } = setup(visibleParent);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Unlink parent Initech: security review" }));
+    await screen.findByRole("button", { name: "Link a parent" });
+    expect(notify.mock.calls[0][0]).toMatchObject({ announce: false });
+    done();
+  });
+
+  it("disables Unlink until the parent boards list has loaded", async () => {
+    let resolveBoards!: (b: typeof boards) => void;
+    vi.mocked(cardsApi.getParentBoards).mockReturnValue(new Promise((res) => { resolveBoards = res; }));
+    const { done } = setup(visibleParent);
+    await act(async () => {});
+    const unlink = screen.getByRole("button", { name: "Unlink parent Initech: security review" });
+    expect(unlink).toBeDisabled();
+    await act(async () => { resolveBoards(boards); });
+    expect(unlink).toBeEnabled();
+    done();
+  });
+
+  it("enables Unlink when the boards list fails to load, with no Undo", async () => {
+    vi.mocked(cardsApi.getParentBoards).mockRejectedValue(new Error("boom"));
+    const { notify, done } = setup(visibleParent);
+    await act(async () => {});
+    const unlink = screen.getByRole("button", { name: "Unlink parent Initech: security review" });
+    expect(unlink).toBeEnabled();
+    fireEvent.click(unlink);
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    expect(notify.mock.calls[0][0].action).toBeUndefined();
+    done();
+  });
+
 });
