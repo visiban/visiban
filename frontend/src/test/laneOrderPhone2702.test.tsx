@@ -7,6 +7,7 @@ import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { ordinal } from '../utils/laneSort'
 import { useLaneSort } from '../hooks/useLaneSort'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 
 // #2702 — Lane order as a bottom sheet below sm, with Move up / Move down.
 
@@ -428,6 +429,17 @@ describe('"N more" in the Lanes menu variant (#3124)', () => {
     expect(hostLines().some((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toBe(false)
     await user.click(less)
     expect(within(host()).getByRole('button', { name: '2 more status messages' })).toHaveFocus()
+  })
+
+  it('Escape on a phone closes the Lane order sheet before the Lanes sheet it sits in (ux-review)', () => {
+    const parentEscape = vi.fn(() => undefined)
+    function LanesSheetEscape() { useEscapeStack(parentEscape, 25); return null }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><LanesSheetEscape /><MenuHarness filterNotice={false} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: /^Sort lanes by:/, hidden: true }))
+    expect(screen.getByRole('dialog', { name: 'Lane order', hidden: true })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Lane order', hidden: true })).toBeNull()
+    expect(parentEscape).not.toHaveBeenCalled()
   })
 
   it('moves focus to the control that opens the Lanes menu, not the hidden sort trigger, when the focused "N more" goes away', () => {

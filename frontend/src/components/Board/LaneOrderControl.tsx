@@ -133,11 +133,12 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef, menu ? 26 : 25);
   // Below sm the popover is a modal bottom sheet: Tab is trapped and focus returns to the Lanes control (#2702).
   useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
-  // Escape goes through the stack so a nested dropdown (priority 26) closes before the sheet (24).
+  // Escape goes through the stack so a nested dropdown (priority 26) closes before the sheet (24). Inside the
+  // Lanes sheet (#3124, priority 25) the order sheet sits on top of it, so it takes 25.5: Escape closes it first.
   useEscapeStack(() => {
     if (!open || !isPhone) return false;
     close(true);
-  }, 24);
+  }, menu ? 25.5 : 24);
   useEffect(() => {
     if (!open) return;
     const outside = (t: Node) => !panelRef.current?.contains(t) && !triggerRef.current?.contains(t);
