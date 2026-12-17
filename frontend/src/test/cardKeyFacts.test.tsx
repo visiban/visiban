@@ -698,6 +698,33 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
     expect(screen.queryByTestId('card-move-refused')).not.toBeInTheDocument()
   })
 
+  it('Collaborators see the column as plain text: no Review ▾ button, no sentence', () => {
+    renderCard({ board: board('collaborator') })
+    expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
+    expect(within(facts()).getByRole('group', { name: 'Review, column' })).toBeInTheDocument()
+    expect(screen.queryByTestId('card-move-refused')).not.toBeInTheDocument()
+  })
+
+  it('hides the key facts and the posted line while the on-screen keyboard is up; the composer stays', async () => {
+    const vv = { height: 800, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as never
+    try {
+      vv.height = 480
+      vi.mocked(getCardComments).mockResolvedValueOnce([{ id: 2, body: 'newest', author: alex, created_at: '2026-01-02T00:00:00Z', updated_at: '', imported_from_username: null }] as never)
+      renderCard({ board: board('member') })
+      expect(screen.getByTestId('card-tab-composer')).toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Key facts' })).not.toBeInTheDocument()
+      await new Promise((r) => setTimeout(r, 0))
+      expect(screen.queryByTestId('card-tab-composer-echo')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = originalMatchMedia
+      Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
+    }
+  })
+
   it('a Member who cannot move another person\'s card gets text and the sentence naming the assignee', () => {
     renderCard({ board: board('member'), card: assigned() })
     expect(screen.queryByRole('button', { name: /^Move card: in / })).not.toBeInTheDocument()
