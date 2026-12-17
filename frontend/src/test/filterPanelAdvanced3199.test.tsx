@@ -68,7 +68,7 @@ describe("Filters Advanced membership and order (#3199)", () => {
     expect(document.querySelector("[data-fp-join]")).not.toBeNull();
   });
 
-  it("collapsed with one active shows '1 active' and a one-line summary", async () => {
+  it("collapsed with one active shows '1 active' and a short summary", async () => {
     const u = userEvent.setup();
     setup({ ...EMPTY_FILTER, priorities: ["high"] });
     await openPanel(u);

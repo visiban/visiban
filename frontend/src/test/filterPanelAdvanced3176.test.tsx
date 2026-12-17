@@ -142,7 +142,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(screen.queryByRole("button", { name: /^Advanced/ })).toBeNull();
   });
 
-  it("a filter set while open shows as \"1 active\" with a one-line summary once Advanced is closed (#3199)", async () => {
+  it("a filter set while open shows as \"1 active\" with a short summary once Advanced is closed (#3199)", async () => {
     const u = userEvent.setup();
     const { rerender } = setupWithRerender();
     await openPanel(u);
