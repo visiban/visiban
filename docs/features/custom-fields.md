@@ -52,9 +52,8 @@ Click **+ Add field**, or **✎** on a field, to open the inline editor. Click *
 - **Format** (number only): optional **Prefix**, **Suffix**, and **Decimals**; see [Number formatting](#number-formatting).
 - **Thresholds** (number and date only): **Off**, **Above** or **Below** (**On or after** or **On or before** for dates), with a **Warn at** and an **Alert at** value; see [Threshold marking](#threshold-marking).
 - **Choices** (dropdown and multi-select): add rows with **+ Add choice**. The round swatch in front of each choice sets its color; see [Choice colors](#choice-colors).
-    - **Reorder** by dragging the `⋮⋮` handle, or with the keyboard: Tab to the handle, Space to pick the choice up, the arrow keys to move it, Space to drop it, Escape to cancel without closing Board Settings.
-    - **Paste a list** bulk-adds from a block of text in one step. Each line becomes a choice, and so does each cell of a row copied from a spreadsheet. Choices already in the list are skipped, and **Add N choices** counts only the new ones.
-    - **Leftover text:** text still in the paste box is added when you click **Save field**, and closing the box adds it to the choices too.
+    - **Reorder** by dragging the `⋮⋮` handle, or with the keyboard: Tab to the handle, Space to pick up, arrows to move, Space to drop, Escape to cancel.
+    - **Paste a list** bulk-adds choices: each line, and each cell of a row copied from a spreadsheet, becomes one. Existing choices are skipped, and **Add N choices** counts only new ones. Text left in the paste box is added when you click **Save field** or close the box.
 - **Pin to card face:** toggle to show this field's value on the card face; see [Pinned fields on the card face](#pinned-fields-on-the-card-face).
 
 !!! warning "A field's type locks once it holds a value"
@@ -236,13 +235,12 @@ Each choice on a dropdown or multi-select field can have its own color, so a val
 A choice named **Blocked**, in any color, is only a chip. Cards have a built-in [blocked state](blocked-cards.md#blocked-cards-and-a-blocked-custom-field) with its own glyph, elapsed time and Analytics, and that page explains when to switch.
 
 - **Setting a color:** in the field editor, click the round swatch in front of a choice and pick one of eight colors: **Slate**, **Blue**, **Green**, **Amber**, **Red**, **Violet**, **Pink**, or **Teal**. **Reset to automatic** removes it. The color saves when you click **Save field**.
-- **Custom color** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** **+ Custom**, under the eight colors, opens a color square and hue slider with **Hex** and **R/G/B** fields, to match a brand or team color exactly. **Apply** sets it; **Cancel** or Escape goes back without a change. The swatch shows the color, and **+ Custom** reads **Custom** with a small dot of it. Visiban picks a text and tint that stay readable in both light and dark themes.
+- **Custom color** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** **+ Custom**, under the eight colors, opens a color square and hue slider with **Hex** and **R/G/B** fields, to match a brand or team color exactly. **Apply** sets it; **Cancel** or Escape goes back without a change. **+ Custom** then reads **Custom** with a dot of the color.
 - **Automatic:** a choice with no color keeps the small automatic color dot. In the editor its swatch is an empty dashed circle labelled *Automatic*.
-- **Where it shows:** a colored choice renders as a tinted badge, inside the field's usual chip, on the card face, in the swimlane band, in the card detail panel and on the multi-select picker's selected chips. The list of options you pick from is unchanged.
-- **Accessibility:** the choice's text is always shown, so color is never the only way to read it, and every color, custom ones included, meets WCAG AA contrast in both light and dark themes.
+- **Where it shows:** a tinted badge inside the field's usual chip, on the card face, swimlane band, card detail panel and the multi-select picker's selected chips. The option list is unchanged. The choice's text is always shown, and every color, custom ones included, meets WCAG AA contrast in light and dark themes.
 - **Renaming or removing a choice resets its color:** the color belongs to the choice's text, so a renamed choice starts *Automatic* again and a removed choice's color is deleted. Values still stored under the old text (see [Renaming or removing a choice](#renaming-or-removing-a-choice)) render neutral.
 - **Changing the type:** switching a field away from Dropdown or Multi-select clears its colors. Switching between those two keeps them.
-- **Keyboard:** in the color popover, the arrow keys move between swatches, Space or Enter picks one, and Escape closes just the popover (not Board Settings), as does tabbing out of it. **+ Custom** and **Reset to automatic** are the next Tab stops after the swatches. In the custom panel, Escape returns to the eight colors first; a second Escape closes the popover.
+- **Keyboard:** in the color popover, arrows move between swatches, Space or Enter picks one, and Escape closes just the popover (as does tabbing out). **+ Custom** and **Reset to automatic** follow the swatches in Tab order. In the custom panel, Escape returns to the eight colors first.
 - **Moving boards between servers:** a board exported with a custom choice color cannot be imported into a Visiban server older than 1.3. That server refuses the whole import, so upgrade it first. Exports from older versions import normally.
 - **Display only:** exports, filters and the API's `choices` list are unchanged.
 
