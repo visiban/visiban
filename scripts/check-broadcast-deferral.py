@@ -112,7 +112,7 @@ _guard_findings = _shared._guard_findings
 SOURCE_ROOTS = ("backend/boards", "backend/groups", "backend/git_lens", "backend/webhooks")
 
 # Directories under a source root that are never emit sites.
-SKIP_DIR_PARTS = ("tests", "migrations", "__pycache__", "seed_data", "management")
+SKIP_DIR_PARTS = ("tests", "migrations", "__pycache__", "management")
 
 # View modules whose write handlers must broadcast. Same set as the RBAC gate's
 # scope, for the same reason: these are the board/group-scoped API surface.

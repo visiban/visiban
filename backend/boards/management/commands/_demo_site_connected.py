@@ -3,10 +3,12 @@
 Used only by ``seed_demo_data --demo-site``, after every board in
 ``_demo_site_data.BOARDS`` exists. Three things happen, in this order:
 
-1. **The overlay board is built out** (#2599). It is imported from the shipped
-   ``sales_overlay`` sample, which the in-app gallery also serves, so the sample
-   file itself stays as it is. The seeder adds on top: about 90 more deals
-   (the largest board on the site), a dwell hot spot in Commercial, stages with
+1. **The overlay board is built out** (#2599). Its spec,
+   ``_demo_site_gallery.SALES_OVERLAY``, is also the ``sales_overlay`` gallery
+   sample, which is exported before this layer runs, so the sample file does
+   not carry it (#2774). The seeder adds on top: about 90 more deals
+   (the largest of the demo site's own boards; the gallery boards are import
+   templates and are not compared), a dwell hot spot in Commercial, stages with
    sub-columns, tracks, field sets, WIP and weight limits, entry requirements
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
@@ -62,9 +64,10 @@ SOFTWARE = "Software Team"
 # --- The overlay board (#2599) ----------------------------------------------
 
 #: How many generated deals land in each column of the overlay board, on top
-#: of the sample's 46 cards: 135 in all, the largest board on the site (Visiban
-#: Demo Board has 122; Software Team 90). Validate and Commercial end over their limits (8 and 3, from
-#: the sample); the limits below sit at or above their counts (Discover holds
+#: of the spec's 42 cards: 131 in all, the largest of the demo site's own boards
+#: (Visiban Demo Board has 122; Software Team 90). The gallery boards are import
+#: templates sized for the gallery and are not compared (#2774). Validate and Commercial end over their limits (8 and 3, from
+#: the spec); the limits below sit at or above their counts (Discover holds
 #: 16 of its 16).
 OVERLAY_COLUMN_COUNTS = {
     "Identify": 10, "Discover": 12, "Qualify": 12, "Shape": 10,
@@ -651,6 +654,11 @@ def add_card_states(spec, cards, users, anchor):
         custom_field_changes
                          [(card, field, actor)] a ``custom_field_changed`` row
                          whose new value is the card's current one (#1921)
+        edit_history     [(card, event_type, actor, from_value, to_value, frac)]
+                         an edit the card's current state already reflects (a
+                         title or description change, a checklist item added
+                         then deleted, checked then unchecked), written at
+                         ``frac`` of the card's history window (#2774)
         comment_and_relation_history
                          True to write the #3136/#3137 rows: ``relation_added``
                          on both cards of every spec relation, a ``relates_to``
@@ -704,6 +712,9 @@ def add_card_states(spec, cards, users, anchor):
         card = cards[title]
         value = CustomFieldValue.objects.get(card=card, field_definition__name=field).value
         acts.add(card, ET.CUSTOM_FIELD_CHANGED, _at(card, 0.3), users[actor], "", value, item_text=field)
+    for title, event_type, actor, old, new, frac in spec.get("edit_history", ()):
+        card = cards[title]
+        acts.add(card, ET(event_type), _at(card, frac), users[actor], old, new)
     if spec.get("comment_and_relation_history"):
         _comment_and_relation_history(acts, spec, cards, users)
     acts.flush()

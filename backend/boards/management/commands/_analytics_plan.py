@@ -10,9 +10,9 @@ crowding the board, so this module plans a separate set of cards that were
 finished and archived over the last ~180 days: they are on the board's
 history and in its metrics, and off its face.
 
-This module is the one planner for both writers: the sample generator
-(``generate_seed_data.py``, which writes the plans as import JSON) and the
-demo seed (``seed_demo_data.py``, which writes them as rows). It is pure: no
+This module is the one planner (#2774): ``_analytics_history`` writes its
+plans as rows on every demo board, and the gallery samples are exported from
+those seeded boards, so there is one history path. It is pure: no
 ORM, no clock, no shared ``random`` stream. Every value comes from a
 ``random.Random`` seeded from the board key, lane and card number, so a
 re-seed writes the same history and no other seeded value moves.

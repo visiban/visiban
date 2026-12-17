@@ -63,7 +63,7 @@ python manage.py seed_demo_data --wipe --force --seed 42
 
 - **`--reset-database`** needs both `--demo-site` and `--force`.
 - **`--extra-boards`, `--aged-generations`, `--linked-boards`, `--computed-values-board`, `--share-link-board` and `--move-preview-group`** require `--scale` above 1.
-- **`--export`:** the sample files come from `backend/boards/seed_data/generate_seed_data.py`.
+- **`--export`:** retired; the sample files come from `python manage.py export_sample_boards` (see below).
 
 !!! info "Large fixture for load testing"
     `--scale N` replicates the swimlane layout N times into a separate **"Visiban Load Test Board"**. `--extra-boards M` lets `demo3` access M+1 boards. This is CI-only: see [Nightly load test](../development/nightly-load-test.md).
@@ -151,10 +151,10 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 
 ### Gallery sample exporter
 
-The [import gallery's samples](../getting-started/sample-boards.md) are moving from `boards/seed_data/generate_seed_data.py` to the demo boards (#2774). A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables).
+The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards (#2774); the separate sample generator (`boards/seed_data/`) is gone. A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, given its Analytics history, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables).
 
-- **Exported from a demo board:** `software_development`, `legal_compliance`, `simple_kanban`, `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success`, `project_delivery`, `content_production`, `hiring_recruiting` and `infra_devops`, defined in `boards/management/commands/_demo_site_gallery.py`. The first two are seeded on the demo site under those names; `simple_kanban` is seeded as **Team Board** and exported under its gallery title, Simple Kanban. Their archived Analytics history comes from the demo seed's history path, like every other demo board.
-- **Still generated:** `sales_overlay` only. The generator still builds the exported ones (so the random stream the later templates draw from does not change) but no longer writes their files or manifest entries; the list is `PORTED` in `generate_seed_data.py`.
+- **All 12 samples** are defined in `boards/management/commands/_demo_site_gallery.py`. `sales_overlay` is `SALES_OVERLAY`, seeded on the demo site as **Sales Territory (Overlay)** at `/boards/6`; `software_development` and `legal_compliance` are seeded under those names; `simple_kanban` is seeded as **Team Board** and exported under its gallery title, Simple Kanban; the others are appended after the demo's own boards. Their archived Analytics history comes from the demo seed's one history path (`_analytics_plan.py`, written by `_analytics_history.py`), like every other demo board.
+- **Exported before the demo's extras.** Each sample is exported right after its own spec and history are written, so what the demo adds afterwards (the overlay's flagship build-out, cross-board links) is not in the sample.
 
 ```bash
 cd backend
@@ -168,12 +168,8 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
 - No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
 - `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). It catches a change to a demo board that carries a `gallery` entry, to the exporter or to the seed history helpers that is committed without re-exporting.
-- **Remaining work** (#2774):
-    - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
-    - Ports still to come (1): `sales_overlay` (today the Sales Territory (Overlay) board is imported from its generated sample). It is converted into a `_demo_site_gallery.py` spec, added to `PORTED`, and re-exported.
-    - The spec seeder writes open and closed blocks, limit overrides, next actions, checklist item assignees and due dates, dimension plans and custom-field-change activity rows (the optional `blocks`, `overrides`, `next_actions`, `checklist_plans`, `dimension_plans` and `custom_field_changes` keys).
-    - `customer_success` is ported. Its sample was trimmed by 3 cards (Cascade Consulting, Frontier Retail and Horizon Aerospace; 129 to 126) so that `test_it_is_the_largest_board_on_the_site` still passes. That test counts every card including archived history (Sales Territory (Overlay) 287, Customer Success 286). Exempting gallery boards from the test instead is an open owner decision on #2774.
-    - After the last port, `boards/seed_data/` is deleted. Until then the generator still writes `sales_overlay.json`.
+- The spec seeder writes open and closed blocks, limit overrides, next actions, checklist item assignees and due dates, dimension plans and custom-field-change activity rows (the optional `blocks`, `overrides`, `next_actions`, `checklist_plans`, `dimension_plans` and `custom_field_changes` keys).
+- `test_it_is_the_largest_board_on_the_site` compares Sales Territory (Overlay) with the demo site's own boards only: the gallery boards are import templates sized for the gallery and are exempt (owner decision on #2774). `customer_success` therefore keeps all 129 of its cards; an earlier port had trimmed three (Cascade Consulting, Frontier Retail and Horizon Aerospace) to keep the overlay ahead of it.
 
 ### Accounts
 

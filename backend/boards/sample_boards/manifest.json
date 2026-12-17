@@ -31,7 +31,7 @@
     ],
     "file": "sales_overlay.json",
     "order": 2,
-    "sha256": "62ef83d7677478e2deaa6a33c93e06b760a51670f61ff921099e3fcec3b14536",
+    "sha256": "2443138e9c743c0d62f33a92456f176683ea5f757ebd23f6c601829cf21eed07",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -112,7 +112,7 @@
     "title": "Customer Success",
     "description": "Watch account health, adoption and renewals by segment.",
     "swimlane_theme": "segment",
-    "card_count": 126,
+    "card_count": 129,
     "includes": [
       "labels",
       "checklists",
@@ -121,7 +121,7 @@
     ],
     "file": "customer_success.json",
     "order": 7,
-    "sha256": "9baa7c94a7c6257b2aa35f9ea3154252e966bbaa35e2dd4a84e5fc086cbce333",
+    "sha256": "3726a49bd85e96af1f237eb26f50e6d23de6e7ef4626b30744ea1e7f33cb459c",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },

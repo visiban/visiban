@@ -1,8 +1,9 @@
 """Read access to the shipped sample boards (#1452).
 
-The files and ``manifest.json`` are written by ``boards/seed_data/generate_seed_data.py``
-into ``boards/sample_boards/`` — inside the backend build context so they ship
-in the image and always match the importer in the same release.
+The files and ``manifest.json`` are written by ``manage.py export_sample_boards``
+(exported from the demo board specs, #2774) into ``boards/sample_boards/`` — inside
+the backend build context so they ship in the image and always match the importer
+in the same release.
 
 The manifest is the only index. A caller-supplied id is looked up in a dict
 built from it and the path comes from the manifest entry, never from the

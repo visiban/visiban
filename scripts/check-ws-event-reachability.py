@@ -124,7 +124,7 @@ GROUP = ChannelSpec(
 CHANNELS = (BOARD, GROUP)
 
 # Directories under a source root that are never emit sites.
-SKIP_DIRS = ("/tests/", "/migrations/", "/__pycache__/", "/seed_data/")
+SKIP_DIRS = ("/tests/", "/migrations/", "/__pycache__/")
 
 # An event name: dotted lowercase, or the bare keepalive.
 EVENT_SHAPE = re.compile(r"^(?:[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+|ping)$")

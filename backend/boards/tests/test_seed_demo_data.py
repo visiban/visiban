@@ -570,12 +570,12 @@ class SeedDeterminismTests(TestCase):
 
 @override_settings(DEBUG=True)
 class SeedExportRetiredTests(TestCase):
-    """The sample boards have one writer, generate_seed_data.py (#1459)."""
+    """The sample boards have one writer, export_sample_boards (#1459, #2774)."""
 
     def test_export_is_refused_and_names_the_generator(self):
         with self.assertRaises(CommandError) as ctx:
             _seed(export=True)
-        self.assertIn("generate_seed_data.py", str(ctx.exception))
+        self.assertIn("export_sample_boards", str(ctx.exception))
         self.assertFalse(Board.objects.filter(name=BOARD_NAME).exists())
 
     def test_command_no_longer_carries_the_snapshot_writers(self):
@@ -907,7 +907,7 @@ class SeedDemoSiteTests(TestCase):
             if not (isinstance(c, dict) and HISTORY_TITLE_MARK in c["title"])
         )
         if name == OVERLAY:
-            # The imported sample plus the deals the seeder adds (#2599).
+            # The spec's cards plus the deals the seeder adds (#2599).
             from boards.management.commands._demo_site_connected import OVERLAY_COLUMN_COUNTS
 
             count += sum(OVERLAY_COLUMN_COUNTS.values())
@@ -1401,10 +1401,12 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertTrue(ColumnEntryRequirement.objects.filter(operator="set_complete").exists())
 
     def test_it_is_the_largest_board_on_the_site(self):
-        # Moved here from DemoSiteFlagshipOverlayTests (#3169): it reads every row, gallery
-        # boards' included, so it belongs on this class's full seed.
-        # Every seeded board, the generic demo board (122 cards) included.
-        counts = {b.name: b.cards.count() for b in Board.objects.all()}
+        # Moved here from DemoSiteFlagshipOverlayTests (#3169): it needs this class's full seed.
+        # Every seeded board, the generic demo board (122 cards) included, except the gallery
+        # boards: they are import templates exported from their specs and sized for the
+        # gallery, not demo showcase boards, so they are exempt (owner decision on #2774,
+        # 2026-12-17). The overlay is the largest of the demo site's own boards.
+        counts = {b.name: b.cards.count() for b in Board.objects.exclude(name__in=GALLERY_NAMES)}
         self.assertIn(BOARD_NAME, counts)
         overlay = counts.pop(OVERLAY)
         self.assertGreaterEqual(overlay, 130)
@@ -2454,7 +2456,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
 
 @override_settings(**_DEMO_SITE_SETTINGS)
 class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
-    """The overlay board is the shipped sales_overlay sample, imported (#1889)."""
+    """The overlay board and the sales_overlay sample come from one spec (#1889, #2774)."""
 
     @classmethod
     def setUpTestData(cls):
@@ -2465,11 +2467,16 @@ class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
         cls.board = Board.objects.get(name=OVERLAY)
         cls.data = _sample("sales_overlay")
 
-    def test_the_hand_built_overlay_spec_is_gone(self):
+    def test_the_overlay_is_built_from_the_gallery_spec(self):
+        # One definition for the demo board and the gallery sample (#2774), fifth in
+        # BOARDS so it keeps /boards/6.
         from boards.management.commands._demo_site_data import BOARDS
+        from boards.management.commands._demo_site_gallery import SALES_OVERLAY
 
-        spec = next(b for b in BOARDS if b["name"] == OVERLAY)
-        self.assertEqual(spec, {"name": OVERLAY, "sample": "sales_overlay"})
+        self.assertIs(BOARDS[4], SALES_OVERLAY)
+        self.assertEqual(SALES_OVERLAY["name"], OVERLAY)
+        self.assertEqual(SALES_OVERLAY["gallery"]["id"], "sales_overlay")
+        self.assertNotIn("sample", SALES_OVERLAY)
 
     def test_the_board_carries_the_sample_relations(self):
         # #1448: the import restores the sample's relations, an active blocker
@@ -2514,7 +2521,7 @@ class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
             sum(1 for c in self.data["cards"] if c.get("archived_at")),
         )
         # Date values move with the rest of the board: the sample's anchor
-        # becomes the reset day (see _import_demo_site_sample).
+        # becomes the reset day (the seeder dates the spec from it).
         from boards.services import sample_boards
 
         anchor = datetime.date.fromisoformat(sample_boards.get_entry("sales_overlay")["date_anchor"])
@@ -2541,30 +2548,27 @@ class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
             first = card.movements.order_by("moved_at", "id").first()
             self.assertEqual(card.created_at, first.moved_at, card.title)
 
-    def test_history_is_the_files_with_import_provenance(self):
-        # The sample's cards only: the deals the seeder adds (#2599) are the
-        # seeder's own work and carry no import provenance.
-        moves = CardMovement.objects.filter(card__board=self.board, card__title__in=[c["title"] for c in self.data["cards"]])
-        self.assertEqual(moves.count(), sum(len(c["movements"]) for c in self.data["cards"]))
-        self.assertFalse(moves.filter(imported_from_username__isnull=True).exists())
-        self.assertTrue(moves.exclude(notes="").exclude(notes="Card created").exists())  # trail notes
-
-    def test_the_import_starts_the_boards_change_feed(self):
-        from boards.models import BoardEvent
-
-        self.assertTrue(BoardEvent.objects.filter(board_id=self.board.pk, event="board.created").exists())
+    def test_the_sample_cards_are_seeded_not_imported(self):
+        # Since #2774 the board is seeded from its spec, so no row carries import
+        # provenance, and every card of the sample has its history on the board.
+        titles = [c["title"] for c in self.data["cards"]]
+        moves = CardMovement.objects.filter(card__board=self.board, card__title__in=titles)
+        self.assertFalse(moves.filter(imported_from_username__isnull=False).exists())
+        self.assertEqual(set(moves.values_list("card__title", flat=True)), set(titles))
 
     def test_the_demo_people_and_the_samples_cast_are_members(self):
         members = dict(self.board.memberships.values_list("user__username", "role"))
         self.assertEqual(members["admin"], BoardMembership.Role.ADMIN)
         for name in ("visitor", "maya", "jordan"):
             self.assertEqual(members[name], BoardMembership.Role.MEMBER, name)
-        assignees = {c["assignee"] for c in self.data["cards"] if c.get("assignee")}
-        self.assertLessEqual(assignees, set(members))
-        # Every assignee in the file resolved, so no card lost its owner.
+        from boards.management.commands._demo_site_gallery import SALES_OVERLAY
+
+        assigned = {card[0]: card[5] for card in SALES_OVERLAY["cards"] if card[5]}
+        self.assertLessEqual(set(assigned.values()), set(members))
+        # Every spec assignee is on the card, so no card lost its owner.
         self.assertEqual(
-            self.board.cards.filter(assignee__isnull=False, title__in=[c["title"] for c in self.data["cards"]]).count(),
-            sum(1 for c in self.data["cards"] if c.get("assignee")),
+            dict(self.board.cards.filter(title__in=assigned).values_list("title", "assignee__username")),
+            assigned,
         )
 
     def test_the_wip_limit_header_and_aging_cues_have_something_to_show(self):

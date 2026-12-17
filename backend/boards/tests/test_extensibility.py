@@ -117,7 +117,6 @@ class NotificationDeliveryExtensionPointTests(TestCase):
                 or "/migrations/" in rel
                 or "/tests/" in rel
                 or rel.startswith(".venv/")
-                or "/seed_data/" in rel
             ):
                 continue
             text = path.read_text()
