@@ -75,7 +75,8 @@ Usage:
         relations and, on Software Team, MR/PR links; #1363 also gives them a
         fresh/aging/stale and due-date mix and seeds the visitor's
         notification inbox) plus a site admin, the published visitor account
-        and two member accounts. Sales Territory (Overlay) is the shipped
+        and two member accounts. It also seeds an Acme Co group tree (#3196);
+        --wipe deletes it. Sales Territory (Overlay) is the shipped
         sales_overlay sample board, imported through the board importer
         (#1889). Every seeded card's history accounts for its state: each
         label, assignee, priority, weight, due date, checklist item, comment
@@ -186,6 +187,8 @@ from ._seed_history import (
 from . import _demo_site_connected as connected
 from ._demo_site_data import (
     BOARDS as DEMO_SITE_BOARDS,
+    DEMO_SITE_GROUP_TOP,
+    DEMO_SITE_SUBGROUPS,
     DEMO_SITE_USERS,
     RETIRED_BOARD_NAMES as RETIRED_DEMO_SITE_BOARD_NAMES,
     SAVED_FILTERS as DEMO_SITE_SAVED_FILTERS,
@@ -689,7 +692,7 @@ class Command(BaseCommand):
                 "boards (Software Team, Property Management, Construction, Sales "
                 "Territory, Sales Territory (Overlay), Content Moderation, Logistics Exceptions, Rollout Waves), "
                 "a Trello import (#1908), a Simple Kanban board (#2600) and two connected boards (#2598) plus a site "
-                "admin, the published visitor account and two member accounts. Passwords are read from "
+                "admin, the published visitor account and two member accounts, and an Acme Co group tree (#3196; --wipe deletes it). Passwords are read from "
                 "DEMO_LOGIN_PASSWORD / DEMO_ADMIN_PASSWORD / "
                 "DEMO_MEMBER_PASSWORD. Off by default — the default output "
                 "is unchanged."
@@ -945,7 +948,9 @@ class Command(BaseCommand):
             # board only — the --scale load-test board (#1082) is ephemeral
             # CI fixture data with no schemathesis route dependency on these
             # rows.
-            self._create_demo_group(board, users[0], users[1:])
+            self._create_demo_group(
+                board, users[0], users[1:], invite_link=not options.get("demo_site"),
+            )
             self._create_custom_field(board, cards)
             self._create_saved_filter(board, users[0])
             self._create_attachment(cards, users[0])
@@ -1049,6 +1054,14 @@ class Command(BaseCommand):
             delete_seed_boards(demo_boards.filter(
                 name__in=[b["name"] for b in DEMO_SITE_BOARDS] + list(RETIRED_DEMO_SITE_BOARD_NAMES)
             ))
+            # Board.group is SET_NULL, so deleting the boards leaves the groups
+            # behind; delete the top group and its subgroups cascade (#3196).
+            # Scoped to the demo admin like the boards, so another owner's
+            # group of the same name survives.
+            Group.objects.filter(
+                name=DEMO_SITE_GROUP_TOP["name"], parent__isnull=True,
+                owner__username=DEMO_SITE_USERS["admin"][0],
+            ).delete()
 
         users = self._ensure_demo_site_users()
         self._lock_down_site_settings()
@@ -1091,7 +1104,44 @@ class Command(BaseCommand):
         n = self._create_demo_site_notifications(seeded, users, anchor)
         if n:
             self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
+        self._seed_demo_site_groups(users, demo_boards)
         connected.keep_overlay_board_first(seeded)
+
+    def _seed_demo_site_groups(self, users, demo_boards):
+        """Group the showcase boards under one tree (#3196).
+
+        ``admin`` owns every group (ADMIN on the top one). The other demo
+        accounts, ``visitor`` included, are plain MEMBERs of the top group only,
+        so they reach every subgroup by inheritance and no admin-only group
+        surface is offered to the published login. The per-board memberships
+        stay: an explicit board role outranks a group-inherited one
+        (``get_board_role``), so nothing the visitor could do before changes.
+        No invite link is created: the one the default seed adds exists for
+        schema-fuzz reachability and would be an unusable artifact here.
+        Idempotent without --wipe (``get_or_create``); --wipe deletes the tree
+        first. Memberships are written on a tree this method just created.
+        """
+        admin = users["admin"]
+        top, _ = Group.objects.get_or_create(
+            name=DEMO_SITE_GROUP_TOP["name"], parent=None, owner=admin,
+            defaults={"description": DEMO_SITE_GROUP_TOP["description"]},
+        )
+        GroupMembership.objects.get_or_create(
+            group=top, user=admin, defaults={"role": GroupMembership.Role.ADMIN},
+        )
+        for key, user in users.items():
+            if key != "admin":
+                GroupMembership.objects.get_or_create(
+                    group=top, user=user, defaults={"role": GroupMembership.Role.MEMBER},
+                )
+        for spec in DEMO_SITE_SUBGROUPS:
+            sub, _ = Group.objects.get_or_create(
+                name=spec["name"], parent=top, owner=admin,
+                defaults={"description": spec["description"]},
+            )
+            for label_name, color in spec["labels"]:
+                GroupLabel.objects.get_or_create(group=sub, name=label_name, defaults={"color": color})
+            demo_boards.filter(name__in=spec["boards"]).update(group=sub)
 
     def _ensure_demo_site_users(self):
         """Create/refresh the admin and member accounts; return {key: User}.
@@ -2486,7 +2536,7 @@ class Command(BaseCommand):
             created.append(notif)
         return created
 
-    def _create_demo_group(self, board, owner, members=()):
+    def _create_demo_group(self, board, owner, members=(), invite_link=True):
         """Create a demo Group and attach the demo board to it (#1125).
 
         `seed_demo_data` previously left `Board.group` null, so the
@@ -2535,15 +2585,19 @@ class Command(BaseCommand):
                 group=group, user=member, defaults={"role": GroupMembership.Role.MEMBER},
             )
         GroupLabel.objects.create(group=group, name="Demo", color="#6366F1")
-        # Expires like any shareable link created through the API (#1727),
-        # so the demo never shows a "Never" row the UI can no longer create.
-        GroupInviteLink.generate(
-            group=group,
-            created_by=owner,
-            name="Demo invite link",
-            role=GroupInviteLink.Role.MEMBER,
-            expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
-        )
+        # --demo-site seeds no invite link (#3196): the hosted demo refuses
+        # invites, so a visible link would be unusable. The link uses
+        # `secrets`, not `random`, so skipping it leaves the seeded random
+        # stream untouched. Expires like any shareable link created through
+        # the API (#1727), so the demo never shows a "Never" row.
+        if invite_link:
+            GroupInviteLink.generate(
+                group=group,
+                created_by=owner,
+                name="Demo invite link",
+                role=GroupInviteLink.Role.MEMBER,
+                expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
+            )
         return group
 
     def _create_member_fixture_card(self, board, member):

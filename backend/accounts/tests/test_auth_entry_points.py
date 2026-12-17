@@ -2181,6 +2181,10 @@ GROUP_PLACEMENT_ALLOWLIST: dict[str, str] = {
     "boards.management.commands.seed_demo_data.Command._create_demo_group": (
         "Management command run by an operator with shell access; no request user to authorize."
     ),
+    "boards.management.commands.seed_demo_data.Command._seed_demo_site_groups": (
+        "Management command run by an operator with shell access; it places the seed's own "
+        "boards in groups it just created; no request user to authorize (#3196)."
+    ),
     "boards.management.commands._load_test_fixtures.seed_move_preview_group": (
         "Load-test seed helper reachable only from the seed_demo_data management command; "
         "no request user to authorize, and it creates the group it places the boards in (#3148)."

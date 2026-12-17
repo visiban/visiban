@@ -53,6 +53,8 @@ import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
 import MoveGroupDialog from "../components/Group/MoveGroupDialog";
 import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
+import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
+import { DEMO_GROUP_STAR_REASON } from "../constants/demoCopy";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
@@ -286,6 +288,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     transferTriggerRef.current?.focus();
   };
 
+  // #3196: the hosted demo refuses a star write, so the button is refused up front.
+  const { demo_mode: demoMode } = useInstanceFlags();
   const [isStarred, setIsStarredState] = useState(false);
   // Bumped on every star write (frame, toggle, rollback) so a group re-read that
   // started before one does not revert it with an older is_starred (#2136).
@@ -1009,7 +1013,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, [sgRanOut]);
 
   const handleStarToggle = async () => {
-    if (starLoading) return;
+    if (starLoading || demoMode) return;
     const prev = isStarred;
     setIsStarred(!prev);
     setStarLoading(true);
@@ -1485,14 +1489,15 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
 
   // ----- Overview ---------------------------------------------------------------------------
 
+  const starLabel = isStarred ? "Unstar group" : "Star group";
   const starButton = (
     <button
       type="button"
       onClick={handleStarToggle}
-      aria-disabled={starLoading || undefined}
-      className={`h-9 w-9 max-sm:h-11 max-sm:w-11 inline-flex items-center justify-center text-lg transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"}`}
-      title={isStarred ? "Unstar group" : "Star group"}
-      aria-label={isStarred ? "Unstar group" : "Star group"}
+      aria-disabled={starLoading || demoMode || undefined}
+      className={`${demoMode ? "opacity-40 cursor-not-allowed " : ""}h-9 w-9 max-sm:h-11 max-sm:w-11 inline-flex items-center justify-center text-lg transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"}`}
+      title={demoMode ? DEMO_GROUP_STAR_REASON : starLabel}
+      aria-label={demoMode ? `${starLabel}. ${DEMO_GROUP_STAR_REASON}` : starLabel}
     >
       {isStarred ? "★" : "☆"}
     </button>

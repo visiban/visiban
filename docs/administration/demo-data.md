@@ -14,7 +14,7 @@ Run `python manage.py seed_demo_data` to populate a board with realistic fake da
 
 ## Overview
 
-> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link, and a group label.
+> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link (default seed only; `--demo-site` seeds none), and a group label.
 
 It creates a "Visiban Demo Board":
 
@@ -112,6 +112,8 @@ python manage.py seed_demo_data --force --wipe --demo-site
 ```
 
 `--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. A board is deleted only if its name matches one of these and the demo `admin` account owns it, so another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it. Any board with one of these names that `admin` owns is deleted, whoever created its content. The command also wipes the main demo board by name, as it does without `--demo-site`. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
+
+The flag also seeds an "Acme Co" group tree (four subgroups that hold the showcase boards; see [Group tree](../maintainers/demo-site-content.md#group-tree)). `--wipe` deletes that tree too, but only the one the demo `admin` owns; another user's group of the same name is kept.
 
 ### Boards
 
@@ -236,9 +238,9 @@ Each move is recorded in the card's History.
 
 - create, rename or delete boards, columns, swimlanes, labels or custom fields
 - delete cards, comments or attachments; comment; upload attachments
-- add or remove card relations; star or unstar a board; mark a notification read
+- add or remove card relations; star or unstar a board or group; mark a notification read
 - change their profile, password or preferences; mint personal access tokens
-- register, request a password reset (so the demo cannot be used as an email relay), or use invites and groups
+- register, request a password reset (so the demo cannot be used as an email relay), or create, join, leave, star or change groups (group pages are read-only)
 - connect a lens; import; or reach anything under the admin API
 
 **Archive is hidden only in the UI.** The bulk toolbar, context menu, command palette and card panel do not offer Archive or Delete, but the server still permits archive.
@@ -266,7 +268,7 @@ Demo records carry no special marker: same fields, UID format and `archived_at` 
 - Archived demo cards show up beside real ones in any query on `archived_at`
 - Seeded movement history sits in `CardMovement` beside real records
 - Deleting a demo board cascades to its cards, movements, comments, swimlanes and labels (deleting one card keeps its movements); `demo1`–`demo5` persist
-- The demo Group survives (`Board.group` is `on_delete=SET_NULL`): delete it too, or "Visiban Demo Workspace" is orphaned
+- The default seed's demo Group survives (`Board.group` is `on_delete=SET_NULL`): delete it too, or "Visiban Demo Workspace" is orphaned. (`--demo-site --wipe` does delete its own Acme Co tree.)
 
 ## Cleaning up accidental seeding
 
