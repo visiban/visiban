@@ -1548,10 +1548,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     </button>
   ) : group.name;
 
-  const overviewHeading = (
-    <div>
+  // The one header every group view shares (#3229): icon, name, status, star and the header actions.
+  // Only Overview takes the view-switch focus on the name; the other views focus their own heading.
+  const sharedHeader = (
+    <div data-testid="group-page-header">
       <PageHeading
-        headingRef={viewHeadingRef}
+        headingRef={view === "overview" ? viewHeadingRef : undefined}
         title={<span className="inline-flex items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}
         accessory={
           <>
@@ -1616,7 +1618,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       <p role="status" aria-live="polite" aria-atomic="true" className="text-xs text-danger min-h-4 mt-0.5" data-testid="group-rename-error">
         {renameError}
       </p>
+    </div>
+  );
 
+  // Description and meta line: below the tab strip on Overview (#3229).
+  const overviewIntro = (
+    <div>
       {/* Group description — inline editable for admins */}
       <div className="mt-1 group/description max-w-3xl">
         {editingDescription ? (
@@ -1684,6 +1691,16 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           reconnectAttempt={socketReconnectAttempt}
         />
       </div>
+    </div>
+  );
+
+  // The strip shows for group admins of a group that has the other views (#3034).
+  const showTabStrip = isAdmin && !group.navigation_only;
+  // Same element at the same position on every view, so the strip never moves on a tab switch (#3229).
+  const pageHeader = (active: GroupPageTab) => (
+    <div>
+      {sharedHeader}
+      {showTabStrip && <div className="mt-4"><GroupPageTabs active={active} /></div>}
     </div>
   );
 
@@ -2289,7 +2306,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
         breadcrumb={breadcrumb}
-        primaryAction={view === "overview" && canPlaceBoards ? (
+        primaryAction={canPlaceBoards ? (
           <div className="flex items-center gap-2 max-sm:hidden">
             <Button variant="secondary" onClick={() => setImportingBoard(true)}>Import</Button>
             <Button variant="primary" onClick={() => setCreatingBoard(true)}>New board</Button>
@@ -2300,13 +2317,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       <main className="flex-1 overflow-y-auto">
         {view === "history" ? (
           <OverviewLayout
-            heading={
-              <>
-                {/* The group's name stays above the strip on History (the artboard's header). */}
-                <p className="mb-3 min-w-0 break-words text-xl font-semibold text-fg" data-testid="group-page-title">{group.name}</p>
-                <GroupPageTabs active="history" />
-              </>
-            }
+            heading={pageHeader("history")}
           >
             <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} reloadSignal={historyReloadKey} />
             {movingBack && (
@@ -2332,20 +2343,17 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             param="section"
             navLabel="Group settings sections"
             sections={settingsSections}
+            width="page"
             title={
               <>
-              <PageHeading
-                headingRef={viewHeadingRef}
-                title="Group settings"
-                description={`Manage ${group.name}'s members, invites, defaults and labels.`}
-                actions={<Button variant="quiet" onClick={() => setSearchParams({})}>Back to group</Button>}
-              />
-              {!group.navigation_only && <div className="mt-4"><GroupPageTabs active="settings" /></div>}
+                {pageHeader("settings")}
+                {/* No visible title (#3229): the shared header names the group; this is the view's focus target. */}
+                <h2 ref={viewHeadingRef} tabIndex={-1} className="sr-only">Group settings</h2>
               </>
             }
           />
         ) : view === "access" ? (
-          <OverviewLayout heading={<GroupPageTabs active="access" />}>
+          <OverviewLayout heading={pageHeader("access")}>
             <GroupAccessTab
               group={group}
               members={accessMembers.rows}
@@ -2374,9 +2382,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           </OverviewLayout>
         ) : (
           <OverviewLayout
-            heading={isAdmin && !group.navigation_only ? <>{overviewHeading}<div className="mt-4"><GroupPageTabs active="overview" /></div></> : overviewHeading}
+            heading={showTabStrip ? pageHeader("overview") : <>{sharedHeader}{overviewIntro}</>}
             aside={membersAside}
           >
+            {showTabStrip && overviewIntro}
             {boardsSection}
             {subgroupsSection}
           </OverviewLayout>

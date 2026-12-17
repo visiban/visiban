@@ -58,9 +58,11 @@ export function OverviewLayout({ heading, aside, children }: { heading?: ReactNo
  * so existing deep links such as `/admin?tab=users` keep working; an unknown id falls back to
  * the first section.
  */
-export function SettingsLayout({ title, sections, param = "tab", navLabel = "Settings sections", defaultId, replace = true, onBeforeSelect }: {
+export function SettingsLayout({ title, sections, width = "settings", param = "tab", navLabel = "Settings sections", defaultId, replace = true, onBeforeSelect }: {
   title?: ReactNode;
   sections: SettingsSection[];
+  /** `page` draws at the Overview width and padding, for a settings view that is one tab of a page whose tabs share a width (#3229). */
+  width?: "settings" | "page";
   param?: string;
   navLabel?: string;
   /** Section shown when the URL names none (default: the first); a page that is entered from a redirect lands here. */
@@ -87,7 +89,7 @@ export function SettingsLayout({ title, sections, param = "tab", navLabel = "Set
 
   return (
     <div data-layout="settings" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6">
+      <div className={`mx-auto w-full px-4 py-6 sm:px-6 ${width === "page" ? "max-w-[1200px]" : "max-w-[1240px]"}`}>
         {title && <div className="mb-6">{title}</div>}
         <div className="flex flex-col gap-6 md:flex-row">
           <div className="md:hidden">

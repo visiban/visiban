@@ -181,3 +181,40 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 void SHOTS
+
+// #3229: switching tabs never moves the strip or the content's left edge.
+for (const width of [1440, 390]) {
+  test(`the tab strip and content edge stay put across all four tabs at ${width}px`, async ({ page }) => {
+    await mock(page, 'admin', 'light')
+    await page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, results: [] })))
+    await page.setViewportSize({ width, height: 900 })
+    const strip = page.getByRole('navigation', { name: 'Group sections' })
+    const seen: { tab: string; y: number; x: number }[] = []
+    for (const [tab, path, content] of [
+      ['Overview', '/groups/11', page.getByRole('heading', { name: 'Boards' }).first()],
+      ['Access', '/groups/11?tab=access', page.getByTestId('group-access-tab')],
+      ['History', '/groups/11?tab=history', page.getByRole('region', { name: 'History entries' })],
+      ['Settings', '/groups/11?tab=settings', page.getByRole('heading', { name: 'Members', level: 3 })],
+    ] as const) {
+      await page.goto(path)
+      await expect(strip.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+      await expect(content).toBeVisible()
+      const s = (await strip.boundingBox())!
+      // The strip's own left edge is the page container's content edge (the same on every view).
+      seen.push({ tab, y: Math.round(s.y), x: Math.round(s.x) })
+      // The page container (width and left edge) is the same element box on every view.
+      const c = (await page.locator('main [data-layout] > div').first().boundingBox())!
+      seen.push({ tab: tab + ' container', y: Math.round(c.width), x: Math.round(c.x) })
+    }
+    console.log(`#3229 ${width}px`, JSON.stringify(seen))
+    const stripBoxes = seen.filter((v) => !v.tab.endsWith('container'))
+    const containers = seen.filter((v) => v.tab.endsWith('container'))
+    expect(new Set(stripBoxes.map((v) => v.y)).size).toBe(1)
+    expect(new Set(stripBoxes.map((v) => v.x)).size).toBe(1)
+    // For a container, `y` holds its width: same width and same left edge on all four tabs.
+    expect(new Set(containers.map((v) => v.y)).size).toBe(1)
+    expect(new Set(containers.map((v) => v.x)).size).toBe(1)
+    const strip0 = (await strip.boundingBox())!
+    expect(strip0.width).toBeLessThanOrEqual(width)
+  })
+}

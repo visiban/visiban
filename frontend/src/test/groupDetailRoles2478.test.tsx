@@ -175,6 +175,30 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Members' })).toBeInTheDocument()
   })
 
+  describe('shared header (#3229)', () => {
+    it('shows the same header and strip on every tab; description and meta only on Overview', async () => {
+      renderPage(setup({ description: 'Platform work' }, admin), '/groups/1')
+      await h2('Engineering')
+      const meta = /\d+ members?/
+      expect(screen.getByText('Platform work')).toBeInTheDocument()
+      expect(screen.getAllByText(meta).length).toBeGreaterThan(0)
+      const strip = screen.getByRole('navigation', { name: 'Group sections' })
+      const desc = screen.getByText('Platform work')
+      expect(strip.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Access renders from its own paged API (covered by e2e/group-access-3034.spec.ts).
+      for (const tab of ['History', 'Settings']) {
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: tab }))
+        await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page'))
+        const header = screen.getByTestId('group-page-header')
+        expect(within(header).getByRole('heading', { level: 2, name: 'Engineering' })).toBeInTheDocument()
+        expect(within(header).getByRole('button', { name: 'Invite' })).toBeInTheDocument()
+        expect(within(header).getByRole('button', { name: 'Group settings' })).toBeInTheDocument()
+        expect(screen.queryByText('Platform work')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
+      }
+    })
+  })
+
   describe('page tabs (#3032)', () => {
     it('an admin gets Overview, Access, History and Settings; ?tab=history opens History', async () => {
       renderPage(setup({}, admin), '/groups/1?tab=history')
@@ -182,13 +206,14 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(within(tabs).getAllByRole('link').map((b) => b.textContent)).toEqual(['Overview', 'Access', 'History', 'Settings'])
       expect(within(tabs).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
       expect(await screen.findByText("Entries can't be edited or deleted. Undoing a move adds its own entry.")).toBeInTheDocument()
-      // The group's name sits above the tab strip on History, as on the artboard.
-      const title = screen.getByTestId('group-page-title')
+      // The shared header (name, status, actions) sits above the tab strip on History (#3229).
+      const title = screen.getByTestId('group-page-header')
       expect(title).toHaveTextContent('Engineering')
+      expect(within(title).getByRole('button', { name: 'Invite' })).toBeInTheDocument()
       expect(title.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       fireEvent.click(within(tabs).getByRole('link', { name: 'Overview' }))
       await h2('Engineering')
-      expect(screen.queryByTestId('group-page-title')).not.toBeInTheDocument()
+      expect(screen.getByTestId('group-page-header')).toBeInTheDocument()
     })
 
     it('a navigation-only group falls back to the overview on ?tab=history', async () => {
@@ -228,14 +253,15 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/needs-reassignment?group=1')
     })
 
-    it('Manage opens Group settings on Members and Back to group returns', async () => {
+    it('Manage opens Group settings on Members and the Overview tab returns', async () => {
       renderPage(setup({ owner: admin }, admin))
       await h2('Engineering')
       fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
       await h2('Group settings')
       expect(screen.getByTestId('probe')).toHaveTextContent('tab=settings')
       expect(screen.getByTestId('probe')).toHaveTextContent('section=members')
-      fireEvent.click(screen.getByRole('button', { name: 'Back to group' }))
+      expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'Overview' }))
       await h2('Engineering')
       expect(screen.getByTestId('probe')).toHaveTextContent('')
     })
@@ -471,12 +497,12 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
   })
 
   describe('focus (#2478 ux-review)', () => {
-    it('moves focus to the new view heading on Group settings and on Back to group', async () => {
+    it('moves focus to the new view heading on Group settings and back on Overview', async () => {
       renderPage(setup({ owner: admin }, admin))
       await h2('Engineering')
       fireEvent.click(screen.getByRole('button', { name: 'Group settings' }))
       await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Group settings' })).toHaveFocus())
-      fireEvent.click(screen.getByRole('button', { name: 'Back to group' }))
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'Overview' }))
       await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toHaveFocus())
     })
 
