@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
 import { daysText } from "../../utils/stalenessSettings";
+import { staleHiddenLine } from "../../utils/columnStaleCount";
 import { boardStaleDays, staleFact, staleHeaderPill, staleLimitShort, staleSummary } from "../../utils/staleness";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
@@ -24,6 +25,8 @@ interface Props {
   cardCount?: number;
   /** Cards in this column that are stale now; a custom pill adds the "N cards in <column> are stale now." line. */
   staleCount?: number;
+  /** #3174: how many of `staleCount` the filters leave on screen; fewer adds "N are hidden by your filters." */
+  staleShown?: number;
 }
 
 const PANEL_WIDTH = 280;
@@ -43,7 +46,7 @@ function ClockGlyph({ never }: { never: boolean }) {
  * column. The word drops first on a narrow header, then the number; the icon stays (container
  * queries on the header). Non-modal anchored popover, the pattern of `CommitmentPopover`.
  */
-export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount, staleCount }: Props) {
+export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount, staleCount, staleShown }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const never = days === null;
@@ -91,6 +94,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           onShowStale={onShowStale}
           cardCount={cardCount}
           staleCount={staleCount}
+          staleShown={staleShown}
         />
       )}
     </>
@@ -103,7 +107,7 @@ interface PopoverProps extends Props {
   onDismiss: () => void;
 }
 
-function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale, cardCount, staleCount }: PopoverProps) {
+function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale, cardCount, staleCount, staleShown }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const top = useAnchoredPlacement(panelRef, {
@@ -171,6 +175,9 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
             <p className="text-xs text-fg-secondary" data-testid="column-stale-count">
               {staleCount === 1 ? `1 card in ${columnName} is stale now.` : `${staleCount} cards in ${columnName} are stale now.`}
             </p>
+          )}
+          {staleCount !== undefined && staleShown !== undefined && staleHiddenLine({ total: staleCount, shown: staleShown }) && (
+            <p className="text-xs text-fg-secondary" data-testid="column-stale-hidden">{staleHiddenLine({ total: staleCount, shown: staleShown })}</p>
           )}
           {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
         </>

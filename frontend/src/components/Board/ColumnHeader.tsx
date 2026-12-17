@@ -23,7 +23,8 @@ import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
-import { countStaleNow } from "../../utils/stalenessSettings";
+import ColumnStaleCountButton from "./ColumnStaleCountButton";
+import { staleCountLabel, type ColumnStaleCount } from "../../utils/columnStaleCount";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
@@ -92,6 +93,12 @@ interface Props {
   onOpenCommitmentSetting?: () => void;
   /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Column settings and Column details. */
   boardStalenessDays?: number;
+  /** #3174: this column's stale cards (server `is_stale`); absent when it holds none or is a done column. */
+  staleCount?: ColumnStaleCount;
+  /** #3174: selecting the stale count shows this column's stale cards at once. */
+  onShowColumnStale?: () => void;
+  /** #3174: `resolveColumnRules` for a non-admin (View › Show column rules, or the board lock). Admins ignore it. */
+  showColumnRules?: boolean;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
   onOpenStalenessSetting?: () => void;
   /** #3056: the popover's "Show stale cards": turns the Stale Show chip on. */
@@ -100,7 +107,7 @@ interface Props {
   tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -166,6 +173,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [entryLine, entryUnmetProp, column, cards, swimlanes, entryCtx],
   );
   const entryUnmet = entryLine ? (entryUnmetProp ?? computedEntryUnmet) : 0;
+  // #3174 quiet defaults: admins keep the always-on marker and the threshold pill. Everyone else sees the
+  // marker whenever cards in the column fail it ("2 unmet"); the bare rule with nothing unmet, and the pill,
+  // only with Show column rules on (their own switch, or the board's lock: `resolveColumnRules`).
+  const rulesShown = isAdmin || showColumnRules;
+  const entryMarkerShown = !!entryLine && (rulesShown || entryUnmet > 0);
+  const staleStateLabel = staleCount ? `, ${staleCountLabel(staleCount)}` : "";
   const entryStateLabel = entryLine
     ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
     : "";
@@ -433,7 +446,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           type="button"
           ref={expandButtonRef}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
-          aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
+          aria-label={`Expand ${column.name}${collapsedStateLabel}${entryMarkerShown ? entryStateLabel : ""}${staleStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
           onClick={expandColumn}
           title={`${
             overWip
@@ -444,8 +457,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
               : `Expand "${column.name}"`
           }${abbreviation ? ` (${abbreviation})` : ""}${
-            entryLine ? ` · Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}` : ""
-          }`}
+            entryMarkerShown && entryLine ? ` · Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}` : ""
+          }${staleCount ? ` · ${staleCountLabel(staleCount)}` : ""}`}
         />
         {/* Color dot is the drag handle — same pattern as expanded header */}
         <span
@@ -474,10 +487,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           commitmentButton(true)
         ) : overWip || overWeight ? (
           <span aria-hidden="true" className="text-warning-on-tint pointer-events-none"><WarningIcon size={12} /></span>
-        ) : entryLine ? (
+        ) : entryMarkerShown && entryLine ? (
           <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}><EntryModeGlyph mode={entryLine.mode} size={12} /></span>
         ) : atWipLimit ? (
           <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
+        ) : staleCount ? (
+          // #3174: the stale count takes the one glyph slot only when no WIP or entry glyph needs it (a
+          // refusal first); it is always in the Expand button's name.
+          <span aria-hidden="true" data-testid="collapsed-stale-count" className="text-xs leading-4 font-semibold tabular-nums text-warning-on-tint pointer-events-none">{staleCount.total}</span>
         ) : null}
       </div>
       {commitmentPopover}
@@ -643,7 +660,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
-          {boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
+          {staleCount && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />}
+          {rulesShown && boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill
               columnName={column.name}
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
@@ -653,7 +671,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={cardCount}
-              staleCount={column.staleness_source === "column" ? countStaleNow(cards, column.id, column.effective_staleness_threshold_days ?? null, Date.now()) : undefined}
+              staleCount={column.staleness_source === "column" ? staleCount?.total ?? 0 : undefined}
+              staleShown={staleCount?.shown}
             />
           )}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
@@ -673,12 +692,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 <span className="text-fg-tertiary">·</span> {overWeight && <WarningIcon size={12} className="mr-1" />}W {totalWeight}/{column.weight_limit}
               </span>
             )}
-            {entryLine && (
+            {entryMarkerShown && entryLine && (
               <span className="sr-only">
                 {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
               </span>
             )}
-            {entryLine && (
+            {entryMarkerShown && entryLine && (
               <span
                 aria-hidden="true"
                 data-testid="column-entry-line"

@@ -20,6 +20,12 @@ interface Props {
   /** Icon shown before the "View" label. */
   icon?: React.ReactNode;
   /** The Preset picker (a SingleSelectDropdown; the caller owns its apply/undo wiring). */
+  /**
+   * #3174 — View › Show column rules, the person's own switch (`User.show_column_rules`). The first item, so
+   * View, Enter, Space toggles it and Escape closes. Omitted for board admins, who always see the rules.
+   * `locked`: the board's "Always show column rules" lock is on, so the switch shows on and cannot change.
+   */
+  columnRules?: { checked: boolean; locked: boolean; onChange: (show: boolean) => void };
   presetPicker: React.ReactNode;
   // Card density
   density: CardDensity;
@@ -266,6 +272,26 @@ export default function BoardViewMenu(props: Props) {
       {phone
         ? <PhoneSheetHeader titleId={`${panelId}-title`} title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
         : <h2 className="text-sm font-semibold text-fg">View</h2>}
+
+      {props.columnRules && (
+        <div data-testid="view-menu-column-rules">
+          <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-sm:min-h-11">
+            Show column rules
+            <input
+              type="checkbox"
+              checked={props.columnRules.locked || props.columnRules.checked}
+              disabled={props.columnRules.locked}
+              aria-describedby={`${panelId}-rules-hint`}
+              onChange={(e) => props.columnRules?.onChange(e.target.checked)}
+              data-testid="view-menu-show-column-rules"
+              className="h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
+            />
+          </label>
+          <p id={`${panelId}-rules-hint`} className="text-xs text-fg-secondary">
+            {props.columnRules.locked ? "This board always shows column rules." : "Stale thresholds and entry requirements on every column header."}
+          </p>
+        </div>
+      )}
 
       {props.showAs && (
         // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.

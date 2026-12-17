@@ -217,6 +217,9 @@ import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 import { useBoardNeedsReassignment } from "../../hooks/useBoardNeedsReassignment";
+import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
+import { staleCountsByColumn } from "../../utils/columnStaleCount";
+import ColumnStaleChip from "./ColumnStaleChip";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
 
 interface Props {
@@ -780,6 +783,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
+  const columnRules = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
   const needsReassignmentRef = useRef(needsReassignment);
   needsReassignmentRef.current = needsReassignment;
   // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.
@@ -3331,6 +3336,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const showStaleChip = useCallback(() => {
     setShowChips(showChips.includes("stale") ? showChips : [...showChips, "stale"]);
   }, [showChips, setShowChips]);
+  // #3174: the column header's stale count shows that column's stale cards at once, a quick filter with its
+  // own chip (ColumnStaleChip), cleared by Escape or the chip's x. Not in the URL: a glance, not a view.
+  const [staleColumnId, setStaleColumnId] = useState<number | null>(null);
 
   // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
   // children; BoardView never renders on a public share link, so a shared board has no Show as.
@@ -3513,12 +3521,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
   }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
 
-  const filteredCardIds: Set<number> | null = useMemo(() => {
+  const chipFilteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
     const chipIds = showChipCardIds(board.cards, board.columns, showChips);
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
+  // #3174: stale cards per column ("3 stale cards, 1 shown" counts what the filters leave on screen).
+  const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, chipFilteredCardIds), [board.cards, board.columns, chipFilteredCardIds]);
+  const staleColumn = staleColumnId === null ? undefined : board.columns.find((c) => c.id === staleColumnId);
+  // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
+  const filteredCardIds: Set<number> | null = useMemo(() => {
+    if (staleColumnId === null) return chipFilteredCardIds;
+    return new Set(board.cards.filter((c) => c.column === staleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
+  }, [chipFilteredCardIds, staleColumnId, board.cards]);
   // #1851 — swimlane values on the bands, always from the server. "Shown" is every card left on
   // screen: the Filter panel, Show chips and search text all count (owner decision 3, 2026-11-27).
   const valuesFilterActive = filteredCardIds !== null;
@@ -5340,6 +5356,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <span ref={presetPickerRef} className="contents">
                 <BoardViewMenu
                   icon={ViewMenuIcon}
+                  columnRules={columnRules.switchProps}
                   phone={isPhone}
                   movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
                     <MovedHereNote
@@ -5513,7 +5530,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
   const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
   // #3123 give-way steps 3 and 1/5 (see useToolbarGiveWay).
-  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} compact={giveWayStep >= 3} />;
+  const toolbarChips = (
+    <>
+      {staleColumn && <ColumnStaleChip columnName={staleColumn.name} onClear={() => setStaleColumnId(null)} />}
+      <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} compact={giveWayStep >= 3} />
+    </>
+  );
   const tabsOwnLine = giveWayStep >= 4;
   const tabStrip = (
     <ViewTabStrip view={view}>
@@ -6006,6 +6028,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
               onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
               onShowStale={showStaleChip}
+              staleCounts={staleCounts}
+              onShowColumnStale={setStaleColumnId}
+              showColumnRules={columnRules.show}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
@@ -6098,6 +6123,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onShowStale={showStaleChip}
                     tip={firstMeetTip?.columnId === col.id ? { text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
+                    staleCount={staleCounts.get(col.id)}
+                    onShowColumnStale={() => setStaleColumnId(col.id)}
+                    showColumnRules={columnRules.show}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}

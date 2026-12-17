@@ -1199,7 +1199,9 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
   it('counts the column\'s stale cards in the popover', async () => {
     const user = userEvent.setup()
     const old = new Date(Date.now() - 30 * 86_400_000).toISOString()
-    setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), cards: [card(1, 1, 1, { column_entered_at: old, last_moved_at: old }), card(2, 1, 1)] })
+    setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), cards: [card(1, 1, 1, { column_entered_at: old, last_moved_at: old }), card(2, 1, 1)], staleCounts: new Map([[1, { total: 1, shown: 1 }]]) })
+    // #3174: the phone column shows the count too, and selecting it opens the column's stale quick filter.
+    expect(screen.getByTestId('column-stale-count-button')).toHaveTextContent('1 stale card')
     await user.click(await screen.findByTestId('column-stale-pill'))
     expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Prospect is stale now.')
   })

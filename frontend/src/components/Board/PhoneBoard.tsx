@@ -33,7 +33,8 @@ import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/
 import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from "../../api/boards";
 import { stepOrder } from "../../utils/phoneReorder";
 import StalenessPill from "./StalenessPill";
-import { countStaleNow } from "../../utils/stalenessSettings";
+import ColumnStaleCountButton from "./ColumnStaleCountButton";
+import type { ColumnStaleCount } from "../../utils/columnStaleCount";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -68,6 +69,10 @@ interface Props {
   currentUserId?: number;
   userDateFormat?: string;
   staleness_threshold_days?: number;
+  /** #3174: stale cards per column (server `is_stale`), the quick filter they open, and Show column rules. */
+  staleCounts?: ReadonlyMap<number, ColumnStaleCount>;
+  onShowColumnStale?: (columnId: number) => void;
+  showColumnRules?: boolean;
   stale_warning_pct?: number;
   customFieldDefinitions?: CustomFieldDefinition[];
   /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
@@ -225,7 +230,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
+  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -522,7 +527,10 @@ export default function PhoneBoard({
 
       <div className="flex flex-wrap gap-2" data-testid="phone-column-actions-row">
           {/* #3056: the column's own threshold, icon only; the 24px pill sits in a 44px hit area. */}
-          {staleness_threshold_days !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
+          {staleCounts?.get(column.id) && (
+            <ColumnStaleCountButton phone columnName={column.name} count={staleCounts.get(column.id)!} onShow={onShowColumnStale ? () => onShowColumnStale(column.id) : undefined} />
+          )}
+          {(isAdmin || showColumnRules) && staleness_threshold_days !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill
               phone
               columnName={column.name}
@@ -533,7 +541,8 @@ export default function PhoneBoard({
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={count}
-              staleCount={column.staleness_source === "column" ? countStaleNow(columnCards, column.id, column.effective_staleness_threshold_days ?? null, Date.now()) : undefined}
+              staleCount={column.staleness_source === "column" ? staleCounts?.get(column.id)?.total ?? 0 : undefined}
+              staleShown={staleCounts?.get(column.id)?.shown}
             />
           )}
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}
