@@ -272,6 +272,13 @@ function classesContaining(path: string, fragment: string): string[] {
 }
 
 describe('wrapped names from the #2883 audit', () => {
+  // The convention text must not keep listing a fixed site as "still clipped" (#2883).
+  it('does not list the group drill-down or the lane field grid as still clipped', () => {
+    const doc = Object.entries(import.meta.glob('../../ui-conventions/board-grid.md', { query: '?raw', import: 'default', eager: true }))[0][1] as string
+    expect(doc).not.toContain('Still clipped, tracked on #2883')
+    expect(doc).not.toMatch(/text values clamp to two lines/)
+  })
+
   it.each(PINNED)('%s: %s', (path, fragment, n, needs) => {
     const classes = classesContaining(path, fragment)
     expect(classes).toHaveLength(n)

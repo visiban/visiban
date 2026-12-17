@@ -2085,8 +2085,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // tab order matches the paint order, and before Block… on larger screens, where the title is painted first.
   const inRouter = useInRouterContext();
   const backParent = backToParentId != null && card.parent && !card.parent.hidden && card.parent.id === backToParentId ? card.parent : null;
-  // #3213: beside a back link (up to 14rem) the title block keeps a 16rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
-  const titleFloor = backParent && !fullscreen ? "min-w-[16rem]" : "min-w-0";
+  // #3213: beside a back link (up to 14rem) the title block keeps a 9.5rem floor and the header wraps, so a long parent title cannot squeeze the title and chip to a sliver.
+  const titleFloor = backParent && !fullscreen ? "min-w-[9.5rem]" : "min-w-0";
   const titleBlock = (
           <div className={`flex-1 ${titleFloor} ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">
             <input
@@ -2105,6 +2105,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}
             <div className="flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0">
+              {/* The separator shares a wrapper with the lane name so a wrapped row never starts with a lone ›. */}
+              <span className="inline-flex items-center max-w-full">
               <button
                 onClick={requestClose}
                 className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
@@ -2113,9 +2115,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {swimlane?.name}
               </button>
               <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
+              </span>
               <button
                 onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 max-w-full flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
               >
                 <span className="min-w-[8ch] max-w-[10rem] break-words">{column?.name}</span>
@@ -2266,7 +2269,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               data-testid="back-to-parent"
               // #3128: a changed description holds the link; Discard follows it.
               onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
-              className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:-my-2"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+              className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:-my-2"} px-2 ${fullscreen ? "max-w-[14rem]" : "max-w-[6rem]"} flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words">{backParent.title}</span>
             </BackLink>
@@ -2291,7 +2294,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               type="button"
               onClick={() => { setTab("details"); setBlockFormMode((m) => (m === "block" ? null : "block")); }}
               aria-expanded={blockFormMode === "block"}
-              className={`max-sm:min-h-11 ${fullscreen ? "ml-auto" : ""} px-3 py-1.5 -my-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+              className={`max-sm:min-h-11 ${fullscreen || backParent ? "ml-auto" : ""} px-3 py-1.5 -my-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               Block…
             </button>
@@ -2339,7 +2342,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           <button type="button"
             ref={closeButtonRef}
             onClick={requestClose}
-            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} ${fullscreen && !(canBlock && !manuallyBlocked) ? "ml-auto" : ""} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7"} ${(fullscreen || backParent) && !(canBlock && !manuallyBlocked) ? "ml-auto" : ""} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             title="Close"
             aria-label="Close"
           >×</button>

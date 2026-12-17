@@ -89,8 +89,48 @@ test.describe('coarse pointer at tablet width', () => {
     const back = page.getByTestId('back-to-parent')
     await expect(back).toBeVisible({ timeout: 10_000 })
     const coarse = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)
-    test.skip(!coarse, 'this browser project does not emulate a coarse pointer')
+    expect(coarse).toBe(true)
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
     expect((await page.getByTestId('card-detail-parent-chip').boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
   })
+})
+
+// The desktop sheet (540px at 768px) keeps Block... and Close on the title's row beside a back link, with a
+// 40-character parent title, and the title block keeps its width floor (9.5rem, #3213).
+for (const blocked of [false, true]) {
+  test(`Close stays at the sheet's right edge on the title row beside a 40-character parent title${blocked ? ' (blocked card, no Block...)' : ''} at 768px (#3213)`, async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    const parent = { ...PARENT, title: 'A parent title that is forty characters!' }
+    const child = { ...CHILD, parent, children_rollup: null, ...(blocked ? { blocked: true, blocked_at: '2026-01-01T00:00:00Z', blocked_reason: 'waiting' } : {}) }
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD, cards: [child] } as unknown as typeof BOARD_FULL)
+    await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}&from_parent=${PARENT.id}`)
+    await expect(page.getByTestId('back-to-parent')).toBeVisible({ timeout: 10_000 })
+    const sheet = page.getByRole('dialog').first()
+    const sheetBox = (await sheet.boundingBox())!
+    const titleBox = (await page.getByTestId('card-detail-title-block').boundingBox())!
+    const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!
+    expect(sheetBox.x + sheetBox.width - (close.x + close.width), 'Close right edge').toBeLessThanOrEqual(24)
+    expect(Math.abs(close.y - titleBox.y), 'Close top vs title block top').toBeLessThanOrEqual(8)
+    expect(titleBox.width, 'title block width floor').toBeGreaterThanOrEqual(151)
+    if (!blocked) expect(await sheet.getByRole('button', { name: 'Block…' }).count()).toBe(1)
+  })
+}
+
+// An unbroken column name beside a sub-column name must wrap inside the 320px sheet (#3209).
+test('breadcrumb with an unbroken column name and a sub-column fits at 320px (#3209)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const column = { ...COLUMN, name: LONG, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing-with-a-fairly-long-unbroken-sub-name' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
+  await routeAuth(page)
+  await routeBoard(page, { ...BOARD, columns: [column], cards: [{ ...CHILD, parent: null }] } as unknown as typeof BOARD_FULL)
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}`)
+  const crumbs = page.getByTestId('card-detail-title-block').locator('button[title]')
+  await expect(crumbs).toHaveCount(2, { timeout: 10_000 })
+  const sheet = page.getByRole('dialog').first()
+  for (let i = 0; i < 2; i++) await expectContained(crumbs.nth(i), sheet, `breadcrumb ${i}`)
+  await expect(crumbs.nth(1)).toContainText('Doing-with')
 })
