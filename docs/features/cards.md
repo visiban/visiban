@@ -213,7 +213,7 @@ Press **Escape** or click the **×** button to clear the selection. Selection is
 
 **Yes, but:** each bulk action calls the existing individual card API endpoints, so each card succeeds or fails on its own.
 
-- When some cards fail, a message in the toolbar says how many failed and why, and the selection stays so you can retry.
+- When some cards fail, a message in the toolbar says how many failed and why, and the selection stays so you can retry. This applies to Move, Assign, Priority, Archive, and Delete.
 - Assign, Priority, Archive, and Delete fire their requests concurrently via `Promise.allSettled`. **Move to...** runs sequentially instead, to avoid database deadlocks from concurrent position-reorder transactions.
 
 ## Notifications

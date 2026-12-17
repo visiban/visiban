@@ -25,6 +25,7 @@ Some entries say more:
 - " · Assigned by" appears only on assignee overrides and names whoever had assigned the card then. It is left out on admin overrides, older and imported entries, and once that account is deleted.
 - When a stage edit removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
 - A move entering a stage past its first sub-column says so ("entered at sub-column 3").
+- The opened card lists the same sub-column moves.
 
 ### Tabs, counts and the last-activity line
 
@@ -55,7 +56,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), i
 
 Each checklist row has an assignee button and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
 
-- The entry keeps the item's wording from that time. Names over 40 characters end in "…"; hover for the full text. Older entries have no name.
+- The entry keeps the item's wording from that time. Names over 40 characters end in "…"; hover for the full text. Older entries read "Checklist item assignee: old → new", with no name.
 - The card face adds one suffix to its checklist count (a check mark and "3/7"): `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
 - **Hide completed** hides checked items until you close the sheet.
 
@@ -96,7 +97,7 @@ The activity log tracks field changes:
 Deleting a card, or the column or swimlane it is in, keeps its movements. Records are never edited. They are removed only with their board or by a superuser's [`purge_card_history`](../administration/card-history-retention.md) run.
 
 - **Board History view:** a deleted card's movements stay listed, but not under the **Swimlane** filter, which uses a card's current swimlane.
-- **Titles:** after deletion, each movement shows the title at that move.
+- **Titles:** a live card's history shows its current title. After deletion, each movement shows the title at that move, so a renamed card also appears under its earlier titles.
 - **Imported and pre-1.2 movements** carry the title as of the import or upgrade.
 - **Metrics:** Summary, Analytics, and the stale check count only existing cards.
 - **Comments:** deleted with the card, like its description and checklist.
@@ -161,7 +162,7 @@ Color is never the only signal:
 
 - Card text fades as the card ages. The darkest step adds an outline inside the border, so an overdue card keeps its red border.
 - A stale card's status line reads `Stale 41d` (`41d` at Dense). Hovering a tinted card shows the idle days and threshold to board admins (other members see the fact only, such as `Stale: 41 days in Review · Review: age counts from entering the column`); a stale card adds the multiple and blockers: `Stale after 14 days without movement (set on this column) · Idle 41 days · 2.9× the 14d threshold · Review: age counts from entering the column · blocked by 2 cards`. A card nearing the threshold shows `warning at 7d` instead of the multiple. A card with no column to name keeps the short form, `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
-- Where no stale status shows (Compact layout, or an overdue or due-soon date on the status line), a bar meter starts the card title: one, two, or three solid bars for 1×, 2×, 3× and beyond, and a short outlined bar for the yellow step. It is hidden whenever the status line says Stale. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold".
+- Where no stale status shows (Compact layout, or an overdue or due-soon date on the status line), a bar meter starts the card title: one, two, or three solid bars for 1×, 2×, 3× and beyond, and a short outlined bar for the yellow step. It is hidden whenever the status line says Stale. The meter never makes a card taller; a long title is shortened a little sooner. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold".
 
 The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set the warning point in **Board Settings → Rules & limits → Card aging settings**, and the thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
 

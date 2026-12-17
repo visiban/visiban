@@ -287,8 +287,8 @@ If a column or swimlane limits work by weight, hiding **Weight** would leave lim
 
     The switch never changes how WIP limits are enforced, and the choice says what that means for each limit:
 
-    - **WIP limits off:** with **Enforce WIP limits** and hard WIP limits both off, a card count (or that of a swimlane following the board settings) is informational. The choice marks it "not enforced while WIP limits are off". A swimlane with its own **When the row is full** rule enforces its card count regardless.
-    - **Hard WIP limits:** with hard WIP limits on, or a swimlane whose own rule is hard, the card count is a hard limit that even an admin cannot override, while a weight limit can be. The choice marks it "hard: an admin cannot override it".
+    - **WIP limits off:** with **Enforce WIP limits** and hard WIP limits both off, a card count (or that of a swimlane following the board settings) is informational. The choice marks it "not enforced while WIP limits are off", and after the switch the status line says the limits now have card counts but nothing enforces them. A swimlane with its own **When the row is full** rule enforces its card count regardless.
+    - **Hard WIP limits:** with hard WIP limits on, or a swimlane whose own rule is hard, the card count is a hard limit that even an admin cannot override, while a weight limit can be. The choice marks it "hard: an admin cannot override it", and the status line says so too.
 - **Remove these limits.** The enforced weight limits are deleted. This cannot be undone. Other limits are unchanged.
 - **Keep weight on** (or Escape). Nothing changes.
 
