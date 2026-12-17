@@ -1,0 +1,177 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent, within, renderHook, waitFor } from '@testing-library/react'
+import BoardViewMenu from '../components/Board/BoardViewMenu'
+import KeyboardShortcutsOverlay from '../components/Board/KeyboardShortcutsOverlay'
+import * as cardsApi from '../api/cards'
+import { useChildrenLaneRollups } from '../hooks/useChildrenLaneCounts'
+import { childBoardHint, childBoardPhrase, childrenDefinition, laneWayInLine, nextShowMode, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from '../utils/childrenMode'
+
+// #3125: View › Show as, the child-board hint on the View trigger, and M.
+
+describe('child-board hint helpers', () => {
+  it('is exact only when at most one lane has child boards (owner decision 2026-12-14)', () => {
+    expect(childBoardHint([])).toBeNull()
+    expect(childBoardHint([{ child_boards: 0 }, { child_boards: 0 }])).toBeNull()
+    expect(childBoardHint([{ child_boards: 0 }, { child_boards: 4 }])).toEqual({ count: 4 })
+    expect(childBoardHint([{ child_boards: 4 }, { child_boards: 1 }])).toEqual({ count: null })
+  })
+
+  it.each<[ChildBoardHint, string, string, string, string]>([
+    [{ count: 4 }, '4 child boards', 'View options, this board has 4 child boards', 'View options · 4 child boards · M switches Show as', 'One row per parent card, with its child cards from 4 child boards in their columns.'],
+    [{ count: 1 }, '1 child board', 'View options, this board has 1 child board', 'View options · 1 child board · M switches Show as', 'One row per parent card, with its child cards from 1 child board in their columns.'],
+    [{ count: null }, 'Child boards', 'View options, this board has child boards', 'View options · Child boards · M switches Show as', 'One row per parent card, with its child cards from child boards in their columns.'],
+  ])('words %j', (hint, phrase, name, tooltip, definition) => {
+    expect(childBoardPhrase(hint)).toBe(phrase)
+    expect(viewTriggerName(hint)).toBe(name)
+    expect(viewTriggerTooltip(hint)).toBe(tooltip)
+    expect(childrenDefinition(hint)).toBe(definition)
+  })
+
+  it('keeps the plain View name and tooltip with no hint', () => {
+    expect(viewTriggerName(null)).toBe('View')
+    expect(viewTriggerTooltip(null)).toBe('View')
+    expect(childrenDefinition(null)).toBe('One row per parent card, with its child cards from child boards in their columns.')
+  })
+
+  it('quotes a lane action only when there is a count', () => {
+    expect(laneWayInLine(12)).toBe('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')
+    expect(laneWayInLine(null)).toBe(`Also from any lane's "Children" action. Visiban remembers your choice for each board.`)
+  })
+
+  it('nextShowMode cycles the offered modes in order and is null with one mode', () => {
+    const all: BoardShowMode[] = ['cards', 'children', 'matrix']
+    expect(nextShowMode(all, 'cards')).toBe('children')
+    expect(nextShowMode(all, 'children')).toBe('matrix')
+    expect(nextShowMode(all, 'matrix')).toBe('cards')
+    expect(nextShowMode(['cards', 'matrix'], 'cards')).toBe('matrix')
+    expect(nextShowMode(['cards', 'children'], 'children')).toBe('cards')
+    expect(nextShowMode(['cards'], 'cards')).toBeNull()
+  })
+})
+
+describe('useChildrenLaneRollups', () => {
+  it('returns the lanes, and one stable empty array when off or failed', async () => {
+    const lanes = [{ id: 1, child_boards: 2, in_progress: 3 }]
+    const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ lanes } as never)
+    const on = renderHook(() => useChildrenLaneRollups(4, true))
+    await waitFor(() => expect(on.result.current).toEqual(lanes))
+    expect(spy).toHaveBeenCalledWith(4, { lane: null, countsOnly: true }, expect.anything())
+    const off = renderHook(() => useChildrenLaneRollups(4, false))
+    const first = off.result.current
+    off.rerender()
+    expect(off.result.current).toEqual([])
+    expect(off.result.current).toBe(first)
+    spy.mockRejectedValueOnce(new Error('boom'))
+    const failed = renderHook(() => useChildrenLaneRollups(5, true))
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(5, expect.anything(), expect.anything()))
+    expect(failed.result.current).toEqual([])
+    spy.mockRestore()
+  })
+})
+
+function renderMenu(extra: Partial<React.ComponentProps<typeof BoardViewMenu>> = {}) {
+  const onChange = vi.fn()
+  render(
+    <BoardViewMenu
+      presetPicker={<span>preset</span>}
+      density="standard" onDensityChange={() => {}}
+      cardLayout="expanded" onCardLayoutChange={() => {}}
+      overlayPicker={<span>overlay</span>}
+      allColumnsCollapsed={false} allColumnsExpanded
+      onCollapseColumns={() => {}} onExpandColumns={() => {}}
+      showArchived={false} onToggleArchived={() => {}}
+      showAs={{ modes: ['cards', 'children', 'matrix'], current: 'cards', onChange }}
+      {...extra}
+    />,
+  )
+  return { onChange, trigger: screen.getByRole('button', { name: /^View/ }) }
+}
+
+describe('BoardViewMenu — Show as and the trigger hint', () => {
+  it('renders Show as first, with a check on the current mode, M, the definitions and the lane line', () => {
+    const { onChange, trigger } = renderMenu({ childBoards: { count: 4 }, laneExampleCount: 12 })
+    fireEvent.click(trigger)
+    const panel = screen.getByTestId('view-menu-panel')
+    const group = within(panel).getByRole('group', { name: 'Show as' })
+    expect(group).toHaveAttribute('aria-keyshortcuts', 'M')
+    expect(group.compareDocumentPosition(within(panel).getByText('Preset')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const cards = within(group).getByRole('button', { name: 'Cards' })
+    expect(cards).toHaveAttribute('aria-pressed', 'true')
+    expect(within(cards).getByTestId('active-mark')).toBeInTheDocument()
+    const defs = within(group).getByTestId('show-as-definitions')
+    expect(defs.textContent).toBe("CardsThis board's own cards.ChildrenOne row per parent card, with its child cards from 4 child boards in their columns.MatrixLanes against a dimension, as a grid.")
+    expect(within(group).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
+    fireEvent.click(within(group).getByRole('button', { name: 'Matrix' }))
+    expect(onChange).toHaveBeenCalledWith('matrix')
+  })
+
+  it('omits Show as when not passed (one mode, or not the Board tab)', () => {
+    renderMenu({ showAs: undefined })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.queryByRole('group', { name: 'Show as' })).toBeNull()
+  })
+
+  it('defines only the offered modes and drops the lane line without Children', () => {
+    renderMenu({ showAs: { modes: ['cards', 'matrix'], current: 'matrix', onChange: () => {} } })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    const group = screen.getByRole('group', { name: 'Show as' })
+    expect(within(group).queryByText('Children')).toBeNull()
+    expect(within(group).queryByText(/Also from any lane/)).toBeNull()
+  })
+
+  it('hides M in the phone sheet, where there is no keyboard shortcut', () => {
+    renderMenu({ phone: true })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    const group = screen.getByRole('group', { name: 'Show as' })
+    expect(group).not.toHaveAttribute('aria-keyshortcuts')
+    expect(within(group).queryByText('M')).toBeNull()
+  })
+
+  it.each([
+    [{ count: 4 }, false, '· 4 child boards', '4'],
+    [{ count: null }, false, '· Child boards', ''],
+    [{ count: 4 }, true, '· 4 child boards', '4'],
+    [{ count: null }, true, '· Child boards', ''],
+  ])('hint %j, badge %s: full text or badge, named in every form', (hint, badge, full, count) => {
+    const { trigger } = renderMenu({ childBoards: hint, childBoardsBadge: badge })
+    expect(trigger).toHaveAccessibleName(viewTriggerName(hint))
+    const text = screen.getByTestId('view-child-boards-hint')
+    const pill = screen.getByTestId('view-child-boards-badge')
+    expect(text).toHaveTextContent(full)
+    expect(pill.textContent).toBe(count)
+    expect(within(pill).getByTestId('child-board-glyph')).toBeInTheDocument()
+    // A count, not a state: never the active-filter tint.
+    expect(pill).toHaveClass('bg-surface-hover', 'text-fg')
+    expect(pill.className).not.toMatch(/bg-info|bg-primary/)
+    if (badge) {
+      expect(text).toHaveClass('hidden')
+      expect(pill).toHaveClass('inline-flex')
+    } else {
+      expect(text).not.toHaveClass('hidden')
+      expect(pill).toHaveClass('hidden', 'max-sm:inline-flex')
+    }
+  })
+
+  it('names the hint in the tooltip', async () => {
+    const { trigger } = renderMenu({ childBoards: { count: 4 } })
+    fireEvent.focus(trigger)
+    fireEvent.mouseEnter(trigger)
+    expect(await screen.findByText('View options · 4 child boards · M switches Show as')).toBeInTheDocument()
+  })
+
+  it('has no hint on a board with no child boards', () => {
+    const { trigger } = renderMenu({ childBoards: null })
+    expect(trigger).toHaveAccessibleName('View')
+    expect(screen.queryByTestId('view-child-boards-badge')).toBeNull()
+  })
+})
+
+describe('KeyboardShortcutsOverlay — M (#3125, #3100 qualifier rule)', () => {
+  it('lists M only when Show as is available', () => {
+    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs />)
+    expect(screen.getByText('Switch Show as (Cards, Children, Matrix)')).toBeInTheDocument()
+    unmount()
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    expect(screen.queryByText('Switch Show as (Cards, Children, Matrix)')).toBeNull()
+  })
+})

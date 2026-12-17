@@ -110,7 +110,7 @@ The **activity trail** (field changes with old and new values, checklist and blo
 **Yes, but:**
 
 - The activity trail is not in the board's History view.
-- CSV export carries no deleted-card history: a CSV row is a card, and the CSV importer creates a card from every row. Use the JSON export, or the board's **History** view for movements. See the [decision record](../architecture/decisions.md#csv-deleted-card-history).
+- CSV export carries no deleted-card history: a CSV row is a card, and the CSV importer creates a card from every row. Use the JSON export, or the board's **History** view for movements. See the [decision record](../adr/0017-csv-deleted-card-history.md#csv-deleted-card-history).
 - In the Django admin (`/admin/`), movement and activity records are read-only, and searchable by card UID and recorded title. Moving a card to another board there keeps its history with the card.
 
 [Card History Retention](../administration/card-history-retention.md) covers who can read this history, the admin and export views, the purge command, and other places a deleted card's title can remain.
@@ -130,7 +130,7 @@ A [JSON import](export-import.md#import) with **Card history** included brings t
 
 **Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one.
 
-See the [flow metric definition](../architecture/decisions.md#flow-metric-definitions). Analytics measures the gap between consecutive movement records and averages the gaps per stage to flag outliers; see [Analytics](analytics.md#flow-metric-definitions).
+See the [flow metric definition](../adr/0014-flow-metric-definitions.md). Analytics measures the gap between consecutive movement records and averages the gaps per stage to flag outliers; see [Analytics](analytics.md#flow-metric-definitions).
 
 ## Stale card detection
 

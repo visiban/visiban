@@ -59,6 +59,44 @@ here (the `gitlab-runner` binary itself runs under Rosetta) and `uname -m` on th
     self-hosted runner specifically, add a `tags:` selector rather than relying on the
     untagged runners staying healthy.
 
+## `frontend-test` duration on four runners, 2026-12-17 (#3215)
+
+`frontend-test` (vitest with `--coverage`, v8 provider, `NODE_OPTIONS=--max-old-space-size=512`)
+is the job most sensitive to runner speed. Measured from the job logs on 2026-12-17, same
+604-file suite each time; the last column is the vitest `Duration` line and, in brackets, the
+sum of per-test time it reports:
+
+| Runner | Job | Job duration | vitest Duration (tests, summed) |
+|---|---|---|---|
+| `gitlab-runner-nuc-2-visiban` | 19076849326 (main 3212685634) | 332s | 304s (2189s) |
+| `gitlab-runner-dell-02-visiban` | 19078466188 (MR 3212774756) | 325s | 297s (2204s) |
+| `gitlab-runner-dell-01-visiban` | 19076934031 (MR 3212774756) | 979s | 941s (7057s) |
+| `gitlab-runner-dell-01-visiban` | 19077260956 (MR 3212820316) | 948s | 904s (8187s) |
+| `Runner-03-NUC` | 19076247083 (main 3212685634, failed run) | 759s | 733s (5096s) |
+
+What the logs show: the slow runs were slow in every vitest phase (transform, setup, import,
+tests, environment), roughly 2.5-4x the fast runs, not in one phase. A NUC (Runner-03-NUC) was
+also slow, and dell-02, which has the same `dell-small` tag as dell-01, was as fast as nuc-2. So
+the slowdown is not a property of the dell hardware class. All five jobs used the Docker executor
+with `node:22-alpine`; the runner versions differ (19.6.0 on nuc-2 and Runner-03-NUC, 19.4.1 on
+the dell runners), and the dell-02 run on 19.4.1 was fast, so the runner version alone does not
+explain it. The logs do not print the vitest worker count, and `frontend/vitest.config.ts` does
+not set one.
+
+Not measured: the CPU quota and core count each runner gives the job container, whether other
+jobs ran concurrently on dell-01 and Runner-03-NUC during the slow runs, and whether the slowness
+repeats. dell-03 (also `dell-small`) has no completed sample: its run, job 19078466920, was
+canceled at 204s. The cause is open and tracked in #3216. These are observations from
+nuc-2, dell-01, dell-02 and Runner-03-NUC on 2026-12-17 only; do not read "expect 3x" off
+them for any runner.
+
+Tests that sit near the global 15s CI timeout
+(`frontend/vitest.config.ts`) fail there while passing on a NUC. `boardViewRenderCount2955`
+used 13.9s of 15s on nuc-2 and timed out on dell-01 (jobs 19076934031 and 19077260956), and `adminUsersFilters2501` timed out there too (job 19077260956), so both
+carry an explicit 60s CI budget. A new test that needs more than about 5s on a NUC should do
+the same, with a comment, rather than raise the global timeout. A red `frontend-test` also fails
+`added-files-coverage-check`, because no coverage artifact is uploaded.
+
 ## Docker image push — amd64 via kaniko, arm64 via a dedicated runner
 
 `backend-docker-push` / `frontend-docker-push` (`.kaniko-push-common` in `.gitlab-ci.yml`)

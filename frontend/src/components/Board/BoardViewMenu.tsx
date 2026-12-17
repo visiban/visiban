@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { SECTION_LABEL as SHARED_SECTION_LABEL } from "../shared/sectionLabel";
 import { createPortal } from "react-dom";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
@@ -7,9 +8,12 @@ import ActiveMark from "../Common/ActiveMark";
 import Tooltip from "../Common/Tooltip";
 import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
-import { useLiveAnnouncer, laneStateMessage, columnStateMessage } from "../../hooks/useLiveAnnouncer";
+import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
+import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 
 interface Props {
   /** Icon shown before the "View" label. */
@@ -24,17 +28,11 @@ interface Props {
   onCardLayoutChange: (l: "compact" | "expanded") => void;
   /** The Overlay picker (a SingleSelectDropdown). */
   overlayPicker: React.ReactNode;
-  // Swimlanes and columns
-  allSwimlanesCollapsed: boolean;
-  allSwimlanesExpanded: boolean;
+  // Columns. Collapse all / Expand all for lanes moved to the Lanes menu (#3124), its one home.
   allColumnsCollapsed: boolean;
   allColumnsExpanded: boolean;
-  /** Total lane count, for the "Collapsed all N lanes" announcement (#2323). */
-  laneCount?: number;
   /** Total column count, for the "Hid all N columns" announcement (#2338). */
   columnCount?: number;
-  onCollapseSwimlanes: () => void;
-  onExpandSwimlanes: () => void;
   onCollapseColumns: () => void;
   onExpandColumns: () => void;
   // Archived cards
@@ -55,16 +53,38 @@ interface Props {
   cardFieldNames?: string[];
   onChangeCardFields?: () => void;
   /**
-   * Phones only (#2340): the View button is hidden and the Filter panel's "View options"
-   * button opens this panel instead. Each bump of `openRequest` opens it anchored to
-   * `anchorRef` (the Filter trigger), which also takes focus back on Escape or Tab-off.
+   * #3126 — below 640px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
+   * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
    */
-  phoneHandoff?: { openRequest: number; anchorRef: React.RefObject<HTMLButtonElement | null> };
+  phone?: boolean;
   /**
    * Children mode's options (#2370): Lanes, Show done cards, Blocked only, Planned. Passed only while Children is
    * shown, and drawn first, so they live in the View menu (and, on phones, behind Filters through the handoff).
    */
   childrenOptions?: React.ReactNode;
+  /**
+   * View › Show as (#3125), the first section: Cards / Children / Matrix. Passed only where the board offers more
+   * than one mode, on the Board tab.
+   */
+  showAs?: { modes: BoardShowMode[]; current: BoardShowMode; onChange: (mode: BoardShowMode) => void };
+  /** The child-board hint on the trigger (#3125); `null` or absent on a board with no child boards. */
+  childBoards?: ChildBoardHint | null;
+  /** Give-way step 2 (#3123): the hint shortens to the badge (glyph and count). Phones always show the badge. */
+  childBoardsBadge?: boolean;
+  /** A lane's in-progress count to quote under Show as ("Children 12 in progress"); null quotes no number. */
+  laneExampleCount?: number | null;
+}
+
+const SHOW_AS_LABEL: Record<BoardShowMode, string> = { cards: "Cards", children: "Children", matrix: "Matrix" };
+
+/** The child-board glyph: a board with a smaller board under it. Decorative; the trigger's name carries the count. */
+function ChildBoardGlyph() {
+  return (
+    <svg aria-hidden="true" data-testid="child-board-glyph" className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <rect x="1.75" y="1.75" width="8.5" height="6.5" rx="1" />
+      <path d="M6 8.25v3.5a1 1 0 0 0 1 1h6.25a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1h-3" />
+    </svg>
+  );
 }
 
 const PANEL_WIDTH = 320
@@ -75,7 +95,7 @@ const DENSITIES: { value: CardDensity; label: string }[] = [
   { value: "dense", label: "Dense" },
 ];
 
-const SECTION_LABEL = "block text-xs text-fg-secondary mb-1";
+const SECTION_LABEL = `block mb-1 ${SHARED_SECTION_LABEL}`;
 // #3099: "Dense" and "Compact" read as synonyms, so each group says what it changes.
 const SECTION_HINT = "mt-1 text-xs text-fg-secondary";
 const BUTTON_CLASS = `flex-1 text-sm text-fg border border-line-strong rounded px-2 py-1.5 hover:bg-surface-hover transition disabled:opacity-40 disabled:cursor-not-allowed ${MENU_ITEM_FOCUS_RING}`;
@@ -95,11 +115,9 @@ export default function BoardViewMenu(props: Props) {
   // Where focus returns on close: the View button, or the Filter button on phones (#2340).
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // The panel stays open after Collapse all / Expand all, so say what happened (#2323);
-  // same wording as the Show row. Rendered outside the panel so it survives closing.
+  // The panel stays open after Hide all / Show all, so say what happened (#2323);
+  // same wording as the Lanes menu (laneStateMessage). Rendered outside the panel so it survives closing.
   const { message: laneAnnouncement, announce } = useLiveAnnouncer();
-  const collapseLanes = () => { announce(laneStateMessage(true, props.laneCount)); props.onCollapseSwimlanes(); };
-  const expandLanes = () => { announce(laneStateMessage(false, props.laneCount)); props.onExpandSwimlanes(); };
   const hideColumns = () => { announce(columnStateMessage(true, props.columnCount)); props.onCollapseColumns(); };
   const showColumns = () => { announce(columnStateMessage(false, props.columnCount)); props.onExpandColumns(); };
   const id = useId();
@@ -112,9 +130,15 @@ export default function BoardViewMenu(props: Props) {
   // Popover tier 25; the pickers inside pass escapePriority={26} so Escape closes
   // an open picker menu first.
   useDropdownEscape(open, close, returnFocusRef, 25);
+  // #3126: a phone sheet dims the page, so it is modal: Tab stays inside, and focus goes back to the trigger.
+  const phone = props.phone === true;
+  // Phone copy: no M or Y hint and no aria-keyshortcuts (no keyboard), and "Applies on wider screens only".
+  const phoneCopy = phone;
+  useFocusTrap(panelRef, open && phone, () => returnFocusRef.current);
 
   useEffect(() => {
-    if (!open) return;
+    // The phone sheet closes from its scrim, Close and Escape; a scroll inside the page under it must not close it.
+    if (!open || phone) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
@@ -138,7 +162,7 @@ export default function BoardViewMenu(props: Props) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, phone]);
 
   const FOCUSABLE = 'button:not([disabled]),select:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])'
   const focusablesInPanel = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
@@ -146,19 +170,17 @@ export default function BoardViewMenu(props: Props) {
   // The panel is portaled to <body>, so move focus into it on open; otherwise
   // Tab from the View button would skip it entirely (keyboard parity, #2269).
   useEffect(() => {
-    if (open && anchor) focusablesInPanel()[0]?.focus()
+    if (open && (anchor || phone)) focusablesInPanel()[0]?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus once per open, not per render
-  }, [open, anchor !== null])
+  }, [open, anchor !== null || phone])
 
   // A button that disables itself on press (Collapse all) would drop focus to <body>;
   // hand it to the enabled sibling of the pair instead.
-  const collapseRef = useRef<HTMLButtonElement>(null)
-  const expandRef = useRef<HTMLButtonElement>(null)
   const hideRef = useRef<HTMLButtonElement>(null)
   const showRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    ;[[collapseRef, expandRef], [expandRef, collapseRef], [hideRef, showRef], [showRef, hideRef]].forEach(([from, to]) => {
+    ;[[hideRef, showRef], [showRef, hideRef]].forEach(([from, to]) => {
       const active = document.activeElement
       if ((active === document.body || active === from.current) && from.current?.disabled && !to.current?.disabled && lastFocusRef.current === from.current) to.current?.focus()
     })
@@ -168,7 +190,7 @@ export default function BoardViewMenu(props: Props) {
   // Tab off either end of the panel closes it and hands focus back to the trigger,
   // so the order stays trigger -> panel -> next toolbar control.
   const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab") return
+    if (phone || e.key !== "Tab") return
     const items = focusablesInPanel()
     const edge = e.shiftKey ? items[0] : items[items.length - 1]
     if (items.length > 0 && document.activeElement !== edge) return
@@ -185,7 +207,7 @@ export default function BoardViewMenu(props: Props) {
 
   const openAt = (el: HTMLButtonElement | null) => {
     returnFocusRef.current = el;
-    const rect = el?.getBoundingClientRect();
+    const rect = phone ? undefined : el?.getBoundingClientRect();
     if (rect) setAnchor({ top: rect.bottom + 4, right: Math.max(POPOVER_VIEWPORT_MARGIN, Math.min(window.innerWidth - rect.right, window.innerWidth - PANEL_WIDTH - POPOVER_VIEWPORT_MARGIN)) });
     setOpen(true);
   };
@@ -193,17 +215,6 @@ export default function BoardViewMenu(props: Props) {
     if (open) return close();
     openAt(triggerRef.current);
   };
-  const openRequest = props.phoneHandoff?.openRequest ?? 0;
-  const handoffAnchorRef = props.phoneHandoff?.anchorRef;
-  // Only a new request opens the panel: mounting, or returning to phone width with an
-  // old count, must not.
-  const handledRequestRef = useRef(openRequest);
-  useEffect(() => {
-    if (openRequest <= handledRequestRef.current) return;
-    handledRequestRef.current = openRequest;
-    openAt(handoffAnchorRef?.current ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per request, not per render
-  }, [openRequest]);
 
   const { density, onDensityChange, cardLayout, onCardLayoutChange } = props;
   const cardFieldNames = props.cardFieldNames ?? [];
@@ -225,20 +236,48 @@ export default function BoardViewMenu(props: Props) {
     </button>
   );
 
-  const panel = open && anchor ? (
+  const panel = open && (anchor || phone) ? (
+    <>
+    {phone && <div aria-hidden="true" data-testid="view-menu-scrim" className={PHONE_SHEET_SCRIM} onClick={() => { close(); returnFocusRef.current?.focus(); }} />}
     <div
       ref={panelRef}
       id={panelId}
       role="dialog"
-      aria-label="View options"
+      aria-label={phone ? undefined : "View options"}
+      aria-labelledby={phone ? `${panelId}-title` : undefined}
+      aria-modal={phone || undefined}
       data-testid="view-menu-panel"
+      data-variant={phone ? "sheet" : "popover"}
       data-shortcut-scope="popover"
       onKeyDown={onPanelKeyDown}
       onFocusCapture={(e) => { lastFocusRef.current = e.target }}
-      style={{ position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
-      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"
+      style={phone || !anchor ? undefined : { position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
+      className={phone
+        ? `${PHONE_SHEET_PANEL} space-y-3 text-sm [&_button]:min-h-11 [&_label]:min-h-11`
+        : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"}
     >
-      <h2 className="text-sm font-semibold text-fg">View</h2>
+      {phone
+        ? <PhoneSheetHeader titleId={`${panelId}-title`} title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
+        : <h2 className="text-sm font-semibold text-fg">View</h2>}
+
+      {props.showAs && (
+        // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.
+        <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy ? undefined : "M"} data-testid="show-mode">
+          <span className={SECTION_LABEL}>Show as{!phoneCopy && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
+          <div className="flex border border-line-strong rounded overflow-hidden">
+            {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0))}
+          </div>
+          <dl data-testid="show-as-definitions" className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+            {props.showAs.modes.map((m) => (
+              <div key={m} className="contents">
+                <dt className="font-semibold text-fg-secondary">{SHOW_AS_LABEL[m]}</dt>
+                <dd className="m-0 text-fg-secondary">{m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Lanes against a dimension, as a grid."}</dd>
+              </div>
+            ))}
+          </dl>
+          {props.showAs.modes.includes("children") && <p className={SECTION_HINT}>{laneWayInLine(props.laneExampleCount ?? null)}</p>}
+        </div>
+      )}
 
       {/* Children mode: only the options it honors; the Cards-only controls are absent (#2370). */}
       {props.childrenOptions ?? (<>
@@ -253,10 +292,10 @@ export default function BoardViewMenu(props: Props) {
         <div className="flex border border-line-strong rounded overflow-hidden">
           {DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}
         </div>
-        {/* The one-line Compact card ignores density, so say so while it is on. Phones (`phoneHandoff`)
+        {/* The one-line Compact card ignores density, so say so while it is on. Phones (the `phone` sheet)
             ignore the layout pref (PhoneBoard passes no `compact`), so density always applies there. */}
         <p id={`${id}-density-hint`} className={SECTION_HINT}>
-          {cardLayout === "compact" && !props.phoneHandoff ? "No visible change while the layout is Compact." : "How much each card shows."}
+          {cardLayout === "compact" && !phoneCopy ? "No visible change while the layout is Compact." : "How much each card shows."}
         </p>
       </div>
 
@@ -267,21 +306,13 @@ export default function BoardViewMenu(props: Props) {
           {segment("Compact", cardLayout === "compact", () => onCardLayoutChange("compact"), false)}
         </div>
         <p id={`${id}-layout-hint`} className={SECTION_HINT}>
-          {props.phoneHandoff ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
+          {phoneCopy ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
         </p>
       </div>
 
       <div>
         <span className={SECTION_LABEL}>Overlay</span>
         {props.overlayPicker}
-      </div>
-
-      <div role="group" aria-label="Swimlanes">
-        <span className={SECTION_LABEL}>Swimlanes <kbd className="ml-1 text-fg-secondary">E</kbd></span>
-        <div className="flex gap-2">
-          <button type="button" ref={collapseRef} className={BUTTON_CLASS} disabled={props.allSwimlanesCollapsed} onClick={collapseLanes}>Collapse all</button>
-          <button type="button" ref={expandRef} className={BUTTON_CLASS} disabled={props.allSwimlanesExpanded} onClick={expandLanes}>Expand all</button>
-        </div>
       </div>
 
       <div role="group" aria-label="Columns">
@@ -307,6 +338,20 @@ export default function BoardViewMenu(props: Props) {
         </label>
       )}
 
+      {/* Canvas order (#3125): Show archived before the On the card line. */}
+      <div className="border-t border-line pt-2">
+        <button
+          type="button"
+          aria-pressed={props.showArchived}
+          aria-keyshortcuts={phoneCopy ? undefined : "Y"}
+          onClick={props.onToggleArchived}
+          className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
+        >
+          <ActiveMark active={props.showArchived} />
+          <span className="flex-1 text-left">{props.showArchived ? "Hide archived cards" : "Show archived cards"}</span>
+          <kbd aria-hidden="true" className="text-xs text-fg-secondary">Y</kbd>
+        </button>
+      </div>
       <div className="flex items-start justify-between gap-2 border-t border-line pt-2">
         <p className="min-w-0 text-xs text-fg-secondary break-words" data-testid="view-menu-card-fields">
           On the card:{" "}
@@ -323,27 +368,16 @@ export default function BoardViewMenu(props: Props) {
         )}
       </div>
 
-      <div className="border-t border-line pt-2">
-        <button
-          type="button"
-          aria-pressed={props.showArchived}
-          aria-keyshortcuts="Y"
-          onClick={props.onToggleArchived}
-          className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
-        >
-          <ActiveMark active={props.showArchived} />
-          <span className="flex-1 text-left">{props.showArchived ? "Hide archived cards" : "Show archived cards"}</span>
-          <kbd aria-hidden="true" className="text-xs text-fg-secondary">Y</kbd>
-        </button>
-      </div>
       </>)}
     </div>
+    </>
   ) : null;
 
+  const hint = props.childBoards ?? null;
   return (
     <>
       {/* #3041: the label is sr-only on phones, so the shared Tooltip names the icon (focus and hover); no native title. */}
-      <Tooltip content="View" disabled={open}>
+      <Tooltip content={viewTriggerTooltip(hint)} disabled={open}>
       <button
         ref={triggerRef}
         type="button"
@@ -352,17 +386,31 @@ export default function BoardViewMenu(props: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
+        // #3125: with a child-board hint the name says so in every form ("View options, this board has 4 child boards").
+        aria-label={hint ? viewTriggerName(hint) : undefined}
         data-tour-step="view-menu"
-        className={`${props.phoneHandoff ? "max-sm:hidden " : ""}inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        data-testid="view-menu-trigger"
+        className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
         }`}
       >
-        {props.icon}
-        {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
-        <span className="max-sm:sr-only">View</span>
-        <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        {/* #3126: on phones a labeled button with no icon; before, icon-only (#2333). */}
+        {!phone && props.icon}
+        <span className={phone ? undefined : "max-sm:sr-only"}>View</span>
+        {hint && (
+          // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
+          // never the active-filter tint).
+          <>
+            <span aria-hidden="true" data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-sm:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
+            <span aria-hidden="true" data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-sm:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
+              <ChildBoardGlyph />
+              {hint.count != null && hint.count}
+            </span>
+          </>
+        )}
+        {!phone && <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        </svg>}
       </button>
       </Tooltip>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="view-menu-lanes-status">{laneAnnouncement}</span>

@@ -3719,7 +3719,7 @@ def _movement_column_key(prefix):
     points to, else the name snapshot marked as a name, else NULL (unknown).
     The ``name:`` mark keeps a name from ever comparing equal to a uid: a
     column deleted and recreated under one name is a different column (see
-    *Flow metric definitions* in docs/architecture/decisions.md).
+    *Flow metric definitions* in docs/adr/0014-flow-metric-definitions.md).
     """
     return Coalesce(
         NullIf(F(f"{prefix}_column_uid"), _db_models.Value("")),
@@ -7934,8 +7934,8 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         #3051 — a non-eq op with a non-empty ``equals`` is a 400, as #1847 does
         for date/text/list: a pre-#2357 SPA would apply that ``equals`` as an
         exact match and show a wrong filter. Write-only: a row stored before
-        this check still lists unchanged (see decisions.md, "Saved-filter number
-        operators require an empty legacy equals").
+        this check still lists unchanged (see docs/adr/0031-saved-filter-number-operators.md,
+        "Saved-filter number operators require an empty legacy equals").
 
         Bounds are opaque strings here — nothing server-side applies a card
         filter, so the client decides what a non-numeric bound means. A min

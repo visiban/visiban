@@ -401,11 +401,11 @@ describe('ShareBoardPage: no Children mode (#2370 item 13)', () => {
     mockGetPublicBoard.mockResolvedValue({ ...fakeBoard, cards_can_have_children: true } as BoardPublic)
   })
 
-  it('a public share link has no Show control and no Children mode, even with ?show=children&lane=', async () => {
+  it('a public share link has no Show as and no Children mode, even with ?show=children&lane=', async () => {
     renderSharePage('valid-token-abc?show=children&lane=1')
     await waitFor(() => expect(screen.getByTestId('share-board-page')).toBeInTheDocument())
     expect(screen.queryByTestId('show-mode')).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Show on board' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show as' })).toBeNull()
     expect(screen.queryByTestId('children-mode')).toBeNull()
     expect(screen.queryByTestId('lane-children-action')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Children/ })).toBeNull()

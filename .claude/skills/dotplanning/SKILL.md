@@ -327,7 +327,7 @@ high-cost, hard-to-reverse ones first. For each: phrase it as a decision, give t
 realistic options, and give a recommendation. Prioritize questions that cross a trust
 boundary, a public API / WebSocket / extension-point contract, or a data-migration path —
 those are the expensive ones to get wrong. Record each decision once made in
-`docs/architecture/decisions.md`.
+`docs/adr/` (one file per decision; see `docs/adr/index.md`).
 
 ---
 

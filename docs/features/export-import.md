@@ -57,7 +57,7 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
-**Not carried yet:** card links and attachments (files, titles, descriptions, pins), and parent/child links and the default child board, which name cards and boards on another board. A single-board file will not carry them; the accepted design carries them only in a bundle of connected boards (decided; see [Technology Decisions](../architecture/decisions.md#parent-links-export-import)).
+**Not carried yet:** card links and attachments (files, titles, descriptions, pins), and parent/child links and the default child board, which name cards and boards on another board. A single-board file will not carry them; the accepted design carries them only in a bundle of connected boards (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)).
 
 #### Schema versions
 

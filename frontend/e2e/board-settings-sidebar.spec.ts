@@ -46,8 +46,8 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
 test.describe('toolbar at 390px (#2435)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  // #2907: a phone toolbar has no Export or Settings button; the More menu holds them as 44px items.
-  test('Export and Settings are 44px items in the More menu, with no sideways scroll', async ({ page }) => {
+  // #2907 / #3122: a phone toolbar has no Export or Settings button; Board actions ⋮ (header) holds them as 44px items.
+  test('Export and Settings are 44px items in the Board actions menu, with no sideways scroll', async ({ page }) => {
     await routeAuth(page)
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -55,7 +55,7 @@ test.describe('toolbar at 390px (#2435)', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     await expect(toolbar.getByRole('button', { name: 'Export' })).toHaveCount(0)
     await expect(toolbar.getByRole('button', { name: 'Settings' })).toHaveCount(0)
-    await toolbar.getByRole('button', { name: 'Board actions' }).click()
+    await page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true }).click()
     for (const name of [/^Export board/, /^Board settings/]) {
       const item = page.getByRole('menuitem', { name })
       await expect(item).toBeVisible()

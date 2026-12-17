@@ -213,7 +213,7 @@ See [Demo mode](configuration.md#demo-mode) for the settings.
 
 ### Threat model
 
-A public demo publishes a working login: whatever that account can do, anyone can do to every other visitor. Role is no protection, since any authenticated caller can create a board and be its ADMIN. [Why the demo is a deployment mode](../architecture/decisions.md#public-demo-mode).
+A public demo publishes a working login: whatever that account can do, anyone can do to every other visitor. Role is no protection, since any authenticated caller can create a board and be its ADMIN. [Why the demo is a deployment mode](../adr/0024-public-demo-mode.md).
 
 - **The write fence:** with `DEMO_MODE=true`, `DemoModeMiddleware` refuses every request that is not `GET`, `HEAD` or `OPTIONS` (`TRACE` and unknown verbs too) unless it is on a short, pinned allowlist.
 - **Who it applies to:** **every caller**, site admins and anonymous clients included.
