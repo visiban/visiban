@@ -104,7 +104,7 @@ Before #1949, only the in-app gallery moved a sample's dates. A sample file chos
 **From the API,** the same choices are the `shift_dates` and `shift_dates_to` import options; see [Date shifting](https://docs.visiban.com/latest/api/boards/#date-shifting).
 
 :::tip[Who did what]
-The samples name the users `demo1` through `demo5` as assignees and as the people behind each move and history entry.
+The samples name the users `demo1` through `demo3` as assignees and as the people behind each move and history entry.
 
 - **Assignees** link to an account with one of those usernames only if it's visible to you. That means you, people who share a board or group with you, or members of the group you import into. Site administrators and users with all-content access see all active accounts. Inactive accounts are never linked. Otherwise cards are imported unassigned.
 - **Moves and history entries** are always recorded under you, the importing user, with the sample's name kept beside yours ("imported, originally demo1"). See [Imported history](https://docs.visiban.com/latest/features/card-history/#imported-history).

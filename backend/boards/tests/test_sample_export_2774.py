@@ -70,7 +70,7 @@ class SampleBoardDriftTests(TestCase):
     """
 
     # Guards every sample a demo board exports (`_demo_site_gallery.py`), plus the manifest and the
-    # two generated docs tables; the samples the generator still writes are kept as committed.
+    # two generated docs tables; every gallery sample, Sales Overlay included, is exported from its demo board.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.

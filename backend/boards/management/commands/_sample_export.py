@@ -45,7 +45,7 @@ DOCS_PAGE = _BOARDS_DIR.parent.parent / "docs" / "getting-started" / "sample-boa
 README_PAGE = CSV_DIR / "README.md"
 MANIFEST_NAME = "manifest.json"
 
-#: A sample ships the generic cast ``demo1``..``demo5`` only (import resolves
+#: A sample ships the generic cast ``demo1``..``demo3`` only (import resolves
 #: assignees against the importer's team, Rule 5 of security-invariants), so
 #: the demo site's own accounts are renamed on the way out. ``admin`` and
 #: ``visitor`` never appear in a sample.
@@ -61,7 +61,7 @@ _REQUIRED_GALLERY_KEYS = ("id", "order", "title", "summary", "swimlane_theme", "
 
 
 def remap_personas(value, key=None):
-    """Rename the demo accounts to ``demo1``..``demo5`` in every user field and ``@mention``."""
+    """Rename the demo accounts to ``demo1``..``demo3`` in every user field and ``@mention``."""
     if isinstance(value, dict):
         return {k: remap_personas(v, k) for k, v in value.items()}
     if isinstance(value, list):

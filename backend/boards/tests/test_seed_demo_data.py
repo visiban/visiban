@@ -877,9 +877,10 @@ class SeedDemoSiteTests(TestCase):
         "Rollout Waves",
     ]
 
-    #: The boards written out in _demo_site_data; the overlay board is the
-    #: imported sales_overlay sample instead (#1889) and is held to the
-    #: sample's own shape (DemoSiteOverlayBoardTests, test_sample_boards).
+    #: The boards written out in _demo_site_data. The overlay board is one of
+    #: them, but it is the source of the sales_overlay sample (#2774) and is
+    #: held to that sample's shape (DemoSiteOverlayBoardTests,
+    #: test_sample_boards), so the showcase checks skip it.
     HAND_BUILT = [n for n in BOARD_NAMES if n != "Sales Territory (Overlay)"]
 
     #: The boards that are not showcase boards: the Trello import (#1908), the
@@ -892,11 +893,10 @@ class SeedDemoSiteTests(TestCase):
 
     @staticmethod
     def spec(name):
-        """The board's definition: its _demo_site_data spec, or the sample it imports."""
+        """The board's definition: its _demo_site_data spec."""
         from boards.management.commands._demo_site_data import BOARDS
 
-        spec = next(spec for spec in BOARDS if spec["name"] == name)
-        return _sample(spec["sample"]) if "sample" in spec else spec
+        return next(spec for spec in BOARDS if spec["name"] == name)
 
     @classmethod
     def spec_card_count(cls, name):
@@ -2121,9 +2121,8 @@ class DemoSiteDataModuleTests(TestCase):
                 for item in obj:
                     yield from strings(item)
 
-        # The imported overlay board's copy too (#1889): it is the sample's.
-        samples = [_sample(b["sample"]) for b in _demo_site_data.BOARDS if "sample" in b]
-        for text in strings([_demo_site_data.BOARDS, samples]):
+        # BOARDS includes the overlay board, which is also the sales_overlay sample's source (#2774).
+        for text in strings(_demo_site_data.BOARDS):
             lowered = text.lower()
             for word in ("pric", "per seat", "seats", "plan tier", "subscription"):
                 self.assertNotIn(word, lowered, text)
@@ -2281,7 +2280,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
     """Every card on every board the hosted demo shows is explained by its history.
 
     Walks every seeded board (the generic demo board, the hand-built showcase
-    boards, the imported overlay and Trello boards and the rest), and fails on any card holding a value (label,
+    boards, the seeded overlay board, the imported Trello board and the rest), and fails on any card holding a value (label,
     assignee, priority, weight, due date, checklist state, comment, archive,
     cell) with no movement or activity in the API's form behind it, or whose
     history is not one coherent chain inside the card's life. See
@@ -2309,7 +2308,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         self.assertEqual(boards.count(), 24)
         for board in boards:
             with self.subTest(board.name):
-                self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
+                self.assertEqual(board_history_problems(board, imported=board.name == TRELLO), {})
 
     def test_the_trail_is_not_vacuous(self):
         """Each kind of state the reconciler checks is actually present, so a
@@ -2479,8 +2478,8 @@ class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
         self.assertNotIn("sample", SALES_OVERLAY)
 
     def test_the_board_carries_the_sample_relations(self):
-        # #1448: the import restores the sample's relations, an active blocker
-        # among them; the demo extras add none to an imported board.
+        # #1448: the seeded board carries the sample's relations, an active blocker
+        # among them; the demo extras add none to the overlay board.
         titles = [c["title"] for c in self.data["cards"]]
         self.assertEqual(len(set(titles)), len(titles))
 

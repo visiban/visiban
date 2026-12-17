@@ -56,7 +56,7 @@ dialog or send the import option `{"shift_dates": false}`; to date the board aro
 3. Choose a `.json` file from `backend/boards/sample_boards/`.
 4. The board is created with everything in the file, dated around the import day.
 
-Users named `demo1` to `demo5` in the files are linked only if accounts with those
+Users named `demo1` to `demo3` in the files are linked only if accounts with those
 usernames are visible to the importing user: the importer, people who share a board or
 group with them, or members of the target group. Site administrators and users with
 all-content access see all active accounts, and inactive accounts are never linked.

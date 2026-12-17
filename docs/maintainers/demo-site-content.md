@@ -24,7 +24,7 @@ Software Team has 90 cards, Property Management 71, Construction 76, Sales Terri
 - 42 cards over ten accounts (the 1.3 flagship build-out below adds 89 deals, 131 cards in all)
 - a full history on every card, like every other seeded board
 - the Validate and Commercial columns over their WIP limits, and a weight limit
-- closed deals (won and lost) as archived Analytics history
+- closed deals as archived Analytics history (all finish in Won), with the lost deals as live cards in Lost
 
 Until #2774 the board was imported from the generated sample file; the four won and lost deals that file kept archived on the face of the board were dropped, because every demo board's finished work now comes from the Analytics history below. It also carries the sample's card relations ([#1448](https://gitlab.com/visiban/visiban/-/issues/1448)): one card blocking another, both still in progress, and a related pair. The demo adds no relations of its own to this board. Its URL is stable across resets: the reset restarts the id sequences and creates the boards in a fixed order, which puts it at `/boards/6`.
 
@@ -61,7 +61,7 @@ Beyond the showcase boards, **Product Roadmap (Trello import)** is a Trello expo
 
 **Legal & Compliance** is the gallery's Legal & Compliance sample, defined the same way (id 15): 108 cards across ten practice-area lanes with its sample's column limits, lane notes, card and row fields, checklists and comments. A card in **Denied** or **Closed** has no earlier stop in an outcome it did not reach. Two copy strings say "transfer documentation" and "intercompany transfers" where the generated sample said "transfer pricing", because demo copy carries no pricing words.
 
-**Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap** (ids 17 to 24, in that order) are the gallery's samples of the same names, defined the same way and exported by `export_sample_boards` (#2774). Each keeps its sample's column limits, lane notes, card and row fields, checklists, comments and links. Product Roadmap also carries a dimension plan on its Design review field and a RICE score change in its History (the spec's `dimension_plans` and `custom_field_changes` keys). A card on a board with a lost-type outcome never passes through a winning one first. Only Sales Overlay, imported as Sales Territory (Overlay), is still generated.
+**Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap** (ids 17 to 24, in that order) are the gallery's samples of the same names, defined the same way and exported by `export_sample_boards` (#2774). Each keeps its sample's column limits, lane notes, card and row fields, checklists, comments and links. Product Roadmap also carries a dimension plan on its Design review field and a RICE score change in its History (the spec's `dimension_plans` and `custom_field_changes` keys). A card on a board with a lost-type outcome never passes through a winning one first. Every gallery sample, Sales Overlay included, is exported from its demo board.
 
 **Team Board** is the gallery's Simple Kanban sample (id 16): 113 cards across ten team lanes. It also carries one open block, two closed blocks, one limit override, one next action and one checklist item with an assignee and a due date. The one-lane **Simple Kanban** board is a different board and is not exported.
 
