@@ -15,7 +15,7 @@ import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../
 import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
-import { advancedSeedDone, markAdvancedSeedDone, shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
+import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
@@ -3113,36 +3113,37 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
   // #3199 — store the Filters panel's Advanced open state on the account. Not in the demo: PATCH /auth/me/ is
   // outside DEMO_ALLOWED_WRITES there, so the panel keeps the state locally.
-  // #3212 — any toggle the person makes retires the seed, including one that lands on the stored value and so
-  // writes nothing (collapsing an auto-opened Advanced on an account that stores closed).
-  const retireAdvancedSeed = useCallback(() => { if (currentUser) markAdvancedSeedDone(currentUser.id); }, [currentUser]);
   const storeAdvancedOpen = useCallback((open: boolean) => {
     if (!currentUser) return;
-    markAdvancedSeedDone(currentUser.id); // an explicit choice retires the seed
     updateQuietDefaultsPrefs({ advanced_filters_open: open })
       .then((u) => onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? open }))
       .catch(() => { /* best effort: the panel keeps the state for this session */ });
   }, [currentUser, onUserUpdated]);
-  // #3199, #3212 seeding: while the account stores Advanced closed, open it if a board's saved filters or this browser's
-  // Recent rows use a field that moved behind Advanced. It stays live per account per browser until the seed write lands
-  // or the person toggles Advanced; a negative result never retires it. Recents never reach the server, so this is client-side.
-  const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === false ? currentUser.id : null;
+  // #3212, #3204 — while the account has not chosen (null), the panel shows Advanced closed and writes only a change
+  // from that. A choice that lands on closed (collapsing an auto-opened Advanced) is written here instead, so the
+  // account records it and the seed below never overrides it, on this browser or any other.
+  const recordAdvancedChoice = useCallback((open: boolean) => {
+    if (!open && currentUser?.advanced_filters_open === null) storeAdvancedOpen(false);
+  }, [currentUser, storeAdvancedOpen]);
+  // #3199, #3204 seeding: while the account has not chosen (null), open Advanced if a board's saved filters or this
+  // browser's Recent rows use a field that moved behind Advanced. Recents never reach the server, so this is decided
+  // here; the account's null is what makes it run once per account rather than once per browser: the write (or any
+  // toggle) stores true or false, and a stored value is never re-seeded. A negative result writes nothing (#3212):
+  // saved filters are fetched per board, so the first board's answer is not the account's. `undefined` is a server
+  // older than 1.3, which has nothing to store.
+  const seedingUserId = currentUser && !demoMode && currentUser.advanced_filters_open === null ? currentUser.id : null;
   const seedInFlight = useRef(false);
-  // An account seen as already open needs no seed: retire it so a later manual close is never reversed.
-  const storedOpenUserId = currentUser && !demoMode && currentUser.advanced_filters_open === true ? currentUser.id : null;
-  useEffect(() => { if (storedOpenUserId !== null) markAdvancedSeedDone(storedOpenUserId); }, [storedOpenUserId]);
+  const seededUserId = useRef<number | null>(null);
   useEffect(() => {
     // `loaded`, not `!loading`: the hook starts with loading=false, so the first commit would otherwise decide from recents alone.
-    if (seedingUserId === null || !savedFiltersLoaded || advancedSeedDone(seedingUserId) || seedInFlight.current) return;
-    // A negative result never retires the seed (#3212): saved filters are fetched per board, so the first board's
-    // answer is not the account's. It retires only when the account write lands or the person toggles Advanced.
+    if (seedingUserId === null || !savedFiltersLoaded || seedInFlight.current || seededUserId.current === seedingUserId) return;
     if (!shouldSeedAdvancedOpen(seedingUserId, savedFilters.map((sf) => hydrateFilter(sf)))) return;
-    // Marked done only once the write lands, so a failed PATCH is retried on the next visit. The in-flight ref
-    // keeps StrictMode's double effect from sending it twice.
+    // A failed PATCH leaves the account null, so it is retried on the next visit. The in-flight ref keeps StrictMode's
+    // double effect from sending it twice; the seeded ref keeps a parent that never updates the user from re-sending.
     seedInFlight.current = true;
     const userId = seedingUserId;
     updateQuietDefaultsPrefs({ advanced_filters_open: true })
-      .then((u) => { markAdvancedSeedDone(userId); if (currentUser) onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? true }); })
+      .then((u) => { seededUserId.current = userId; if (currentUser) onUserUpdated?.({ ...currentUser, advanced_filters_open: u.advanced_filters_open ?? true }); })
       .catch(() => { /* retried next visit */ })
       .finally(() => { seedInFlight.current = false; });
   }, [seedingUserId, savedFiltersLoaded, savedFilters, hydrateFilter, currentUser, onUserUpdated]);
@@ -5177,7 +5178,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 currentUserId={currentUser?.id ?? null}
                 advancedOpenSaved={currentUser?.advanced_filters_open}
                 onAdvancedOpenChange={demoMode || !currentUser ? undefined : storeAdvancedOpen}
-                onAdvancedChoice={demoMode || !currentUser ? undefined : retireAdvancedSeed}
+                onAdvancedChoice={demoMode || !currentUser ? undefined : recordAdvancedChoice}
                 board={board}
                 filters={effectiveFilters}
                 onChange={(next) => { endFilterUndoRun(); setFilters(next); }}

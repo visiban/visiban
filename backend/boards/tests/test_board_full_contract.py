@@ -663,9 +663,9 @@ _USER_SPEC = {
     "theme": _FieldSpec((str,), enum=set(User.Theme.values)),
     "default_board_id": _FieldSpec((int,), nullable=True),
     # #3174: quiet-defaults preferences. show_column_rules is tri-state (null =
-    # has not chosen); dismissed_notices is a list of UserNoticeDismissal.Key.
+    # has not chosen), and so is advanced_filters_open (#3204); dismissed_notices is a list of UserNoticeDismissal.Key.
     "show_column_rules": _FieldSpec((bool,), nullable=True),
-    "advanced_filters_open": _FieldSpec((bool,)),
+    "advanced_filters_open": _FieldSpec((bool,), nullable=True),  # #3204: null = has not chosen
     "dismissed_notices": _FieldSpec((list,)),
     "uploads_enabled": _FieldSpec((bool,)),
     "git_lens_enabled": _FieldSpec((bool,)),

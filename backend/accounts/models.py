@@ -713,9 +713,17 @@ class User(AbstractUser):
     show_column_rules = models.BooleanField(null=True, blank=True, default=None)
     # Whether the board Filters panel opens with its Advanced section expanded
     # (#3176). Stored on the account rather than in localStorage because the
-    # spec asks for it to follow the person across devices. ``db_default`` as
-    # well as ``default`` so an old pod's INSERT survives a rolling deploy (#1661).
-    advanced_filters_open = models.BooleanField(default=False, db_default=False)
+    # spec asks for it to follow the person across devices. Tri-state like
+    # ``show_column_rules`` above (#3204):
+    #   None  = has not chosen. Advanced starts closed, and the client may seed
+    #           it open once (#3199: a saved filter or Recent row uses a field
+    #           that moved behind Advanced). Seeding runs only while this is
+    #           None, so it happens once per account, not once per browser.
+    #   True / False = the person's choice (or the seed's write); never
+    #           re-seeded on any browser.
+    # Nullable, so an old pod's INSERT that omits the column gets NULL and
+    # needs no ``db_default`` (#1661).
+    advanced_filters_open = models.BooleanField(null=True, blank=True, default=None)
     # The board to open automatically after login. SET_NULL so that deleting a
     # board never cascades to deleting the user. The frontend verifies access
     # before redirecting to prevent an IDOR leak via a stale FK.

@@ -5,7 +5,7 @@ import FilterPanel from "../components/Board/FilterPanel";
 import { EMPTY_FILTER, countActiveFilters } from "../components/Board/FilterBar";
 import type { FilterState } from "../components/Board/FilterBar";
 import type { BoardFull, Column } from "../types";
-import { advancedSeedDone, filterUsesAdvancedField, markAdvancedSeedDone, recentUsesAdvancedField, shouldSeedAdvancedOpen } from "../utils/advancedFiltersSeed";
+import { filterUsesAdvancedField, recentUsesAdvancedField, shouldSeedAdvancedOpen } from "../utils/advancedFiltersSeed";
 import { recentKey } from "../utils/filterRecent";
 
 // #3199 — Advanced holds Match, Priority, Parent, custom fields, Entry requirements, Sub-column, Track state, Lane filters,
@@ -267,11 +267,7 @@ describe("Advanced seeding until a write lands or the person toggles (#3199, #32
     expect(shouldSeedAdvancedOpen(5, [EMPTY_FILTER])).toBe(false);
   });
 
-  it("remembers per account that seeding ran, and tolerates unreadable recents", () => {
-    expect(advancedSeedDone(9)).toBe(false);
-    markAdvancedSeedDone(9);
-    expect(advancedSeedDone(9)).toBe(true);
-    expect(advancedSeedDone(10)).toBe(false);
+  it("tolerates unreadable recents", () => {
     localStorage.setItem(recentKey(3, 9), "not json");
     expect(recentUsesAdvancedField(9)).toBe(false);
   });

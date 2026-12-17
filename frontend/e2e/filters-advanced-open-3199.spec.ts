@@ -48,4 +48,44 @@ test.describe('Filters Advanced open state on the account (#3199)', () => {
     await first.context.close()
     await second.context.close()
   })
+
+  // #3204 — the seed runs only while the account has not chosen (null), so it happens once per account: a second
+  // browser with the same Advanced-field Recent row never seeds again, and an account that stored false never seeds.
+  for (const start of [null, false] as const) {
+    test(`seeds once per account, not per browser (account starts ${String(start)})`, async ({ browser }) => {
+      let stored: boolean | null = start
+      const patches: unknown[] = []
+      const newPage = async () => {
+        const context = await browser.newContext()
+        await context.addInitScript(([key]) => {
+          localStorage.setItem(key, JSON.stringify([{ kind: 'priority', value: 'high' }]))
+        }, [`board:${BOARD_FULL.id}:user:${USER.id}:recent`])
+        const page = await context.newPage()
+        await routeAuth(page)
+        await routeBoard(page, BOARD_FULL)
+        const withState = async (route: import('@playwright/test').Route) => {
+          const req = route.request()
+          if (req.method() === 'PATCH') {
+            patches.push(req.postDataJSON())
+            stored = (req.postDataJSON() as { advanced_filters_open: boolean }).advanced_filters_open
+          }
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...USER, has_completed_tour: true, advanced_filters_open: stored }) })
+        }
+        await page.route('**/api/v1/auth/me/', withState)
+        await page.route('**/api/v1/auth/user/', withState)
+        await page.goto(`/boards/${BOARD_FULL.id}`)
+        await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible()
+        return context
+      }
+      const first = await newPage()
+      if (start === null) await expect.poll(() => patches).toEqual([{ advanced_filters_open: true }])
+      const second = await newPage()
+      await second.pages()[0].getByRole('button', { name: /^Filters/ }).click()
+      await expect(second.pages()[0].getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Advanced/ }))
+        .toHaveAttribute('aria-expanded', start === null ? 'true' : 'false')
+      expect(patches).toEqual(start === null ? [{ advanced_filters_open: true }] : [])
+      await first.close()
+      await second.close()
+    })
+  }
 })

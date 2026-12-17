@@ -9,9 +9,9 @@ import type { RecentEntry } from "./filterRecent";
  * #3199 — seeding of the account's `advanced_filters_open`. Priority, Parent, Entry requirements,
  * custom fields, Sub-column, Track state and Lane filters moved behind Advanced, so a person whose saved filters or
  * Recent rows already use one of them should find Advanced open. Recents live in localStorage and are never sent
- * to the server, so the decision is made here and then stored on the account.
+ * to the server, so the decision is made here and then stored on the account. It runs only while the account's
+ * value is null (has not chosen, #3204), so it happens once per account, never once per browser.
  */
-const SEEDED_KEY = (userId: number) => `visiban:advanced-filters-seeded:${userId}`;
 
 /**
  * True when a filter state narrows by a field that now sits in Advanced (or uses "Matching any").
@@ -44,14 +44,6 @@ export function recentUsesAdvancedField(userId: number): boolean {
   }
   return false;
 }
-
-/** Whether this account was already considered for seeding in this browser. */
-export const advancedSeedDone = (userId: number): boolean => {
-  try { return localStorage.getItem(SEEDED_KEY(userId)) === "1"; } catch { return true; }
-};
-export const markAdvancedSeedDone = (userId: number): void => {
-  try { localStorage.setItem(SEEDED_KEY(userId), "1"); } catch { /* best effort */ }
-};
 
 /** The seeding decision: Advanced starts open when any saved filter or Recent row uses an Advanced field. */
 export const shouldSeedAdvancedOpen = (userId: number, saved: Partial<FilterState>[]): boolean =>

@@ -91,31 +91,54 @@ class ShowColumnRulesTests(_Base):
 
 
 class AdvancedFiltersOpenTests(_Base):
-    def test_defaults_false(self):
-        self.assertIs(self.user.advanced_filters_open, False)
-        self.assertIs(self.client.get(ME).json()["advanced_filters_open"], False)
+    """#3204: tri-state, like show_column_rules. None = has not chosen, which is
+    the only state the client seeds from (#3199), so seeding happens once per
+    account rather than once per browser."""
+
+    def test_defaults_to_not_chosen(self):
+        self.assertIsNone(self.user.advanced_filters_open)
+        self.assertIsNone(self.client.get(ME).json()["advanced_filters_open"])
+        self.assertIsNone(self.client.get(AUTH_USER).json()["advanced_filters_open"])
 
     def test_round_trips(self):
-        resp = self.client.patch(ME, {"advanced_filters_open": True}, format="json")
+        for value in (True, False):
+            with self.subTest(value=value):
+                resp = self.client.patch(ME, {"advanced_filters_open": value}, format="json")
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.assertIs(resp.json()["advanced_filters_open"], value)
+                self.user.refresh_from_db()
+                self.assertIs(self.user.advanced_filters_open, value)
+
+    def test_stored_false_reads_back_as_a_choice_not_as_unset(self):
+        """A person who chose closed is told apart from one who never chose: a
+        second browser reads False, not null, and so never seeds (#3204)."""
+        self.client.patch(ME, {"advanced_filters_open": False}, format="json")
+        second_browser = APIClient()
+        second_browser.force_authenticate(User.objects.get(pk=self.user.pk))
+        self.assertIs(second_browser.get(ME).json()["advanced_filters_open"], False)
+
+    def test_null_goes_back_to_not_chosen(self):
+        User.objects.filter(pk=self.user.pk).update(advanced_filters_open=True)
+        resp = self.client.patch(ME, {"advanced_filters_open": None}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertIs(resp.json()["advanced_filters_open"], True)
+        self.assertIsNone(resp.json()["advanced_filters_open"])
         self.user.refresh_from_db()
-        self.assertIs(self.user.advanced_filters_open, True)
+        self.assertIsNone(self.user.advanced_filters_open)
 
     def test_invalid_value_is_refused(self):
-        for bad in ("sometimes", None, [True]):
+        for bad in ("sometimes", [True], {"a": 1}):
             with self.subTest(value=bad):
                 resp = self.client.patch(ME, {"advanced_filters_open": bad}, format="json")
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn("advanced_filters_open", resp.json())
         self.user.refresh_from_db()
-        self.assertIs(self.user.advanced_filters_open, False)
+        self.assertIsNone(self.user.advanced_filters_open)
 
     def test_another_user_is_untouched(self):
         other = User.objects.create_user(username="qd_other", password="pass")
         self.client.patch(ME, {"advanced_filters_open": True, "show_column_rules": False}, format="json")
         other.refresh_from_db()
-        self.assertIs(other.advanced_filters_open, False)
+        self.assertIsNone(other.advanced_filters_open)
         self.assertIsNone(other.show_column_rules)
 
 

@@ -217,10 +217,12 @@ export interface User {
   show_column_rules?: boolean | null;
   /**
    * #3176 — whether the board Filters panel opens with Advanced expanded.
-   * Stored on the account so it follows the person across devices. Optional:
-   * absent from a server older than 1.3.
+   * Stored on the account so it follows the person across devices. null = has
+   * not chosen (#3204): shown closed, and the only state the client seeds
+   * open from (#3199), so seeding runs once per account. Optional: absent from
+   * a server older than 1.3.
    */
-  advanced_filters_open?: boolean;
+  advanced_filters_open?: boolean | null;
   /**
    * #3174 — the one-time notices this person should not be shown, sorted.
    * Read-only: dismiss one with `dismissNotice` (POST
