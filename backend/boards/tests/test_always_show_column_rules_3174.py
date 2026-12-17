@@ -23,6 +23,7 @@ from accounts.models import User
 from boards.models import Board, BoardMembership, BoardSettingChange, Column, Swimlane
 from boards.serializers import BoardFullSerializer, BoardSerializer, PublicBoardSerializer
 from boards.services.setting_changes import AUDITED_BOARD_SETTINGS
+from groups.models import Group, GroupMembership
 
 PATCH_BROADCAST = "boards.broadcast.broadcast_board_event"
 FIELD = "always_show_column_rules"
@@ -91,7 +92,14 @@ class AlwaysShowColumnRulesTests(TestCase):
         self.assertIs(payloads[-1][FIELD], True)
 
     def test_non_admin_roles_are_refused_and_nothing_changes(self):
-        for user in (self.member, self.viewer):
+        collaborator = User.objects.create_user(username="ascr_collab", password="pass")
+        BoardMembership.objects.create(board=self.board, user=collaborator, role=R.COLLABORATOR)
+        # Inherits MEMBER from the board's group with no BoardMembership row of its own.
+        group = Group.objects.create(name="ascr group", owner=self.admin)
+        grouped = User.objects.create_user(username="ascr_grouped", password="pass")
+        GroupMembership.objects.create(group=group, user=grouped, role=GroupMembership.Role.MEMBER)
+        Board.objects.filter(pk=self.board.pk).update(group=group)
+        for user in (self.member, self.viewer, collaborator, grouped):
             with self.subTest(user=user.username):
                 resp = self._patch(user, {FIELD: True})
                 self.assertEqual(resp.status_code, 403, resp.content)

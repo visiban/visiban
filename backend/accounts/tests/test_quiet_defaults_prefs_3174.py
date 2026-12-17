@@ -29,6 +29,7 @@ from accounts.models import (
     dismissed_notice_keys,
     get_quiet_defaults_upgraded_at,
 )
+from boards.models import Board, BoardMembership
 from boards.tests.lock_wait import assert_blocked_on_lock
 
 ME = "/api/v1/auth/me/"
@@ -196,6 +197,14 @@ class UpgradeEligibilityTests(_Base):
         now = timezone.now()
         self.assertEqual(self._keys_for(now - timedelta(days=1), now), ["upgrade_line"])
 
+    def test_user_without_date_joined_reports_upgrade_keys_dismissed(self):
+        # Absent-input case (#1075): a user object with no join date fails
+        # closed, never shown an upgrade note.
+        set_upgraded_at(timezone.now() + timedelta(days=1))
+        self.assertEqual(dismissed_notice_keys(self.user), [])
+        self.user.date_joined = None
+        self.assertEqual(dismissed_notice_keys(self.user), UPGRADE_KEYS)
+
     def test_marker_is_cached_and_a_save_evicts_it(self):
         when = timezone.now()
         set_upgraded_at(when)
@@ -261,6 +270,20 @@ class NoticeDismissEndpointTests(_Base):
         self.client.post(dismiss_url("tip_sub_columns"))
         self.assertFalse(UserNoticeDismissal.objects.filter(user=other).exists())
         self.assertTrue(UserNoticeDismissal.objects.filter(user=self.user, key="tip_sub_columns").exists())
+
+    def test_open_to_every_board_role(self):
+        # The endpoint is per-account, not per-board: no role gates it.
+        owner = User.objects.create_user(username="qd_owner", password="pass")
+        board = Board.objects.create(name="Roles", owner=owner)
+        for role in (BoardMembership.Role.VIEWER, BoardMembership.Role.COLLABORATOR):
+            with self.subTest(role=role):
+                person = User.objects.create_user(username=f"qd_{role}", password="pass")
+                BoardMembership.objects.create(board=board, user=person, role=role)
+                client = APIClient()
+                client.force_authenticate(person)
+                resp = client.post(dismiss_url("tip_tracks"))
+                self.assertEqual(resp.status_code, 204, resp.content)
+                self.assertTrue(UserNoticeDismissal.objects.filter(user=person, key="tip_tracks").exists())
 
     def test_unique_per_user_and_key(self):
         UserNoticeDismissal.objects.create(user=self.user, key="tip_tracks")
