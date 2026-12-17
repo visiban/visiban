@@ -5493,7 +5493,7 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     const { dialog } = renderSheet()
     await screen.findByText('Paste a link, drop a file, or choose one')
     fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
-    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledWith(1, 1, expect.any(File), { title: expect.stringMatching(/^Screenshot /) }, expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledWith(1, 1, expect.any(File), { title: expect.stringMatching(/^Screenshot /), source: 'paste' }, expect.objectContaining({ signal: expect.any(AbortSignal) })))
     expect(await screen.findByTestId('paste-name-step')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3].title)
   })
@@ -5525,6 +5525,7 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(uploadCardAttachment).not.toHaveBeenCalled()
     act(() => { call.action.onAction() })
     await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(1))
+    expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3]).toEqual({ title: 'image.png', source: 'paste' })
   })
 
   it('dragging files shows the overlay with the count; the drop uploads them without the name step', async () => {
@@ -5540,6 +5541,7 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     fireEvent.drop(dialog, { dataTransfer: dt })
     expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
     await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(3))
+    expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3]).toEqual({ title: 'a.png' })
     expect(screen.queryByTestId('paste-name-step')).not.toBeInTheDocument()
     expect(await screen.findByText('Added 3 files')).toBeInTheDocument()
   })

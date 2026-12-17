@@ -2048,21 +2048,22 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setLinksCommand({ type, url, seq: linksSeq.current });
   };
   const pasteToastKey = `paste:${card.id}`;
-  const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }) => {
+  // `source` records a paste on the stored file (#2890); a drop is an ordinary upload.
+  const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }, source?: "paste") => {
     if (action.type === "default") return;
     e.preventDefault();
     if (action.type === "notice") {
       toast.notify({ key: pasteToastKey, variant: action.variant, title: action.message, testId: "card-paste-toast" });
     } else if (action.type === "upload") {
       showLinks();
-      cardUploads.start(action.files, { nameStep: action.nameStep });
+      cardUploads.start(action.files, { nameStep: action.nameStep, source });
     } else if (action.type === "offer") {
       const files = action.files;
       toast.notify({
         key: pasteToastKey,
         variant: "info",
         title: `Images can't go in ${action.field}. Add to Links and files?`,
-        action: { label: "Add", onAction: () => { toast.dismiss(pasteToastKey); showLinks(); cardUploads.start(files); } },
+        action: { label: "Add", onAction: () => { toast.dismiss(pasteToastKey); showLinks(); cardUploads.start(files, { source }); } },
         testId: "card-paste-toast",
       });
     } else if (action.type === "add-link") {
@@ -2072,7 +2073,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const handleSheetPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || fromOtherDialog(e.target)) return;
     const target = pasteTarget(e.target);
-    runPasteAction(routePaste(readTransfer(e.clipboardData), target, pasteContext, fieldName(e.target)), e);
+    runPasteAction(routePaste(readTransfer(e.clipboardData), target, pasteContext, fieldName(e.target)), e, "paste");
   };
   const canDropFiles = pasteContext.canAdd && !pasteContext.uploadsOff;
   const handleSheetDragEnter = (e: React.DragEvent<HTMLDivElement>) => {

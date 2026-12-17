@@ -10,7 +10,7 @@
  * final (restore is #2900).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CardAttachment } from "../../types";
+import type { CardAttachment, CardAttachmentSource } from "../../types";
 import type { AttachmentUploadDetails, AttachmentUploadOptions, CardItemPatch } from "../../api/cards";
 import { useToast } from "../../contexts/useToast";
 import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
@@ -31,6 +31,8 @@ export interface UploadRow {
   /** The pasted-image name step is open on this row. */
   naming: boolean;
   attachmentId: number | null;
+  /** How the file reached the card (#2890 `source`): `paste` for a paste, else the server's default. */
+  source?: CardAttachmentSource;
 }
 
 export interface AddedUndo {
@@ -44,7 +46,7 @@ export interface CardUploads {
   added: AddedUndo | null;
   /** The last polite announcement (one per action). */
   announcement: string;
-  start: (files: File[], opts?: { nameStep?: boolean }) => void;
+  start: (files: File[], opts?: { nameStep?: boolean; source?: CardAttachmentSource }) => void;
   cancel: (id: number) => void;
   retry: (id: number) => void;
   dismiss: (id: number) => void;
@@ -174,7 +176,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
       controllers.current.set(id, controller);
       update(id, { status: "uploading", loaded: 0, total: row.file.size, message: null });
       try {
-        const att = await hostRef.current.upload(row.file, { title: row.name }, {
+        const att = await hostRef.current.upload(row.file, row.source ? { title: row.name, source: row.source } : { title: row.name }, {
           signal: controller.signal,
           onProgress: (loaded, total) => update(id, { loaded, total }),
         });
@@ -206,7 +208,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
     running.current = false;
   };
 
-  const start = (files: File[], opts: { nameStep?: boolean } = {}) => {
+  const start = (files: File[], opts: { nameStep?: boolean; source?: CardAttachmentSource } = {}) => {
     if (!files.length) return;
     const naming = !!opts.nameStep && files.length === 1;
     // A new action starts a new Undo: the previous add is final from here.
@@ -221,6 +223,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
       message: null,
       naming,
       attachmentId: null,
+      source: opts.source,
     }));
     rowsRef.current = [...rowsRef.current, ...fresh];
     setRows(rowsRef.current);
