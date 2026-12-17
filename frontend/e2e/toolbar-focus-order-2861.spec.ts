@@ -3,20 +3,20 @@ import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL } from './fixtures/board'
 
 // #2861 — WCAG 2.4.3: on a phone, Tab walks the board toolbar in the order it is drawn, in the unhealthy
-// connection state (the only one where the status is drawn on a phone). A board with child cards has the
-// extra Show row above the view tabs.
+// connection state. #3126: Live, Activity and Board actions moved to the two-line header. #3125: a board with
+// child cards has no extra row (Show as is in View).
 test.use({ viewport: { width: 390, height: 844 } })
 
-/** Tabs through the toolbar and returns each stop's name and box centre. */
-async function toolbarStops(page: Page) {
-  const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
+/** Tabs through the toolbar (or another landmark) and returns each stop's name and box centre. */
+async function toolbarStops(page: Page, root = 'nav[aria-label="Board toolbar"]') {
+  const toolbar = page.locator(root)
   // Start from the first focusable control in DOM order.
   await toolbar.locator('button:visible, a[href]:visible').first().focus()
   const stops: { name: string; x: number; y: number }[] = []
   for (let i = 0; i < 20; i++) {
-    const stop = await page.evaluate(() => {
+    const stop = await page.evaluate((rootSel) => {
       const el = document.activeElement as HTMLElement
-      if (!el.closest('nav[aria-label="Board toolbar"]')) return null
+      if (!el.closest(rootSel)) return null
       const r = el.getBoundingClientRect()
       // The view tabs scroll in their own box, and a tab can sit past its edge. Map each tab's place in the
       // scrolled content into the box, so tabs keep their order and all stay left of what follows the box.
@@ -27,7 +27,7 @@ async function toolbarStops(page: Page) {
         x = box.x + ((x - box.x + strip.scrollLeft) / strip.scrollWidth) * box.width
       }
       return { name: (el.getAttribute('aria-label') || el.textContent || '').trim(), x, y: r.y + r.height / 2 }
-    })
+    }, root)
     if (!stop) break
     stops.push(stop)
     await page.keyboard.press('Tab')
@@ -36,7 +36,7 @@ async function toolbarStops(page: Page) {
 }
 
 for (const children of [false, true]) {
-  test(`Tab order matches the drawn order on a phone while offline${children ? ', with the Show row' : ''}`, async ({ page }) => {
+  test(`Tab order matches the drawn order on a phone while offline${children ? ', on a board with child cards' : ''}`, async ({ page }) => {
     const board = { ...BOARD_FULL, cards_can_have_children: children }
     await routeAuth(page)
     await routeBoard(page, board as typeof BOARD_FULL)
@@ -46,22 +46,23 @@ for (const children of [false, true]) {
     await expect(status).toBeVisible({ timeout: 10_000 })
     await expect(status).toContainText(/Offline|Connecting|failed/i)
 
+    const inOrder = (stops: { name: string; x: number; y: number }[]) => {
+      // Reading order: a later stop is on a lower row, or further right on the same row.
+      for (let i = 1; i < stops.length; i++) {
+        const [a, b] = [stops[i - 1], stops[i]]
+        const sameRow = Math.abs(a.y - b.y) < 20
+        expect(sameRow ? b.x > a.x : b.y > a.y, `"${b.name}" follows "${a.name}" in Tab order but not on screen`).toBe(true)
+      }
+    }
     const stops = await toolbarStops(page)
     expect(stops.length).toBeGreaterThan(3)
-    if (children) expect(stops[0].name).toContain('Cards')
-    // Reading order: a later stop is on a lower row, or further right on the same row.
-    for (let i = 1; i < stops.length; i++) {
-      const [a, b] = [stops[i - 1], stops[i]]
-      const sameRow = Math.abs(a.y - b.y) < 20
-      expect(sameRow ? b.x > a.x : b.y > a.y, `"${b.name}" follows "${a.name}" in Tab order but not on screen`).toBe(true)
-    }
-    // Tier 1 (#2763): the connection status leads the board-wide controls, so it comes before Activity, and
-    // the ⋮ menu is the last thing drawn and the last Tab stop.
-    const statusAt = stops.findIndex((s) => /Offline|Connect|connection/i.test(s.name))
-    const activity = stops.findIndex((s) => s.name === 'Activity')
-    expect(statusAt).toBeGreaterThan(-1)
-    expect(statusAt).toBeLessThan(activity)
-    expect(stops.at(-1)!.name).toBe('Board actions')
+    // #3125: Show as lives in View, so the toolbar starts with the tabs whatever the board.
+    expect(stops[0].name).toContain('Board')
+    inOrder(stops)
+    // #3126 moved Live, Activity and Board actions out of the toolbar into the two-line header. That header places
+    // its controls with flex `order` (shell-and-navigation § Phone board header and toolbar), so its Tab order is
+    // not its drawn order and is not asserted here; the toolbar above is.
+    await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board actions' })).toHaveCount(0)
   })
 }
 
@@ -117,7 +118,8 @@ test.describe('view tab strip width at 320px (#2907)', () => {
     expect((await status.boundingBox())!.width).toBeLessThanOrEqual(48)
     await expect(toolbar.getByRole('button', { name: 'Export' })).toHaveCount(0)
     await expect(toolbar.getByRole('button', { name: 'Settings' })).toHaveCount(0)
-    await toolbar.getByRole('button', { name: 'Board actions' }).click()
+    // #3126: Board actions is in the phone header, not the toolbar.
+    await page.getByRole('banner').getByRole('button', { name: 'Board actions' }).click()
     await expect(page.getByRole('menuitem', { name: /Export board/ })).toBeVisible()
     await page.getByRole('menuitem', { name: /Board settings/ }).click()
     await expect(page.getByRole('dialog', { name: 'Board settings' })).toBeVisible()
