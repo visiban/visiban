@@ -102,6 +102,8 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
+import { ToastContext } from '../contexts/useToast'
+import { DEMO_LINK_REASON as PASTE_DEMO_LINK_REASON, DEMO_UPLOAD_REASON as PASTE_DEMO_UPLOAD_REASON } from '../constants/demoCopy'
 import { REMOVE_UNDO_MS } from '../components/Card/linksAndFilesItems'
 
 /**
@@ -5047,13 +5049,11 @@ describe('CardDetail — Links and files (#2890)', () => {
     expect(upload).not.toHaveAttribute('aria-disabled')
   })
 
-  it('uploads off: Upload file is aria-disabled, keyboard-reachable and described by the visible reason (#1179)', async () => {
+  it('uploads off: Upload file is hidden and the visible reason line says why (#2895)', async () => {
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: false }} />)
-    const el = await screen.findByRole('button', { name: 'Upload file' })
-    expect(el).toHaveAttribute('aria-disabled', 'true')
-    expect(el).not.toBeDisabled()
-    expect(el.className).toContain('cursor-not-allowed')
-    expect(el).toHaveAccessibleDescription('File uploads are disabled by the site administrator.')
+    expect(await screen.findByText('File uploads are disabled by the site administrator.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upload file' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument()
   })
 
   it('demo: the list is read-only with the demo line and no add, upload, pin, edit or remove (#1179, #1193)', async () => {
@@ -5462,5 +5462,126 @@ describe("CardDetail dimension plans (#2617)", () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalled(), { timeout: 2000 })
     rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
     expect(within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')).toHaveValue('Theirs')
+  })
+})
+
+describe('CardDetail — paste and drop onto the open card (#2895)', () => {
+  const stored = { id: 9, filename: 'image.png', size: 10, url: '/f/9', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Screenshot', description: '' }
+  const clip = (over: Record<string, unknown>) => ({ files: [], items: [], types: [], getData: () => '', ...over })
+  const png = (name = 'image.png') => new File(['x'], name, { type: 'image/png' })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([])
+  })
+
+  function renderSheet(flags: Record<string, unknown> = {}, user = { ...fakeUser, uploads_enabled: true }) {
+    const toast = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() }
+    const Flags = flagsWrapper(flags)
+    render(<CardDetail {...defaultProps()} currentUser={user} />, {
+      wrapper: ({ children }) => <ToastContext.Provider value={toast}><Flags>{children}</Flags></ToastContext.Provider>,
+    })
+    return { toast, dialog: screen.getByTestId('card-detail-dialog') }
+  }
+
+  it('an image pasted with nothing focused uploads at once and opens the name step', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledWith(1, 1, expect.any(File), { title: expect.stringMatching(/^Screenshot /) }, expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(await screen.findByTestId('paste-name-step')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3].title)
+  })
+
+  it('a pasted link opens Add link filled in; plain text shows the hint', async () => {
+    const { toast, dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: (t: string) => (t === 'text/plain' ? 'https://example.com/spec' : '') }) })
+    expect(await screen.findByLabelText('Link')).toHaveValue('https://example.com/spec')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: (t: string) => (t === 'text/plain' ? 'just words' : '') }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'Select a field to paste text.' }))
+  })
+
+  it('a javascript: link is text, never the Add link form', async () => {
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: () => 'javascript:alert(1)' }) })
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+  })
+
+  it('an image pasted into the title is not inserted; the toast offers to add it', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { toast } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.paste(screen.getByLabelText('Card title'), { clipboardData: clip({ files: [png()] }) })
+    const call = toast.notify.mock.calls.find((c) => String(c[0].title).startsWith('Images can'))![0]
+    expect(call.title).toBe("Images can't go in Card title. Add to Links and files?")
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+    act(() => { call.action.onAction() })
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(1))
+  })
+
+  it('dragging files shows the overlay with the count; the drop uploads them without the name step', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(stored)
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    const files = [png('a.png'), png('b.png'), png('c.png')]
+    const dt = { types: ['Files'], items: files.map(() => ({ kind: 'file' })), files, dropEffect: 'none' }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 3 files to add them to Links and files')
+    fireEvent.dragOver(dialog, { dataTransfer: dt })
+    fireEvent.drop(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(3))
+    expect(screen.queryByTestId('paste-name-step')).not.toBeInTheDocument()
+    expect(await screen.findByText('Added 3 files')).toBeInTheDocument()
+  })
+
+  it('drag leave hides the overlay; one file says "it"', async () => {
+    const { dialog } = renderSheet()
+    const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [] }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 1 file to add it to Links and files')
+    fireEvent.dragLeave(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+  })
+
+  it('demo: no overlay, no upload, no Add link; the demo reasons say why', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    const { toast, dialog } = renderSheet({ demo_mode: true })
+    const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [png()] }
+    fireEvent.dragEnter(dialog, { dataTransfer: dt })
+    expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
+    fireEvent.drop(dialog, { dataTransfer: dt })
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    fireEvent.paste(dialog, { clipboardData: clip({ getData: () => 'https://example.com' }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: PASTE_DEMO_UPLOAD_REASON }))
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: PASTE_DEMO_LINK_REASON }))
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+  })
+
+  it('uploads off: a pasted file says so and nothing is sent', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    const { toast, dialog } = renderSheet({}, { ...fakeUser, uploads_enabled: false })
+    fireEvent.paste(dialog, { clipboardData: clip({ files: [png()] }) })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: 'Uploads are turned off on this site.' }))
+    expect(uploadCardAttachment).not.toHaveBeenCalled()
+  })
+
+  it('Alt+L opens Add link from the sheet, but not from a text field', async () => {
+    const { dialog } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.keyDown(screen.getByLabelText('Card title'), { key: '¬', code: 'KeyL', altKey: true })
+    expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: '¬', code: 'KeyL', altKey: true })
+    expect(await screen.findByTestId('add-link-form')).toBeInTheDocument()
   })
 })

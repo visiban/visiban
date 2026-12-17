@@ -1,0 +1,339 @@
+/**
+ * Paste and drop onto an open card (#2895): the routing table (cardPaste.ts),
+ * the upload manager (useCardUploads) and its rows (CardUploadRows).
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import type { CardAttachment } from "../types";
+import { ToastContext } from "../contexts/useToast";
+import type { ToastApi } from "../contexts/useToast";
+import {
+  STORAGE_FULL_COPY, TEXT_HINT_COPY, UPLOADS_OFF_COPY, VIEW_ONLY_COPY, dragFileCount, fieldName, formatMb, isFileDrag,
+  limitFromRefusal, pasteTarget, readTransfer, routeDrop, routePaste, safePastedUrl, screenshotName,
+} from "../components/Card/cardPaste";
+import type { PasteContext, TransferContent } from "../components/Card/cardPaste";
+import { useCardUploads } from "../components/Card/useCardUploads";
+import type { UploadHost } from "../components/Card/useCardUploads";
+import CardUploadRows from "../components/Card/CardUploadRows";
+import { DEMO_LINK_REASON, DEMO_UPLOAD_REASON } from "../constants/demoCopy";
+import { REMOVE_UNDO_MS } from "../components/Card/linksAndFilesItems";
+
+const png = (name = "image.png") => new File(["x"], name, { type: "image/png" });
+const pdf = (name = "plan.pdf") => new File(["x"], name, { type: "application/pdf" });
+const content = (over: Partial<TransferContent> = {}): TransferContent => ({ files: [], url: null, text: "", richWithImages: false, ...over });
+const ctx = (over: Partial<PasteContext> = {}): PasteContext => ({ canAdd: true, demoMode: false, uploadsOff: false, ...over });
+
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
+describe("safePastedUrl: http and https only, never fetched", () => {
+  it.each([
+    ["https://example.com/a", "https://example.com/a"],
+    ["  http://example.com  ", "http://example.com"],
+    ["javascript:alert(1)", null],
+    ["data:text/html,hi", null],
+    ["mailto:a@example.com", null],
+    ["file:///etc/passwd", null],
+    ["https://a.com and more", null],
+    ["not a link", null],
+    ["", null],
+  ])("%s", (raw, expected) => expect(safePastedUrl(raw)).toBe(expected));
+});
+
+describe("readTransfer and drag helpers", () => {
+  const dt = (over: Record<string, unknown>) => ({ files: [], items: [], types: [], getData: () => "", ...over }) as unknown as DataTransfer;
+  it("reads files, a safe link, text and rich HTML with images", () => {
+    expect(readTransfer(null)).toEqual(content());
+    expect(readTransfer(dt({ files: [png()] })).files).toHaveLength(1);
+    expect(readTransfer(dt({ getData: (t: string) => (t === "text/plain" ? "https://x.io" : "") })).url).toBe("https://x.io");
+    expect(readTransfer(dt({ getData: (t: string) => (t === "text/html" ? '<p><img src="a"></p>' : "") })).richWithImages).toBe(true);
+    // A file wins over its text: never both a link and an upload.
+    expect(readTransfer(dt({ files: [png()], getData: () => "https://x.io" })).url).toBeNull();
+  });
+  it("counts the files of a drag and tells a file drag from a text drag", () => {
+    expect(dragFileCount(null)).toBe(0);
+    expect(dragFileCount(dt({ items: [{ kind: "file" }, { kind: "file" }, { kind: "string" }] }))).toBe(2);
+    expect(dragFileCount(dt({ types: ["Files"] }))).toBe(1);
+    expect(isFileDrag(dt({ types: ["Files"] }))).toBe(true);
+    expect(isFileDrag(dt({ types: ["text/plain"] }))).toBe(false);
+    expect(isFileDrag(null)).toBe(false);
+  });
+});
+
+describe("pasteTarget and fieldName", () => {
+  it("finds the inline targets, plain fields and the sheet", () => {
+    document.body.innerHTML = `
+      <div data-paste-target="description"><textarea id="d"></textarea></div>
+      <div data-paste-target="comment"><textarea id="c"></textarea></div>
+      <label for="t">Title</label><input id="t" />
+      <input id="cb" type="checkbox" /><button id="b">b</button><div id="e" contenteditable="true"></div>
+      <select id="s" aria-label="Priority"></select>`;
+    const el = (id: string) => document.getElementById(id);
+    expect(pasteTarget(el("d"))).toBe("description");
+    expect(pasteTarget(el("c"))).toBe("comment");
+    expect(pasteTarget(el("t"))).toBe("field");
+    expect(pasteTarget(el("s"))).toBe("field");
+    expect(pasteTarget(el("cb"))).toBe("sheet");
+    expect(pasteTarget(el("b"))).toBe("sheet");
+    expect(pasteTarget(null)).toBe("sheet");
+    expect(fieldName(el("t"))).toBe("Title");
+    expect(fieldName(el("s"))).toBe("Priority");
+    expect(fieldName(el("b"))).toBe("this field");
+    expect(fieldName(null)).toBe("this field");
+    document.body.innerHTML = "";
+  });
+});
+
+describe("routePaste: paste goes where the cursor is (#2895 table)", () => {
+  it("image with nothing focused: upload with the name step; several files skip it", () => {
+    expect(routePaste(content({ files: [png()] }), "sheet", ctx())).toEqual({ type: "upload", files: [expect.any(File)], nameStep: true });
+    expect(routePaste(content({ files: [pdf()] }), "sheet", ctx())).toMatchObject({ type: "upload", nameStep: false });
+    expect(routePaste(content({ files: [png(), pdf()] }), "sheet", ctx())).toMatchObject({ type: "upload", nameStep: false });
+  });
+  it("image in a plain field: offered, not inserted", () => {
+    expect(routePaste(content({ files: [png()] }), "field", ctx(), "Title")).toMatchObject({ type: "offer", field: "Title" });
+  });
+  it("description and comment behave as today until #2896", () => {
+    for (const t of ["description", "comment"] as const) {
+      expect(routePaste(content({ files: [png()] }), t, ctx())).toEqual({ type: "default" });
+      expect(routePaste(content({ url: "https://x.io", text: "https://x.io" }), t, ctx())).toEqual({ type: "default" });
+      expect(routePaste(content({ text: "hi" }), t, ctx())).toEqual({ type: "default" });
+    }
+  });
+  it("URL: Add link on the sheet, plain text in a field", () => {
+    expect(routePaste(content({ url: "https://x.io", text: "https://x.io" }), "sheet", ctx())).toEqual({ type: "add-link", url: "https://x.io" });
+    expect(routePaste(content({ url: "https://x.io", text: "https://x.io" }), "field", ctx())).toEqual({ type: "default" });
+  });
+  it("plain text on the sheet: the hint; rich text with images: nothing", () => {
+    expect(routePaste(content({ text: "hello" }), "sheet", ctx())).toEqual({ type: "notice", variant: "info", message: TEXT_HINT_COPY });
+    expect(routePaste(content({ text: "hi", richWithImages: true }), "sheet", ctx())).toEqual({ type: "none" });
+    expect(routePaste(content(), "sheet", ctx())).toEqual({ type: "none" });
+  });
+  it("view only: nothing added; a file says why", () => {
+    const viewer = ctx({ canAdd: false });
+    expect(routePaste(content({ files: [png()] }), "sheet", viewer)).toEqual({ type: "notice", variant: "blocked", message: VIEW_ONLY_COPY });
+    expect(routePaste(content({ url: "https://x.io" }), "sheet", viewer)).toEqual({ type: "none" });
+    expect(routePaste(content({ text: "hi" }), "sheet", viewer)).toEqual({ type: "none" });
+  });
+  it("uploads off: a file says so; a link still opens Add link", () => {
+    const off = ctx({ uploadsOff: true });
+    expect(routePaste(content({ files: [png()] }), "sheet", off)).toEqual({ type: "notice", variant: "blocked", message: UPLOADS_OFF_COPY });
+    expect(routePaste(content({ files: [png()] }), "field", off)).toMatchObject({ type: "notice", message: UPLOADS_OFF_COPY });
+    expect(routePaste(content({ url: "https://x.io" }), "sheet", off)).toMatchObject({ type: "add-link" });
+  });
+  it("demo: no upload and no Add link, the demo reasons instead; text in a field as normal", () => {
+    const demo = ctx({ demoMode: true, canAdd: false });
+    expect(routePaste(content({ files: [png()] }), "sheet", demo)).toEqual({ type: "notice", variant: "blocked", message: DEMO_UPLOAD_REASON });
+    expect(routePaste(content({ files: [png()] }), "comment", demo)).toMatchObject({ message: DEMO_UPLOAD_REASON });
+    expect(routePaste(content({ url: "https://x.io" }), "sheet", demo)).toEqual({ type: "notice", variant: "blocked", message: DEMO_LINK_REASON });
+    expect(routePaste(content({ text: "hi" }), "field", demo)).toEqual({ type: "default" });
+    expect(routePaste(content({ text: "hi" }), "sheet", demo)).toEqual({ type: "none" });
+  });
+  it("routeDrop: uploads without the name step, or says why", () => {
+    expect(routeDrop([], ctx())).toEqual({ type: "none" });
+    expect(routeDrop([png()], ctx())).toMatchObject({ type: "upload", nameStep: false });
+    expect(routeDrop([png()], ctx({ demoMode: true }))).toMatchObject({ message: DEMO_UPLOAD_REASON });
+    expect(routeDrop([png()], ctx({ canAdd: false }))).toMatchObject({ message: VIEW_ONLY_COPY });
+    expect(routeDrop([png()], ctx({ uploadsOff: true }))).toMatchObject({ message: UPLOADS_OFF_COPY });
+  });
+});
+
+describe("formatting helpers", () => {
+  it("formats MB like the server and reads its limit from the refusal", () => {
+    expect(formatMb(4.2 * 1024 * 1024)).toBe("4.2");
+    expect(formatMb(12 * 1024 * 1024)).toBe("12");
+    expect(formatMb(480 * 1024 * 1024)).toBe("480");
+    expect(limitFromRefusal("File too large. Maximum size is 10 MB.")).toBe("10 MB");
+    expect(limitFromRefusal("File type not allowed.")).toBeNull();
+    expect(limitFromRefusal(undefined)).toBeNull();
+    expect(screenshotName("Dec 5, 10:42")).toBe("Screenshot Dec 5, 10:42");
+  });
+});
+
+// ── Upload manager and rows ─────────────────────────────────────────────────
+
+const stored = (id: number, over: Partial<CardAttachment> = {}) => ({ id, filename: "f", title: null, description: "", ...over }) as CardAttachment;
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+function Harness({ host, files, nameStep, onAddAsLink }: { host: UploadHost; files: File[]; nameStep?: boolean; onAddAsLink: () => void }) {
+  const uploads = useCardUploads(host);
+  return (
+    <>
+      <button type="button" onClick={() => uploads.start(files, { nameStep })}>go</button>
+      <CardUploadRows uploads={uploads} onAddAsLink={onAddAsLink} />
+      <p data-testid="announce" data-text={uploads.announcement} />
+    </>
+  );
+}
+
+function setup(upload: UploadHost["upload"], files: File[] = [pdf()], nameStep = false) {
+  const toast: ToastApi = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() };
+  const host: UploadHost = {
+    cardId: 3, upload, rename: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined),
+    defaultName: () => "Screenshot Dec 5, 10:42",
+  };
+  const onAddAsLink = vi.fn();
+  render(<ToastContext.Provider value={toast}><Harness host={host} files={files} nameStep={nameStep} onAddAsLink={onAddAsLink} /></ToastContext.Provider>);
+  fireEvent.click(screen.getByText("go"));
+  return { host, toast, onAddAsLink };
+}
+
+describe("useCardUploads + CardUploadRows (#2895 upload states)", () => {
+  it("uploading: progress, MB line, Cancel aborts and removes the row", async () => {
+    const upload = vi.fn((_f: File, _d: unknown, o: { onProgress?: (l: number, t: number) => void; signal?: AbortSignal }) => new Promise<CardAttachment>((_res, rej) => {
+      o.onProgress?.(4.2 * 1024 * 1024, 12 * 1024 * 1024);
+      o.signal?.addEventListener("abort", () => rej({ code: "ERR_CANCELED", name: "CanceledError" }));
+    }));
+    setup(upload as unknown as UploadHost["upload"]);
+    expect(await screen.findByText("Uploading · 4.2 of 12 MB")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Uploading plan.pdf" })).toHaveAttribute("aria-valuenow", "35");
+    expect(upload).toHaveBeenCalledWith(expect.any(File), { title: "plan.pdf" }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel upload of plan.pdf" }));
+    await waitFor(() => expect(screen.queryByTestId("links-upload-row")).not.toBeInTheDocument());
+    expect(screen.getByTestId("announce")).toHaveAttribute("data-text", "Upload of plan.pdf canceled.");
+  });
+
+  it("failed: connection lost at N% with Retry, which uploads again and offers Undo", async () => {
+    const upload = vi.fn()
+      .mockImplementationOnce((_f, _d, o) => { o.onProgress(80, 100); return Promise.reject(new Error("Network Error")); })
+      .mockResolvedValueOnce(stored(11));
+    const { toast } = setup(upload);
+    expect(await screen.findByText("Upload failed: connection lost at 80%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByTestId("links-add-undo-row")).toHaveTextContent("Added plan.pdf");
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({
+      key: "links:3", title: "Added plan.pdf", announce: false, durationMs: REMOVE_UNDO_MS,
+      action: expect.objectContaining({ label: "Undo", undo: true }),
+    }));
+  });
+
+  it.each([
+    [{ response: { status: 400, data: { detail: "File too large. Maximum size is 10 MB." } } }, "big.mov is 480 MB. The limit is 10 MB."],
+    [{ response: { status: 413, data: "" } }, "big.mov is 480 MB. That is over this site's upload limit."],
+  ])("too large: the size and the server's limit, with Add as link", async (err, text) => {
+    const file = new File(["x"], "big.mov", { type: "video/quicktime" });
+    Object.defineProperty(file, "size", { value: 480 * 1024 * 1024 });
+    const { onAddAsLink } = setup(vi.fn().mockRejectedValue(err), [file]);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add as link" }));
+    expect(onAddAsLink).toHaveBeenCalled();
+    expect(screen.queryByTestId("links-upload-row")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ response: { status: 400, data: { code: "board_storage_quota_exceeded", detail: "x" } } }, STORAGE_FULL_COPY, false],
+    [{ response: { status: 400, data: { code: "instance_storage_quota_exceeded" } } }, STORAGE_FULL_COPY, false],
+    [{ response: { status: 400, data: { detail: "File type not allowed." } } }, "File type not allowed.", false],
+    [{ response: { status: 400, data: {} } }, "Could not upload attachment.", false],
+    [{ response: { status: 429, data: {} } }, "Upload failed: too many uploads. Wait a while, then retry.", true],
+    [{ response: { status: 502, data: {} } }, "Upload failed: the server had a problem.", true],
+  ])("refusals say why: %#", async (err, text, retry) => {
+    setup(vi.fn().mockRejectedValue(err));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(!!screen.queryByRole("button", { name: "Retry" })).toBe(retry);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss plan.pdf" }));
+    expect(screen.queryByTestId("links-upload-row")).not.toBeInTheDocument();
+  });
+
+  it("several files go up one after another; one Undo all DELETEs every one at once", async () => {
+    const first = deferred<CardAttachment>();
+    const upload = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(stored(22));
+    const { host, toast } = setup(upload, [pdf("a.pdf"), pdf("b.pdf")]);
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Waiting to upload")).toBeInTheDocument();
+    await act(async () => { first.resolve(stored(21)); });
+    expect(await screen.findByText("Added 2 files")).toBeInTheDocument();
+    expect(toast.notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Added 2 files", action: expect.objectContaining({ label: "Undo all" }) }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo all" }));
+    expect(host.remove).toHaveBeenCalledWith(21);
+    expect(host.remove).toHaveBeenCalledWith(22);
+    expect(toast.dismiss).toHaveBeenCalledWith("links:3");
+    await waitFor(() => expect(screen.getByTestId("announce")).toHaveAttribute("data-text", "Removed 2 files."));
+    expect(screen.queryByTestId("links-add-undo-row")).not.toBeInTheDocument();
+  });
+
+  it("a queued file can be canceled before it starts", async () => {
+    const first = deferred<CardAttachment>();
+    const upload = vi.fn().mockReturnValueOnce(first.promise);
+    setup(upload, [pdf("a.pdf"), pdf("b.pdf")]);
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel upload of b.pdf" }));
+    await act(async () => { first.resolve(stored(21)); });
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("the Undo row closes when the 12 s window ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup(vi.fn().mockResolvedValue(stored(5)));
+    expect(await screen.findByTestId("links-add-undo-row")).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(REMOVE_UNDO_MS + 10); });
+    expect(screen.queryByTestId("links-add-undo-row")).not.toBeInTheDocument();
+  });
+
+  it("a failed Undo says to remove the file from the list", async () => {
+    const { host, toast } = setup(vi.fn().mockResolvedValue(stored(5)));
+    vi.mocked(host.remove).mockRejectedValueOnce(new Error("x"));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(toast.notify).toHaveBeenLastCalledWith(expect.objectContaining({ variant: "danger", title: "Could not remove plan.pdf. Remove it from the list." })));
+  });
+});
+
+describe("screenshot name step", () => {
+  it("default name selected, announced; Save before the upload ends applies once it is stored", async () => {
+    const pending = deferred<CardAttachment>();
+    const { host } = setup(vi.fn().mockReturnValue(pending.promise), [png()], true);
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveValue("Screenshot Dec 5, 10:42");
+    expect(name).toHaveFocus();
+    expect(screen.getByTestId("announce")).toHaveAttribute("data-text", "Image pasted. Name it, or press Escape to keep the default.");
+    expect(screen.getByText("Uploading 0%")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("What should people notice?")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "Login bug" } });
+    fireEvent.change(screen.getByLabelText(/Describe/), { target: { value: "The red banner" } });
+    fireEvent.submit(name.closest("form")!);
+    expect(screen.queryByTestId("paste-name-step")).not.toBeInTheDocument();
+    await act(async () => { pending.resolve(stored(9)); });
+    expect(host.rename).toHaveBeenCalledWith(9, { title: "Login bug", description: "The red banner" });
+    expect(await screen.findByText("Added Login bug")).toBeInTheDocument();
+  });
+
+  it("Save after the upload ends renames the stored file", async () => {
+    const { host } = setup(vi.fn().mockResolvedValue(stored(9)), [png()], true);
+    expect(await screen.findByText("Uploaded")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Login bug" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(host.rename).toHaveBeenCalledWith(9, { title: "Login bug" });
+    expect(screen.queryByTestId("paste-name-step")).not.toBeInTheDocument();
+  });
+
+  it("Escape and Skip keep the default name; Escape does not reach the sheet", async () => {
+    const { host } = setup(vi.fn().mockResolvedValue(stored(9)), [png()], true);
+    const sheetEscape = vi.fn();
+    document.addEventListener("keydown", sheetEscape);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "typed" } });
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("paste-name-step")).not.toBeInTheDocument());
+    expect(host.rename).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", sheetEscape);
+  });
+
+  it("Skip and blur outside the group keep the default name", async () => {
+    const { host } = setup(vi.fn().mockResolvedValue(stored(9)), [png()], true);
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect(screen.queryByTestId("paste-name-step")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("go"));
+    const name = await screen.findByLabelText("Name");
+    fireEvent.blur(name, { relatedTarget: screen.getByLabelText(/Describe/) });
+    expect(screen.getByTestId("paste-name-step")).toBeInTheDocument();
+    fireEvent.blur(name, { relatedTarget: screen.getByText("go") });
+    expect(screen.queryByTestId("paste-name-step")).not.toBeInTheDocument();
+    expect(host.rename).not.toHaveBeenCalled();
+  });
+});

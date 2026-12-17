@@ -144,6 +144,11 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
       rows: [
         { key: formatShortcut({ alt: true, key: "↑" }), description: "Open the previous card" },
         { key: formatShortcut({ alt: true, key: "↓" }), description: "Open the next card" },
+        // #2895: Links and files.
+        { key: formatShortcut({ alt: true, key: "L" }), description: "Add a link" },
+        { key: formatShortcut({ alt: true, key: "U" }), description: "Upload a file" },
+        { key: formatShortcut({ alt: true, key: "P" }), description: "On a focused link or file, pin or unpin it" },
+        { key: "F2", description: "On a focused link or file, rename it" },
         { key: "← →", description: "On the section chips, move between sections" },
       ],
     },

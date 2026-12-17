@@ -19,6 +19,31 @@ Only `http` and `https` links are accepted.
 
 Click **Upload** (or **Upload file** in an empty list). A file can then get a title and description with **Edit**. **Replace file** (in the row's **⋯** menu, or in **Edit**) uploads the new file first and only then removes the old one, keeping its title, description and pin; if the upload is refused, the old file stays.
 
+## Paste or drop onto the card
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+With a card open and no text field selected, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>⌘V</kbd> on a Mac) adds what is on your clipboard to **Links and files**:
+
+- **A screenshot or image** uploads at once. While it uploads you can name it (it starts as *Screenshot* and the date and time) and describe what people should notice. Press <kbd>Enter</kbd> to save, or <kbd>Esc</kbd> to keep the default name.
+- **Several files** upload one after another with their own names.
+- **A link** (`https://` or `http://`) opens **Add link** with the address filled in, ready for a title. Visiban never opens or fetches the link.
+- **Plain text** goes nowhere: select a field first.
+
+Paste into a text field works as usual. An image pasted into a field such as the title is not inserted there; a message offers to add it to Links and files instead. In this release the description and comments still take text only.
+
+You can also **drag files onto the open card**: an outline shows how many files will be added, and dropping uploads them.
+
+Each upload shows its progress and can be canceled. If one fails you see why: a lost connection (with **Retry**), a file over the site's size limit (with the limit, and **Add as link** to link to it instead), or a workspace that has used its file storage. Uploads go through the same checks as any upload: allowed types, size, matching content and the card's and workspace's storage limits.
+
+Right after an add, **Undo** (or **Undo all**) in the list and in the message at the bottom of the screen removes the files at once. After 12 seconds the add is final.
+
+**Keyboard:** <kbd>Alt</kbd>+<kbd>L</kbd> adds a link, <kbd>Alt</kbd>+<kbd>U</kbd> uploads a file, and on a focused item <kbd>Alt</kbd>+<kbd>P</kbd> pins it and <kbd>F2</kbd> renames it. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
+
+**On a phone**, **Add** in Links and files opens a sheet with **Take photo**, **Photo library**, **Files** and **Link**. Photos are taken as JPEG; HEIC is not an accepted upload type.
+
+When uploads are turned off on your site, **Upload** is hidden and a pasted file says so; links still work. Readers cannot add anything, and on the public demo nothing can be pasted or dropped.
+
 ## Pin, edit and remove
 
 - **Pin** moves an item into the pinned group at the top of the list. Any number can be pinned; pinned items stay in the order they were pinned, oldest first, so a new pin joins the end of the group.

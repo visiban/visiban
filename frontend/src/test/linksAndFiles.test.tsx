@@ -517,3 +517,87 @@ describe("fileHref (#2890)", () => {
     expect(fileHref(att())).toBe("https://example.com/media/report.pdf");
   });
 });
+
+describe("LinksAndFiles — paste, keyboard and phone paths (#2895)", () => {
+  const uploads = () => ({
+    rows: [], added: null, announcement: "Added a.png.", start: vi.fn(), cancel: vi.fn(), retry: vi.fn(), dismiss: vi.fn(),
+    saveName: vi.fn(), closeName: vi.fn(), undoAdd: vi.fn(),
+  });
+
+  it("a pasted link opens Add link with the URL filled and Title focused", async () => {
+    setup({ command: { type: "add-link", url: "https://docs.google.com/document/d/1", seq: 1 } });
+    const form = await screen.findByTestId("add-link-form");
+    expect(within(form).getByLabelText("Link")).toHaveValue("https://docs.google.com/document/d/1");
+    expect(within(form).getByLabelText("Title")).toHaveFocus();
+  });
+
+  it("Alt+U asks for a file; not while uploads are off", async () => {
+    const { props, rerender } = setup({ command: { type: "upload", seq: 1 } });
+    await waitFor(() => expect(props.onUploadClick).toHaveBeenCalledTimes(1));
+    rerender(<Host {...props} uploadBlockedReason="off" command={{ type: "upload", seq: 2 }} />);
+    expect(props.onUploadClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores commands for a reader", async () => {
+    const { props } = setup({ canWrite: false, command: { type: "add-link", url: "https://x.io", seq: 1 } });
+    await screen.findByText("No links or files yet.");
+    expect(screen.queryByTestId("add-link-form")).not.toBeInTheDocument();
+    expect(props.onUploadClick).not.toHaveBeenCalled();
+  });
+
+  it("uploads off hides Upload; the reason line stays", async () => {
+    setup({ uploadBlockedReason: "File uploads are disabled by the site administrator.", attachments: [att()] });
+    expect(await screen.findByText("File uploads are disabled by the site administrator.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add link" })).toBeInTheDocument();
+  });
+
+  it("F2 renames and Alt+P pins the focused item, never from a text field", async () => {
+    vi.mocked(api.updateCardAttachment).mockResolvedValue(att({ pinned_at: "2026-12-03T00:00:00Z" }));
+    setup({ attachments: [att()] });
+    const row = (await screen.findAllByTestId("links-row"))[0];
+    const link = within(row).getByRole("link");
+    fireEvent.keyDown(link, { key: "p", code: "KeyP", altKey: true });
+    await waitFor(() => expect(api.updateCardAttachment).toHaveBeenCalledWith(1, 2, 5, { pinned: true }));
+    fireEvent.keyDown(link, { key: "F2", code: "F2" });
+    const form = await screen.findByTestId("edit-item-form");
+    fireEvent.keyDown(within(form).getByLabelText("Title"), { key: "p", code: "KeyP", altKey: true });
+    expect(api.updateCardAttachment).toHaveBeenCalledTimes(1);
+  });
+
+  it("F2 does nothing on someone else's item", async () => {
+    setup({ attachments: [att({ uploaded_by: other })] });
+    const row = (await screen.findAllByTestId("links-row"))[0];
+    fireEvent.keyDown(within(row).getByRole("link"), { key: "F2", code: "F2" });
+    expect(screen.queryByTestId("edit-item-form")).not.toBeInTheDocument();
+  });
+
+  it("phone Add opens the sheet: four 56 px rows top to bottom, Escape closes, Files and Link work", async () => {
+    const u = uploads();
+    setup({ uploads: u });
+    fireEvent.click(await screen.findByTestId("links-phone-add"));
+    const sheet = screen.getByTestId("card-add-sheet");
+    const rows = within(sheet).getAllByRole("button");
+    expect(rows.map((b) => b.textContent)).toEqual(["Take photo", "Photo library", "Files", "Link"]);
+    expect(rows[0]).toHaveFocus();
+    rows.forEach((b) => expect(b.className).toContain("min-h-14"));
+    expect(within(sheet).getByTestId("add-sheet-camera")).toHaveAttribute("accept", "image/jpeg,image/png,image/gif,image/webp");
+    const file = new File(["x"], "a.png", { type: "image/png" });
+    fireEvent.change(within(sheet).getByTestId("add-sheet-files"), { target: { files: [file] } });
+    expect(u.start).toHaveBeenCalledWith([file]);
+    expect(screen.queryByTestId("card-add-sheet")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("links-phone-add"));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("card-add-sheet")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("links-phone-add"));
+    fireEvent.click(within(screen.getByTestId("card-add-sheet")).getByRole("button", { name: "Link" }));
+    expect(await screen.findByTestId("add-link-form")).toBeInTheDocument();
+    expect(screen.getByTestId("links-upload-status")).toHaveTextContent("Added a.png.");
+  });
+
+  it("phone Add with uploads off offers only Link", async () => {
+    setup({ uploads: uploads(), uploadBlockedReason: "off" });
+    fireEvent.click(await screen.findByTestId("links-phone-add"));
+    expect(within(screen.getByTestId("card-add-sheet")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Link"]);
+  });
+});
