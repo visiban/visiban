@@ -2170,7 +2170,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 type="button"
                 data-testid="card-detail-parent-chip"
                 onClick={() => selectTab("children")}
-                className="mt-1.5 ml-1 inline-flex max-w-full items-center gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="mt-1.5 ml-1 inline-flex max-w-full items-center text-left gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 <span className="font-semibold text-fg min-w-[8ch] break-words">{parentSingular(board.parent_name_singular)}</span>
                 <span aria-hidden="true">·</span>
