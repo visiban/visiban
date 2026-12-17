@@ -2029,6 +2029,29 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
     }
   })
 
+  it('does not scroll or ring the stale heading target when a column is given (#3200)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(<BoardSettingsModal currentUserId={null} board={withColumns} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="Stale card threshold" initialStaleColumnId={3} />)
+      await vi.advanceTimersByTimeAsync(200)
+      const boardDefault = screen.getByLabelText('Stale card threshold: Board default')
+      expect(boardDefault).not.toHaveClass('ring-2')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still rings the stale target when no column is given (#3200)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(<BoardSettingsModal currentUserId={null} board={withColumns} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="Stale card threshold" />)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(screen.getByLabelText('Stale card threshold: Board default')).toHaveClass('ring-2')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('ignores an initialSetting that matches no setting', async () => {
     render(<BoardSettingsModal currentUserId={null} board={withColumns} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="No such setting" />)
     expect(screen.getByRole('combobox', { name: 'Cycle time starts at' })).toBeInTheDocument()

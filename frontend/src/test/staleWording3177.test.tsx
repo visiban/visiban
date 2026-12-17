@@ -4,7 +4,7 @@ import StalenessPill from "../components/Board/StalenessPill";
 import CardStaleStatus from "../components/Card/CardStaleStatus";
 import { agingTint, formatAgingTooltip } from "../utils/agingTint";
 import CardItem from "../components/Card/CardItem";
-import { staleFact, staleReaderFact, staleSourceLabel, staleSummary, staleWhy, staleCardFace, staleFaceIsShort, staleHeaderPill, staleWhyReader, staleWhyAdmin, staleCueLabel, staleAttentionReason, staleLimitShort, staleExactAge, STALE_FACE_MIN_PX } from "../utils/staleness";
+import { staleFact, staleReaderFact, staleSourceLabel, staleSummary, staleCardFace, staleFaceIsShort, staleHeaderPill, staleWhyReader, staleWhyAdmin, staleCueLabel, staleAttentionReason, staleLimitShort, staleExactAge, STALE_FACE_MIN_PX } from "../utils/staleness";
 import AgingCue from "../components/Card/AgingCue";
 import StaleWhyDialog from "../components/Card/StaleWhyDialog";
 import type { Card, Column } from "../types";
@@ -68,7 +68,6 @@ describe("stale wording helper (#3177)", () => {
       expect(staleReaderFact(14.9, "Review", 14, true)).toBe("Stale: 14 days in Review");
       expect(staleReaderFact(1.2, "Review", 14, false)).toBe("1 day in Review");
       expect(staleReaderFact(3.5, "Review", null, false)).toBe("3 days in Review");
-      expect(staleWhy(14, "board")).toBe(staleSummary(14, "board", "rule"));
     });
 
     it("hides the threshold and source on the card tooltip for a reader, shows them for an admin", () => {
@@ -95,11 +94,6 @@ describe("stale wording helper (#3177)", () => {
       fireEvent.click(why);
       expect(why).toHaveAttribute("aria-expanded", "true");
       expect(row).toHaveTextContent(staleWhyReader({ ageDays: 15, columnName: "Review", limit: 14, source: "column" }));
-    });
-
-    it("opens the explanation when the menu entry's focus request arrives", () => {
-      render(<CardStaleStatus card={card} column={column} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" focusRequest={1} />);
-      expect(screen.getByTestId("card-stale-status")).toHaveTextContent(staleWhyReader({ ageDays: 15, columnName: "Review", limit: 14, source: "column" }));
     });
   });
 

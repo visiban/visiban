@@ -30,7 +30,7 @@ function load(userId: number | string | null | undefined): Set<CardTabSectionKey
 
 /**
  * `open` is the stored choice; `setOpen` changes one section and saves. A
- * section opened by a jump (a section chip, a key fact, "Why is this stale?")
+ * section opened by a jump (a section chip, a key fact)
  * is not a choice and is not stored: the caller keeps that per mount.
  */
 export function useCardSectionsOpenPref(userId: number | string | null | undefined): [

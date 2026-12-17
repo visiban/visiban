@@ -1242,7 +1242,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // #2931: `initialSetting` seeds the jump once, on mount, so the same highlight
   // effect that serves Find a setting serves a deep link.
   const [pendingJump, setPendingJump] = useState<SettingEntry | null>(
-    () => (initialSetting ? SETTINGS_INDEX.find((e) => e.target === initialSetting) ?? null : null),
+    // #3200: a column given too means the Stale section focuses that column's own field; the heading
+    // scroll and ring would pull it out of view on a board with many columns.
+    () => (initialSetting && initialStaleColumnId === undefined ? SETTINGS_INDEX.find((e) => e.target === initialSetting) ?? null : null),
   );
   const highlightTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(highlightTimerRef.current), []);

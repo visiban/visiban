@@ -400,7 +400,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const chipJumpUntil = useRef(0);
   // #3175: which sections are open. The user's own choice (About only until
   // they change it) is remembered per user; a section a jump opened (a chip,
-  // a key fact, "Why is this stale?") stays open for this card only, because
+  // a key fact) stays open for this card only, because
   // reaching a section is not choosing to keep it open.
   const [storedOpenSections, setStoredSectionOpen] = useCardSectionsOpenPref(currentUser?.id);
   const [revealedSections, setRevealedSections] = useState<ReadonlySet<CardTabSectionKey>>(() => new Set());

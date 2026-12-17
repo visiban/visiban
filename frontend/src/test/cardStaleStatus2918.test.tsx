@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import CardStaleStatus from "../components/Card/CardStaleStatus";
 import { cardActionEntries, type CardActionContext } from "../utils/cardActions";
 import type { Card, Column } from "../types";
@@ -13,16 +13,13 @@ const column = (over: Partial<Column> = {}) =>
 
 describe("CardStaleStatus (#2918)", () => {
   afterEach(() => vi.useRealTimers());
-  const draw = (c: Card, col: Column | undefined, focusRequest?: number) =>
-    render(<CardStaleStatus card={c} column={col} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" canConfigureColumns focusRequest={focusRequest} />);
+  const draw = (c: Card, col: Column | undefined) =>
+    render(<CardStaleStatus card={c} column={col} boardStalenessDays={7} userDateFormat="MM/DD/YYYY" canConfigureColumns />);
 
-  it("says how long, since when and against which number, and takes focus on request", () => {
-    vi.useFakeTimers();
-    draw(card(), column(), 1);
+  it("says how long, since when and against which number", () => {
+    draw(card(), column());
     const row = screen.getByTestId("card-stale-status");
     expect(row).toHaveTextContent(/15 days in Review, stale after 14 days \(set on this column\)\. Age counts from when the card entered the column\./);
-    act(() => { vi.runAllTimers(); });
-    expect(row).toHaveFocus();
   });
 
   it("covers not-yet-stale and never-stale columns", () => {

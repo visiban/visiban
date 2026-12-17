@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import type { Card, Column } from "../../types";
 import { staleWhyText } from "../../utils/staleClock";
@@ -23,6 +24,9 @@ interface Props {
  */
 export default function StaleWhyDialog({ card, column, boardStalenessDays, userDateFormat, canConfigureColumns, onClose, onChange }: Props) {
   const text = staleWhyText(card, column, boardStalenessDays, userDateFormat, canConfigureColumns);
+  // A live update can leave nothing to explain (the card reached a done column): tell the owner to
+  // drop its id, so the dialog cannot reopen by itself if the card comes back.
+  useEffect(() => { if (text === null) onClose(); }, [text, onClose]);
   if (text === null) return null;
   const limit = effectiveStaleDays(column, boardStalenessDays);
   return (
