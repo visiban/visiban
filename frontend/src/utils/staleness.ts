@@ -41,7 +41,7 @@ export type StaleState = "rule" | "stale" | "fresh";
 export function staleFact(limit: number | null, state: StaleState = "rule"): string {
   if (limit === null) return "Never goes stale";
   const span = `${limit} ${limit === 1 ? "day" : "days"}`;
-  if (state === "stale") return `Stale: ${span} without movement`;
+  if (state === "stale") return `Stale after ${span} without movement`;
   if (state === "fresh") return `Goes stale after ${span} without movement`;
   return `Cards go stale after ${span} without movement`;
 }

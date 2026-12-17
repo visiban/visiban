@@ -53,7 +53,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
-        aria-label={`${columnName}: ${staleFact(days)}`}
+        aria-label={`${never ? "Never stale" : `Stale ${days}d`}, ${columnName}: ${staleFact(days)}`}
         data-testid="column-stale-pill"
         onClick={(e) => {
           e.stopPropagation();

@@ -262,6 +262,8 @@ describe('CardItem — per-column threshold (#2918)', () => {
       const tip = document.querySelector('[role="tooltip"]')?.textContent ?? ''
       expect(tip).toContain(staleSummary(limit, source, state))
       expect(tip).toContain(idle === 1 ? 'Idle 1 day ' : `Idle ${idle} days `)
+      expect(tip).toContain('Review: age counts from entering the column')
+      expect(tip).toMatch(idle >= limit ? /× the \d+d threshold/ : /warning at \d+d/)
     },
   )
 

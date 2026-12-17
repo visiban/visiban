@@ -11,7 +11,7 @@ describe("StalenessPill (#2918)", () => {
     const change = vi.fn();
     const all = vi.fn();
     render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={change} onEditAll={all} />);
-    expect(screen.getByRole("button", { name: "Review: Cards go stale after 14 days without movement" })).toHaveTextContent("Stale14d");
+    expect(screen.getByRole("button", { name: "Stale 14d, Review: Cards go stale after 14 days without movement" })).toHaveTextContent("Stale14d");
     open();
     expect(screen.getByRole("dialog", { name: "Cards go stale after 14 days without movement" })).toHaveTextContent("Set on this column. Board default is 7 days.");
     expect(screen.getByRole("dialog")).toHaveTextContent("The clock starts when a card enters Review. Moving it to another swimlane or sub-column doesn't restart it.");
@@ -93,7 +93,7 @@ describe("StalenessPill (#2918)", () => {
 
   it("uses the singular for a 1-day threshold and board default", () => {
     render(<StalenessPill columnName="Review" days={1} boardDays={1} isAdmin={false} />);
-    expect(screen.getByRole("button", { name: "Review: Cards go stale after 1 day without movement" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stale 1d, Review: Cards go stale after 1 day without movement" })).toBeInTheDocument();
     open();
     expect(screen.getByRole("dialog", { name: "Cards go stale after 1 day without movement" })).toHaveTextContent("Set on this column. Board default is 1 day.");
   });

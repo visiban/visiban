@@ -158,8 +158,16 @@ export function formatAgingTooltip(
   const thresh = Math.max(1, thresholdDays);
   const parts: string[] = [];
   if (column) {
-    // #3177: lead with the shared stale sentence; the ramp numbers (warning at, multiples) would restate it.
-    parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`, "age counts from entering the column");
+    // #3177: lead with the shared stale sentence, then the idle time, then the ramp numbers the
+    // sentence does not carry (warning point before the threshold, the multiple past it).
+    parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`);
+    if (aging.stage === "warning") {
+      const warn = warningFraction(warningPct) ?? 0;
+      parts.push(`warning at ${Math.floor(thresh * warn)}d`);
+    } else if (isStaleStage(aging.stage)) {
+      parts.push(`${(Math.floor(aging.ratio * 10) / 10).toFixed(1)}× the ${thresh}d threshold`);
+    }
+    parts.push(`${column.name}: age counts from entering the column`);
   } else if (aging.stage === "warning") {
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never
