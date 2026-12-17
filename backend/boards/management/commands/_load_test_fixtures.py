@@ -510,7 +510,44 @@ def seed_share_link_board(owner, create_columns):
     for mv, when in zip(moves, moved_at):
         mv.moved_at = when
     CardMovement.objects.bulk_update(moves, ["moved_at"], batch_size=_BULK_BATCH)
+    seed_share_link_values(board, cards)
     return board, len(moves)
+
+
+def seed_share_link_values(board, cards):
+    """Opt the board's eight swimlane values into its share link (#3224).
+
+    The share read then evaluates them on every uncached build, so the nightly
+    ``share_link_board`` scenario times the most the read can do: eight values
+    (the per-placement cap) over a number field on every card, with an open-cards
+    and a label scope, which reads every query the evaluator can issue.
+    """
+    number = CustomFieldDefinition.FieldType.NUMBER
+    points = CustomFieldDefinition.objects.create(board=board, name="Points", field_type=number, position=0)
+    label = Label.objects.create(board=board, name="Estimated", color="#2563eb")
+    Card.labels.through.objects.bulk_create(
+        [Card.labels.through(card_id=card.pk, label_id=label.pk) for card in cards[::2]], batch_size=2000,
+    )
+    CustomFieldValue.objects.bulk_create(
+        [CustomFieldValue(card=card, field_definition=points, value=str(i % 13 + 1)) for i, card in enumerate(cards)],
+        batch_size=2000,
+    )
+    agg, scope = ComputedValueDefinition.Aggregate, ComputedValueDefinition.CardScope
+    kinds = [
+        (agg.SUM, points, scope.ALL, {}),
+        (agg.AVERAGE, points, scope.OPEN, {}),
+        (agg.COUNT, None, scope.LABEL, {"scope_label": label}),
+        (agg.MAX, points, scope.ALL, {}),
+    ]
+    ComputedValueDefinition.objects.bulk_create([
+        ComputedValueDefinition(
+            board=board, position=i, label=f"Shared value {i + 1}", aggregate=aggregate, field=field,
+            card_scope=card_scope, show_on_share_link=True, **extra,
+        )
+        for i, (aggregate, field, card_scope, extra) in enumerate(
+            kinds[i % len(kinds)] for i in range(ComputedValueDefinition.MAX_PER_BOARD)
+        )
+    ])
 
 
 @transaction.atomic
