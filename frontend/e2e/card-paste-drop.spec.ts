@@ -137,8 +137,9 @@ test.describe('paste and drop onto an open card (#2895)', () => {
   })
 })
 
-test.describe('paste and drop on a phone (#2895)', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+for (const width of [390, 320]) {
+test.describe(`paste and drop on a ${width} px phone (#2895)`, () => {
+  test.use({ viewport: { width, height: 844 }, hasTouch: true })
 
   test('the Add sheet rows are 56 px tall; the upload row and the name step fit the screen', async ({ page }) => {
     const dialog = await openCard(page)
@@ -154,7 +155,7 @@ test.describe('paste and drop on a phone (#2895)', () => {
       const box = await loc.boundingBox()
       expect(box).not.toBeNull()
       expect(box!.x).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(390)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
     }
     const toggle = dialog.getByTestId('card-section-toggle-links')
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
@@ -179,5 +180,24 @@ test.describe('paste and drop on a phone (#2895)', () => {
     await expect(step).toBeVisible()
     await fits(step)
     await fits(step.getByLabel('Name'))
+    await fits(step.getByLabel(/Describe/))
+    // Measure the step's own content box (the app shell hides page-level overflow).
+    expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    for (const name of ['Save', 'Skip']) await fits(step.getByRole('button', { name, exact: true }))
+  })
+})
+}
+
+test.describe('paste and drop on a 768 px touch tablet (#2895)', () => {
+  // 768 is above `sm` (640): the desktop Add controls show, the phone Add button does not.
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('shows Add link and Upload, not the phone Add button', async ({ page }) => {
+    const dialog = await openCard(page)
+    const toggle = dialog.getByTestId('card-section-toggle-links')
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    await expect(dialog.getByTestId('links-phone-add')).toBeHidden()
+    await expect(dialog.getByRole('button', { name: 'Add link' }).first()).toBeVisible()
+    await expect(dialog.getByRole('button', { name: /^Upload/ }).first()).toBeVisible()
   })
 })

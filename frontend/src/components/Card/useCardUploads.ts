@@ -138,7 +138,7 @@ export function useCardUploads(host: UploadHost): CardUploads {
   const nextBatch = useRef(1);
   /** The card sheet closed: nothing may start, and no Undo is offered for a card that is gone. */
   const closed = useRef(false);
-  const toastKey = `links:${host.cardId}`;
+  const toastKey = `links-add:${host.cardId}`;
 
   const update = useCallback((id: number, patch: Partial<UploadRow> | null) => {
     const next = patch === null

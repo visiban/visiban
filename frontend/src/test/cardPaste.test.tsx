@@ -208,7 +208,7 @@ describe("useCardUploads + CardUploadRows (#2895 upload states)", () => {
     expect(await screen.findByTestId("links-add-undo-row")).toHaveTextContent("Added plan.pdf");
     expect(upload).toHaveBeenCalledTimes(2);
     expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({
-      key: "links:3", title: "Added plan.pdf", announce: false, durationMs: REMOVE_UNDO_MS,
+      key: "links-add:3", title: "Added plan.pdf", announce: false, durationMs: REMOVE_UNDO_MS,
       action: expect.objectContaining({ label: "Undo", undo: true }),
     }));
   });
@@ -255,7 +255,7 @@ describe("useCardUploads + CardUploadRows (#2895 upload states)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo all" }));
     expect(host.remove).toHaveBeenCalledWith(21);
     expect(host.remove).toHaveBeenCalledWith(22);
-    expect(toast.dismiss).toHaveBeenCalledWith("links:3");
+    expect(toast.dismiss).toHaveBeenCalledWith("links-add:3");
     await waitFor(() => expect(screen.getByTestId("announce")).toHaveAttribute("data-text", "Removed 2 files."));
     expect(screen.queryByTestId("links-add-undo-row")).not.toBeInTheDocument();
   });
