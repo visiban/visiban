@@ -460,7 +460,7 @@ describe('Move submenu marks refused destinations (#2946)', () => {
     expect(within(doing).getByTestId('move-refusal').className).toContain('text-warning-on-tint')
     expect(within(doing).getByTestId('move-refusal').className).not.toContain('danger')
     // Screen readers hear the reason with the destination's name.
-    expect(doing).toHaveAccessibleName(/Doing\s*Will be refused unless overridden: WIP limit 5\/5/)
+    expect(doing).toHaveAccessibleName(/Doing\s*Will refuse unless overridden: WIP limit 5\/5/)
     expect(doing).not.toBeDisabled()
     fireEvent.click(doing)
     expect(onAction).toHaveBeenCalledWith('move', 11)
@@ -470,7 +470,7 @@ describe('Move submenu marks refused destinations (#2946)', () => {
     const { sub } = open(new Map([[11, { ...wip, mode: 'hard' as const }]]))
     const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
     expect(within(doing).getByTestId('move-refusal').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(doing).toHaveAccessibleName(/Doing\s*Will be refused: /)
+    expect(doing).toHaveAccessibleName(/Doing\s*Will refuse: /)
   })
 
   it('marks nothing for open destinations, and nothing without a forecast', () => {

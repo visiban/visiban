@@ -12,7 +12,7 @@ import { limitBlockedMessage } from "./moveBlockedMessages";
 import GridOverlayLayer from "./GridOverlay/GridOverlayLayer";
 import type { GridOverlayCellState } from "../../gridOverlays/slot";
 import { trippedLimitLabel, type TrippedLimit } from "../../utils/placementLimits";
-import { forecastChipLabel } from "../../utils/dropForecast";
+import { forecastChipLabel, forecastFullLabel } from "../../utils/dropForecast";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
@@ -352,6 +352,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           aria-hidden="true"
           data-testid="cell-drop-blocked"
           data-forecast="ahead"
+          // #3174: the chip may count ("2 unmet"); its tooltip names every field.
+          title={forecastFullLabel(forecastAhead)}
           // On the cell's bottom edge (#2947), straddling the 6px well padding and the gap below:
           // it never covers a card's corner. 16px tall (12px text, the informational floor) so only the padding and a sliver of the gap are crossed.
           className="absolute left-2 -bottom-2 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0 shadow text-xs leading-4 font-medium text-warning-on-tint pointer-events-none"

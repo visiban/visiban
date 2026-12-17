@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import {
-  cardPickupSentence, computeDropForecast, drawnForecastAxes, EMPTY_DROP_FORECAST, forecastChipLabel, forecastKey,
-  forecastPickupClause, moveRefusalsFor, summarizeForecast, type DropForecast, type ForecastBoard,
+  cardPickupSentence, computeDropForecast, drawnForecastAxes, EMPTY_DROP_FORECAST, forecastChipLabel, forecastFullLabel, forecastKey,
+  forecastPickupClause, moveRefusalVerdict, moveRefusalsFor, summarizeForecast, type DropForecast, type ForecastBoard,
 } from '../utils/dropForecast'
 import type { TrippedLimit } from '../utils/placementLimits'
 import type { Card, Column, Swimlane } from '../types'
@@ -158,6 +158,16 @@ describe('summarizeForecast and the pickup clause', () => {
     expect(cardPickupSentence('Fix login', clause(mapOf([[2, 10], [2, 20]])))).toBe("Card 'Fix login' picked up. 1 column will refuse it.")
   })
 
+  // #3174: the announcement names every unmet field.
+  it('names the one refusing column and every unmet field', () => {
+    const review = t('block', 'entry', { name: 'Review', current: 2, limit: 2, fields: ['Design link', 'Estimate'] })
+    expect(clause(mapOf([[2, 10], [2, 20]], review))).toBe(' Review will refuse it: needs Design link, Estimate.')
+    expect(clause(mapOf([[2, 10], [2, 20]], review), true)).toBe(' Review will refuse it: needs Design link, Estimate. You can override.')
+    const both = new Map([...mapOf([[2, 10], [2, 20]], review), ...mapOf([[3, 10], [3, 20]], { ...review, name: 'QA', fields: ['Estimate', 'Owner'] })])
+    expect(clause(both)).toBe(' 2 columns will refuse it. Unmet: Design link, Estimate, Owner.')
+    expect(cardPickupSentence('Logo lockup', clause(mapOf([[2, 10], [2, 20]], review)))).toBe("Card 'Logo lockup' picked up. Review will refuse it: needs Design link, Estimate.")
+  })
+
   it('the origin cell does not keep its own column or lane from counting', () => {
     // Column 1 is refused everywhere but the card's own cell.
     expect(clause(mapOf([[1, 20]]))).toBe(' 1 column will refuse it.')
@@ -229,7 +239,29 @@ describe('forecastChipLabel', () => {
     expect(forecastChipLabel(t('block'))).toBe('WIP 5/5')
     expect(forecastChipLabel(t('hard'))).toBe('WIP 5/5')
     expect(forecastChipLabel(t('block', 'weight', { current: 7, limit: 8, cardWeight: 2 }))).toBe('Weight 9/8')
-    expect(forecastChipLabel(t('block', 'entry', { current: 2, limit: 3 }))).toBe('2 unmet')
+    expect(forecastChipLabel(t('block', 'entry', { current: 2, limit: 3 }))).toBe('2 unmet, can override')
+    expect(forecastChipLabel(t('hard', 'entry', { current: 2, limit: 3 }))).toBe('Will refuse: 2 unmet')
+  })
+
+  // #3174: the field is named when exactly one requirement is unmet and the name fits.
+  it('names the one unmet field, by who may override', () => {
+    const one = t('block', 'entry', { current: 1, limit: 2, fields: ['Design link'] })
+    expect(forecastChipLabel(one)).toBe('Will refuse unless overridden: needs Design link')
+    expect(forecastChipLabel(one, false)).toBe('Will refuse: needs Design link')
+    expect(forecastChipLabel(t('hard', 'entry', { current: 1, limit: 2, fields: ['Design link'] }))).toBe('Will refuse: needs Design link')
+    expect(forecastChipLabel(t('block', 'entry', { current: 1, limit: 2, fields: ['A field name far too long for a chip'] }))).toBe('1 unmet, can override')
+    expect(forecastChipLabel(t('block', 'entry', { current: 2, limit: 2, fields: ['Design link', 'Estimate'] }), false)).toBe('Will refuse: 2 unmet')
+  })
+})
+
+describe('forecastFullLabel and moveRefusalVerdict (#3174)', () => {
+  it('lists every unmet field, or the limit', () => {
+    expect(forecastFullLabel(t('block', 'entry', { current: 2, limit: 2, fields: ['Design link', 'Estimate'] }))).toBe('Will refuse unless overridden: needs Design link, Estimate · Doing')
+    expect(forecastFullLabel(t('hard', 'entry', { current: 2, limit: 2 }))).toBe('Will refuse: 2 entry requirements unmet · Doing')
+    expect(forecastFullLabel(t('block'), false)).toMatch(/^Will refuse: WIP limit 5\/5/)
+    expect(moveRefusalVerdict(t('block'))).toBe('Will refuse unless overridden')
+    expect(moveRefusalVerdict(t('block'), false)).toBe('Will refuse')
+    expect(moveRefusalVerdict(t('hard'))).toBe('Will refuse')
   })
 })
 

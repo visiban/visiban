@@ -78,7 +78,7 @@ test.describe('entry requirements on the board (#2656)', () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 })
     // #2930: from pickup, before any hover, the Block column's cell is already marked.
     const ahead = page.locator('[data-testid="cell-drop-blocked"][data-forecast="ahead"]')
-    await expect(ahead.first()).toHaveText(/^\s*1 unmet/)
+    await expect(ahead.first()).toHaveText(/^\s*Will refuse unless overridden: needs Amount/)
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
 
     // The hovered cell's full label (other refusing cells keep their short ambient chip).

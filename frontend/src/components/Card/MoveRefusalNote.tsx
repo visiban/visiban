@@ -1,6 +1,5 @@
 import type { TrippedLimit } from "../../utils/placementLimits";
-import { trippedLimitLabel } from "../../utils/placementLimits";
-import { moveRefusalVerdict } from "../../utils/dropForecast";
+import { forecastFullLabel } from "../../utils/dropForecast";
 import { LimitMark } from "../Common/StatusIcons";
 
 /**
@@ -18,7 +17,7 @@ export default function MoveRefusalNote({ refusal, id, emptyOffset = "" }: { ref
       {refusal && (
         <p data-testid="move-refusal-note" className="flex items-start gap-1 font-medium text-warning-on-tint">
           <LimitMark hard={refusal.mode === "hard"} size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>{`${moveRefusalVerdict(refusal)}: ${trippedLimitLabel(refusal)}`}</span>
+          <span>{forecastFullLabel(refusal)}</span>
         </p>
       )}
     </div>

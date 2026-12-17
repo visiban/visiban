@@ -2554,8 +2554,8 @@ describe('CardDetail', () => {
         const listbox = screen.getByRole('listbox')
         const refused = within(listbox).getByRole('option', { name: /In Progress/ })
         expect(refused).not.toHaveAttribute('aria-disabled', 'true')
-        expect(refused).toHaveAccessibleDescription(/^Will be refused unless overridden \(WIP 1\/1\)\. /)
-        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription(/^Will be refused unless overridden \(1 unmet\)\. /)
+        expect(refused).toHaveAccessibleDescription(/^Will refuse unless overridden: WIP limit 1\/1 · In Progress\. /)
+        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription(/^Will refuse unless overridden: 1 entry requirement unmet · Review\. /)
         // Warn-only and open destinations carry no description.
         expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription(/refused/)
         expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription(/refused/)
@@ -2563,18 +2563,18 @@ describe('CardDetail', () => {
         for (const o of within(listbox).getAllByRole('option')) expect(o).toHaveAccessibleDescription(/Stale after \d+ days?|No rules/)
         await user.click(refused)
         const line = within(popover).getByTestId('move-refusal-note')
-        expect(line).toHaveTextContent('Will be refused unless overridden: WIP limit 1/1 · In Progress')
+        expect(line).toHaveTextContent('Will refuse unless overridden: WIP limit 1/1 · In Progress')
         expect(line.className).toContain('text-warning-on-tint')
         expect(line.className).not.toContain('danger')
         // The line sits in the live region the Column trigger is described by.
         expect(line.closest('[role="status"]')).toHaveAttribute('id', columnTrigger.getAttribute('aria-describedby'))
       })
 
-      it('says "Will be refused" for a hard limit and shows nothing for an open column', async () => {
+      it('says "Will refuse" for a hard limit and shows nothing for an open column', async () => {
         const { user, popover, columnTrigger } = await openPopover(forecastBoard({ enforce_wip_hard: true }))
         await user.click(columnTrigger)
         await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /In Progress/ }))
-        expect(within(popover).getByTestId('move-refusal-note')).toHaveTextContent(/^Will be refused: WIP limit 1\/1 · In Progress$/)
+        expect(within(popover).getByTestId('move-refusal-note')).toHaveTextContent(/^Will refuse: WIP limit 1\/1 · In Progress$/)
         await user.click(columnTrigger)
         await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Done/ }))
         expect(within(popover).queryByTestId('move-refusal-note')).not.toBeInTheDocument()
