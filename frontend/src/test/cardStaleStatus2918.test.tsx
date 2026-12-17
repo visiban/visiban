@@ -20,7 +20,7 @@ describe("CardStaleStatus (#2918)", () => {
     vi.useFakeTimers();
     draw(card(), column(), 1);
     const row = screen.getByTestId("card-stale-status");
-    expect(row).toHaveTextContent(/In Review for 15 days, since \d\d\/\d\d\/\d{4}\. Stale: over 14 days without movement \(set on this column\)\. Age counts from when the card entered the column\./);
+    expect(row).toHaveTextContent(/In Review for 15 days, since \d\d\/\d\d\/\d{4}\. Stale: 14 days without movement \(set on this column\)\. Age counts from when the card entered the column\./);
     act(() => { vi.runAllTimers(); });
     expect(row).toHaveFocus();
   });

@@ -159,7 +159,7 @@ export function formatAgingTooltip(
   const parts: string[] = [];
   if (column) {
     // #3177: lead with the shared stale sentence; the ramp numbers (warning at, multiples) would restate it.
-    parts.push(column.summary, `Idle ${aging.idleDays} days`, "age counts from entering the column");
+    parts.push(column.summary, `Idle ${aging.idleDays} ${aging.idleDays === 1 ? "day" : "days"}`, "age counts from entering the column");
   } else if (aging.stage === "warning") {
     const warn = warningFraction(warningPct) ?? 0;
     // Floor, like idleDays: whenever the tint shows, "warning at" can never

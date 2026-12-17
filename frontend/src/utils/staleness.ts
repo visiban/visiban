@@ -41,12 +41,12 @@ export type StaleState = "rule" | "stale" | "fresh";
 export function staleFact(limit: number | null, state: StaleState = "rule"): string {
   if (limit === null) return "Never goes stale";
   const span = `${limit} ${limit === 1 ? "day" : "days"}`;
-  if (state === "stale") return `Stale: over ${span} without movement`;
+  if (state === "stale") return `Stale: ${span} without movement`;
   if (state === "fresh") return `Goes stale after ${span} without movement`;
   return `Cards go stale after ${span} without movement`;
 }
 
-/** `staleFact` plus where the number comes from: "No movement in 14 days makes a card stale (set on this column)". */
+/** `staleFact` plus where the number comes from: "Cards go stale after 14 days without movement (set on this column)". */
 export function staleSummary(limit: number | null, source: Column["staleness_source"], state: StaleState = "rule"): string {
   return `${staleFact(limit, state)} (${staleSourceLabel(source)})`;
 }

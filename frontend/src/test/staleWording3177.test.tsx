@@ -19,7 +19,7 @@ describe("stale wording helper (#3177)", () => {
   it.each([
     [14, "rule", "Cards go stale after 14 days without movement"],
     [1, "rule", "Cards go stale after 1 day without movement"],
-    [14, "stale", "Stale: over 14 days without movement"],
+    [14, "stale", "Stale: 14 days without movement"],
     [14, "fresh", "Goes stale after 14 days without movement"],
     [null, "rule", "Never goes stale"],
     [null, "stale", "Never goes stale"],
