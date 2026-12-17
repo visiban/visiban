@@ -248,7 +248,7 @@ describe('CardItem — per-column threshold (#2918)', () => {
 
   it('shows no aging inside the column number, though past the board default', () => {
     renderIn(col(90), 20)
-    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Stale/ })).not.toBeInTheDocument()
   })
 
   it.each([[15, 'column', 'stale', 14], [11, 'board', 'fresh', 14], [1, 'column', 'stale', 1]] as const)(
@@ -268,6 +268,6 @@ describe('CardItem — per-column threshold (#2918)', () => {
 
   it('shows no aging at all in a never-stale column', () => {
     renderIn(col(null, 'never'), 400)
-    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Stale/ })).not.toBeInTheDocument()
   })
 })

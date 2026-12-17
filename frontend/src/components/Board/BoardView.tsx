@@ -6255,7 +6255,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {whyStaleCardId !== null && (() => {
         const whyCard = board.cards.find((c) => c.id === whyStaleCardId);
         const whyColumn = whyCard && board.columns.find((c) => c.id === whyCard.column);
-        if (!whyCard || !whyColumn) return null;
+        // The card or column vanished (a live update): close instead of leaving a dead id.
+        if (!whyCard || !whyColumn) { queueMicrotask(() => setWhyStaleCardId(null)); return null; }
         return (
           <StaleWhyDialog
             card={whyCard}

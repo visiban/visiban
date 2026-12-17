@@ -6595,7 +6595,7 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     }
   })
 
-  it.each(['open', 'why-stale', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
+  it.each(['open', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     openCardEvent(1)
     await screen.findByTestId('card-detail')
@@ -6606,6 +6606,15 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
     discard()
     await waitFor(() => expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card'))
+  })
+
+  it('"why-stale" opens the per-card dialog and leaves the open card alone (#3200)', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'why-stale' } })) })
+    expect(await screen.findByTestId('stale-why-dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
   })
 
   it('holds a ?card= link to another card on this board until Discard', async () => {

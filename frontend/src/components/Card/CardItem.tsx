@@ -808,7 +808,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-status-line"
       data-status-kind={status.kind}
-      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${statusToneClass}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold min-w-0 max-w-full break-words ${statusToneClass}`}
       title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
