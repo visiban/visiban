@@ -46,7 +46,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       placeholder="Add a comment… (Enter to submit, @ to mention)"
       ariaLabel="Add a comment"
       rows={compact ? 1 : 2}
-      className="w-full text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
+      className="w-full max-sm:min-h-11 text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
     />
   );
   const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;

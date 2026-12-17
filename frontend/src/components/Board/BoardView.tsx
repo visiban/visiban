@@ -4072,6 +4072,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // and the Matrix have their own keys. Not with Ctrl, ⌘ or Alt (Alt+arrow is the card sheet's,
   // the rest the browser's), not mid-drag, and not while the card sheet or peek is open: those
   // own the keyboard, and the context menu is withheld then too.
+  const cardMenuColumnRules = useMemo(() => columnRulesById(board), [board]);
   const onBoardCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isImeComposing(e)) return;
     if (isPhone || childrenMode || matrixMode || view !== "board" || activeCard || activeColumn || activeSwimlane) return;
@@ -6186,7 +6187,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
-            columnRules={columnRulesById(board)}
+            columnRules={cardMenuColumnRules}
             initialSubmenu={cardMenu.submenu}
             reorder={menuCards.length === 1 ? [
               ...reorderChoices(cellOrderOf(board.cards, menuCards[0], filteredCardIds, board.columns.find((c) => c.id === menuCards[0].column))),

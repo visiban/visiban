@@ -2028,7 +2028,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       data-testid="card-move-button"
       // Pressing opens the existing Move list; the list is not a dialog of its own, so aria-haspopup stays generic.
       onClick={(e) => jumpTo("move", e.currentTarget)}
-      aria-haspopup="true"
+      aria-haspopup="listbox"
       aria-expanded={showMovePopover}
       aria-disabled={movesPaused || undefined}
       aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined}
@@ -3447,7 +3447,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         {tab === "details" && canComment && (
           <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
             <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
-            {(justPosted || latestComment) && (
+            {!keyboardUp && (justPosted || latestComment) && (
               <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
                   <>
@@ -3460,7 +3460,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   </>
                 ) : latestComment ? (
                   <>
-                    <span className="shrink-0">{latestComment.author ? userDisplayName(latestComment.author) : "Unknown"}:</span>
+                    <span className="max-w-[40%] shrink-0 truncate">{latestComment.author ? userDisplayName(latestComment.author) : "Unknown"}:</span>
                     <span className="min-w-0 truncate">{latestComment.body}</span>
                   </>
                 ) : null}
