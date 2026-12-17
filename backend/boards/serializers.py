@@ -8284,6 +8284,51 @@ class PublicCardSerializer(serializers.ModelSerializer):
         return _row_is_stale(obj, self.context.get(STALE_RULE_CONTEXT_KEY))
 
 
+class PublicNumberFormatSerializer(serializers.Serializer):
+    """Number format of the field a public computed value reads (#3224).
+
+    Format only: the field's name, type and id are not served. Types and
+    nullability mirror the ``CustomFieldDefinition`` model fields.
+    """
+
+    number_prefix = serializers.CharField(allow_blank=True)
+    number_suffix = serializers.CharField(allow_blank=True)
+    number_decimals = serializers.IntegerField(allow_null=True)
+
+
+class PublicComputedValueLaneSerializer(serializers.Serializer):
+    """One swimlane's public value (#3224). Whole lane, no filter."""
+
+    swimlane_id = serializers.IntegerField()
+    value = serializers.FloatField(
+        allow_null=True,
+        help_text="The aggregate, or null when no card in scope has a number. A count is never null.",
+    )
+    cards = serializers.IntegerField(help_text="Cards in scope in this swimlane.")
+    without_number = serializers.IntegerField(
+        help_text="Cards in scope with no numeric value for the field.",
+    )
+
+
+class PublicComputedValueSerializer(serializers.Serializer):
+    """A swimlane value on the public share body (#3224).
+
+    An explicit allow-list, deliberately not a subclass of the authenticated
+    definition or result serializers, so a field added there never reaches
+    anonymous viewers (threat model R3). No ids, scope, filter mode,
+    placement, grouping or timestamps.
+    """
+
+    uid = serializers.CharField()
+    label = serializers.CharField()
+    aggregate = serializers.ChoiceField(choices=ComputedValueDefinition.Aggregate.choices)
+    number_format = PublicNumberFormatSerializer(
+        allow_null=True,
+        help_text="Null when the value counts cards rather than reading a number field.",
+    )
+    lanes = PublicComputedValueLaneSerializer(many=True)
+
+
 class PublicBoardSerializer(serializers.ModelSerializer):
     """Board payload served to unauthenticated share-link visitors.
 
@@ -8300,19 +8345,36 @@ class PublicBoardSerializer(serializers.ModelSerializer):
     # page hides what the board hides. Display only and read-only; the cards
     # below keep every stored value, as on the authenticated board payload.
     card_sections = CardSectionsField(read_only=True)
+    # Swimlane values a board admin opted into the share link (#3224). Built by
+    # ShareBoardView after its gate and passed in context; this field never
+    # evaluates, so a serializer built without the context serves [] (#1075).
+    computed_values = serializers.SerializerMethodField()
 
     class Meta:
         model = Board
         # staleness_threshold_days intentionally omitted: it is an internal board
         # configuration value; is_stale is computed server-side so the threshold
         # does not need to be exposed to anonymous share-link visitors.
-        fields = ["uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections"]
+        fields = [
+            "uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections",
+            "computed_values",
+        ]
+
+    @extend_schema_field(PublicComputedValueSerializer(many=True))
+    def get_computed_values(self, obj):
+        from .services.public_share import PUBLIC_COMPUTED_VALUES_CONTEXT_KEY
+
+        values = self.context.get(PUBLIC_COMPUTED_VALUES_CONTEXT_KEY) or []
+        return PublicComputedValueSerializer(values, many=True).data
 
     @extend_schema_field(PublicCardSerializer(many=True))
     def get_cards(self, obj):
+        # One card-set predicate for the cards and the computed values (#3224
+        # R6), called through the module attribute so a patch covers both.
+        from .services import public_share
+
         qs = (
-            obj.cards
-            .filter(archived_at__isnull=True)
+            public_share.public_share_cards(obj)
             .select_related("assignee", "board")
             .prefetch_related(
                 # Parked with to_attr, read through _card_labels() via
@@ -8792,9 +8854,18 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         fields = [
             "id", "uid", "position", "label", "aggregate", "field", "card_scope",
             "scope_label", "scope_column_ids", "filter_mode", "placement",
-            "group_by", "group_field", "created_at", "updated_at",
+            "group_by", "group_field", "show_on_share_link", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at", "updated_at"]
+        extra_kwargs = {
+            "show_on_share_link": {
+                "required": False,
+                "help_text": (
+                    "Show this swimlane value to anyone holding the board's public share "
+                    "link. Off by default. Refused on a Summary widget."
+                ),
+            },
+        }
 
     def validate(self, attrs):
         board = self.context.get("board")
@@ -8871,6 +8942,13 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
                 {"placement": ["The placement cannot change. Remove this value and add a new one."]}
             )
         placement = current("placement", Placement.SWIMLANE)
+        # Summary widgets are never served on a share link (#3224, owner
+        # decision 4; #3227 tracks them). Refused rather than stored, so a
+        # widget is not published silently the day that lands.
+        if placement == Placement.SUMMARY and current("show_on_share_link", False):
+            raise serializers.ValidationError(
+                {"show_on_share_link": "Summary widgets are not shown on share links."}
+            )
         group_by = current("group_by", GroupBy.SWIMLANE)
         if placement == Placement.SWIMLANE and group_by != GroupBy.SWIMLANE:
             raise serializers.ValidationError(
