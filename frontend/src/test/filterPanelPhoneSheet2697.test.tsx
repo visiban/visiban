@@ -37,12 +37,12 @@ const swipe = (dy: number) => {
 describe('Filter panel phone bottom sheet (#2697)', () => {
   beforeEach(() => { phone.value = true })
 
-  it('opens as a bottom sheet at 82% height with a scrim, a grab handle and pinned header and footer', async () => {
+  it('opens as a full-screen sheet (#3199) with a scrim, a grab handle and pinned header and footer', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(sheet()).toHaveAttribute('data-sheet', 'full')
     expect(sheet().style.bottom).toBe('0px')
-    expect(sheet().style.height).toBe(`calc(${0.82 * window.innerHeight}px)`)
+    expect(sheet().style.height).toBe(`${window.innerHeight}px`)
     expect(sheet()).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByTestId('filter-sheet-scrim')).toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-header')).getByTestId('filter-sheet-handle')).toBeInTheDocument()
@@ -50,6 +50,16 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(handle()).toHaveClass('min-h-11')
     // The bar is the handle's only visual cue, so it uses the 3:1 boundary token, not border-line-strong (2.56:1).
     expect(handle().querySelector('span')).toHaveClass('bg-line-boundary')
+  })
+
+  it('has a 44px Close in the heading row (#3126) that closes the sheet and returns focus to the trigger', async () => {
+    const { trigger } = setup()
+    await userEvent.click(trigger)
+    const close = within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Close' })
+    expect(close).toHaveClass('min-h-11', 'min-w-11')
+    await userEvent.click(close)
+    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
   })
 
   it('the full-width Filter bar switch has no F shortcut hint on a phone, the desktop one keeps it', async () => {
@@ -61,26 +71,23 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('the handle expands to full height and back; a drag up expands, a drag down shrinks then closes', async () => {
+  it('the handle and a drag down close the full-screen sheet; a short drag or a drag up does not (#3199)', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
-    await userEvent.click(handle())
-    expect(sheet()).toHaveAttribute('data-sheet', 'full')
-    expect(handle()).toHaveAccessibleName('Shrink the Filters sheet')
-    await userEvent.click(handle())
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(handle()).toHaveAccessibleName('Close the Filters sheet')
     swipe(-120)
-    expect(sheet()).toHaveAttribute('data-sheet', 'full')
-    swipe(120)
-    expect(sheet()).toHaveAttribute('data-sheet', 'open')
+    expect(sheet()).toBeInTheDocument()
     swipe(20) // too short to count
     expect(sheet()).toBeInTheDocument()
     swipe(120)
     expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+    await userEvent.click(trigger)
+    await userEvent.click(handle())
+    expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
   })
 
-  it('typing grows the sheet to full height and hides the saved row', async () => {
+  it('typing keeps the sheet full height and hides the saved row', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
     expect(screen.getByTestId('filter-panel-saved')).toBeInTheDocument()
@@ -132,6 +139,7 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByTestId('filter-sheet-scrim')).not.toBeInTheDocument()
     expect(screen.queryByTestId('filter-sheet-handle')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('filter-sheet-close')).not.toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })).toHaveAttribute('aria-keyshortcuts', 'f')
   })
 
@@ -146,7 +154,6 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     it('the sheet bottom and height follow the visual viewport when the keyboard opens', async () => {
       const { trigger } = setup()
       await userEvent.click(trigger)
-      await userEvent.click(handle()) // full height
       expect(sheet().style.bottom).toBe('0px')
       act(() => { vv.height = window.innerHeight - 300; vv.dispatchEvent(new Event('resize')) })
       expect(sheet().style.bottom).toBe('300px')
@@ -166,6 +173,9 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
       phone.value = false
       const { trigger } = setup()
       await userEvent.click(trigger)
+      // The panel ignores scrolls for one animation frame after the filters change (#3122); wait it out so this
+      // test is not a race against that frame (it failed intermittently on main too).
+      await act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))) })
       fireEvent.scroll(document.body)
       expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
     })

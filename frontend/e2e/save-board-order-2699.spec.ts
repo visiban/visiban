@@ -37,6 +37,7 @@ test.describe('save as board order', () => {
     await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
     await page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ }).click()
+    await page.getByRole('button', { name: /^Sort lanes by: / }).click()
     await page.getByRole('button', { name: 'Save as board order…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
     await expect(dialog.getByRole('button', { name: 'Save board order' })).toBeFocused()
@@ -53,7 +54,9 @@ test.describe('save as board order', () => {
 
     await dialog.getByRole('button', { name: 'Save board order' }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeFocused()
+    // #3124: the Lanes menu closed under the modal, so focus returns to its trigger, which reads Lanes again.
+    await expect(page.getByTestId('lanes-menu-trigger')).toBeFocused()
+    await expect(page.getByTestId('lanes-menu-trigger')).toHaveText('Lanes')
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
     expect(bodies).toEqual([{ order: [3, 1, 2], expected_order: [1, 2, 3], board_order: { reason: 'sort', sort_field: 'Priority', card_filters: [] } }])
     const toast = page.getByTestId('toast-region').getByText('Board order saved for 1 member.')
@@ -75,6 +78,7 @@ test.describe('save as board order', () => {
     }))
     await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
     await page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ }).click()
+    await page.getByRole('button', { name: /^Sort lanes by: / }).click()
     await page.getByRole('button', { name: 'Save as board order…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
     await dialog.getByRole('button', { name: 'Save board order' }).click()

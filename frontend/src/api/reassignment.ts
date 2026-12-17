@@ -1,6 +1,6 @@
 import client from "./client";
 import type {
-  NeedsReassignmentAssignResult, NeedsReassignmentPage,
+  BoardNeedsReassignment, NeedsReassignmentAssignResult, NeedsReassignmentPage,
 } from "../types";
 
 /**
@@ -33,3 +33,13 @@ export const bulkAssignNeedsReassignment = (cardIds: number[], assigneeId: numbe
     })
     .then((r) => r.data.results);
 
+
+/**
+ * The in-board cue (#3203, experimental): which cards on one board need a new assignee, and why.
+ * Board admins only (owner ruling 2026-12-16: the flag tells its reader a teammate lost access),
+ * so the board page calls this only when the reader's role is admin.
+ */
+export const getBoardNeedsReassignment = (boardId: number) =>
+  client
+    .get<BoardNeedsReassignment>(`/api/v1/boards/${boardId}/needs-reassignment/`)
+    .then((r) => r.data);

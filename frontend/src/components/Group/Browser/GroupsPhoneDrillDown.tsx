@@ -127,7 +127,7 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
       <div className="flex flex-col gap-3 motion-safe:animate-fade-in">
         <div className="flex items-center gap-1 -mx-1">
           <button type="button" aria-label="Back" onClick={back} className={`${TOUCH} text-fg`}><Chevron dir="left" /></button>
-          <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 truncate text-base font-semibold text-fg focus:outline-none">{level?.name ?? "Groups"}</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 break-words text-base font-semibold text-fg focus:outline-none">{level?.name ?? "Groups"}</h2>
         </div>
         <GroupDetailPanel
           phone
@@ -151,7 +151,7 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
     <div className="flex flex-col gap-3 flex-1 min-h-0">
       <div className="flex items-center gap-1 -mx-1">
         {level && <button type="button" aria-label="Back" onClick={back} className={`${TOUCH} text-fg`}><Chevron dir="left" /></button>}
-        <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 truncate text-lg font-semibold text-fg focus:outline-none px-1">{level ? level.name : "Groups"}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 break-words text-lg font-semibold text-fg focus:outline-none px-1">{level ? level.name : "Groups"}</h2>
       </div>
       {level && (
         <nav aria-label="Group path" className="flex flex-wrap items-center text-xs text-fg-secondary">
@@ -253,8 +253,9 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
       {/* Top level: every signed-in user may start a group (it is not an admin action). Inside a group only its admins see the subgroup bar. */}
       {canAddHere && (
         <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-page border-t border-line">
-          <Button variant="primary" fullWidth className="min-h-11" onClick={() => onCreate(level ?? undefined)}>
-            {level ? <span className="truncate">{`+ New subgroup in ${level.name}`}</span> : "+ New group"}
+          {/* #3209: the subgroup label wraps a long name, so the bar grows with it (`!h-auto` beats the size's fixed `h-9`/`max-sm:h-11`) and keeps its 44px floor. */}
+          <Button variant="primary" fullWidth className="min-h-11 !h-auto py-2" onClick={() => onCreate(level ?? undefined)}>
+            {level ? <span className="min-w-0 break-words">{`+ New subgroup in ${level.name}`}</span> : "+ New group"}
           </Button>
         </div>
       )}

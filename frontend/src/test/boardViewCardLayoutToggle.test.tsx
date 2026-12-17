@@ -142,6 +142,7 @@ vi.mock('../hooks/useSavedFilters', () => ({
   useSavedFilters: () => ({
     savedFilters: [],
     loading: false,
+    loaded: true,
     saveFilter: vi.fn(),
     removeFilter: vi.fn(),
     hydrateFilter: vi.fn(),
@@ -345,16 +346,14 @@ describe('BoardView — card layout control (View menu)', () => {
     expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
   })
 
-  it('collapse/expand, density, and archived controls live in the View menu', async () => {
+  it('density, column and archived controls live in the View menu; lane Collapse all moved to the Lanes menu (#3124)', async () => {
     render(<BoardView />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'View' }))
     const panel = within(screen.getByTestId('view-menu-panel'))
     await user.click(panel.getByRole('button', { name: 'Dense' }))
     expect(panel.getByRole('button', { name: 'Dense' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(panel.getByRole('button', { name: 'Collapse all' }))
-    expect(panel.getByRole('button', { name: 'Collapse all' })).toBeDisabled()
-    await user.click(panel.getByRole('button', { name: 'Expand all' }))
+    expect(panel.queryByRole('button', { name: 'Collapse all' })).toBeNull()
     await user.click(panel.getByRole('button', { name: 'Hide all' }))
     await user.click(panel.getByRole('button', { name: 'Show all' }))
     await user.click(panel.getByRole('button', { name: 'Show archived cards' }))

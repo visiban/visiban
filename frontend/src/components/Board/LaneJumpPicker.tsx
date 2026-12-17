@@ -19,6 +19,15 @@ interface Props {
   onJump: (laneId: number) => void;
   /** Phone width: a 44px icon button and a modal bottom sheet. */
   phone?: boolean;
+  /**
+   * #3124: the Lanes menu's "Go to lane" section. No trigger and no panel of its own: the combobox and the list
+   * render in place, `active` says whether the menu holding them is open (it opens, focuses and resets with it),
+   * and Escape, outside presses and Tab are the menu's.
+   */
+  inline?: boolean;
+  active?: boolean;
+  /** Inline only: 44px rows (the phone Lanes sheet). */
+  touchRows?: boolean;
 }
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -31,8 +40,9 @@ const PANEL_EDGE_PX = 360 + 8;
  * and a listbox driven by `aria-activedescendant`. It carries `data-shortcut-scope="popover"`, so
  * the board's single-key shortcuts (J and K included) never act behind it.
  */
-export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = false, currentLaneId, onJump, phone = false }: Props) {
-  const [open, setOpen] = useState(false);
+export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = false, currentLaneId, onJump, phone = false, inline = false, active = false, touchRows = false }: Props) {
+  const [openState, setOpen] = useState(false);
+  const open = inline ? active : openState;
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -60,12 +70,21 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
     if (refocus) triggerRef.current?.focus();
   };
   const choose = (id: number) => {
-    close(false);
+    if (!inline) close(false);
     onJump(id);
   };
+  // Inline: reset the query and the active lane each time the holding menu opens, as openPicker does.
+  useEffect(() => {
+    if (!inline || !active) return;
+    setQuery("");
+    const cur = currentLaneId();
+    setCurrent(cur);
+    setActiveId(cur !== null && entries.some((e) => e.id === cur) ? cur : entries[0]?.id ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open of the holding menu, not per entries change
+  }, [inline, active]);
 
   useEscapeStack(() => {
-    if (!open) return false;
+    if (!open || inline) return false;
     close(true);
     return true;
   }, 25);
@@ -84,7 +103,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
   }, [open, activeId]);
   // Outside pointerdown closes without refocusing (the user clicked somewhere on purpose), as BoardSwitcher does.
   useEffect(() => {
-    if (!open || phone) return;
+    if (!open || phone || inline) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
@@ -92,7 +111,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
-  }, [open, phone]);
+  }, [open, phone, inline]);
 
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const i = shown.findIndex((x) => x.id === activeId);
@@ -108,12 +127,81 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (activeId !== null && i !== -1) choose(activeId);
-    } else if (e.key === "Tab" && !phone) {
+    } else if (e.key === "Tab" && !phone && !inline) {
       // The panel is portaled to the end of <body>: hand focus back to the trigger first (no
       // preventDefault), so this Tab moves on from the trigger instead of out of the page.
       close(true);
     }
   };
+
+  const tall = phone || touchRows;
+  const body = (
+    <>
+        <div className={inline ? "" : "p-2 border-b border-line"}>
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-label="Find a lane"
+            placeholder="Find a lane"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeId !== null && shown.some((e) => e.id === activeId) ? optId(activeId) : undefined}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onInputKeyDown}
+            className={`w-full ${tall ? "h-11" : "h-8 max-sm:h-11"} px-2.5 text-sm rounded border border-line bg-surface text-fg placeholder:text-fg-tertiary ${focusRing}`}
+          />
+        </div>
+        <ul id={listId} role="listbox" aria-label="Lanes" className={inline ? "max-h-48 overflow-y-auto py-1" : "flex-1 overflow-y-auto py-1"}>
+          {shown.map((entry) => {
+            const active = entry.id === activeId;
+            return (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options never take focus: the combobox's onKeyDown (arrows, Enter) drives them through aria-activedescendant
+              <li
+                key={entry.id}
+                id={optId(entry.id)}
+                role="option"
+                tabIndex={-1}
+                aria-selected={entry.id === current}
+                data-lane-jump-option={entry.id}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActiveId(entry.id)}
+                onClick={() => choose(entry.id)}
+                className={`flex items-center gap-2 py-1.5 ${tall ? "min-h-11" : inline ? "min-h-8 max-sm:min-h-11" : "min-h-9 max-sm:min-h-11"} ${inline ? "px-2.5" : "px-3 mx-1"} rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
+              >
+                {/* #3124: the lane's color dot, as the Lanes menu draws it. */}
+                {entry.color && <span aria-hidden="true" data-lane-dot className="w-2 h-2 rounded-sm shrink-0 ring-1 ring-line-strong" style={{ backgroundColor: entry.color }} />}
+                <span className="flex-1 min-w-0 break-words">{entry.name}</span>
+                {entry.noMatch ? (
+                  <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>No matching cards</span>
+                ) : (
+                  <>
+                    {entry.overdue > 0 && <span className="text-xs text-danger-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.overdue} overdue</span>}
+                    {entry.stale > 0 && <span className="text-xs text-warning-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.stale} stale</span>}
+                    {entry.cardCount !== undefined && <span className="text-xs text-fg-secondary whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.cardCount === 1 ? "1 card" : `${entry.cardCount} cards`}</span>}
+                  </>
+                )}
+                {entry.collapsed && <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>Collapsed</span>}
+                {entry.id === current && <span className="text-xs text-fg-secondary whitespace-nowrap"><span className="sr-only">, </span>Current</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {shown.length === 0 && (
+          <p className="px-3 py-4 text-sm text-fg-secondary" role="status">No lane named “{query.trim()}”.</p>
+        )}
+        {hiddenCount > 0 && (
+          <p className={`${inline ? "px-1" : "px-3 py-2 border-t border-line"} text-xs text-fg-tertiary`} data-testid="lane-jump-hidden">
+            {hiddenCount === 1 ? "1 lane hidden by " : `${hiddenCount} lanes hidden by `}
+            {hideUnmatched ? "View, lane filters or Hide lanes with no matching cards" : "View or lane filters"}
+            {hiddenCount === 1 ? " isn't listed." : " aren't listed."}
+          </p>
+        )}
+    </>
+  );
+  if (inline) return <div data-testid="lane-jump-picker" data-variant="inline" className="flex flex-col gap-1.5">{body}</div>;
 
   const panel = open && (
     <>
@@ -130,65 +218,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
           phone ? "inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl pb-[env(safe-area-inset-bottom)]" : "w-[360px] max-h-[28rem] rounded-lg"
         }`}
       >
-        <div className="p-2 border-b border-line">
-          <input
-            ref={inputRef}
-            type="text"
-            role="combobox"
-            aria-label="Find a lane"
-            placeholder="Find a lane"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeId !== null && shown.some((e) => e.id === activeId) ? optId(activeId) : undefined}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onInputKeyDown}
-            className={`w-full h-8 max-sm:h-11 px-2.5 text-sm rounded border border-line bg-surface text-fg placeholder:text-fg-tertiary ${focusRing}`}
-          />
-        </div>
-        <ul id={listId} role="listbox" aria-label="Lanes" className="flex-1 overflow-y-auto py-1">
-          {shown.map((entry) => {
-            const active = entry.id === activeId;
-            return (
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options never take focus: the combobox's onKeyDown (arrows, Enter) drives them through aria-activedescendant
-              <li
-                key={entry.id}
-                id={optId(entry.id)}
-                role="option"
-                tabIndex={-1}
-                aria-selected={entry.id === current}
-                data-lane-jump-option={entry.id}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setActiveId(entry.id)}
-                onClick={() => choose(entry.id)}
-                className={`flex items-center gap-2 py-1.5 min-h-9 max-sm:min-h-11 px-3 mx-1 rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
-              >
-                <span className="flex-1 min-w-0 break-words">{entry.name}</span>
-                {entry.noMatch ? (
-                  <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>No matching cards</span>
-                ) : (
-                  <>
-                    {entry.overdue > 0 && <span className="text-xs text-danger-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.overdue} overdue</span>}
-                    {entry.stale > 0 && <span className="text-xs text-warning-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.stale} stale</span>}
-                  </>
-                )}
-                {entry.collapsed && <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>Collapsed</span>}
-                {entry.id === current && <span className="text-xs text-fg-secondary whitespace-nowrap"><span className="sr-only">, </span>Current</span>}
-              </li>
-            );
-          })}
-        </ul>
-        {shown.length === 0 && (
-          <p className="px-3 py-4 text-sm text-fg-secondary" role="status">No lane named “{query.trim()}”.</p>
-        )}
-        {hiddenCount > 0 && (
-          <p className="px-3 py-2 border-t border-line text-xs text-fg-tertiary" data-testid="lane-jump-hidden">
-            {hiddenCount === 1 ? "1 lane hidden by " : `${hiddenCount} lanes hidden by `}
-            {hideUnmatched ? "View, lane filters or Hide lanes with no matching cards" : "View or lane filters"}
-            {hiddenCount === 1 ? " isn't listed." : " aren't listed."}
-          </p>
-        )}
+        {body}
       </div>
     </>
   );

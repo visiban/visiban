@@ -51,6 +51,8 @@ test.describe('entry requirements on the board (#2656)', () => {
     await page.keyboard.press('Enter')
     const panel = page.getByRole('dialog', { name: 'Filters' })
     await expect(panel).toBeVisible()
+    // Entry requirements sits behind Advanced (#3199).
+    await panel.getByRole('button', { name: /^Advanced/ }).click()
     await panel.getByRole('button', { name: /Entry requirements/ }).click()
     await panel.getByRole('radio', { name: /Unmet entry requirements/ }).check()
     // Escape closes the open inline editor first (#2694); a second one closes the panel.

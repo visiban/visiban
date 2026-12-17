@@ -19,6 +19,8 @@ interface Props {
   canOpenSettings?: boolean;
   /** The viewer meets the board's export threshold: lists ⌘⇧E. Absent means no, so the row is hidden. */
   canExport?: boolean;
+  /** The board offers more than one View › Show as mode, on a desktop: lists M (#3125). Absent means no, so the row is hidden. */
+  canSwitchShowAs?: boolean;
 }
 
 interface ShortcutRow {
@@ -55,7 +57,7 @@ const globalShortcutSection = (): ShortcutSection => ({
 // is read next to the place it applies to. Imperative-tone descriptions start with
 // a verb so each row reads as a command. docs/features/keyboard-shortcuts.md carries
 // the same groups; change both together.
-function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boolean; canOpenSettings: boolean; canExport: boolean }): ShortcutSection[] {
+function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs }: { showLens: boolean; canOpenSettings: boolean; canExport: boolean; canSwitchShowAs: boolean }): ShortcutSection[] {
   const shiftEnter = formatShortcut({ shift: true, key: "Enter" });
   const modEnter = formatShortcut({ mod: true, key: "Enter" });
   return [
@@ -67,6 +69,7 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
         { key: "H", description: "Open full history" },
         { key: "A", description: "Switch to Analytics view" },
         ...(showLens ? [{ key: "L", description: "Switch to Lens view" }] : []),
+        ...(canSwitchShowAs ? [{ key: "M", description: "Switch Show as (Cards, Children, Matrix)" }] : []),
       ],
     },
     {
@@ -98,6 +101,8 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
         { key: `Shift+click / ${shiftEnter}`, description: "Open the focused or clicked card's editable summary" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
         { key: "V", description: "Open the focused card's Move to… menu" },
+        { key: "R", description: "In an open card, put the cursor in the comment box" },
+        { key: "V", description: "In an open card, open the Move list from the column button" },
         { key: "Esc", description: "In an open card, cancel the open edit or prompt, then close the card" },
         { key: modEnter, description: "In the override reason box, submit the reason" },
         { key: modEnter, description: "In the bulk-add checklist box, add the items" },
@@ -217,8 +222,8 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
 
 const headingId = (heading: string) => `shortcuts-${heading.toLowerCase().replace(/ /g, "-")}`;
 
-export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false }: Props) {
-  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport }) : [])];
+export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false, canSwitchShowAs = false }: Props) {
+  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs }) : [])];
   const listRef = useRef<HTMLDivElement>(null);
   const { moreBelow, onScroll } = useOverflowFade(listRef, [onBoard, showLens]);
   // An overflowing list takes focus so arrows and Page Down scroll it (#1455). This effect

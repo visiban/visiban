@@ -32,6 +32,8 @@ import CardUploadRows from "./CardUploadRows";
 import CardAddSheet from "./CardAddSheet";
 import { shouldIgnoreShortcut } from "../../utils/keyboard";
 
+import { namesSummary } from "./cardSectionSummary";
+
 /** A request from the card sheet (#2895): paste of a link, Alt+L, Alt+U. `seq` makes a repeat a new request. */
 export interface LinksCommand {
   type: "add-link" | "upload";
@@ -121,6 +123,8 @@ interface Props {
   refreshSignal?: number;
   /** The item count once loaded, null while loading or after a failed read (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
+  /** #3210: the first item names, for the collapsed heading's summary (`namesSummary`); null while unknown or empty. */
+  onSummaryChange?: (summary: string | null) => void;
   /** Whether a failed read or a failed removal is on screen, so CardDetail holds the section open (#3175 Rule A). */
   onErrorChange?: (hasError: boolean) => void;
   formatDate: (iso: string) => string;
@@ -142,7 +146,7 @@ export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate, onCountChange, onErrorChange, headingHidden = false,
+    demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onErrorChange, headingHidden = false,
     uploads, command, onCommandHandled,
   } = props;
   const [initialUrl, setInitialUrl] = useState("");
@@ -319,6 +323,9 @@ export default function LinksAndFiles(props: Props) {
   const loading = !!attachmentsLoading || !referencesLoaded;
   const knownCount = loading || loadFailed ? null : items.length;
   useEffect(() => { onCountChange?.(knownCount); }, [onCountChange, knownCount]);
+  // In list order (pinned first), so the summary names what the open section shows first.
+  const summary = knownCount === null ? null : namesSummary(items.map((i) => itemTitle(i)));
+  useEffect(() => { onSummaryChange?.(summary); }, [onSummaryChange, summary]);
   const errorShown = loadFailed || !!removal.error;
   useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 

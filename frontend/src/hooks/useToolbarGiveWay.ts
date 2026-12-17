@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * than the row, they give way one step at a time, in this fixed order, never by breakpoint:
  *
  * 1. Counts shorten to "29 cards" (the full text moves to the tooltip and the accessible name).
- * 2. The View child-board hint shortens to a badge (#3125; until it ships, this step changes nothing and the next
+ * 2. The View child-board hint shortens to a badge (#3125; on a board with no hint this step changes nothing and the next
  *    measurement moves straight on).
  * 3. Quick filters drop their word (it stays as the accessible name and the tooltip).
  * 4. Shown tabs take their own line above the row.

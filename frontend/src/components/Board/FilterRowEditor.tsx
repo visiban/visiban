@@ -1,3 +1,4 @@
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL, useNeedsReassignment } from "./needsReassignment";
 import { Fragment, useMemo, useState } from "react";
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
@@ -106,6 +107,8 @@ interface Props {
  */
 export default function FilterRowEditor({ board, rowId, filters, onChange, idPrefix: id, portalMenus = false }: Props) {
   const { assigneeUsers, subColumnOptions, counts, parentOptions, parentLaneOptions, customDefs } = useFilterOptions(board);
+  // #3203 — board admins only: the count is the server's, the same predicate as the site page.
+  const needsReassignment = useNeedsReassignment();
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -186,6 +189,7 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
       case "assignee":
         return checklist("Assignee", [
           { key: "-1", label: "Unassigned", checked: filters.assigneeIds.includes(-1), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, -1) }), count: counts.assignee.get("-1") ?? 0 },
+          ...(needsReassignment ? [{ key: String(NEEDS_REASSIGNMENT_ASSIGNEE), label: NEEDS_REASSIGNMENT_LABEL, checked: filters.assigneeIds.includes(NEEDS_REASSIGNMENT_ASSIGNEE), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, NEEDS_REASSIGNMENT_ASSIGNEE) }), count: needsReassignment.size }] : []),
           ...assigneeUsers.map((u) => ({ key: String(u.id), label: userDisplayName(u), checked: filters.assigneeIds.includes(u.id), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, u.id) }), count: counts.assignee.get(String(u.id)) ?? 0 })),
         ]);
       case "label":

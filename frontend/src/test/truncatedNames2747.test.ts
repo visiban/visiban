@@ -63,7 +63,6 @@ const ALLOWED: Record<string, number> = {
   'components/Board/flowMetrics/FlowChartPanels.tsx': 1, // opens the card
   'components/Board/webhooks/WebhookDetail.tsx': 1, // heading; the address row below wraps
   'components/Board/webhooks/WebhookList.tsx': 2, // opens the detail, which wraps both
-  'components/Card/CardDetail.tsx': 2, // breadcrumbs return to the board at that place
   'components/Card/CardItem.tsx': 5, // card face: one-row titles, and pinned-field NAMES, which give way so the value stays whole (#2910); labels and values are never cut (#2906)
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
@@ -97,7 +96,8 @@ const ALLOWED: Record<string, number> = {
   'components/Common/ToastRegion.tsx': 1,
   // Title-only by owner decision (2026-12-04): fixed 56px headers, where the name gives way by rule
   // (#2333). The recorded open exception to #2747. This scan sees only clips paired with a `title`;
-  // the untitled sites fixed so far are pinned below, and the rest are not audited yet.
+  // the untitled sites are pinned below, and the sites that stay clipped, with reasons, are listed in
+  // frontend/ui-conventions/board-grid.md.
   // Navbar's third site is the search placeholder, app copy that the button's aria-label carries.
   'components/Board/InlineBoardName.tsx': 2,
   'components/Board/ShareBoardHeader.tsx': 1,
@@ -142,6 +142,11 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/MentionTextarea.tsx': ['{userDisplayName(u)}'],
   'components/Card/RelationCardPicker.tsx': ['{columnName(c.column)}'],
   'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
+  // Fourth #2883 pass: the focus banner's lane name and the card sheet's parent label and back link.
+  'components/Board/BoardView.tsx': ['{focusedSwimlane?.name}'],
+  'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}', '{swimlane?.name}', '{column?.name}'],
+  // Fifth #2883 pass (#3209): the card sheet breadcrumb wraps, the phone group drill-down names wrap, the lane Details panel no longer clamps.
+  'components/Group/Browser/GroupsPhoneDrillDown.tsx': ['{level?.name ?? "Groups"}', '{level ? level.name : "Groups"}', '{`+ New subgroup in ${level.name}`}'],
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */
@@ -199,6 +204,8 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'hl(h.name, nameNeedle)', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'cur ?? "Any"', 1, 'min-w-[8ch]'],
+  // #3199: the collapsed Advanced summary is user-authored text (labels, parent, field values); it wraps, with no title.
+  ['components/Board/FilterPanel.tsx', '{advSummary}', 1, 'break-words'],
   ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-0 break-words'],
   ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
@@ -211,8 +218,12 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Layout/BoardSwitcher.tsx', 'o.meta', 1, 'max-w-[10rem]'],
   ['components/Layout/NavDrawer.tsx', '{home}', 2, 'min-w-[6ch]'],
   ['components/Layout/NavDrawer.tsx', '{d.name}', 1, 'min-w-[8ch]'],
-  ['components/Common/CommandPalette.tsx', '{label}', 2, 'break-words'],
+  ['components/Common/CommandPalette.tsx', '{label}', 3, 'break-words'],
   ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
+  // Fourth pass: names beside content-sized siblings keep a floor so they wrap rather than stack by character.
+  ['components/Board/BoardView.tsx', '{focusedSwimlane?.name}', 1, 'min-w-[8ch] max-w-[24rem] break-words'],
+  ['components/Card/CardDetail.tsx', '{backParent.title}', 1, 'min-w-[8ch] break-words'],
+  ['components/Card/CardDetail.tsx', '{parentSingular(board.parent_name_singular)}', 1, 'min-w-[8ch] break-words'],
 ]
 
 // The second #2883 pass wrapped these where the text is mixed with other children, so no one
@@ -223,6 +234,20 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ScopeTag scope={h.scope} />', 'flex items-center gap-1.5 min-w-0">\n                    <ScopeTag scope={h.scope} />'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],
+  // Fourth #2883 pass: the focus banner wraps and keeps Exit focus right-aligned; the card sheet's back link grows with its wrapped title.
+  ['components/Board/BoardView.tsx', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex flex-wrap items-center', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center'],
+  ['components/Board/BoardView.tsx', '<button onClick={exitFocus} className="ml-auto ', '<button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11'],
+  ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
+  ['components/Card/CardDetail.tsx', 'inline-flex max-w-full items-center text-left gap-1.5', 'inline-flex max-w-full items-center gap-1.5'],
+  // Fifth pass (#3209, #3213): the breadcrumb wraps its row; the back link and parent chip get a 44px coarse-pointer target.
+  ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0', 'flex items-center gap-0.5 mt-1 px-1 min-w-0'],
+  ['components/Card/CardDetail.tsx', '"min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11', '"min-h-6 -ml-1"'],
+  ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
+  // #3213 fix: the header's controls are one shrink-0 cluster and the back link stacks above the title in a flex-1
+  // column, so no width depends on font metrics (the 6rem cap plus 9.5rem floor wrapped Close with Linux fonts).
+  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
+  ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
+  ['components/Board/LaneFieldGrid.tsx', 'min-w-0 flex-1 text-sm font-medium text-fg break-words`', 'break-words ${def.field_type === "multi_select"'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
   ['components/Card/ActivityTabPanel.tsx', 'min-w-0 text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
@@ -252,6 +277,13 @@ function classesContaining(path: string, fragment: string): string[] {
 }
 
 describe('wrapped names from the #2883 audit', () => {
+  // The convention text must not keep listing a fixed site as "still clipped" (#2883).
+  it('does not list the group drill-down or the lane field grid as still clipped', () => {
+    const doc = Object.entries(import.meta.glob('../../ui-conventions/board-grid.md', { query: '?raw', import: 'default', eager: true }))[0][1] as string
+    expect(doc).not.toContain('Still clipped, tracked on #2883')
+    expect(doc).not.toMatch(/text values clamp to two lines/)
+  })
+
   it.each(PINNED)('%s: %s', (path, fragment, n, needs) => {
     const classes = classesContaining(path, fragment)
     expect(classes).toHaveLength(n)

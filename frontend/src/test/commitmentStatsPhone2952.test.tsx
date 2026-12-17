@@ -5,26 +5,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ShowChips, { BoardCountStatus } from '../components/Board/ShowChips'
+import { BoardCountStatus } from '../components/Board/ShowChips'
 import PhoneBoard from '../components/Board/PhoneBoard'
 import type { Card, Column, Swimlane } from '../types'
 import { IN_PROGRESS_POSITIONAL_NOTE } from '../utils/commitment'
 
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
 vi.mock('../api/boards', () => ({ patchSwimlane: vi.fn(), getSwimlaneDefaultTeamAccess: vi.fn().mockResolvedValue({ members: [] }) }))
-
-const counts = { all: 3, overdue: 0, stale: 0, due_soon: 0 }
-
-describe('ShowChips totals line (#2952)', () => {
-  // The totals line is hidden on phones and ShowChips only renders there, so it carries no
-  // in-progress count; the count lives in the desktop toolbar's BoardCountStatus.
-  it('renders no in-progress text', () => {
-    render(<ShowChips active="all" counts={counts} onChange={() => {}} columnCount={3} laneCount={2} cardCount={3} phone />)
-    expect(screen.getByTestId('board-totals').textContent).toBe('2 swimlanes · 3 columns · 3 cards')
-    expect(screen.queryByTestId('board-in-progress')).not.toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/in progress/i)
-  })
-})
 
 describe('BoardCountStatus in-progress segment (#2952)', () => {
   const status = (props: Partial<React.ComponentProps<typeof BoardCountStatus>>) =>

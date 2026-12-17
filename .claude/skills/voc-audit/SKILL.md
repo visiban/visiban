@@ -228,7 +228,7 @@ Visiban's `/voc` returns its panel to the session (it feeds `architect`) and doe
 it anywhere, so a prediction exists only where someone wrote it down. Search, in order:
 the feature issue's notes, the implementing MR's description and notes (look for
 `Panel Summary`, `Key blockers`, or `Simulated persona panel`), and any ADR in
-`docs/architecture/decisions.md` that cites the panel. Score only blockers and concerns
+`docs/adr/` that cites the panel. Score only blockers and concerns
 **written before the release shipped**. A feature with none has no recorded prediction:
 say so and stop. Never reconstruct a prediction from memory or by re-running `/voc` now —
 a prediction made after the outcome is known scores nothing.

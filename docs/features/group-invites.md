@@ -30,7 +30,7 @@ Create links on the group page. Each is configured independently:
 
 > **Changed in 1.2**
 
-No new invite grants `admin`, and every link expires. To make someone an admin, change their role after they join ([why](../architecture/decisions.md#invite-links-carry-limited-authority)).
+No new invite grants `admin`, and every link expires. To make someone an admin, change their role after they join ([why](../adr/0029-invite-links-limited-authority.md)).
 
 **Yes, but:** the upgrade to 1.2 changes older links; see [Upgrading](../administration/upgrade.md).
 

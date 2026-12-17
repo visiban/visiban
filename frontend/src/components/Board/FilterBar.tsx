@@ -1,3 +1,4 @@
+import { NEEDS_REASSIGNMENT_ASSIGNEE, NEEDS_REASSIGNMENT_LABEL, useNeedsReassignment } from "./needsReassignment";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { dueRangeLabel, isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
@@ -314,6 +315,8 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
 ];
 
 export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null, onOpenJoin }: Props) {
+  // #3203: the Needs reassignment Assignee value, board admins only (null for everyone else).
+  const needsReassignment = useNeedsReassignment();
   const activeCount = countActiveFilters(filters);
   // #2205 — the swimlane fields this viewer may rule on. Admin-only fields are
   // offered to admins only: their values are never sent to other roles.
@@ -706,6 +709,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   label="Assignee"
                   options={[
                     { value: -1, label: "Unassigned" },
+                    // #3203: board admins only (the map is null for everyone else).
+                    ...(needsReassignment ? [{ value: NEEDS_REASSIGNMENT_ASSIGNEE, label: `${NEEDS_REASSIGNMENT_LABEL} (${needsReassignment.size})` }] : []),
                     ...[...assigneeUsers.values()].map((u) => ({ value: u.id, label: userDisplayName(u) })),
                   ]}
                   selected={filters.assigneeIds}

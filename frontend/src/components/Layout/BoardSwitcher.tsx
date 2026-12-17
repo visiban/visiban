@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useNavigate } from "react-router-dom";
@@ -128,30 +129,34 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-haspopup="dialog"
         aria-expanded={open}
         style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
-        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
+        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:max-w-none max-sm:w-full max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:text-left max-sm:text-base [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
-        <span ref={nameRef} className="truncate">{board.name}</span>
+        {/* #3126 (fixes #3079): on a phone the name wraps to two lines and clamps; the full name stays the accessible name. */}
+        <span ref={nameRef} data-testid="board-name-text" className="truncate max-sm:whitespace-normal max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] max-sm:leading-tight">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
       {open && createPortal(
         <>
-          {isPhone && <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" />}
+          {isPhone && <div className={PHONE_SHEET_SCRIM} aria-hidden="true" data-testid="switcher-scrim" onClick={() => close()} />}
           {!isPhone && anchor?.notch != null && <MenuNotch top={anchor.top} left={anchor.notch} />}
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Switch board"
+            aria-label={isPhone ? undefined : "Switch board"}
+            aria-labelledby={isPhone ? `${baseId}-title` : undefined}
             aria-modal={isPhone ? true : undefined}
             data-shortcut-scope="popover"
             data-variant={isPhone ? "sheet" : "popover"}
             style={isPhone || !anchor ? undefined : { top: anchor.top, left: anchor.left }}
             className={`z-50 bg-surface border border-line-strong shadow-xl flex flex-col font-normal ${
               isPhone
-                ? "fixed inset-x-0 bottom-0 max-h-[80vh] rounded-t-xl pb-[env(safe-area-inset-bottom)]"
+                ? PHONE_SHEET_PANEL.replace("overflow-y-auto", "")
                 : "fixed w-[360px] max-h-[28rem] rounded-lg"
             }`}
           >
-            <div className="p-2 border-b border-line">
+            {/* #3126: the phone sheet shell every board sheet shares (handle, title, 44px Close). */}
+            {isPhone && <PhoneSheetHeader titleId={`${baseId}-title`} title="Switch board" onClose={() => close()} />}
+            <div className={isPhone ? "py-2 border-b border-line" : "p-2 border-b border-line"}>
               <input
                 ref={inputRef}
                 type="text"

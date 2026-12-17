@@ -393,6 +393,40 @@ describe("GlobalCommandPalette — board mode (inside BoardProvider)", () => {
   // #2059 — the palette resolves its card target by asking the board over a
   // window event as it opens, capturing the focused card first, and runs card
   // commands by dispatching visiban:card-action.
+  it("shows each column's rules on the Move card to… choices (#3211)", async () => {
+    const { useBoard } = await import("../hooks/useBoard");
+    const board = { ...boardFixture, staleness_threshold_days: 14, custom_field_definitions: [], columns: [{ id: 10, uid: "col-10", name: "In Progress", wip_limit: 5, is_done: false, policy: null } as never] } as BoardFull;
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board, getLastFullFetchAt: () => null });
+    const face = document.createElement("div");
+    face.setAttribute("data-card-id", "100");
+    face.tabIndex = 0;
+    document.body.appendChild(face);
+    face.focus();
+    const onQuery = (ev: Event) => {
+      (ev as CustomEvent).detail.response = {
+        cardIds: [100], source: "focused", summary: "Fix login redirect loop",
+        actions: [{ id: "move", label: "Move card to…", enabled: true }],
+      };
+    };
+    window.addEventListener("visiban:card-target-query", onQuery);
+    try {
+      render(
+        <MemoryRouter initialEntries={["/boards/5"]}>
+          <BoardProvider>
+            <GlobalCommandPalette />
+          </BoardProvider>
+        </MemoryRouter>
+      );
+      fireEvent.keyDown(face, { key: "k", metaKey: true });
+      fireEvent.click(screen.getByRole("option", { name: /^Move card to…/ }));
+      const option = screen.getByRole("option", { name: /^In Progress/ });
+      expect(option).toHaveAccessibleDescription(/WIP limit 5/);
+    } finally {
+      window.removeEventListener("visiban:card-target-query", onQuery);
+      face.remove();
+    }
+  });
+
   it("asks the board for the card target with the focused card, and dispatches card actions", async () => {
     const { useBoard } = await import("../hooks/useBoard");
     vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: boardFixture, getLastFullFetchAt: () => null });

@@ -66,7 +66,8 @@ describe('CardSummary Move form refusals (#2956)', () => {
     expect(line.className).toContain('text-warning-on-tint')
     expect(line.className).not.toContain('danger')
     expect(line.querySelector('[data-status-icon="warning"]')).not.toBeNull()
-    expect(column).toHaveAttribute('aria-describedby', note.id)
+    // The note is one of the select's descriptions; the column rules line (#3211) is the other.
+    expect(column.getAttribute('aria-describedby')?.split(' ')).toContain(note.id)
     await user.selectOptions(column, 'Done')
     expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
     await user.selectOptions(column, 'QA')

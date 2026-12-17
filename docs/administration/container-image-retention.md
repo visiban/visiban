@@ -6,7 +6,7 @@ Visiban publishes `backend` and `frontend` images to **two** registries on every
 
 **Why it matters:** cleanup policies live outside this repository, so one that deletes a released image shows up in no diff.
 
-**Go deeper:** [why the policy has this shape](../architecture/decisions.md#registry-retention-and-release-image-tags).
+**Go deeper:** [why the policy has this shape](../adr/0023-registry-retention.md).
 
 <a id="why-this-page-exists"></a>
 

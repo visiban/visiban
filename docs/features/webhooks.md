@@ -206,7 +206,7 @@ Redirects are still not followed. A proxy that refuses the tunnel (`403`, `407`)
 - **Allowlisted private destinations go through the proxy too.** There is no bypass list: with the setting on, every delivery uses the proxy, so the proxy must be able to reach any destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS`. Many proxies only allow `CONNECT` to port 443 by default (Squid's `SSL_ports`); allow the other ports your receivers use.
 - **The password is in an environment variable.** A user name and password in the URL are sent to the proxy only, as `Proxy-Authorization`. Visiban does not log them or send them to the receiver. On Helm the value renders into the pod spec in plain text, so prefer a proxy that admits the dispatcher by its source address.
 
-The reasoning behind this design is in [Webhooks tunnel through a proxy to the checked address](../architecture/decisions.md#webhooks-tunnel-through-a-proxy-to-the-checked-address).
+The reasoning behind this design is in [Webhooks tunnel through a proxy to the checked address](../adr/0030-webhooks-proxy-checked-address.md#webhooks-tunnel-through-a-proxy-to-the-checked-address).
 
 ### Dispatcher egress policy (Kubernetes)
 

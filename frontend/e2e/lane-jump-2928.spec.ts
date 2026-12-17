@@ -42,8 +42,8 @@ test.describe('Go to lane (#2928)', () => {
   test('the picker lists lanes with counts, filters as you type, and jumps: band at the top, focus on it, announced', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 })
     await openBoard(page)
-    await page.getByRole('button', { name: 'Go to lane' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Go to lane' })
+    await page.getByRole('button', { name: 'Lanes', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Lanes' })
     await expect(dialog.getByRole('option')).toHaveCount(6)
     await expect(dialog.getByRole('option', { name: /^Delta/ })).toContainText('2 overdue')
     await dialog.getByRole('combobox', { name: 'Find a lane' }).fill('del')
@@ -79,8 +79,8 @@ test.describe('Go to lane (#2928)', () => {
 
   test('a collapsed lane stays collapsed; with a quick filter on, an unmatched lane is listed and marked', async ({ page }) => {
     await openBoard(page, '?show=overdue', 'Delta card 1')
-    await page.getByRole('button', { name: 'Go to lane' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Go to lane' })
+    await page.getByRole('button', { name: 'Lanes', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Lanes' })
     await expect(dialog.getByRole('option')).toHaveCount(6)
     await expect(dialog.getByRole('option', { name: /^Echo/ })).toContainText('No matching cards')
     await dialog.getByRole('option', { name: /^Echo/ }).click()
@@ -89,7 +89,7 @@ test.describe('Go to lane (#2928)', () => {
 
     await chevron(page, 'Echo').click()
     await expect(chevron(page, 'Echo')).toHaveAttribute('aria-expanded', 'false')
-    await page.getByRole('button', { name: 'Go to lane' }).click()
+    await page.getByRole('button', { name: 'Lanes', exact: true }).click()
     await expect(dialog.getByRole('option', { name: /^Echo/ })).toContainText('Collapsed')
     await dialog.getByRole('option', { name: /^Echo/ }).click()
     await expect(chevron(page, 'Echo')).toHaveAttribute('aria-expanded', 'false')

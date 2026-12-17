@@ -8,6 +8,7 @@ import type {
   CardRelationDirection,
 } from "../../types";
 import RelationCardPicker from "./RelationCardPicker";
+import { namesSummary } from "./cardSectionSummary";
 import { DEMO_ADD_RELATION_REASON } from "../../constants/demoCopy";
 
 interface Props {
@@ -48,6 +49,8 @@ interface Props {
   refreshSignal?: number;
   /** The relation count once loaded, null before (#2905 section chip). */
   onCountChange?: (count: number | null) => void;
+  /** #3210: the first related card titles, in the panel's group order, for the collapsed heading; null while unknown or empty. */
+  onSummaryChange?: (summary: string | null) => void;
   /**
    * Whether a failure is on screen (a failed read with the rows shown, or a
    * failed add or remove), so CardDetail holds Connected open (#3175 Rule A).
@@ -95,6 +98,7 @@ export default function CardRelationsSection({
   demoMode = false,
   refreshSignal = 0,
   onCountChange,
+  onSummaryChange,
   onErrorChange,
 }: Props) {
   const [relations, setRelations] = useState<CardRelation[]>([]);
@@ -138,6 +142,9 @@ export default function CardRelationsSection({
   // place, so the count stays known; only "never loaded" is unknown.
   const count = loaded ? relations.length : null;
   useEffect(() => { onCountChange?.(count); }, [onCountChange, count]);
+  // Blocked by, then Blocks, then Related: the order the open section lists them.
+  const summary = loaded ? namesSummary(GROUPS.flatMap(({ direction }) => relations.filter((r) => r.direction === direction).map((r) => r.card.title))) : null;
+  useEffect(() => { onSummaryChange?.(summary); }, [onSummaryChange, summary]);
   // Only what a reader would see: a reader gets no panel, and the read failure
   // shows only while the Relations rows are expanded.
   const errorShown = canEdit && (loadError ? open : actionError !== null);

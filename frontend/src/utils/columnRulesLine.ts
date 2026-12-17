@@ -1,0 +1,41 @@
+import type { BoardFull, Column } from "../types";
+import { boardStaleDays, effectiveStaleDays } from "./staleness";
+
+/** Fields named before "+N more" (the line stays one short line). */
+const NAMED_MAX = 2;
+
+/**
+ * One short line of what a column asks of a card that enters it (#3198): "Needs Design link ·
+ * WIP limit 5 · Stale after 14 days". The Move to… lists show it under every column even where a
+ * column's rules are otherwise hidden, because choosing a destination is the moment the rules
+ * matter. A column with no rules reads "No rules", so every row has a line. Display only: the
+ * server's verdict on the move is `moveRefusalsFor`.
+ */
+export function columnRulesLine(
+  column: Column,
+  board: Pick<BoardFull, "custom_field_definitions" | "staleness_threshold_days">,
+): string {
+  const parts: string[] = [];
+  const reqs = column.entry_requirements ?? [];
+  if (reqs.length > 0) {
+    const names = reqs
+      .map((r) => board.custom_field_definitions?.find((d) => d.uid === r.field_uid)?.name)
+      .filter((n): n is string => !!n);
+    if (names.length === 0) parts.push(`${reqs.length} entry requirement${reqs.length === 1 ? "" : "s"}`);
+    else {
+      const shown = names.slice(0, NAMED_MAX).join(", ");
+      parts.push(`Needs ${shown}${names.length > NAMED_MAX ? ` +${names.length - NAMED_MAX}` : ""}`);
+    }
+  }
+  if (column.wip_limit != null) parts.push(`WIP limit ${column.wip_limit}`);
+  const stale = effectiveStaleDays(column, boardStaleDays(board.staleness_threshold_days));
+  if (stale !== null) parts.push(`Stale after ${stale} ${stale === 1 ? "day" : "days"}`);
+  return parts.length > 0 ? parts.join(" · ") : "No rules";
+}
+
+/** The line for every column, by column id, for a Move to… list. */
+export function columnRulesById(
+  board: Pick<BoardFull, "columns" | "custom_field_definitions" | "staleness_threshold_days">,
+): ReadonlyMap<number, string> {
+  return new Map(board.columns.map((c) => [c.id, columnRulesLine(c, board)]));
+}

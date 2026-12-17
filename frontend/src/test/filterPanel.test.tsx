@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { useState } from 'react'
 import { waitFor, act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,7 +9,6 @@ import type { BoardFull, SavedFilter, User } from '../types'
 import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
-beforeEach(() => { sessionStorage.setItem("visiban:filter-panel-advanced-open", "1"); });
 
 const user1: User = {
   id: 1, username: 'jdoe', email: 'j@example.com', first_name: 'Jane', last_name: 'Doe', avatar_url: '',
@@ -42,7 +41,7 @@ const saved: SavedFilter[] = [
   { id: 5, name: 'My open work', state_json: {}, state_version: 1, created_at: '' },
 ]
 
-function setup(over: { activeCount?: number; filters?: FilterState; board?: BoardFull; savedFilters?: SavedFilter[]; activeFilterId?: number | null; onSaveFilter?: (name: string) => Promise<{ error?: string }>; onOpenViewOptions?: (t: HTMLButtonElement) => void } = {}) {
+function setup(over: { activeCount?: number; filters?: FilterState; board?: BoardFull; savedFilters?: SavedFilter[]; activeFilterId?: number | null; onSaveFilter?: (name: string) => Promise<{ error?: string }> } = {}) {
   const onChange = vi.fn()
   const onLoadSaved = vi.fn()
   const onToggleFilterBar = vi.fn()
@@ -61,20 +60,23 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
       onToggleFilterBar={onToggleFilterBar}
       onOpenLaneFilters={onOpenLaneFilters}
       onSaveFilter={over.onSaveFilter}
-      onOpenViewOptions={over.onOpenViewOptions}
     />
   )
   const { rerender } = render(element(over.filters ?? EMPTY_FILTER))
   return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters, setFilters: (next: FilterState) => rerender(element(next)) }
 }
 
-// Opens the panel only; the sections (#2692) start with Card fields open and the rest collapsed.
+// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+const openAdvanced = async (u: ReturnType<typeof userEvent.setup>) => {
+  const b = screen.queryByRole('button', { name: /^Advanced/ })
+  if (b && b.getAttribute('aria-expanded') === 'false') await u.click(b)
+}
+// Opens the panel only.
 const openOnly = async (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
-// Opens the panel and every group and "Show N more" so the older assertions see every row (#2692).
+// Opens the panel and Advanced so the older assertions see every row.
 const open = async (u: ReturnType<typeof userEvent.setup>) => {
   await openOnly(u)
-  for (const g of screen.queryAllByRole('button', { expanded: false, name: /^(Card|Swimlane|Custom) fields/ })) await u.click(g)
-  for (const m of screen.queryAllByRole('button', { name: /^Show \d+ more/ })) await u.click(m)
+  await openAdvanced(u)
   screen.getByRole('textbox', { name: 'Search fields and values to filter' }).focus()
 }
 
@@ -91,8 +93,9 @@ describe('FilterPanel (#2301)', () => {
     // Blocked is a switch (#2694), so rows are found by their marker, not their role.
     const rows = Array.from(screen.getByTestId('filter-panel-body').querySelectorAll('[data-fp-row]')).filter((r) => r.textContent?.endsWith('Any'))
     expect(rows.map((r) => r.textContent)).toEqual([
-      'SearchAny', 'AssigneeAny', 'LabelAny', 'PriorityAny', 'Due dateAny', 'BlockedAny',
-      'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
+      'SearchAny', 'AssigneeAny', 'LabelAny', 'Due dateAny', 'BlockedAny',
+      // #3199 — Advanced, in the spec's order: Priority, then the custom fields.
+      'PriorityAny', 'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
     ])
     expect(within(screen.getByTestId('filter-panel-header')).getByRole('list', { name: 'Saved filters' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My open work' })).toBeInTheDocument()
@@ -736,26 +739,13 @@ describe('FilterPanel Active rows (#2315, #2692)', () => {
   })
 })
 
-describe('FilterPanel on phones: one Filter button for filters and View (#2340)', () => {
-  it('has no View options button without the phone handoff', async () => {
+describe('FilterPanel on phones (#2340, #3126: View is its own button, no handoff)', () => {
+  it('has no View options button', async () => {
     const u = userEvent.setup()
     setup()
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
     await open(u)
     expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()
-  })
-
-  it('names the trigger for both panels and hands it to the View panel from the heading row', async () => {
-    const u = userEvent.setup()
-    const onOpenViewOptions = vi.fn()
-    setup({ onOpenViewOptions, activeCount: 2 })
-    const trigger = screen.getByRole('button', { name: 'Filters and view options, 2 active' })
-    await open(u)
-    const viewBtn = within(screen.getByTestId('filter-panel')).getByRole('button', { name: 'View options' })
-    expect(viewBtn).toHaveAttribute('aria-haspopup', 'dialog')
-    await u.click(viewBtn)
-    expect(screen.queryByTestId('filter-panel')).toBeNull()
-    expect(onOpenViewOptions).toHaveBeenCalledWith(trigger)
   })
 
   it('lifts every panel button and text input to 44px at phone width', async () => {
@@ -1242,7 +1232,7 @@ describe('FilterPanel pinned shell and Filter bar switch (#2691)', () => {
   it('the field list is one Tab stop with arrows inside; the last row focused keeps the stop', async () => {
     const u = userEvent.setup()
     setup()
-    await open(u)
+    await openOnly(u)
     const list = screen.getByTestId('filter-panel-body')
     const rows = within(list).getAllByRole('button')
     expect(rows.filter((r) => r.tabIndex === 0)).toEqual([rows[0]])

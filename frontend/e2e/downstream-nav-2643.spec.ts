@@ -103,6 +103,6 @@ test.describe('downstream boards in the nav (#2643)', () => {
     await page.getByRole('button', { name: 'Test Board, switch board' }).click()
     const panel = page.getByRole('dialog', { name: 'Switch board' })
     await expect(panel.getByRole('group', { name: 'Downstream of Test Board' })).toBeVisible()
-    await scan(page, 'the board switcher with a downstream section', '[role="dialog"][aria-label="Switch board"]')
+    await scan(page, 'the board switcher with a downstream section', '[role="dialog"][aria-label="Switch board"], [role="dialog"][data-variant="sheet"]')
   })
 })

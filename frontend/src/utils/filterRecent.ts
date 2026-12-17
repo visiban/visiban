@@ -24,7 +24,6 @@ export const RECENT_SHOWN = 3;
 const RECENT_SUFFIX = ":recent";
 
 export const recentKey = (boardId: number, userId: number) => `board:${boardId}:user:${userId}${RECENT_SUFFIX}`;
-export const groupsKey = (boardId: number) => `board:${boardId}:filter-groups`;
 export const entryKey = (e: RecentEntry) => `${e.kind}:${e.defId ?? ""}:${e.value}`;
 
 function isEntry(x: unknown): x is RecentEntry {
@@ -117,31 +116,5 @@ export function clearFilterRecentPrefs(): void {
     doomed.forEach((k) => localStorage.removeItem(k));
   } catch {
     // Nothing persisted to clear.
-  }
-}
-
-export type GroupId = "card" | "lane" | "custom";
-
-/** The groups the user opened or closed by hand on this board; absent keys follow the default. */
-export function loadGroupState(boardId: number): Partial<Record<GroupId, boolean>> {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(groupsKey(boardId)) ?? "{}");
-    if (typeof parsed !== "object" || parsed === null) return {};
-    const out: Partial<Record<GroupId, boolean>> = {};
-    for (const g of ["card", "lane", "custom"] as const) {
-      const v = (parsed as Record<string, unknown>)[g];
-      if (typeof v === "boolean") out[g] = v;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-export function saveGroupState(boardId: number, state: Partial<Record<GroupId, boolean>>): void {
-  try {
-    localStorage.setItem(groupsKey(boardId), JSON.stringify(state));
-  } catch {
-    // Fails silently.
   }
 }
