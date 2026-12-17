@@ -107,6 +107,10 @@ test.describe('coarse pointer at tablet width', () => {
     const crumbs = page.getByTestId('card-detail-title-block').locator('button[title]')
     await expect(crumbs).toHaveCount(2)
     for (let i = 0; i < 2; i++) expect.soft((await crumbs.nth(i).boundingBox())!.height, `breadcrumb ${i}`).toBeGreaterThanOrEqual(43.5)
+    // The 44px back link sits above the title on the sheet; its touch target must not overlap the title input.
+    const backBox = (await back.boundingBox())!
+    const input = (await page.getByTestId('card-detail-title-block').locator('input, textarea').first().boundingBox())!
+    expect(input.y, 'title input below the back link touch target').toBeGreaterThanOrEqual(backBox.y + backBox.height - 1)
   })
 })
 
