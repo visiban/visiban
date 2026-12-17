@@ -39,6 +39,17 @@ export function cardSubColumnIndex(card: Pick<Card, "gates_passed">, column: Pic
   return Math.max(0, Math.min(n - 1, g));
 }
 
+/** True when a move left a card in its own stage but on a different step (#3201: using sub-columns retires their tip). */
+export function movedBetweenSteps(
+  before: ReadonlyArray<Pick<Card, "id" | "column" | "gates_passed">>,
+  done: ReadonlyArray<Pick<Card, "id">>,
+  column: Pick<Column, "id" | "sub_columns">,
+  gatesPassed?: number,
+): boolean {
+  if (stageSubColumns(column).length === 0) return false;
+  return before.some((b) => b.column === column.id && done.some((d) => d.id === b.id) && cardSubColumnIndex(b, column) !== (gatesPassed ?? 0));
+}
+
 /** A cell's cards split per sub-column, each in `position` order. */
 export function splitCellBySubColumn<T extends Pick<Card, "gates_passed" | "position">>(
   cards: T[],

@@ -134,7 +134,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
@@ -602,10 +602,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
     const moved = !!before && !(outcome && outcome.ok === false);
-    if (moved && before.column === args[1]) {
-      const stage = b?.columns.find((c) => c.id === args[1]);
-      if (stage && stageSubColumns(stage).length > 0 && cardSubColumnIndex(before, stage) !== (args[4] ?? 0)) retireNoticeRef.current("tip_sub_columns");
-    }
+    const stage = b?.columns.find((c) => c.id === args[1]);
+    if (moved && stage && movedBetweenSteps([before], [before], stage, args[4])) retireNoticeRef.current("tip_sub_columns");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
@@ -2630,6 +2628,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
         const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
+        if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
         r.done.forEach((c) => onCardUpdated(c));
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
@@ -4120,6 +4119,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // is on (#2278); off, it renders at normal width with progress bars.
   const showSubColumns = viewPrefs.showSubColumns !== false;
   // #3201 — the one first-meet message this visit may show (tour → upgrade line → tips).
+  const [phoneColumnId, setPhoneColumnId] = useState<number | null>(null);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -4129,6 +4129,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     hiddenColumnIds,
     collapsedColumnIds,
     onUserUpdated,
+    onlyColumnId: isPhone ? phoneColumnId : undefined,
   });
   retireNoticeRef.current = firstMeet.retire;
   const firstMeetTip = firstMeet.message?.kind === "tip" ? firstMeet.message : null;
@@ -5552,8 +5553,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           admin={firstMeetUpgrade.key === "upgrade_line_admin"}
           onDismiss={() => firstMeet.retire(firstMeetUpgrade.key)}
           onShowEverything={() => {
-            firstMeet.showEverything();
-            firstMeet.retire("upgrade_line");
+            firstMeet.showEverything("upgrade_line");
             requestPanel("join", "join", null);
           }}
         />
@@ -5868,6 +5868,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && valuesNotice}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
+              onCurrentColumn={setPhoneColumnId}
               tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
@@ -6365,6 +6366,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           onHeldChange={setBulkHeld}
           onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
           onMoveBack={moveBack}
+          onStepMove={() => retireNoticeRef.current("tip_sub_columns")}
         />
       )}
 

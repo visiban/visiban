@@ -584,3 +584,23 @@ describe('ColumnHeader — add column left/right (#3025)', () => {
     expect(screen.queryByRole('menuitem', { name: /Add column/ })).not.toBeInTheDocument()
   })
 })
+
+// #3201 — the first-meet tip is the next Tab stop after the column name, and Escape returns focus to the name.
+describe('ColumnHeader — first-meet tip order (#3201)', () => {
+  it('sits right after the name in the DOM, before the stats and controls; Escape dismisses and refocuses the name', () => {
+    const onDismiss = vi.fn()
+    renderHeader({ isAdmin: false, tip: { text: 'Review has steps inside it.', onDismiss } })
+    const name = screen.getByTestId('column-name')
+    const tipEl = screen.getByTestId('first-meet-tip')
+    const stats = screen.getByTestId('column-stats')
+    expect(name.compareDocumentPosition(tipEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tipEl.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // No focusable element sits between the name and the tip.
+    const focusables = Array.from(document.querySelectorAll<HTMLElement>('[tabindex="0"], button, input, a[href]'))
+    expect(focusables.indexOf(tipEl)).toBe(focusables.indexOf(name) + 1)
+    tipEl.focus()
+    fireEvent.keyDown(tipEl, { key: 'Escape' })
+    expect(onDismiss).toHaveBeenCalled()
+    expect(document.activeElement).toBe(name)
+  })
+})

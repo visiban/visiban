@@ -96,6 +96,21 @@ test.describe('First-meet tips (#3201)', () => {
       const dismiss = await page.getByRole('button', { name: 'Dismiss tip' }).boundingBox()
       expect(dismiss!.x + dismiss!.width).toBeLessThanOrEqual(box!.x + box!.width + 1)
       expect(dismiss!.height).toBeGreaterThanOrEqual(width < 640 ? 44 : 24)
+      // Not clipped: every ancestor that clips (overflow other than visible) must contain the tip's whole box,
+      // and so must the viewport. A tip cut by an ancestor `overflow-hidden`, or running off screen, fails here.
+      const clipped = await note.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const out: string[] = []
+        for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+          const cs = getComputedStyle(p)
+          if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+          const pr = p.getBoundingClientRect()
+          if (r.left < pr.left - 1 || r.right > pr.right + 1 || r.top < pr.top - 1 || r.bottom > pr.bottom + 1) out.push(`${p.tagName}.${String(p.className).slice(0, 60)}`)
+        }
+        if (r.left < -1 || r.right > window.innerWidth + 1) out.push('viewport')
+        return out
+      })
+      expect(clipped).toEqual([])
       await context.close()
     })
   }

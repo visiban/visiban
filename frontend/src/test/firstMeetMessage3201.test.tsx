@@ -153,6 +153,32 @@ describe("useFirstMeetMessage (#3201)", () => {
   });
 });
 
+describe("showEverything with a retire (#3201)", () => {
+  beforeEach(() => { sessionStorage.clear(); mockDismiss.mockReset().mockResolvedValue(undefined); mockPrefs.mockReset().mockResolvedValue({ show_column_rules: true, advanced_filters_open: true }); });
+  it("lands both fields in ONE user update, so neither overwrites the other", async () => {
+    const onUserUpdated = vi.fn();
+    const { result } = renderHook(() => useFirstMeetMessage({
+      board: board([col(1), review]), currentUser: user(), role: "member", demoMode: false, showSubColumns: true,
+      hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>(), onUserUpdated, upgradeLinesLive: true,
+    }));
+    act(() => result.current.showEverything("upgrade_line"));
+    await waitFor(() => expect(onUserUpdated).toHaveBeenCalled());
+    expect(mockDismiss).toHaveBeenCalledWith("upgrade_line");
+    expect(onUserUpdated).toHaveBeenCalledTimes(1);
+    expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ show_column_rules: true, advanced_filters_open: true, dismissed_notices: ["upgrade_line"] }));
+  });
+});
+
+describe("pickTip on a phone (#3201)", () => {
+  it("only the shown column's concepts can claim the slot", () => {
+    const b = board([col(1), review, tracked]);
+    const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
+    expect(pickTip(b, new Set(), { ...opts, onlyColumnId: 1 })).toBeNull();
+    expect(pickTip(b, new Set(), { ...opts, onlyColumnId: 3 })).toMatchObject({ key: "tip_tracks", columnId: 3 });
+    expect(pickTip(b, new Set(), opts)).toMatchObject({ key: "tip_sub_columns" });
+  });
+});
+
 describe("FirstMeetTip and UpgradeLine (#3201)", () => {
   it("the tip is focusable, Escape or Dismiss retires it", () => {
     const onDismiss = vi.fn();

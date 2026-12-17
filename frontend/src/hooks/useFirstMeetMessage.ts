@@ -89,9 +89,10 @@ function tipText(key: TipKey, column: Column, board: TipBoard): string {
 export function pickTip(
   board: TipBoard,
   dismissed: ReadonlySet<string>,
-  opts: { showSubColumns: boolean; hiddenColumnIds: ReadonlySet<number>; collapsedColumnIds: ReadonlySet<number> },
+  opts: { showSubColumns: boolean; hiddenColumnIds: ReadonlySet<number>; collapsedColumnIds: ReadonlySet<number>; onlyColumnId?: number | null },
 ): Extract<FirstMeetMessage, { kind: "tip" }> | null {
-  const shown = board.columns.filter((c) => !opts.hiddenColumnIds.has(c.id) && !opts.collapsedColumnIds.has(c.id));
+  // On a phone only the current column renders, so only its concepts may claim the visit's message slot (#3201).
+  const shown = board.columns.filter((c) => !opts.hiddenColumnIds.has(c.id) && !opts.collapsedColumnIds.has(c.id) && (opts.onlyColumnId === undefined || c.id === opts.onlyColumnId));
   const tests: [TipKey, (c: Column) => boolean][] = [
     ["tip_sub_columns", (c) => opts.showSubColumns && (c.sub_columns?.length ?? 0) >= 2],
     ["tip_tracks", (c) => (c.tracks?.length ?? 0) > 0],
@@ -118,6 +119,8 @@ export interface FirstMeetInput {
   hiddenColumnIds: ReadonlySet<number>;
   collapsedColumnIds: ReadonlySet<number>;
   upgradeLinesLive?: boolean;
+  /** Phone: the one column that renders; `null` before it is known (no tip), undefined elsewhere. */
+  onlyColumnId?: number | null;
 }
 
 /** Pure decision, for the hook and for tests. */
@@ -137,7 +140,7 @@ export function pickFirstMeetMessage(input: FirstMeetInput): FirstMeetMessage | 
     }
   }
   if (role === "member" || role === "collaborator") {
-    const tip = pickTip(board, dismissed, input);
+    const tip = input.onlyColumnId === null ? null : pickTip(board, dismissed, input);
     if (tip) candidates.push(tip);
   }
   // The visit's message is already chosen: keep showing it while it applies here, and nothing else.
@@ -149,8 +152,9 @@ export interface UseFirstMeetMessage {
   message: FirstMeetMessage | null;
   /** Dismissing or using a concept retires it on every board (stored on the account; local in the demo). */
   retire: (key: NoticeKey) => void;
-  /** The member upgrade line's button: show column rules and open Advanced, on the account (local in the demo). */
-  showEverything: () => void;
+  /** The member upgrade line's button: show column rules and open Advanced, on the account (local in the demo).
+   *  `alsoRetire` lands in the same user update, so the two writes cannot overwrite each other. */
+  showEverything: (alsoRetire?: NoticeKey) => void;
 }
 
 export function useFirstMeetMessage(args: {
@@ -163,8 +167,9 @@ export function useFirstMeetMessage(args: {
   collapsedColumnIds: ReadonlySet<number>;
   onUserUpdated?: (user: User) => void;
   upgradeLinesLive?: boolean;
+  onlyColumnId?: number | null;
 }): UseFirstMeetMessage {
-  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive } = args;
+  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId } = args;
   const tourRunning = useOnboardingTourRunning();
   const userId = currentUser?.id ?? null;
   const [visit, setVisit] = useState<VisitState>(() => (userId === null ? {} : readVisit(userId)));
@@ -179,8 +184,8 @@ export function useFirstMeetMessage(args: {
   }, [tourRunning, userId, visit]);
 
   const message = useMemo(() => pickFirstMeetMessage({
-    board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive,
-  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive]);
+    board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
+  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId]);
 
   // The first message on screen claims the visit.
   useEffect(() => {
@@ -200,12 +205,18 @@ export function useFirstMeetMessage(args: {
       .catch(() => { /* stays dismissed in this tab; the account write is retried by the next dismissal */ });
   }, [currentUser, demoMode, onUserUpdated]);
 
-  const showEverything = useCallback(() => {
+  const showEverything = useCallback((alsoRetire?: NoticeKey) => {
     if (!currentUser) return;
-    const local = { ...currentUser, show_column_rules: true, advanced_filters_open: true };
+    const dismissed = alsoRetire && !currentUser.dismissed_notices?.includes(alsoRetire)
+      ? [...(currentUser.dismissed_notices ?? []), alsoRetire]
+      : currentUser.dismissed_notices;
+    if (alsoRetire) setLocalDismissed((prev) => (prev.has(alsoRetire) ? prev : new Set([...prev, alsoRetire])));
+    const local = { ...currentUser, show_column_rules: true, advanced_filters_open: true, dismissed_notices: dismissed };
     if (demoMode) { onUserUpdated?.(local); return; }
-    updateQuietDefaultsPrefs({ show_column_rules: true, advanced_filters_open: true })
-      .then((u) => onUserUpdated?.({ ...currentUser, show_column_rules: u.show_column_rules ?? true, advanced_filters_open: u.advanced_filters_open ?? true }))
+    // One merged user update: updateUser replaces the whole user, so two updates from one snapshot undo each other.
+    const retired = alsoRetire ? dismissNotice(alsoRetire).catch(() => { /* stays dismissed in this tab */ }) : Promise.resolve();
+    Promise.all([updateQuietDefaultsPrefs({ show_column_rules: true, advanced_filters_open: true }), retired])
+      .then(([u]) => onUserUpdated?.({ ...local, show_column_rules: u.show_column_rules ?? true, advanced_filters_open: u.advanced_filters_open ?? true }))
       .catch(() => onUserUpdated?.(local));
   }, [currentUser, demoMode, onUserUpdated]);
 

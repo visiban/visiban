@@ -42,6 +42,8 @@ import { BlockedIcon } from "../Common/StatusIcons";
 interface Props {
   /** #3201: the visit's first-meet tip and the column it belongs under. */
   tip?: { columnId: number; text: string; onDismiss: () => void };
+  /** #3201: the column the phone is showing, so only its first-meet tip can claim the visit's message. */
+  onCurrentColumn?: (columnId: number | null) => void;
   columns: Column[];
   swimlanes: Swimlane[];
   cards: Card[];
@@ -229,7 +231,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
-  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
+  onCurrentColumn, showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -295,6 +297,8 @@ export default function PhoneBoard({
   }, [addRequest, collapsedSwimlaneIds, onToggleSwimlane, onAddRequestHandled]);
   // A column deleted or hidden while selected falls back to the first one.
   const column = ordered.find((c) => c.id === selectedId) ?? ordered[0];
+  const currentColumnId = column?.id ?? null;
+  useEffect(() => { onCurrentColumn?.(currentColumnId); }, [onCurrentColumn, currentColumnId]);
   // The Column actions menu belongs to one column. Keyed on the resolved column, not selectedId: moving the
   // first column pins selectedId to it without changing the column, and the menu must stay open then.
   const columnId = column?.id;

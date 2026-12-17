@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FirstMeetTip } from "./FirstMeetMessage";
 import HoverEscape from "../Card/HoverEscape";
 import type { BoardColor } from "../../utils/boardColors";
@@ -250,6 +250,18 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // header's control: the collapse chevron (fine pointer) or the column name (coarse, which has no chevron).
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const nameSpanRef = useRef<HTMLSpanElement>(null);
+  // #3201: the tip lives inside the name's line (DOM order) but hangs below the whole header box.
+  const lineRef = useRef<HTMLDivElement>(null);
+  const [tipBox, setTipBox] = useState<{ left: number; top: number; width: number } | null>(null);
+  const tipShown = !!tip;
+  useLayoutEffect(() => {
+    const line = lineRef.current;
+    const box = line?.parentElement;
+    if (!tipShown || !line || !box) { setTipBox(null); return; }
+    const l = line.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    setTipBox({ left: b.left - l.left, top: b.bottom - l.top + 4, width: b.width });
+  }, [tipShown, column.name]);
   const refocusExpandedRef = useRef(false);
   useEffect(() => {
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
@@ -491,6 +503,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <div
           className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
+          ref={lineRef}
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}
           // Pressing a control on the line ends the tooltip, so it never holds Escape over that control's menu (#3155).
@@ -607,6 +620,18 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
               </span>
             )
+          )}
+          {/* #3201 — a first-meet tip: in the DOM right after the name so Tab reaches it next, but drawn below the
+              header box (absolute, positioned from the box's rect: the header row has one fixed height for the whole
+              board, so an in-flow tip would overflow it). Dismissing returns focus to the name. */}
+          {tip && (
+            <FirstMeetTip
+              text={tip.text}
+              onDismiss={() => { tip.onDismiss(); (nameSpanRef.current ?? renameTriggerRef.current)?.focus(); }}
+              className="absolute z-20 bg-surface shadow-md"
+              // A split stage can be wider than the viewport: cap the tip so its Dismiss is never off screen.
+              style={{ ...(tipBox ?? { left: 0, right: 0, top: "100%" }), maxWidth: "calc(100vw - 1.5rem)" }}
+            />
           )}
           {/* #2926 ux-review: the hover-reveal kebab anchors to the END OF THE NAME (a zero-width anchor between
               the name and the stats), so revealing it covers only the truncatable name, never the stats. */}
@@ -799,15 +824,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           );
         })()}
-        {/* #3201 — a first-meet tip hangs below the header box (anchored, not in flow): the header row has one fixed
-            height for the whole board, so an in-flow tip would overflow it. Dismissing returns focus to the name. */}
-        {tip && (
-          <FirstMeetTip
-            text={tip.text}
-            onDismiss={() => { tip.onDismiss(); nameSpanRef.current?.focus(); }}
-            className="absolute left-0 right-0 top-full z-20 mt-1 bg-surface shadow-md"
-          />
-        )}
       </div>
 
       {policy && policyRect && (
