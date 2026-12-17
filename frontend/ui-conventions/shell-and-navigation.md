@@ -368,3 +368,14 @@ Every board phone sheet (Lanes, View, Lane order, the switcher, health, Board ac
 **Section labels in menus and sheets use the documented `SectionLabel` style (#3124 ux-review).** A section inside the Lanes menu, the View menu or the lane order control is labeled with `SECTION_LABEL` from `components/shared/sectionLabel.ts` (13px semibold uppercase, 0.06em, `fg-tertiary`; § Parts), never a local variant. A field label inside a section (Direction, Then by) stays `text-xs font-medium text-fg-secondary`. Secondary lines (the Lanes summary, the phone counts caption) are `text-xs`, not an off-scale `text-[13px]`.
 
 When a phone header or toolbar is laid out with CSS `order` or `display: contents`, DOM order must still equal the intended Tab order, or an e2e test asserts the Tab sequence at 390 and 320. Never put `display: contents` on a landmark element such as `<nav>`.
+
+## One-time "Moved here" notes (#3127)
+
+`components/Board/MovedHereNote.tsx`, state in `hooks/useMovedHereNotes.ts`. Rules for any later "this moved" note:
+
+- **One note at a time, in a fixed order** (Board actions, then View). The hook hands back `current`; render only that one.
+- **Attached to its trigger**: 280px wide, 8px gap, notch, `border-primary-soft` on `bg-raised`, "Moved here" label in `text-info-on-tint`, a Quiet "Got it". Render it inside a `relative` wrapper around the trigger so it never needs measuring; right-aligned (`right-0`) on phones.
+- **`role="status"`, polite, never takes focus** (no autofocus, no focus trap). Esc dismisses through `useEscapeStack` at priority 16, below every open menu, drawer and dialog and above the view toggle and the page-level "go back". Opening the trigger's own menu also spends the note.
+- **Persistence**: one `user:prefs:board-chrome-moved` localStorage key holding the dismissed ids, with a fail-safe `load`/`save` (controls-and-settings § User preference persistence). A note is marked seen only by an explicit dismissal.
+- **Held back while the onboarding tour runs** (`useOnboardingTourRunning`, overlays-and-menus § Onboarding tour): draw nothing and write nothing, so a held-back note is not spent.
+- e2e specs start with the key preseeded (`e2e/fixtures/test.ts`); a spec that tests a note sets `test.use({ showMovedHere: true })`.

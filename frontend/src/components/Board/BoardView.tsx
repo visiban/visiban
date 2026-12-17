@@ -95,6 +95,8 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
+import MovedHereNote from "./MovedHereNote";
+import { useMovedHereNotes } from "../../hooks/useMovedHereNotes";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
 import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
@@ -2219,7 +2221,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (showExport && !canExport) setShowExport(false);
   }, [showExport, canExport]);
   const [overflowSeen, markOverflowSeen] = useOverflowSeenPref();
+  // #3127: the one-time "Moved here" notes, Board actions first and View after it is dismissed.
+  const movedHere = useMovedHereNotes();
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const dismissBoardActionsNote = movedHere.dismiss;
+  // Opening Board actions is finding it: the note is spent.
+  useEffect(() => { if (overflowOpen) dismissBoardActionsNote("board-actions"); }, [overflowOpen, dismissBoardActionsNote]);
   const isLargeViewport = useIsLargeViewport();
   const [confirmDeleteColumn, setConfirmDeleteColumn] = useState<Column | null>(null);
   // A drop into a confirm-on-entry column waiting on its checklist (#1101).
@@ -4805,6 +4812,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </Tooltip>
   );
   const boardActionsMenu = (
+    <div className="relative shrink-0">
       <OverflowMenu
         // #3126: no Keyboard shortcuts item on phones (no keyboard to use them with).
         items={isPhone ? overflowItems.filter((item) => item.id !== "shortcuts") : overflowItems}
@@ -4821,6 +4829,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         triggerAriaKeyshortcuts={isPhone ? undefined : "."}
         footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
+      {movedHere.current === "board-actions" && !overflowOpen && (
+        <MovedHereNote id="board-actions" phone={isPhone} onDismiss={() => movedHere.dismiss("board-actions")} />
+      )}
+    </div>
   );
   const tierOneButtons = (
     <>
@@ -5242,6 +5254,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <BoardViewMenu
                   icon={ViewMenuIcon}
                   phone={isPhone}
+                  movedHereNote={movedHere.current === "view" ? <MovedHereNote id="view" phone={isPhone} onDismiss={() => movedHere.dismiss("view")} /> : undefined}
+                  onOpened={() => movedHere.dismiss("view")}
                   showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
                   childBoards={childBoards}
                   childBoardsBadge={giveWayStep >= 2}

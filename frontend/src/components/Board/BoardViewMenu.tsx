@@ -57,6 +57,9 @@ interface Props {
    * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
    */
   phone?: boolean;
+  /** #3127: the one-time "Moved here" note, drawn attached under the trigger. Opening the menu counts as seen (`onOpened`). */
+  movedHereNote?: React.ReactNode;
+  onOpened?: () => void;
   /**
    * Children mode's options (#2370): Lanes, Show done cards, Blocked only, Planned. Passed only while Children is
    * shown, and drawn first, so they live in the View menu (and, on phones, behind Filters through the handoff).
@@ -122,6 +125,10 @@ export default function BoardViewMenu(props: Props) {
   const showColumns = () => { announce(columnStateMessage(false, props.columnCount)); props.onExpandColumns(); };
   const id = useId();
   const panelId = `${id}-panel`;
+
+  const onOpenedRef = useRef(props.onOpened);
+  onOpenedRef.current = props.onOpened;
+  useEffect(() => { if (open) onOpenedRef.current?.(); }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -376,6 +383,8 @@ export default function BoardViewMenu(props: Props) {
   const hint = props.childBoards ?? null;
   return (
     <>
+      {/* #3127: the wrapper is always there, so the trigger is not remounted (and does not lose focus) when the note goes. */}
+      <span className={`relative ${phone ? "flex flex-auto" : "inline-flex shrink-0"}`}>
       {/* #3041: the label is sr-only on phones, so the shared Tooltip names the icon (focus and hover); no native title. */}
       <Tooltip content={viewTriggerTooltip(hint)} disabled={open}>
       <button
@@ -413,6 +422,8 @@ export default function BoardViewMenu(props: Props) {
         </svg>}
       </button>
       </Tooltip>
+      {!open && props.movedHereNote}
+      </span>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="view-menu-lanes-status">{laneAnnouncement}</span>
       {panel && createPortal(panel, document.body)}
     </>

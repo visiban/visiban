@@ -18,7 +18,23 @@ import { routeEmptyReads } from './emptyReads'
 
 export * from '@playwright/test'
 
-export const test = base.extend<{ apiGuard: void }>({
+export const test = base.extend<{ apiGuard: void; movedHereSeeded: void; showMovedHere: boolean }>({
+  /**
+   * #3127: the one-time "Moved here" notes float over the toolbar, so every spec starts with them spent. A spec that
+   * tests them opts back in with `test.use({ showMovedHere: true })`.
+   */
+  showMovedHere: [false, { option: true }],
+  movedHereSeeded: [
+    async ({ context, showMovedHere }, use) => {
+      if (!showMovedHere) {
+        await context.addInitScript(() => {
+          try { localStorage.setItem('user:prefs:board-chrome-moved', JSON.stringify(['board-actions', 'view'])) } catch { /* blocked */ }
+        })
+      }
+      await use()
+    },
+    { auto: true },
+  ],
   apiGuard: [
     async ({ context }, use) => {
       const escaped = new Set<string>()

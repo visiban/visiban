@@ -80,6 +80,8 @@ Filters, Lanes and View each open a sheet from the bottom of the screen, titled 
 
 **Board actions menu (⋮):** see the header list above. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
+**"Moved here" notes (#3127):** if you knew the old toolbar, two one-time notes point to what moved. One sits on **Board actions ⋮** (Rename board, Board settings, Export board and Full history are there now), and after you dismiss it one sits on **View** (Cards, Children and Matrix are under **Show as**, switched with <kbd>M</kbd>). Only one shows at a time. A note never takes focus: <kbd>Esc</kbd> or **Got it** dismisses it, and so does opening its menu. Each shows once per browser (the browser remembers it; there is nothing to set up), and neither shows while the onboarding tour is running.
+
 ## Collapsed columns
 
 Click the chevron at the left of a column header (it appears on hover and on keyboard focus) to collapse the column to a narrow vertical strip. On a touch screen, open the column's ⋮ menu and choose **Collapse column** instead. When collapsed:

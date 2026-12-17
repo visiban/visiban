@@ -11,6 +11,13 @@ vi.mock('../api/computedValues', async (importOriginal) => ({
   getComputedValueResults: () => Promise.resolve([]),
 }))
 
+// #3127 — the one-time "Moved here" notes would take Esc and add a status region in every BoardView test, and many
+// files clear localStorage, so the hook is stubbed to "no note". movedHereNotes3127.test.tsx `vi.unmock`s it.
+vi.mock('../hooks/useMovedHereNotes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useMovedHereNotes')>()),
+  useMovedHereNotes: () => ({ current: null, dismiss: () => {} }),
+}))
+
 // A lane's Details open state is remembered per device (#2936); forget it between tests so one test's
 // open Details never reaches the next.
 afterEach(() => {

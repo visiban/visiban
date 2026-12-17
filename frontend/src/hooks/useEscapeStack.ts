@@ -111,6 +111,7 @@ function dispatch(e: KeyboardEvent): void {
  *   19.5 — Activity drawer filter popover (BoardActivityDrawer, #2316): returns false unless open
  *   19 — Activity drawer, Recent and Archived tabs (BoardActivityDrawer, #2274): non-modal, so below dropdowns, the View menu, inline fields and the bulk-delete confirm
  *   18 — movement-history slide-in (above the view-toggle's 15, below menus and dropdowns at 25)
+ *   16 — a one-time "Moved here" note (MovedHereNote, #3127): dismisses it; below every open menu, drawer and dialog, above the view toggle
  *   15 — view-toggle navigation (analytics → summary → board)
  *   14 — Children mode grid on the board (ChildrenModeView, #2370): leaves the grid, below the View menu's 25
  *   12 — focus mode (single-swimlane focus — above selection-clear, below view-toggle)
