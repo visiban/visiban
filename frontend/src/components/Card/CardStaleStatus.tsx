@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Card, Column } from "../../types";
 import { agingReference } from "../../utils/agingTint";
-import { effectiveStaleDays, staleSourceLabel } from "../../utils/staleness";
+import { effectiveStaleDays, staleSummary } from "../../utils/staleness";
 import { formatDateStr, todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 
@@ -44,9 +44,7 @@ export default function CardStaleStatus({ card, column, boardStalenessDays, user
     <p ref={ref} tabIndex={-1} data-testid="card-stale-status" className="text-xs text-fg-secondary rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
       <span className="font-semibold text-fg">Status:</span>{" "}
       {`In ${column.name} for ${days} ${days === 1 ? "day" : "days"}, since ${date}. `}
-      {limit === null
-        ? "This column never goes stale."
-        : `${card.is_stale ? "Stale" : "Goes stale"} after ${limit} days (${staleSourceLabel(column.staleness_source)}).`}
+      {`${staleSummary(limit, column.staleness_source, card.is_stale ? "stale" : "fresh")}.`}
       {" Age counts from when the card entered the column."}
     </p>
   );

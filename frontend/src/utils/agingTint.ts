@@ -152,7 +152,7 @@ export function formatAgingTooltip(
   // card-face indicator. Optional so existing callers keep their output.
   manuallyBlocked = false,
   // #2913: names the column whose number applies and where it comes from.
-  column?: { name: string; sourceLabel: string }
+  column?: { name: string; summary: string }
 ): string | null {
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
@@ -169,7 +169,7 @@ export function formatAgingTooltip(
   } else {
     parts.push(`Idle ${aging.idleDays}d`, `stale at ${thresh}d`);
   }
-  if (column) parts.push(`${column.name}: ${column.sourceLabel}`, "age counts from entering the column");
+  if (column) parts.push(`${column.name}: ${column.summary}`, "age counts from entering the column");
   if (isStaleStage(aging.stage) && (blockerCount > 0 || manuallyBlocked)) {
     const byCards = blockerCount === 1 ? "1 card" : `${blockerCount} cards`;
     parts.push(

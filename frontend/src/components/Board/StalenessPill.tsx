@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
 import { daysText } from "../../utils/stalenessSettings";
-import { boardStaleDays } from "../../utils/staleness";
+import { boardStaleDays, staleFact, staleSummary } from "../../utils/staleness";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -53,7 +53,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
-        aria-label={never ? `${columnName}: never goes stale` : `${columnName}: stale after ${daysText(days)}, custom`}
+        aria-label={`${columnName}: ${staleFact(days)}`}
         data-testid="column-stale-pill"
         onClick={(e) => {
           e.stopPropagation();
@@ -75,7 +75,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
   );
   return (
     <>
-      <Tooltip content={`${never ? "Never goes stale" : `Stale after ${daysText(days)}`} (set on this column)`} disabled={rect !== null}>{button}</Tooltip>
+      <Tooltip content={staleSummary(days, "column")} disabled={rect !== null}>{button}</Tooltip>
       {rect && (
         <StalenessPopover
           columnName={columnName}
@@ -158,7 +158,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       }}
     >
       <h2 id={titleId} className="text-sm font-semibold text-fg">
-        {days === null ? "Never goes stale" : `Stale after ${daysText(days)}`}
+        {staleFact(days)}
       </h2>
       {days === null ? (
         <p className="text-xs text-fg-secondary">Cards in {columnName} show no Stale callout or aging cue, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>

@@ -20,17 +20,17 @@ describe("CardStaleStatus (#2918)", () => {
     vi.useFakeTimers();
     draw(card(), column(), 1);
     const row = screen.getByTestId("card-stale-status");
-    expect(row).toHaveTextContent(/In Review for 15 days, since \d\d\/\d\d\/\d{4}\. Stale after 14 days \(custom threshold\)\. Age counts from when the card entered the column\./);
+    expect(row).toHaveTextContent(/In Review for 15 days, since \d\d\/\d\d\/\d{4}\. Stale: no movement in 14 days \(set on this column\)\. Age counts from when the card entered the column\./);
     act(() => { vi.runAllTimers(); });
     expect(row).toHaveFocus();
   });
 
   it("covers not-yet-stale and never-stale columns", () => {
     const { unmount } = draw(card({ is_stale: false }), column({ staleness_source: "board" }));
-    expect(screen.getByTestId("card-stale-status")).toHaveTextContent("Goes stale after 14 days (board default).");
+    expect(screen.getByTestId("card-stale-status")).toHaveTextContent("Goes stale after no movement in 14 days (board default).");
     unmount();
     draw(card({ is_stale: false }), column({ effective_staleness_threshold_days: null, staleness_source: "never" }));
-    expect(screen.getByTestId("card-stale-status")).toHaveTextContent("This column never goes stale. Age counts from when the card entered the column.");
+    expect(screen.getByTestId("card-stale-status")).toHaveTextContent("Never goes stale (set on this column). Age counts from when the card entered the column.");
   });
 
   it.each([

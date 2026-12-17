@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { agingReference, agingTint, formatAgingTooltip } from "../utils/agingTint";
-import { staleSourceLabel } from "../utils/staleness";
+import { staleSourceLabel, staleSummary } from "../utils/staleness";
 import AgingCue from "../components/Card/AgingCue";
 
 const NOW = Date.parse("2026-06-30T12:00:00Z");
@@ -28,8 +28,8 @@ describe("column stale clock (#2918)", () => {
 
   it("names the column and the source in the tooltip", () => {
     const aging = agingTint("2026-06-15T12:00:00Z", 14, 50, NOW);
-    const text = formatAgingTooltip(aging, 14, 50, true, 0, false, { name: "Review", sourceLabel: staleSourceLabel("column") });
-    expect(text).toContain("the 14d threshold · Review: custom threshold · age counts from entering the column");
+    const text = formatAgingTooltip(aging, 14, 50, true, 0, false, { name: "Review", summary: staleSummary(14, "column", "stale") });
+    expect(text).toContain("the 14d threshold · Review: Stale: no movement in 14 days (set on this column) · age counts from entering the column");
     expect(staleSourceLabel("board")).toBe("board default");
   });
 

@@ -23,9 +23,32 @@ export function effectiveStaleDays(
   return column.is_done ? null : boardStalenessDays;
 }
 
-/** Where a column's number comes from, in words ("custom threshold" / "board default"). */
+/** Where a column's number comes from, in words. Never-stale is also set on the column. */
 export function staleSourceLabel(source: Column["staleness_source"]): string {
-  return source === "column" ? "custom threshold" : "board default";
+  return source === "column" || source === "never" ? "set on this column" : "board default";
+}
+
+/**
+ * The one wording of the stale fact (#3177), shared by the column header pill (tooltip, popover
+ * title, accessible name), the card's aging tooltip and the opened card's Status row, so the
+ * three never differ. It leads with what happened to the card ("No movement in 14 days"), not
+ * with threshold jargon; the source follows in `staleSummary`, and the full number-and-source
+ * explanation sits behind "Why is this stale?". `limit` is days, `null` = never stale.
+ * - `rule`: the column's rule; `stale`: a card past it; `fresh`: a card not there yet.
+ */
+export type StaleState = "rule" | "stale" | "fresh";
+
+export function staleFact(limit: number | null, state: StaleState = "rule"): string {
+  if (limit === null) return "Never goes stale";
+  const span = `${limit} ${limit === 1 ? "day" : "days"}`;
+  if (state === "stale") return `Stale: no movement in ${span}`;
+  if (state === "fresh") return `Goes stale after no movement in ${span}`;
+  return `No movement in ${span} makes a card stale`;
+}
+
+/** `staleFact` plus where the number comes from: "No movement in 14 days makes a card stale (set on this column)". */
+export function staleSummary(limit: number | null, source: Column["staleness_source"], state: StaleState = "rule"): string {
+  return `${staleFact(limit, state)} (${staleSourceLabel(source)})`;
 }
 
 /** A saved board default as the server applies it: a 0 stored before 1.3 reads
