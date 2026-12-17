@@ -965,6 +965,9 @@ def _validate_import_parent_settings(data):
 # it creates (see export_parity_registry.EXEMPT).
 _IMPORT_BOARD_BOOL_SETTINGS = (
     "enforce_wip_limits", "enforce_wip_hard", "show_wip_at_limit", "show_row_chip_field_names",
+    # #3174: the column-rules lock. Additive: a file without it imports with
+    # the lock off, which is how every earlier export behaves.
+    "always_show_column_rules",
 )
 _IMPORT_CARD_DENSITIES = ("comfortable", "standard", "dense")
 
@@ -5309,6 +5312,8 @@ class BoardImportExportMixin:
                         "card_density": drf_serializers.CharField(),
                         "show_wip_at_limit": drf_serializers.BooleanField(),
                         "show_row_chip_field_names": drf_serializers.BooleanField(),
+                        # #3174, additive.
+                        "always_show_column_rules": drf_serializers.BooleanField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),
@@ -5720,6 +5725,8 @@ class BoardImportExportMixin:
                 "card_density": board.card_density,
                 "show_wip_at_limit": board.show_wip_at_limit,
                 "show_row_chip_field_names": board.show_row_chip_field_names,
+                # #3174. Additive; an older importer ignores it.
+                "always_show_column_rules": board.always_show_column_rules,
                 "columns": [
                     {
                         "name": col.name,

@@ -137,6 +137,17 @@ export interface SiteConfig {
   maintenance_message: string;
 }
 
+/**
+ * #3174 — the closed set of one-time notices (first-meet tips and the upgrade
+ * note) a person can dismiss. Mirrors `UserNoticeDismissal.Key`.
+ */
+export type NoticeKey =
+  | "tip_sub_columns"
+  | "tip_tracks"
+  | "tip_entry_requirements"
+  | "upgrade_line"
+  | "upgrade_line_admin";
+
 export interface User {
   id: number;
   username: string;
@@ -186,6 +197,28 @@ export interface User {
    * send this field on PATCH are unaffected. See issue #183.
    */
   theme?: "system" | "dark" | "light";
+  /**
+   * #3174 — whether this person always sees a board's column rules (entry
+   * requirements and stale thresholds). null = has not chosen, which means
+   * "show a column's rules when a card is headed in" until a site-wide default
+   * exists. A board's `always_show_column_rules` lock wins over it. Written
+   * with PATCH /auth/me/. Optional: absent from a server older than 1.3.
+   */
+  show_column_rules?: boolean | null;
+  /**
+   * #3176 — whether the board Filters panel opens with Advanced expanded.
+   * Stored on the account so it follows the person across devices. Optional:
+   * absent from a server older than 1.3.
+   */
+  advanced_filters_open?: boolean;
+  /**
+   * #3174 — the one-time notices this person should not be shown, sorted.
+   * Read-only: dismiss one with `dismissNotice` (POST
+   * /auth/me/notices/<key>/dismiss/). The server also lists the upgrade-note
+   * keys for anyone not eligible for them. Optional: absent from a server
+   * older than 1.3.
+   */
+  dismissed_notices?: NoticeKey[];
   /** PK of the board to open automatically on login, or null if not set. */
   default_board_id?: number | null;
   /** Whether file uploads are enabled instance-wide. Reflects SiteSetting.uploads_enabled. */
@@ -2044,6 +2077,13 @@ export interface Board {
   /** #1923: a card's assignee (member) may force past a Block WIP/weight limit with a reason. Off by default; admin-only to change. */
   allow_assignee_override?: boolean;
   show_wip_at_limit: boolean;
+  /**
+   * #3174 — board lock: everyone on this board sees each column's rules all
+   * the time, whatever their own `User.show_column_rules` says. Display only;
+   * default false. Board admins write it with `patchBoard`. Optional: absent
+   * from a server older than 1.3.
+   */
+  always_show_column_rules?: boolean;
   /** #1418 — when false, swimlane row chips show field values without the `{name}:` label. */
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
@@ -2279,6 +2319,13 @@ export interface BoardFull {
   /** #1923: a card's assignee (member) may force past a Block WIP/weight limit with a reason. Off by default; admin-only to change. */
   allow_assignee_override?: boolean;
   show_wip_at_limit: boolean;
+  /**
+   * #3174 — board lock: everyone on this board sees each column's rules all
+   * the time, whatever their own `User.show_column_rules` says. Display only;
+   * default false. Board admins write it with `patchBoard`. Optional: absent
+   * from a server older than 1.3.
+   */
+  always_show_column_rules?: boolean;
   /** #1418 — when false, swimlane row chips show field values without the `{name}:` label. */
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */

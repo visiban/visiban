@@ -290,6 +290,23 @@ class Board(models.Model):
             "boards are unchanged."
         ),
     )
+    # Board lock for column rules (#3174). When on, everyone on this board sees
+    # each column's rules (entry requirements and stale thresholds) all the
+    # time, whatever their own ``User.show_column_rules`` says. Off by default,
+    # so the person's own switch decides. Presentation only: the rules are in
+    # every role's payload either way, and no write is gated on this. Rides
+    # ``board.updated`` so members pick up a change live. ``db_default`` for
+    # the rolling-deploy reason above (#1661).
+    always_show_column_rules = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "When enabled, everyone on this board sees each column's rules (entry "
+            "requirements and stale thresholds) all the time, overriding their own "
+            "'Show column rules' setting (#3174). Display only: it changes no rule and "
+            "no payload. Off by default."
+        ),
+    )
     # ``db_default`` as well as ``default``: AddField with only ``default`` drops
     # the column default after backfilling, so an older pod creating a board
     # mid-rolling-deploy (its INSERT omits this column) would hit NOT NULL.

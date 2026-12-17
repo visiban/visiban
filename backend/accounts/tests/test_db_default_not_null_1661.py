@@ -20,9 +20,11 @@ COLUMNS = [
     (User, "email_notif_due_soon"),
     (User, "email_notif_card_moved"),
     (User, "email_notif_comment_added"),
+    (User, "advanced_filters_open"),  # #3176
     (SiteSetting, "maintenance_mode"),
     (SiteSetting, "maintenance_message"),
     (Board, "show_wip_at_limit"),
+    (Board, "always_show_column_rules"),  # #3174
 ]
 
 

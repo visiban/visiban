@@ -10,7 +10,7 @@ vi.mock('../api/client', () => ({
 }))
 
 import client from '../api/client'
-import { getCurrentUser, getVersion, updateCurrentUser, logout, login, register, getAuthProviders, changePassword, getSiteConfig, resetSiteConfigShare, listTokens, createToken, revokeToken, getAdminInviteLinks, getAdminInviteLinksPage, createAdminInviteLink, revokeAdminInviteLink, getAdminBoardInviteLinks, revokeAdminBoardInviteLink, deactivateAdminUser, clearAdminUserLockout, getAdminUsers, verifyEmail, cancelPendingEmailChange, resendPendingEmailConfirmation, listConnectedAccounts, disconnectAccount, startConnectedAccount, dismissPendingConnect, completeTour, resetTour, updateDefaultBoard, searchUsers,
+import { getCurrentUser, getVersion, updateCurrentUser, logout, login, register, getAuthProviders, changePassword, getSiteConfig, resetSiteConfigShare, listTokens, createToken, revokeToken, getAdminInviteLinks, getAdminInviteLinksPage, createAdminInviteLink, revokeAdminInviteLink, getAdminBoardInviteLinks, revokeAdminBoardInviteLink, deactivateAdminUser, clearAdminUserLockout, getAdminUsers, verifyEmail, cancelPendingEmailChange, resendPendingEmailConfirmation, listConnectedAccounts, disconnectAccount, startConnectedAccount, dismissPendingConnect, completeTour, resetTour, updateDefaultBoard, searchUsers, dismissNotice, updateQuietDefaultsPrefs,
   requestPasswordReset, confirmPasswordReset, chooseUsername, getAdminSettings, patchAdminSettings, getAdminEmailSettings, patchAdminEmailSettings, sendAdminTestEmail, createAdminUser, patchAdminUser, sendAdminInviteEmail,
 } from '../api/auth'
 
@@ -334,6 +334,30 @@ describe('me/ patch helpers', () => {
     mockPatch.mockResolvedValue({ data: user })
     await updateDefaultBoard(null)
     expect(mockPatch).toHaveBeenCalledWith('/api/v1/auth/me/', { default_board_id: null })
+  })
+})
+
+describe('quiet-defaults preference helpers (#3174)', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('dismissNotice POSTs to the notice path with no body and returns undefined', async () => {
+    mockPost.mockResolvedValue({ status: 204, data: '' })
+    const result = await dismissNotice('tip_tracks')
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/me/notices/tip_tracks/dismiss/')
+    expect(result).toBeUndefined()
+  })
+
+  it('dismissNotice surfaces a failure to the caller', async () => {
+    mockPost.mockRejectedValue(new Error('404'))
+    await expect(dismissNotice('upgrade_line')).rejects.toThrow('404')
+  })
+
+  it('updateQuietDefaultsPrefs PATCHes only the fields given and returns the user', async () => {
+    const user = { id: 1, show_column_rules: null, advanced_filters_open: true }
+    mockPatch.mockResolvedValue({ data: user })
+    const result = await updateQuietDefaultsPrefs({ show_column_rules: null, advanced_filters_open: true })
+    expect(mockPatch).toHaveBeenCalledWith('/api/v1/auth/me/', { show_column_rules: null, advanced_filters_open: true })
+    expect(result).toEqual(user)
   })
 })
 

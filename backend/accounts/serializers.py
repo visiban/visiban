@@ -19,6 +19,8 @@ from .models import (
     PAT_SCOPES,
     PersonalAccessToken,
     User,
+    UserNoticeDismissal,
+    dismissed_notice_keys,
     get_uploads_enabled,
 )
 from . import instance_flags
@@ -957,6 +959,11 @@ class UserSerializer(serializers.ModelSerializer):
             "close_editor_on_enter",
             "has_completed_tour",
             "theme",
+            # Quiet defaults (#3174, #3176): the person's own column-rules
+            # switch (null = has not chosen) and whether Filters opens with
+            # Advanced expanded. Additive and optional on PATCH.
+            "show_column_rules",
+            "advanced_filters_open",
             "notif_card_assigned", "notif_mentioned", "notif_due_soon",
             "notif_card_moved", "notif_comment_added", "notif_board_invite",
             "notif_stale",
@@ -1040,6 +1047,14 @@ class CurrentUserSerializer(UserSerializer):
     # else its email), so the prompt can say *which* account it would
     # connect — a shared-browser safeguard. Null whenever the provider is.
     pending_connect_identity = serializers.SerializerMethodField()
+    # #3174: the one-time notices (first-meet tips, the upgrade note) this
+    # person should not be shown, sorted. Per-user, so not an instance flag.
+    # Read-only: a notice is dismissed with POST /auth/me/notices/<key>/dismiss/,
+    # one row per notice, so two tabs can never overwrite each other's
+    # dismissals the way a writable list would. The upgrade-note keys are also
+    # listed for anyone who joined after the upgrade (they never saw the old
+    # behavior); see accounts.models.dismissed_notice_keys.
+    dismissed_notices = serializers.SerializerMethodField()
 
     def get_uploads_enabled(self, obj) -> bool:
         return get_uploads_enabled()
@@ -1099,6 +1114,15 @@ class CurrentUserSerializer(UserSerializer):
     def get_pending_connect_identity(self, obj) -> str | None:
         return self._pending_connect(obj)[1]
 
+    @extend_schema_field(
+        serializers.ListField(
+            child=serializers.ChoiceField(choices=UserNoticeDismissal.Key.choices),
+            read_only=True,
+        )
+    )
+    def get_dismissed_notices(self, obj) -> list[str]:
+        return dismissed_notice_keys(obj)
+
     class Meta(UserSerializer.Meta):
         # ``is_superuser`` is here and never on UserSerializer, which is embedded
         # as the assignee, author and member of board and card payloads: whether
@@ -1117,6 +1141,7 @@ class CurrentUserSerializer(UserSerializer):
             "pending_email",
             "pending_connect_provider",
             "pending_connect_identity",
+            "dismissed_notices",
         ]
         read_only_fields = UserSerializer.Meta.read_only_fields + [
             "is_superuser",
@@ -1129,6 +1154,7 @@ class CurrentUserSerializer(UserSerializer):
             "pending_email",
             "pending_connect_provider",
             "pending_connect_identity",
+            "dismissed_notices",
         ]
 
 

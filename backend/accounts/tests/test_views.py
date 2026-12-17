@@ -448,6 +448,13 @@ class CurrentUserSerializerWritableFieldsTests(TestCase):
             "close_editor_on_enter",
             "has_completed_tour",
             "theme",
+            # #3174/#3176 — the person's own display preferences: whether
+            # column rules always show (tri-state, null = has not chosen) and
+            # whether Filters opens with Advanced expanded. Safe to expose:
+            # presentation only, they change nothing anyone else sees and gate
+            # no data.
+            "show_column_rules",
+            "advanced_filters_open",
             "notif_card_assigned",
             "notif_mentioned",
             "notif_due_soon",

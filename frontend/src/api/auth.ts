@@ -1,5 +1,5 @@
 import client from "./client";
-import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
+import type { User, NoticeKey, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -88,6 +88,20 @@ export const completeTour = () =>
 
 export const resetTour = (): Promise<void> =>
   client.patch("/api/v1/auth/me/", { has_completed_tour: false }).then(() => undefined);
+
+// #3174/#3176: the person's own quiet-defaults display preferences. Only the
+// fields sent change; show_column_rules accepts null to go back to "not
+// chosen" (follow the default).
+export const updateQuietDefaultsPrefs = (
+  data: Partial<Pick<User, "show_column_rules" | "advanced_filters_open">>,
+) => client.patch<User>("/api/v1/auth/me/", data).then((r) => r.data);
+
+// #3174: dismiss a one-time notice (first-meet tip or upgrade note) for this
+// account on every tab and device. 204 with no body, idempotent: refetch
+// getCurrentUser() (dismissed_notices) for the new state, or update it locally.
+// Not allowed in the public demo (shared account); keep demo dismissals local.
+export const dismissNotice = (key: NoticeKey): Promise<void> =>
+  client.post(`/api/v1/auth/me/notices/${encodeURIComponent(key)}/dismiss/`).then(() => undefined);
 
 export const searchUsers = (query: string) =>
   client.get<User[]>(`/api/v1/users/?search=${encodeURIComponent(query)}`).then((r) => r.data);
