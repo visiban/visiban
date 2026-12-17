@@ -66,6 +66,7 @@ import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
 import SectionSkeleton from "./SectionSkeleton";
 import { useKeyboardUp } from "../../hooks/useKeyboardUp";
+import { columnRulesById } from "../../utils/columnRulesLine";
 import { cardMoveAccess } from "../../utils/cardMoveAccess";
 import CardCommentComposer from "./CardCommentComposer";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
@@ -2018,6 +2019,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     { role, currentUserId: currentUser?.id ?? null, isModerator: canModifyOthers, demoMode, maintenanceBlocked: false },
     canEdit && !!onMoveCard,
   );
+  const moveRules = useMemo(() => columnRulesById(board), [board.columns, board.custom_field_definitions, board.staleness_threshold_days]);
   const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column });
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
@@ -3533,8 +3535,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
                 options={moveChoices(board.columns).map((c) => {
                   // A refused target stays selectable; its reason is the option's description (#2956).
-                  const refused = moveRefusals?.get(parseMoveChoice(c.value)?.columnId ?? -1);
-                  return { value: String(c.value), label: c.label, ...(refused ? { description: `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` } : {}) };
+                  const colId = parseMoveChoice(c.value)?.columnId ?? -1;
+                  const refused = moveRefusals?.get(colId);
+                  // #3198: each column's rules in one short line, whatever Show column rules says: this is the moment of choosing.
+                  const rules = moveRules.get(colId);
+                  const description = [refused ? `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` : "", rules ?? ""].filter(Boolean).join(". ");
+                  return { value: String(c.value), label: c.label, ...(description ? { description } : {}) };
                 })}
                 ariaDescribedBy={`${moveErrorId}-forecast`}
                 value={moveTargetColumn === null ? "" : moveTargetGates !== undefined ? `stop:${moveTargetColumn}:${moveTargetGates}` : String(moveTargetColumn)}

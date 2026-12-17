@@ -120,6 +120,7 @@ import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
 import HideFilterBarButton, { focusFiltersTrigger } from "./HideFilterBarButton";
 import BulkActionToolbar, { type BulkHeld } from "./BulkActionToolbar";
+import { columnRulesById } from "../../utils/columnRulesLine";
 import CardContextMenu, { type CardMenuAnchor, type CardMenuCloseReason } from "../Card/CardContextMenu";
 import CardDeleteConfirm from "../Card/CardDeleteConfirm";
 import { BOARD_SCROLL_SELECTOR, findBoardCardElement } from "../../hooks/useCardSheetPlacement";
@@ -6185,6 +6186,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
+            columnRules={columnRulesById(board)}
             initialSubmenu={cardMenu.submenu}
             reorder={menuCards.length === 1 ? [
               ...reorderChoices(cellOrderOf(board.cards, menuCards[0], filteredCardIds, board.columns.find((c) => c.id === menuCards[0].column))),

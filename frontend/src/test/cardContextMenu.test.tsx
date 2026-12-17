@@ -481,3 +481,21 @@ describe('Move submenu marks refused destinations (#2946)', () => {
     expect(within(none.sub).queryAllByTestId('move-refusal')).toHaveLength(0)
   })
 })
+
+describe('Move to… rules line (#3198)', () => {
+  afterEach(cleanup)
+
+  it('shows each column\'s rules under its name, described but not part of the name', () => {
+    const rules = new Map<number, string>(columns.map((c, i) => [c.id, i === 0 ? 'Needs Design link · Stale after 14 days' : 'No rules']))
+    renderMenu([makeCard()], member, { initialSubmenu: 'move', columnRules: rules })
+    const sub = screen.getByRole('menu', { name: 'Move to column' })
+    const first = within(sub).getByRole('menuitem', { name: columns[0].name })
+    expect(first).toHaveAccessibleDescription('Needs Design link · Stale after 14 days')
+    expect(within(sub).getAllByTestId('move-rules')).toHaveLength(columns.length)
+  })
+
+  it('without a rules map the list is unchanged', () => {
+    renderMenu([makeCard()], member, { initialSubmenu: 'move' })
+    expect(screen.queryByTestId('move-rules')).not.toBeInTheDocument()
+  })
+})

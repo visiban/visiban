@@ -655,7 +655,7 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
   const assigned = () => makeCard({ assignee: alex })
   const board = (role: BoardFull['current_user_role'], withAlex = true) => makeBoard({
     current_user_role: role,
-    members: [{ id: 5, user: me, role: role === 'site_admin' ? 'admin' : role, is_moderator: false, joined_at: '' }, ...(withAlex ? [{ id: 7, user: alex, role: 'member' as const, is_moderator: false, joined_at: '' }] : [])],
+    members: [{ id: 5, user: me, role: (role ?? 'member') as never, is_moderator: false, joined_at: '' }, ...(withAlex ? [{ id: 7, user: alex, role: 'member' as const, is_moderator: false, joined_at: '' }] : [])],
   })
   const facts = () => screen.getByRole('list', { name: 'Key facts' })
   beforeEach(() => {
