@@ -377,7 +377,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
               aria-describedby={ruleText(item) ? `card-menu-rules-${item.key}` : undefined}
               onClick={() => onAction(submenu.id, item.value)}
               onKeyDown={(e) => onSubKeyDown(e, i)}
-              className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition hover:bg-surface-hover flex items-center gap-2 ${
+              className={`group w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition hover:bg-surface-hover flex items-center gap-2 ${
                 item.italic ? "italic text-fg-tertiary hover:text-fg-secondary" : "text-fg-secondary"
               } ${MENU_ITEM_FOCUS_RING}`}
             >
@@ -385,7 +385,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
               <span className="min-w-0">
                 <span className="block truncate">{item.label}</span>
                 {/* aria-hidden here, read once as the item's description (aria-describedby may point at a hidden node). */}
-                {ruleText(item) && <span id={`card-menu-rules-${item.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-xs text-fg-tertiary">{ruleText(item)}</span>}
+                {ruleText(item) && <span id={`card-menu-rules-${item.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-xs text-fg-tertiary group-hover:text-fg-secondary">{ruleText(item)}</span>}
               </span>
               {(() => {
                 // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.

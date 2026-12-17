@@ -643,7 +643,7 @@ export default function CommandPalette({
                       <span className="flex flex-col min-w-0">
                         <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>{label}</span>
                         {/* aria-hidden here, read once as the option's description (aria-describedby may point at a hidden node). */}
-                        <span id={rulesId} aria-hidden="true" data-testid="move-rules" className="text-xs text-fg-tertiary break-words">{rulesLine}</span>
+                        <span id={rulesId} aria-hidden="true" data-testid="move-rules" className={`text-xs break-words ${isActive ? "text-fg-secondary" : "text-fg-tertiary"}`}>{rulesLine}</span>
                       </span>
                     ) : (
                       <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>

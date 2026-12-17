@@ -352,14 +352,15 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
                   role="menuitem"
                   onClick={() => handleMove(col.value)}
                   onKeyDown={(e) => handleMoveItemKeyDown(e, i)}
-                  aria-describedby={`bulk-move-rules-${col.key}`}
-                  className={`${TOUCH_TARGET} flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg ${MENU_ITEM_FOCUS_RING}`}
+                  aria-describedby={moveRules.has(parseMoveChoice(col.value)?.columnId ?? -1) ? `bulk-move-rules-${col.key}` : undefined}
+                  className={`group ${TOUCH_TARGET} flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
                   <span className="min-w-0">
                     <span className="block break-words">{col.label}</span>
                     {/* aria-hidden here, read once as the item's description (aria-describedby may point at a hidden node). */}
-                    <span id={`bulk-move-rules-${col.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-fg-tertiary">{moveRules.get(parseMoveChoice(col.value)?.columnId ?? -1)}</span>
+                    {/* group-hover lift: fg-tertiary on the hover fill is 4.04:1 in dark. */}
+                    {moveRules.has(parseMoveChoice(col.value)?.columnId ?? -1) && <span id={`bulk-move-rules-${col.key}`} aria-hidden="true" data-testid="move-rules" className="mt-0.5 block break-words text-fg-tertiary group-hover:text-fg-secondary">{moveRules.get(parseMoveChoice(col.value)?.columnId ?? -1)}</span>}
                   </span>
                 </button>
               ))}
