@@ -21,6 +21,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  */
 export const GIVE_WAY_LAST_STEP = 5;
 
+/**
+ * #3179 — the order above as data, the one place the Keyboard shortcuts dialog reads it from (docs/features/board.md
+ * § When the row runs short carries the same list). `step` is the value `useToolbarGiveWay` returns once that step has
+ * been taken; BoardView compares the live step against these numbers.
+ */
+export const GIVE_WAY_STEPS: readonly { step: number; text: string }[] = [
+  { step: 1, text: "the count shortens to N cards" },
+  { step: 2, text: "View's child-board hint becomes a badge" },
+  { step: 3, text: "quick filters drop their word" },
+  { step: 4, text: "the tabs take their own line" },
+  { step: 5, text: "the count hides and + Column becomes an icon" },
+];
+
+/** The same order as one sentence for the Keyboard shortcuts dialog. */
+export const giveWayOrderNote = (): string =>
+  `When the toolbar runs short it gives way in this order, whatever the window width: ${GIVE_WAY_STEPS.map((s, i) => `${i + 1}. ${s.text}`).join("; ")}. Filters, Lanes, View and Clear never give way, and every control that does keeps its button, its name for a screen reader and its tooltip; the view tabs keep B, S, H and A.`;
+
 export function useToolbarGiveWay(rowEl: HTMLElement | null, enabled: boolean, contentKey: string): number {
   const [step, setStep] = useState(0);
   // needAt[s]: the row's scrollWidth when it overflowed at step s. Cleared when the content changes, so a shorter

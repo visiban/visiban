@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { useState } from 'react'
-import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from '../hooks/useToolbarGiveWay'
+import { useToolbarGiveWay, GIVE_WAY_LAST_STEP, GIVE_WAY_STEPS, giveWayOrderNote } from '../hooks/useToolbarGiveWay'
 import { BoardCountStatus, ToolbarShowChips } from '../components/Board/ShowChips'
 
 // #3123 — the give-way order is measured, not set by breakpoint. jsdom lays nothing out, so the row's widths are
@@ -173,5 +173,20 @@ describe('give-way states of the counts and quick filters (#3123)', () => {
   it('a count of one reads "1 card" in the accessible name', () => {
     render(<ToolbarShowChips active={[]} counts={{ ...counts, due_soon: 1 }} onChange={() => {}} />)
     expect(screen.getByRole('button', { name: 'Due soon, 1 card' })).toBeInTheDocument()
+  })
+})
+
+describe('the documented give-way order (#3179)', () => {
+  it('lists one entry per step, in step order, ending at the last step', () => {
+    expect(GIVE_WAY_STEPS.map((s) => s.step)).toEqual([1, 2, 3, 4, 5])
+    expect(GIVE_WAY_STEPS[GIVE_WAY_STEPS.length - 1].step).toBe(GIVE_WAY_LAST_STEP)
+  })
+
+  it('the shortcuts note names every step in order and what never gives way', () => {
+    const note = giveWayOrderNote()
+    const at = GIVE_WAY_STEPS.map((s) => note.indexOf(s.text))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(note).toContain('Filters, Lanes, View and Clear never give way')
   })
 })

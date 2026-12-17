@@ -338,6 +338,8 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 - The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
 - **+ Column** (board admins) appends a column.
 
+<a id="when-the-row-runs-short"></a>
+
 **When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
 
 1. The count shortens to **N cards** (point at it for the full text).
@@ -346,7 +348,9 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 4. The view tabs take their own line above the row.
 5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").
 
-**Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar.
+**Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar. The same order is listed under **Board** in the [Keyboard shortcuts](keyboard-shortcuts.md) dialog (<kbd>?</kbd>).
+
+Nothing that gives way loses its reach: the count's full text stays in its tooltip and its accessible name, a quick filter keeps its button and its name, **+ Column** keeps its button and its "Add column" name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
 
 <a id="the-tabs-row-tucks-away-while-you-scroll"></a>
 
