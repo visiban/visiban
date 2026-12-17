@@ -1204,7 +1204,7 @@ export default function FilterPanel({
                   </span>
                 </button>
               </h3>
-              {advSummary && <p data-testid="filter-panel-advanced-summary" title={advSummary} className="px-2 pb-1 text-sm text-fg-secondary truncate">{advSummary}</p>}
+              {advSummary && <p data-testid="filter-panel-advanced-summary" className="px-2 pb-1 text-sm text-fg-secondary break-words">{advSummary}</p>}
               <div id={`${id}-adv-body`} hidden={!advancedOpen} className="space-y-0.5">
                 {advancedOpen && (
                   <>

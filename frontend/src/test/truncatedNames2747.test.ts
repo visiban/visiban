@@ -199,6 +199,8 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'hl(h.name, nameNeedle)', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'cur ?? "Any"', 1, 'min-w-[8ch]'],
+  // #3199: the collapsed Advanced summary is user-authored text (labels, parent, field values); it wraps, with no title.
+  ['components/Board/FilterPanel.tsx', '{advSummary}', 1, 'break-words'],
   ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-0 break-words'],
   ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
