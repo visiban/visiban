@@ -3946,7 +3946,7 @@ Live stale and blocked card counts for several boards in one call, for Home's bo
 | `computed_at` | string | When the counts were computed (ISO 8601). |
 | `results` | array | One entry per accessible board asked for, in the order of `ids` (first occurrence of a repeated id). |
 | `results[].board` | integer | Board id. |
-| `results[].stale` | integer | Open cards past their column's staleness threshold, counted from column entry. The same rule as the `stale` count in [`health_computed_counts`](#get-apiv1boardsid) and as a card's `is_stale` outside done columns. |
+| `results[].stale` | integer | Open cards past their column's staleness threshold, counted from column entry (or, for a card released from planned, from its release if that is later). The same rule as the `stale` count in [`health_computed_counts`](#get-apiv1boardsid) and as a card's `is_stale` outside done columns. |
 | `results[].blocked` | integer | Open cards blocked by hand or by an active blocking card on the same board. |
 
 - An open card is one that is not archived and not in a done column.
