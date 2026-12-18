@@ -5290,7 +5290,8 @@ describe('BoardView card actions (#2059)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
     fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
     expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
-    expect(onPreviewingChange).toHaveBeenLastCalledWith(true)
+    // The report is a passive effect: findByText can resolve on the DOM commit before it flushes.
+    await waitFor(() => expect(onPreviewingChange).toHaveBeenLastCalledWith(true))
     onPreviewingChange.mockClear()
     unmount()
     expect(onPreviewingChange).toHaveBeenCalledTimes(1)
