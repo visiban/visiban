@@ -48,6 +48,17 @@ describe('AddColumnModal', () => {
     expect(vi.mocked(createColumn).mock.calls[0][1]).toMatchObject({ wip_limit: undefined, weight_limit: undefined })
   })
 
+  it('sends a WIP limit of 0 as no limit (#3245)', async () => {
+    vi.mocked(createColumn).mockResolvedValue(col as never)
+    const user = userEvent.setup()
+    setup()
+    await user.type(screen.getByPlaceholderText('e.g. In Progress'), 'Doing')
+    await user.type(screen.getByPlaceholderText('e.g. 5'), '0')
+    await user.click(screen.getByRole('button', { name: 'Add Column' }))
+    await waitFor(() => expect(createColumn).toHaveBeenCalled())
+    expect(vi.mocked(createColumn).mock.calls[0][1]).toMatchObject({ wip_limit: undefined })
+  })
+
   it('shows an error and stays open when the API fails', async () => {
     vi.mocked(createColumn).mockRejectedValue(new Error('boom'))
     const user = userEvent.setup()
