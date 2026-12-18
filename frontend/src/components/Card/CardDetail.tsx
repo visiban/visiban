@@ -3551,7 +3551,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                   <CardCommentComposer
                     idSuffix="thread"
                     tourStep="comment-composer"
-                    className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
+                    className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
                     value={commentBody}
                     onChange={setCommentBody}
                     onSubmit={handleComment}
