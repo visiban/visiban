@@ -21,21 +21,27 @@ export const computedValueKey = (definitionId: number, laneId: number) => `${def
 export { computedValueGroupKey };
 
 /**
- * What a definition's number depends on: everything but its label, position and placement.
- * The grouping is part of it (#2664): a widget regrouped from column to swimlane is a new table.
- * A result carries only the definition id, so the hook stamps each read with these and shows
- * a number only under the content it was read for (a rename keeps the number on screen).
+ * The `version` of every definition, by id, as one string, so a memo compares by value.
+ * The server hashes what a definition's number depends on (calculation, field, scope, filter
+ * mode, grouping; not the label, position or placement) and puts the same hash on each result
+ * (#3228). The hook shows a number only under the definition version it was computed for: a
+ * rename keeps the number on screen, and a result that answers a newer edit than the definitions
+ * this tab holds (another admin's edit, its `computed_value.updated` still on the way) waits for
+ * them instead of showing a new number under the old label.
+ *
+ * A missing `version` reads as null on both sides (a server from before #3228, mid-upgrade, or a
+ * test double that omits it), so such reads match each other and nothing else.
  */
-export function computedValueContentKey(def: ComputedValueDefinition): string {
-  return [def.aggregate, def.field, def.card_scope, def.scope_label, def.scope_column_ids.join(","), def.filter_mode, def.group_by, def.group_field ?? ""].join("|");
-}
+const versionSignature = (definitions: readonly ComputedValueDefinition[] | null) =>
+  JSON.stringify((definitions ?? []).map((d) => [d.id, d.version ?? null]));
 
-type Stamped = { key: string; byId: Map<number, ComputedValueResult>; content: Map<number, string> };
+type Stamped = { key: string; byId: Map<number, ComputedValueResult> };
 
 export interface ComputedValueResultsState {
   /**
-   * By definition id. Null while the first read for the current filter is in flight. A definition
-   * whose content changed since its last read is left out (its lanes show placeholders).
+   * By definition id. Null while the first read for the current filter is in flight. A result
+   * whose `version` is not its definition's current one is left out (its lanes show placeholders)
+   * and is shown once the definitions catch up to it.
    */
   results: ReadonlyMap<number, ComputedValueResult> | null;
   failed: boolean;
@@ -47,7 +53,7 @@ export interface ComputedValueResultsState {
   refresh: () => void;
   /**
    * `computedValueKey`s whose number changed on the last re-read with the same filter and the
-   * same definition content: a filter change or a definition edit is not a card change.
+   * same definition version: a filter change or a definition edit is not a card change.
    */
   changed: ReadonlySet<string>;
 }
@@ -87,13 +93,8 @@ export function useComputedValueResults(
   placement: ComputedValuePlacement = "swimlane",
 ): ComputedValueResultsState {
   const enabled = definitions !== null && definitions.length > 0;
-  // One string, so the memo below and the stamp compare by value, not by array identity.
-  const contentSig = useMemo(
-    () => JSON.stringify((definitions ?? []).map((d) => [d.id, computedValueContentKey(d)])),
-    [definitions],
-  );
-  const contentRef = useRef(contentSig);
-  contentRef.current = contentSig;
+  // One string, so the memo below compares by value, not by array identity.
+  const versionSig = useMemo(() => versionSignature(definitions), [definitions]);
   const filterKey = `${boardId}|${filter === undefined ? "none" : filter === null ? "unavailable" : `filter:${filterCriteria}`}`;
   // The ids are not part of the key, but a new list under the same filter must still re-read.
   const filterIds = filter ? ("cards" in filter ? `c${filter.cards.join(",")}` : `h${filter.hidden.join(",")}`) : "";
@@ -134,8 +135,6 @@ export function useComputedValueResults(
       const seq = ++latest.current;
       const key = filterKey;
       const current = () => seq === latest.current && key === keyRef.current;
-      // The content each definition had when the read was made: the server answers for that, or newer.
-      const content = new Map(JSON.parse(contentRef.current) as [number, string][]);
       // Each instance reads one placement: a Summary widget never lands on a band, nor a band value on Summary (#2664).
       getComputedValueResults(boardId, filterRef.current ?? undefined, placement)
         .then((list) => {
@@ -149,7 +148,7 @@ export function useComputedValueResults(
               const old = prev.byId.get(r.id);
               if (!old) continue;
               // An edited definition (Sum to Maximum, follow to whole lane) is a new number, not a change.
-              if (prev.content.get(r.id) !== content.get(r.id)) { edited.add(r.id); continue; }
+              if (old.version !== r.version) { edited.add(r.id); continue; }
               if (placement === "summary") {
                 // A widget's cells are its groups, keyed by kind and id or choice.
                 const oldByKey = new Map((old.groups ?? []).map((g) => [computedValueGroupKey(r.id, g), g]));
@@ -180,8 +179,8 @@ export function useComputedValueResults(
             // A filter (or board) change: an underline from the previous filter's numbers is not about these.
             setChanged(NO_CHANGES);
           }
-          last.current = { key, byId, content };
-          setState({ key, byId, content });
+          last.current = { key, byId };
+          setState({ key, byId });
           setFailed(false);
         })
         .catch(() => {
@@ -215,15 +214,14 @@ export function useComputedValueResults(
   }, []);
 
   // A result read under another filter (or board) is never shown under this one, and a definition's
-  // number is shown only under the content it was read for.
+  // number is shown only under the definition version it was computed for (older or newer).
   const results = useMemo(() => {
     if (!state || state.key !== filterKey) return null;
-    const now = new Map(JSON.parse(contentSig) as [number, string][]);
-    let stale = false;
-    for (const id of state.byId.keys()) if (state.content.get(id) !== now.get(id)) stale = true;
-    if (!stale) return state.byId;
-    return new Map([...state.byId].filter(([id]) => state.content.get(id) === now.get(id)));
-  }, [state, filterKey, contentSig]);
+    const now = new Map(JSON.parse(versionSig) as [number, string | null][]);
+    const entries = [...state.byId];
+    if (entries.every(([id, r]) => (r.version ?? null) === now.get(id))) return state.byId;
+    return new Map(entries.filter(([id, r]) => (r.version ?? null) === now.get(id)));
+  }, [state, filterKey, versionSig]);
 
   return {
     results,

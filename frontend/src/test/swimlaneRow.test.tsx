@@ -1232,9 +1232,9 @@ describe('SwimlaneRow — swimlane values (#1851)', () => {
   const computedValues = {
     definitions: [1, 2, 3].map((id) => ({
       id, uid: `cv${id}`, label: `Value ${id}`, aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null,
-      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, group_by: 'swimlane' as const, group_field: null, show_on_share_link: false, position: id,
+      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, group_by: 'swimlane' as const, group_field: null, show_on_share_link: false, version: 'v1', position: id,
     })) as unknown as import('../types').ComputedValueDefinition[],
-    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: id, cards: id, without_number: 0 }] }])),
+    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, version: 'v1', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: id, cards: id, without_number: 0 }] }])),
     filterActive: false,
     changed: new Set<string>(),
     fields: [],

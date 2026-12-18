@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import SummaryView from "../components/Board/SummaryView";
 import SummaryWidgetTable from "../components/Board/SummaryWidgetTable";
 import SummaryWidgets, { type SummaryWidgetsProps } from "../components/Board/SummaryWidgets";
-import { computedValueContentKey, useComputedValueResults } from "../hooks/useComputedValueResults";
+import { useComputedValueResults } from "../hooks/useComputedValueResults";
 import type { BoardFull, ComputedValueDefinition, ComputedValueGroupResult, ComputedValueResult } from "../types";
 import {
   computedValueGroupKey, computedValueGroupName, computedValueSuffix, previewGroups, summaryWidgetMeta, summaryWidgetTotal,
@@ -40,13 +40,13 @@ const board = {
 const def = (id: number, extra: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition => ({
   id, uid: `u${id}`, position: id, label: `Widget ${id}`, aggregate: "sum", field: 5, card_scope: "all",
   scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "summary", group_by: "column", group_field: null, show_on_share_link: false,
-  created_at: "", updated_at: "", ...extra,
+  version: "v1", created_at: "", updated_at: "", ...extra,
 });
 const g = (kind: ComputedValueGroupResult["kind"], id: number | null, value: number | null, cards = 1, extra: Partial<ComputedValueGroupResult> = {}): ComputedValueGroupResult => ({
   kind, id, choice: null, value, cards, without_number: 0, ...extra,
 });
-const res = (id: number, groups: ComputedValueGroupResult[], group_by: ComputedValueResult["group_by"] = "column"): ComputedValueResult => ({
-  id, uid: `u${id}`, shown_only: false, lanes: [], group_by, groups,
+const res = (id: number, groups: ComputedValueGroupResult[], group_by: ComputedValueResult["group_by"] = "column", version = "v1"): ComputedValueResult => ({
+  id, uid: `u${id}`, version, shown_only: false, lanes: [], group_by, groups,
 });
 
 function table(props: Partial<Parameters<typeof SummaryWidgetTable>[0]> & { definition: ComputedValueDefinition }) {
@@ -108,11 +108,6 @@ describe("Summary widget utilities (#2664)", () => {
     expect(previewGroups({ ...base, group_by: "column", group_field: null }, board).map((x) => x.value)).toEqual([100, 20]);
     expect(previewGroups({ ...base, group_by: "swimlane", group_field: null }, board).map((x) => x.name)).toEqual(["EMEA", "APAC"]);
     expect(previewGroups({ ...base, group_by: "field", group_field: 5 }, board)).toEqual([]);
-  });
-
-  it("puts the grouping in the content key", () => {
-    expect(computedValueContentKey(def(1))).not.toBe(computedValueContentKey(def(1, { group_by: "swimlane" })));
-    expect(computedValueContentKey(def(1, { group_by: "field", group_field: 6 }))).not.toBe(computedValueContentKey(def(1, { group_by: "field", group_field: 7 })));
   });
 });
 
@@ -366,10 +361,12 @@ describe("useComputedValueResults placement (#2664)", () => {
     expect(result.current.changed.has("1:g:column:11")).toBe(false);
     let resolve: (v: ComputedValueResult[]) => void = () => {};
     getResults.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
-    rerender({ d: [def(1, { group_by: "swimlane" })], t: 2 });
+    // A regrouping is a new definition version on the server (#3228), so the column table's
+    // result no longer matches it.
+    rerender({ d: [def(1, { group_by: "swimlane", version: "v2" })], t: 2 });
     expect(result.current.results?.get(1)).toBeUndefined();
     await waitFor(() => expect(getResults).toHaveBeenCalledTimes(3));
-    await act(async () => { resolve([res(1, [g("swimlane", 1, 2)], "swimlane")]); });
+    await act(async () => { resolve([res(1, [g("swimlane", 1, 2)], "swimlane", "v2")]); });
     await waitFor(() => expect(result.current.results?.get(1)?.group_by).toBe("swimlane"));
   });
 

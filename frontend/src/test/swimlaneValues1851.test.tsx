@@ -24,13 +24,13 @@ const deal = { id: 6, name: "Deal", field_type: "number", number_prefix: "$", nu
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: `Value ${id}`, aggregate: "sum", field: 5, card_scope: "all", scope_label: null,
-    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, show_on_share_link: false, position: id,
+    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, show_on_share_link: false, version: "v1", position: id,
     ...overrides,
   } as ComputedValueDefinition;
 }
 
-function result(id: number, value: number | null, laneId = 20, withoutNumber = 0): ComputedValueResult {
-  return { id, uid: `cv${id}`, shown_only: false, group_by: "swimlane" as const, groups: [], lanes: [{ swimlane_id: laneId, value, cards: 3, without_number: withoutNumber }] };
+function result(id: number, value: number | null, laneId = 20, withoutNumber = 0, version = "v1"): ComputedValueResult {
+  return { id, uid: `cv${id}`, version, shown_only: false, group_by: "swimlane" as const, groups: [], lanes: [{ swimlane_id: laneId, value, cards: 3, without_number: withoutNumber }] };
 }
 
 function values(defs: ComputedValueDefinition[], results: ComputedValueResult[] | null, extra: Partial<BandComputedValues> = {}): BandComputedValues {
@@ -294,10 +294,10 @@ describe("useComputedValueResults: a number is shown only under the definition i
     let resolve: (v: ComputedValueResult[]) => void = () => {};
     getResults.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
     // Sum to Maximum: the 5 was a sum, so it must not sit beside the new label.
-    rerender({ d: [def(1, { aggregate: "max" })], t: 1 });
+    rerender({ d: [def(1, { aggregate: "max", version: "v2" })], t: 1 });
     expect(hook.current.results?.get(1)).toBeUndefined();
     await waitFor(() => expect(getResults).toHaveBeenCalledTimes(2));
-    await act(async () => { resolve([result(1, 3)]); });
+    await act(async () => { resolve([result(1, 3, 20, 0, "v2")]); });
     expect(hook.current.results?.get(1)?.lanes[0].value).toBe(3);
     expect(hook.current.changed.size).toBe(0);
   });
@@ -309,13 +309,13 @@ describe("useComputedValueResults: a number is shown only under the definition i
       initialProps: { d: [def(1), def(2)] },
     });
     await waitFor(() => expect(getResults).toHaveBeenCalledTimes(1));
-    rerender({ d: [def(1, { filter_mode: "whole_lane" }), def(2)] });
+    rerender({ d: [def(1, { filter_mode: "whole_lane", version: "v2" }), def(2)] });
     await act(async () => { resolve([result(1, 5), result(2, 7)]); });
     expect(hook.current.results?.get(1)).toBeUndefined();
     // The other value was read under its current content and stays.
     expect(hook.current.results?.get(2)?.lanes[0].value).toBe(7);
-    // A label is not content: renaming keeps the number on screen.
-    rerender({ d: [def(1, { filter_mode: "whole_lane" }), def(2, { label: "Renamed" })] });
+    // A label is not content (the server keeps the version): renaming keeps the number on screen.
+    rerender({ d: [def(1, { filter_mode: "whole_lane", version: "v2" }), def(2, { label: "Renamed" })] });
     expect(hook.current.results?.get(2)?.lanes[0].value).toBe(7);
   });
 

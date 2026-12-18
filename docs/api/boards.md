@@ -3752,6 +3752,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
 | `group_by` | string | no | *(#2664)* What `groups` in `results/` is broken down by: `"swimlane"` (default), `"column"` (the column, not its sub-columns) or `"field"` (the choices of `group_field`). A `"swimlane"` placement only accepts `"swimlane"` (`400` otherwise) |
 | `group_field` | integer \| null | no | *(#2664)* Id of a **dropdown** custom field on this board. Required when `group_by` is `"field"`; reset to `null` for any other `group_by`. The field type is checked only when the request sends `group_field`: a field retyped later keeps the widget, whose `groups` is then empty. Deleting the field deletes the widget and sends `computed_value.deleted` |
 | `show_on_share_link` | boolean | no | *(since #3224)* Optional, default `false`. `true` shows the value's per-lane numbers to share-link visitors in the `computed_values` key of [`GET /api/share/{token}/`](#get-apisharetoken). Only a swimlane value can opt in: `true` on a `placement: "summary"` widget is a `400` (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`) |
+| `version` | string | yes | *(since #3228)* A 16-character hex hash of what the value's number depends on: `aggregate`, `field`, `card_scope`, `scope_label`, `scope_column_ids` (as a set), `filter_mode`, `group_by` and `group_field`. Not the label, position, placement, `show_on_share_link` or timestamps, so a rename keeps it. Each entry of [`results/`](#get-apiv1boardsidcomputed-valuesresults) carries the `version` it was computed for; show a result only under a definition with the same `version`. Compare it as an opaque string: how it is computed may change |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 | `updated_at` | string | yes | ISO 8601 last-update timestamp |
 
@@ -3771,6 +3772,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
   "group_by": "swimlane",
   "group_field": null,
   "show_on_share_link": false,
+  "version": "5f0c2e9a41d7b386",
   "created_at": "2026-11-20T14:02:11.482913Z",
   "updated_at": "2026-11-20T14:02:11.482913Z"
 }
@@ -3820,11 +3822,14 @@ Every definition's value for every swimlane of the board, computed on the server
 
 Send at most one of the two. Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `"whole_lane"` definitions ignore the list. Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
 
+*(since #3228)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds; hold that entry back until the definitions catch up, rather than showing the new number under the old label.
+
 ```json
 [
   {
     "id": 12,
     "uid": "3a9f1c2d7e4b8a05",
+    "version": "5f0c2e9a41d7b386",
     "shown_only": false,
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},

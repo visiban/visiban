@@ -296,6 +296,11 @@ from 1.3.0 GA. Deleting the
 label a computed value is scoped to clears its `scope_label` and sends one
 `computed_value.updated` per computed value after `label.deleted`.
 
+The definition objects carry `version` *(since #3228)*, and each `results/` entry carries the
+`version` it was computed for. A results read can land before the `computed_value.updated` it
+follows from: show a result only under a definition with the same `version`, and hold it until
+the event (or a definitions re-read) brings the definition up to it.
+
 !!! warning "Admin-only values never travel over the board channel"
     A board's WebSocket group holds every role at once, so every `swimlane.updated`
     payload is built from the **public** swimlane serializer. A field defined with
