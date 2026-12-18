@@ -106,7 +106,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, serverLaneSortValues, wholeLaneSortKeys, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -3641,6 +3641,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [filteredCardIds, board.cards, renderHiddenSwimlaneIds],
   );
 
+  // #3225 — a Card count or Sum sort reads the number the band draws (the server's), not the loaded cards.
+  const laneSortServerValues = useMemo(
+    () => (valuesFailed ? undefined : serverLaneSortValues(bandValueDefinitions, valueResults.results)),
+    [valuesFailed, bandValueDefinitions, valueResults.results],
+  );
+  const laneSortWholeLane = useMemo(() => wholeLaneSortKeys(bandValueDefinitions), [bandValueDefinitions]);
   // #2698 — the per-viewer lane sort (URL state only; never a write).
   const laneSort = useLaneSort({
     swimlanes: board.swimlanes,
@@ -3650,6 +3656,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     cards: board.cards,
     columns: board.columns,
     shownCardIds: filteredCardIds,
+    serverValues: laneSortServerValues,
+    serverWholeLane: laneSortWholeLane,
     searchParams,
     setSearchParams,
   });
@@ -4226,8 +4234,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2663 / #1851 — lane fields yield first: K comes from the width the visible values leave (one slot each).
   const laneBandSlots = Math.max(BAND_DEFAULT_COUNT, bandSlots - Math.min(bandValueDefinitions.length, COMPUTED_VALUE_BAND_VISIBLE));
   // #1851 — a band with values can wrap past --board-band-h, so the scroll padding reads the tallest band.
-  // A fresh token whenever the set of mounted bands, or what they show, may have changed.
-  const bandLayoutKey = useMemo(() => ({}), [bandComputedValues, board.swimlanes, viewPrefs, filteredCardIds]); // eslint-disable-line react-hooks/exhaustive-deps -- the deps are the trigger; the token carries no data
+  // A fresh token whenever the set of mounted bands, or what they show, may have changed; lanes the lane
+  // filter rules hide are not mounted, so clearing a rule must re-collect the bands that reappear (#3226).
+  const bandLayoutKey = useMemo(() => ({}), [bandComputedValues, board.swimlanes, viewPrefs, filteredCardIds, renderHiddenSwimlaneIds]); // eslint-disable-line react-hooks/exhaustive-deps -- the deps are the trigger; the token carries no data
   useTallestBandVar(scrollEl, bandComputedValues !== null, bandLayoutKey);
 
   // Custom collision detection: restrict candidates by the type of item being dragged

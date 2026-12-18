@@ -315,16 +315,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const detailsOpen = showFieldToggle && fieldsOpen;
   // #1851 — swimlane values may wrap (8 values with +N open), so a band holding them grows past
   // --board-band-h instead of running off the board edge. The Details panel sticks under the band,
-  // so it follows the band's measured height rather than the fixed variable, and so does the
-  // old-slot outline a lane drag draws over the band.
+  // so it follows the band's measured height rather than the fixed variable. (A lane being dragged is
+  // collapsed, so its old-slot outline never meets a wrapped band and needs no measurement, #3226.)
   const hasBandValues = !collapsed && !noMatch && !!computedValues && computedValues.definitions.length > 0;
   // The lane sort's keys for the values the band draws (#2714): a Sum or Card count sort must not repeat one.
   const bandValueKeys = new Set<string>(hasBandValues && computedValues ? computedValues.definitions.flatMap((d) => d.aggregate === "sum" && d.field !== null ? [`sum:${d.field}`] : d.aggregate === "count" && d.field === null ? ["card_count"] : []) : []);
   const [bandEl, setBandEl] = useState<HTMLDivElement | null>(null);
   const [bandHeight, setBandHeight] = useState<number | null>(null);
-  const laneDragging = !!laneDragCue;
   useLayoutEffect(() => {
-    if (!bandEl || !hasBandValues || !(detailsOpen || laneDragging) || typeof ResizeObserver === "undefined") {
+    if (!bandEl || !hasBandValues || !detailsOpen || typeof ResizeObserver === "undefined") {
       setBandHeight(null);
       return;
     }
@@ -333,7 +332,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     const ro = new ResizeObserver(measure);
     ro.observe(bandEl);
     return () => ro.disconnect();
-  }, [bandEl, hasBandValues, detailsOpen, laneDragging]);
+  }, [bandEl, hasBandValues, detailsOpen]);
 
   const startRenaming = () => {
     setDraft(swimlane.name);
@@ -477,8 +476,6 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         <div className="relative h-0 z-[11] pointer-events-none" aria-hidden="true" data-testid="lane-old-slot">
           <div
             className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2"
-            // #1851: a band showing swimlane values can wrap taller than --board-band-h; frame what is there.
-            style={bandHeight !== null ? { height: bandHeight } : undefined}
           >
             <span className="text-xs text-fg-secondary bg-canvas rounded px-1.5">{laneDragCue.was}</span>
           </div>
@@ -577,7 +574,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               className="min-w-0 w-48 text-[17px] font-semibold bg-sunken text-fg border border-primary-emphasis rounded px-1 py-0 outline-none"
             />
           ) : (
-            <span className="relative min-w-0 max-w-full flex">
+            <span className="relative min-w-[min(14ch,100%)] max-w-full flex">
             <span
               // #2663: on a one-line band the name stops at 24rem so a long one cannot push the
               // fields and stats to a second line.
