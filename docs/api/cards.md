@@ -1973,7 +1973,7 @@ ids only. `card.parent_changed` is also sent when a parent is renamed, moved to
 another column or lane, archived or restored, or when its board, column or lane
 is renamed (#2416, one frame per child board; since #2500 a Django-admin rename sends it too). `card.children_changed` is also
 sent when a child changes a rollup state (#2210), and `card.children_bulk_changed {parent_ids}` (#2500) when a child-board column's
-`is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected. Since #2654 `card.children_changed` is also sent when a live child's title or assignee changes, and `card.children_bulk_changed {parent_ids: []}` when a child board's name, WIP enforcement or columns change (names no parent; re-read Children mode). See [WebSockets](websockets.md).
+`is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected. Since #2654 `card.children_changed` is also sent when a live child's title or assignee changes, and `card.children_bulk_changed {parent_ids: []}` when a child board's name, WIP enforcement or columns change (names no parent; re-read Children mode), including since #3244 a column's stale rule, its entry requirements, or the name of a field they name. See [WebSockets](websockets.md).
 
 ---
 

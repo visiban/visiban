@@ -714,7 +714,8 @@ test.describe('board phone layout', () => {
     const lane = {
       ...SWIMLANE,
       name: 'North America with a long lane name that wraps on a phone',
-      wip_limit: 0,
+      // A real limit (a swimlane's is at least 1; 0 would be no limit, #3245).
+      wip_limit: 1,
       custom_field_values: [{ field_definition: 1, value: 'Avery Brooks' }, { field_definition: 2, value: '600000' }, { field_definition: 3, value: 'West' }, { field_definition: 4, value: 'Enterprise' }],
     }
     const board = { ...BOARD_FULL, swimlanes: [lane], swimlane_custom_field_definitions: [def(1, 'Owner'), def(2, 'Quota', 'number'), def(3, 'Region'), def(4, 'Segment')] }
@@ -725,7 +726,7 @@ test.describe('board phone layout', () => {
     await expect(details).toContainText('Avery Brooks')
     await expect(details).toContainText('600000')
     await expect(details).not.toContainText('West')
-    await expect(band.getByTestId('swimlane-limit-stat')).toHaveText(/WIP \d+ \/ 0 over/)
+    await expect(band.getByTestId('swimlane-limit-stat')).toHaveText(/WIP \d+ \/ 1/)
     // One collapse target, at least 44px tall; the second line is outside it.
     const toggle = band.getByRole('button', { name: /Collapse lane/ })
     await expect(band.getByRole('button', { name: /(Collapse|Expand) lane/ })).toHaveCount(1)

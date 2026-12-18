@@ -1,3 +1,5 @@
+import { activeWipLimit } from "./wipLimit";
+
 /**
  * The compact column header (#2926) keeps one visible line: name, count, WIP and weight
  * (`13/23 · W 45/81`) and a marker for over-limit or entry-requirement state. Everything
@@ -20,7 +22,8 @@ export interface ColumnStats {
 const cardsWord = (n: number) => (n === 1 ? "card" : "cards");
 
 function derived(s: ColumnStats) {
-  const hasLimit = s.wipLimit !== null && s.wipLimit > 0;
+  // A limit of 0 is no limit (#3245), the one rule in `activeWipLimit`.
+  const hasLimit = activeWipLimit(s.wipLimit) !== null;
   const overWip = hasLimit && s.cardCount > (s.wipLimit as number);
   const overWeight = s.weightLimit !== null && s.totalWeight > s.weightLimit;
   return { hasLimit, overWip, overWeight };

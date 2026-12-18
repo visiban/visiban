@@ -69,14 +69,15 @@ class ColumnWipLimitBoundaryTests(TestCase):
 
     @patch(PATCH_BROADCAST)
     def test_column_wip_limit_zero(self, _):
-        """WIP limit of 0 is a valid value (stored as-is)."""
+        """A WIP limit of 0 is accepted and means no limit, so it is stored as null (#3245)."""
         resp = self.client.patch(
             f"/api/v1/boards/{self.board.id}/columns/{self.col.id}/",
             {"wip_limit": 0},
         )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIsNone(resp.json()["wip_limit"])
         self.col.refresh_from_db()
-        self.assertEqual(self.col.wip_limit, 0)
+        self.assertIsNone(self.col.wip_limit)
 
     @patch(PATCH_BROADCAST)
     def test_column_wip_limit_large_value(self, _):

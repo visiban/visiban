@@ -717,6 +717,21 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
 
         return effective_stale_threshold(obj)
 
+    def validate_wip_limit(self, value):
+        """A WIP limit of 0 (or below) means no limit, stored as null (#3245).
+
+        The owner's ruling: 0 is "no limit", which is what the board header and
+        the card Children tab always showed, while the server enforced it as a
+        column that accepts nothing. Storing null keeps every reader (REST, the
+        MCP server, export, the Children read) on one value; enforcement also
+        treats a stored 0 as no limit (``services.cards.active_wip_limit``) for
+        rows written before this. Normalized rather than refused so a client
+        that sends 0 for "none" keeps working.
+        """
+        from .services.cards import active_wip_limit
+
+        return active_wip_limit(value)
+
     @extend_schema_field({"type": "string", "enum": ["board", "column", "never", "done"]})
     def get_staleness_source(self, obj):
         from .services.staleness import staleness_source

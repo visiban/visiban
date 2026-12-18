@@ -3,6 +3,7 @@ import type { Column, ColumnPolicy, ColumnPolicyMode } from "../types";
 import type { CriterionDraft } from "../components/Board/ColumnPolicyEditor";
 import { policyFromDraft } from "../utils/columnPolicy";
 import { savedColumnStaleness } from "../utils/stalenessSettings";
+import { activeWipLimit } from "../utils/wipLimit";
 
 /** The sections of Column settings saved by its one footer Save (#3115). Stage joins the same save from its own panel (#3116). */
 export type DraftSection = "general" | "limits" | "entering" | "completion";
@@ -45,7 +46,8 @@ export function sectionsFromColumn(column: Column): ColumnDraftSections {
   return {
     general: { name: column.name, color: column.color, allowCardCreation: column.allow_card_creation },
     limits: {
-      wipLimit: column.wip_limit?.toString() ?? "",
+      // A stored 0 is no limit (#3245), so it opens as an empty field.
+      wipLimit: activeWipLimit(column.wip_limit)?.toString() ?? "",
       weightLimit: column.weight_limit?.toString() ?? "",
       staleDays: stale.days,
       neverStale: stale.never,

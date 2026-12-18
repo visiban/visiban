@@ -164,8 +164,10 @@ class MoveSchemaContractTests(TestCase):
         self._assert_matches_documented_response(resp.json(), 400)
 
     def test_wip_limit_exceeded_response_matches_documented_409_schema(self):
-        self.col_b.wip_limit = 0
+        # A limit of 1 with one card in it: a limit of 0 is no limit (#3245).
+        self.col_b.wip_limit = 1
         self.col_b.save(update_fields=["wip_limit"])
+        Card.objects.create(board=self.board, column=self.col_b, swimlane=self.swim_x, title="Full")
         self.board.enforce_wip_limits = True
         self.board.save(update_fields=["enforce_wip_limits"])
 

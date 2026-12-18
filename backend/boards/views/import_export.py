@@ -57,6 +57,7 @@ from groups.health import valid_health_status
 from .. import broadcast as _broadcast
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
+from ..services.cards import active_wip_limit
 from ..services.date_shift import shift_board_dates
 from ..services.staleness import parse_staleness_days
 from ..permissions import SITE_ADMIN, group_derived_board_roles
@@ -3758,7 +3759,8 @@ class BoardImportExportMixin:
                     name=col["name"],
                     position=col.get("position", i),
                     color=_import_color(col, "#6B7280", skipped),
-                    wip_limit=col.get("wip_limit"),
+                    # 0 means no limit (#3245): stored as null, as a REST write stores it.
+                    wip_limit=active_wip_limit(col.get("wip_limit")),
                     weight_limit=col.get("weight_limit"),
                     allow_card_creation=col.get("allow_card_creation", i == 0),
                     is_done=col.get("is_done", False),

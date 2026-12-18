@@ -30,7 +30,8 @@ for what is a documentation-only change.
 COLUMN_WIP_LIMIT = (
     "Enforcement: binding on every API card write path except board import. "
     "Maximum number of active (non-archived) cards in this column; null means "
-    "unlimited. Moving a card into the column, creating a card in it, and "
+    "unlimited. A write of 0 or less is stored as null (no limit), and a stored 0 "
+    "is never enforced. Moving a card into the column, creating a card in it, and "
     "restoring an archived card into it return 409 at the limit when the "
     "board's enforce_wip_limits or enforce_wip_hard is on. Board import (JSON, "
     "CSV, Trello) restores a board as exported and is not checked, so an "

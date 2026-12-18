@@ -251,6 +251,98 @@ class ChildBoardEditPingTests(_Fixture):
         bc.assert_not_called()
 
 
+class RulesLinePingTests(_Fixture):
+    """Every write that changes a child-board column's rules line pings the parent board (#3244).
+
+    The Children Move dialog shows each column's rules line (#3218): its entry
+    requirements by field name, its WIP limit and its stale rule. Each write
+    below changes that line and sends ONE ids-free
+    ``card.children_bulk_changed {"parent_ids": []}`` per parent board, on
+    commit; the same write that changes nothing the line shows sends none.
+    """
+
+    def setUp(self):
+        super().setUp()
+        from boards.models import ColumnEntryRequirement, CustomFieldDefinition
+
+        self.design = CustomFieldDefinition.objects.create(
+            board=self.cboard, name="Design link", field_type="text", position=0,
+        )
+        self.loose_field = CustomFieldDefinition.objects.create(
+            board=self.cboard, name="Unnamed by any rule", field_type="text", position=1,
+        )
+        ColumnEntryRequirement.objects.create(column=self.doing, field_definition=self.design, operator="filled")
+
+    def bulk_only(self, frames):
+        return self.only(frames, CHILDREN, BULK)
+
+    def expect_one_bulk(self, frames, msg=None):
+        self.assertEqual(self.bulk_only(frames), [(self.pboard.pk, BULK, {"parent_ids": []})], msg)
+
+    def test_column_stale_rule_edits_ping_each_parent_board_once(self):
+        for body in ({"staleness_threshold_days": 9}, {"never_stale": True}):
+            frames = self.sent(lambda: client_for(self.owner).patch(
+                f"/api/v1/boards/{self.cboard.pk}/columns/{self.doing.pk}/", body, format="json",
+            ))
+            self.expect_one_bulk(frames, body)
+
+    def test_board_default_stale_threshold_edit_pings_each_parent_board_once(self):
+        days = (self.cboard.staleness_threshold_days or 0) + 3
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/", {"staleness_threshold_days": days}, format="json",
+        ))
+        self.expect_one_bulk(frames)
+        self.assertNotIn(str(days), repr(self.bulk_only(frames)))
+
+    def test_entry_requirements_put_pings_once_and_an_unchanged_put_pings_nothing(self):
+        url = f"/api/v1/boards/{self.cboard.pk}/columns/{self.todo.pk}/entry-requirements/"
+        body = {"requirements": [{"field_uid": self.design.uid, "operator": "filled"}]}
+        frames = self.sent(lambda: client_for(self.owner).put(url, body, format="json"))
+        self.expect_one_bulk(frames)
+        # The same rows again change nothing the line shows.
+        frames = self.sent(lambda: client_for(self.owner).put(url, body, format="json"))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_renaming_a_field_a_requirement_names_pings_once_and_no_name(self):
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.design.pk}/", {"name": "Spec link"}, format="json",
+        ))
+        self.expect_one_bulk(frames)
+        self.assertNotIn("Spec link", repr(self.bulk_only(frames)))
+
+    def test_renaming_an_unnamed_field_or_keeping_the_name_pings_nothing(self):
+        for field, body in (
+            (self.loose_field, {"name": "Still unnamed"}),
+            (self.design, {"name": self.design.name}),
+        ):
+            frames = self.sent(lambda: client_for(self.owner).patch(
+                f"/api/v1/boards/{self.cboard.pk}/custom-fields/{field.pk}/", body, format="json",
+            ))
+            self.assertEqual(self.bulk_only(frames), [], body)
+
+    def test_deleting_a_field_a_requirement_names_pings_once(self):
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.design.pk}/",
+        ))
+        self.expect_one_bulk(frames)
+
+    def test_deleting_an_unnamed_field_pings_nothing(self):
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.loose_field.pk}/",
+        ))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_deleting_a_field_set_a_requirement_names_pings_once(self):
+        from boards.models import ColumnEntryRequirement, CustomFieldSet
+
+        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Qual")
+        ColumnEntryRequirement.objects.create(column=self.todo, field_set=field_set, operator="set_complete")
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/",
+        ))
+        self.expect_one_bulk(frames)
+
+
 class AdminChildShownPingTests(_Fixture):
     """The Django admin's card and column saves ping as the REST writes do (#2654)."""
 

@@ -294,6 +294,12 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
                 actor_id=self.request.user.id,
             )
             broadcast_requirement_columns(board.id, requirement_column_ids, self.request.user.id)
+            # #3244: the removed requirements leave each parent board's
+            # Children Move dialog (the rules line), so it re-reads.
+            if requirement_column_ids:
+                from ..services.card_links import announce_child_board_shown_changed
+
+                announce_child_board_shown_changed(board, actor_id=self.request.user.id)
 
     @extend_schema(
         summary="Reorder field sets",

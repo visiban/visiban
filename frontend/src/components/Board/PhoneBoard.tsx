@@ -39,6 +39,7 @@ import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
 import { BlockedIcon } from "../Common/StatusIcons";
+import { activeWipLimit } from "../../utils/wipLimit";
 
 interface Props {
   /** #3201: the visit's first-meet tip and the column it belongs under. */
@@ -332,7 +333,7 @@ export default function PhoneBoard({
   }
   const activeSub = subs.length > 0 ? Math.min(subIndex ?? 0, subs.length - 1) : -1;
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
-  const limit = column.wip_limit !== null && column.wip_limit > 0 ? column.wip_limit : null;
+  const limit = activeWipLimit(column.wip_limit);
   const over = limit !== null && count > limit;
   const totalWeight = columnCards.reduce((sum, c) => sum + c.weight, 0);
   const overWeight = column.weight_limit !== null && totalWeight > column.weight_limit;
@@ -414,7 +415,8 @@ export default function PhoneBoard({
         {ordered.map((col, idx) => {
           const on = col.id === column.id;
           const n = cards.filter((c) => c.column === col.id).length;
-          const colOver = col.wip_limit !== null && col.wip_limit > 0 && n > col.wip_limit;
+          const colLimit = activeWipLimit(col.wip_limit);
+          const colOver = colLimit !== null && n > colLimit;
           const isCommitment = commitmentColumnId !== null && col.id === commitmentColumnId;
           return (
             <button
