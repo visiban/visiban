@@ -6,7 +6,7 @@ import { routeAuth } from './helpers'
 // lane header card on a phone, at 1440, 768, 390 and 320 wide, with +N closed and open. The page reads
 // the share payload only: no request may reach the authenticated computed-values endpoint.
 
-const TOKEN = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b'
+const TOKEN = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b' // gitleaks:allow -- fake share token for a mocked route, not a credential
 
 const LABELS = ['Seats total', 'Average deal', 'Renewal value this year', 'Smallest deal', 'Open seats', 'Deals counted', 'Pipeline sum', 'Upsell total']
 const AGGREGATES = ['sum', 'average', 'max', 'min', 'sum', 'count', 'sum', 'sum'] as const
