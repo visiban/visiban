@@ -128,6 +128,11 @@ describe('Moved here copy (#3127)', () => {
     expect(boardActionsMovedText(member.filter((i) => i.id !== 'export-board'), false)).toBe('Full history is in Board actions now. Shows once.')
   })
 
+  it('names nothing, so no note, when none of the items apply', () => {
+    expect(boardActionsMovedText([], false)).toBeNull()
+    expect(boardActionsMovedText([{ id: 'other', label: 'Other' }], true)).toBeNull()
+  })
+
   it('no shortcut hints on a phone', () => {
     expect(boardActionsMovedText(ADMIN_ITEMS, true)).toBe('Rename board, Board settings, Export board and Full history are in Board actions now. Shows once.')
     expect(viewMovedText(['cards', 'children', 'matrix'], false)).toBe('Cards, Children and Matrix are under Show as in View now. Press M to switch. Visiban remembers your choice for each board. Shows once.')

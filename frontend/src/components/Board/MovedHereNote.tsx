@@ -43,19 +43,27 @@ export default function MovedHereNote({ id, text, phone, onDismiss }: { id: Move
       if (notchRef.current) notchRef.current.style.transform = `translateX(${-shift}px) rotate(45deg)`;
     };
     // The note can mount with the board (it is a first-meet message now), before the toolbar row has settled, so
-    // the trigger may still move after the first measure. Re-place whenever the trigger's wrapper moves: one rect
-    // read a frame, only while this one-time note is up.
+    // the trigger may still move after the first measure. Re-place when the wrapper or its parent resizes, and on
+    // window resize; a settle window stops re-measuring after ~1s without a change (no per-frame polling).
+    const anchor = el.parentElement;
     let last = "";
-    let frame = 0;
-    const watch = () => {
-      const anchor = el.parentElement?.getBoundingClientRect();
-      const where = anchor ? `${anchor.left},${anchor.right}` : "";
-      if (where !== last) { last = where; place(); }
-      frame = window.requestAnimationFrame(watch);
+    let timer = 0;
+    const settle = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => observer?.disconnect(), 1000);
     };
-    watch();
-    window.addEventListener("resize", place);
-    return () => { window.cancelAnimationFrame(frame); window.removeEventListener("resize", place); };
+    const measure = () => {
+      const r = anchor?.getBoundingClientRect();
+      const where = r ? `${r.left},${r.right}` : "";
+      if (where !== last) { last = where; place(); settle(); }
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (anchor) { observer?.observe(anchor); if (anchor.parentElement) observer?.observe(anchor.parentElement); }
+    const onResize = () => { place(); measure(); };
+    measure();
+    settle();
+    window.addEventListener("resize", onResize);
+    return () => { window.clearTimeout(timer); observer?.disconnect(); window.removeEventListener("resize", onResize); };
   }, [phone]);
   const side = phone ? "right-0" : "left-0";
   const notch = phone ? "right-3" : "left-3";

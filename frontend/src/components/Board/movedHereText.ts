@@ -11,14 +11,15 @@ const MOVED_ITEM_IDS = ["rename-board", "board-settings", "export-board", "full-
  * The Board actions note's sentence, built from the items this person's menu really holds (#3127): a member is not
  * told that Rename board and Board settings moved, because their menu says those are for board admins. Board
  * settings carries its shortcut as the menu row renders it (`formatShortcut`, so ⌘, on a Mac and Ctrl+, elsewhere),
- * and no shortcut on a phone.
+ * and no shortcut on a phone. Null when none of the items apply, so the caller draws no note.
  */
-export function boardActionsMovedText(items: { id: string; label: string; shortcut?: string }[], phone: boolean): string {
+export function boardActionsMovedText(items: { id: string; label: string; shortcut?: string }[], phone: boolean): string | null {
   const names = MOVED_ITEM_IDS.flatMap((id) => {
     const item = items.find((i) => i.id === id);
     if (!item) return [];
     return [id === "board-settings" && item.shortcut && !phone ? `${item.label} (${item.shortcut})` : item.label];
   });
+  if (names.length === 0) return null;
   return `${listNames(names)} ${names.length === 1 ? "is" : "are"} in Board actions now. Shows once.`;
 }
 

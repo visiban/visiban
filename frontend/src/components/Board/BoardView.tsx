@@ -4839,10 +4839,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         triggerAriaKeyshortcuts={isPhone ? undefined : "."}
         footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
-      {movedNote?.key === "moved_board_actions" && !overflowOpen && (
+      {movedNote?.key === "moved_board_actions" && !overflowOpen && boardActionsMovedText(overflowItems, isPhone) !== null && (
         <MovedHereNote
           id="moved_board_actions"
-          text={boardActionsMovedText(overflowItems, isPhone)}
+          text={boardActionsMovedText(overflowItems, isPhone) ?? ""}
           phone={isPhone}
           onDismiss={() => firstMeet.retire("moved_board_actions")}
         />

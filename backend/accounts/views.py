@@ -592,7 +592,7 @@ class NoticeDismissView(APIView):
     """Dismiss one one-time notice for the requesting user (#3174).
 
     ``POST /auth/me/notices/<key>/dismiss/``. ``key`` is one of the closed
-    ``UserNoticeDismissal.Key`` values (first-meet tips, the upgrade note); the
+    ``UserNoticeDismissal.Key`` values (first-meet tips, the upgrade note, the "Moved here" notes); the
     dismissal then appears in ``dismissed_notices`` on ``/auth/me/`` and
     ``/auth/user/`` for every tab and device.
 
