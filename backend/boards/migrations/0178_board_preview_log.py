@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0176_board_always_show_column_rules'),
+        ('boards', '0177_computedvaluedefinition_show_on_share_link'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
