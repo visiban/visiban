@@ -9,7 +9,7 @@ vi.mock("../api/auth", () => ({
   updateQuietDefaultsPrefs: (...a: unknown[]) => mockPrefs(...a),
 }));
 
-import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
+import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, UPGRADE_LINES_LIVE, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
 import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT } from "../components/Board/FirstMeetMessage";
 import { markOnboardingTourRunning } from "../utils/onboardingTourRunning";
 
@@ -42,7 +42,7 @@ describe("pickFirstMeetMessage (#3201)", () => {
     const noUpgrade = user({ dismissed_notices: ["upgrade_line", "upgrade_line_admin"] });
     expect(pickFirstMeetMessage(base({ user: noUpgrade }))).toMatchObject({ kind: "tip", key: "tip_sub_columns", columnId: 2 });
     expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns"] }) }))).toMatchObject({ key: "tip_tracks", columnId: 3 });
-    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns", "tip_tracks"] }) }))).toMatchObject({ key: "tip_entry_requirements", columnId: 4 });
+    expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "tip_sub_columns", "tip_tracks"] }), columnRulesShown: true }))).toMatchObject({ key: "tip_entry_requirements", columnId: 4 });
   });
 
   it("shows nothing while the tour runs, and no upgrade line in a visit that had the tour", () => {
@@ -78,15 +78,33 @@ describe("pickFirstMeetMessage (#3201)", () => {
     expect(pickFirstMeetMessage(base({ user: user({ dismissed_notices: ["upgrade_line", "upgrade_line_admin"] }), board: board([staleOwn]) }))).toBeNull();
   });
 
-  it("the upgrade lines stay off until #3174's visibility pass ships", () => {
-    expect(pickFirstMeetMessage(base({ upgradeLinesLive: undefined }))).toMatchObject({ kind: "tip" });
+  it("the upgrade lines are live now that #3174's visibility pass has shipped", () => {
+    expect(UPGRADE_LINES_LIVE).toBe(true);
+    // The default (no override) shows the line to a member from before the upgrade on a board with column rules.
+    expect(pickFirstMeetMessage(base({ upgradeLinesLive: undefined }))).toEqual({ kind: "upgrade", key: "upgrade_line" });
+    expect(pickFirstMeetMessage(base({ upgradeLinesLive: undefined, role: "admin" }))).toEqual({ kind: "upgrade", key: "upgrade_line_admin" });
+  });
+
+  // #3174: ColumnHeader hides the bare entry marker from a member (nothing unmet, Show column rules off), so the
+  // entry tip must not point at it.
+  it("the entry tip only where the member sees the entry marker: column rules shown, or cards failing it", () => {
+    const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
+    expect(pickTip(board([gated]), new Set(), opts)).toBeNull();
+    expect(pickTip(board([gated]), new Set(), { ...opts, columnRulesShown: false, entryUnmetByColumn: new Map([[4, 0]]) })).toBeNull();
+    // Unmet cards in another column do not count for this one.
+    expect(pickTip(board([gated]), new Set(), { ...opts, entryUnmetByColumn: new Map([[9, 2]]) })).toBeNull();
+    expect(pickTip(board([gated]), new Set(), { ...opts, columnRulesShown: true })).toMatchObject({ key: "tip_entry_requirements", columnId: 4 });
+    expect(pickTip(board([gated]), new Set(), { ...opts, entryUnmetByColumn: new Map([[4, 2]]) })).toMatchObject({ key: "tip_entry_requirements", columnId: 4 });
+    const done = user({ dismissed_notices: ["upgrade_line", "tip_sub_columns", "tip_tracks"] });
+    expect(pickFirstMeetMessage(base({ user: done }))).toBeNull();
+    expect(pickFirstMeetMessage(base({ user: done, entryUnmetByColumn: new Map([[4, 1]]) }))).toMatchObject({ key: "tip_entry_requirements" });
   });
 
   it("names the real things on the board", () => {
     const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
     expect(pickTip(board([review]), new Set(), opts)?.text).toBe("Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.");
     expect(pickTip(board([tracked]), new Set(), opts)?.text).toBe("Build has tracks: Design and Legal. Each one shows on the card as open or done.");
-    expect(pickTip(board([gated]), new Set(), opts)?.text).toBe("A card needs Design link before it moves into Ship.");
+    expect(pickTip(board([gated]), new Set(), { ...opts, columnRulesShown: true })?.text).toBe("A card needs Design link before it moves into Ship.");
     // Hidden, collapsed, or sub-columns switched off: the next header where the concept appears, or none.
     expect(pickTip(board([review]), new Set(), { ...opts, showSubColumns: false })).toBeNull();
     expect(pickTip(board([review, tracked]), new Set(), { ...opts, collapsedColumnIds: new Set([2]) })?.key).toBe("tip_tracks");
@@ -130,7 +148,7 @@ describe("useFirstMeetMessage (#3201)", () => {
 
   it("holds every message while the tour runs and records the tour for the visit", () => {
     const clear = markOnboardingTourRunning();
-    const { result, rerender } = renderHook(() => useFirstMeetMessage(args({ currentUser: user(), upgradeLinesLive: true, board: board([gated]) })));
+    const { result, rerender } = renderHook(() => useFirstMeetMessage(args({ currentUser: user(), upgradeLinesLive: true, board: board([gated]), columnRulesShown: true })));
     expect(result.current.message).toBeNull();
     act(() => clear());
     rerender();

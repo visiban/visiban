@@ -4261,6 +4261,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // names the Show as modes, so it is a candidate only where View shows them.
     boardActionsOnScreen: true,
     viewMenuOnScreen: view === "board" && boardLayouts.length > 1,
+    // #3174: the entry tip only where the header draws the entry marker for this viewer.
+    columnRulesShown: columnRules.show,
+    entryUnmetByColumn,
   });
   retireNoticeRef.current = firstMeet.retire;
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
