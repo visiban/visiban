@@ -31,18 +31,41 @@ export function WorkspaceLayout({ toolbar, children }: { toolbar?: ReactNode; ch
 // ---------------------------------------------------------------------------
 
 /**
+ * The Overview page box: page ground, max 1200px, the page padding and an optional heading.
+ * A page whose views sit behind one tab strip (the group page, #3229) renders this once, with
+ * the shared header and the strip as `heading`, and each view inside it as a `bare` layout, so
+ * React keeps the header and the strip mounted on a tab switch: nothing above the content
+ * rebuilds, moves or loses its scroll position or focus.
+ */
+export function PageFrame({ heading, children }: { heading?: ReactNode; children: ReactNode }) {
+  return (
+    <div data-layout="frame" className="min-h-full bg-page">
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+        {heading && <div className="mb-6">{heading}</div>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Max 1200px: content plus an optional side column that drops below it on phones and tablets.
  * `heading` is a `PageHeading` (its `accessory` carries the star and status beside the `h2`).
+ * `bare` draws only the content and side column, for a view inside a `PageFrame`.
  */
-export function OverviewLayout({ heading, aside, children }: { heading?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+export function OverviewLayout({ heading, aside, children, bare = false }: { heading?: ReactNode; aside?: ReactNode; children: ReactNode; bare?: boolean }) {
+  const body = (
+    <div data-layout={bare ? "overview" : undefined} className={aside ? "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" : ""}>
+      <div className="min-w-0 flex flex-col gap-6">{children}</div>
+      {aside && <aside className="min-w-0 flex flex-col gap-6">{aside}</aside>}
+    </div>
+  );
+  if (bare) return body;
   return (
     <div data-layout="overview" className="min-h-full bg-page">
       <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
         {heading && <div className="mb-6">{heading}</div>}
-        <div className={aside ? "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" : ""}>
-          <div className="min-w-0 flex flex-col gap-6">{children}</div>
-          {aside && <aside className="min-w-0 flex flex-col gap-6">{aside}</aside>}
-        </div>
+        {body}
       </div>
     </div>
   );
@@ -58,11 +81,15 @@ export function OverviewLayout({ heading, aside, children }: { heading?: ReactNo
  * so existing deep links such as `/admin?tab=users` keep working; an unknown id falls back to
  * the first section.
  */
-export function SettingsLayout({ title, sections, width = "settings", param = "tab", navLabel = "Settings sections", defaultId, replace = true, onBeforeSelect }: {
+export function SettingsLayout({ title, sections, bare = false, param = "tab", navLabel = "Settings sections", defaultId, replace = true, onBeforeSelect }: {
   title?: ReactNode;
   sections: SettingsSection[];
-  /** `page` draws at the Overview width and padding, for a settings view that is one tab of a page whose tabs share a width (#3229). */
-  width?: "settings" | "page";
+  /**
+   * Draw only the section nav and the panel (no page box, width or `title`), for a settings view
+   * that is one tab of a page whose tabs share a `PageFrame` (#3229). The 1240px box stays the
+   * default for Site admin and user settings.
+   */
+  bare?: boolean;
   param?: string;
   navLabel?: string;
   /** Section shown when the URL names none (default: the first); a page that is entered from a redirect lands here. */
@@ -87,11 +114,8 @@ export function SettingsLayout({ title, sections, width = "settings", param = "t
     setSearchParams(next, { replace });
   };
 
-  return (
-    <div data-layout="settings" className="min-h-full bg-page">
-      <div className={`mx-auto w-full px-4 py-6 sm:px-6 ${width === "page" ? "max-w-[1200px]" : "max-w-[1240px]"}`}>
-        {title && <div className="mb-6">{title}</div>}
-        <div className="flex flex-col gap-6 md:flex-row">
+  const body = (
+        <div data-layout={bare ? "settings" : undefined} className="flex flex-col gap-6 md:flex-row">
           <div className="md:hidden">
             <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-fg-secondary">Section</label>
             <select
@@ -144,6 +168,13 @@ export function SettingsLayout({ title, sections, width = "settings", param = "t
           </nav>
           <div className="min-w-0 flex-1 flex flex-col gap-4">{active?.render()}</div>
         </div>
+  );
+  if (bare) return body;
+  return (
+    <div data-layout="settings" className="min-h-full bg-page">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6">
+        {title && <div className="mb-6">{title}</div>}
+        {body}
       </div>
     </div>
   );

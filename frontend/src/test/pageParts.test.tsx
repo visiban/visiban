@@ -13,7 +13,7 @@ import {
   BUTTON_VARIANT_CLASSES, buttonClasses, Button, PageHeading, CardHeading, SectionLabel,
   StatusPill, StatusControl, FilterPill, ListWell, ListRow, SettingsCard, Switch, SettingSwitchRow,
   SettingTwoSwitchHeader, SettingTwoSwitchRow, SaveBar, InlineConfirm, EmptyState, Field, OrDivider,
-  WorkspaceLayout, OverviewLayout, SettingsLayout, filterSettingsSections, CenteredLayout,
+  WorkspaceLayout, OverviewLayout, PageFrame, SettingsLayout, filterSettingsSections, CenteredLayout,
   CenteredHeader, StatusCard, BrandTile, RedirectCountdown,
 } from "../components/Page";
 
@@ -348,13 +348,26 @@ describe("layouts", () => {
     return <span data-testid="loc">{useLocation().search}</span>;
   }
 
-  it("Settings is 1240px wide by default and 1200px with width=\"page\" (#3229)", () => {
-    const { container, rerender } = render(<MemoryRouter><SettingsLayout sections={sections} /></MemoryRouter>);
+  it("Settings keeps its 1240px box by default; bare draws only the nav and panel inside a 1200px PageFrame (#3229)", () => {
+    const { container, rerender } = render(<MemoryRouter><SettingsLayout sections={sections} title={<p>Title</p>} /></MemoryRouter>);
     expect(container.querySelector('[data-layout="settings"] > div')).toHaveClass("max-w-[1240px]");
-    rerender(<MemoryRouter><SettingsLayout sections={sections} width="page" /></MemoryRouter>);
-    const box = container.querySelector('[data-layout="settings"] > div');
-    expect(box).toHaveClass("max-w-[1200px]");
-    expect(box).not.toHaveClass("max-w-[1240px]");
+    rerender(<MemoryRouter><PageFrame heading={<p>Shared header</p>}><SettingsLayout bare sections={sections} title={<p>Title</p>} /></PageFrame></MemoryRouter>);
+    expect(container.querySelector('[data-layout="frame"] > div')).toHaveClass("max-w-[1200px]", "px-4", "sm:px-6");
+    const body = container.querySelector('[data-layout="settings"]')!;
+    expect(body).toHaveClass("md:flex-row");
+    expect(body.className).not.toMatch(/max-w-|bg-page/);
+    expect(screen.queryByText("Title")).not.toBeInTheDocument();
+    expect(screen.getByText("Shared header")).toBeInTheDocument();
+    expect(screen.getByText("General body")).toBeInTheDocument();
+  });
+
+  it("Overview bare draws only its content and side column (#3229)", () => {
+    const { container } = render(<PageFrame><OverviewLayout bare heading={<p>Ignored</p>} aside={<p>Side</p>}><p>Main</p></OverviewLayout></PageFrame>);
+    const body = container.querySelector('[data-layout="overview"]')!;
+    expect(body).toHaveClass("grid", "lg:grid-cols-[minmax(0,1fr)_320px]");
+    expect(body.className).not.toMatch(/max-w-|bg-page/);
+    expect(screen.queryByText("Ignored")).not.toBeInTheDocument();
+    expect(screen.getByRole("complementary")).toHaveTextContent("Side");
   });
 
   it("Settings reads the active section from ?tab= so deep links keep working", () => {

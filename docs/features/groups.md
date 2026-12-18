@@ -93,7 +93,7 @@ A board row's **⋯** menu holds **Move to another group** (group admins) and **
 
 **Group settings** is in the header and at `/groups/{id}?tab=settings`, with **Find a setting** above six sections: **Members**, **Invite links**, **Health status review**, **Board defaults**, **Shared labels**, and **Danger zone**. Each has its own address, such as `?tab=settings&section=danger-zone`. Non-admins who open one see the group page.
 
-Group admins also get page tabs: **Overview** (the content above), **Access**, **History** and **Settings**, each at its own address (`?tab=access`, `?tab=history`, `?tab=settings`). The header (name, health status, star, **Invite**, **Group settings**) and the tab strip are the same on all four tabs, so the strip does not move when you switch; the description and the member and board counts appear on Overview below the strip. Switch back from Settings with the **Overview** tab. A navigation-only group has neither Access nor History. Members who are not admins see only the Overview.
+Group admins also get page tabs: **Overview** (the content above), **Access**, **History** and **Settings**, each at its own address (`?tab=access`, `?tab=history`, `?tab=settings`). The header (name, health status, star, **Invite**, **Group settings**) and the tab strip are the same on all four tabs, so the strip does not move when you switch; the description and the member and board counts appear on Overview below the strip. Switch back from Settings with the **Overview** tab. A navigation-only group has neither Access nor History, so it has no tabs; its admins get **Back to group** on Settings instead. Members who are not admins see only the Overview.
 
 ### History
 

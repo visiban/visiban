@@ -186,6 +186,47 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getByRole('link', { name: 'History' })).toHaveFocus()
     })
 
+    it('the header and strip are rendered once: Settings and back reuse the same nodes and keep the tab focused', async () => {
+      renderPage(setup({ owner: admin }, admin), '/groups/1')
+      await h2('Engineering')
+      const strip = () => screen.getByRole('navigation', { name: 'Group sections' })
+      const header = screen.getByTestId('group-page-header')
+      const nav = strip()
+      // Access reads its own paged API (covered by e2e/group-access-3034.spec.ts).
+      for (const tab of ['Settings', 'Overview', 'History', 'Settings', 'Overview'] as const) {
+        const link = within(strip()).getByRole('link', { name: tab })
+        link.focus()
+        fireEvent.click(link)
+        await waitFor(() => expect(within(strip()).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page'))
+        // Same element, never a remount: a rebuilt strip resets its scroll and drops the focus (#3229).
+        expect(strip()).toBe(nav)
+        expect(screen.getByTestId('group-page-header')).toBe(header)
+        expect(within(strip()).getByRole('link', { name: tab })).toHaveFocus()
+      }
+    })
+
+    it('a header shortcut that stays mounted still moves focus to the settings view heading', async () => {
+      renderPage(setup({ owner: admin }, admin), '/groups/1')
+      await h2('Engineering')
+      const button = within(screen.getByTestId('group-page-header')).getByRole('button', { name: 'Group settings' })
+      button.focus()
+      fireEvent.click(button)
+      await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Group settings' })).toHaveFocus())
+      expect(within(screen.getByTestId('group-page-header')).getByRole('button', { name: 'Group settings' })).toBe(button)
+    })
+
+    it('an admin of a navigation-only group has Back to group on Settings, and it focuses the group heading', async () => {
+      renderPage(setup({ navigation_only: true, member_count: 0, board_count: 0, subgroup_count: 0 } as Partial<Group>, admin), '/groups/1?tab=settings')
+      await h2('Group settings')
+      expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
+      const back = screen.getByRole('button', { name: 'Back to group' })
+      back.focus()
+      fireEvent.click(back)
+      await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toHaveFocus())
+      expect(screen.getByTestId('probe')).toHaveTextContent('')
+      expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
+    })
+
     it('shows the same header and strip on every tab; description and meta only on Overview', async () => {
       renderPage(setup({ description: 'Platform work', can_place_boards: true }, admin), '/groups/1')
       await h2('Engineering')
