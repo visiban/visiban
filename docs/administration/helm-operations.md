@@ -82,6 +82,8 @@ externalRedis:
   cacheUrl: "redis://valkey.example.com:6379/1"
 ```
 
+For high availability, point both URLs at a managed, replicated service that fails over behind one address; the chart does not configure Valkey Sentinel. See [Scaling: Valkey](../architecture/scaling.md#valkey).
+
 ### Password for an external Valkey or Redis
 
 Keep the instance's password in a Secret, not in `externalRedis.url`.

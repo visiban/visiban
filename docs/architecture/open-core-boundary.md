@@ -247,7 +247,7 @@ OSS Personal Access Tokens are user-tied and limited to 10 per user. Since 1.2 t
 
 Scoped tokens moved into OSS with #1110 and are no longer an enterprise differentiator. The MCP server is OSS and agent credentials are issued against OSS PATs, so least privilege for a credential a user is *told* to hand to an agent is necessary, not premium. Withholding it would have shipped an OSS feature that can only be used unsafely.
 
-Enterprise service account tokens differ on the axis that actually separates them: they are **not tied to a real user account**. They survive offboarding, do not inherit a person's board memberships, and suit strict security environments that prohibit personal credentials in automation. Restricting a token to a set of boards is not the dividing line: user-tied PATs get a per-board allow-list in OSS (#1575, planned for 1.4), while enterprise adds tokens that belong to no person and organization-wide token policy (enterprise #73).
+Enterprise service account tokens differ on the axis that actually separates them: they are **not tied to a real user account**. They survive offboarding, do not inherit a person's board memberships, and suit strict security environments that prohibit personal credentials in automation. Restricting a token to a set of boards is not the dividing line: user-tied PATs get a per-board allow-list in OSS (proposed in #1575), while enterprise adds tokens that belong to no person and organization-wide token policy (enterprise #73).
 
 **Boundary documentation:** see [Personal Access Tokens](../features/personal-access-tokens.md) for OSS PAT scope. The service-account distinction must be documented in the enterprise repo before enterprise #17 is implemented.
 
