@@ -138,6 +138,8 @@ import {
   cardTargetSummary, contextMenuTargetIds, moveCardsToColumn, parseMoveChoice, reorderChoices, resolveCardTarget, setCardsPriority, successMessage,
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
+import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
+import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -217,6 +219,9 @@ import { WarningIcon } from "../Common/StatusIcons";
 import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 import { useBoardNeedsReassignment } from "../../hooks/useBoardNeedsReassignment";
+import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
+import { staleCountsByColumn } from "../../utils/columnStaleCount";
+import ColumnStaleChip from "./ColumnStaleChip";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
 
 interface Props {
@@ -780,6 +785,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
+  const columnRules = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
   const needsReassignmentRef = useRef(needsReassignment);
   needsReassignmentRef.current = needsReassignment;
   // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.
@@ -2575,6 +2582,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     stalenessDays: board.staleness_threshold_days ?? 14,
     staleWarningPct: board.stale_warning_pct ?? 50,
   };
+  // #3174: cards this Member may not drag (assigned to someone else, not theirs), by the menu's rule.
+  const moveRefusedIds = useMemo(
+    () => moveRefusedCardIds(board.cards, cardActionContext),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cardActionContext is rebuilt each render; these are the fields cardRefusal reads
+    [board.cards, board.current_user_role, currentUser?.id, isBoardModerator, demoMode],
+  );
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -2764,7 +2777,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         cardIds: cards.map((c) => c.id),
         source: target.source,
         summary: cardTargetSummary(cards, target.source),
-        actions: cardActionEntries(cards, ctx),
+        actions: withMoveRefusalSentence(cardActionEntries(cards, ctx), cards, current, ctx),
       };
     };
     const onAction = (ev: Event) => {
@@ -3331,6 +3344,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const showStaleChip = useCallback(() => {
     setShowChips(showChips.includes("stale") ? showChips : [...showChips, "stale"]);
   }, [showChips, setShowChips]);
+  // #3174: the column header's stale count shows that column's stale cards at once, a quick filter with its
+  // own chip (ColumnStaleChip), cleared by Escape or the chip's x. Not in the URL: a glance, not a view.
+  const [staleColumnId, setStaleColumnId] = useState<number | null>(null);
 
   // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
   // children; BoardView never renders on a public share link, so a shared board has no Show as.
@@ -3355,6 +3371,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
+  // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
+  // clear it from, so switching to either drops it.
+  useEffect(() => {
+    if (childrenMode || matrixMode) setStaleColumnId(null);
+  }, [childrenMode, matrixMode]);
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
   // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
@@ -3513,12 +3534,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
   }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
 
-  const filteredCardIds: Set<number> | null = useMemo(() => {
+  const chipFilteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
     const chipIds = showChipCardIds(board.cards, board.columns, showChips);
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
+  // #3174: the quick filter follows its column. Once the column is gone (deleted here or by someone else) the
+  // chip and its Escape listener go with it, so the filter must too: it would otherwise hold the board on an
+  // empty set with nothing left to clear it from. `activeStaleColumnId` drops it in the same render, and the
+  // effect forgets the id.
+  const staleColumn = staleColumnId === null ? undefined : board.columns.find((c) => c.id === staleColumnId);
+  const activeStaleColumnId = staleColumn?.id ?? null;
+  useEffect(() => {
+    if (staleColumnId !== null && activeStaleColumnId === null) setStaleColumnId(null);
+  }, [staleColumnId, activeStaleColumnId]);
+  // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
+  const filteredCardIds: Set<number> | null = useMemo(() => {
+    if (activeStaleColumnId === null) return chipFilteredCardIds;
+    return new Set(board.cards.filter((c) => c.column === activeStaleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
+  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]);
+  // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
+  // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
+  const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
   // #1851 — swimlane values on the bands, always from the server. "Shown" is every card left on
   // screen: the Filter panel, Show chips and search text all count (owner decision 3, 2026-11-27).
   const valuesFilterActive = filteredCardIds !== null;
@@ -3888,6 +3926,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
     setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
   }, []);
+  // #3174 — ⌘K: the viewer's Show column rules switch (published for the palette; null for admins, who get
+  // no switch), and "Open Advanced filters", which opens Filters on Advanced as the "Matching any" chip does.
+  const columnRulesSwitch = columnRules.switchProps;
+  useEffect(() => {
+    publishColumnRulesSwitch(columnRulesSwitch ? { boardId: board.id, checked: columnRulesSwitch.checked, locked: columnRulesSwitch.locked } : null);
+  }, [board.id, columnRulesSwitch?.checked, columnRulesSwitch?.locked, columnRulesSwitch]);
+  useEffect(() => () => publishColumnRulesSwitch(null), []);
+  const columnRulesSwitchRef = useRef(columnRulesSwitch);
+  columnRulesSwitchRef.current = columnRulesSwitch;
+  useEffect(() => {
+    const toggle = () => {
+      const sw = columnRulesSwitchRef.current;
+      if (sw && !sw.locked) sw.onChange(!sw.checked);
+    };
+    const openAdvanced = () => {
+      setShowFilters(true);
+      requestPanel("join", "join", null);
+    };
+    window.addEventListener(TOGGLE_COLUMN_RULES_EVENT, toggle);
+    window.addEventListener(OPEN_ADVANCED_FILTERS_EVENT, openAdvanced);
+    return () => {
+      window.removeEventListener(TOGGLE_COLUMN_RULES_EVENT, toggle);
+      window.removeEventListener(OPEN_ADVANCED_FILTERS_EVENT, openAdvanced);
+    };
+  }, [requestPanel]);
   // #2741 — a chip edits in a popover anchored to it. Lane rules keep their own popover, and a phone keeps the
   // Filters sheet: the bar there scrolls sideways and a soft keyboard would resize an anchored popover away.
   const [chipEditor, setChipEditor] = useState<ChipEditorRequest | null>(null);
@@ -4198,6 +4261,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // names the Show as modes, so it is a candidate only where View shows them.
     boardActionsOnScreen: true,
     viewMenuOnScreen: view === "board" && boardLayouts.length > 1,
+    // #3174: the entry tip only where the header draws the entry marker for this viewer.
+    columnRulesShown: columnRules.show,
+    entryUnmetByColumn,
   });
   retireNoticeRef.current = firstMeet.retire;
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
@@ -4266,9 +4332,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => drawnForecastAxes(board.columns, renderedLanes, cardStepDrawn),
     [board.columns, renderedLanes, cardStepDrawn],
   );
+  // #3174: the viewer's own override right for the card in hand. The chips, the hover pill and the pickup
+  // sentence all read it, so a Member who may not override is never told they can.
+  const activeCardCanOverride = useMemo(
+    () => activeCard != null && canOverride(overrideEligibility({
+      // A previewed board reads as the previewed member (#3202), never as the admin looking at it.
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
+      userId: currentUser?.id,
+      allowAssigneeOverride: board.allow_assignee_override,
+      card: activeCard,
+    })),
+    [activeCard, currentUser, board.current_user_role, board.allow_assignee_override, previewing],
+  );
   const cellDrag = useMemo<CellDrag | null>(
-    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
-    [activeCard, pickupHeight, activeColumn, activeSwimlane],
+    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight, canOverride: activeCardCanOverride } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
+    [activeCard, pickupHeight, activeColumn, activeSwimlane, activeCardCanOverride],
   );
   const dropForecast = useDropForecast(board, activeCard?.id, forecastAxes.columns, forecastAxes.lanes);
   const gridTracks = useMemo<BoardTrack[]>(
@@ -4488,14 +4566,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (announcedPickupRef.current === activeCard.id) return;
     announcedPickupRef.current = activeCard.id;
     const summary = summarizeForecast(dropForecast, forecastAxes.columns, forecastAxes.lanes, { column: activeCard.column, swimlane: activeCard.swimlane });
-    const viewerCanOverride = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
-      userId: currentUser?.id,
-      allowAssigneeOverride: board.allow_assignee_override,
-      card: activeCard,
-    }));
-    setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, viewerCanOverride)));
-  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override, previewing]);
+    setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, activeCardCanOverride)));
+  }, [activeCard, dropForecast, forecastAxes, activeCardCanOverride]);
 
   // One reset for every way a drag ends (drop, cancel, Escape, the paused-move cancel in
   // handleDragEnd): clears the drag state that the drop forecast, the hover highlight and the drag
@@ -5340,6 +5412,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <span ref={presetPickerRef} className="contents">
                 <BoardViewMenu
                   icon={ViewMenuIcon}
+                  columnRules={columnRules.switchProps}
                   phone={isPhone}
                   movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
                     <MovedHereNote
@@ -5499,6 +5572,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
   // scroller, so the sticky lane bands and the scroll padding read the same value.
   const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
+  // #3174 — an open column with no sub-column line draws its stale count on a second line (fine pointer only;
+  // ColumnHeader `staleOnOwnLine`), which takes the same 56px row: on line 1 the count left a 160px header's name a
+  // letter or none. A coarse pointer keeps the count on line 1, so its row stays 60px.
+  const headerWithStaleLine = !isPhone && board.columns.some((c) =>
+    staleCounts.has(c.id) && !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && !(showSubColumns && stageSubColumns(c).length > 0));
   // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in Children and Matrix modes.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   // #3025 — the always-visible, keyboard-reachable way to add a column to a board that has columns (the
@@ -5513,7 +5591,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
   const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
   // #3123 give-way steps 3 and 1/5 (see useToolbarGiveWay).
-  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} compact={giveWayStep >= 3} />;
+  const toolbarChips = (
+    <>
+      {staleColumn && <ColumnStaleChip columnName={staleColumn.name} onClear={() => setStaleColumnId(null)} />}
+      <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} compact={giveWayStep >= 3} />
+    </>
+  );
   const tabsOwnLine = giveWayStep >= 4;
   const tabStrip = (
     <ViewTabStrip view={view}>
@@ -5975,8 +6058,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
-          data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+          data-header-variant={headerWithSubLine ? "sub-line" : headerWithStaleLine ? "stale-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
             same width: the scroll box's width, or the grid's minimum when that is
@@ -5991,6 +6074,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onCurrentColumn={setPhoneColumnId}
               tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
+              moveRefusedIds={moveRefusedIds}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
@@ -6006,6 +6090,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
               onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
               onShowStale={showStaleChip}
+              staleCounts={staleCounts}
+              onShowColumnStale={setStaleColumnId}
+              showColumnRules={columnRules.show}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
@@ -6098,6 +6185,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onShowStale={showStaleChip}
                     tip={firstMeetTip?.columnId === col.id ? { text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
+                    staleCount={staleCounts.get(col.id)}
+                    onShowColumnStale={() => setStaleColumnId(col.id)}
+                    showColumnRules={columnRules.show}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
@@ -6281,6 +6371,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       laneDragCue={activeSwimlane?.id === swimlane.id ? laneDragCue : undefined}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
+                      moveRefusedIds={moveRefusedIds}
                     />
                   </React.Fragment>
                 ));
@@ -6394,10 +6485,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             anchor={cardMenu.anchor}
             label={menuCards.length === 1 ? `Card actions: ${menuCards[0].title}` : `Actions for ${menuCards.length} cards`}
             header={menuCards.length > 1 ? `${menuCards.length} cards` : undefined}
-            entries={cardActionEntries(menuCards, cardActionContext)}
+            entries={withMoveRefusalSentence(cardActionEntries(menuCards, cardActionContext), menuCards, board, cardActionContext)}
             columns={board.columns}
             members={board.members}
             moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
+            moveCanOverride={menuCards.length === 1 && canOverride(overrideEligibility({
+              role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+              userId: currentUser?.id,
+              allowAssigneeOverride: board.allow_assignee_override,
+              card: menuCards[0],
+            }))}
             columnRules={cardMenuColumnRules}
             initialSubmenu={cardMenu.submenu}
             reorder={menuCards.length === 1 ? [

@@ -84,6 +84,8 @@ interface Props {
   userDateFormat?: string;
   /** When true, the card is non-interactive: no drag, no hover lift, no onClick. Used on the share page. */
   readOnly?: boolean;
+  /** #3174: a Member may not move this card (assigned to someone else, not theirs): no drag, menus stay. */
+  moveRefused?: boolean;
   /** When true, the hover peek never starts or renders (#1918). BoardView sets it
    *  for every card while the card detail sheet is open, because a floating peek
    *  would cover the fields being edited. Not folded into `readOnly`: hover lift,
@@ -245,6 +247,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.currentUserId === next.currentUserId &&
     prev.userDateFormat === next.userDateFormat &&
     prev.readOnly === next.readOnly &&
+    prev.moveRefused === next.moveRefused &&
     prev.peekSuppressed === next.peekSuppressed &&
     prev.compact === next.compact &&
     prev.staleness_threshold_days === next.staleness_threshold_days &&
@@ -319,7 +322,7 @@ const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
  */
 const STALE_DUE_RESERVE_PX = 90;
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, moveRefused = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -353,8 +356,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
   // More actions, quick-edit chips and the MR/PR link, and a button's children are
   // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
-  const draggable = useDraggable({ id: card.id, disabled: readOnly, attributes: { role: "group" } });
-  const { attributes, listeners, setNodeRef, isDragging } = draggable;
+  const draggable = useDraggable({ id: card.id, disabled: readOnly || moveRefused, attributes: { role: "group" } });
+  const { attributes: dragAttributes, listeners, setNodeRef, isDragging } = draggable;
+  // #3174: never dnd-kit's aria-disabled on the root. A card the viewer can't move still opens, takes comments
+  // and has its card menu, so announcing the whole card as unavailable is wrong; the can't-move state lives on
+  // the move controls (Move to… is disabled with its reason) and the drag stays off.
+  const attributes = { ...dragAttributes, "aria-disabled": undefined };
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();
   // #3203 — the Needs reassignment cue, board admins only: the map is null for everyone else and

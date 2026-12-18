@@ -136,6 +136,9 @@ export interface TrippedLimit {
   /** For `entry`, the column's requirement count. */
   limit: number;
   cardWeight: number;
+  /** For `entry` (#3174): the unmet requirements' field (or field set) names, in requirement order, so the
+   *  forecast can name what is missing. Absent from an older caller: the wording falls back to the count. */
+  fields?: string[];
 }
 
 interface VerdictInput {
@@ -166,7 +169,12 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
   if (entry && (mode === "block" || mode === "hard") && isForwardMove(columns, card.column, column)) {
     const unmet = unmetRequirements({ custom_field_values: card.custom_field_values ?? [] }, column, lane, entry);
     if (unmet.length > 0) {
-      tripped.push({ scope: "column", kind: "entry", mode, name: column.name, current: unmet.length, limit: (column.entry_requirements ?? []).length, cardWeight: card.weight });
+      const fields = unmet
+        .map((r) => (r.field_uid
+          ? entry.customFieldDefinitions.find((d) => d.uid === r.field_uid)?.name
+          : entry.customFieldSets?.find((s) => s.uid === r.field_set_uid)?.name))
+        .filter((n): n is string => !!n);
+      tripped.push({ scope: "column", kind: "entry", mode, name: column.name, current: unmet.length, limit: (column.entry_requirements ?? []).length, cardWeight: card.weight, fields });
     }
   }
 

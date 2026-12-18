@@ -1208,6 +1208,22 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     expect(scroller()).toHaveAttribute('data-header-variant', 'sub-line')
   })
 
+  // #3174: a stale count in a header with no sub-column line takes a second line, so the row is 56px for it; a
+  // stale card in the split column alone keeps the count on that header's first line and the row its sub-line height.
+  it('the header row grows to the stale-line variant while an unsplit column holds a stale card', () => {
+    const base = makeBoard()
+    const stale = (board: ReturnType<typeof makeBoard>, columnIndex: number) => ({
+      ...board,
+      cards: [...board.cards, { ...board.cards[0], id: 9301, uid: 'staleuid3174', column: board.columns[columnIndex].id, is_stale: true, archived_at: null }],
+    })
+    const { unmount } = renderBoard(stale(base, 0))
+    expect(scroller()).toHaveAttribute('data-header-variant', 'stale-line')
+    expect(scroller().className).toContain('[--board-header-h:56px]')
+    unmount()
+    renderBoard(stale(withSubColumns(), 0))
+    expect(scroller()).toHaveAttribute('data-header-variant', 'sub-line')
+  })
+
   const wideMatches = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,

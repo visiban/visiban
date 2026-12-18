@@ -796,7 +796,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               <select ref={moveFirstRef} className={selectClass} aria-describedby={`${refusalId}-rules ${refusalId}-forecast`} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => {
                   const refused = moveRefusals?.get(s.columnId);
-                  return <option key={stopKey(s)} value={stopKey(s)}>{refused ? `${s.label} · ${forecastChipLabel(refused)}` : s.label}</option>;
+                  return <option key={stopKey(s)} value={stopKey(s)}>{refused ? `${s.label} · ${forecastChipLabel(refused, canOverride(eligibility))}` : s.label}</option>;
                 })}
               </select>
             </label>
@@ -810,7 +810,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
-            <MoveRefusalNote id={`${refusalId}-forecast`} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
+            <MoveRefusalNote id={`${refusalId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
             {moveError && (
               <div id={refusalId} role="alert" className="text-sm">
                 <p className="text-danger">{moveError}</p>

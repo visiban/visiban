@@ -49,10 +49,22 @@ describe('CardSummary Move form refusals (#2956)', () => {
     const { form } = await openForm(makeBoard())
     const option = (name: string) => within(form).getByRole('option', { name }) as HTMLOptionElement
     expect(option('Doing · WIP 1/1').disabled).toBe(false)
-    expect(option('Review · 1 unmet').disabled).toBe(false)
+    expect(option('Review · 1 unmet, can override').disabled).toBe(false)
     expect(option('QA')).toBeInTheDocument()
     expect(option('Done')).toBeInTheDocument()
     expect(option('Backlog')).toBeInTheDocument()
+  })
+
+  // #3174: the option text and the note read the viewer's own override right. A Member on a board that does
+  // not let assignees override is never told "can override" or "unless overridden".
+  it('a Member who cannot override sees the plain verdict on the options and the note', async () => {
+    const { user, form } = await openForm(makeBoard({ current_user_role: 'member', allow_assignee_override: false } as Partial<BoardFull>))
+    const options = within(form).getAllByRole('option').map((o) => o.textContent ?? '')
+    expect(options.join('|')).not.toMatch(/overrid/)
+    expect(options).toContain('Review · Will refuse: 1 unmet')
+    await user.selectOptions(within(form).getByLabelText('Column'), 'Doing · WIP 1/1')
+    expect(within(form).getByTestId('move-refusal-note')).toHaveTextContent('Will refuse: WIP limit 1/1 · Doing')
+    expect(within(form).getByTestId('move-refusal-note').textContent).not.toMatch(/overrid/)
   })
 
   it('names the chosen target\'s verdict in a polite live region, in warning text and never danger', async () => {
@@ -62,7 +74,7 @@ describe('CardSummary Move form refusals (#2956)', () => {
     expect(note).toBeEmptyDOMElement()
     await user.selectOptions(column, 'Doing · WIP 1/1')
     const line = within(form).getByTestId('move-refusal-note')
-    expect(line).toHaveTextContent('Will be refused unless overridden: WIP limit 1/1 · Doing')
+    expect(line).toHaveTextContent('Will refuse unless overridden: WIP limit 1/1 · Doing')
     expect(line.className).toContain('text-warning-on-tint')
     expect(line.className).not.toContain('danger')
     expect(line.querySelector('[data-status-icon="warning"]')).not.toBeNull()
@@ -74,11 +86,11 @@ describe('CardSummary Move form refusals (#2956)', () => {
     expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
   })
 
-  it('says "Will be refused" for a hard limit, with the barred mark', async () => {
+  it('says "Will refuse" for a hard limit, with the barred mark', async () => {
     const { user, form } = await openForm(makeBoard({ enforce_wip_hard: true }))
     await user.selectOptions(within(form).getByLabelText('Column'), 'Doing · WIP 1/1')
     const line = within(form).getByTestId('move-refusal-note')
-    expect(line).toHaveTextContent(/^Will be refused: WIP limit 1\/1 · Doing$/)
+    expect(line).toHaveTextContent(/^Will refuse: WIP limit 1\/1 · Doing$/)
     expect(line.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
   })
 

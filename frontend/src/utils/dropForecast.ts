@@ -14,7 +14,7 @@
  * card in the cell), so it never enters this map: only `placementVerdict`
  * decides, exactly as the hover verdict always has.
  */
-import { placementVerdict, type LimitFlags, type TrippedLimit } from "./placementLimits";
+import { placementVerdict, trippedLimitLabel, type LimitFlags, type TrippedLimit } from "./placementLimits";
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../types";
 
 /** Strictest refusal per drawn cell, keyed by `forecastKey(columnId, laneId)`. Cells that accept are absent. */
@@ -168,7 +168,17 @@ export function forecastPickupClause(summary: ForecastSummary, forecast: DropFor
     subject = parts.join(" and ");
   }
   const allBlock = [...forecast.values()].every((t) => t.mode === "block");
-  return ` ${subject} will refuse it.${viewerCanOverride && allBlock ? " You can override." : ""}`;
+  // #3174: the announcement names every unmet field. One refusing column names itself ("Review will refuse
+  // it: needs Design link."); otherwise the count stays the subject and the fields follow.
+  const fields = forecastUnmetFields(forecast);
+  const refusing = [...new Set([...forecast.values()].map((t) => t.name))];
+  const onlyColumn = summary.columns === 1 && summary.lanes === 0 && summary.cells === 0 && refusing.length === 1;
+  const reason = fields.length === 0
+    ? ` ${subject} will refuse it.`
+    : onlyColumn
+    ? ` ${refusing[0]} will refuse it: needs ${fields.join(", ")}.`
+    : ` ${subject} will refuse it. Unmet: ${fields.join(", ")}.`;
+  return `${reason}${viewerCanOverride && allBlock ? " You can override." : ""}`;
 }
 
 /** `Card 'T' picked up.` plus the forecast clause. */
@@ -176,23 +186,57 @@ export function cardPickupSentence(title: string, clause: string): string {
   return `Card '${title}' picked up.${clause}`;
 }
 
+/** Longest field name the chip names; a longer one reads as the count, which always fits (#3174). */
+const CHIP_FIELD_MAX = 24;
+
 /**
- * The ambient chip: short, numbers only and no name (the hover label names
- * the column or lane), so it fits a narrow cell: `WIP 5/5`, `Weight 9/8`, `2 unmet`.
+ * The ambient chip (#2930, wording #3174): short, so it fits a narrow cell. WIP and weight stay numbers only
+ * (`WIP 5/5`, `Weight 9/8`); the hover label names the column or lane. An entry refusal names the field when
+ * exactly one requirement is unmet and the name fits: "Will refuse: needs Design link", or "Will refuse unless
+ * overridden: needs Design link" for a block rule this person may override. Otherwise the count: "Will refuse:
+ * 2 unmet" / "2 unmet, can override". The accessible name and tooltip (`forecastFullLabel`) always list every field.
  * The mode mark (blocked for hard, warning otherwise) is drawn by the caller as a `LimitMark` SVG (#2932).
+ * `canOverride` is required (#3174): it is the viewer's own right for the card in hand
+ * (`canOverride(overrideEligibility(...))`), so a surface cannot forget it and tell a Member who may not
+ * override that they can.
  */
-export function forecastChipLabel(t: TrippedLimit): string {
-  if (t.kind === "entry") return `${t.current} unmet`;
+export function forecastChipLabel(t: TrippedLimit, canOverride: boolean): string {
+  if (t.kind === "entry") {
+    const fields = t.fields ?? [];
+    if (t.current === 1 && fields.length === 1 && fields[0].length <= CHIP_FIELD_MAX) return `${moveRefusalVerdict(t, canOverride)}: needs ${fields[0]}`;
+    return t.mode !== "hard" && canOverride ? `${t.current} unmet, can override` : `Will refuse: ${t.current} unmet`;
+  }
   if (t.kind === "wip") return `WIP ${t.current}/${t.limit}`;
   return `Weight ${t.current + t.cardWeight}/${t.limit}`;
 }
 
 /**
- * The verdict a refused Move target carries (#2946, #2956): the one wording the context menu, the summary Move
- * form and the card detail Move popover share. Hard limits refuse outright; the rest an admin may override.
+ * The verdict a refused Move target carries (#2946, #2956, wording #3174): the one wording the drag chip, the
+ * context menu, the summary Move form and the card detail Move popover share. Hard limits refuse outright; a
+ * block rule reads "unless overridden" only when this person may override it.
  */
-export function moveRefusalVerdict(t: TrippedLimit): string {
-  return t.mode === "hard" ? "Will be refused" : "Will be refused unless overridden";
+export function moveRefusalVerdict(t: TrippedLimit, canOverride: boolean): string {
+  return t.mode === "hard" || !canOverride ? "Will refuse" : "Will refuse unless overridden";
+}
+
+/**
+ * The full sentence for a refusal (#3174), the accessible name and tooltip of every chip and Move target:
+ * the verdict, then every unmet field ("Will refuse: needs Design link, Estimate · Review"), or the limit.
+ */
+export function forecastFullLabel(t: TrippedLimit, canOverride: boolean): string {
+  const verdict = moveRefusalVerdict(t, canOverride);
+  if (t.kind === "entry" && (t.fields?.length ?? 0) > 0) return `${verdict}: needs ${t.fields!.join(", ")} · ${t.name}`;
+  return `${verdict}: ${trippedLimitLabel(t)}`;
+}
+
+/** Every unmet field named across the forecast's entry refusals, once each, in first-seen order (#3174). */
+export function forecastUnmetFields(forecast: DropForecast): string[] {
+  const out: string[] = [];
+  for (const t of forecast.values()) {
+    if (t.kind !== "entry") continue;
+    for (const f of t.fields ?? []) if (!out.includes(f)) out.push(f);
+  }
+  return out;
 }
 
 /** The columns and lanes the grid draws with cells (#2905's drawn rule): not hidden, not collapsed. */

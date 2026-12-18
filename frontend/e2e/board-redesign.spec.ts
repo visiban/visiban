@@ -96,6 +96,35 @@ test.describe('board redesign baseline', () => {
         await expectShot(page, `board-${theme}.png`, { ...SHOT, fullPage: true })
       })
     }
+
+    // #3174: the stale count must not eat the name. At 1440 the headers are about 160px, and before the
+    // compact count "Prospect" drew as "Pr…" and "Qualified" (stale cards and over its WIP limit) kept no
+    // letter. Not a screenshot: it measures, so it runs on every platform.
+    test('a column name keeps six readable characters beside the stale count and a WIP warning', async ({ page }) => {
+      await openBoard(page, 'light', '?preset=classic')
+      // Each header box that shows a stale count, wherever in the box the count sits.
+      const headers = page.locator('div:has(> [data-testid="column-header-line"])').filter({ has: page.getByTestId('column-stale-count-button') })
+      await expect(headers.first()).toBeVisible()
+      // The case the owner named: Qualified carries a stale count and a WIP warning at once.
+      const qualified = headers.filter({ has: page.getByTestId('column-name').filter({ hasText: /^Qualified$/ }) })
+      await expect(qualified.getByTestId('column-count').locator('svg')).toHaveCount(1)
+      const rows = await headers.evaluateAll((boxes) => boxes.map((box) => {
+        const name = box.querySelector<HTMLElement>('[data-testid="column-name"]')!
+        const ctx = document.createElement('canvas').getContext('2d')!
+        const cs = getComputedStyle(name)
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        const text = name.childNodes[0]?.textContent ?? ''
+        // The width six characters and an ellipsis need, or the whole name when it is six or fewer.
+        const need = text.length > 6 ? ctx.measureText(`${text.slice(0, 6)}…`).width : ctx.measureText(text).width
+        return { text, width: name.getBoundingClientRect().width, need, header: box.getBoundingClientRect().width }
+      }))
+      // The 160px headers (a split stage is wider and keeps the count on its first line).
+      const narrow = rows.filter((r) => r.header < 200)
+      expect(narrow.map((r) => r.text)).toEqual(expect.arrayContaining(['Prospect', 'Qualified', 'Proposal Sent']))
+      for (const r of narrow) {
+        expect(r.width, `${r.text}: ${r.width.toFixed(1)}px, needs ${r.need.toFixed(1)}px`).toBeGreaterThanOrEqual(r.need - 0.5)
+      }
+    })
   })
 
   test.describe('desktop 1440 states', () => {

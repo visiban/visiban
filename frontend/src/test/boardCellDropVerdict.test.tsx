@@ -253,3 +253,45 @@ describe('BoardCell populated drop target (#2326, #2320)', () => {
     expect(btn.className).not.toContain('invisible')
   })
 })
+
+// #3174: the chips read the viewer's own override right for the card in hand (CellDrag.canOverride). A Member
+// who may not override a Block column is never told "can override"; absent means no.
+describe('BoardCell chips follow the viewer\'s override right (#3174)', () => {
+  const one: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Ready', current: 1, limit: 2, cardWeight: 1, fields: ['Design link'] }
+  const two: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Ready', current: 2, limit: 2, cardWeight: 1, fields: ['Design link', 'Estimate'] }
+  const renderAs = (forecast: TrippedLimit, over: boolean, canOverride?: boolean) => render(
+    <BoardCell
+      column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
+      filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
+      onCardClick={vi.fn()} onCardAdded={vi.fn()}
+      forecast={forecast} drag={{ cardId: 7, height: 40, ...(canOverride === undefined ? {} : { canOverride }) }} dragOverId={over ? 'cell:10:20' : null}
+    />,
+  )
+
+  it.each([false, undefined])('a viewer who cannot override (canOverride=%s) never sees override wording', (canOverride) => {
+    const { unmount } = renderAs(two, false, canOverride)
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('Will refuse: 2 unmet')
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveAttribute('title', 'Will refuse: needs Design link, Estimate · Ready')
+    unmount()
+    renderAs(one, true, canOverride)
+    // The hover chip names the one unmet field in the verdict wording.
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('Will refuse: needs Design link')
+    expect(screen.getByTestId('cell-drop-blocked').textContent).not.toMatch(/overrid/)
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveAttribute('title', 'Will refuse: needs Design link · Ready')
+  })
+
+  it('a viewer who can override sees it on the ambient and the hover chip', () => {
+    const { unmount } = renderAs(two, false, true)
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('2 unmet, can override')
+    unmount()
+    renderAs(one, true, true)
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('Will refuse unless overridden: needs Design link')
+
+  })
+
+  it('the hover chip counts when more than one field is unmet, and the tooltip lists them', () => {
+    renderAs(two, true, false)
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('Will refuse: 2 unmet')
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveAttribute('title', 'Will refuse: needs Design link, Estimate · Ready')
+  })
+})

@@ -34,10 +34,11 @@ export type FirstMeetMessage =
 
 /**
  * The upgrade lines describe #3174's visibility pass (members see column rules only when they apply, and the View ›
- * Show column rules switch). Until that pass ships on the board, the line would describe a change that has not
- * happened and spend a once-only message, so it stays off. Flip this in the MR that lands #3174's visibility pass.
+ * Show column rules switch). Live since that pass landed on the board (#3174), so the line describes what changed.
+ * Who gets it is the server's call: it lists both upgrade keys as dismissed for anyone who joined after the upgrade
+ * marker, so only accounts from before the upgrade see it, once.
  */
-export const UPGRADE_LINES_LIVE = false;
+export const UPGRADE_LINES_LIVE = true;
 
 const VISIT_KEY = (userId: number) => `visiban:first-meet-visit:${userId}`;
 interface VisitState { shown?: NoticeKey; tourSeen?: boolean }
@@ -94,14 +95,23 @@ function tipText(key: TipKey, column: Column, board: TipBoard): string {
 export function pickTip(
   board: TipBoard,
   dismissed: ReadonlySet<string>,
-  opts: { showSubColumns: boolean; hiddenColumnIds: ReadonlySet<number>; collapsedColumnIds: ReadonlySet<number>; onlyColumnId?: number | null },
+  opts: {
+    showSubColumns: boolean; hiddenColumnIds: ReadonlySet<number>; collapsedColumnIds: ReadonlySet<number>; onlyColumnId?: number | null;
+    /** #3174: the viewer's column-rules decision (View › Show column rules, or the board lock). */
+    columnRulesShown?: boolean;
+    /** #3174: cards failing each column's entry requirements. */
+    entryUnmetByColumn?: ReadonlyMap<number, number>;
+  },
 ): Extract<FirstMeetMessage, { kind: "tip" }> | null {
   // On a phone only the current column renders, so only its concepts may claim the visit's message slot (#3201).
   const shown = board.columns.filter((c) => !opts.hiddenColumnIds.has(c.id) && !opts.collapsedColumnIds.has(c.id) && (opts.onlyColumnId === undefined || c.id === opts.onlyColumnId));
   const tests: [TipKey, (c: Column) => boolean][] = [
     ["tip_sub_columns", (c) => opts.showSubColumns && (c.sub_columns?.length ?? 0) >= 2],
     ["tip_tracks", (c) => (c.tracks?.length ?? 0) > 0],
-    ["tip_entry_requirements", hasEntryRequirements],
+    // #3174: only where the header draws the entry marker for this viewer (ColumnHeader `entryMarkerShown`): with
+    // column rules shown, or while cards in the column fail it. A bare rule with nothing unmet is quiet for a
+    // member, and a tip must not point at a marker they cannot see. Both inputs absent: no entry tip (fails closed).
+    ["tip_entry_requirements", (c) => hasEntryRequirements(c) && (opts.columnRulesShown === true || (opts.entryUnmetByColumn?.get(c.id) ?? 0) > 0)],
   ];
   for (const [key, test] of tests) {
     if (dismissed.has(key)) continue;
@@ -130,6 +140,10 @@ export interface FirstMeetInput {
   boardActionsOnScreen?: boolean;
   /** #3127: the View trigger with Show as is drawn, so its "Moved here" note can be. Omitted: no note. */
   viewMenuOnScreen?: boolean;
+  /** #3174: whether this viewer sees column rules (`useColumnRulesSwitch().show`); absent reads as off. */
+  columnRulesShown?: boolean;
+  /** #3174: cards failing each column's entry requirements (BoardView `entryUnmetByColumn`). */
+  entryUnmetByColumn?: ReadonlyMap<number, number>;
 }
 
 /** Pure decision, for the hook and for tests. */
@@ -185,8 +199,10 @@ export function useFirstMeetMessage(args: {
   onlyColumnId?: number | null;
   boardActionsOnScreen?: boolean;
   viewMenuOnScreen?: boolean;
+  columnRulesShown?: boolean;
+  entryUnmetByColumn?: ReadonlyMap<number, number>;
 }): UseFirstMeetMessage {
-  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen } = args;
+  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn } = args;
   const tourRunning = useOnboardingTourRunning();
   const userId = currentUser?.id ?? null;
   const [visit, setVisit] = useState<VisitState>(() => (userId === null ? {} : readVisit(userId)));
@@ -202,8 +218,8 @@ export function useFirstMeetMessage(args: {
 
   const message = useMemo(() => pickFirstMeetMessage({
     board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
-    boardActionsOnScreen, viewMenuOnScreen,
-  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen]);
+    boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn,
+  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
 
   // The first message on screen claims the visit.
   useEffect(() => {

@@ -78,11 +78,14 @@ test.describe('entry requirements on the board (#2656)', () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 })
     // #2930: from pickup, before any hover, the Block column's cell is already marked.
     const ahead = page.locator('[data-testid="cell-drop-blocked"][data-forecast="ahead"]')
-    await expect(ahead.first()).toHaveText(/^\s*1 unmet/)
+    await expect(ahead.first()).toHaveText(/^\s*Will refuse unless overridden: needs Amount/)
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
 
-    // The hovered cell's full label (other refusing cells keep their short ambient chip).
-    await expect(page.locator('[data-testid="cell-drop-blocked"]:not([data-forecast])')).toHaveText(/1 entry requirement unmet · Review/)
+    // #3174: the hovered cell's pill uses the verdict wording and names the one unmet field; its tooltip
+    // names the column (other refusing cells keep their short ambient chip).
+    const hovered = page.locator('[data-testid="cell-drop-blocked"]:not([data-forecast])')
+    await expect(hovered).toHaveText(/^\s*Will refuse unless overridden: needs Amount/)
+    await expect(hovered).toHaveAttribute('title', 'Will refuse unless overridden: needs Amount · Review')
     await expect(page.getByRole('status').filter({ hasText: /Over column 'Review'/ })).toContainText('entry requirement')
     // Cancel the drag with Escape before releasing, so no move request is sent.
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 10 })
