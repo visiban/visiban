@@ -332,6 +332,9 @@ vi.mock('../components/Board/ArchivedCardsPanel', async () => {
 // #2301 — the Filter panel lists these; tests that need a preset set them.
 let mockSavedFilters: { id: number; name: string; state_json: Record<string, unknown>; state_version: number; created_at: string }[] = []
 const mockHydrateFilter = vi.fn()
+// #3202 — stable so a test can assert that a preview never reaches them.
+const mockSaveFilter = vi.fn()
+const mockRemoveFilter = vi.fn()
 // #3199 — the hook reports `loaded` only after a successful fetch; the default mimics a finished load.
 let mockSavedFiltersLoaded = true
 vi.mock('../hooks/useSavedFilters', () => ({
@@ -339,8 +342,8 @@ vi.mock('../hooks/useSavedFilters', () => ({
     savedFilters: mockSavedFilters,
     loading: false,
     loaded: mockSavedFiltersLoaded,
-    saveFilter: vi.fn(),
-    removeFilter: vi.fn(),
+    saveFilter: mockSaveFilter,
+    removeFilter: mockRemoveFilter,
     hydrateFilter: mockHydrateFilter,
   }),
 }))
@@ -5208,6 +5211,71 @@ describe('BoardView card actions (#2059)', () => {
     expect(deleteCard).not.toHaveBeenCalled()
     expect(moveCardCtx).not.toHaveBeenCalled()
     expect(forceMoveCardTo).not.toHaveBeenCalled()
+  })
+
+  it("a preview leaves the admin's own saved filters alone and tells the page it is on (#3202)", async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    mockSaveFilter.mockReset().mockResolvedValue({})
+    mockRemoveFilter.mockReset().mockResolvedValue(undefined)
+    mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+    mockSearchParams = new URLSearchParams('f_labels=100')
+    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
+    const onPreviewingChange = vi.fn()
+    const user = userEvent.setup()
+    try {
+      const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
+      fireEvent.keyDown(document, { key: 'f' })
+      const bar = within(await screen.findByRole('search', { name: 'Board filters' }))
+
+      // Outside a preview the admin saves and deletes as usual.
+      await user.click(bar.getByRole('button', { name: /saved filters/i }))
+      await user.click(screen.getByRole('button', { name: 'Delete saved filter "High only"' }))
+      expect(mockRemoveFilter).toHaveBeenCalledWith(5)
+      await user.click(screen.getByText(/save current filters/i))
+      await user.type(screen.getByPlaceholderText(/filter name/i), 'Mine')
+      await user.click(screen.getByRole('button', { name: /^save$/i }))
+      await waitFor(() => expect(mockSaveFilter).toHaveBeenCalledTimes(1))
+      expect(mockSaveFilter.mock.calls[0][0]).toBe('Mine')
+      mockSaveFilter.mockClear()
+      mockRemoveFilter.mockClear()
+
+      // A save form left open when the preview starts (fireEvent sends no mousedown, so the menu stays open).
+      await user.click(bar.getByRole('button', { name: /saved filters/i }))
+      await user.click(screen.getByText(/save current filters/i))
+      await user.type(screen.getByPlaceholderText(/filter name/i), 'During preview')
+      fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+      expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(true)
+      const openForm = screen.queryByPlaceholderText(/filter name/i)
+      expect(openForm).not.toBeNull()
+      fireEvent.keyDown(openForm!, { key: 'Enter' })
+      expect(await screen.findByText('Nothing is saved while you preview the board.')).toBeInTheDocument()
+      expect(mockSaveFilter).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // The list itself: loading a filter is still offered, saving and deleting are not.
+      const save = screen.getByText(/save current filters/i).closest('button')!
+      expect(save).toBeDisabled()
+      expect(save).toHaveAttribute('title', 'Nothing is saved while you preview the board.')
+      expect(screen.getAllByRole('button', { name: 'High only' }).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('button', { name: /Delete saved filter/ })).toBeNull()
+      expect(mockRemoveFilter).not.toHaveBeenCalled()
+
+      // Exit preview reports back; so does unmounting mid-preview (a board switch).
+      await user.click(screen.getByRole('button', { name: 'Exit preview' }))
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
+      unmount()
+    } finally {
+      mockSavedFilters = []
+      mockSearchParams = new URLSearchParams()
+    }
   })
 
   it('never runs an action the target may not take (viewer)', async () => {

@@ -57,6 +57,7 @@ import { getBoardHealthHistory, recomputeBoardHealth, setBoardHealthStatus, star
 import { applyHealthRecompute, boardHealthAuto, pickBoardHealth } from "./utils/healthStatus";
 import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
+import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
 
 export default function App() {
@@ -349,8 +350,13 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // The refusal toast that follows a save whose retry another limit refused.
   const [valuesSaved, setValuesSaved] = useState(false);
   useEffect(() => { if (!moveError) setValuesSaved(false); }, [moveError]);
+  // #3202: BoardView owns the Preview as… state and reports it here, because this page draws write
+  // controls of its own outside BoardView (the header's star, health status and rename, and the move
+  // toasts). Each one is refused while a preview is on. BoardView is keyed by board id and reports
+  // false when it unmounts, so the flag never carries over to the next board.
+  const [previewing, setPreviewing] = useState(false);
   // Viewers and collaborators cannot edit a card's fields, so they get no Fill in action.
-  const canFillIn = board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
+  const canFillIn = !previewing && (board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin");
   // #3089: a member who did not create the card may move it but not fill it in.
   const demoMode = useInstanceFlags().demo_mode;
   const canFillCard = (cardId: number) => canFillIn && !!board && canEditCardContent(
@@ -377,7 +383,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   }, [location, navigate]);
   const dismissImportSummary = useCallback(() => setImportSummary(null), []);
 
-  const isAdmin = board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
+  // The real role, ANDed with "not previewing" (#3202): every use below gates a write.
+  const isAdmin = !previewing && (board?.current_user_role === "admin" || board?.current_user_role === "site_admin");
   // Hosted demo (#1193): board star/unstar is not on DEMO_ALLOWED_WRITES, so
   // the fallback toast was the visitor's only explanation. Refuse up front
   // like the other card/board controls in frontend/CLAUDE.md § Hosted demo
@@ -409,8 +416,10 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are specific fields; including the full board object causes spurious re-runs
   useEffect(() => { if (board) setIsStarred(board.is_starred); }, [board?.id, board?.is_starred]);
 
+  const starOffReason = demoMode ? DEMO_STAR_REASON : previewing ? `${PREVIEW_READ_ONLY_REASON}.` : null;
   const handleStarToggle = async () => {
-    if (starLoading || !board || demoMode) return;
+    // #3202: the star is the admin's own server row; a preview saves nothing, so it is refused up front.
+    if (starLoading || !board || starOffReason) return;
     const prev = isStarred;
     setIsStarred(!prev);
     setStarLoading(true);
@@ -466,18 +475,18 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const starButton = board ? (
     <button
       onClick={handleStarToggle}
-      disabled={!demoMode && starLoading}
-      aria-disabled={demoMode ? true : undefined}
+      disabled={!starOffReason && starLoading}
+      aria-disabled={starOffReason ? true : undefined}
       className={`text-sm ml-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-        demoMode
+        starOffReason
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
       }`}
-      title={demoMode ? `Star board. ${DEMO_STAR_REASON}` : "Star board"}
+      title={starOffReason ? `Star board. ${starOffReason}` : "Star board"}
       // #3122: a toggle keeps one name and carries its state in aria-pressed, so a screen reader hears
       // "Star board, pressed" rather than a name that flips under the user's focus.
       aria-pressed={isStarred}
-      aria-label={demoMode ? `Star board. ${DEMO_STAR_REASON}` : "Star board"}
+      aria-label={starOffReason ? `Star board. ${starOffReason}` : "Star board"}
     >
       {isStarred ? "★" : "☆"}
     </button>
@@ -571,7 +580,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
           <MoveBlockedToast
             error={moveError}
             eligibility={overrideEligibility({
-              role: board?.current_user_role,
+              // #3202: no "Move anyway" on a refusal toast left over from before the preview started.
+              role: previewing ? "viewer" : board?.current_user_role,
               userId: user.id,
               allowAssigneeOverride: board?.allow_assignee_override,
               card: board?.cards.find((c) => c.id === pendingMoveCardId),
@@ -646,6 +656,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             onUserUpdated={onUserUpdated}
             onEntryFillIn={onEntryFillIn}
             onRenameBoard={startRename}
+            onPreviewingChange={setPreviewing}
           />
           </BoardHeaderPhoneSlotsContext.Provider>
           </BoardHeaderSlotContext.Provider>

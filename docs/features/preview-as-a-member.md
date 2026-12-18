@@ -20,15 +20,17 @@ The list starts with **A member with default settings**, then the board's member
 
 ## What the preview shows
 
-The board is shown read-only: no move, edit, assign, archive or other change is offered, from the card menu, card details, keyboard shortcuts or the command palette, and nothing you do is saved.
+The board is shown read-only: no move, edit, assign, archive or other change is offered, from the card menu, card details, keyboard shortcuts or the command palette, and nothing you change on the board is saved. The controls in the board header are off as well: health status opens read-only, the star can't be toggled and the board can't be renamed. Your own saved filters still load, but you can't save a new one or delete one until you exit.
+
+Your own view settings are the one thing that is still saved, because they belong to you and not to the board: collapsed or hidden columns and lanes, column widths, card density, view presets and whether Advanced filters is open.
 
 The banner reports one of their own settings, because it changes what they see here: whether column rules show for them. A board-wide lock wins; otherwise their own **Show column rules** switch decides; otherwise the site default applies (hidden). The banner names the deciding layer, for example:
 
-> Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you do here is saved.
+> Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you change on this board is saved; your own view settings still are.
 
 In 1.3 the preview reports this setting but does not yet apply it: the board keeps your own column-rules and Filters layout. Applying their column rules and their Filters state to the preview follows in a later release.
 
-The cards and columns you see are your own view of the board. Their saved filters, stars, notifications and links to other boards are not read. The preview is read-only: nothing you do in it is saved. Choose **Exit preview** to return.
+The cards and columns you see are your own view of the board. Their saved filters, stars, notifications and links to other boards are not read. The preview is read-only: nothing you change on the board is saved. Choose **Exit preview** to return.
 
 ## Preview history
 

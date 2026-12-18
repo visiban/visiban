@@ -38,7 +38,7 @@ function member(id: number, role: string, extra: Partial<EffectiveBoardMember> =
 describe("previewBannerText (#3202) names the deciding layer every time", () => {
   it("own switch, shown — the issue's wording", () => {
     expect(previewBannerText(descriptor())).toBe(
-      "Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you do here is saved.",
+      "Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you change on this board is saved; your own view settings still are.",
     );
   });
 
@@ -61,7 +61,7 @@ describe("previewBannerText (#3202) names the deciding layer every time", () => 
   it("a member with default settings has no person-scoped sentence", () => {
     expect(
       previewBannerText(descriptor({ subject: null, subject_kind: "default", deciding_layer: "site_default", show_column_rules: false })),
-    ).toBe("Previewing as a member with default settings. Column rules: hidden, from the site default. Nothing you do here is saved.");
+    ).toBe("Previewing as a member with default settings. Column rules: hidden, from the site default. Nothing you change on this board is saved; your own view settings still are.");
   });
 
   it("own switch with no subject falls back to 'their'", () => {

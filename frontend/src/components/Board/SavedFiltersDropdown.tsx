@@ -18,6 +18,11 @@ interface Props {
   onLoad: (saved: SavedFilter) => void;
   onSave: (name: string) => Promise<{ error?: string }>;
   onDelete: (filterId: number) => void;
+  /**
+   * #3202: set while the list must not change (a Preview as… is on). Loading a saved filter still
+   * works; "Save current filters…" is disabled with this reason and the delete buttons are not drawn.
+   */
+  readOnlyReason?: string;
   /** When provided, called with the trigger button element so the parent can focus it programmatically. */
   firstElementRef?: React.RefCallback<HTMLButtonElement>;
   /**
@@ -44,6 +49,7 @@ export default function SavedFiltersDropdown({
   onLoad,
   onSave,
   onDelete,
+  readOnlyReason,
   firstElementRef,
   externalTriggerRef,
 }: Props) {
@@ -108,6 +114,7 @@ export default function SavedFiltersDropdown({
   }, [saveMode]);
 
   const hasActiveFilters = countActiveFilters(filters) > 0;
+  const canSave = hasActiveFilters && !readOnlyReason;
 
   function handleToggle() {
     if (open) {
@@ -230,14 +237,14 @@ export default function SavedFiltersDropdown({
           ) : (
             <div>
               <button
-                onClick={() => { if (hasActiveFilters) { setSaveMode(true); setSaveError(null); setNewName(""); } }}
-                disabled={!hasActiveFilters}
+                onClick={() => { if (canSave) { setSaveMode(true); setSaveError(null); setNewName(""); } }}
+                disabled={!canSave}
                 className={`w-full text-left px-3 py-1.5 text-sm transition flex items-center gap-2 ${
-                  hasActiveFilters
+                  canSave
                     ? "text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset"
                     : "text-fg-faint cursor-not-allowed"
                 }`}
-                title={hasActiveFilters ? undefined : "Set at least one filter to save it"}
+                title={readOnlyReason ?? (hasActiveFilters ? undefined : "Set at least one filter to save it")}
               >
                 <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M8 3v10M3 8l5-5 5 5" />
@@ -279,7 +286,7 @@ export default function SavedFiltersDropdown({
                     >
                       {f.name}
                     </button>
-                    <button type="button"
+                    {!readOnlyReason && <button type="button"
                       onClick={(e) => { e.stopPropagation(); onDelete(f.id); }}
                       aria-label={`Delete saved filter "${f.name}"`}
                       className="opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 p-1 text-fg-muted hover:text-danger rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -287,7 +294,7 @@ export default function SavedFiltersDropdown({
                       <svg className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                         <path d="M3 3l10 10M13 3L3 13" />
                       </svg>
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}

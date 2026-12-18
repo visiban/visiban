@@ -26,7 +26,7 @@ export function BoardPreviewBanner({ preview, onExit }: { preview: BoardPreviewD
       <p className="min-w-0">
         <strong className="font-bold">Previewing as {who}.</strong> {columnRulesSentence(preview)}
         {preview.subject ? " Their own filters, links to other boards, stars and notifications are not shown." : ""}
-        {" "}Nothing you do here is saved.
+        {" "}Nothing you change on this board is saved; your own view settings still are.
       </p>
       <button
         ref={exitRef}

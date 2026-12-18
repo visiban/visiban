@@ -60,7 +60,7 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     const banner = page.getByTestId('board-preview-banner')
     await expect(banner).toBeVisible()
     await expect(banner).toContainText(
-      "Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you do here is saved.",
+      "Previewing as Sam Kim. Column rules: shown, from Sam's own switch. Their own filters, links to other boards, stars and notifications are not shown. Nothing you change on this board is saved; your own view settings still are.",
     )
     const box = (await banner.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)

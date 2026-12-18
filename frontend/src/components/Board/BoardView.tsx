@@ -229,6 +229,8 @@ interface Props {
   onUserUpdated?: (user: User) => void;
   /** "Fill in" on an entry refusal in the card sheet's Move popover or the peek's Move form (#2571). */
   onEntryFillIn?: (target: EntryFillTarget) => void;
+  /** #3202: told whenever a Preview as… starts or ends, so the page can turn off the write controls it draws outside this view (the header's star, health status and rename). */
+  onPreviewingChange?: (previewing: boolean) => void;
   /**
    * #3122 — Board actions ⋮ opens with "Rename board" for admins. The board name is drawn by the page header
    * (App's BoardPage), so the page owns the inline rename field and passes this to turn the name into it.
@@ -508,7 +510,7 @@ const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
 const fixedRowsStrategy = () => null;
 
-export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard }: Props) {
+export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -565,11 +567,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const movesPausedRef = useRef(false);
   const { notify: notifyToast, dismiss: dismissToast } = useToast();
   // #3202 — Preview as… a member. Declared before every mutation path so each can refuse
-  // while a preview is on (the banner promises "Nothing you do here is saved").
+  // while a preview is on (the banner promises "Nothing you change on this board is saved").
   const [preview, setPreview] = useState<BoardPreviewDescriptor | null>(null);
   const previewing = preview != null;
   const previewingRef = useRef(previewing);
   previewingRef.current = previewing;
+  // The board page draws its own write controls in the app header (star, health status, rename), on
+  // the real role. It learns about the preview here; the cleanup covers a board switch or unmount
+  // while a preview is on.
+  useEffect(() => {
+    onPreviewingChange?.(previewing);
+    return () => { if (previewing) onPreviewingChange?.(false); };
+  }, [previewing, onPreviewingChange]);
   // The board at call time, for the leave warning's pre-move copy of the card.
   const latestBoardRef = useRef(boardOrNull);
   latestBoardRef.current = boardOrNull;
@@ -992,12 +1001,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     savedFilters,
     loading: savedFiltersLoading,
     loaded: savedFiltersLoaded,
-    saveFilter,
-    removeFilter,
+    saveFilter: saveFilterNow,
+    removeFilter: removeFilterNow,
     hydrateFilter,
     refreshFilters,
     onSavedFilterEvicted,
   } = useSavedFilters(board.id);
+  // #3202: a saved filter is the admin's own server row. A preview neither adds nor deletes one; the
+  // controls are also off (SavedFiltersDropdown `readOnlyReason`, FilterPanel without `onSaveFilter`).
+  const saveFilter = useCallback<typeof saveFilterNow>(
+    (name, f) =>
+      previewingRef.current ? Promise.resolve({ error: `${PREVIEW_READ_ONLY_REASON}.` }) : saveFilterNow(name, f),
+    [saveFilterNow],
+  );
+  const removeFilter = useCallback(
+    (filterId: number) => { if (!previewingRef.current) void removeFilterNow(filterId); },
+    [removeFilterNow],
+  );
 
   // Set while this session's own settings modal is deleting the board (#2041).
   const selfDeletingRef = useRef(false);
@@ -5309,7 +5329,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onOpenLaneFilters={openLaneFilters}
                 laneCardFilterActive={filteredCardIds !== null}
                 ignoredLaneRuleCount={ignoredLaneRuleCount}
-                onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
+                onSaveFilter={previewing ? undefined : (name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
               />
               )}
@@ -5713,6 +5733,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               }}
               onSave={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               onDelete={removeFilter}
+              readOnlyReason={previewing ? `${PREVIEW_READ_ONLY_REASON}.` : undefined}
               firstElementRef={(el) => { filterBarFirstRef.current = el; }}
               externalTriggerRef={(el) => { (savedFiltersDropdownTriggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el; }}
             />

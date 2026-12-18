@@ -158,6 +158,37 @@ describe('SavedFiltersDropdown', () => {
     expect(onDelete).toHaveBeenCalledWith(42)
   })
 
+  it('readOnlyReason (#3202): filters still load, but nothing can be saved or deleted', async () => {
+    const onLoad = vi.fn()
+    const onSave = vi.fn().mockResolvedValue({})
+    const onDelete = vi.fn()
+    const sf = makeSavedFilter(42, 'Mine')
+    const reason = 'Nothing is saved while you preview the board.'
+    render(
+      <SavedFiltersDropdown
+        {...defaultProps}
+        filters={{ ...EMPTY_FILTER, search: 'hello' }}
+        savedFilters={[sf]}
+        onLoad={onLoad}
+        onSave={onSave}
+        onDelete={onDelete}
+        readOnlyReason={reason}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /saved filters/i }))
+    const save = screen.getByText(/save current filters/i).closest('button')!
+    expect(save).toBeDisabled()
+    expect(save).toHaveAttribute('title', reason)
+    fireEvent.click(save)
+    expect(screen.queryByPlaceholderText(/filter name/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /delete saved filter/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Mine' }))
+    expect(onLoad).toHaveBeenCalledWith(sf)
+    expect(onSave).not.toHaveBeenCalled()
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
   it('Cancel button in save mode returns to list view', async () => {
     const activeFilters: FilterState = { ...EMPTY_FILTER, search: 'hello' }
     render(<SavedFiltersDropdown {...defaultProps} filters={activeFilters} />)

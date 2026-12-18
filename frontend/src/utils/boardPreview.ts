@@ -75,6 +75,6 @@ export function previewBannerText(d: BoardPreviewDescriptor): string {
   if (d.subject) {
     parts.push("Their own filters, links to other boards, stars and notifications are not shown.");
   }
-  parts.push("Nothing you do here is saved.");
+  parts.push("Nothing you change on this board is saved; your own view settings still are.");
   return parts.join(" ");
 }
