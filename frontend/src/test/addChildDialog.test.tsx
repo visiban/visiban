@@ -233,6 +233,19 @@ describe('AddChildDialog (#2208)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't add the child"))
   })
 
+  it('a column-limit refusal names the cause and the next step (#3231)', async () => {
+    const { user } = setup({ ...BASE, default: { id: 7, name: 'Delivery' } })
+    await user.type(await screen.findByLabelText('Title'), 'Task')
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
+    await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('"Doing" is at its limit of 3 cards (3 active). Move a card out of "Doing" first, or ask a board admin to raise the limit.'))
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_hard_blocked', column_name: 'Doing', current_count: 1, wip_limit: 1 }))
+    await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('To unblock, move a card out of "Doing", or ask an admin to raise the WIP limit.'))
+    expect(screen.getByRole('alert')).not.toHaveTextContent("Couldn't add the child")
+    expect(getChildBoardOptions).toHaveBeenCalledTimes(1)
+  })
+
   it('an archived parent disables Add and says why, before any write (#2447)', async () => {
     setup({ ...BASE, default: { id: 7, name: 'Delivery' }, disabled_reason: 'parent_archived' })
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This card is archived. Restore it before adding children.'))

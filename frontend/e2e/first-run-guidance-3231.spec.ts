@@ -92,10 +92,11 @@ test.describe('parent-capable card at 320px (#3231)', () => {
     const sheet = (await dialog.boundingBox())!
     const tab = (await page.getByRole('tab', { name: /Comments/ }).boundingBox())!
     expect(tab.x + tab.width).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5)
+    // The composer lives on the Comments tab, so open it before measuring.
+    await page.getByRole('tab', { name: /Comments/ }).click()
     const composer = page.locator('[data-tour-step="comment-composer"]')
-    if (await composer.count()) {
-      const c = (await composer.boundingBox())!
-      expect(c.x + c.width).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5)
-    }
+    await expect(composer).toBeVisible()
+    const c = (await composer.boundingBox())!
+    expect(c.x + c.width).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5)
   })
 })

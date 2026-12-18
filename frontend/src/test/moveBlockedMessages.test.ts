@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  limitBlockedMessage, limitNextStep, NEXT_STEP_HARD, NEXT_STEP_SOFT_INLINE, NEXT_STEP_SOFT_NO_OVERRIDE, type LimitRefusal,
+  limitBlockedMessage, limitNextStep, NEXT_STEP_HARD, NEXT_STEP_HARD_INLINE_ADMIN, NEXT_STEP_SOFT_INLINE_ADMIN, NEXT_STEP_SOFT_INLINE, NEXT_STEP_SOFT_NO_OVERRIDE, type LimitRefusal,
 } from '../components/Board/moveBlockedMessages'
 import type { OverrideEligibility } from '../utils/forceOverride'
 
@@ -34,5 +34,23 @@ describe('limitNextStep (#3231)', () => {
       expect(msg.endsWith(limitNextStep(code(c))!)).toBe(true)
       expect(limitBlockedMessage({ response: { status: 409, data: code(c) } }, undefined, false)!.endsWith(limitNextStep(code(c))!)).toBe(false)
     }
+  })
+  it('an admin on an inline surface is pointed at the limit settings, not at "a board admin" (#3231)', () => {
+    for (const c of CODES) {
+      const lane = c.startsWith('swimlane_')
+      const name = lane ? 'Payouts' : 'Doing'
+      const got = limitNextStep(code(c), undefined, true)!
+      expect(got).toBe(c.endsWith('hard_blocked') ? NEXT_STEP_HARD_INLINE_ADMIN(name, lane) : NEXT_STEP_SOFT_INLINE_ADMIN(name, lane))
+      expect(got).toContain(lane ? 'Edit swimlane' : 'Column settings')
+      expect(got).not.toMatch(/ask/)
+      const msg = limitBlockedMessage({ response: { status: 409, data: code(c) } }, undefined, true, true)!
+      expect(msg.endsWith(got)).toBe(true)
+      expect(limitBlockedMessage({ response: { status: 409, data: code(c) } }, undefined, true, false)!).toMatch(/ask/)
+    }
+  })
+
+  it('isAdmin never changes the toast path (an eligibility is given)', () => {
+    expect(limitNextStep(code('wip_limit_exceeded'), { kind: 'none' }, true)).toBe(NEXT_STEP_SOFT_NO_OVERRIDE('Doing'))
+    expect(limitNextStep(code('wip_hard_blocked'), { kind: 'admin' }, true)).toBe(NEXT_STEP_HARD('Doing'))
   })
 })

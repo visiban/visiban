@@ -511,6 +511,19 @@ describe('BoardCell', () => {
     expect(screen.getByDisplayValue('New Card')).toBeInTheDocument()
   })
 
+  // #3231 — the inline add has no force action, so an admin is pointed at the limit settings.
+  it('points a board admin at Column settings, not at "an admin", when create is refused', async () => {
+    mockCreateCard.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'wip_hard_blocked', column_name: 'To Do', current_count: 1, wip_limit: 1 } },
+    })
+    render(<BoardCell {...defaultProps()} canConfigureColumns />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add card to To Do in Customer A' }))
+    await user.type(screen.getByPlaceholderText('Card title…'), 'New Card')
+    await user.click(screen.getByRole('button', { name: 'Add card' }))
+    expect(await screen.findByText(/To unblock, move a card out of "To Do", or raise the limit in Column settings\.$/)).toBeInTheDocument()
+  })
+
   it('keeps the generic text for a 409 that is not a limit refusal', async () => {
     mockCreateCard.mockRejectedValueOnce({
       response: { status: 409, data: { code: 'something_else', detail: 'nope' } },
