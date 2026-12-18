@@ -44,6 +44,9 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     await openBoard(page)
     const actions = page.getByRole('button', { name: 'Board actions', exact: true }).first()
     await expect(actions).toBeVisible({ timeout: 10_000 })
+    // The admin's own header: an editable health status trigger and a live star (checked again in the preview).
+    const healthTrigger = page.getByRole('button', { name: /^Health status/ })
+    await expect(healthTrigger.first()).toBeVisible()
     await actions.click()
     await page.getByRole('menuitem', { name: 'Preview as a member…' }).click()
 
@@ -77,7 +80,13 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     }
     page.on('request', onRequest)
     // The card menu offers no enabled write: move, assign, priority, block, archive, delete.
-    await page.locator('[data-card-id]').first().click({ button: 'right' })
+    // At 320x640 the banner leaves the card below the fold. The card menu closes on a scroll outside it,
+    // and a scroll event lands a frame after the scroll: left to Playwright's own scroll-into-view, it
+    // lands after the right-click and closes the menu it just opened. Scroll first and let it settle.
+    const firstCard = page.locator('[data-card-id]').first()
+    await firstCard.scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await firstCard.click({ button: 'right' })
     const menu = page.getByRole('menu', { name: /^Card actions:/ })
     await expect(menu).toBeVisible()
     const writeItems = menu.getByRole('menuitem', { name: /Move|Assign|Priority|Block|Archive|Delete/ })
@@ -86,6 +95,13 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     if (await archive.count()) await archive.click({ force: true })
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
+
+    // The board header is drawn by the page, outside the board view, and is off as well: the star is
+    // refused with the reason, and health status is the reader's plain pill, not the admin's trigger.
+    const star = page.getByRole('button', { name: 'Star board. Nothing is saved while you preview the board.' })
+    await expect(star).toHaveAttribute('aria-disabled', 'true')
+    await star.click({ force: true })
+    await expect(healthTrigger).toHaveCount(0)
 
     // The admin-only menu entries are gone while previewing.
     await actions.click()
@@ -98,6 +114,8 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
 
     await exit.click()
     await expect(banner).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Star board', exact: true })).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(healthTrigger.first()).toBeVisible()
     await actions.click()
     await expect(page.getByRole('menuitem', { name: 'Board settings' })).toBeVisible()
   })
