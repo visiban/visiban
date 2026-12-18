@@ -364,7 +364,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
         role="dialog"
         aria-modal="true"
         aria-label="Main navigation"
-        className="fixed inset-y-0 left-0 z-50 w-[300px] max-w-[calc(100vw-2rem)] bg-sunken border-r border-line shadow-xl flex flex-col"
+        className="fixed inset-y-0 left-0 z-50 w-[300px] max-w-[calc(100vw-2rem)] bg-sunken border-r border-line shadow-xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       >
         <div className="flex items-center gap-2.5 h-14 px-3 border-b border-line shrink-0">
           <LogoTile />

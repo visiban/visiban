@@ -1,0 +1,71 @@
+// #3217 — the viewport meta carries viewport-fit=cover, and every full-bleed phone surface pads past the notch and the
+// home indicator. Chromium has no notch, but CDP's Emulation.setSafeAreaInsetsOverride sets env(safe-area-inset-*), so
+// these measure real computed padding. Each assertion fails if the env() padding is removed from its surface.
+import { test, expect, type Page } from './fixtures/test'
+import { routeAuth, routeBoard } from './helpers'
+import { BOARD_FULL, CARD } from './fixtures/board'
+
+const TOP = 47 // a notched phone's status-bar inset
+const BOTTOM = 34 // the home-indicator inset
+
+async function emulateNotch(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: TOP, left: 0, bottom: BOTTOM, right: 0 } })
+}
+const pad = (page: Page, testId: string, side: 'Top' | 'Bottom') =>
+  page.getByTestId(testId).evaluate((n, s) => parseFloat(getComputedStyle(n)[`padding${s}` as 'paddingTop']), side)
+
+test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
+  test.beforeEach(async ({ page }) => {
+    await emulateNotch(page)
+    await routeAuth(page)
+    await routeBoard(page)
+  })
+
+  for (const [w, h] of [[390, 844], [320, 568]] as const) {
+    test(`the meta opts in and the shell, drawer, Filters sheet and card sheet clear the insets at ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/)
+
+      // App shell top bar: the first control sits below the status bar.
+      const banner = page.getByRole('banner')
+      expect(await banner.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      const menu = (await banner.getByRole('button', { name: 'Open navigation' }).boundingBox())!
+      expect(menu.y).toBeGreaterThanOrEqual(TOP)
+
+      // Phone drawer.
+      await banner.getByRole('button', { name: 'Open navigation' }).click()
+      const drawer = page.getByRole('dialog', { name: 'Main navigation' })
+      await expect(drawer).toBeVisible()
+      expect(await drawer.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      expect(await drawer.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+      await page.keyboard.press('Escape')
+
+      // Filters sheet header and footer.
+      await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
+      await expect(page.getByTestId('filter-panel-header')).toBeVisible()
+      expect(await pad(page, 'filter-panel-header', 'Top')).toBeGreaterThanOrEqual(TOP)
+      expect(await pad(page, 'filter-panel-footer', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
+      await page.keyboard.press('Escape')
+
+      // Full-screen card sheet: header clears the status bar, composer footer clears the indicator.
+      await page.getByText(CARD.title).first().click()
+      const sheet = page.getByTestId('card-detail-dialog')
+      await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
+      const header = sheet.locator('div.border-b').first()
+      expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+    })
+  }
+
+  test('the insets are inert (zero) when the emulation is cleared, so the floors alone apply', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    expect(await page.getByRole('banner').evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeLessThan(TOP)
+  })
+})

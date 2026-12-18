@@ -87,6 +87,9 @@ export default function ModalWrapper({
   placement = "center",
 }: ModalWrapperProps) {
   const bottom = placement === "bottom";
+  // A full-screen phone panel (phoneBack, or a consumer's `max-sm:inset-0` panelClassName) runs under the notch and the
+  // home indicator once the viewport meta has viewport-fit=cover (#3217), so its header and body pad past the insets.
+  const fullScreenPhone = !bottom && (phoneBack || (panelClassName?.includes("max-sm:inset-0") ?? false));
   const headingId = labelId ?? "modal-title";
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -158,7 +161,7 @@ export default function ModalWrapper({
           <span aria-hidden="true" className="sm:hidden self-center mt-2 w-9 h-1 rounded-full bg-line-strong" />
         )}
         {/* Header */}
-        <div className={`flex items-center justify-between px-6 ${bottom ? "pt-6 max-sm:px-4 max-sm:pt-3" : "pt-6"} pb-4${headerBorder ? " border-b border-line" : ""}`}>
+        <div className={`flex items-center justify-between px-6 ${bottom ? "pt-6 max-sm:px-4 max-sm:pt-3" : fullScreenPhone ? "pt-6 max-sm:pt-[max(1.5rem,env(safe-area-inset-top))]" : "pt-6"} pb-4${headerBorder ? " border-b border-line" : ""}`}>
           {phoneBack && dismissable && (
             <button type="button"
               onClick={onClose}
@@ -192,7 +195,7 @@ export default function ModalWrapper({
         {noPadding ? children : (
           // A phone sheet's body scrolls and fills the sheet, so a form inside it can pin its
           // footer (max-sm:mt-auto) and keep it reachable with the keyboard open (#2211).
-          <div className={bottom ? "px-6 pb-6 max-sm:px-4 max-sm:min-h-0 max-sm:overflow-y-auto" : phoneBack ? "px-6 pb-6 max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:flex max-sm:flex-col" : "px-6 pb-6"}>
+          <div className={bottom ? "px-6 pb-6 max-sm:px-4 max-sm:min-h-0 max-sm:overflow-y-auto" : phoneBack ? "px-6 pb-6 max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:flex max-sm:flex-col max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]" : fullScreenPhone ? "px-6 pb-6 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]" : "px-6 pb-6"}>
             {children}
           </div>
         )}
