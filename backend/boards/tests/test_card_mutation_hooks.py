@@ -162,8 +162,9 @@ class CardMutationHookTests(TestCase):
         """
         self.board.enforce_wip_hard = True
         self.board.save(update_fields=["enforce_wip_hard"])
-        self.col_b.wip_limit = 0
+        self.col_b.wip_limit = 1  # a limit of 0 means no limit (#3245)
         self.col_b.save(update_fields=["wip_limit"])
+        _make_card(self.col_b, self.lane, title="Occupant")
         with self.captureOnCommitCallbacks(execute=True):
             resp = self.client.post(
                 self._card_url("move/"),

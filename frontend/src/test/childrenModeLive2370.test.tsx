@@ -131,6 +131,20 @@ describe('Children mode Move (#2370 item 11)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('updates the rules line of an already open Move dialog when a re-read changes the rules (#3244)', async () => {
+    getChildrenView.mockResolvedValue(view(rowsA()))
+    const { rerender } = render(<ChildrenModeView {...base} currentUserId={5} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Scope' }))
+    const dialog = screen.getByRole('dialog', { name: 'Move Scope' })
+    const doing = () => within(dialog).getByRole('radio', { name: /Doing/ }).closest('label')!
+    expect(within(doing() as HTMLElement).getByTestId('child-move-rules')).toHaveTextContent('WIP limit 5')
+    const changed = view(rowsA())
+    changed.child_boards[0].columns[1].wip_limit = 3
+    getChildrenView.mockResolvedValue(changed)
+    rerender(<ChildrenModeView {...base} currentUserId={5} refreshKey={1} />)
+    await waitFor(() => expect(within(doing() as HTMLElement).getByTestId('child-move-rules')).toHaveTextContent('WIP limit 3'))
+  })
+
   it("shows the server's refusal in the picker, and Cancel returns focus to the card", async () => {
     getChildrenView.mockResolvedValue(view(rowsA()))
     moveCard.mockRejectedValue(new Error('nope'))
