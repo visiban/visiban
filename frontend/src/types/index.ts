@@ -1528,6 +1528,16 @@ export interface CardChildrenColumn {
   wip_limit: number | null;
   is_done: boolean;
   card_count: number;
+  /** Since 1.3 (#3218): the column's entry requirements, as on the board read, for the Move dialog's rules line. */
+  entry_requirements?: ColumnEntryRequirement[];
+  /** Since 1.3 (#3218): the stale threshold that applies, as on the board read; null = never stale. */
+  effective_staleness_threshold_days?: number | null;
+}
+
+/** A field a child-board column's entry requirement names (#3218): uid and name only. */
+export interface ChildRequirementField {
+  uid: string;
+  name: string;
 }
 
 /** The children read (#1104). `board` is sent only when `visible` (#2209). */
@@ -1546,6 +1556,8 @@ export interface CardChildrenRead {
     enforce_wip_hard: boolean;
     /** Since 1.3 (#1923): the child board's assignee-override switch. */
     allow_assignee_override?: boolean;
+    /** Since 1.3 (#3218): the fields the columns' entry requirements name. */
+    entry_requirement_fields?: ChildRequirementField[];
     columns: CardChildrenColumn[];
   };
 }
@@ -1628,6 +1640,8 @@ export interface ChildrenViewBoard {
   role: BoardRole | 'site_admin';
   enforce_wip_limits: boolean;
   enforce_wip_hard: boolean;
+  /** Since 1.3 (#3218): the fields the columns' entry requirements name. */
+  entry_requirement_fields?: ChildRequirementField[];
   columns: CardChildrenColumn[];
 }
 

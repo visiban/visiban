@@ -1456,11 +1456,15 @@ def children_for_viewer(parent, user, *, offset=0, limit=50):
     # and the viewer's role there, which alone decides Move and the link
     # writes. Only on the visible branch: a viewer who cannot open the child
     # board gets the count and nothing else (accepted disclosure, #1104).
-    columns = (
+    from ..serializers import entry_requirements_prefetch
+
+    columns = list(
         Column.objects.filter(board_id=child_board_id)
         .annotate(card_count=Count("cards", filter=Q(cards__archived_at__isnull=True)))
+        .prefetch_related(entry_requirements_prefetch())
         .order_by("position", "pk")
     )
+    rules, rule_fields = child_column_rules(columns, {child_board.pk: child_board})
     out["board"] = {
         "id": child_board.pk,
         "name": child_board.name,
@@ -1473,11 +1477,16 @@ def children_for_viewer(parent, user, *, offset=0, limit=50):
         "enforce_wip_limits": child_board.enforce_wip_limits,
         "enforce_wip_hard": child_board.enforce_wip_hard,
         "allow_assignee_override": child_board.allow_assignee_override,
+        # Since 1.3 (#3218): the fields the columns' entry requirements name,
+        # for the Move dialog's rules line ("Needs Design link").
+        "entry_requirement_fields": rule_fields.get(child_board.pk, []),
         "columns": [
             {
                 "id": col.pk, "name": col.name, "color": col.color,
                 "wip_limit": col.wip_limit, "is_done": col.is_done,
                 "card_count": col.card_count,
+                # Since 1.3 (#3218): the rest of the column's rules line.
+                **rules[col.pk],
             }
             for col in columns
         ],
@@ -2069,6 +2078,50 @@ def rollup_child_boards(board_ids):
         .filter(pk__in=board_ids)
         .annotate(_first_position=Min("columns__position"))
     )
+
+
+def child_column_rules(columns, boards):
+    """What each child-board column's rules line needs (#3218), in no query of its own.
+
+    ``columns`` were read with :func:`boards.serializers.entry_requirements_prefetch`
+    (one query for all of them); ``boards`` is ``{board_id: Board}`` for every
+    board they sit on, already loaded, so the board-default stale threshold is
+    read off it rather than per column. Returns ``(by_column, fields_by_board)``:
+
+    * ``by_column[column_id]`` holds ``entry_requirements`` (the board read's
+      own :class:`ColumnEntryRequirementSerializer` shape) and
+      ``effective_staleness_threshold_days`` (the one resolver,
+      :func:`boards.services.staleness.effective_stale_threshold`), so the Move
+      dialog's line can never disagree with the child board's own Move lists.
+    * ``fields_by_board[board_id]`` is ``[{"uid", "name"}]`` of only the
+      fields those requirements name, for "Needs Design link".
+
+    **Disclosure:** the callers emit these only for a child board the viewer
+    holds a role on, and every role reads the same columns, requirements and
+    custom field definitions on that board's own ``/full/``: nothing here is
+    more than the viewer already sees there. A board the viewer cannot open
+    never reaches this function.
+    """
+    from ..serializers import ColumnEntryRequirementSerializer
+    from .staleness import effective_stale_threshold
+
+    by_column, fields = {}, {}
+    for col in columns:
+        # The loaded board, so the board-default threshold costs no query.
+        col.board = boards[col.board_id]
+        reqs = list(col.entry_requirements.all())
+        by_column[col.pk] = {
+            "entry_requirements": list(ColumnEntryRequirementSerializer(reqs, many=True).data),
+            "effective_staleness_threshold_days": effective_stale_threshold(col),
+        }
+        named = fields.setdefault(col.board_id, {})
+        for r in reqs:
+            if r.field_definition_id is not None:
+                named.setdefault(r.field_definition.uid, r.field_definition.name)
+    return by_column, {
+        board_id: [{"uid": uid, "name": name} for uid, name in named.items()]
+        for board_id, named in fields.items()
+    }
 
 
 def rollup_state(blocked_at, has_blocker, is_done, position, first_position):

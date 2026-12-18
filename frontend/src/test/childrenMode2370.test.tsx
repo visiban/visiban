@@ -421,4 +421,25 @@ describe('ChildrenModeView', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /^Copy link/ })[0])
     expect(await screen.findByText("Couldn't copy the link", { selector: 'span.text-danger' })).toBeInTheDocument()
   })
+
+  it("the Move dialog shows each column's rules line from the children-view read (#3218)", async () => {
+    const v = view({ next_cursor: null })
+    v.child_boards = [{
+      ...v.child_boards[0],
+      entry_requirement_fields: [{ uid: 'f1', name: 'Design link' }],
+      columns: v.child_boards[0].columns.map((c) => (
+        c.id === 31
+          ? { ...c, entry_requirements: [{ uid: 'r1', field_uid: 'f1', field_set_uid: null, operator: 'filled' as const, operand: null, position: 0 }], effective_staleness_threshold_days: 14 }
+          : { ...c, entry_requirements: [], effective_staleness_threshold_days: c.is_done ? null : 7 }
+      )),
+    }]
+    getChildrenView.mockResolvedValue(v)
+    render(<MemoryRouter><ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Pen-test call' }))
+    const group = screen.getByRole('radiogroup', { name: 'Column on Delivery' })
+    // The radio's name stays the column; the line is its description.
+    expect(within(group).getByRole('radio', { name: 'Doing · current' })).toHaveAccessibleDescription('Needs Design link · WIP limit 5 · Stale after 14 days')
+    expect(within(group).getByRole('radio', { name: 'To do' })).toHaveAccessibleDescription('Stale after 7 days')
+    expect(within(group).getByRole('radio', { name: 'Done' })).toHaveAccessibleDescription('No rules')
+  })
 })

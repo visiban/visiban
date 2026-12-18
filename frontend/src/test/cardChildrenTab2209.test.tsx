@@ -216,6 +216,35 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(screen.getByText('Pen-test scoping call moved to Done. 2 of 3 done.')).toBeInTheDocument()
   })
 
+  it("the Move dialog shows each column's rules line from the children read (#3218)", async () => {
+    const data = read(kids)
+    data.board = {
+      ...data.board!,
+      entry_requirement_fields: [{ uid: 'f1', name: 'Design link' }, { uid: 'f2', name: 'Owner' }, { uid: 'f3', name: 'Size' }],
+      columns: columns.map((c) => ({
+        ...c,
+        entry_requirements: c.id === 102
+          ? ['f1', 'f2', 'f3'].map((f, i) => ({ uid: `r${i}`, field_uid: f, field_set_uid: null, operator: 'filled' as const, operand: null, position: i }))
+          : [],
+        effective_staleness_threshold_days: c.id === 100 ? 14 : null,
+      })),
+    }
+    renderTab(state({ data }))
+    await userEvent.click(screen.getByRole('button', { name: 'Move Pen-test scoping call' }))
+    const group = screen.getByRole('radiogroup', { name: 'Column on Delivery' })
+    expect(within(group).getByRole('radio', { name: /To do · current/ })).toHaveAccessibleDescription('Stale after 14 days')
+    expect(within(group).getByRole('radio', { name: /Doing/ })).toHaveAccessibleDescription('WIP limit 5')
+    expect(within(group).getByRole('radio', { name: 'Done' })).toHaveAccessibleDescription('Needs Design link, Owner +1')
+    expect(within(group).getAllByTestId('child-move-rules')).toHaveLength(3)
+  })
+
+  it('reads no stale rule from a children read that predates the rules fields (#3218)', async () => {
+    renderTab(state({ data: read(kids) }))
+    await userEvent.click(screen.getByRole('button', { name: 'Move Pen-test scoping call' }))
+    const group = screen.getByRole('radiogroup', { name: 'Column on Delivery' })
+    expect(within(group).getByRole('radio', { name: /To do · current/ })).toHaveAccessibleDescription('No rules')
+  })
+
   it('shows the server refusal when a move is rejected, and Close move returns focus', async () => {
     const err = Object.assign(new Error('x'), { isAxiosError: true, response: { status: 409, data: { detail: 'Doing is at its WIP limit.' } } })
     vi.mocked(moveCard).mockRejectedValue(err)

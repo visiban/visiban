@@ -1,4 +1,4 @@
-import type { BoardFull, Column } from "../types";
+import type { BoardFull, CardChildrenColumn, ChildRequirementField, Column, ColumnEntryRequirement } from "../types";
 import { boardStaleDays, effectiveStaleDays } from "./staleness";
 
 /** Fields named before "+N more" (the line stays one short line). */
@@ -12,8 +12,12 @@ const NAMED_MAX = 2;
  * server's verdict on the move is `moveRefusalsFor`.
  */
 export function columnRulesLine(
-  column: Column,
-  board: Pick<BoardFull, "custom_field_definitions" | "staleness_threshold_days">,
+  column: Pick<Column, "wip_limit" | "is_done" | "effective_staleness_threshold_days"> & {
+    entry_requirements?: readonly Pick<ColumnEntryRequirement, "field_uid">[];
+  },
+  board: Pick<BoardFull, "staleness_threshold_days"> & {
+    custom_field_definitions?: readonly ChildRequirementField[];
+  },
 ): string {
   const parts: string[] = [];
   const reqs = column.entry_requirements ?? [];
@@ -38,4 +42,19 @@ export function columnRulesById(
   board: Pick<BoardFull, "columns" | "custom_field_definitions" | "staleness_threshold_days">,
 ): ReadonlyMap<number, string> {
   return new Map(board.columns.map((c) => [c.id, columnRulesLine(c, board)]));
+}
+
+/**
+ * The line for a child board's column in the Children Move dialog (#3218), from the children read.
+ * The server resolves the threshold (`effective_staleness_threshold_days`), so there is no board
+ * default to fall back on here: a payload without it states no stale rule rather than guessing one.
+ */
+export function childColumnRulesLine(
+  column: CardChildrenColumn,
+  fields: readonly ChildRequirementField[] | undefined,
+): string {
+  return columnRulesLine(
+    { ...column, effective_staleness_threshold_days: column.effective_staleness_threshold_days ?? null },
+    { custom_field_definitions: fields ?? [], staleness_threshold_days: 0 },
+  );
 }

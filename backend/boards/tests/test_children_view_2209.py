@@ -48,7 +48,11 @@ class ChildrenLensReadTests(_LinkFixture, TestCase):
         self.assertEqual(col["id"], self.col_c.pk)
         self.assertEqual(col["wip_limit"], 4)
         self.assertEqual(col["card_count"], 2)
-        self.assertEqual(set(col), {"id", "name", "color", "wip_limit", "is_done", "card_count"})
+        self.assertEqual(set(col), {
+            "id", "name", "color", "wip_limit", "is_done", "card_count",
+            # Since 1.3 (#3218): the Move dialog's rules line.
+            "entry_requirements", "effective_staleness_threshold_days",
+        })
 
     def test_visible_read_carries_the_wip_mode_and_card_anatomy(self):
         # #2209: the Move picker needs the child board's WIP mode; the scoped
@@ -154,7 +158,9 @@ class ChildrenLensReadTests(_LinkFixture, TestCase):
             c.labels.add(*labels)  # label prefetch must stay one query for the whole page
         many = _count_queries(client, self.url)
         self.assertEqual(many, one)
-        self.assertEqual(many, 14)  # exact: a new per-row or per-page query must be a deliberate change
+        # exact: a new per-row or per-page query must be a deliberate change. +1 #3218: the child
+        # board columns' entry-requirements prefetch, one for every column (the Move rules line).
+        self.assertEqual(many, 15)
         self.assertEqual(len(client.get(self.url).json()["results"]), 9)
 
 

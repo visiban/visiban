@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { columnRulesById, columnRulesLine } from '../utils/columnRulesLine'
+import { childColumnRulesLine, columnRulesById, columnRulesLine } from '../utils/columnRulesLine'
 
 const col = (o: Record<string, unknown> = {}) => ({ id: 1, name: 'Review', is_done: false, wip_limit: null, ...o }) as never
 const board = (o: Record<string, unknown> = {}) => ({ staleness_threshold_days: 14, custom_field_definitions: [{ uid: 'f1', name: 'Design link' }, { uid: 'f2', name: 'Owner' }, { uid: 'f3', name: 'Size' }], ...o }) as never
@@ -21,5 +21,16 @@ describe('columnRulesLine (#3198)', () => {
   it('has a line for every column', () => {
     const m = columnRulesById({ ...(board() as object), columns: [col({ id: 1 }), col({ id: 2, is_done: true })] } as never)
     expect([...m.keys()]).toEqual([1, 2])
+  })
+})
+
+describe('childColumnRulesLine (#3218)', () => {
+  const child = (o: Record<string, unknown> = {}) => ({ id: 1, name: 'Review', color: '', is_done: false, wip_limit: null, card_count: 0, ...o }) as never
+  it("names the child board's fields and takes the server's threshold", () => {
+    expect(childColumnRulesLine(child({ entry_requirements: [{ field_uid: 'f1' }], wip_limit: 3, effective_staleness_threshold_days: 2 }), [{ uid: 'f1', name: 'Design link' }])).toBe('Needs Design link · WIP limit 3 · Stale after 2 days')
+  })
+  it('never guesses a threshold the read did not send, and counts unnamed requirements', () => {
+    expect(childColumnRulesLine(child(), undefined)).toBe('No rules')
+    expect(childColumnRulesLine(child({ entry_requirements: [{ field_uid: 'gone' }] }), undefined)).toBe('1 entry requirement')
   })
 })

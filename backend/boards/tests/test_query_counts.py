@@ -2183,7 +2183,8 @@ class CardChildrenQueryCountTests(TestCase):
     ``manage.py benchmark`` (``FULL_ROLLUP_BUDGET``, ``CARD_LIST_ROLLUP_BUDGET``).
     """
 
-    # 11 measured with titles, 10 count-only (auth, board role, parent card,
+    # 12 measured with titles (+1 #3218: the columns' entry-requirements prefetch),
+    # 10 count-only (auth, board role, parent card,
     # link reads, child board + role, the page), flat in the child count; 2x.
     BUDGET = 22
 
