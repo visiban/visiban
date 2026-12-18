@@ -10,6 +10,7 @@ name). They must equal what the child board's own ``/full/`` read says, and
 must never reach a viewer who cannot open the child board.
 """
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -106,6 +107,9 @@ class ChildrenRulesLineTests(_ViewFixture, TestCase):
         view = children_view_for_viewer(self.pboard, None)
         self.assertEqual(view["child_boards"], [])
         self.assertNotIn(HIDDEN_FIELD, repr(view))
+        # An anonymous user is absent too.
+        self.assertNotIn("board", children_for_viewer(self.parent, AnonymousUser()))
+        self.assertEqual(children_view_for_viewer(self.pboard, AnonymousUser())["child_boards"], [])
 
     def test_rules_cost_one_query_whatever_the_columns(self):
         def counts():
