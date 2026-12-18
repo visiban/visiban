@@ -180,36 +180,71 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-// #3229: switching tabs never moves the strip or the content's left edge.
-for (const width of [1440, 390]) {
+// #3229: switching tabs by clicking the strip never moves the strip or the content's left edge, keeps focus on the
+// pressed tab, and keeps the active tab whole inside the strip (at 320px the strip scrolls).
+const historyRoute = (page: import('@playwright/test').Page) =>
+  page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, results: [] })))
+const insideStrip = async (strip: import('@playwright/test').Locator, tab: string) => {
+  const s = (await strip.boundingBox())!
+  const t = (await strip.getByRole('link', { name: tab }).boundingBox())!
+  return { ok: t.x >= s.x - 0.5 && t.x + t.width <= s.x + s.width + 0.5, strip: [s.x, s.x + s.width], tab: [t.x, t.x + t.width] }
+}
+for (const width of [1440, 390, 320]) {
   test(`the tab strip and content edge stay put across all four tabs at ${width}px`, async ({ page }) => {
     await mock(page, 'admin', 'light')
-    await page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, results: [] })))
+    await historyRoute(page)
     await page.setViewportSize({ width, height: 900 })
     const strip = page.getByRole('navigation', { name: 'Group sections' })
     // The first content box of each view: its left edge must be the same on every tab. On Settings that is the
     // section rail (a select on phones), not the h3, which sits to the right of the rail.
-    const tabs = [
-      ['Overview', '/groups/11', page.getByRole('heading', { name: 'Boards' }).first()],
-      ['Access', '/groups/11?tab=access', page.getByTestId('group-access-tab')],
-      ['History', '/groups/11?tab=history', page.getByRole('region', { name: 'History entries' })],
-      ['Settings', '/groups/11?tab=settings', page.getByRole('navigation', { name: 'Group settings sections' }).or(page.getByRole('combobox', { name: 'Section', exact: true }))],
-    ] as const
+    const content = {
+      Overview: page.getByRole('heading', { name: 'Boards' }).first(),
+      Access: page.getByTestId('group-access-tab'),
+      History: page.getByRole('region', { name: 'History entries' }),
+      Settings: page.getByRole('navigation', { name: 'Group settings sections' }).or(page.getByRole('combobox', { name: 'Section', exact: true })),
+    }
+    await page.goto('/groups/11')
+    await expect(content.Overview).toBeVisible()
     const stripBoxes: { y: number; x: number }[] = []
     const contentX: number[] = []
-    for (const [tab, path, content] of tabs) {
-      await page.goto(path)
-      await expect(strip.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
-      await expect(content).toBeVisible()
+    // Every pair of views, Settings to and from each of the others included.
+    for (const tab of ['Access', 'Settings', 'History', 'Settings', 'Overview', 'Settings', 'Access', 'History', 'Overview'] as const) {
+      const link = strip.getByRole('link', { name: tab })
+      await link.click()
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      await expect(content[tab]).toBeVisible()
+      await expect(link, `${tab} keeps focus after its click`).toBeFocused()
+      const inside = await insideStrip(strip, tab)
+      expect(inside.ok, `${tab} whole inside the strip ${JSON.stringify(inside)}`).toBe(true)
       const s = (await strip.boundingBox())!
       stripBoxes.push({ y: Math.round(s.y), x: Math.round(s.x) })
-      contentX.push(Math.round((await content.boundingBox())!.x))
+      contentX.push(Math.round((await content[tab].boundingBox())!.x))
     }
     expect(new Set(stripBoxes.map((v) => v.y)).size, `strip y per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
     expect(new Set(stripBoxes.map((v) => v.x)).size, `strip x per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
     expect(new Set(contentX).size, `content x per tab ${JSON.stringify(contentX)}`).toBe(1)
   })
 }
+
+test('at 320px a Settings deep link and the header Group settings shortcut show the Settings tab whole', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await page.setViewportSize({ width: 320, height: 800 })
+  const strip = page.getByRole('navigation', { name: 'Group sections' })
+  await page.goto('/groups/11?tab=settings')
+  await expect(strip.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  let inside = await insideStrip(strip, 'Settings')
+  expect(inside.ok, `deep link ${JSON.stringify(inside)}`).toBe(true)
+  // Back to Overview from the strip, then open Settings from outside the strip (the header's phone menu).
+  await strip.getByRole('link', { name: 'Overview' }).click()
+  await expect(strip.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+  inside = await insideStrip(strip, 'Overview')
+  expect(inside.ok, `overview ${JSON.stringify(inside)}`).toBe(true)
+  await page.getByRole('button', { name: 'Group actions' }).click()
+  await page.getByRole('menuitem', { name: 'Group settings' }).click()
+  await expect(strip.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  inside = await insideStrip(strip, 'Settings')
+  expect(inside.ok, `header shortcut ${JSON.stringify(inside)}`).toBe(true)
+})
 
 test('the Access tab carries the shared header and the top-bar actions', async ({ page }) => {
   await mock(page, 'admin', 'light')
