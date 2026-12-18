@@ -4022,7 +4022,12 @@ A malformed `lane`, `cursor`, `done` or `counts_only` is `400` with `code: "inva
                    "enforce_wip_limits": false, "enforce_wip_hard": false,
                    "columns": [{"id": 30, "name": "Doing", "color": "#3B82F6",
                                 "wip_limit": 5, "is_done": false,
-                                "card_count": 9}]}],
+                                "card_count": 9,
+                                "effective_staleness_threshold_days": 14,
+                                "entry_requirements": [{"uid": "er_8f2c", "field_uid": "fd_41ab",
+                                                        "field_set_uid": null, "operator": "filled",
+                                                        "operand": null, "position": 0}]}],
+                   "entry_requirement_fields": [{"uid": "fd_41ab", "name": "Design link"}]}],
  "next_cursor": null}
 ```
 
@@ -4034,7 +4039,7 @@ The example lists one of row 40's four not-done children, for brevity.
 | `lanes[]` | Every lane of the board, in lane order: `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open); `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress); `planned` (children planned for a later parent stage, #2371: a bucket of its own, so `total` is `done + doing + todo + blocked + planned` and `planned` is never in `in_progress`); `planned_only` (of `folded`, parents with nothing in progress and at least one planned child); `last_moved_at` (the most recent move of any child you can open under the lane, `null` when none; a hidden child's move never changes it). |
 | `rows[]` | `id`, `title`, `swimlane_id`, `column_id`, `column_name` (the parent's own), `assignee` (or `null`), `rollup` (the card's `children_rollup` shape), `in_progress` (`null` on a locked row), `folded` (always `false` on a locked row), `planned` (planned children, never in `in_progress`; `null` on a locked row), `planned_only` (nothing in progress and at least one planned child, so also `folded`; always `false` on a locked row), `child_board_id` (`null` on a locked row), `children[]`. |
 | `rows[].children[]` | `id`, `title`, `column_id`, `swimlane_id`, `position`, `state` (`todo`, `doing`, `blocked` or `done`), `assignee` (or `null`), `blocked`, `blocked_at` (the manual block's start, else `null`), `blocked_reason` (since 1.3, #2370: the manual block's reason; `null` without a manual block, or when it has no reason; a block by relation has none), `planned` (planned for a later parent stage; never `true` for a done or blocked child, which beat planned; `state` is still the column state, `todo` or `doing`). Not-done children, plus done ones with `done=true`, ordered by column then position. |
-| `child_boards[]` | `id`, `name`, `role` (your role there: `admin`, `member`, `collaborator`, `viewer` or `site_admin`), `enforce_wip_limits`, `enforce_wip_hard`, `columns[]` (`id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`). |
+| `child_boards[]` | `id`, `name`, `role` (your role there: `admin`, `member`, `collaborator`, `viewer` or `site_admin`), `enforce_wip_limits`, `enforce_wip_hard`, `columns[]` (`id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`; since 1.3, #3218: `entry_requirements`, the board read's column shape (`uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`), and `effective_staleness_threshold_days`, an integer or `null` for never stale or a done column, as on the board read), `entry_requirement_fields` (since 1.3, #3218: `[{uid, name}]`, only the custom fields those requirements name). These feed the Children Move dialog's rules line. |
 | `next_cursor` | Opaque: send it back as `cursor` for the next page; `null` on the last page. Don't parse it; its format may change. |
 
 **Errors**

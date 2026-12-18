@@ -395,8 +395,9 @@ class ChildrenViewPagingTests(_ViewFixture, TestCase):
         self.assertEqual((counts["rows"], counts["child_boards"], counts["next_cursor"]), ([], [], None))
         with CaptureQueriesContext(connection) as full_ctx:
             self._view(self.viewer)
-        # The page's five queries (parents, children, blockers, live counts, columns) are skipped.
-        self.assertEqual(len(ctx.captured_queries), len(full_ctx.captured_queries) - 5)
+        # The page's six queries (parents, children, blockers, live counts, columns, and the
+        # columns' entry requirements for the Move dialog's rules line, #3218) are skipped.
+        self.assertEqual(len(ctx.captured_queries), len(full_ctx.captured_queries) - 6)
         self.assertEqual(self._view(self.viewer, "?counts_only=0")["rows"], full["rows"])
 
     def test_query_count_is_flat_in_parents_lanes_and_children(self):
@@ -426,8 +427,9 @@ class ChildrenViewPagingTests(_ViewFixture, TestCase):
             children_view_for_viewer(self.pboard, self.viewer, include_done=True)
         sqls = [q["sql"] for q in ctx.captured_queries]
         # Lanes, the link rows, child boards, two role queries, then the page:
-        # parents, children, their blockers, live cards per column, columns.
-        self.assertEqual(len(sqls), 10, "\n".join(sqls))
+        # parents, children, their blockers, live cards per column, columns,
+        # and the columns' entry requirements (#3218, one for every column).
+        self.assertEqual(len(sqls), 11, "\n".join(sqls))
         # Exactly one statement reads every link of the board (the only
         # unbounded read); the page's reads are keyed by the page's ids.
         self.assertEqual(sum('FROM "card_parent_links"' in s for s in sqls), 1)

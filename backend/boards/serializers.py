@@ -5107,6 +5107,25 @@ class ChildrenViewColumnSerializer(serializers.Serializer):
     wip_limit = serializers.IntegerField(allow_null=True)
     is_done = serializers.BooleanField()
     card_count = serializers.IntegerField(help_text="Live cards in the whole column, not only these children.")
+    # Since 1.3 (#3218): what the Move dialog's rules line reads, in the board read's own shapes.
+    entry_requirements = ColumnEntryRequirementSerializer(
+        many=True, required=False,
+        help_text="The column's entry requirements, as on the board read. Since 1.3.",
+    )
+    effective_staleness_threshold_days = serializers.IntegerField(
+        allow_null=True, required=False,
+        help_text=(
+            "The stale threshold that applies here, as on the board read: the column's days, else the "
+            "board's. null means cards here are never stale. Since 1.3."
+        ),
+    )
+
+
+class ChildRequirementFieldSerializer(serializers.Serializer):
+    """Schema only (#3218): a field a child-board column's entry requirement names."""
+
+    uid = serializers.CharField()
+    name = serializers.CharField()
 
 
 class ChildrenViewBoardSerializer(serializers.Serializer):
@@ -5119,6 +5138,10 @@ class ChildrenViewBoardSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=[*BoardMembership.Role.choices, ("site_admin", "Site admin")])
     enforce_wip_limits = serializers.BooleanField()
     enforce_wip_hard = serializers.BooleanField()
+    entry_requirement_fields = ChildRequirementFieldSerializer(
+        many=True, required=False,
+        help_text="The custom fields the columns' entry requirements name (uid and name only). Since 1.3.",
+    )
     columns = ChildrenViewColumnSerializer(many=True)
 
 
@@ -5443,6 +5466,10 @@ class CardChildrenBoardSerializer(serializers.Serializer):
     enforce_wip_limits = serializers.BooleanField()
     enforce_wip_hard = serializers.BooleanField()
     allow_assignee_override = serializers.BooleanField()
+    entry_requirement_fields = ChildRequirementFieldSerializer(
+        many=True, required=False,
+        help_text="The custom fields the columns' entry requirements name (uid and name only). Since 1.3.",
+    )
     columns = ChildrenViewColumnSerializer(many=True)
 
 

@@ -10,7 +10,8 @@ import { getChildBoardOptions, linkCardParent, moveCard, unlinkCardChild } from 
 import { useToast } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup } from "../../types";
+import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup, ChildRequirementField } from "../../types";
+import { childColumnRulesLine } from "../../utils/columnRulesLine";
 import ChildBoardPreview from "./ChildBoardPreview";
 import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewState";
 import { formatBlockedDuration } from "../../utils/blockedState";
@@ -939,7 +940,11 @@ interface MoveProps {
   child: MovableChild;
   boardName: string;
   columns: CardChildrenColumn[];
-  board: { role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean };
+  board: {
+    role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean;
+    /** #3218: the fields the columns' entry requirements name, for each row's rules line. */
+    entry_requirement_fields?: readonly ChildRequirementField[];
+  };
   currentUserId: number | null;
   error: string | null;
   /** #2550: the viewer's time zone, for the planned-date warning's "today". */
@@ -957,6 +962,7 @@ interface MoveProps {
  */
 export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose, initialColumnId }: MoveProps) {
   const [choice, setChoice] = useState<number>(initialColumnId ?? child.column_id);
+  const rulesIdBase = useId();
   const firstRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   // A modal over the sheet: its targets are 44px at every width.
@@ -992,17 +998,16 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
         <span className="text-sm font-semibold text-fg">Move {child.title}</span>
         <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
       </div>
-      {/* No `columnRulesLine` here (#3211): the children read's columns carry no entry requirements or stale
-          threshold, so the line would say "No rules" for a column that has some. WIP is already in the label.
-          Deferred to #3218; ChildrenModeView hosts this same popover. */}
       <div role="radiogroup" aria-label={`Column on ${boardName}`} className="flex flex-col gap-1">
         {columns.map((c) => {
           const current = c.id === child.column_id;
           const st = stateOf(c);
           const full = st.disabled;
           const label = current ? `${c.name} · current` : hasLimit(c) ? `${c.name} ${c.card_count} of ${c.wip_limit}` : c.name;
+          // The column's rules line (#3198, #3211, #3218), as on every Move list: the input's description.
+          const rulesId = `${rulesIdBase}-${c.id}`;
           return (
-            <label key={c.id} className={`min-h-11 flex items-center gap-2 px-2 rounded ${full ? "text-fg-muted cursor-not-allowed" : "text-fg cursor-pointer hover:bg-surface-hover"}`}>
+            <label key={c.id} className={`group min-h-11 flex items-center gap-2 px-2 rounded ${full ? "text-fg-muted cursor-not-allowed" : "text-fg cursor-pointer hover:bg-surface-hover"}`}>
               <input
                 ref={current ? firstRef : undefined}
                 type="radio"
@@ -1010,9 +1015,15 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
                 name={`move-${child.id}`}
                 checked={choice === c.id}
                 disabled={full}
+                aria-describedby={rulesId}
                 onChange={() => { setChoice(c.id); setReasonOpen(false); }}
               />
-              <span className="flex-1">{label}</span>
+              <span className="flex-1 min-w-0 py-1">
+                <span className="block">{label}</span>
+                <span id={rulesId} aria-hidden="true" data-testid="child-move-rules" className={`block text-xs break-words ${full ? "" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>
+                  {childColumnRulesLine(c, board.entry_requirement_fields)}
+                </span>
+              </span>
               {st.reason && <span className={`text-xs ${full ? "" : "text-fg-muted"}`}>{st.reason}</span>}
             </label>
           );

@@ -132,7 +132,7 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
     always include them. ``counts_only`` returns the rollups (``board_total``
     and ``lanes``) with no page: ``rows`` and ``child_boards`` are empty and
     ``next_cursor`` is ``null``, so a caller that needs only the counts (the
-    Children lane action) skips the page's five queries (#2370 perf).
+    Children lane action) skips the page's six queries (#2370 perf, #3218).
 
     A parent is a row when it is live and has at least one live child; its
     rollup reads only the board of its first live link (one child board per
@@ -148,8 +148,8 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
     the board (the only unbounded read: parents x live children, at most 100
     children per parent by the write cap), one child-board query plus
     ``get_board_roles``'s two, then for the page only: one parents query, one
-    children query with one blocker prefetch, one live-card count per column
-    and one columns query.
+    children query with one blocker prefetch, one live-card count per column,
+    one columns query and one entry-requirements prefetch (#3218).
     """
     lanes = list(Swimlane.objects.filter(board_id=board.pk).order_by("position", "pk").values_list(
         "pk", "name", "position",
@@ -259,7 +259,7 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
 
 
 def _page_rows(page, boards, roles, first_position, *, include_done):
-    """The page's parent rows and the child boards they draw, in at most five queries."""
+    """The page's parent rows and the child boards they draw, in at most six queries."""
     if not page:
         return {"rows": [], "child_boards": []}
     from accounts.serializers import BoardUserSerializer
@@ -322,6 +322,7 @@ def _page_rows(page, boards, roles, first_position, *, include_done):
             })
     board_ids = sorted(set(visible.values()))
     columns = {pk: [] for pk in board_ids}
+    rule_fields = {}
     if board_ids:
         # Live cards per column, counted from ``cards`` with the board in the
         # filter so the (board, column, archived_at) index serves it; archived
@@ -330,10 +331,19 @@ def _page_rows(page, boards, roles, first_position, *, include_done):
             Card.objects.filter(board_id__in=board_ids, archived_at__isnull=True)
             .order_by().values("column_id").annotate(n=Count("pk")).values_list("column_id", "n")
         )
-        for col in Column.objects.filter(board_id__in=board_ids).order_by("position", "pk"):
+        from ..serializers import entry_requirements_prefetch
+
+        cols = list(
+            Column.objects.filter(board_id__in=board_ids)
+            .prefetch_related(entry_requirements_prefetch()).order_by("position", "pk")
+        )
+        # The Move dialog's rules line (#3218): one requirements query for every column.
+        rules, rule_fields = card_links.child_column_rules(cols, boards)
+        for col in cols:
             columns[col.board_id].append({
                 "id": col.pk, "name": col.name, "color": col.color,
                 "wip_limit": col.wip_limit, "is_done": col.is_done, "card_count": live.get(col.pk, 0),
+                **rules[col.pk],
             })
     out_rows = []
     for e in page:
@@ -370,6 +380,8 @@ def _page_rows(page, boards, roles, first_position, *, include_done):
                 "id": pk, "name": boards[pk].name, "role": roles[pk],
                 "enforce_wip_limits": boards[pk].enforce_wip_limits,
                 "enforce_wip_hard": boards[pk].enforce_wip_hard,
+                # Since 1.3 (#3218): the fields the columns' entry requirements name.
+                "entry_requirement_fields": rule_fields.get(pk, []),
                 "columns": columns[pk],
             }
             for pk in board_ids

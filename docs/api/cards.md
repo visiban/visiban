@@ -1565,7 +1565,12 @@ Query: `offset` (pages of 50).
               "blocked_at": "2026-11-14T09:00:00+00:00"}],
  "board": {"id": 7, "name": "Delivery", "role": "member",
            "columns": [{"id": 30, "name": "Doing", "color": "#3B82F6",
-                        "wip_limit": 5, "is_done": false, "card_count": 4}]}}
+                        "wip_limit": 5, "is_done": false, "card_count": 4,
+                        "effective_staleness_threshold_days": 14,
+                        "entry_requirements": [{"uid": "er_8f2c", "field_uid": "fd_41ab",
+                                                "field_set_uid": null, "operator": "filled",
+                                                "operand": null, "position": 0}]}],
+           "entry_requirement_fields": [{"uid": "fd_41ab", "name": "Design link"}]}}
 ```
 
 When you cannot open the child board, `visible` is `false`, `results` is empty
@@ -1593,6 +1598,18 @@ the child is planned for a later parent column and not yet released, so its
 child's own state, the same value as the card read's `planned`; the Needed
 column is not sent here. Like the other row fields, it is not sent when
 `visible` is `false`.
+
+*Since 1.3 (#3218):* `board` and its columns carry what the Children Move
+dialog's per-column rules line ("Needs Design link · WIP limit 5 · Stale after
+14 days") needs. All three additions are optional and read-only, and, like the
+rest of `board`, are sent only on the visible branch (you hold a role on the
+child board).
+
+| Field | Type | Description |
+|---|---|---|
+| `board.columns[].entry_requirements` | array | The column's entry requirements, the same shape as the column's `entry_requirements` on the board read: `uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`. Empty when the column has none. |
+| `board.columns[].effective_staleness_threshold_days` | integer / null | Days a card may sit in this column before it is stale: the column's own days, else the board's. Same meaning as on the board read; `null` means never stale, or a done column. |
+| `board.entry_requirement_fields` | array | `[{uid, name}]`: only the custom fields those requirements name, so a client can print "Needs Design link" without a second read. |
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/children/`
 
