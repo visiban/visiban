@@ -20,7 +20,7 @@ Scale in this order. Each step resolves the typical bottleneck before it bites.
 | **4. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
 | **5. Add backend replicas** | After steps 3–4 | `backendReplicaCount: 2+` in Helm |
 | **6. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |
-| **7. Valkey HA** | Valkey CPU > 60% or availability SLA | Sentinel or Cluster |
+| **7. Valkey HA** | Valkey CPU > 60% or availability SLA | Managed HA endpoint via `externalRedis` |
 | **8. CDN for static** | Multi-region users or high static asset CPU | CloudFront / R2 / Fastly |
 
 Steps 1–2 are operational changes with no code. Steps 3–8 need configuration changes and, for step 6, a small code change to route queries.
@@ -162,24 +162,11 @@ Valkey (the Redis-compatible, BSD-licensed fork) serves two roles: the Django Ch
 
 **How to tune:** rarely needed at team scale. A default single node handles tens of thousands of pub/sub messages per second. Act only when Valkey CPU exceeds 80%.
 
-**Valkey Cluster / Sentinel:** for high availability, use Valkey Sentinel (managed failover) or Valkey Cluster (horizontal sharding). Valkey is wire-compatible with the Redis Sentinel protocol, so the `channels_redis` configuration is the same:
+**High availability:** point Visiban at a managed, replicated Valkey or Redis service that fails over behind a single address (most cloud providers offer one). On Helm, set `valkey.enabled: false` and put that address in `externalRedis.url` and `externalRedis.cacheUrl` (see [Helm operations](../administration/helm-operations.md)); on Compose, set `REDIS_URL` and `REDIS_CACHE_URL`. No change to `settings.py` is needed.
 
-```python
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [
-                {"host": "valkey-sentinel-1", "port": 26379},
-                {"host": "valkey-sentinel-2", "port": 26379},
-            ],
-            "master_name": "visiban-master",
-        },
-    }
-}
-```
+Visiban does not configure Valkey Sentinel or Valkey Cluster. Since 1.3 the database alone decides readiness, so a Valkey outage no longer takes the app offline: ordinary REST requests keep working and realtime updates pause. Login, registration and the other endpoints with their own security rate limit fail closed until Valkey returns, which is why an instance that needs high availability should use a managed HA endpoint (see [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down) for the full list). The stock Django cache backend also can't follow a Sentinel failover.
 
-**When to act:** When Valkey CPU is consistently above 60% during peak hours, or when you require HA with automatic failover (Sentinel). Valkey Cluster adds complexity without benefit until you have millions of pub/sub events per minute.
+**When to act:** When Valkey CPU is consistently above 60% during peak hours, or when you need automatic failover for realtime updates; then move to a managed HA endpoint as above.
 
 ---
 

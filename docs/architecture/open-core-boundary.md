@@ -58,7 +58,8 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | External channel delivery (Slack, Teams) | Enterprise | Third-party service integrations | enterprise #34 |
 | Inbound card creation via email | Enterprise | Integration concern; teams can create cards directly | enterprise #1 |
 | PATs (user-tied, full-access) | OSS | Machine credentials for CI/CD | — |
-| Service account tokens (board-scoped, read-only/write) | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17 |
+| Restricting a user-tied PAT to selected boards | OSS | Least privilege for a credential handed to CI or an agent | #1575 |
+| Service account tokens (not tied to a user) and org-level token policy | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17, enterprise #73 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
 | SCIM directory sync / JIT provisioning | Enterprise | Identity management at scale; invite links cover OSS onboarding | #714 |
 | Automation rules (if/then triggers) | Enterprise | Advanced automation; small teams work without it | enterprise #69 |
@@ -246,7 +247,7 @@ OSS Personal Access Tokens are user-tied and limited to 10 per user. Since 1.2 t
 
 Scoped tokens moved into OSS with #1110 and are no longer an enterprise differentiator. The MCP server is OSS and agent credentials are issued against OSS PATs, so least privilege for a credential a user is *told* to hand to an agent is necessary, not premium. Withholding it would have shipped an OSS feature that can only be used unsafely.
 
-Enterprise service account tokens differ on the axis that actually separates them: they are **not tied to a real user account**. They survive offboarding, do not inherit a person's board memberships, and suit strict security environments that prohibit personal credentials in automation. Enterprise may also add **per-board** scoping; OSS scopes constrain the kind of operation, not the set of boards.
+Enterprise service account tokens differ on the axis that actually separates them: they are **not tied to a real user account**. They survive offboarding, do not inherit a person's board memberships, and suit strict security environments that prohibit personal credentials in automation. Restricting a token to a set of boards is not the dividing line: user-tied PATs get a per-board allow-list in OSS (proposed in #1575), while enterprise adds tokens that belong to no person and organization-wide token policy (enterprise #73).
 
 **Boundary documentation:** see [Personal Access Tokens](../features/personal-access-tokens.md) for OSS PAT scope. The service-account distinction must be documented in the enterprise repo before enterprise #17 is implemented.
 
