@@ -1040,6 +1040,11 @@ export interface ComputedValueDefinition {
   group_field: number | null
   /** Shown to anyone holding the board's public share link (#3224). Swimlane values only; off by default. */
   show_on_share_link: boolean
+  /**
+   * Server hash of the content the number depends on (calculation, field, scope, filter mode,
+   * grouping; not the label). A result carries the same value for the definition it answered (#3228).
+   */
+  version: string
   created_at: string
   updated_at: string
 }
@@ -1060,6 +1065,8 @@ export interface ComputedValueLaneResult {
 export interface ComputedValueResult {
   id: number
   uid: string
+  /** The definition `version` these values were computed for (#3228): shown only under a definition with the same one. */
+  version: string
   shown_only: boolean
   lanes: ComputedValueLaneResult[]
   group_by: ComputedValueGroupBy

@@ -305,13 +305,13 @@ const seatsField = { id: 5, uid: 'cf5', name: 'Seats', field_type: 'number', num
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: 'Seats total', aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null,
-    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, position: id,
+    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, version: 'v1', position: id,
     ...overrides,
   } as ComputedValueDefinition
 }
 
 const lanes = (value: number | null): ComputedValueResult[] => [
-  { id: 1, uid: 'cv1', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value, cards: 2, without_number: 0 }] },
+  { id: 1, uid: 'cv1', version: 'v1', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value, cards: 2, without_number: 0 }] },
 ]
 
 const twoCards = () => makeBoard({
@@ -366,7 +366,7 @@ describe('BoardView — swimlane values (#1851)', () => {
   describe('Summary widgets (#2664)', () => {
     const widget = () => def(2, { label: 'By column', placement: 'summary', group_by: 'column' })
     const widgetResult: ComputedValueResult[] = [
-      { id: 2, uid: 'cv2', shown_only: false, group_by: 'column', lanes: [], groups: [{ kind: 'column', id: 10, choice: null, value: 42, cards: 2, without_number: 0 }] },
+      { id: 2, uid: 'cv2', version: 'v1', shown_only: false, group_by: 'column', lanes: [], groups: [{ kind: 'column', id: 10, choice: null, value: 42, cards: 2, without_number: 0 }] },
     ]
     afterEach(() => { mockSearchParams = new URLSearchParams() })
 
@@ -696,7 +696,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     cv.list.mockResolvedValue([def(1), def(2, { label: 'Largest', aggregate: 'max', filter_mode: 'whole_lane' })])
     cv.results.mockResolvedValue([
       ...lanes(870),
-      { id: 2, uid: 'cv2', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: 40, cards: 2, without_number: 0 }] },
+      { id: 2, uid: 'cv2', version: 'v1', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: 40, cards: 2, without_number: 0 }] },
     ])
     const cards = Array.from({ length: 2004 }, (_, i) => makeCard({ id: i + 1, uid: `c${i + 1}` }))
     searchState.ids = new Set(cards.slice(0, 1002).map((c) => c.id))

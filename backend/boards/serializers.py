@@ -36,6 +36,7 @@ from groups.serializers import (
 )
 
 from .services import lane_field_tiers
+from .services.computed_values import definition_version
 from .services.staleness import MSG_ZERO_BOARD as _STALENESS_MSG_ZERO_BOARD
 from .broadcast import (
     EVT_SWIMLANE_CREATED,
@@ -8893,6 +8894,17 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         queryset=CustomFieldDefinition.objects.all(), allow_null=True, required=False,
         help_text="Dropdown field whose choices a group_by='field' definition groups by.",
     )
+    version = serializers.SerializerMethodField(
+        help_text=(
+            "Hash of the content the value depends on (calculation, field, card scope, "
+            "filter mode, grouping; not the label). The results read carries the same "
+            "value for the definition each result was computed for (#3228)."
+        ),
+    )
+
+    @extend_schema_field(serializers.CharField())
+    def get_version(self, obj):
+        return definition_version(obj)
 
     def get_fields(self):
         # Scope the related querysets to the board in context, so an id on
@@ -8916,9 +8928,9 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         fields = [
             "id", "uid", "position", "label", "aggregate", "field", "card_scope",
             "scope_label", "scope_column_ids", "filter_mode", "placement",
-            "group_by", "group_field", "show_on_share_link", "created_at", "updated_at",
+            "group_by", "group_field", "show_on_share_link", "version", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "uid", "position", "created_at", "updated_at"]
+        read_only_fields = ["id", "uid", "position", "version", "created_at", "updated_at"]
         extra_kwargs = {
             "show_on_share_link": {
                 "required": False,
@@ -9082,6 +9094,12 @@ class ComputedValueResultSerializer(serializers.Serializer):
 
     id = serializers.IntegerField()
     uid = serializers.CharField()
+    version = serializers.CharField(
+        help_text=(
+            "The definition `version` these values were computed for (#3228). A client "
+            "shows them only under a definition with the same `version`."
+        ),
+    )
     shown_only = serializers.BooleanField(
         help_text="True when the value counts only the shown cards the request named.",
     )

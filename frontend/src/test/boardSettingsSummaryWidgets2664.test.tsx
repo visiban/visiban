@@ -34,7 +34,7 @@ const board = {
 const def = (id: number, extra: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition => ({
   id, uid: `u${id}`, position: id, label: `Widget ${id}`, aggregate: "sum", field: 5, card_scope: "all",
   scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "summary", group_by: "column", group_field: null, show_on_share_link: false,
-  created_at: "", updated_at: "", ...extra,
+  version: "v1", created_at: "", updated_at: "", ...extra,
 });
 
 const reload = vi.fn();

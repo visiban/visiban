@@ -109,6 +109,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
   {
     "id": 12,
     "uid": "3a9f1c2d7e4b8a05",
+    "version": "5f0c2e9a41d7b386",
     "shown_only": false,
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},
@@ -119,6 +120,8 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 ```
 
 While a board filter hides cards, send the cards it shows as `?cards=1,2,3`, or the cards it hides as `?hidden=7,8`, whichever list is shorter (at most 1,000 ids). Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `whole_lane` definitions ignore the list. Ids that are not unarchived cards of this board match nothing.
+
+Each entry's `version` *(since #3228)* names the definition content it was computed for, and every definition read carries its current `version`. Show an entry only under a definition with the same `version`: when another admin edits a value, a results read can land before the `computed_value.updated` event does, and its numbers answer the edited definition, not the one you hold. A rename does not change the `version`.
 
 ## Live updates
 

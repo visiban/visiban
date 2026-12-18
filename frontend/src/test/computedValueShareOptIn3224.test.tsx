@@ -21,7 +21,7 @@ const board = {
 const def = (id: number, extra: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition => ({
   id, uid: `uid${id}`, position: id - 1, label: `V${id}`, aggregate: "sum", field: 5, card_scope: "all",
   scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane",
-  group_field: null, show_on_share_link: false, created_at: "", updated_at: "", ...extra,
+  group_field: null, show_on_share_link: false, version: "v1", created_at: "", updated_at: "", ...extra,
 });
 
 const CAVEAT = /minimum, a maximum, or a swimlane with one card/;

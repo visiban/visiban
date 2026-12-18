@@ -26,10 +26,16 @@ such a value is skipped and counted in ``without_number``, which is what the
 band's accessible text reports ("2 cards have no number").
 
 Archived cards are never counted.
+
+Every result also carries the ``version`` of the definition it was computed
+for (``definition_version``, #3228), and so does every definition read, so a
+client shows a number only under the definition it answers.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import defaultdict
 from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 
@@ -177,6 +183,42 @@ def _entry(definition, numbers, cards):
     return _aggregate(definition.aggregate, numbers), cards - len(numbers)
 
 
+#: Hex characters of ``definition_version``: 64 bits, ample for telling one
+#: definition's successive contents apart.
+VERSION_LENGTH = 16
+
+
+def definition_version(definition):
+    """Return a short hash of the definition content its number depends on (#3228).
+
+    The results read and the definition read both carry it, so a client
+    compares two server values and never recomputes it. A remote viewer whose
+    definition list is behind an edit then holds back a result computed for the
+    newer content instead of showing it under the older label and suffix.
+
+    The inputs are what ``evaluate`` reads: calculation, field, card scope
+    (label, columns), filter mode and grouping. Left out on purpose: the label
+    (a rename keeps the number, as it always has on screen), position,
+    placement (fixed at create), ``show_on_share_link`` and the timestamps.
+    ``updated_at`` is not used because it moves on every save, including a
+    rename or a share-link toggle, which would blank the number for nothing.
+    The scoped column ids are sorted, because ``evaluate`` reads them as a set.
+    """
+    columns = definition.scope_column_ids
+    content = [
+        definition.aggregate,
+        definition.field_id,
+        definition.card_scope,
+        definition.scope_label_id,
+        sorted(c for c in columns if isinstance(c, int)) if isinstance(columns, list) else [],
+        definition.filter_mode,
+        definition.group_by,
+        definition.group_field_id,
+    ]
+    raw = json.dumps(content, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()[:VERSION_LENGTH]
+
+
 def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None, cards=None):
     """Return one result per definition: values per swimlane and per group.
 
@@ -322,6 +364,7 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None, c
         results.append({
             "id": definition.id,
             "uid": definition.uid,
+            "version": definition_version(definition),
             "shown_only": shown_only,
             "lanes": lanes,
             "group_by": definition.group_by,
