@@ -8,6 +8,7 @@ import {
   changeCountOf, columnDraftReducer, dirtySectionsOf, draftPolicy, initColumnDraft,
 } from '../hooks/useColumnDraft'
 import type { Column } from '../types'
+import { staleClockColumnNote } from '../utils/staleness'
 
 vi.mock('../api/boards', () => ({
   updateColumn: vi.fn(),
@@ -341,7 +342,7 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     expect(saveColumnConfiguration).not.toHaveBeenCalled()
   })
   it.each([
-    [false, "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it."],
+    [false, staleClockColumnNote()],
     [true, 'Cards in a done column are not flagged stale, and are left out of the stale digest, board health and Needs attention.'],
   ])('tells members how staleness applies (done column: %s)', async (isDone, note) => {
     const user = userEvent.setup()

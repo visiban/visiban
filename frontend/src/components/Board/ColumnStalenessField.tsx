@@ -1,7 +1,7 @@
 // "Stale after [ ] days" on Column settings › Limits & aging (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
 import { daysText, parseStaleDays, staleDaysLiveHint, staleTag, trimStaleDaysInput } from "../../utils/stalenessSettings";
-import { boardStaleDays } from "../../utils/staleness";
+import { boardStaleDays, staleClockColumnNote } from "../../utils/staleness";
 
 interface Props {
   idPrefix: string;
@@ -62,7 +62,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       <p id={hintId} className="text-xs text-fg-muted">
         {isDone
           ? "A done column keeps the board default, and its cards are left out of the stale digest, board health and Needs attention. This setting applies if the column stops counting as completed."
-          : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it. Empty uses the board default."}
+          : `${staleClockColumnNote()} Empty uses the board default.`}
       </p>
       {liveHint && <p id={liveId} data-testid="column-staleness-live-hint" className="text-xs text-fg-secondary">{liveHint}</p>}
       {/* Below the checkbox and hint: appearing on blur must not move the click target. */}

@@ -119,6 +119,18 @@ export function staleClockNote(releasedOn: string | null | undefined): string {
   return releasedOn ? `Age counts from when it was released from planned on ${releasedOn}.` : "Age counts from when the card entered the column.";
 }
 
+const STALE_CLOCK_RELEASE_CASE = "or since it was released from planned, if that was later";
+
+/** Settings hint for one column (#3221): the clock start, including release from planned, and what never restarts it. */
+export function staleClockColumnNote(): string {
+  return `Counts the days since a card entered this column, ${STALE_CLOCK_RELEASE_CASE}. Moving between swimlanes doesn't restart it.`;
+}
+
+/** Board-settings hint (#3221): the same clock start, worded for the whole board. */
+export function staleClockBoardNote(): string {
+  return `A card is stale once it has been in its column this long. The clock counts from when a card entered the column, ${STALE_CLOCK_RELEASE_CASE}; moving between swimlanes doesn't restart it.`;
+}
+
 export interface StaleWhyInput {
   ageDays: number;
   columnName: string;
