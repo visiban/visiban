@@ -451,6 +451,17 @@ describe('BoardSettingsModal — Members tab', () => {
     expect(mockRemoveBoardMember).toHaveBeenCalledTimes(1)
   })
 
+  it('Rules & limits offers Preview as a member to admins only (#3202)', async () => {
+    const user = userEvent.setup()
+    const onPreview = vi.fn()
+    const { unmount } = render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={vi.fn()} onPreviewAsMember={onPreview} />)
+    await user.click(screen.getByRole('button', { name: 'Preview as a member…' }))
+    expect(onPreview).toHaveBeenCalledTimes(1)
+    unmount()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={false} onClose={vi.fn()} initialTab="rules" onPreviewAsMember={onPreview} />)
+    expect(screen.queryByRole('button', { name: 'Preview as a member…' })).toBeNull()
+  })
+
   it('Cancel on the hard WIP confirm returns focus to the hard mode toggle (#1367)', async () => {
     const user = userEvent.setup()
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={vi.fn()} />)

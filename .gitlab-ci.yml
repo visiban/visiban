@@ -3120,6 +3120,7 @@ helm-template:
         --set scheduledJobs.enabled=true \
         --set scheduledJobs.pruneBoardEvents.enabled=true \
         --set scheduledJobs.pruneNotifications.enabled=true \
+        --set scheduledJobs.pruneBoardPreviewLogs.enabled=true \
         > /tmp/rendered.yaml
     # -ignore-missing-schemas: no CRDs are rendered today, but the flag keeps a
     # future ServiceMonitor/PrometheusRule from turning this into a hard red

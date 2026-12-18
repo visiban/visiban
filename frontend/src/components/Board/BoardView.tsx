@@ -36,6 +36,9 @@ import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
 import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
+import { BoardPreviewBanner } from "./BoardPreviewBanner";
+import { PreviewAsDialog } from "./PreviewAsDialog";
+import { PREVIEW_READ_ONLY_REASON, previewBoard } from "../../utils/boardPreview";
 import { noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
 import { useIsStale } from "../../hooks/useIsStale";
@@ -51,7 +54,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import type { BoardMembership, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
+import type { BoardMembership, BoardPreviewDescriptor, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
@@ -226,6 +229,8 @@ interface Props {
   onUserUpdated?: (user: User) => void;
   /** "Fill in" on an entry refusal in the card sheet's Move popover or the peek's Move form (#2571). */
   onEntryFillIn?: (target: EntryFillTarget) => void;
+  /** #3202: told whenever a Preview as… starts or ends, so the page can turn off the write controls it draws outside this view (the header's star, health status and rename). */
+  onPreviewingChange?: (previewing: boolean) => void;
   /**
    * #3122 — Board actions ⋮ opens with "Rename board" for admins. The board name is drawn by the page header
    * (App's BoardPage), so the page owns the inline rename field and passes this to turn the name into it.
@@ -421,6 +426,13 @@ const SettingsIcon = (
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </svg>
 );
+// #3202 — Preview as a member: an eye.
+const PreviewIcon = (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
 const ShortcutsIcon = (
   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
     <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -498,7 +510,7 @@ const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
 const fixedRowsStrategy = () => null;
 
-export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard }: Props) {
+export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -554,6 +566,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // is read at call time, so a stale closure cannot slip a move through.
   const movesPausedRef = useRef(false);
   const { notify: notifyToast, dismiss: dismissToast } = useToast();
+  // #3202 — Preview as… a member. Declared before every mutation path so each can refuse
+  // while a preview is on (the banner promises "Nothing you change on this board is saved").
+  const [preview, setPreview] = useState<BoardPreviewDescriptor | null>(null);
+  const previewing = preview != null;
+  const previewingRef = useRef(previewing);
+  previewingRef.current = previewing;
+  // The board page draws its own write controls in the app header (star, health status, rename), on
+  // the real role. It learns about the preview here; the cleanup covers a board switch or unmount
+  // while a preview is on.
+  useEffect(() => {
+    onPreviewingChange?.(previewing);
+    return () => { if (previewing) onPreviewingChange?.(false); };
+  }, [previewing, onPreviewingChange]);
   // The board at call time, for the leave warning's pre-move copy of the card.
   const latestBoardRef = useRef(boardOrNull);
   latestBoardRef.current = boardOrNull;
@@ -601,6 +626,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const retireNoticeRef = useRef<(key: NoticeKey) => void>(() => {});
   const onMoveCard = useCallback<typeof onMoveCardRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
+    if (previewingRef.current) return { ok: false, error: new Error(PREVIEW_READ_ONLY_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
@@ -612,6 +638,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [onMoveCardRaw, notifyToast, moveBack]);
   const forceMoveCardTo = useCallback<typeof forceMoveCardToRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
+    if (previewingRef.current) return { ok: false, error: new Error(PREVIEW_READ_ONLY_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
@@ -622,13 +649,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // BoardView is only rendered when board is non-null (guarded by the parent).
   // The non-null assertion keeps the existing contract without changing every
   // downstream reference from BoardFull to BoardFull | null.
-  const board = boardOrNull!;
+  const rawBoard = boardOrNull!;
+  // #3202 — while a preview is on, everything below renders the board as a viewer: one rule
+  // (`previewBoard`) instead of a `previewing` check at every role read, so card detail, the
+  // card menu, keyboard and palette card actions, sub-column steps, archived-card restore and
+  // the filter admin controls all go read-only together. The server still enforces the
+  // admin's real role; this only keeps the preview from writing.
+  const board = useMemo(() => (previewing ? previewBoard(rawBoard) : rawBoard), [previewing, rawBoard]);
 
   // Mirror the current board into a ref so cross-component event handlers
   // (e.g. GlobalCommandPalette's open-card dispatch) can resolve a card by id
   // without re-registering the listener on every cards-array identity change.
-  const boardRef = useRef(board);
-  boardRef.current = board;
+  // The real board (not the preview's), so the admin-only member-flag refresh keeps running.
+  const boardRef = useRef(rawBoard);
+  boardRef.current = rawBoard;
 
   // Re-fetch board state when the user returns to a backgrounded tab.
   useBoardResync(silentReload);
@@ -735,7 +769,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // reads (#1289) — so they are distinct handlers.
   const onCardDeleted = removeCard;
   const onCardArchived = archiveCard;
-  const isAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
+  // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
+  // names who is previewed. The descriptor never carries the subject's content; the board
+  // stays this user's own read. Cleared when the board changes.
+  const [showPreviewPicker, setShowPreviewPicker] = useState(false);
+  useEffect(() => { setPreview(null); setShowPreviewPicker(false); }, [board.id]);
+  const canPreview = rawBoard.current_user_role === "admin" || rawBoard.current_user_role === "site_admin";
+  const isAdmin = canPreview && !previewing;
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
@@ -754,7 +795,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const blockedByMaintenance =
     maintenanceMode && !(currentUser?.is_site_admin ?? false);
   const canEdit =
-    !blockedByMaintenance && (isAdmin || board.current_user_role === "member");
+    !blockedByMaintenance && !previewing && (isAdmin || board.current_user_role === "member");
   // #843 — mirror of the backend per-board export gate. Owner / site_admin
   // always bypass; everyone else must meet ``board.export_min_role``. When
   // the threshold flips via WebSocket, the Export button re-evaluates on
@@ -763,11 +804,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // An unrecognized threshold is treated as admin-only, as on the server (#1725).
   const EXPORT_ROLE_RANK: Record<string, number> = { viewer: 0, collaborator: 1, member: 2, admin: 3 };
   const exportMinRole = board.export_min_role || "viewer";
-  const canExport =
+  const canExport = !previewing && (
     board.current_user_role === "site_admin" ||
     board.current_user_role === "admin" ||
     (board.current_user_role != null &&
-      EXPORT_ROLE_RANK[board.current_user_role] >= (EXPORT_ROLE_RANK[exportMinRole] ?? EXPORT_ROLE_RANK.admin));
+      EXPORT_ROLE_RANK[board.current_user_role] >= (EXPORT_ROLE_RANK[exportMinRole] ?? EXPORT_ROLE_RANK.admin)));
 
   const validColumnIds = useMemo(() => new Set(board.columns.map((c) => c.id)), [board.columns]);
   const validSwimlaneIds = useMemo(() => new Set(board.swimlanes.map((s) => s.id)), [board.swimlanes]);
@@ -960,12 +1001,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     savedFilters,
     loading: savedFiltersLoading,
     loaded: savedFiltersLoaded,
-    saveFilter,
-    removeFilter,
+    saveFilter: saveFilterNow,
+    removeFilter: removeFilterNow,
     hydrateFilter,
     refreshFilters,
     onSavedFilterEvicted,
   } = useSavedFilters(board.id);
+  // #3202: a saved filter is the admin's own server row. A preview neither adds nor deletes one; the
+  // controls are also off (SavedFiltersDropdown `readOnlyReason`, FilterPanel without `onSaveFilter`).
+  const saveFilter = useCallback<typeof saveFilterNow>(
+    (name, f) =>
+      previewingRef.current ? Promise.resolve({ error: `${PREVIEW_READ_ONLY_REASON}.` }) : saveFilterNow(name, f),
+    [saveFilterNow],
+  );
+  const removeFilter = useCallback(
+    (filterId: number) => { if (!previewingRef.current) void removeFilterNow(filterId); },
+    [removeFilterNow],
+  );
 
   // Set while this session's own settings modal is deleting the board (#2041).
   const selfDeletingRef = useRef(false);
@@ -2515,7 +2567,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const cardActionContext: CardActionContext = {
     role: board.current_user_role,
     currentUserId: currentUser?.id ?? null,
-    isModerator: isBoardModerator,
+    isModerator: isBoardModerator && !previewing,
     demoMode,
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
@@ -3001,7 +3053,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (selectedCardIdRef.current != null && descriptionDraftBlocks(() => setViewRef.current("history"))) return;
       setViewRef.current("history");
     };
-    const openSettings = () => setShowSettings(true);
+    // #3202: the palette reads the real role from context; a preview stays read-only.
+    const openSettings = () => { if (!previewingRef.current) setShowSettings(true); };
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);
     window.addEventListener("visiban:show-history", showHistory);
@@ -4436,13 +4489,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     announcedPickupRef.current = activeCard.id;
     const summary = summarizeForecast(dropForecast, forecastAxes.columns, forecastAxes.lanes, { column: activeCard.column, swimlane: activeCard.swimlane });
     const viewerCanOverride = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,
       allowAssigneeOverride: board.allow_assignee_override,
       card: activeCard,
     }));
     setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, viewerCanOverride)));
-  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override]);
+  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override, previewing]);
 
   // One reset for every way a drag ends (drop, cancel, Escape, the paused-move cancel in
   // handleDragEnd): clears the drag state that the drop forecast, the hover highlight and the drag
@@ -4499,7 +4552,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2656: "You can override." only for a viewer the server would let force this move.
     const dragged = board.cards.find((c) => c.id === cardId);
     const viewerCanOverrideEntry = canOverride(overrideEligibility({
-      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,
       allowAssigneeOverride: board.allow_assignee_override,
       card: dragged ?? null,
@@ -4747,6 +4800,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onSelect: () => setShowExport(true),
       });
     }
+    if (canPreview && !previewing) {
+      items.push({
+        id: "preview-as-member",
+        label: "Preview as a member…",
+        icon: PreviewIcon,
+        onSelect: () => setShowPreviewPicker(true),
+      });
+    }
     items.push({
       id: "full-history",
       label: "Full history",
@@ -4768,7 +4829,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -4899,10 +4960,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   const boardWideOverlays = (
     <>
+    {showPreviewPicker && (
+      <PreviewAsDialog
+        boardId={board.id}
+        members={board.members}
+        ownerId={board.owner?.id}
+        callerId={currentUser?.id}
+        onClose={() => setShowPreviewPicker(false)}
+        onStarted={(d) => { setShowPreviewPicker(false); setShowSettings(false); setPreview(d); }}
+      />
+    )}
     {showSettings && (
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
+        onPreviewAsMember={canPreview ? () => setShowPreviewPicker(true) : undefined}
         computedValues={computedValues}
         summaryWidgetsOpenAdd={summaryWidgetsOpen.openAdd}
         summaryWidgetsEditId={summaryWidgetsOpen.editId}
@@ -5257,7 +5329,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onOpenLaneFilters={openLaneFilters}
                 laneCardFilterActive={filteredCardIds !== null}
                 ignoredLaneRuleCount={ignoredLaneRuleCount}
-                onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
+                onSaveFilter={previewing ? undefined : (name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
               />
               )}
@@ -5661,6 +5733,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               }}
               onSave={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               onDelete={removeFilter}
+              readOnlyReason={previewing ? `${PREVIEW_READ_ONLY_REASON}.` : undefined}
               firstElementRef={(el) => { filterBarFirstRef.current = el; }}
               externalTriggerRef={(el) => { (savedFiltersDropdownTriggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el; }}
             />
@@ -5756,7 +5829,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       )}
       {(socketStatus === "reconnecting" || socketStatus === "failed") && <BoardOfflineBanner failed={socketStatus === "failed"} />}
-      {!canEdit && !blockedByMaintenance && <ViewOnlyNotice />}
+      {preview && <BoardPreviewBanner preview={preview} onExit={() => setPreview(null)} />}
+      {!canEdit && !blockedByMaintenance && !previewing && <ViewOnlyNotice />}
       {cardActionNotice}
 
       {/* Collapsed swimlanes strip — shows count and "Expand all swimlanes" button */}

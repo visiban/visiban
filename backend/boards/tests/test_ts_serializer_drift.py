@@ -32,6 +32,8 @@ from django.test import SimpleTestCase
 from boards.serializers import (
     BoardEventSerializer,
     BoardExportLogSerializer,
+    BoardPreviewDescriptorSerializer,
+    BoardPreviewLogSerializer,
     BoardFullSerializer,
     AdminBoardInviteLinkSerializer,
     BoardInviteLinkSerializer,
@@ -131,6 +133,9 @@ _DRIFT_PAIRS: list[tuple[type, str, set[str]]] = [
     (EffectiveBoardMemberSerializer, "EffectiveBoardMember", set()),
     # Board export audit history (#842/#980).
     (BoardExportLogSerializer, "BoardExportLogEntry", set()),
+    # Preview as… descriptor and history row (#3202).
+    (BoardPreviewDescriptorSerializer, "BoardPreviewDescriptor", set()),
+    (BoardPreviewLogSerializer, "BoardPreviewLogEntry", set()),
     # Unified card timeline (movements + activities) entry envelope.
     (CardTimelineEntrySerializer, "CardTimelineEntry", set()),
     # User-scoped saved filter presets on a board.

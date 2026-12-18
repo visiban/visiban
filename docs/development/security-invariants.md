@@ -39,7 +39,7 @@ Entry points use file and function names, not line numbers, so the table survive
 **What it doesn't enumerate.**
 
 - Rule 3: the revocation table is a review checklist.
-- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18 and Rule 25: review checklists, pinned by the tests named under each.
+- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25 and Rule 26: review checklists, pinned by the tests named under each.
 - Locking: the concurrent tests for each consume-once path cover it.
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
@@ -1328,6 +1328,29 @@ that the listed non-admin writers call the shared check. It is a name-based
 guess: a role written through a variable not named like a membership, or by raw
 SQL, is not seen, and Django admin writes are covered by the admin's own tests,
 not this scan.
+
+## Rule 26: Preview as… never resolves the subject's identity for content reads
+
+*Since 1.3 (#3202).* A board admin's **Preview as…** describes how the board
+renders for a member. It never reads as that member: the board's content stays
+the admin's own read, rendered read-only (as a viewer). Only two of the
+subject's settings are read (`show_column_rules`, `advanced_filters_open`),
+and only into the descriptor. Nothing scoped to the subject's identity is
+resolved: cross-board links (`children_for_viewer`, `rollups_for_viewer`,
+`board_flows_for_viewer`), saved filters, stars, notifications and
+`PER_USER_EVENTS`. No session, token or WebSocket ticket is ever issued for
+the subject. A subject that can't be previewed (admin, owner, site admin,
+all-content user, deactivated, not on the board, the caller) answers one `404`
+(Rule 7), and an absent subject is the explicit `default` sentinel, never the
+caller (#1075).
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST | `boards/views/boards.py` `BoardViewSet.preview`, `BoardViewSet.preview_history` | `boards/services/board_preview.py` `resolve_subject` (one `SubjectNotPreviewable` → `404` for every refusal) and `build_descriptor`, which reads the two settings off the subject row and returns plain values; the view serializes it with `BoardPreviewDescriptorSerializer` and never passes the subject as `request.user` or as a serializer context reader. Board admins and all-content users only (`PREVIEWER_ROLES`: `admin`, `site_admin`), `403` below admin, `404` without access. The refusals share status and body; their query counts differ (an inactive or privileged account is refused before the role lookup), which only a board admin could observe, about ids they can already see as members |
+| WebSocket | `accounts/ws_auth.py` `issue_ws_ticket` | Mints a ticket for the authenticated caller only; the preview flow calls no ticket, session or token issuer, so the client keeps its own socket and its own `PER_USER_EVENTS` |
+| MCP | `mcp_server/tools.py` | Not enforced by code today: no preview tool exists, and every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor`, add a test, and update this row |
+
+Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, absent input, no notification, activity or event written, history admin-only, the shared column-rules case table).
 
 ## How to add a rule
 

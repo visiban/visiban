@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -357,6 +357,27 @@ export const getBoardExportHistory = (
   client
     .get<{ results: BoardExportLogEntry[]; count: number; next: string | null; previous: string | null }>(
       `/api/v1/boards/${boardId}/export-history/`,
+      { params },
+    )
+    .then((r) => r.data);
+
+// #3202 — Preview as… a member (experimental in 1.3). `subject` is a user id or
+// "default" (a member with default settings). Board admins only; every
+// non-previewable subject answers one 404.
+export const startBoardPreview = (boardId: number, subject: number | "default") =>
+  client
+    .post<BoardPreviewDescriptor>(`/api/v1/boards/${boardId}/preview/`, { subject })
+    .then((r) => r.data);
+
+// #3202 — admin-only preview history, newest first. The server pages it with the standard
+// offset envelope (`OffsetCountPagination`): `offset` and `page_size` in, the same two echoed back.
+export const getBoardPreviewHistory = (
+  boardId: number,
+  params: { offset?: number; page_size?: number } = {},
+) =>
+  client
+    .get<{ count: number; offset: number; page_size: number; results: BoardPreviewLogEntry[] }>(
+      `/api/v1/boards/${boardId}/preview-history/`,
       { params },
     )
     .then((r) => r.data);

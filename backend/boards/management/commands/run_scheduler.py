@@ -14,11 +14,12 @@ Each job runs once a day at a fixed UTC time taken from an env var:
     SCHEDULE_NOTIFY_STALE_CARDS    default 08:00
     SCHEDULE_PRUNE_BOARD_EVENTS    default 03:00
     SCHEDULE_PRUNE_NOTIFICATIONS   default off
+    SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS default off (Preview as… history, #3202)
     SCHEDULE_COMPUTE_HEALTH        default 02:00 (auto health status, #2245)
     SCHEDULE_SWEEP_WEBHOOK_SECRETS default 04:00 (expired webhook secrets, #2119)
 
 A value is ``HH:MM`` (24-hour, UTC) or ``off``/empty. ``prune_notifications``
-defaults to off because turning on scheduled deletion of user data is an
+and ``prune_board_preview_logs`` default to off because turning on scheduled deletion of user data is an
 operator decision. ``prune_board_events`` defaults on (#2074): the change feed
 stores every card payload verbatim and nothing else expires it, so leaving it
 off kept deleted cards' titles and descriptions forever. Set
@@ -67,6 +68,8 @@ class JobSpec:
 JOB_SPECS = (
     JobSpec("prune_board_events", "SCHEDULE_PRUNE_BOARD_EVENTS", "03:00"),
     JobSpec("prune_notifications", "SCHEDULE_PRUNE_NOTIFICATIONS", "off"),
+    # Preview as… history (#3202): deletes rows, so opt-in like the notification prune.
+    JobSpec("prune_board_preview_logs", "SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS", "off"),
     JobSpec("notify_due_soon", "SCHEDULE_NOTIFY_DUE_SOON", "07:00"),
     JobSpec("notify_stale_cards", "SCHEDULE_NOTIFY_STALE_CARDS", "08:00"),
     # Needs reassignment bell notice and admin digest (#3033).

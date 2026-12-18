@@ -14,6 +14,16 @@
    "path_pattern": "/api/v1/boards/{board_pk}/needs-reassignment/",
    "issue": "#3203",
    "reason": "In-board Needs reassignment cue for board admins; experimental in 1.3 until the moderator/card-creator widening (#3206) is ruled on (docs/api/cards.md)"
+  },
+  {
+   "path_pattern": "/api/v1/boards/{id}/preview/",
+   "issue": "#3202",
+   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/boards.md)"
+  },
+  {
+   "path_pattern": "/api/v1/boards/{id}/preview-history/",
+   "issue": "#3202",
+   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/boards.md)"
   }
  ]
 }

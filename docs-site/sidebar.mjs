@@ -84,6 +84,7 @@ export const sidebar = [
           ['sub-columns', 'Sub-columns & Tracks'],
           ['filtering', 'Filtering & Views'],
           ['board-settings', 'Board Settings & Sharing'],
+          ['preview-as-a-member', 'Preview as a Member'],
           ['export-import', 'Export & Import'],
           ['breaking-work-down', 'Breaking Work Down: Which Tool?'],
           ['card-descriptions', 'Card Descriptions'],

@@ -44,7 +44,8 @@ from visiban.request_shape import (
 
 from .. import broadcast as _broadcast
 from ..models import (
-    Board, BoardFavorite, BoardHealthChange, BoardMembership, BoardSettingChange, Card, Column, Notification,
+    Board, BoardFavorite, BoardHealthChange, BoardMembership, BoardPreviewLog, BoardSettingChange, Card, Column,
+    Notification,
     SavedFilter,
     Swimlane,
 )
@@ -56,12 +57,14 @@ from ..permissions import (
 from ..serializers import (
     EXPAND_QUERY_PARAMETER,
     BoardSerializer, BoardEventSerializer, BoardFullSerializer, BoardSettingChangeSerializer,
+    BoardPreviewDescriptorSerializer, BoardPreviewLogSerializer, BoardPreviewStartSerializer,
     BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
 from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
+from ..services import board_preview as _board_preview
 from ..services.swimlane_team import team_prefetch
 from ..services.card_links import announce_cards_removal, check_flag_flip
 from ..services.feed import (
@@ -1088,6 +1091,65 @@ class BoardViewSet(
         names = dict(Column.objects.filter(board=board).values_list("uid", "name"))
         data = BoardSettingChangeSerializer(page, many=True, context={"column_names_by_uid": names}).data
         return self.get_paginated_response(data)
+
+    @extend_schema(
+        summary="Start a Preview as… a member",
+        operation_id="api_v1_boards_preview_create",
+        description=(
+            "Experimental in 1.3 (#3202). Returns how the board renders for one member, without reading as them: "
+            "the effective role (the lower of the caller's and the subject's), whether they can move others' "
+            "cards and assign, whether column rules show and which layer decided it (board_lock, own_switch, "
+            "site_default), and whether their advanced filters are open. The board's content stays the caller's "
+            "own read. subject is a user id or \"default\"; absent means \"default\". Board admins and site "
+            "admins with all-content access only: other roles get 403, non-members 404. A subject that is an "
+            "admin, the owner, a site admin, an all-content user, deactivated, not on the board, or the caller "
+            "answers one 404. Each start is recorded in preview-history (deduped per 15 minutes); the subject "
+            "is not notified."
+        ),
+        request=BoardPreviewStartSerializer,
+        responses={201: BoardPreviewDescriptorSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="preview")
+    def preview(self, request, pk=None):
+        # get_object() is scoped to boards the caller can read: anyone else
+        # gets 404, not 403 (Rule 7). Then board admins and all-content users.
+        board = self.get_object()
+        caller_role = get_board_role(request.user, board)
+        if caller_role not in _board_preview.PREVIEWER_ROLES:
+            raise PermissionDenied
+        body = BoardPreviewStartSerializer(data=require_json_object(request))
+        body.is_valid(raise_exception=True)
+        try:
+            subject = _board_preview.resolve_subject(board, body.validated_data.get("subject"), request.user)
+        except _board_preview.SubjectNotPreviewable:
+            raise NotFound
+        descriptor = _board_preview.build_descriptor(board, caller_role, subject)
+        _board_preview.record_preview(board, request.user, subject)
+        return Response(BoardPreviewDescriptorSerializer(descriptor).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="List the board's preview history",
+        operation_id="api_v1_boards_preview_history_list",
+        description=(
+            "Experimental in 1.3 (#3202). Who started a Preview as… on this board, of whom, and when, newest "
+            "first, paginated (offset/page_size). subject is null for a member with default settings "
+            "(subject_kind default) or a deleted account. Board admins and site admins only: other members get "
+            "403, non-members 404."
+        ),
+        responses={200: BoardPreviewLogSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="preview-history")
+    def preview_history(self, request, pk=None):
+        board = self.get_object()
+        if get_board_role(request.user, board) not in _board_preview.PREVIEWER_ROLES:
+            raise PermissionDenied
+        rows = (
+            BoardPreviewLog.objects.filter(board=board)
+            .select_related("actor", "subject")
+            .order_by("-created_at", "-id")
+        )
+        page = self.paginate_queryset(rows)
+        return self.get_paginated_response(BoardPreviewLogSerializer(page, many=True).data)
 
     @extend_schema(responses={204: None, 409: CONTAINER_CHANGED_409})
     def destroy(self, request, *args, **kwargs):

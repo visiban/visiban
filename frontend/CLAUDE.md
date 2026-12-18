@@ -284,6 +284,7 @@ Modals, focus containment, dropdown primitives and the shared toast region.
 Badges, status and empty states, banners, callouts, truncation and loading cues.
 
 - **Badges and labels** — Read before adding or editing any pill, badge, chip or label: shapes, tokens and wording, including the webhook status pill family. → `frontend/ui-conventions/status-and-feedback.md`
+- **Mode banners and async pickers (#3202)** — Read before adding a preview/read-only mode banner or a picker whose row starts a request: aria-disabled not disabled, focus to Exit (#3202). → `frontend/ui-conventions/status-and-feedback.md`
 - **Capped lists say so (#2254, #2339)** — A server-capped list says so in a muted line above the list, with the total count. → `frontend/ui-conventions/status-and-feedback.md`
 - **Truncation inside nested flex chips** — Every truncating span inside a nested `inline-flex` chip gets an explicit `min-w-0`. → `frontend/ui-conventions/status-and-feedback.md`
 - **Status icons: one SVG set, no text glyphs (#2932)** — `⛔` / `⚠` / `✓` / `ℹ` / `🔒` are never text: use `BlockedIcon`, `WarningIcon`, `CheckIcon`, `InfoIcon`, `LockIcon` from `components/Common/StatusIcons.tsx`. → `frontend/ui-conventions/status-and-feedback.md`

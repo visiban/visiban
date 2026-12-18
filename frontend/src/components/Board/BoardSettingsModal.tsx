@@ -1,3 +1,4 @@
+import { buttonClasses } from "../Page/buttonClasses";
 import HelpLink from "../Common/HelpLink";
 import { InfoIcon } from "../Common/StatusIcons";
 import type { SocketStatus } from "../../hooks/useBoardSocket";
@@ -102,6 +103,8 @@ interface Props {
   summaryWidgetsEditId?: number;
   /** #2664 — the Summary widgets section is about to delete this widget, so Summary does not announce its echo. */
   onSummaryWidgetSelfRemove?: (id: number) => (() => void) | void;
+  /** #3202 — opens the Preview as a member picker (board admins). Omitted: no button. */
+  onPreviewAsMember?: () => void;
   /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
   bandSlots?: number;
   onClose: () => void;
@@ -287,7 +290,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -1928,6 +1931,23 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               <p className="text-xs text-fg-muted">
                 Rules affect all board members. Only admins can change these.
               </p>
+
+              {/* #3202 — Preview as a member, at the top of Rules & limits. */}
+              {isAdmin && onPreviewAsMember && (
+                <section data-testid="preview-as-member-section">
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-line/60 max-sm:flex-col max-sm:items-stretch">
+                    <div className="min-w-0">
+                      <span className="text-sm text-fg">See what a member sees</span>
+                      <p className="text-xs text-fg-muted mt-0.5">
+                        A read-only preview of the board that says whether their column rules show. They are not notified.
+                      </p>
+                    </div>
+                    <button type="button" onClick={onPreviewAsMember} className={buttonClasses("secondary", { className: "shrink-0 max-sm:min-h-11" })}>
+                      Preview as a member…
+                    </button>
+                  </div>
+                </section>
+              )}
 
               {/* WIP and weight limit enforcement */}
               {isAdmin && onUpdateBoardSettings ? (

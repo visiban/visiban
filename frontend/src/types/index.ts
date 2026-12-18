@@ -2292,6 +2292,35 @@ export type BoardOrSiteRole = BoardRole | "site_admin";
  */
 export type CardDensity = "comfortable" | "standard" | "dense";
 
+/** Preview as… a member (#3202): who renders, and why. Experimental in 1.3. */
+export type BoardPreviewDecidingLayer = "board_lock" | "own_switch" | "site_default";
+
+/**
+ * `POST /boards/{id}/preview/` response (#3202). Describes how the board
+ * renders for the subject without reading as them: the client keeps its own
+ * board read and renders it at `effective_role`. `subject` is null for the
+ * "a member with default settings" sentinel.
+ */
+export interface BoardPreviewDescriptor {
+  subject: BoardUser | null;
+  subject_kind: "member" | "default";
+  effective_role: "viewer" | "collaborator" | "member" | "admin" | "site_admin";
+  can_move_others: boolean;
+  can_assign: boolean;
+  show_column_rules: boolean;
+  deciding_layer: BoardPreviewDecidingLayer;
+  advanced_open: boolean | null;
+}
+
+/** One row of `GET /boards/{id}/preview-history/` (#3202). */
+export interface BoardPreviewLogEntry {
+  id: number;
+  actor: BoardUser | null;
+  subject: BoardUser | null;
+  subject_kind: "member" | "default";
+  created_at: string;
+}
+
 export interface BoardExportLogEntry {
   id: number;
   actor: BoardUser | null;

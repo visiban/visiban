@@ -121,6 +121,8 @@ vi.mock('../api/boards', () => ({
   listBoards: vi.fn(() => Promise.resolve([])),
   // A lane drag saves as a manual board-order change (#2701).
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
+  // Preview as… a member (#3202).
+  startBoardPreview: vi.fn(),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({
@@ -205,10 +207,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null } }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -330,6 +332,9 @@ vi.mock('../components/Board/ArchivedCardsPanel', async () => {
 // #2301 — the Filter panel lists these; tests that need a preset set them.
 let mockSavedFilters: { id: number; name: string; state_json: Record<string, unknown>; state_version: number; created_at: string }[] = []
 const mockHydrateFilter = vi.fn()
+// #3202 — stable so a test can assert that a preview never reaches them.
+const mockSaveFilter = vi.fn()
+const mockRemoveFilter = vi.fn()
 // #3199 — the hook reports `loaded` only after a successful fetch; the default mimics a finished load.
 let mockSavedFiltersLoaded = true
 vi.mock('../hooks/useSavedFilters', () => ({
@@ -337,8 +342,8 @@ vi.mock('../hooks/useSavedFilters', () => ({
     savedFilters: mockSavedFilters,
     loading: false,
     loaded: mockSavedFiltersLoaded,
-    saveFilter: vi.fn(),
-    removeFilter: vi.fn(),
+    saveFilter: mockSaveFilter,
+    removeFilter: mockRemoveFilter,
     hydrateFilter: mockHydrateFilter,
   }),
 }))
@@ -382,6 +387,7 @@ vi.mock('../api/cards', async (importOriginal) => {
 })
 
 import { archiveCard, deleteCard, getCardStatus, moveCard, updateCard } from '../api/cards'
+import { startBoardPreview } from '../api/boards'
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
@@ -4058,8 +4064,8 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(4)
-      ;['Board settings', 'Export board', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
+      expect(items).toHaveLength(5)
+      ;['Board settings', 'Export board', 'Preview as a member…', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
@@ -4071,7 +4077,7 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} onRenameBoard={onRenameBoard} />)
       await user.click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(5)
+      expect(items).toHaveLength(6)
       expect(items[0].startsWith('Rename board')).toBe(true)
       expect(screen.getByTestId('overflow-menu-footer')).toHaveTextContent('Opens with . from anywhere on the board.')
       await user.click(screen.getByRole('menuitem', { name: /^Rename board/ }))
@@ -5149,6 +5155,147 @@ describe('BoardView card actions (#2059)', () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, { assignee_id: 1 }))
     expect(await screen.findByTestId('card-action-status')).toHaveTextContent('Assigned “Fix payout rounding” to Jane Doe.')
     await waitFor(() => expect(screen.queryByTestId('bulk-toolbar')).not.toBeInTheDocument())
+  })
+
+  it('a preview is read-only: card menu, palette actions and card detail write nothing (#3202)', async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    const moveCardCtx = vi.fn().mockResolvedValue({ ok: true })
+    const forceMoveCardTo = vi.fn().mockResolvedValue({ ok: true })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveCardCtx, forceMoveCardTo })
+    const user = userEvent.setup()
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    const writes = ['move', 'assign', 'priority', 'block', 'unblock', 'archive', 'delete']
+    const enabledWrites = () => (query({ focusedCardId: 2 })?.actions ?? []).filter((a) => a.enabled && writes.includes(a.id)).map((a) => a.id)
+    // The admin's own board offers writes; the preview turns every one of them off.
+    expect(enabledWrites()).toContain('archive')
+    await user.click(screen.getByRole('button', { name: 'Board actions' }))
+    await user.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    await user.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    expect(enabledWrites()).toEqual([])
+
+    // Card menu: no enabled write, and choosing one anyway calls nothing.
+    fireEvent.click(screen.getByTestId('open-menu-2'))
+    const menu = screen.getByRole('menu', { name: 'Card actions: Second card' })
+    for (const item of within(menu).queryAllByRole('menuitem')) {
+      if (/Move|Assign|Priority|Block|Archive|Delete/.test(item.textContent ?? '')) expect(item).toHaveAttribute('aria-disabled', 'true')
+    }
+    const archiveItem = within(menu).queryByRole('menuitem', { name: 'Archive card' })
+    if (archiveItem) fireEvent.click(archiveItem)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+
+    // Palette / keyboard actions dispatched straight at the board are refused.
+    for (const detail of [
+      { cardIds: [2], action: 'archive' }, { cardIds: [2], action: 'priority', value: 'high' },
+      { cardIds: [2], action: 'assign', value: 1 }, { cardIds: [2], action: 'move', value: 11 }, { cardIds: [2], action: 'delete' },
+    ]) {
+      act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail })) })
+    }
+    // Board settings from the palette does not open over a preview.
+    act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
+
+    // Card detail is handed the read-only role, and its move hand-off is refused.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } })) })
+    const detail = await screen.findByTestId('card-detail')
+    expect(detail).toHaveAttribute('data-role', 'viewer')
+    await user.click(within(detail).getByRole('button', { name: 'Force From Detail' }))
+    await act(async () => {})
+
+    expect(archiveCard).not.toHaveBeenCalled()
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(moveCard).not.toHaveBeenCalled()
+    expect(deleteCard).not.toHaveBeenCalled()
+    expect(moveCardCtx).not.toHaveBeenCalled()
+    expect(forceMoveCardTo).not.toHaveBeenCalled()
+  })
+
+  it("a preview leaves the admin's own saved filters alone and tells the page it is on (#3202)", async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    mockSaveFilter.mockReset().mockResolvedValue({})
+    mockRemoveFilter.mockReset().mockResolvedValue(undefined)
+    mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+    mockSearchParams = new URLSearchParams('f_labels=100')
+    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
+    const onPreviewingChange = vi.fn()
+    const user = userEvent.setup()
+    try {
+      const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
+      fireEvent.keyDown(document, { key: 'f' })
+      const bar = within(await screen.findByRole('search', { name: 'Board filters' }))
+
+      // Outside a preview the admin saves and deletes as usual.
+      await user.click(bar.getByRole('button', { name: /saved filters/i }))
+      await user.click(screen.getByRole('button', { name: 'Delete saved filter "High only"' }))
+      expect(mockRemoveFilter).toHaveBeenCalledWith(5)
+      await user.click(screen.getByText(/save current filters/i))
+      await user.type(screen.getByPlaceholderText(/filter name/i), 'Mine')
+      await user.click(screen.getByRole('button', { name: /^save$/i }))
+      await waitFor(() => expect(mockSaveFilter).toHaveBeenCalledTimes(1))
+      expect(mockSaveFilter.mock.calls[0][0]).toBe('Mine')
+      mockSaveFilter.mockClear()
+      mockRemoveFilter.mockClear()
+
+      // A save form left open when the preview starts (fireEvent sends no mousedown, so the menu stays open).
+      await user.click(bar.getByRole('button', { name: /saved filters/i }))
+      await user.click(screen.getByText(/save current filters/i))
+      await user.type(screen.getByPlaceholderText(/filter name/i), 'During preview')
+      fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+      expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(true)
+      const openForm = screen.queryByPlaceholderText(/filter name/i)
+      expect(openForm).not.toBeNull()
+      fireEvent.keyDown(openForm!, { key: 'Enter' })
+      expect(await screen.findByText('Nothing on this board is saved while you preview it.')).toBeInTheDocument()
+      expect(mockSaveFilter).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // The list itself: loading a filter is still offered, saving and deleting are not.
+      const save = screen.getByText(/save current filters/i).closest('button')!
+      expect(save).toBeDisabled()
+      expect(save).toHaveAttribute('title', 'Nothing on this board is saved while you preview it.')
+      expect(screen.getAllByRole('button', { name: 'High only' }).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('button', { name: /Delete saved filter/ })).toBeNull()
+      expect(mockRemoveFilter).not.toHaveBeenCalled()
+
+      // Exit preview reports back to the page.
+      await user.click(screen.getByRole('button', { name: 'Exit preview' }))
+      expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
+      unmount()
+    } finally {
+      mockSavedFilters = []
+      mockSearchParams = new URLSearchParams()
+    }
+  })
+
+  it('unmounting WHILE previewing tells the page the preview is over (a board switch) (#3202)', async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
+    const onPreviewingChange = vi.fn()
+    const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    // The report is a passive effect: findByText can resolve on the DOM commit before it flushes.
+    await waitFor(() => expect(onPreviewingChange).toHaveBeenLastCalledWith(true))
+    onPreviewingChange.mockClear()
+    unmount()
+    expect(onPreviewingChange).toHaveBeenCalledTimes(1)
+    expect(onPreviewingChange).toHaveBeenCalledWith(false)
   })
 
   it('never runs an action the target may not take (viewer)', async () => {

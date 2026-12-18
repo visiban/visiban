@@ -783,6 +783,12 @@ scheduledJobs:
     enabled: false
     schedule: "30 3 * * *"
     args: []
+  # Deletes Preview as… history (1.3+) older than 90 days; change the window
+  # with args: ["--days", "N"].
+  pruneBoardPreviewLogs:
+    enabled: false
+    schedule: "45 3 * * *"
+    args: []
   # Auto health status (#2245): computes lane and board health for boards that
   # turned it on (board settings); other boards are untouched.
   computeHealthStatus:

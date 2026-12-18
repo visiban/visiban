@@ -71,8 +71,13 @@ vi.mock('../hooks/useLoadShellNavData', () => ({
 }))
 vi.mock('../components/Board/BoardView', () => ({
   // Board actions ⋮ → Rename board is the one rename path (#3122); the stub stands in for that menu item.
-  default: ({ onRenameBoard }: { onRenameBoard?: () => void }) => (
-    <div data-testid="board-view">Board<button type="button" onClick={onRenameBoard}>Rename board</button></div>
+  // #3202: the real view reports its Preview as… state through onPreviewingChange; two buttons stand in for it.
+  default: ({ onRenameBoard, onPreviewingChange }: { onRenameBoard?: () => void; onPreviewingChange?: (on: boolean) => void }) => (
+    <div data-testid="board-view">
+      Board<button type="button" onClick={onRenameBoard}>Rename board</button>
+      <button type="button" onClick={() => onPreviewingChange?.(true)}>Start preview</button>
+      <button type="button" onClick={() => onPreviewingChange?.(false)}>End preview</button>
+    </div>
   ),
 }))
 vi.mock('../pages/Dashboard', () => ({
@@ -104,7 +109,7 @@ vi.mock('../api/groups', () => ({
 
 import { useAuth } from '../hooks/useAuth'
 import { useBoardContext } from '../contexts/BoardContext'
-import { getBoardHealthHistory, setBoardHealthStatus } from '../api/boards'
+import { getBoardHealthHistory, setBoardHealthStatus, starBoard } from '../api/boards'
 
 const mockUseAuth = useAuth as ReturnType<typeof vi.fn>
 const mockUseBoardContext = useBoardContext as ReturnType<typeof vi.fn>
@@ -176,6 +181,52 @@ describe('BoardPage rename focus return (#2473)', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Board name' })).toBeNull())
     expect(star).toHaveFocus()
     expect(within(screen.getByTestId('navbar-crumb')).getByRole('button', { name: /, switch board$/ })).not.toHaveFocus()
+  })
+})
+
+describe('BoardPage header while BoardView previews as a member (#3202)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('health status, the star and rename save nothing during a preview, and come back when it ends', async () => {
+    const user = userEvent.setup()
+    mockSetBoardHealthStatus.mockResolvedValue({ ...fakeBoard, health_status: 'off_track', effective_health_status: 'off_track' })
+    // A reader's popover opens straight on the history.
+    mockGetBoardHealthHistory.mockResolvedValue({ results: [], has_more: false })
+    renderBoardPage({ ...fakeBoard, health_status: 'at_risk', effective_health_status: 'at_risk' })
+    const view = within(screen.getByTestId('board-view'))
+    const navbar = within(screen.getByTestId('navbar'))
+    await user.click(view.getByRole('button', { name: 'Start preview' }))
+
+    // Health status: the read-only popover a viewer gets, with nothing to pick and nothing to save.
+    await user.click(navbar.getByRole('button', { name: /^Health status/ }))
+    const readOnly = await screen.findByRole('dialog', { name: 'Health status for Sprint Board' })
+    expect(within(readOnly).queryByRole('radio')).toBeNull()
+    expect(within(readOnly).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(readOnly).queryByRole('button', { name: 'Confirm status' })).toBeNull()
+    await user.keyboard('{Escape}')
+
+    // The star is the admin's own server row: refused, with the reason in its name.
+    const star = navbar.getByRole('button', { name: 'Star board. Nothing on this board is saved while you preview it.' })
+    expect(star).toHaveAttribute('aria-disabled', 'true')
+    await user.click(star)
+    expect(starBoard).not.toHaveBeenCalled()
+
+    // Rename: the inline editor does not open even if something asks for it.
+    await user.click(view.getByRole('button', { name: 'Rename board' }))
+    expect(screen.queryByRole('textbox', { name: 'Board name' })).toBeNull()
+    expect(mockSetBoardHealthStatus).not.toHaveBeenCalled()
+
+    // Exit preview: the same controls write again.
+    await user.click(view.getByRole('button', { name: 'End preview' }))
+    await user.click(navbar.getByRole('button', { name: 'Star board' }))
+    await waitFor(() => expect(starBoard).toHaveBeenCalledWith(1))
+    await user.click(navbar.getByRole('button', { name: /^Health status/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Health status for Sprint Board' })
+    await user.click(within(dialog).getByRole('radio', { name: /Off track/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockSetBoardHealthStatus).toHaveBeenCalledWith(1, { status: 'off_track', note: null }))
   })
 })
 

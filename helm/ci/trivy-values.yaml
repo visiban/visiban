@@ -29,3 +29,5 @@ scheduledJobs:
     enabled: true
   pruneNotifications:
     enabled: true
+  pruneBoardPreviewLogs:
+    enabled: true

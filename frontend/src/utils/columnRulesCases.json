@@ -1,0 +1,16 @@
+{
+  "description": "Column rules visibility: board lock, otherwise the person's own switch, otherwise the site default (#3174, #3202). One table, read by frontend/src/utils/columnRulesVisibility.test.ts and backend/boards/tests/test_board_preview_3202.py, so the TS rule and boards.services.board_preview.resolve_column_rules cannot drift apart. A key left out means not set (undefined in TS, None in Python).",
+  "cases": [
+    {"name": "lock on, own switch off", "board_lock": true, "own_switch": false, "show": true, "deciding_layer": "board_lock"},
+    {"name": "lock on, own switch on", "board_lock": true, "own_switch": true, "show": true, "deciding_layer": "board_lock"},
+    {"name": "lock on, own switch not chosen", "board_lock": true, "own_switch": null, "show": true, "deciding_layer": "board_lock"},
+    {"name": "lock on, own switch missing", "board_lock": true, "show": true, "deciding_layer": "board_lock"},
+    {"name": "lock off, own switch on", "board_lock": false, "own_switch": true, "show": true, "deciding_layer": "own_switch"},
+    {"name": "lock off, own switch off", "board_lock": false, "own_switch": false, "show": false, "deciding_layer": "own_switch"},
+    {"name": "lock off, own switch not chosen", "board_lock": false, "own_switch": null, "show": false, "deciding_layer": "site_default"},
+    {"name": "lock off, own switch missing", "board_lock": false, "show": false, "deciding_layer": "site_default"},
+    {"name": "lock missing, own switch on", "own_switch": true, "show": true, "deciding_layer": "own_switch"},
+    {"name": "lock missing, own switch off", "own_switch": false, "show": false, "deciding_layer": "own_switch"},
+    {"name": "lock missing, own switch missing", "show": false, "deciding_layer": "site_default"}
+  ]
+}
