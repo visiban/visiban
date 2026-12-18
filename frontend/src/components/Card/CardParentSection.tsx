@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
-import { getCardParent, getParentBoards, unlinkCardParent } from "../../api/cards";
+import { getCardParent, getParentBoards, linkCardParent, unlinkCardParent } from "../../api/cards";
 import type { BoardFull, Card, CardParent, ParentBoardOption } from "../../types";
+import { useToast } from "../../contexts/useToast";
 import LockGlyph from "./LockGlyph";
 import { descriptionDraftBlocks } from "./descriptionDraftGuard";
 import ParentCardPicker from "./ParentCardPicker";
@@ -37,16 +38,22 @@ const UNLINK_CLASS =
  */
 export default function CardParentSection({ board, card, canEdit, demoMode = false }: Props) {
   const inRouter = useInRouterContext();
+  const { notify, dismiss } = useToast();
   // A leftover parent on a board whose switch was turned off (#2446) is a parent, not a child: the
   // server offers it no parent board (a card is never both), so it gets no Parent row.
   const childBoard = !board.cards_can_have_children && card.children_rollup === undefined;
   const canWrite = canEdit && !demoMode && childBoard;
   const [parentBoards, setParentBoards] = useState<ParentBoardOption[]>([]);
+  // Unlink waits for the boards list (loaded or failed): the Undo guard reads it, and an unloaded
+  // list would silently drop Undo for a click that landed first.
+  const [boardsSettled, setBoardsSettled] = useState(false);
   // What this panel just wrote, until the store's re-read replaces `card.parent`.
   const [override, setOverride] = useState<{ value: CardParent | null; base: CardParent | null | undefined } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Polite announcement of a successful Undo (the row flips back with no other cue).
+  const [notice, setNotice] = useState("");
   const linkButtonRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusAfterUnlink = useRef(false);
@@ -61,9 +68,9 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
     // Started inside a then, so a synchronous throw lands in the catch too.
     Promise.resolve()
       .then(() => getParentBoards(board.id))
-      .then((rows) => { if (live) setParentBoards(rows); })
+      .then((rows) => { if (live) { setParentBoards(rows); setBoardsSettled(true); } })
       // Quiet on failure: the row is optional, and an empty list hides it.
-      .catch(() => { if (live) setParentBoards([]); });
+      .catch(() => { if (live) { setParentBoards([]); setBoardsSettled(true); } });
     return () => { live = false; };
   }, [board.id, canWrite]);
 
@@ -104,6 +111,48 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
   const offerLink = parent === null && canWrite && parentBoards.length > 0;
   if (parent === null && !offerLink) return null;
 
+  // Owner ruling (#1104, 2026-11-26): Unlink acts at once on both sides, with Undo on a toast. Mirrors
+  // CardChildrenTab's offerUndoUnlink. The toast outlives this row (it is raised app-wide), so Undo only
+  // uses captured values and the refetch event, never this component's state. A parent the viewer can't
+  // open sends no id (#1104), so there is nothing to relink by: that unlink gets no Undo.
+  const offerUndoUnlink = (unlinked: CardParent | null | undefined, announceToast: boolean) => {
+    if (!unlinked) return;
+    const key = `unlink-parent:${card.id}`;
+    const boardId = board.id;
+    const cardId = card.id;
+    const parentId = unlinked.hidden ? null : unlinked.id;
+    const title = unlinked.hidden ? "the linked card" : unlinked.title;
+    notify({
+      key,
+      variant: "success",
+      title: `Unlinked ${title}`,
+      // The status line below is the screen-reader copy while this section stays mounted; when the
+      // section unmounts with the unlink, that line goes with it, so the toast announces instead.
+      announce: announceToast,
+      testId: "unlink-parent-toast",
+      action: parentId === null || unlinked.hidden || !parentBoards.some((b) => b.id === unlinked.board_id) ? undefined : {
+        label: "Undo",
+        pendingLabel: "Undoing…",
+        undo: true,
+        onAction: async () => {
+          try {
+            await linkCardParent(boardId, cardId, parentId);
+            // The Undo button goes with its toast; hand focus to the heading before it unmounts.
+            const active = document.activeElement;
+            if (!active || active === document.body || active.closest('[data-testid="unlink-parent-toast"]')) {
+              document.getElementById(`card-parent-heading-${cardId}`)?.focus();
+            }
+            setNotice(`Linked ${title} again.`);
+            dismiss(key);
+            requestCardParentRefetch([cardId]);
+          } catch {
+            notify({ key, variant: "danger", title: `Couldn't link ${title} again`, message: "Link it again with Link a parent." });
+          }
+        },
+      },
+    });
+  };
+
   const unlink = async () => {
     if (unlinking) return;
     setUnlinking(true);
@@ -114,6 +163,10 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       focusAfterUnlink.current = true;
       setOverride({ value: null, base: storeParent });
       requestCardParentRefetch([card.id]);
+      // The toast is announce:false (it would double-read); this status line is the screen-reader copy.
+      setNotice(`Unlinked ${parent?.hidden ? "the linked card" : parent?.title}.`);
+      // The section stays mounted only while it can still offer Link a parent.
+      offerUndoUnlink(parent, parentBoards.length === 0);
     } catch (err) {
       // 404: there was no parent any more (unlinked elsewhere); show that.
       if ((err as { response?: { status?: number } })?.response?.status === 404) {
@@ -155,7 +208,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
             <span className="block text-xs text-fg-muted">{LINKED_CARD_HIDDEN_DETAIL}</span>
           </span>
           {canWrite && (
-            <button type="button" onClick={() => void unlink()} disabled={unlinking} aria-label="Unlink the linked card you can't open" className={UNLINK_CLASS}>
+            <button type="button" onClick={() => void unlink()} disabled={unlinking || !boardsSettled} aria-label="Unlink the linked card you can't open" className={UNLINK_CLASS}>
               Unlink
             </button>
           )}
@@ -192,7 +245,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
             )}
           </span>
           {canWrite && (
-            <button type="button" onClick={() => void unlink()} disabled={unlinking} aria-label={`Unlink parent ${parent.title}`} className={UNLINK_CLASS}>
+            <button type="button" onClick={() => void unlink()} disabled={unlinking || !boardsSettled} aria-label={`Unlink parent ${parent.title}`} className={UNLINK_CLASS}>
               Unlink
             </button>
           )}
@@ -200,7 +253,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
       )}
 
       {/* Always mounted, so a failure is announced (#1421). */}
-      <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-xs text-danger" : "sr-only"}>{error ?? ""}</p>
+      <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-xs text-danger" : "sr-only"}>{error ?? notice}</p>
 
       {pickerOpen && parentBoards.length > 0 && (
         <ParentCardPicker

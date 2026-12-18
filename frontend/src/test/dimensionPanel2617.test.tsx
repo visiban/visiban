@@ -301,13 +301,13 @@ describe("CardDimensionsSection (#2617)", () => {
     getActivities.mockRejectedValueOnce(new Error("x"));
     renderSection(makeCard({}));
     expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
-    expect(await screen.findByText("Dimension history didn't load.")).toBeInTheDocument();
+    expect(await screen.findByText("Dimensions didn't load.")).toBeInTheDocument();
     screen.getByRole("button", { name: "Retry" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("Dimension history didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Dimensions didn't load.")).not.toBeInTheDocument());
   });
 
   it("moves focus off the history Retry when a reconnect re-reads", async () => {
@@ -316,7 +316,7 @@ describe("CardDimensionsSection (#2617)", () => {
     (await screen.findByRole("button", { name: "Retry" })).focus();
     reactAct(() => { window.dispatchEvent(new Event("online")); });
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
-    await waitFor(() => expect(screen.queryByText("Dimension history didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Dimensions didn't load.")).not.toBeInTheDocument());
   });
 
   it("shows the lane override note and the 'Not applicable in <lane>' chip", () => {

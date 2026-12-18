@@ -107,7 +107,7 @@ Each dimension on a card can carry an owner (an assignable board member), a next
 
 ## Dimensions in the card sheet
 
-A board with at least one dimension field shows a **Dimensions** section in the card sheet, after Custom fields.
+A board with at least one dimension field shows a **Dimensions** section in the card sheet, after Custom fields. On a board with none, board admins see **No dimensions on this board** in that place, with an **Open Board settings** button that opens Card fields, where you make a field a dimension; everyone else sees nothing. A board admin can hide that empty state with the board's Dimensions section switch.
 
 - **Summary:** it reads "2 of 4 done · 1 needs attention · 1 not applicable". Not applicable dimensions are left out of the count.
 - **Readiness:** this key fact in the sheet's key-facts row ("Readiness: 2 of 4 done · 1 needs attention") jumps to the section.
@@ -120,6 +120,7 @@ Each dimension is a block with its state (Open, Done, Not applicable), its curre
 - **Someone else edits the plan:** if they change the next action or target date while you have an unsaved one, your draft is kept and a box shows theirs with **Keep mine** (saves yours) and **Use theirs**. If your save failed and they have changed that same part since, the retry sends nothing and shows the same box; for an owner change the box names the choice that was not saved. Fields you are not editing update in place and say "Updated by {person} just now" for 10 seconds.
 - **Order:** needs attention, open with a target date (soonest first), open without one, then done and not applicable. Blocks that need attention and open blocks start expanded, the others collapsed. At 12 or more dimensions the done and not applicable blocks fold behind one button.
 - **History in the block:** "Plan updated by {person}, {date}", "Last value change" and a **Value history (n)** list of the 5 most recent value changes. Plan edits are listed in the card's History, not here.
+- **Load error:** if the section's history read fails, a line reads "Dimensions didn't load." with **Retry** (it also retries when your connection comes back). The dimension blocks still show what the card holds; only the last-change and value-history lines wait for the read.
 - **Viewers**, and members on a card someone else created, see the same information as plain text. If a save is refused because you are not allowed to edit the card, the block says "Only the card's creator or an admin can edit this. Your change was not saved.", keeps what you typed, and does not offer or attempt a retry.
 - **Not applicable in a lane:** the chip reads "Not applicable in {lane}", the track never needs attention, the card's own value is kept, and the plan stays editable but collapsed.
 
