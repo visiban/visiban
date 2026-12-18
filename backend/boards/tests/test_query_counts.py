@@ -2590,3 +2590,110 @@ class WsAudienceRoleQueryCountTests(TestCase):
             for pass_user, budget in ((True, self.WITH_USER), (False, self.WITHOUT_USER)):
                 with self.subTest(user=user.username, pass_user=pass_user):
                     self.assertEqual(self.cost(user, pass_user=pass_user), (expected_role, budget))
+
+
+# Cache off: counts an uncached share build (#1965).
+@override_settings(SHARE_BOARD_CACHE_TTL_SECONDS=0)
+class ShareComputedValuesQueryCountTests(TestCase):
+    """Computed values on the share body have a bounded cost (#3224 R9).
+
+    A board with no opted-in swimlane value pays no added query: the share
+    build's board re-read answers "any opted-in value?" with an ``Exists``
+    annotation. With one or more, evaluation adds a fixed number of queries
+    whatever the number of values (up to 8) or cards: definitions, swimlanes,
+    cards, field values (when a value reads a field), columns (when one is
+    scoped to open cards) and card labels (when one is scoped to a label).
+    """
+
+    def setUp(self):
+        from boards.models import ComputedValueDefinition, CustomFieldDefinition
+
+        self.CVD = ComputedValueDefinition
+        self.user = User.objects.create_user(username="share_cv_q", password="x")
+        self.board, self.cols, self.lanes = _seed_board(self.user, n_cols=3, n_lanes=2, cards_per_cell=2)
+        self.label = Label.objects.get(board=self.board)
+        self.field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Seats", field_type="number", position=0,
+        )
+        client = APIClient()
+        client.force_authenticate(self.user)
+        token = client.post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
+        self.url = f"/api/share/{token}/"
+
+    def _get(self):
+        response = APIClient().get(self.url)
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def _define(self, n, **kwargs):
+        start = self.CVD.objects.filter(board=self.board).count()
+        kinds = [
+            {"aggregate": "sum", "field": self.field},
+            {"aggregate": "count", "card_scope": "open"},
+            {"aggregate": "count", "card_scope": "label", "scope_label": self.label},
+        ]
+        for i in range(n):
+            self.CVD.objects.create(
+                board=self.board, position=start + i, label=f"v{i}",
+                **{**kinds[i % 3], **kwargs},
+            )
+
+    def test_no_opted_in_value_adds_no_query(self):
+        baseline = _query_count(self._get)
+        self._define(3, show_on_share_link=False)
+        # A Summary widget forced true is not served and costs nothing either.
+        self.CVD.objects.create(
+            board=self.board, aggregate="count", placement="summary", label="w", position=0,
+            show_on_share_link=True,
+        )
+        self.assertEqual(_query_count(self._get), baseline)
+        self.assertEqual(self._get().json()["computed_values"], [])
+
+    def test_opted_in_values_add_a_fixed_count(self):
+        baseline = _query_count(self._get)
+        self._define(3, show_on_share_link=True)
+        three = _query_count(self._get)
+        self.assertEqual(three, baseline + 6)
+        self._define(5, show_on_share_link=True)
+        self.assertEqual(len(self._get().json()["computed_values"]), 8)
+        self.assertEqual(_query_count(self._get), baseline + 6)
+
+    def test_count_with_no_field_or_scope_adds_three(self):
+        baseline = _query_count(self._get)
+        self.CVD.objects.create(board=self.board, aggregate="count", label="n", show_on_share_link=True)
+        self.assertEqual(_query_count(self._get), baseline + 3)
+
+    def test_flat_across_cards_with_values(self):
+        from boards.models import CustomFieldValue
+
+        self._define(3, show_on_share_link=True)
+
+        def grow():
+            for col in self.cols:
+                for lane in self.lanes:
+                    card = Card.objects.create(
+                        board=self.board, column=col, swimlane=lane, title="more",
+                        created_by=self.user, position=50,
+                    )
+                    card.labels.add(self.label)
+                    CustomFieldValue.objects.create(card=card, field_definition=self.field, value="4")
+
+        _assert_flat(self, self._get, grow, "public share computed values")
+
+    @override_settings(
+        SHARE_BOARD_CACHE_TTL_SECONDS=60,
+        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "q-3224"}},
+    )
+    def test_warm_cache_runs_no_evaluation(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self._define(3, show_on_share_link=True)
+        self._get()
+        with CaptureQueriesContext(connection) as ctx:
+            self._get()
+        self.assertFalse([
+            q for q in ctx.captured_queries
+            if "computed_value_definitions" in q["sql"] or "custom_field_values" in q["sql"]
+        ])

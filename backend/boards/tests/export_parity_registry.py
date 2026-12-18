@@ -159,6 +159,7 @@ EXPORTED = {
         "scope_label": "scope_label", "scope_column_ids": "scope_columns",
         "filter_mode": "filter_mode", "placement": "placement",
         "group_by": "group_by", "group_field": "group_field",  # #2664
+        "show_on_share_link": "show_on_share_link",  # #3224
     },
     "Card": {
         "column": "column", "swimlane": "swimlane", "title": "title", "description": "description",

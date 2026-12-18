@@ -284,7 +284,7 @@ on the card and swimlane events you already handle.
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `computed_value.created` | Admin added a computed value | Full `ComputedValueDefinitionSerializer` object |
-| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope, filter behavior or grouping | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope, filter behavior, grouping or share-link visibility (`show_on_share_link`) | Full `ComputedValueDefinitionSerializer` object |
 | `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
 | `computed_value.reordered` | Position order changed (one position space for swimlane values and Summary widgets) | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
 

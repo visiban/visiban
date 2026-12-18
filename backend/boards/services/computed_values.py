@@ -5,7 +5,8 @@ whatever the number of definitions (at most eight per placement) or cards:
 
 1. the board's swimlanes (ids, in band order),
 2. the board's unarchived cards (id, swimlane, column), narrowed to the shown
-   cards when the caller sends them,
+   cards when the caller sends them (or read from the caller's card queryset,
+   which only narrows, #3224),
 3. the custom field values of every number field any definition reads and of
    every dropdown field a definition groups by (#2664),
 4. the board's columns (id, done flag, in board order), only when a definition
@@ -176,7 +177,7 @@ def _entry(definition, numbers, cards):
     return _aggregate(definition.aggregate, numbers), cards - len(numbers)
 
 
-def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
+def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None, cards=None):
     """Return one result per definition: values per swimlane and per group.
 
     ``shown_card_ids`` is the set of cards the viewer can see while a board
@@ -186,6 +187,11 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
     is the complement form (every unarchived card except these); the caller
     sends one or neither. Definitions with ``filter_mode="whole_lane"`` ignore
     both.
+
+    ``cards`` is an optional card queryset that replaces the default "every
+    unarchived card of ``board``" read (#3224: the public share passes its own
+    card-set helper, so the values count exactly the cards the share serves).
+    It only narrows too: it is filtered to ``board`` again here.
 
     Callers pass definitions with ``field`` and ``group_field`` loaded
     (``select_related``), or each costs a query.
@@ -197,10 +203,11 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
     if not definitions:
         return []
 
-    cards = list(
+    card_qs = (
         Card.objects.filter(board=board, archived_at__isnull=True)
-        .values_list("id", "swimlane_id", "column_id")
+        if cards is None else cards.filter(board=board)
     )
+    cards = list(card_qs.values_list("id", "swimlane_id", "column_id"))
     shown = None if shown_card_ids is None else set(shown_card_ids)
     if hidden_card_ids is not None:
         hidden = set(hidden_card_ids)

@@ -618,8 +618,12 @@ class PublicShareCardSectionsTests(_Base):
         resp = self.share()
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
-        # The anonymous surface adds card_sections and nothing else.
-        self.assertEqual(set(data), {"uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections"})
+        # The anonymous surface adds card_sections and the opted-in computed values (#3224), nothing else.
+        self.assertEqual(
+            set(data), {"uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections", "computed_values"}
+        )
+        # Nothing is opted in on this board, so no value is served.
+        self.assertEqual(data["computed_values"], [])
         self.assertEqual(data["card_sections"], {**ALL_ON, "priority": False, "weight": False})
         # Display only: the cards keep their stored values.
         card = next(c for c in data["cards"] if c["uid"] == self.card.uid)

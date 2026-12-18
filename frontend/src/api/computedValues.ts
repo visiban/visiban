@@ -11,7 +11,7 @@ import type { ComputedValueDefinition, ComputedValuePlacement, ComputedValueResu
 export type ComputedValueInput = Pick<
   ComputedValueDefinition,
   "label" | "aggregate" | "field" | "card_scope" | "scope_label" | "scope_column_ids" | "filter_mode"
-> & Partial<Pick<ComputedValueDefinition, "placement" | "group_by" | "group_field">>;
+> & Partial<Pick<ComputedValueDefinition, "placement" | "group_by" | "group_field" | "show_on_share_link">>;
 
 const base = (boardId: number) => `/api/v1/boards/${boardId}/computed-values/`;
 

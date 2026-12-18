@@ -108,7 +108,7 @@ test('a Summary widget shows a float-noisy server sum exactly', async ({ page })
   const money = { ...deal, number_prefix: '$', number_decimals: 2, number_style: 'currency' }
   const widget = {
     id: 7, uid: 'cv7', position: 0, label: 'Pipeline', aggregate: 'sum', field: money.id, card_scope: 'all', scope_label: null,
-    scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null,
+    scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null, show_on_share_link: false,
     created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
   }
   // Each group is what JSON can carry for an exact decimal; the widget's Total adds them in the browser.

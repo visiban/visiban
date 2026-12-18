@@ -358,7 +358,7 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     const region = { id: 6, uid: 'cfuid00006', name: 'Region', field_type: 'dropdown', choices: ['North', 'South'], position: 0, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }
     const widget = (id: number, label: string, over: Record<string, unknown>) => ({
       id, uid: `cv${id}`, position: id, label, aggregate: 'count', field: null, card_scope: 'all', scope_label: null, scope_column_ids: [],
-      filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null, created_at: '', updated_at: '', ...over,
+      filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null, show_on_share_link: false, created_at: '', updated_at: '', ...over,
     })
     const widgets = [widget(1, 'Cards by column', {}), widget(2, 'Cards by Region', { group_by: 'field', group_field: 6, filter_mode: 'whole_lane' })]
     const json = (body: unknown) => (route: import('@playwright/test').Route) =>

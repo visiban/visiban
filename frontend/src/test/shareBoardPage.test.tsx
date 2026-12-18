@@ -446,3 +446,85 @@ describe('ShareBoardPage — headers keep the wrapping layout by decision (#2937
     expect(lane.className).not.toContain('truncate')
   })
 })
+
+describe('ShareBoardPage — swimlane values on the share (#3224)', () => {
+  const lane2 = { id: 11, uid: 'lane2', name: 'Customer B', position: 1, color: '#10B981', is_collapsed: false, created_at: '' }
+  const value = (uid: string, label: string, extra: Partial<NonNullable<BoardPublic['computed_values']>[number]> = {}) => ({
+    uid, label, aggregate: 'sum' as const,
+    number_format: { number_prefix: '$', number_suffix: '', number_decimals: 0 },
+    lanes: [{ swimlane_id: 10, value: 450000, cards: 3, without_number: 2 }],
+    ...extra,
+  })
+  const withValues = (values: NonNullable<BoardPublic['computed_values']>): BoardPublic => ({
+    ...fakeBoard, swimlanes: [...fakeBoard.swimlanes, lane2], computed_values: values,
+  })
+  const asPhone = (matches: boolean) => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches, media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    return () => { window.matchMedia = original }
+  }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('draws the label and formatted number in the lane panel, from the payload only', async () => {
+    mockGetPublicBoard.mockResolvedValue(withValues([
+      value('a', 'Seats total'),
+      value('b', 'Open cards', { aggregate: 'count', number_format: null, lanes: [{ swimlane_id: 10, value: 3, cards: 3, without_number: 0 }] }),
+    ]))
+    renderSharePage()
+    const group = await screen.findByRole('group', { name: 'Swimlane values for Customer A' })
+    expect(group).toHaveAttribute('data-testid', 'share-lane-values')
+    expect(group).toHaveTextContent('Seats total $450,000')
+    expect(group).toHaveTextContent('Seats total, $450,000, 2 cards have no number')
+    // A count has no field, so no "have no number" clause.
+    expect(group).toHaveTextContent('Open cards, 3')
+    expect(group).not.toHaveTextContent(/of shown|shown cards only|whole/)
+    expect(screen.queryByTestId('swimlane-value-placeholder')).not.toBeInTheDocument()
+    // The share never reads the authenticated computed-values endpoint.
+    expect(cvSpy.list).not.toHaveBeenCalled()
+    expect(cvSpy.results).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a value with no entry for a lane, and a lane with none renders nothing', async () => {
+    mockGetPublicBoard.mockResolvedValue(withValues([value('a', 'Seats total')]))
+    renderSharePage()
+    await screen.findByRole('group', { name: 'Swimlane values for Customer A' })
+    expect(screen.queryByRole('group', { name: 'Swimlane values for Customer B' })).not.toBeInTheDocument()
+  })
+
+  it('shows two values and the rest behind a +N pill', async () => {
+    mockGetPublicBoard.mockResolvedValue(withValues([value('a', 'One'), value('b', 'Two'), value('c', 'Three')]))
+    renderSharePage()
+    const toggle = await screen.findByRole('button', { name: 'Show 1 more value for Customer A' })
+    expect(screen.queryByText('Three')).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(screen.getByText('Three')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show fewer values for Customer A' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('renders as before with no values or an older server', async () => {
+    mockGetPublicBoard.mockResolvedValue(fakeBoard)
+    renderSharePage()
+    await screen.findByTestId('share-board-page')
+    expect(screen.queryByTestId('share-lane-values')).not.toBeInTheDocument()
+  })
+
+  it('shows lane-wide values inside the lane header card on phones', async () => {
+    const restore = asPhone(true)
+    try {
+      mockGetPublicBoard.mockResolvedValue(withValues([value('a', 'Seats total')]))
+      renderSharePage()
+      const group = await screen.findByRole('group', { name: 'Swimlane values for Customer A' })
+      expect(group).toHaveAttribute('data-testid', 'phone-lane-values')
+      expect(screen.getByRole('region', { name: 'Customer A' })).toContainElement(group)
+      // The column select does not filter lane-wide values.
+      fireEvent.change(screen.getByLabelText('Column'), { target: { value: '2' } })
+      expect(screen.getByRole('group', { name: 'Swimlane values for Customer A' })).toHaveTextContent('$450,000')
+    } finally {
+      restore()
+    }
+  })
+})

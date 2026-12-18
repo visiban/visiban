@@ -2587,6 +2587,13 @@ describe('BoardSettingsModal — Sharing tab', () => {
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
+  it('says opted-in swimlane values appear on the link too (#3224)', () => {
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="sharing" />)
+    expect(screen.getByTestId('share-values-note')).toHaveTextContent(
+      'Swimlane values set to Show on public share links appear on this link too.',
+    )
+  })
+
   it('pre-selects a 30-day expiry for a new share link (#1865)', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="sharing" />)
     const ttl = screen.getByRole('combobox', { name: /Expires in/ })

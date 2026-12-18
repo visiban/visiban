@@ -9,6 +9,7 @@ import {
   formatComputedValue, previewComputedValue, previewGroups,
 } from "../../utils/computedValues";
 import ActiveMark from "../Common/ActiveMark";
+import { WarningIcon } from "../Common/StatusIcons";
 import { segmentPadding } from "../Common/segmentPadding";
 import SelectDropdown from "../Common/SelectDropdown";
 
@@ -64,6 +65,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   const [columnIds, setColumnIds] = useState<number[]>(() =>
     (initial?.scope_column_ids ?? []).filter((c) => board.columns.some((col) => col.id === c)));
   const [filterMode, setFilterMode] = useState<ComputedValueFilterMode>(initial?.filter_mode ?? "follow");
+  // #3224: off for a new value; anyone with the share link sees an opted-in one.
+  const [showOnShare, setShowOnShare] = useState<boolean>(initial?.show_on_share_link ?? false);
   // Null: the label follows the calculation and field until the admin types one. Clearing the
   // box keeps it empty ("" saves as the default), so a label can be retyped from scratch.
   const [typedLabel, setTypedLabel] = useState<string | null>(() => {
@@ -91,6 +94,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   const selectedGroupField = dropdownFields.find((f) => f.id === groupField) ?? null;
   // Edit, where the saved grouping field was deleted or is no longer a dropdown.
   const groupFieldGone = isSummary && initial?.group_by === "field" && groupBy === "field" && groupField === initial.group_field && selectedGroupField === null;
+  // Swimlane values only: a Summary widget is never shown on a share link (#3224).
+  if (!isSummary) data.show_on_share_link = showOnShare;
   if (isSummary) {
     data.group_by = groupBy;
     data.group_field = groupBy === "field" ? selectedGroupField?.id ?? null : null;
@@ -284,6 +289,35 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           ))}
         </div>
       </fieldset>
+
+      {!isSummary && (
+        <fieldset>
+          <legend className={CAPTION}>Public share link</legend>
+          <label className="flex items-center gap-2 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showOnShare}
+              onChange={(e) => setShowOnShare(e.target.checked)}
+              aria-describedby={`${id}-share-warning`}
+              className="rounded border-line-strong accent-primary focus:ring-2 focus:ring-primary-emphasis"
+            />
+            Show on public share links
+          </label>
+          {/* Always shown, never dismissible (#3224, owner decision 2): only its tone follows the checkbox. */}
+          <div
+            id={`${id}-share-warning`}
+            data-testid="computed-value-share-warning"
+            data-checked={showOnShare || undefined}
+            className={`mt-1.5 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${showOnShare ? "border-warning/30 bg-warning/10 text-warning-on-tint" : "border-line bg-sunken text-fg-secondary"}`}
+          >
+            <WarningIcon className={`mt-0.5 ${showOnShare ? "" : "text-fg-tertiary"}`} />
+            <p>
+              Anyone with the board&apos;s public share link sees this value and its label, counted over the whole swimlane (only the cards included above), whatever the board filter.
+              A minimum, a maximum, or a swimlane with one card shows that card&apos;s exact number.
+            </p>
+          </div>
+        </fieldset>
+      )}
 
       {lane && (
         <p data-testid="computed-value-preview" className="text-xs text-fg-tertiary">

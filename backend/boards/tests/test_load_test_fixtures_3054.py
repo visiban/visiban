@@ -56,6 +56,10 @@ class ShareLinkFixtureTests(TestCase):
         body = APIClient().get(f"/api/share/{issued.json()['share_token']}/")
         self.assertEqual(body.status_code, 200)
         self.assertEqual(len(body.json()["cards"]), CARDS)
+        # #3224: the read evaluates the cap of opted-in swimlane values.
+        values = body.json()["computed_values"]
+        self.assertEqual(len(values), 8)
+        self.assertTrue(all(v["lanes"][0]["cards"] > 0 for v in values))
 
     def test_requires_scale(self):
         with self.assertRaises(CommandError):

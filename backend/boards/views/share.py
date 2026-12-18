@@ -6,7 +6,7 @@ import uuid
 from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiResponse
 from rest_framework.generics import get_object_or_404
 from django.db import transaction
-from django.db.models import prefetch_related_objects
+from django.db.models import Exists, OuterRef, prefetch_related_objects
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from ..models import Board
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED
-from ..services import share_cache
+from ..services import public_share, share_cache
 from ..services.share_links import revoke_lapsed_share_links, share_enabler_has_standing
 from ..serializers import PublicBoardSerializer
 
@@ -76,6 +76,10 @@ class ShareLinkTokenThrottle(SimpleRateThrottle):
             "scope": self.scope,
             "ident": ident,
         }
+
+
+# Board fields PublicBoardSerializer reads, re-read on a cache miss.
+_REFRESHED_FIELDS = ("name", "staleness_threshold_days", "card_sections", "cards_can_have_children")
 
 
 class ShareBoardView(APIView):
@@ -172,13 +176,40 @@ class ShareBoardView(APIView):
             # version. A write between the two would otherwise leave a stale
             # name cached under the newer version, so re-read the serialized
             # board fields here (miss path only).
-            board.refresh_from_db(fields=["name", "staleness_threshold_days", "card_sections", "cards_can_have_children"])
+            #
+            # The same read answers "has an admin opted any swimlane value into
+            # the link?" (#3224), so a board with none pays no added query.
+            # refresh_from_db(from_queryset=...) drops annotations, hence .values().
+            row = (
+                Board.objects.filter(pk=board.pk)
+                .annotate(has_public_values=Exists(
+                    public_share.public_definitions(OuterRef("pk")).order_by()
+                ))
+                .values(*_REFRESHED_FIELDS, "has_public_values")
+                .get()
+            )
+            for name in _REFRESHED_FIELDS:
+                setattr(board, name, row[name])
             prefetch_related_objects(
                 [board],
                 "columns", "swimlanes", "labels",
                 # PublicColumnSerializer's sub_columns / tracks (#1102, #1921).
                 "columns__sub_columns", "columns__stage_tracks__field_definition",
             )
-            return PublicBoardSerializer(board).data
+            # Values only after the gate above, whole lane, from no request
+            # input (#3224 R1, R5): the body is shared by every holder of this
+            # link through the cache below.
+            values = public_share.public_computed_values(board) if row["has_public_values"] else []
+            return PublicBoardSerializer(
+                board, context={public_share.PUBLIC_COMPUTED_VALUES_CONTEXT_KEY: values},
+            ).data
 
         return Response(share_cache.get_or_build(board, token_hash, build))
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # No shared proxy may keep a share response (#3224 R12): after a
+        # revoke, an expiry or an admin turning a value off, the next read
+        # must reach this view. Applies to 200, 404 and 410 alike.
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        return response

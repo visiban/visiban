@@ -424,6 +424,10 @@ function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLan
       <span className="flex-1 min-w-[10rem]">
         <span className="block text-sm text-fg break-words">{def.label}</span>
         <span className="block text-xs text-fg-muted break-words">{meta}</span>
+        {/* #3224: what is public, at a glance. Swimlane values only, never a Summary row. */}
+        {def.placement === "swimlane" && def.show_on_share_link && (
+          <span className="block text-xs font-medium text-fg-secondary break-words">On share link</span>
+        )}
       </span>
       {sample !== null && (
         <span className="text-xs text-fg-secondary tabular-nums" title={`Value on ${sampleLane}`}>

@@ -42,7 +42,27 @@ export function defaultComputedValueLabel(aggregate: ComputedValueAggregate, fie
   return label.slice(0, COMPUTED_VALUE_LABEL_MAX);
 }
 
-type NumberFormat = Pick<CustomFieldDefinition, "number_prefix" | "number_suffix" | "number_decimals">;
+export type NumberFormat = Pick<CustomFieldDefinition, "number_prefix" | "number_suffix" | "number_decimals">;
+
+/**
+ * One value as a band or the share page's lane panel draws it (#3224): everything the
+ * presentational `SwimlaneValuesBand` needs, so the share page does not fake definitions.
+ */
+export interface BandValue {
+  key: string | number;
+  label: string;
+  aggregate: ComputedValueAggregate;
+  format: NumberFormat | null;
+  /** The value reads a number field (drives "N cards have no number"). */
+  hasField: boolean;
+  /** Null while loading; never null on the share page. */
+  lane: ComputedValueLaneResult | null;
+  /** The visible filter suffix ("of shown", "whole lane"), null with no filter. */
+  suffix: string | null;
+  /** The spoken filter clause ("shown cards only", "whole swimlane"), null with no filter. */
+  spokenScope: string | null;
+  changed: boolean;
+}
 
 /**
  * A computed number as text. Null is an em dash, never 0. A count is a bare
@@ -161,11 +181,20 @@ export function computedValueSentence(
   field: CustomFieldDefinition | null,
   filterActive: boolean,
 ): string {
-  if (lane === null) return `${def.label}, loading`;
-  const parts = [def.label, lane.value === null ? "no values" : formatComputedValue(lane.value, def.aggregate, field)];
-  if (filterActive) parts.push(def.filter_mode === "whole_lane" ? "whole swimlane" : "shown cards only");
-  if (def.field !== null && lane.without_number > 0) {
-    parts.push(lane.without_number === 1 ? "1 card has no number" : `${lane.without_number} cards have no number`);
+  return bandValueSentence({
+    key: def.id, label: def.label, aggregate: def.aggregate, format: field, hasField: def.field !== null,
+    lane, suffix: null, changed: false,
+    spokenScope: filterActive ? (def.filter_mode === "whole_lane" ? "whole swimlane" : "shown cards only") : null,
+  });
+}
+
+/** `computedValueSentence` for a `BandValue` (#3224): the board band and the share page speak alike. */
+export function bandValueSentence(v: BandValue): string {
+  if (v.lane === null) return `${v.label}, loading`;
+  const parts = [v.label, v.lane.value === null ? "no values" : formatComputedValue(v.lane.value, v.aggregate, v.format)];
+  if (v.spokenScope) parts.push(v.spokenScope);
+  if (v.hasField && v.lane.without_number > 0) {
+    parts.push(v.lane.without_number === 1 ? "1 card has no number" : `${v.lane.without_number} cards have no number`);
   }
   return parts.join(", ");
 }
