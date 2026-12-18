@@ -55,7 +55,7 @@ import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { DEMO_GROUP_STAR_REASON } from "../constants/demoCopy";
-import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
+import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageFrame, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
@@ -1431,6 +1431,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const firstViewRef = useRef(true);
   useEffect(() => {
     if (firstViewRef.current) { firstViewRef.current = false; return; }
+    // The strip is rendered once and persists across views (#3229), so the tab link that was
+    // pressed keeps focus. Any other switch (a header shortcut such as Invite or Group settings,
+    // Manage, Back to group, a control that unmounted) moves focus to the new view's heading.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.isConnected && active.closest("[data-page-tabs]")) return;
     viewHeadingRef.current?.focus();
   }, [view]);
   const openSettings = (section?: string) => {
@@ -1548,10 +1553,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     </button>
   ) : group.name;
 
-  const overviewHeading = (
-    <div>
+  // The one header every group view shares (#3229): icon, name, status, star and the header actions.
+  // Only Overview takes the view-switch focus on the name; the other views focus their own heading.
+  const sharedHeader = (
+    <div data-testid="group-page-header">
       <PageHeading
-        headingRef={viewHeadingRef}
+        headingRef={view === "overview" ? viewHeadingRef : undefined}
         title={<span className="inline-flex items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}
         accessory={
           <>
@@ -1616,7 +1623,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       <p role="status" aria-live="polite" aria-atomic="true" className="text-xs text-danger min-h-4 mt-0.5" data-testid="group-rename-error">
         {renameError}
       </p>
+    </div>
+  );
 
+  // Description and meta line: below the tab strip on Overview (#3229).
+  const overviewIntro = (
+    <div>
       {/* Group description — inline editable for admins */}
       <div className="mt-1 group/description max-w-3xl">
         {editingDescription ? (
@@ -1685,6 +1697,24 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         />
       </div>
     </div>
+  );
+
+  // The strip shows for group admins of a group that has the other views (#3034).
+  const showTabStrip = isAdmin && !group.navigation_only;
+  // Rendered once, in the one `PageFrame` every view shares, so a tab switch (Settings included)
+  // re-renders the header and the strip in place: they never remount, move, reset the strip's
+  // scroll or drop the pressed tab's focus (#3229). Each view below it is a `bare` layout.
+  const pageHeader = (
+    <>
+      {sharedHeader}
+      {showTabStrip && <div className="mt-4"><GroupPageTabs active={view} /></div>}
+      {/* A navigation-only group has no strip, so its admin needs a way back from Settings (#3229). */}
+      {!showTabStrip && view === "settings" && (
+        <div className="mt-2"><Button variant="quiet" onClick={() => setSearchParams({})}>Back to group</Button></div>
+      )}
+      {/* Without the strip there is only Overview: its description and meta line stay in the header. */}
+      {!showTabStrip && view === "overview" && overviewIntro}
+    </>
   );
 
   const boardIcon = (
@@ -2289,7 +2319,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
         breadcrumb={breadcrumb}
-        primaryAction={view === "overview" && canPlaceBoards ? (
+        primaryAction={canPlaceBoards ? (
           <div className="flex items-center gap-2 max-sm:hidden">
             <Button variant="secondary" onClick={() => setImportingBoard(true)}>Import</Button>
             <Button variant="primary" onClick={() => setCreatingBoard(true)}>New board</Button>
@@ -2298,89 +2328,75 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       />
 
       <main className="flex-1 overflow-y-auto">
-        {view === "history" ? (
-          <OverviewLayout
-            heading={
-              <>
-                {/* The group's name stays above the strip on History (the artboard's header). */}
-                <p className="mb-3 min-w-0 break-words text-xl font-semibold text-fg" data-testid="group-page-title">{group.name}</p>
-                <GroupPageTabs active="history" />
-              </>
-            }
-          >
-            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} reloadSignal={historyReloadKey} />
-            {movingBack && (
-              <MoveGroupDialog
+        <PageFrame heading={pageHeader}>
+          {view === "history" ? (
+            <OverviewLayout bare>
+              <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} reloadSignal={historyReloadKey} />
+              {movingBack && (
+                <MoveGroupDialog
+                  group={group}
+                  groups={shellGroups.some((g) => g.id === group.id) ? shellGroups : [...shellGroups, group]}
+                  // A from-parent the viewer can't see has no id: open the picker
+                  // with nothing chosen rather than preselect Top level.
+                  initialTarget={movingBack.from_parent === null ? null : movingBack.from_parent.id ?? undefined}
+                  placement={phoneViewport ? "bottom" : "center"}
+                  onClose={() => setMovingBack(null)}
+                  onMoved={(result, parentName) => {
+                    setMovingBack(null);
+                    shellAddGroup(result.group);
+                    refetchGroup();
+                    announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id });
+                  }}
+                />
+              )}
+            </OverviewLayout>
+          ) : view === "settings" ? (
+            <>
+              {/* No visible title (#3229): the shared header names the group; this is the view's focus target. */}
+              <h2 ref={viewHeadingRef} tabIndex={-1} className="sr-only">Group settings</h2>
+              <SettingsLayout
+                bare
+                param="section"
+                navLabel="Group settings sections"
+                sections={settingsSections}
+              />
+            </>
+          ) : view === "access" ? (
+            <OverviewLayout bare>
+              <GroupAccessTab
                 group={group}
-                groups={shellGroups.some((g) => g.id === group.id) ? shellGroups : [...shellGroups, group]}
-                // A from-parent the viewer can't see has no id: open the picker
-                // with nothing chosen rather than preselect Top level.
-                initialTarget={movingBack.from_parent === null ? null : movingBack.from_parent.id ?? undefined}
-                placement={phoneViewport ? "bottom" : "center"}
-                onClose={() => setMovingBack(null)}
-                onMoved={(result, parentName) => {
-                  setMovingBack(null);
-                  shellAddGroup(result.group);
-                  refetchGroup();
-                  announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id });
+                members={accessMembers.rows}
+                total={accessMembers.total}
+                loading={accessMembers.loading}
+                failed={accessMembers.failed}
+                onRetry={accessMembers.retry}
+                loadingMore={accessMembers.loadingMore}
+                onLoadMore={accessMembers.rows.length < accessMembers.total ? accessMembers.loadMore : undefined}
+                descendantCount={descendantCount}
+                subgroups={subgroups}
+                canAdminister={(id) => user.is_site_admin === true || shellGroups.some((g) => g.id === id && g.can_place_boards)}
+                viewerIsSiteAdmin={user.is_site_admin === true}
+                onChangeRole={async (userId, role) => {
+                  try {
+                    await updateGroupMemberRole(groupId, userId, role);
+                  } catch (err: unknown) {
+                    return roleChangeErrorText(err);
+                  }
+                  void refetchMembers();
+                  void reloadAccessMembers();
+                  return null;
                 }}
-              />
-            )}
-          </OverviewLayout>
-        ) : view === "settings" ? (
-          <SettingsLayout
-            param="section"
-            navLabel="Group settings sections"
-            sections={settingsSections}
-            title={
-              <>
-              <PageHeading
                 headingRef={viewHeadingRef}
-                title="Group settings"
-                description={`Manage ${group.name}'s members, invites, defaults and labels.`}
-                actions={<Button variant="quiet" onClick={() => setSearchParams({})}>Back to group</Button>}
               />
-              {!group.navigation_only && <div className="mt-4"><GroupPageTabs active="settings" /></div>}
-              </>
-            }
-          />
-        ) : view === "access" ? (
-          <OverviewLayout heading={<GroupPageTabs active="access" />}>
-            <GroupAccessTab
-              group={group}
-              members={accessMembers.rows}
-              total={accessMembers.total}
-              loading={accessMembers.loading}
-              failed={accessMembers.failed}
-              onRetry={accessMembers.retry}
-              loadingMore={accessMembers.loadingMore}
-              onLoadMore={accessMembers.rows.length < accessMembers.total ? accessMembers.loadMore : undefined}
-              descendantCount={descendantCount}
-              subgroups={subgroups}
-              canAdminister={(id) => user.is_site_admin === true || shellGroups.some((g) => g.id === id && g.can_place_boards)}
-              viewerIsSiteAdmin={user.is_site_admin === true}
-              onChangeRole={async (userId, role) => {
-                try {
-                  await updateGroupMemberRole(groupId, userId, role);
-                } catch (err: unknown) {
-                  return roleChangeErrorText(err);
-                }
-                void refetchMembers();
-                void reloadAccessMembers();
-                return null;
-              }}
-              headingRef={viewHeadingRef}
-            />
-          </OverviewLayout>
-        ) : (
-          <OverviewLayout
-            heading={isAdmin && !group.navigation_only ? <>{overviewHeading}<div className="mt-4"><GroupPageTabs active="overview" /></div></> : overviewHeading}
-            aside={membersAside}
-          >
-            {boardsSection}
-            {subgroupsSection}
-          </OverviewLayout>
-        )}
+            </OverviewLayout>
+          ) : (
+            <OverviewLayout bare aside={membersAside}>
+              {showTabStrip && overviewIntro}
+              {boardsSection}
+              {subgroupsSection}
+            </OverviewLayout>
+          )}
+        </PageFrame>
       </main>
 
       {creatingBoard && (

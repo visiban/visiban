@@ -230,7 +230,10 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
 // expression names it. The class string must be in the source, and the clip it replaced must not.
 const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> = [
   // Third #2883 pass: the History page's group name heading, and the Filter panel row's left cluster at 320px.
-  ['pages/GroupDetail.tsx', 'mb-3 min-w-0 break-words text-xl font-semibold text-fg', 'mb-3 truncate text-xl'],
+  // Since #3229 every group view, History included, names the group in the one shared header: the name sits
+  // in PageHeading's wrapping h2, and the old clipped History row must not come back.
+  ['pages/GroupDetail.tsx', 'title={<span className="inline-flex items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}', 'mb-3 truncate text-xl'],
+  ['components/Page/parts.tsx', 'className="text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>', 'text-2xl font-semibold text-fg truncate'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ScopeTag scope={h.scope} />', 'flex items-center gap-1.5 min-w-0">\n                    <ScopeTag scope={h.scope} />'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],

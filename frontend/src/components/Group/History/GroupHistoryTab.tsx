@@ -167,7 +167,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef, reloa
   }, [undoLive]);
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+    <div>
       <h2 ref={setHeading} tabIndex={-1} className="sr-only">History</h2>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section aria-label="History entries" className="min-w-0 rounded-lg border border-line bg-surface">
