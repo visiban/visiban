@@ -471,7 +471,7 @@ describe('CardDetail', () => {
       render(<CardDetail {...defaultProps()} />)
       fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
       const composer = document.querySelector('.sticky.border-t') as HTMLElement
-      expect(composer.className).toContain('max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))]')
+      expect(composer.className).toContain('max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]')
     })
 
     it('roves focus and selection with Left/Right/Home/End, wrapping at the ends', async () => {
