@@ -848,10 +848,14 @@ class UserNoticeDismissal(models.Model):
         TIP_ENTRY_REQUIREMENTS = "tip_entry_requirements", "First-meet tip: entry requirements"
         UPGRADE_LINE = "upgrade_line", "One-time upgrade note"
         UPGRADE_LINE_ADMIN = "upgrade_line_admin", "One-time upgrade note for board admins"
+        MOVED_BOARD_ACTIONS = "moved_board_actions", "One-time note: board actions moved"
+        MOVED_VIEW = "moved_view", "One-time note: show-as modes moved"
 
     # The notices that only make sense to someone who used Visiban before the
-    # quiet-defaults release; see ``dismissed_notice_keys``.
-    UPGRADE_KEYS = (Key.UPGRADE_LINE, Key.UPGRADE_LINE_ADMIN)
+    # quiet-defaults release; see ``dismissed_notice_keys``. The "Moved here"
+    # notes (#3127) describe the toolbar of that same release, so only people
+    # who knew the old toolbar are eligible for them too.
+    UPGRADE_KEYS = (Key.UPGRADE_LINE, Key.UPGRADE_LINE_ADMIN, Key.MOVED_BOARD_ACTIONS, Key.MOVED_VIEW)
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notice_dismissals")
     key = models.CharField(max_length=32, choices=Key.choices)
@@ -870,8 +874,9 @@ class UserNoticeDismissal(models.Model):
 def dismissed_notice_keys(user) -> list[str]:
     """The notice keys ``user`` should not be shown, sorted (#3174).
 
-    The rows the person dismissed, plus both upgrade notes whenever the person
-    is not eligible for them. Eligible means the install recorded when it took
+    The rows the person dismissed, plus every ``UPGRADE_KEYS`` notice (the
+    upgrade notes and the "Moved here" notes) whenever the person is not
+    eligible for them. Eligible means the install recorded when it took
     the quiet-defaults release (``SiteSetting.quiet_defaults_upgraded_at``) and
     the account was created before that: only those people ever saw the old
     behavior the note describes. A null marker makes nobody eligible (fail

@@ -17,6 +17,7 @@ import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
 import { useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -95,6 +96,8 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
+import MovedHereNote from "./MovedHereNote";
+import { boardActionsMovedText, viewMovedText } from "./movedHereText";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
 import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
@@ -4138,8 +4141,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     collapsedColumnIds,
     onUserUpdated,
     onlyColumnId: isPhone ? phoneColumnId : undefined,
+    // #3127: the "Moved here" notes are first-meet messages too. Board actions ⋮ is drawn in every view; View's note
+    // names the Show as modes, so it is a candidate only where View shows them.
+    boardActionsOnScreen: true,
+    viewMenuOnScreen: view === "board" && boardLayouts.length > 1,
   });
   retireNoticeRef.current = firstMeet.retire;
+  const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
+  const tourRunning = useOnboardingTourRunning();
+  const movedNoteRef = useRef(movedNote);
+  movedNoteRef.current = movedNote;
+  // Opening Board actions is finding it: its note is spent, but only when that note was the one showing. A View note, or
+  // a note held back by the tour, was not shown, so opening this menu does not mark it seen. Runs on the open
+  // transition only, so a note that becomes current while the menu is already open is not spent unseen.
+  useEffect(() => {
+    if (overflowOpen && movedNoteRef.current?.key === "moved_board_actions") retireNoticeRef.current("moved_board_actions");
+  }, [overflowOpen]);
   const firstMeetTip = firstMeet.message?.kind === "tip" ? firstMeet.message : null;
   const firstMeetUpgrade = firstMeet.message?.kind === "upgrade" ? firstMeet.message : null;
   // What the board draws with a face, for Previous / Next in the card sheet (#2905): the same hidden / collapsed state the grid renders from.
@@ -4805,6 +4822,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </Tooltip>
   );
   const boardActionsMenu = (
+    <div className="relative shrink-0">
       <OverflowMenu
         // #3126: no Keyboard shortcuts item on phones (no keyboard to use them with).
         items={isPhone ? overflowItems.filter((item) => item.id !== "shortcuts") : overflowItems}
@@ -4821,6 +4839,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         triggerAriaKeyshortcuts={isPhone ? undefined : "."}
         footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
+      {movedNote?.key === "moved_board_actions" && !overflowOpen && boardActionsMovedText(overflowItems, isPhone) !== null && (
+        <MovedHereNote
+          id="moved_board_actions"
+          text={boardActionsMovedText(overflowItems, isPhone) ?? ""}
+          phone={isPhone}
+          onDismiss={() => firstMeet.retire("moved_board_actions")}
+        />
+      )}
+    </div>
   );
   const tierOneButtons = (
     <>
@@ -5242,6 +5269,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <BoardViewMenu
                   icon={ViewMenuIcon}
                   phone={isPhone}
+                  movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
+                    <MovedHereNote
+                      id="moved_view"
+                      text={viewMovedText(showAsModes, isPhone)}
+                      phone={isPhone}
+                      onDismiss={() => firstMeet.retire("moved_view")}
+                    />
+                  ) : undefined}
+                  onOpened={() => { if (movedNoteRef.current?.key === "moved_view") retireNoticeRef.current("moved_view"); }}
                   showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
                   childBoards={childBoards}
                   childBoardsBadge={giveWayStep >= 2}
@@ -5416,6 +5452,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // board header row now (#3122), so the menu holds only the tabs and "Show board tabs".
   const boardMenu = (
     <BoardChromeMenu
+      holdHint={tourRunning || firstMeet.message !== null}
       view={view}
       showLens={showLensTab}
       canExport={canExport}

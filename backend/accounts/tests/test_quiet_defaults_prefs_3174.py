@@ -34,7 +34,8 @@ from boards.tests.lock_wait import assert_blocked_on_lock
 
 ME = "/api/v1/auth/me/"
 AUTH_USER = "/api/v1/auth/user/"
-UPGRADE_KEYS = ["upgrade_line", "upgrade_line_admin"]
+# #3127: the "Moved here" notes share the upgrade notes' audience (people who knew the old toolbar).
+UPGRADE_KEYS = ["moved_board_actions", "moved_view", "upgrade_line", "upgrade_line_admin"]
 ALL_KEYS = sorted(UserNoticeDismissal.Key.values)
 
 
@@ -212,7 +213,7 @@ class UpgradeEligibilityTests(_Base):
         UserNoticeDismissal.objects.create(user=self.user, key="tip_tracks")
         self.assertEqual(
             self._keys_for(timezone.now() + timedelta(seconds=1), timezone.now()),
-            ["tip_tracks", "upgrade_line", "upgrade_line_admin"],
+            ["moved_board_actions", "moved_view", "tip_tracks", "upgrade_line", "upgrade_line_admin"],
         )
 
     def test_eligible_user_who_dismissed_one_note_keeps_the_other(self):

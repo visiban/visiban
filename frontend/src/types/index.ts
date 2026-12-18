@@ -148,15 +148,18 @@ export interface SiteConfig {
 }
 
 /**
- * #3174 — the closed set of one-time notices (first-meet tips and the upgrade
- * note) a person can dismiss. Mirrors `UserNoticeDismissal.Key`.
+ * #3174 — the closed set of one-time notices (first-meet tips, the upgrade
+ * note and the #3127 "Moved here" notes) a person can dismiss. Mirrors `UserNoticeDismissal.Key`.
  */
 export type NoticeKey =
   | "tip_sub_columns"
   | "tip_tracks"
   | "tip_entry_requirements"
   | "upgrade_line"
-  | "upgrade_line_admin";
+  | "upgrade_line_admin"
+  // #3127: the one-time "Moved here" notes on Board actions and View.
+  | "moved_board_actions"
+  | "moved_view";
 
 export interface User {
   id: number;
