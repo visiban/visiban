@@ -369,13 +369,14 @@ export const startBoardPreview = (boardId: number, subject: number | "default") 
     .post<BoardPreviewDescriptor>(`/api/v1/boards/${boardId}/preview/`, { subject })
     .then((r) => r.data);
 
-// #3202 — admin-only preview history, newest first. Paginated like export history.
+// #3202 — admin-only preview history, newest first. The server pages it with the standard
+// offset envelope (`OffsetCountPagination`): `offset` and `page_size` in, the same two echoed back.
 export const getBoardPreviewHistory = (
   boardId: number,
-  params: Record<string, string | number> = {},
+  params: { offset?: number; page_size?: number } = {},
 ) =>
   client
-    .get<{ results: BoardPreviewLogEntry[]; count: number; next: string | null; previous: string | null }>(
+    .get<{ count: number; offset: number; page_size: number; results: BoardPreviewLogEntry[] }>(
       `/api/v1/boards/${boardId}/preview-history/`,
       { params },
     )

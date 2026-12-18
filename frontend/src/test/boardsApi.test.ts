@@ -719,11 +719,17 @@ describe('export history and card custom field definitions (#1759)', () => {
     expect(client.post).toHaveBeenLastCalledWith('/api/v1/boards/3/preview/', { subject: 'default' })
   })
 
-  it('getBoardPreviewHistory GETs the preview history with the paging params (#3202)', async () => {
-    const page = { results: [], count: 0, next: null, previous: null }
+  it('getBoardPreviewHistory GETs the preview history with the offset paging params (#3202)', async () => {
+    // The server's OffsetCountPagination envelope: count, offset, page_size, results (no next/previous).
+    const page = { count: 51, offset: 50, page_size: 50, results: [] }
     vi.mocked(client.get).mockResolvedValueOnce({ data: page })
-    await expect(getBoardPreviewHistory(3, { page: 2 })).resolves.toEqual(page)
-    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/preview-history/', { params: { page: 2 } })
+    const got = await getBoardPreviewHistory(3, { offset: 50, page_size: 50 })
+    expect(got).toEqual(page)
+    expect(got.offset + got.page_size).toBeGreaterThan(got.count)
+    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/preview-history/', { params: { offset: 50, page_size: 50 } })
+    vi.mocked(client.get).mockResolvedValueOnce({ data: { ...page, offset: 0 } })
+    await getBoardPreviewHistory(3)
+    expect(client.get).toHaveBeenLastCalledWith('/api/v1/boards/3/preview-history/', { params: {} })
   })
 
   it('getBoardExportHistory GETs the board export history with the paging params', async () => {
