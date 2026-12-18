@@ -179,6 +179,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const rulesShown = isAdmin || showColumnRules;
   const entryMarkerShown = !!entryLine && (rulesShown || entryUnmet > 0);
   const staleStateLabel = staleCount ? `, ${staleCountLabel(staleCount)}` : "";
+  // #2926: the split stage's sub-column line (none when the board hides sub-columns).
+  const subCells = showSubColumns ? subColumnCounts(column, cards) : [];
+  // #3174: a header with no sub-column line draws the stale count on a second line (the board row grows to
+  // 56px for it, BoardView `headerWithStaleLine`), so a 160px header's name keeps its room. A split stage keeps
+  // it on line 1 (that header is wider, and its second line is taken); so does a coarse pointer, whose header
+  // follows the #2843 touch layout (the name has its 32px floor there).
+  const staleOnOwnLine = !!staleCount && !coarse && subCells.length === 0;
   const entryStateLabel = entryLine
     ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
     : "";
@@ -661,7 +668,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
-          {staleCount && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />}
+          {staleCount && !staleOnOwnLine && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />}
           {rulesShown && boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill
               columnName={column.name}
@@ -827,9 +834,17 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {/* Split stage (#2278, #2386, #2531): the sub-column line (#2926), one line of `<Name> <count>` or
             `<Name> N waiting`, names truncated with the full name in the cell's title. The dividers line up with
             the lane's. The "Doing: 5 working" sentence stays for assistive tech; the visual pieces are aria-hidden. */}
+        {/* #3174: the stale count's own line, where a split stage draws its sub-column line, so the name never
+            pays for it: on line 1 of a 160px header it left "Prospect" as "Pr…" and "Qualified" (over its WIP limit
+            too) no letter. pl-3 plus the button's px-1 starts the text under the name. */}
+        {staleCount && staleOnOwnLine && (
+          <div data-testid="column-stale-line" className="mt-1 h-4 flex items-center min-w-0 pl-3">
+            <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />
+          </div>
+        )}
         {(() => {
-          const cells = subColumnCounts(column, cards);
-          if (!showSubColumns || cells.length === 0) return null;
+          const cells = subCells;
+          if (cells.length === 0) return null;
           return (
             <div data-testid="column-sub-counts" className="mt-1 h-4 grid text-xs leading-4 text-fg-secondary" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
               {cells.map((cell, i) => (

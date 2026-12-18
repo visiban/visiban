@@ -5569,6 +5569,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
   // scroller, so the sticky lane bands and the scroll padding read the same value.
   const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
+  // #3174 — an open column with no sub-column line draws its stale count on a second line (fine pointer only;
+  // ColumnHeader `staleOnOwnLine`), which takes the same 56px row: on line 1 the count left a 160px header's name a
+  // letter or none. A coarse pointer keeps the count on line 1, so its row stays 60px.
+  const headerWithStaleLine = !isPhone && board.columns.some((c) =>
+    staleCounts.has(c.id) && !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && !(showSubColumns && stageSubColumns(c).length > 0));
   // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in Children and Matrix modes.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   // #3025 — the always-visible, keyboard-reachable way to add a column to a board that has columns (the
@@ -6050,8 +6055,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
-          data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+          data-header-variant={headerWithSubLine ? "sub-line" : headerWithStaleLine ? "stale-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
             same width: the scroll box's width, or the grid's minimum when that is

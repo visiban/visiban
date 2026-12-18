@@ -104,6 +104,36 @@ describe('column stale count (#3174)', () => {
     expect(show).toHaveBeenCalled()
   })
 
+  // The owner's layout call: on line 1 of a 160px header the count left "Prospect" as "Pr…" and "Qualified" no
+  // letter. A header with no sub-column line draws the count on its own line instead (the width itself is
+  // measured in e2e/board-redesign.spec.ts, which jsdom cannot lay out).
+  it('sits on its own line under the name, not on the name\'s line, in a header with no sub-column line', () => {
+    header({ staleCount: { total: 3, shown: 3 } })
+    const button = screen.getByTestId('column-stale-count-button')
+    expect(screen.getByTestId('column-stale-line')).toContainElement(button)
+    expect(screen.getByTestId('column-header-line')).not.toContainElement(button)
+  })
+
+  it('stays on the name\'s line in a split stage (its second line holds the sub-columns) and at a coarse pointer', () => {
+    const split = review({ sub_columns: [{ id: 1, uid: 's1', name: 'Doing', position: 0 }, { id: 2, uid: 's2', name: 'Done', position: 1 }] } as Partial<Column>)
+    const { unmount } = header({ column: split, staleCount: { total: 3, shown: 3 } })
+    expect(screen.getByTestId('column-header-line')).toContainElement(screen.getByTestId('column-stale-count-button'))
+    expect(screen.queryByTestId('column-stale-line')).not.toBeInTheDocument()
+    unmount()
+    const matchMedia = window.matchMedia
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query === '(pointer: coarse)', media: query, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+    try {
+      header({ staleCount: { total: 3, shown: 3 } })
+      expect(screen.getByTestId('column-header-line')).toContainElement(screen.getByTestId('column-stale-count-button'))
+      expect(screen.queryByTestId('column-stale-line')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
   it('is absent while the column holds no stale card', () => {
     header()
     expect(screen.queryByTestId('column-stale-count-button')).not.toBeInTheDocument()
