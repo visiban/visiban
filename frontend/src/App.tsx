@@ -512,7 +512,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
           sees board cards/columns. Sits ABOVE BoardView so the palette is
           available on every sub-tab (Board/Summary/History/Analytics)
           without regressing to the #869 ghost-dialog bug. */}
-      <GlobalCommandPalette userId={user.id} />
+      <GlobalCommandPalette userId={user.id} previewing={previewing} />
       <Navbar
         user={user}
         onLogout={onLogout}

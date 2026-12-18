@@ -208,7 +208,7 @@ describe('BoardPage header while BoardView previews as a member (#3202)', () => 
     await user.keyboard('{Escape}')
 
     // The star is the admin's own server row: refused, with the reason in its name.
-    const star = navbar.getByRole('button', { name: 'Star board. Nothing is saved while you preview the board.' })
+    const star = navbar.getByRole('button', { name: 'Star board. Nothing on this board is saved while you preview it.' })
     expect(star).toHaveAttribute('aria-disabled', 'true')
     await user.click(star)
     expect(starBoard).not.toHaveBeenCalled()

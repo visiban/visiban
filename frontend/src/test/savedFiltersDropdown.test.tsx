@@ -163,7 +163,7 @@ describe('SavedFiltersDropdown', () => {
     const onSave = vi.fn().mockResolvedValue({})
     const onDelete = vi.fn()
     const sf = makeSavedFilter(42, 'Mine')
-    const reason = 'Nothing is saved while you preview the board.'
+    const reason = 'Nothing on this board is saved while you preview it.'
     render(
       <SavedFiltersDropdown
         {...defaultProps}

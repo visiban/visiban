@@ -7,7 +7,7 @@
 import type { BoardFull, BoardPreviewDescriptor, BoardUser, EffectiveBoardMember } from "../types";
 
 /** Why a write is refused while a preview is on (a move that reached the board's own handler). */
-export const PREVIEW_READ_ONLY_REASON = "Nothing is saved while you preview the board";
+export const PREVIEW_READ_ONLY_REASON = "Nothing on this board is saved while you preview it";
 
 /**
  * The board as the preview renders it: read-only. One rule for every reader of

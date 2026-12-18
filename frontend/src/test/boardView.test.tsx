@@ -5256,19 +5256,19 @@ describe('BoardView card actions (#2059)', () => {
       const openForm = screen.queryByPlaceholderText(/filter name/i)
       expect(openForm).not.toBeNull()
       fireEvent.keyDown(openForm!, { key: 'Enter' })
-      expect(await screen.findByText('Nothing is saved while you preview the board.')).toBeInTheDocument()
+      expect(await screen.findByText('Nothing on this board is saved while you preview it.')).toBeInTheDocument()
       expect(mockSaveFilter).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
       // The list itself: loading a filter is still offered, saving and deleting are not.
       const save = screen.getByText(/save current filters/i).closest('button')!
       expect(save).toBeDisabled()
-      expect(save).toHaveAttribute('title', 'Nothing is saved while you preview the board.')
+      expect(save).toHaveAttribute('title', 'Nothing on this board is saved while you preview it.')
       expect(screen.getAllByRole('button', { name: 'High only' }).length).toBeGreaterThan(0)
       expect(screen.queryByRole('button', { name: /Delete saved filter/ })).toBeNull()
       expect(mockRemoveFilter).not.toHaveBeenCalled()
 
-      // Exit preview reports back; so does unmounting mid-preview (a board switch).
+      // Exit preview reports back to the page.
       await user.click(screen.getByRole('button', { name: 'Exit preview' }))
       expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
       unmount()
@@ -5276,6 +5276,25 @@ describe('BoardView card actions (#2059)', () => {
       mockSavedFilters = []
       mockSearchParams = new URLSearchParams()
     }
+  })
+
+  it('unmounting WHILE previewing tells the page the preview is over (a board switch) (#3202)', async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
+    const onPreviewingChange = vi.fn()
+    const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    expect(onPreviewingChange).toHaveBeenLastCalledWith(true)
+    onPreviewingChange.mockClear()
+    unmount()
+    expect(onPreviewingChange).toHaveBeenCalledTimes(1)
+    expect(onPreviewingChange).toHaveBeenCalledWith(false)
   })
 
   it('never runs an action the target may not take (viewer)', async () => {

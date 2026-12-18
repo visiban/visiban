@@ -34,7 +34,7 @@ const PAGE_ACTION_PREFIX = "page:";
 // Action dispatch is delegated via window custom events so this shell-level
 // component never needs to know BoardView internals. BoardView subscribes to
 // the subset that makes sense in board context.
-export default function GlobalCommandPalette({ userId }: { userId?: number | null } = {}) {
+export default function GlobalCommandPalette({ userId, previewing = false }: { userId?: number | null; previewing?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const openRef = useRef(open);
   openRef.current = open;
@@ -53,7 +53,8 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   const boardMode = board !== null;
   // #3211: the Move choices show each column's rules, as the card menu's Move to… does.
   const columnRules = useMemo(() => (board ? columnRulesById(board) : undefined), [board]);
-  const isAdmin = board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
+  // #3202: during Preview as… BoardView drops the open-settings event, so the entry is hidden, not dead.
+  const isAdmin = !previewing && (board?.current_user_role === "admin" || board?.current_user_role === "site_admin");
 
   // Global keydown for ⌘K / Ctrl+K. Fires even when focus is inside an
   // input — the palette itself is a typing surface, so opening it from a

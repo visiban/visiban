@@ -367,6 +367,26 @@ describe("GlobalCommandPalette — board mode (inside BoardProvider)", () => {
     expect(screen.getByText("Open board settings")).toBeInTheDocument();
   });
 
+  it("hides Open board settings from an admin while previewing as a member (#3202)", async () => {
+    const { useBoard } = await import("../hooks/useBoard");
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: { ...boardFixture, current_user_role: "admin" } as BoardFull, getLastFullFetchAt: () => null });
+    const renderPalette = (previewing: boolean) => render(
+      <MemoryRouter initialEntries={["/boards/5"]}>
+        <BoardProvider>
+          <GlobalCommandPalette previewing={previewing} />
+        </BoardProvider>
+      </MemoryRouter>
+    );
+    const first = renderPalette(false);
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    expect(screen.getByText("Open board settings")).toBeInTheDocument();
+    first.unmount();
+    renderPalette(true);
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    expect(screen.getByText("Open full history")).toBeInTheDocument();
+    expect(screen.queryByText("Open board settings")).not.toBeInTheDocument();
+  });
+
   it("dispatches visiban:open-card when a card result is activated", async () => {
     const { useBoard } = await import("../hooks/useBoard");
     vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: boardFixture, getLastFullFetchAt: () => null });

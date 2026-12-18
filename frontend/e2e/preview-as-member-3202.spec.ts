@@ -98,7 +98,7 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
 
     // The board header is drawn by the page, outside the board view, and is off as well: the star is
     // refused with the reason, and health status is the reader's plain pill, not the admin's trigger.
-    const star = page.getByRole('button', { name: 'Star board. Nothing is saved while you preview the board.' })
+    const star = page.getByRole('button', { name: 'Star board. Nothing on this board is saved while you preview it.' })
     await expect(star).toHaveAttribute('aria-disabled', 'true')
     await star.click({ force: true })
     await expect(healthTrigger).toHaveCount(0)
