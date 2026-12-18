@@ -16,7 +16,7 @@ import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
-import { entryNeedsLine, entryRefusal, isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
@@ -399,9 +399,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
   );
   const canForceMove = softRefusal && canOverride(eligibility);
+  // #3231: overrideHint speaks for self_assigned / other_member; for everyone else (none, and any hard
+  // limit) a limit refusal falls back to the shared next step, which is null for admin and assignee.
+  const limitStep = moveRefusal !== null ? limitNextStep(moveRefusal, eligibility) : null;
   const forceHint = softRefusal
-    ? overrideHint(eligibility)
-    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
+    ? overrideHint(eligibility) ?? limitStep
+    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : limitStep;
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // The assignee override's inline reason box.

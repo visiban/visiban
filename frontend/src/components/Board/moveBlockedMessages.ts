@@ -143,13 +143,6 @@ export function isHardLimit(code: string): boolean {
   return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked";
 }
 
-/** What a hard refusal is on, for the resolution hint: the column or the row. */
-export function hardLimitContainer(error: MoveBlockedError): string | null {
-  if (error.code === "wip_hard_blocked") return error.column_name;
-  if (error.code === "swimlane_wip_hard_blocked") return error.swimlane_name;
-  return null;
-}
-
 export function toastTitle(error: MoveBlockedError): string {
   if (error.code === "version_conflict") return "Card was updated";
   if (error.code === "move_failed") return "Move failed";

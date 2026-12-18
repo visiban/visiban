@@ -16,7 +16,7 @@ const renderToast = (ui: ReactNode) => {
 }
 const toast = () => within(screen.getByTestId('move-blocked-toast'))
 import type { MoveBlockedError } from '../hooks/useBoard'
-import { hardLimitContainer, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from '../components/Board/moveBlockedMessages'
+import { isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from '../components/Board/moveBlockedMessages'
 import type { LimitRefusal } from '../components/Board/moveBlockedMessages'
 
 const wipError: MoveBlockedError = {
@@ -643,12 +643,9 @@ describe('moveBlockedMessages swimlane helpers (#1150)', () => {
     expect(limitBlockedMessage(fail(409, hard))).toBe('Swimlane at capacity — no exceptions: Swimlane "Payouts" is at its limit of 1 card (1 active). To unblock, move a card out of "Payouts", or ask an admin to raise the WIP limit.')
   })
 
-  it('isHardLimit and hardLimitContainer cover both hard codes', () => {
+  it('isHardLimit covers both hard codes', () => {
     expect(isHardLimit('wip_hard_blocked')).toBe(true)
     expect(isHardLimit('swimlane_wip_hard_blocked')).toBe(true)
     expect(isHardLimit('swimlane_wip_limit_exceeded')).toBe(false)
-    expect(hardLimitContainer(hard)).toBe('Payouts')
-    expect(hardLimitContainer({ code: 'wip_hard_blocked', column_name: 'Ready', current_count: 1, wip_limit: 1 })).toBe('Ready')
-    expect(hardLimitContainer(soft)).toBeNull()
   })
 })

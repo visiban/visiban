@@ -3651,6 +3651,14 @@ describe('CardDetail', () => {
         expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
       })
 
+      it('a member with no override path gets the soft next step, a hard limit the hard one (#3231)', async () => {
+        const { unmount } = await setup({ role: 'member', moveResult: { ok: false, error: axiosFailure(409, wipBody) } })
+        expect(screen.getByText('Move a card out of "In Progress" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
+        unmount()
+        await setup({ moveResult: { ok: false, error: axiosFailure(409, hardBody) } })
+        expect(screen.getByText('To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+      })
+
       it('self-assigned: a hint instead of an override (#1923)', async () => {
         await assigneeSetup(7)
         expect(screen.getByText(/You assigned this card to yourself/)).toBeInTheDocument()
