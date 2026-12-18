@@ -1626,7 +1626,8 @@ class BoardViewSet(
             "follows the 1.0+ compatibility rules from 1.3 GA). Computed on every request, whether or "
             "not the board has auto health on; `computed_at` is when. A card counts when it is open "
             "(not archived, not in a done column). Stale: the card's own staleness rule (its column's "
-            "threshold, counted from when it entered the column). Blocked: blocked by hand or by an "
+            "threshold, counted from when it entered the column, or from its release from planned if "
+            "that is later). Blocked: blocked by hand or by an "
             "active blocking card on the same board. One entry per accessible board asked for, with "
             "zeros when it has no open card. Throttled per user (`board_attention_counts`)."
         ),

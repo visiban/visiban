@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, renderHook } from "@testing-library/react";
+import { staleClockPopoverNote } from "../utils/staleness";
 import StalenessPill from "../components/Board/StalenessPill";
 import { useStaleThresholdRefetch } from "../hooks/useStaleThresholdRefetch";
 import type { BoardFull, Column } from "../types";
@@ -14,7 +15,7 @@ describe("StalenessPill (#2918)", () => {
     expect(screen.getByRole("button", { name: "Stale after 14 days, Review" })).toHaveTextContent("Stale after 14 days");
     open();
     expect(screen.getByRole("dialog", { name: "Cards go stale after 14 days without movement" })).toHaveTextContent("Set on this column. Board default is 7 days.");
-    expect(screen.getByRole("dialog")).toHaveTextContent("The clock starts when a card enters Review. Moving it to another swimlane or sub-column doesn't restart it.");
+    expect(screen.getByRole("dialog")).toHaveTextContent(staleClockPopoverNote("Review"));
     fireEvent.click(screen.getByRole("button", { name: "Change for Review" }));
     expect(change).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

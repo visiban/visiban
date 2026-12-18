@@ -126,6 +126,11 @@ export function staleClockColumnNote(): string {
   return `Counts the days since a card entered this column, ${STALE_CLOCK_RELEASE_CASE}. Moving between swimlanes doesn't restart it.`;
 }
 
+/** Column-header popover sentence (#3221): the clock start, including release from planned, and what never restarts it. */
+export function staleClockPopoverNote(columnName: string): string {
+  return `The clock starts when a card enters ${columnName}, ${STALE_CLOCK_RELEASE_CASE}. Moving it to another swimlane or sub-column doesn't restart it.`;
+}
+
 /** Board-settings hint (#3221): the same clock start, worded for the whole board. */
 export function staleClockBoardNote(): string {
   return `A card is stale once it has been in its column this long. The clock counts from when a card entered the column, ${STALE_CLOCK_RELEASE_CASE}; moving between swimlanes doesn't restart it.`;
