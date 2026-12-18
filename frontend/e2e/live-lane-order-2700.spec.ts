@@ -1,4 +1,4 @@
-import { test, expect, seedMovedHereSpent, type Page, type WebSocketRoute } from './fixtures/test'
+import { test, expect, type Page, type WebSocketRoute } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, SWIMLANE } from './fixtures/board'
 
@@ -100,7 +100,6 @@ test.describe('live lane order', () => {
 
     // Second session: an admin with a Priority sort saves it as the board order.
     const other = await browser.newContext()
-    await seedMovedHereSpent(other)
     const page2 = await other.newPage()
     await routeAuth(page2)
     await routeBoard(page2, BOARD as unknown as typeof BOARD_FULL)

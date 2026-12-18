@@ -1,4 +1,4 @@
-import { test, expect, seedMovedHereSpent } from './fixtures/test'
+import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
@@ -123,7 +123,6 @@ test.describe('dimension matrix shared filter (#2746)', () => {
 
   test('the header counts are 44px tall on a coarse pointer', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true })
-    await seedMovedHereSpent(context)
     const page = await context.newPage()
     await setup(page, [])
     await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)

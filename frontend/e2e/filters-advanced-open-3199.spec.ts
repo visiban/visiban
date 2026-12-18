@@ -1,4 +1,4 @@
-import { test, expect, seedMovedHereSpent } from './fixtures/test'
+import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, USER } from './fixtures/board'
 
@@ -10,7 +10,6 @@ test.describe('Filters Advanced open state on the account (#3199)', () => {
     const patches: unknown[] = []
     const newPage = async () => {
       const context = await browser.newContext()
-      await seedMovedHereSpent(context)
       const page = await context.newPage()
       await routeAuth(page)
       await routeBoard(page, BOARD_FULL)

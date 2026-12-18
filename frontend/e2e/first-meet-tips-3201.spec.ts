@@ -26,7 +26,7 @@ function server() {
     await routeBoard(page, BOARD as typeof BOARD_FULL)
     const me = async (route: Route) => route.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify({ ...USER, has_completed_tour: true, advanced_filters_open: false, dismissed_notices: [...dismissed, 'upgrade_line', 'upgrade_line_admin'].sort() }),
+      body: JSON.stringify({ ...USER, has_completed_tour: true, advanced_filters_open: false, dismissed_notices: [...dismissed, 'moved_board_actions', 'moved_view', 'upgrade_line', 'upgrade_line_admin'].sort() }),
     })
     await page.route('**/api/v1/auth/me/', me)
     await page.route('**/api/v1/auth/user/', me)

@@ -42,9 +42,20 @@ export default function MovedHereNote({ id, text, phone, onDismiss }: { id: Move
       el.style.transform = shift ? `translateX(${shift}px)` : "";
       if (notchRef.current) notchRef.current.style.transform = `translateX(${-shift}px) rotate(45deg)`;
     };
-    place();
+    // The note can mount with the board (it is a first-meet message now), before the toolbar row has settled, so
+    // the trigger may still move after the first measure. Re-place whenever the trigger's wrapper moves: one rect
+    // read a frame, only while this one-time note is up.
+    let last = "";
+    let frame = 0;
+    const watch = () => {
+      const anchor = el.parentElement?.getBoundingClientRect();
+      const where = anchor ? `${anchor.left},${anchor.right}` : "";
+      if (where !== last) { last = where; place(); }
+      frame = window.requestAnimationFrame(watch);
+    };
+    watch();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener("resize", place); };
   }, [phone]);
   const side = phone ? "right-0" : "left-0";
   const notch = phone ? "right-3" : "left-3";
