@@ -2377,19 +2377,31 @@ def _record_children_pings(pairs, *, actor_id):
 
 
 #: Child-board fields that Children mode shows on a parent board (#2654):
-#: ``child_boards[].name`` and its WIP enforcement settings.
-CHILD_BOARD_SHOWN_FIELDS = frozenset({"name", "enforce_wip_limits", "enforce_wip_hard"})
-#: Child-board column fields that Children mode shows (``child_boards[].columns``).
-CHILD_COLUMN_SHOWN_FIELDS = frozenset({"name", "color", "wip_limit", "is_done"})
+#: ``child_boards[].name`` and its WIP enforcement settings, plus the board's
+#: default stale threshold (#3244), which each column's rules line in the
+#: Children Move dialog resolves through ``effective_staleness_threshold_days``.
+CHILD_BOARD_SHOWN_FIELDS = frozenset({
+    "name", "enforce_wip_limits", "enforce_wip_hard", "staleness_threshold_days",
+})
+#: Child-board column fields that Children mode shows (``child_boards[].columns``):
+#: name, color, WIP limit and done flag (#2654), and the column's own stale
+#: rule (#3244), which feeds the rules line's "Stale after N days". The line's
+#: other inputs are not column fields: the entry-requirements PUT and a custom
+#: field rename or delete ping from their own views.
+CHILD_COLUMN_SHOWN_FIELDS = frozenset({
+    "name", "color", "wip_limit", "is_done", "staleness_threshold_days", "never_stale",
+})
 
 
 def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
     """Ping every parent board whose Children mode shows ``board`` (#2654).
 
     For a change to what Children mode shows about the child board itself,
-    not about any one child: its name or WIP enforcement settings, or a
-    column's name, color or WIP limit (also a column added, removed or
-    reordered). Each parent board with a live parent linked to a live child
+    not about any one child: its name, WIP enforcement settings or default
+    stale threshold, or a column's name, color, WIP limit or stale rule (also
+    a column added, removed or reordered), or anything else a column's rules
+    line shows (#3244): its entry requirements, or the name of a custom field
+    they name. Each parent board with a live parent linked to a live child
     on ``board`` gets ONE ``card.children_bulk_changed {"parent_ids": []}``.
 
     **Why an empty id list** (#2654): no parent's rollup changed, so there is

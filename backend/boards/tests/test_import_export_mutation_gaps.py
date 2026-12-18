@@ -428,7 +428,8 @@ class ImportJsonValidationTests(ImportBase):
         )
         self.assertEqual(resp.status_code, 201, resp.content)
         col = Column.objects.get()
-        self.assertEqual((col.wip_limit, col.weight_limit), (0, 0))
+        # A WIP limit of 0 is no limit, stored as null (#3245); a weight limit of 0 is kept.
+        self.assertEqual((col.wip_limit, col.weight_limit), (None, 0))
 
     def test_duplicate_names_are_listed_sorted(self):
         self.assert_400(

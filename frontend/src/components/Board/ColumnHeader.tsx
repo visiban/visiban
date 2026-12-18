@@ -25,6 +25,7 @@ import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
 import ColumnStaleCountButton from "./ColumnStaleCountButton";
 import { staleCountLabel, type ColumnStaleCount } from "../../utils/columnStaleCount";
+import { activeWipLimit } from "../../utils/wipLimit";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
@@ -146,9 +147,10 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
 
   const cardCount = cards.length;
   const totalWeight = cards.reduce((sum, c) => sum + c.weight, 0);
-  const overWip = column.wip_limit !== null && column.wip_limit > 0 && cardCount > column.wip_limit;
+  // A limit of 0 is no limit (#3245), the one rule in `activeWipLimit`.
+  const hasLimit = activeWipLimit(column.wip_limit) !== null;
+  const overWip = hasLimit && cardCount > column.wip_limit!;
   const overWeight = column.weight_limit !== null && totalWeight > column.weight_limit;
-  const hasLimit = column.wip_limit !== null && column.wip_limit > 0;
   // Over-limit is a warning, not an error (board-redesign.md § Column headers): the accent
   // strip (collapsed header) and the meter and count (expanded) all use the warning tokens.
   // The collapsed strip is the one header that still honors the board's opt-in (#972): exactly at the

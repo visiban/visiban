@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { getBoardFull, getBoardMovements } from "../../api/boards";
 import type { BoardFull, Card, CardMovement } from "../../types";
 import { isCardBlocked } from "../../utils/blockedState";
+import { activeWipLimit } from "../../utils/wipLimit";
 
 /**
  * Child board preview (#2736): the Children tab's "Preview board" well, a read-only look at the whole child
@@ -187,7 +188,7 @@ export function summarizePreview(board: BoardFull, childIds: ReadonlySet<number>
     oldestBlocked,
     columns: columns.map((col) => {
       const count = cards.filter((c) => c.column === col.id).length;
-      const limit = col.wip_limit != null && col.wip_limit > 0 ? col.wip_limit : null;
+      const limit = activeWipLimit(col.wip_limit);
       const wip = limit === null ? "" : count > limit ? "over limit" : count === limit ? "at limit" : "";
       return { id: col.id, name: col.name, count, wip };
     }),

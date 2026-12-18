@@ -477,7 +477,14 @@ class ColumnViewSet(viewsets.ModelViewSet):
             except entry_services.EntryRequirementsInvalid as exc:
                 raise ValidationError(exc.errors) from None
             # #3117: one audit row when the requirements or their mode changed.
-            record_column_requirements_change(column=column, actor=request.user, old_value=requirements_before)
+            changed = record_column_requirements_change(
+                column=column, actor=request.user, old_value=requirements_before,
+            )
+            # #3244: each column's requirements show in a parent board's
+            # Children Move dialog (the rules line), so a change re-reads it:
+            # one ids-free frame per parent board, on commit.
+            if changed is not None:
+                announce_child_board_shown_changed(board, actor_id=request.user.id)
             fresh = Column.objects.prefetch_related(
                 "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
             ).get(pk=column.pk)

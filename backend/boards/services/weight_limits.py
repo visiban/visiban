@@ -67,6 +67,7 @@ from django.db.models import Count, Sum
 from ..card_sections import stored_card_sections
 from ..models import BoardSettingChange, Card, Column, Swimlane
 from . import setting_changes
+from .cards import active_wip_limit
 
 CARD_COUNTS = "card_counts"
 REMOVE = "remove"
@@ -163,7 +164,7 @@ def _proposal(kind, obj, n, total, board_n, board_total, card_count_mode):
     average = round(num / den, 1) if source != "none" else None
     return LimitProposal(
         kind=kind, obj=obj, weight_limit=obj.weight_limit, average_weight=average,
-        average_source=source, proposed_wip_limit=wip, has_wip_limit=obj.wip_limit is not None,
+        average_source=source, proposed_wip_limit=wip, has_wip_limit=active_wip_limit(obj.wip_limit) is not None,
         card_count_mode=card_count_mode,
     )
 

@@ -1,4 +1,5 @@
 import { overrideEligibility } from "../../utils/forceOverride";
+import { activeWipLimit } from "../../utils/wipLimit";
 import { useCallback, useEffect, useState } from "react";
 import { getCardChildren } from "../../api/cards";
 import type { BoardOrSiteRole, CardChildRow, CardChildrenColumn, CardChildrenRead } from "../../types";
@@ -141,7 +142,7 @@ export interface MoveTargetState {
  * It mirrors the move endpoint for this viewer, so a disabled row is exactly a move the server would refuse:
  * advisory limits (neither flag) never block; enforced limits block every role but a board admin (and, with
  * the board's switch on, the card's assignee, who gives a reason; #1923), who move with `?force=true`;
- * a hard limit blocks every role. A `wip_limit` of 0 is a real limit (the server treats any non-null limit as one), unlike the board's header display.
+ * a hard limit blocks every role. A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.
  * The server still re-checks; its refusal is shown as the picker's error line.
  */
 export function moveTargetState(
@@ -149,8 +150,8 @@ export function moveTargetState(
   board: { role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean },
   mover?: { userId: number | null | undefined; child: Pick<CardChildRow, "assignee" | "assigned_by"> },
 ): MoveTargetState {
-  const limit = col.wip_limit;
-  if (limit == null || col.card_count < limit) return { disabled: false, reason: "", force: false };
+  const limit = activeWipLimit(col.wip_limit);
+  if (limit === null || col.card_count < limit) return { disabled: false, reason: "", force: false };
   if (board.enforce_wip_hard) return { disabled: true, reason: `At its limit of ${limit}`, force: false };
   if (board.enforce_wip_limits) {
     // Fails closed: no mover is no assignee override.

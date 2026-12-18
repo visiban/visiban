@@ -658,6 +658,20 @@ class PlacementConstraint:
         return measured + card_weight > self.limit
 
 
+def active_wip_limit(value):
+    """The WIP limit a stored ``wip_limit`` sets, or ``None`` for no limit (#3245).
+
+    A ``wip_limit`` of 0 (or below) means **no limit**, the same as null: the
+    owner's ruling on #3245, and what the board header, the column tooltip and
+    the card Children tab always showed. The column serializer and board import
+    store such a value as null, but a row written before that (or by an older
+    pod mid-deploy) can still hold 0, so every enforcing reader goes through
+    this one rule rather than ``is not None``. The web client's twin is
+    ``activeWipLimit`` in ``frontend/src/utils/wipLimit.ts``.
+    """
+    return value if value is not None and value > 0 else None
+
+
 def _column_limit_modes(board):
     """``(wip_mode, weight_mode)`` the board flags give its columns; ``None``
     means that limit is not enforced. Hard WIP mode is independent of soft
@@ -727,13 +741,14 @@ def _column_constraints(board, column, card, *, check_wip, check_weight):
     wip_mode, weight_mode = _column_limit_modes(board)
     counted = Card.objects.filter(board=board, column=column, archived_at__isnull=True).exclude(pk=card.pk)
     constraints = []
-    if check_wip and wip_mode and column.wip_limit is not None:
+    wip_limit = active_wip_limit(column.wip_limit)
+    if check_wip and wip_mode and wip_limit is not None:
         hard = wip_mode == _HARD
         constraints.append(PlacementConstraint(
-            kind="wip", mode=wip_mode, limit=column.wip_limit, cards=counted,
+            kind="wip", mode=wip_mode, limit=wip_limit, cards=counted,
             scope_uid=column.uid,
             error=lambda n, hard=hard: (WipHardBlocked if hard else WipLimitExceeded)(
-                column_name=column.name, current_count=n, wip_limit=column.wip_limit,
+                column_name=column.name, current_count=n, wip_limit=wip_limit,
             ),
         ))
     if check_weight and weight_mode and column.weight_limit is not None:
@@ -750,7 +765,7 @@ def _column_constraints(board, column, card, *, check_wip, check_weight):
 
 def _swimlane_constraints(board, swimlane, column, card, *, check_wip, check_weight):
     wip_mode, weight_mode = _swimlane_limit_modes(board, swimlane)
-    want_wip = check_wip and wip_mode is not None and swimlane.wip_limit is not None
+    want_wip = check_wip and wip_mode is not None and active_wip_limit(swimlane.wip_limit) is not None
     want_weight = check_weight and weight_mode is not None and swimlane.weight_limit is not None
     if not (want_wip or want_weight):
         return []
@@ -818,7 +833,7 @@ def _swimlane_check_applies(board, swimlane, column, *, check_wip, check_weight,
     """
     wip_mode, weight_mode = _swimlane_limit_modes(board, swimlane)
     if not (
-        (check_wip and wip_mode and swimlane.wip_limit is not None)
+        (check_wip and wip_mode and active_wip_limit(swimlane.wip_limit) is not None)
         or (check_weight and weight_mode and swimlane.weight_limit is not None)
     ):
         return False
