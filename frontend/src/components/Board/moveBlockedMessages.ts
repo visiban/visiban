@@ -5,6 +5,7 @@
  */
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { EntryUnmetItem } from "../../types";
+import type { OverrideEligibility } from "../../utils/forceOverride";
 import { formatComparisonOperand, type OperandField } from "../../utils/entryRequirementsEditor";
 import { formatGroupedExact } from "../../utils/exactNumber";
 
@@ -116,6 +117,27 @@ const LIMIT_REFUSAL_CODES = new Set<string>([
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
 ]);
 
+/** The container a limit refusal is on: the column, or the swimlane for the four swimlane codes (#3231). */
+function limitContainer(error: LimitRefusal): string {
+  return error.code.startsWith("swimlane_") ? (error as { swimlane_name: string }).swimlane_name : (error as { column_name: string }).column_name;
+}
+
+export const NEXT_STEP_HARD = (name: string) => `To unblock, move a card out of "${name}", or ask an admin to raise the WIP limit.`;
+export const NEXT_STEP_SOFT_NO_OVERRIDE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to move it anyway.`;
+export const NEXT_STEP_SOFT_INLINE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to raise the limit.`;
+
+/**
+ * The one next-step sentence for a limit refusal, shared by the toast and the inline add/restore
+ * surfaces so they cannot disagree (#3231). Null when the viewer has a Move anyway button (admin,
+ * assignee) or when `overrideHint` already names who to ask (self_assigned, other_member).
+ */
+export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibility): string | null {
+  const name = limitContainer(error);
+  if (isHardLimit(error.code)) return NEXT_STEP_HARD(name);
+  if (!eligibility) return NEXT_STEP_SOFT_INLINE(name);
+  return eligibility.kind === "none" ? NEXT_STEP_SOFT_NO_OVERRIDE(name) : null;
+}
+
 /** True for the hard WIP refusals, which no role can override. */
 export function isHardLimit(code: string): boolean {
   return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked";
@@ -155,12 +177,13 @@ export function toastTitle(error: MoveBlockedError): string {
  * limit codes, so callers keep their existing generic message for every other
  * failure. No override is offered: the inline surfaces have no force action.
  */
-export function limitBlockedMessage(err: unknown, fields?: UnmetFields): string | null {
+export function limitBlockedMessage(err: unknown, fields?: UnmetFields, withNextStep = true): string | null {
   const entry = entryRefusal(err);
   if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}`;
   const data = limitRefusal(err);
   if (data === null) return null;
-  return `${toastTitle(data)}: ${toastBody(data)}`;
+  const next = withNextStep ? limitNextStep(data) : null;
+  return `${toastTitle(data)}: ${toastBody(data)}${next ? ` ${next}` : ""}`;
 }
 
 /** The typed 409 body of an entry-requirements refusal (#1923), or null for anything else. */

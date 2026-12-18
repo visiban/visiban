@@ -922,6 +922,8 @@ describe('CardDetail', () => {
         'Weight limit reached: "To Do" has 3 weight — adding this card (+2) would reach 5 of 4.',
       ),
     ).toBeInTheDocument()
+    // A weight raise is not a move: no "move a card out" next step (#3231).
+    expect(screen.queryByText(/Move a card out of/)).not.toBeInTheDocument()
     expect(screen.getByText('1')).toBeInTheDocument()
     // The reason is set in saveWeight's catch, one microtask before runSave
     // marks the autosave status "error". Let the rejected save fully settle

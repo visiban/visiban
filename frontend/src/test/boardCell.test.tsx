@@ -504,7 +504,7 @@ describe('BoardCell', () => {
     await user.click(screen.getByRole('button', { name: 'Add card' }))
 
     expect(
-      await screen.findByText('Column at capacity — no exceptions: "To Do" is at its limit of 1 card (1 active).'),
+      await screen.findByText('Column at capacity — no exceptions: "To Do" is at its limit of 1 card (1 active). To unblock, move a card out of "To Do", or ask an admin to raise the WIP limit.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Failed to add card.')).not.toBeInTheDocument()
     expect(props.onCardAdded).not.toHaveBeenCalled()

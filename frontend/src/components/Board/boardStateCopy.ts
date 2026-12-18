@@ -21,3 +21,8 @@ export function noMatchLine(chip: ShowChipActive, panelMatchCount: number | null
   }
   return "No cards match the active filters";
 }
+
+/** #3231 — the board with no columns: the admin gets the way out, anyone else is told who can add them. */
+export function noColumnsSentence(isAdmin: boolean): string {
+  return isAdmin ? "No columns yet. Add one to get started." : "No columns yet. A board admin can add them.";
+}

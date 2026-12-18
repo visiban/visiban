@@ -28,12 +28,16 @@ export const COMPOSER_WAIT_MS = 1000;
 /** Below this the "Open card" label never changes, so a fast open does not flash "Opening…". */
 export const SLOW_OPEN_MS = 200;
 
+export const TOUR_MOVE_MOUSE = "drag it to another column or choose Move to… from its ⋯ menu";
+export const TOUR_MOVE_TOUCH = "press and hold it, then drag it to another column, or choose Move to… from its ⋯ menu";
+export const TOUR_MOVE_PHONE = "choose Move to… from its ⋯ menu";
+
 /**
  * The steps a user sees (#3183). Someone who can comment gets 8: the card step opens a card and the next one shows
  * its comment box. A viewer, or anyone on the hosted demo (which refuses comments), gets 7: the card step only
  * says how to open a card. Collaborators comment but do not move cards, so their card step leaves moving out.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false }: { canComment: boolean; canMoveCards: boolean; coarsePointer?: boolean }): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false }: { canComment: boolean; canMoveCards: boolean; coarsePointer?: boolean; phone?: boolean }): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
   const steps: TourStep[] = [
     {
@@ -58,7 +62,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           id: "open-card",
           selector: CARD_SELECTOR,
           title: "Open a card",
-          body: `Open a card to see its details, comments, and history. Opening a card changes nothing.${canMoveCards ? " To change its status, drag it to another column or choose Move to… from its ⋯ menu." : ""}`,
+          body: `Open a card to see its details, comments, and history. Opening a card changes nothing.${canMoveCards ? ` To change its status, ${phone ? TOUR_MOVE_PHONE : coarsePointer ? TOUR_MOVE_TOUCH : TOUR_MOVE_MOUSE}.` : ""}`,
           opensCard: true,
           shield: true,
         }

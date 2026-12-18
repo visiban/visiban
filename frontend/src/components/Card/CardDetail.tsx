@@ -1108,7 +1108,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     } catch (err) {
       // save() has already rolled the weight back. Only a limit refusal gets
       // a reason; any other failure keeps the indicator's "Couldn't save".
-      const reason = limitBlockedMessage(err, board.custom_field_definitions);
+      const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
       throw err;

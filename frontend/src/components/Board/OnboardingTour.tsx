@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
@@ -232,10 +233,12 @@ function TourTooltip({
 }
 
 export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard }: Props) {
+  const phone = useIsPhoneViewport();
   // Built once: the step list (and so "Step N of M") does not change under the user mid-tour.
   const [steps] = useState(() => buildTourSteps({
     canComment: canComment && onOpenTourCard !== undefined,
     canMoveCards,
+    phone,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));
   const [step, setStep] = useState(0);

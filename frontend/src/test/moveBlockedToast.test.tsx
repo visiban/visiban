@@ -317,6 +317,23 @@ describe('MoveBlockedToast — hard-block variant', () => {
     expect(toast().getByText(/ask an admin to raise the WIP limit/)).toBeInTheDocument()
   })
 
+  it('a member with no override sees the soft next step and no button (#3231)', () => {
+    renderToast(<MoveBlockedToast error={wipError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />)
+    expect(toast().getByText('Move a card out of "In Progress" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
+    expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
+  })
+
+  it('an admin sees the button and no next-step hint (#3231)', () => {
+    renderToast(<MoveBlockedToast error={wipError} eligibility={ADMIN_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />)
+    expect(toast().getByRole('button', { name: /Move anyway/ })).toBeInTheDocument()
+    expect(toast().queryByText(/Move a card out of/)).not.toBeInTheDocument()
+  })
+
+  it('the hard hint is quoted (#3231)', () => {
+    renderToast(<MoveBlockedToast error={hardBlockError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />)
+    expect(toast().getByText('To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+  })
+
   it('toast stays amber (border-warning) for hard-blocked moves', () => {
     const { container } = renderToast(
       <MoveBlockedToast error={hardBlockError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
@@ -543,9 +560,9 @@ describe('moveBlockedMessages limit helpers (#1772)', () => {
   })
 
   it('limitBlockedMessage is unchanged: toast title and body for limit codes, null otherwise', () => {
-    expect(limitBlockedMessage(fail(409, wip))).toBe('WIP limit reached: "In Progress" is at its limit of 3 cards (3 active).')
-    expect(limitBlockedMessage(fail(409, hard))).toBe('Column at capacity — no exceptions: "In Progress" is at its limit of 1 card (1 active).')
-    expect(limitBlockedMessage(fail(409, weight))).toBe('Weight limit reached: "In Progress" has 8 weight — adding this card (+3) would reach 11 of 10.')
+    expect(limitBlockedMessage(fail(409, wip))).toBe('WIP limit reached: "In Progress" is at its limit of 3 cards (3 active). Move a card out of "In Progress" first, or ask a board admin to raise the limit.')
+    expect(limitBlockedMessage(fail(409, hard))).toBe('Column at capacity — no exceptions: "In Progress" is at its limit of 1 card (1 active). To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')
+    expect(limitBlockedMessage(fail(409, weight))).toBe('Weight limit reached: "In Progress" has 8 weight — adding this card (+3) would reach 11 of 10. Move a card out of "In Progress" first, or ask a board admin to raise the limit.')
     expect(limitBlockedMessage(fail(409, { code: 'version_conflict' }))).toBeNull()
     expect(limitBlockedMessage(new Error('x'))).toBeNull()
   })
@@ -580,7 +597,7 @@ describe('MoveBlockedToast — swimlane limits (#1150)', () => {
     expect(document.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(toast().getByText(/Swimlane at capacity — no exceptions/)).toBeInTheDocument()
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-    expect(toast().getByText('To unblock, move a card out of Identity, or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+    expect(toast().getByText('To unblock, move a card out of "Identity", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
   })
 
   it('words the row weight block', () => {
@@ -622,8 +639,8 @@ describe('moveBlockedMessages swimlane helpers (#1150)', () => {
   })
 
   it('limitBlockedMessage gives the inline create/restore copy', () => {
-    expect(limitBlockedMessage(fail(409, soft))).toBe('WIP limit reached: Swimlane "Payouts" is at its limit of 2 cards (2 active).')
-    expect(limitBlockedMessage(fail(409, hard))).toBe('Swimlane at capacity — no exceptions: Swimlane "Payouts" is at its limit of 1 card (1 active).')
+    expect(limitBlockedMessage(fail(409, soft))).toBe('WIP limit reached: Swimlane "Payouts" is at its limit of 2 cards (2 active). Move a card out of "Payouts" first, or ask a board admin to raise the limit.')
+    expect(limitBlockedMessage(fail(409, hard))).toBe('Swimlane at capacity — no exceptions: Swimlane "Payouts" is at its limit of 1 card (1 active). To unblock, move a card out of "Payouts", or ask an admin to raise the WIP limit.')
   })
 
   it('isHardLimit and hardLimitContainer cover both hard codes', () => {
