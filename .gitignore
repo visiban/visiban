@@ -113,3 +113,6 @@ clients/typescript/*.tgz
 # Default output of scripts/backup.sh and the Compose `backup` service (#2626):
 # full copies of the database and media, never to be committed.
 /backups/
+
+# Playwright output
+/test-results/
