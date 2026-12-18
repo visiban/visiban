@@ -13,7 +13,7 @@ interface Props {
  */
 export default function ShareBoardHeader({ boardName }: Props) {
   return (
-    <header className="h-14 bg-sunken border-b border-line flex items-center px-4 gap-3 shrink-0">
+    <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-sunken border-b border-line flex items-center px-4 gap-3 shrink-0">
       <BrandTile size="sm" />
       <h1 className="truncate min-w-0 text-sm font-semibold text-fg" title={boardName}>
         {boardName}

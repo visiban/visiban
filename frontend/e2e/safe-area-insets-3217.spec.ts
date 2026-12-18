@@ -57,6 +57,29 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
       await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
       const header = sheet.locator('div.border-b').first()
       expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      // max-sm:pb-[calc(0.5rem+inset)]: the composer's own 8px plus the home-indicator inset.
+      await expect(page.getByTestId('card-tab-composer')).toBeVisible()
+      expect(await pad(page, 'card-tab-composer', 'Bottom')).toBeGreaterThanOrEqual(8 + BOTTOM)
+    })
+
+    test(`the Column settings full-screen sheet keeps its footer padding and adds the bottom inset at ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      await page.getByTestId('phone-column-actions-toggle').click()
+      await page.getByTestId('phone-column-actions').click()
+      const dialog = page.getByRole('dialog', { name: 'Column settings' })
+      await expect(dialog).toBeVisible()
+      const spacer = dialog.getByTestId('modal-safe-area-spacer')
+      expect(await spacer.evaluate((n) => n.getBoundingClientRect().height)).toBeCloseTo(BOTTOM, 0)
+      // The spacer sits at the sheet's bottom edge, below whatever footer the section shows.
+      const box = (await dialog.boundingBox())!
+      const sb = (await spacer.boundingBox())!
+      expect(Math.abs(sb.y + sb.height - (box.y + box.height))).toBeLessThanOrEqual(1)
+      // Opening a section shows the footer with its own py-3 (12px) intact: the inset is not folded into it.
+      await dialog.getByRole('tab', { name: 'General' }).click()
+      const footer = dialog.getByTestId('column-settings-status').locator('..')
+      expect(await footer.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(12)
     })
   }
 
@@ -67,5 +90,22 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     expect(await page.getByRole('banner').evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeLessThan(TOP)
+
+    // The max-sm floors alone: the card sheet's composer keeps its 8px and its header its 16px.
+    await page.getByText(CARD.title).first().click()
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    expect(await pad(page, 'card-tab-composer', 'Bottom')).toBe(8)
+    expect(await sheet.locator('div.border-b').first().evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBe(16)
+    await page.keyboard.press('Escape')
+
+    // A full-screen ModalWrapper panel: the spacer collapses to 0 and the footer keeps py-3.
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await expect(dialog).toBeVisible()
+    expect(await dialog.getByTestId('modal-safe-area-spacer').evaluate((n) => n.getBoundingClientRect().height)).toBe(0)
+    await dialog.getByRole('tab', { name: 'General' }).click()
+    expect(await dialog.getByTestId('column-settings-status').locator('..').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(12)
   })
 })

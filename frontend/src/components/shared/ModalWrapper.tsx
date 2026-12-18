@@ -192,7 +192,13 @@ export default function ModalWrapper({
         </div>
 
         {/* Content */}
-        {noPadding ? (fullScreenPhone ? <div className="contents max-sm:[&>*:last-child]:pb-[env(safe-area-inset-bottom)]">{children}</div> : children) : (
+        {noPadding ? (fullScreenPhone ? (
+          <>
+            {children}
+            {/* A trailing spacer, not padding on the last child: the child keeps its own padding at inset 0 and the home-indicator inset is added below it. */}
+            <div aria-hidden="true" data-testid="modal-safe-area-spacer" className="hidden max-sm:block shrink-0 h-[env(safe-area-inset-bottom)]" />
+          </>
+        ) : children) : (
           // A phone sheet's body scrolls and fills the sheet, so a form inside it can pin its
           // footer (max-sm:mt-auto) and keep it reachable with the keyboard open (#2211).
           <div className={bottom ? "px-6 pb-6 max-sm:px-4 max-sm:min-h-0 max-sm:overflow-y-auto" : phoneBack ? "px-6 pb-6 max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:flex max-sm:flex-col max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]" : fullScreenPhone ? "px-6 pb-6 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]" : "px-6 pb-6"}>

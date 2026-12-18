@@ -1,8 +1,20 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ModalWrapper from "../components/shared/ModalWrapper";
+import { MemoryRouter } from "react-router-dom";
+import ShareBoardHeader from "../components/Board/ShareBoardHeader";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { CenteredLayout } from "../components/Page/layouts";
+import ColumnSettingsDialog from "../components/Board/ColumnSettingsDialog";
+import EditSwimlaneModal from "../components/Board/EditSwimlaneModal";
+import type { Column, Swimlane } from "../types";
+
+vi.mock("../api/boards", () => ({
+  updateColumn: vi.fn(), getStageCardCounts: vi.fn(), saveColumnStage: vi.fn(), saveColumnConfiguration: vi.fn(),
+  createCustomFieldDefinition: vi.fn(), updateCustomFieldDefinition: vi.fn(), updateSwimlane: vi.fn(), deleteSwimlane: vi.fn(),
+}));
 
 // #3217: jsdom evaluates no env(), so these pin the class strings; e2e/safe-area-insets-3217.spec.ts measures them.
 describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
@@ -26,5 +38,67 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
   it("a centered ModalWrapper keeps its plain padding", () => {
     render(<ModalWrapper open onClose={() => {}} title="Plain"><p>body</p></ModalWrapper>);
     expect(screen.getByText("body").parentElement!.className).not.toContain("safe-area");
+  });
+
+  // Regression: a `[&>*:last-child]:pb-[env(...)]` rule on the body overrode the last child's own padding, so with
+  // inset 0 (every non-notched phone) a footer's py-3 became 0. The inset is now a trailing spacer instead.
+  describe("noPadding full-screen panels keep their own bottom padding at inset 0", () => {
+    const expectSpacerLast = (dialog: HTMLElement) => {
+      const spacer = dialog.lastElementChild as HTMLElement;
+      expect(spacer.dataset.testid).toBe("modal-safe-area-spacer");
+      expect(spacer.className).toContain("h-[env(safe-area-inset-bottom)]");
+      expect(spacer.className).toContain("max-sm:block");
+      expect(dialog.innerHTML).not.toContain("last-child");
+    };
+
+    it("ColumnSettingsDialog: the footer keeps py-3 and the inset is a spacer below it", () => {
+      const column = { id: 5, board: 1, name: "Review", position: 2, color: "#3b82f6", wip_limit: 4, weight_limit: null, allow_card_creation: true, is_done: false, policy: { entry: [], done: [], mode: "advisory" }, staleness_threshold_days: null, never_stale: false, sub_columns: [] } as unknown as Column;
+      render(<ColumnSettingsDialog boardId={1} column={column} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={[]} customFieldDefinitions={[]} />);
+      const footer = screen.getByTestId("column-settings-status").parentElement!;
+      expect(footer.className).toContain("py-3");
+      expect(footer.className).not.toContain("safe-area");
+      expectSpacerLast(screen.getByRole("dialog"));
+    });
+
+    it("EditSwimlaneModal: the footer keeps its padding and the inset is a spacer below it", () => {
+      const swimlane = { id: 1, uid: "u", name: "Lane", color: "#6B7280", position: 0, is_collapsed: false, created_at: "2026-01-01T00:00:00Z", wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null } as unknown as Swimlane;
+      render(<EditSwimlaneModal boardId={1} swimlane={swimlane} cardCount={0} onUpdated={vi.fn()} onDeleted={vi.fn()} onClose={vi.fn()} />);
+      const dialog = screen.getByRole("dialog");
+      expectSpacerLast(dialog);
+      const footer = dialog.lastElementChild!.previousElementSibling as HTMLElement;
+      expect(footer.className).not.toContain("safe-area");
+      expect(footer.className).toMatch(/\bpy-\d|\bpb-\d/);
+    });
+
+    it("a centered noPadding panel has no spacer", () => {
+      render(<ModalWrapper open onClose={() => {}} title="C" noPadding><p>body</p></ModalWrapper>);
+      expect(screen.queryByTestId("modal-safe-area-spacer")).toBeNull();
+    });
+  });
+
+  describe("other edge surfaces own their insets (class pins; e2e measures the shell)", () => {
+    it("the share-link header grows by the top inset", () => {
+      render(<MemoryRouter><ShareBoardHeader boardName="B" /></MemoryRouter>);
+      const cls = screen.getByRole("banner").className;
+      expect(cls).toContain("h-[calc(3.5rem+env(safe-area-inset-top))]");
+      expect(cls).toContain("pt-[env(safe-area-inset-top)]");
+    });
+
+    it("CenteredLayout floors its vertical padding at 2rem and clears both insets", () => {
+      render(<CenteredLayout><p>x</p></CenteredLayout>);
+      const cls = screen.getByRole("main").className;
+      expect(cls).toContain("pt-[max(2rem,env(safe-area-inset-top))]");
+      expect(cls).toContain("pb-[max(2rem,env(safe-area-inset-bottom))]");
+    });
+
+    it("ErrorBoundary's fallback clears both insets", () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const Boom = () => { throw new Error("x"); };
+      render(<ErrorBoundary><Boom /></ErrorBoundary>);
+      const root = screen.getByText("Something went wrong").closest("div")!.parentElement!;
+      expect(root.className).toContain("pt-[max(2rem,env(safe-area-inset-top))]");
+      expect(root.className).toContain("pb-[max(2rem,env(safe-area-inset-bottom))]");
+      spy.mockRestore();
+    });
   });
 });
