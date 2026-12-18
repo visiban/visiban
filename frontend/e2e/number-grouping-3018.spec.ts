@@ -91,7 +91,7 @@ test('the computed-value band shows 0.1 + 0.2 as 0.3', async ({ page }) => {
   const points = { ...deal, number_prefix: '', number_style: 'plain' }
   const total = {
     id: 1, uid: 'cv1', position: 0, label: 'Total', aggregate: 'sum', field: deal.id, card_scope: 'all', scope_label: null,
-    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
   }
   // The server does the sum. The mock sends the binary-float form of 0.1 + 0.2, so the band itself must read 0.3.
   const results = [{ id: total.id, uid: total.uid, shown_only: false, lanes: [{ swimlane_id: SWIMLANE.id, value: 0.1 + 0.2, cards: 2, without_number: 0 }] }]

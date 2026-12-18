@@ -312,7 +312,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           >
             <WarningIcon className={`mt-0.5 ${showOnShare ? "" : "text-fg-tertiary"}`} />
             <p>
-              Anyone with the board&apos;s public share link sees this value and its label, counted over every card in the swimlane.
+              Anyone with the board&apos;s public share link sees this value and its label, counted over the whole swimlane (only the cards included above), whatever the board filter.
               A minimum, a maximum, or a swimlane with one card shows that card&apos;s exact number.
             </p>
           </div>
