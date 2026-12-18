@@ -257,7 +257,9 @@ const col = (id: number, position: number, extra: Partial<Column> = {}): Column 
 const COLUMNS: Column[] = [col(10, 0), col(11, 1, { name: 'Review', sub_columns: SUBS }), col(12, 2, { name: 'Build', tracks: TRACKS })]
 const CARD = { id: 500, column: 11, swimlane: 20, gates_passed: 0, title: 'A card' } as unknown as Card
 
-const member = (extra: Partial<User> = {}) => ({ ...fakeUser, dismissed_notices: [], show_column_rules: null, ...extra }) as unknown as User
+// #3127's "Moved here" notes come before tips in the one decision, so these tip tests start with both spent
+// (movedHereNotes3127 / boardViewMovedHereNotes3127 cover the order between them).
+const member = (extra: Partial<User> = {}) => ({ ...fakeUser, dismissed_notices: ['moved_board_actions', 'moved_view'], show_column_rules: null, ...extra }) as unknown as User
 
 function renderBoard(role: BoardFull['current_user_role'], opts: { user?: User | null; onUserUpdated?: (u: User) => void; cards?: Card[] } = {}) {
   mockBoardContextValue = defaultContext({ board: makeBoard({ columns: COLUMNS, current_user_role: role, cards: opts.cards ?? [CARD] }) })

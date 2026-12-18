@@ -10,21 +10,26 @@ import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
  * - The onboarding tour comes first. While it runs nothing shows (the #3183 contract), and a visit that had the
  *   tour never shows an upgrade line: the line waits for a later visit. A tip may follow once the tour ends.
  * - Then the upgrade line (members: `upgrade_line`; board admins: `upgrade_line_admin`).
+ * - Then a "Moved here" note (#3127), every role: Board actions (`moved_board_actions`) first, and View
+ *   (`moved_view`) only once that one is dismissed, so on a later visit. Each is a candidate only while its trigger
+ *   is on screen (`boardActionsOnScreen`, `viewMenuOnScreen`), so a note that cannot be drawn never claims the visit.
  * - Then a first-meet tip (sub-columns, tracks, entry requirements), in that order.
  * - A visit is this tab's session (sessionStorage). The first message shown claims the visit; it stays until it
  *   is dismissed or used, and after that nothing else shows until the next visit. Tips never queue behind each
  *   other: the next one waits for a new visit, not for the first to close.
  *
  * Eligibility fails closed: a server that sends no `dismissed_notices` (older than 1.3) shows nothing, and the
- * server already lists both upgrade keys as dismissed for anyone who joined after the upgrade marker (or when the
- * marker is unknown), so a new account never sees the upgrade line.
+ * server already lists the upgrade keys (both upgrade lines and both "Moved here" notes) as dismissed for anyone who
+ * joined after the upgrade marker (or when the marker is unknown), so a new account never sees them.
  */
 
 export type TipKey = "tip_sub_columns" | "tip_tracks" | "tip_entry_requirements";
 type UpgradeKey = "upgrade_line" | "upgrade_line_admin";
+export type MovedKey = "moved_board_actions" | "moved_view";
 
 export type FirstMeetMessage =
   | { kind: "upgrade"; key: UpgradeKey }
+  | { kind: "moved"; key: MovedKey }
   | { kind: "tip"; key: TipKey; columnId: number; text: string };
 
 /**
@@ -121,6 +126,10 @@ export interface FirstMeetInput {
   upgradeLinesLive?: boolean;
   /** Phone: the one column that renders; `null` before it is known (no tip), undefined elsewhere. */
   onlyColumnId?: number | null;
+  /** #3127: the Board actions ⋮ trigger is drawn, so its "Moved here" note can be. Omitted: no note. */
+  boardActionsOnScreen?: boolean;
+  /** #3127: the View trigger with Show as is drawn, so its "Moved here" note can be. Omitted: no note. */
+  viewMenuOnScreen?: boolean;
 }
 
 /** Pure decision, for the hook and for tests. */
@@ -138,6 +147,12 @@ export function pickFirstMeetMessage(input: FirstMeetInput): FirstMeetMessage | 
       // Someone who already turned the switch on (or whose board locks the rules on) lost nothing.
       candidates.push({ kind: "upgrade", key: "upgrade_line" });
     }
+  }
+  // #3127: View's note follows Board actions' on a later visit, never in the same one (the visit is claimed below).
+  if (!dismissed.has("moved_board_actions")) {
+    if (input.boardActionsOnScreen) candidates.push({ kind: "moved", key: "moved_board_actions" });
+  } else if (!dismissed.has("moved_view") && input.viewMenuOnScreen) {
+    candidates.push({ kind: "moved", key: "moved_view" });
   }
   if (role === "member" || role === "collaborator") {
     const tip = input.onlyColumnId === null ? null : pickTip(board, dismissed, input);
@@ -168,8 +183,10 @@ export function useFirstMeetMessage(args: {
   onUserUpdated?: (user: User) => void;
   upgradeLinesLive?: boolean;
   onlyColumnId?: number | null;
+  boardActionsOnScreen?: boolean;
+  viewMenuOnScreen?: boolean;
 }): UseFirstMeetMessage {
-  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId } = args;
+  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen } = args;
   const tourRunning = useOnboardingTourRunning();
   const userId = currentUser?.id ?? null;
   const [visit, setVisit] = useState<VisitState>(() => (userId === null ? {} : readVisit(userId)));
@@ -185,7 +202,8 @@ export function useFirstMeetMessage(args: {
 
   const message = useMemo(() => pickFirstMeetMessage({
     board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
-  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId]);
+    boardActionsOnScreen, viewMenuOnScreen,
+  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen]);
 
   // The first message on screen claims the visit.
   useEffect(() => {

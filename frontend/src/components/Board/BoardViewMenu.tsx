@@ -12,6 +12,7 @@ import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnounc
 import type { CardDensity } from "../../types";
 import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { SHOW_AS_LABEL } from "./movedHereText";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 
@@ -78,7 +79,6 @@ interface Props {
   laneExampleCount?: number | null;
 }
 
-const SHOW_AS_LABEL: Record<BoardShowMode, string> = { cards: "Cards", children: "Children", matrix: "Matrix" };
 
 /** The child-board glyph: a board with a smaller board under it. Decorative; the trigger's name carries the count. */
 function ChildBoardGlyph() {

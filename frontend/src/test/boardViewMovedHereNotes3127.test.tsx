@@ -1,16 +1,19 @@
 /**
- * BoardView wiring for the one-time "Moved here" notes (#3127): the real hook (setup.ts stubs it everywhere else),
- * what opening Board actions or View spends, that a note is never spent unseen, Esc order, the tour hold-back and
- * the phone flag on the View note.
+ * BoardView wiring for the one-time "Moved here" notes (#3127), now first-meet messages decided by #3201's
+ * `useFirstMeetMessage`: what opening Board actions or View spends, that a note is never spent unseen, Esc order,
+ * the tour hold-back, the phone flag on the View note, and that a column tip never shows with a note.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.unmock('../hooks/useMovedHereNotes') // setup.ts stubs the hook for every other file
+const mockDismiss = vi.hoisted(() => vi.fn())
+vi.mock('../api/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/auth')>()),
+  dismissNotice: (...a: unknown[]) => mockDismiss(...a),
+}))
 import React from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEscapeStack } from '../hooks/useEscapeStack'
-import { MOVED_HERE_KEY } from '../hooks/useMovedHereNotes'
 import { markOnboardingTourRunning } from '../utils/onboardingTourRunning'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
 import BoardView from '../components/Board/BoardView'
@@ -284,18 +287,22 @@ function defaultContext(overrides: Partial<BoardContextType> = {}): BoardContext
 
 
 
-function setBoard() {
-  mockBoardContextValue = defaultContext({ board: makeBoard() })
+function setBoard(overrides: Partial<BoardFull> = {}) {
+  mockBoardContextValue = defaultContext({ board: makeBoard(overrides) })
 }
-const stored = () => JSON.parse(localStorage.getItem(MOVED_HERE_KEY) ?? 'null')
-const boardNote = () => screen.queryByTestId('moved-here-board-actions')
-const viewNote = () => screen.queryByTestId('moved-here-view')
+/** An account that knew the old toolbar: the server lists only what it dismissed (plus the upgrade lines, off here). */
+const knewOldToolbar = (dismissed: string[] = []) => ({ ...fakeUser, dismissed_notices: ['upgrade_line', 'upgrade_line_admin', ...dismissed] }) as User
+const retired = () => mockDismiss.mock.calls.map((c) => c[0])
+const newVisit = () => sessionStorage.clear()
+const boardNote = () => screen.queryByTestId('moved-here-moved_board_actions')
+const viewNote = () => screen.queryByTestId('moved-here-moved_view')
 const viewButton = () => screen.getByRole('button', { name: 'View' })
 const boardActionsButton = () => screen.getByRole('button', { name: /Board actions/ })
 
 describe('BoardView — Moved here notes (#3127)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockDismiss.mockResolvedValue(undefined)
     mockSearchParams = new URLSearchParams()
     localStorage.clear()
     sessionStorage.clear()
@@ -305,39 +312,89 @@ describe('BoardView — Moved here notes (#3127)', () => {
     setBoard()
   })
 
-  it('opening Board actions spends its note and persists it; View follows', async () => {
-    render(<BoardView />)
-    expect(boardNote()).toBeInTheDocument()
+  it('a new account (the server lists the notes as dismissed) and an older server (no list) see no note', () => {
+    const { unmount } = render(<BoardView currentUser={{ ...fakeUser, dismissed_notices: ['moved_board_actions', 'moved_view', 'upgrade_line', 'upgrade_line_admin'] } as User} />)
+    expect(boardNote()).toBeNull()
+    expect(viewNote()).toBeNull()
+    unmount()
+    render(<BoardView currentUser={fakeUser} />)
+    expect(boardNote()).toBeNull()
+  })
+
+  it('an admin gets the issue copy; opening Board actions spends its note, and View follows on the next visit only', async () => {
+    const { unmount } = render(<BoardView currentUser={knewOldToolbar()} onRenameBoard={vi.fn()} />)
+    expect(boardNote()).toHaveTextContent(/Rename board, Board settings \(.+\), Export board and Full history are in Board actions now\. Shows once\./)
     expect(viewNote()).toBeNull()
     await userEvent.click(boardActionsButton())
-    await waitFor(() => expect(stored()).toEqual(['board-actions']))
+    await waitFor(() => expect(retired()).toEqual(['moved_board_actions']))
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(viewNote()).toBeInTheDocument())
+    expect(viewNote()).toBeNull() // one first-meet message per visit
+    unmount()
+    newVisit()
+    render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
+    expect(viewNote()).toHaveTextContent('Cards and Matrix are under Show as in View now. Press M to switch.')
+  })
+
+  it('a member is not told that admin-only items moved', () => {
+    setBoard({ current_user_role: 'member', members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }] })
+    render(<BoardView currentUser={knewOldToolbar()} />)
+    expect(boardNote()).toHaveTextContent('Export board and Full history are in Board actions now.')
+    expect(boardNote()).not.toHaveTextContent(/Rename board|Board settings/)
+  })
+
+  it('a column tip and a Moved here note never show together', async () => {
+    const tracked = { ...makeBoard().columns[0], tracks: [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }] }
+    setBoard({ current_user_role: 'member', members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }], columns: [tracked] as BoardFull['columns'], cards_can_have_children: true })
+    const tip = () => screen.queryByText(/has a track: Design/)
+    const first = render(<BoardView currentUser={knewOldToolbar()} />)
+    expect(boardNote()).toBeInTheDocument()
+    expect(tip()).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    // The visit was the note's: the waiting tip does not take its place.
+    expect(boardNote()).toBeNull()
+    expect(tip()).toBeNull()
+    first.unmount()
+    newVisit()
+    const second = render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
+    expect(viewNote()).toBeInTheDocument()
+    expect(tip()).toBeNull()
+    second.unmount()
+    newVisit()
+    render(<BoardView currentUser={knewOldToolbar(['moved_board_actions', 'moved_view'])} />)
+    expect(tip()).toBeInTheDocument()
+    expect(boardNote()).toBeNull()
+    expect(viewNote()).toBeNull()
   })
 
   it('opening View while the Board actions note is up does not spend the View note unseen', async () => {
-    render(<BoardView />)
+    render(<BoardView currentUser={knewOldToolbar()} />)
     expect(boardNote()).toBeInTheDocument()
     await userEvent.click(viewButton())
     await userEvent.keyboard('{Escape}')
-    expect(stored()).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Got it' }))
-    await waitFor(() => expect(viewNote()).toBeInTheDocument())
+    expect(retired()).toEqual([])
+    expect(boardNote()).toBeInTheDocument()
   })
 
-  it('opening View while its note is current dismisses and persists it', async () => {
-    localStorage.setItem(MOVED_HERE_KEY, JSON.stringify(['board-actions']))
-    render(<BoardView />)
+  it('opening View while its note is up spends it, and Got it returns focus to the trigger', async () => {
+    const { unmount } = render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
     expect(viewNote()).toBeInTheDocument()
     await userEvent.click(viewButton())
-    await waitFor(() => expect(stored()).toEqual(['board-actions', 'view']))
+    await waitFor(() => expect(retired()).toEqual(['moved_view']))
     expect(viewNote()).toBeNull()
+    unmount()
+    newVisit()
+    mockDismiss.mockClear()
+    render(<BoardView currentUser={knewOldToolbar()} />)
+    screen.getByRole('button', { name: 'Got it' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(retired()).toEqual(['moved_board_actions'])
+    expect(document.activeElement).toBe(boardActionsButton())
   })
 
   it('opening Board actions while the tour holds the notes back spends nothing', async () => {
     const release = markOnboardingTourRunning()
     try {
-      render(<BoardView />)
+      render(<BoardView currentUser={knewOldToolbar()} />)
       expect(boardNote()).toBeNull()
       await userEvent.click(boardActionsButton())
       await waitFor(() => expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument())
@@ -345,32 +402,32 @@ describe('BoardView — Moved here notes (#3127)', () => {
     } finally {
       act(() => release())
     }
-    expect(stored()).toBeNull()
+    expect(retired()).toEqual([])
     await waitFor(() => expect(boardNote()).toBeInTheDocument())
   })
 
   it('opening View while the tour holds the notes back spends nothing', async () => {
-    localStorage.setItem(MOVED_HERE_KEY, JSON.stringify(['board-actions']))
     const release = markOnboardingTourRunning()
     try {
-      render(<BoardView />)
+      render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
       await userEvent.click(viewButton())
       await userEvent.keyboard('{Escape}')
     } finally {
       act(() => release())
     }
-    expect(stored()).toEqual(['board-actions'])
+    expect(retired()).toEqual([])
     await waitFor(() => expect(viewNote()).toBeInTheDocument())
   })
 
-  it('the View note gets phone on a phone and not on desktop', () => {
-    localStorage.setItem(MOVED_HERE_KEY, JSON.stringify(['board-actions']))
+  it('the View note gets phone on a phone (no key hints) and not on desktop', () => {
+    setBoard({ cards_can_have_children: true })
     env.phone = true
-    const { unmount } = render(<BoardView />)
+    const { unmount } = render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
     expect(viewNote()).toHaveAttribute('data-align', 'right')
+    expect(viewNote()).not.toHaveTextContent(/Press M|Esc closes/)
     unmount()
     env.phone = false
-    render(<BoardView />)
+    render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
     expect(viewNote()).toHaveAttribute('data-align', 'left')
   })
 
@@ -380,25 +437,24 @@ describe('BoardView — Moved here notes (#3127)', () => {
       useEscapeStack(() => { if (!open) return false; setOpen(false) }, 25)
       return open ? <div data-testid="facet-open" /> : null
     }
-    render(<><BoardView /><Facet /></>)
+    render(<><BoardView currentUser={knewOldToolbar()} /><Facet /></>)
     expect(boardNote()).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByTestId('facet-open')).toBeNull()
     expect(boardNote()).toBeInTheDocument()
-    expect(stored()).toBeNull()
+    expect(retired()).toEqual([])
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(boardNote()).toBeNull())
-    expect(stored()).toEqual(['board-actions'])
+    expect(retired()).toEqual(['moved_board_actions'])
   })
 
   it('Esc closes an open View menu before its note; the menu opening is what spends the shown note', async () => {
-    localStorage.setItem(MOVED_HERE_KEY, JSON.stringify(['board-actions']))
-    render(<BoardView />)
+    render(<BoardView currentUser={knewOldToolbar(['moved_board_actions'])} />)
     expect(viewNote()).toBeInTheDocument()
     await userEvent.click(viewButton())
     expect(screen.getByRole('dialog', { name: 'View options' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
-    expect(stored()).toEqual(['board-actions', 'view'])
+    expect(retired()).toEqual(['moved_view'])
   })
 })

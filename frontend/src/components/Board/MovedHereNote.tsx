@@ -1,20 +1,31 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { MOVED_HERE_COPY, type MovedHereId } from "../../hooks/useMovedHereNotes";
+import type { MovedKey } from "../../hooks/useFirstMeetMessage";
+import { buttonClasses } from "../Page/buttonClasses";
 
 /** Esc dismisses the note after every open menu, drawer and dialog, but before the view toggle and the page-level "go back" (#3127). */
 const MOVED_HERE_ESCAPE_PRIORITY = 16;
 
 /**
  * A one-time "Moved here" callout (#3127): 280px, 8px under its trigger with a notch, and right-aligned under the
- * trigger on a phone. The caller renders it inside a `relative` wrapper around the trigger. `role="status"` and
- * polite, so it is announced without moving focus; it never takes focus. Esc or "Got it" dismisses it.
+ * trigger on a phone. Which note shows, and when, is `useFirstMeetMessage`'s call (one first-meet message per visit);
+ * this only draws it. The caller renders it inside a `relative` wrapper around the trigger. `role="status"` and
+ * polite, so it is announced without moving focus; it never takes focus. Esc or "Got it" dismisses it, and a
+ * dismissal made from inside the note (Got it, or Esc while Got it has focus) returns focus to the trigger, the
+ * wrapper's `aria-haspopup` button, so keyboard focus never drops to the page.
  */
-export default function MovedHereNote({ id, phone, onDismiss }: { id: MovedHereId; phone: boolean; onDismiss: () => void }) {
+export default function MovedHereNote({ id, text, phone, onDismiss }: { id: MovedKey; text: string; phone: boolean; onDismiss: () => void }) {
   const labelId = useId();
-  useEscapeStack(() => { onDismiss(); }, MOVED_HERE_ESCAPE_PRIORITY);
   const noteRef = useRef<HTMLDivElement>(null);
   const notchRef = useRef<HTMLSpanElement>(null);
+  const dismiss = () => {
+    const note = noteRef.current;
+    const hadFocus = !!note && note.contains(document.activeElement);
+    const trigger = note?.parentElement?.querySelector<HTMLElement>("[aria-haspopup]") ?? null;
+    onDismiss();
+    if (hadFocus) trigger?.focus();
+  };
+  useEscapeStack(() => { dismiss(); }, MOVED_HERE_ESCAPE_PRIORITY);
   // Keep the note inside the viewport at every width: the trigger's wrapper can sit anywhere, so measure the note
   // where it lands and shift it (and counter-shift the notch, so it still points at the trigger).
   useLayoutEffect(() => {
@@ -49,14 +60,11 @@ export default function MovedHereNote({ id, phone, onDismiss }: { id: MovedHereI
     >
       <span ref={notchRef} aria-hidden="true" className={`absolute ${notch} -top-[5px] w-2.5 h-2.5 rotate-45 border-l border-t border-primary-soft bg-raised`} />
       <p id={labelId} className="text-xs font-semibold text-info-on-tint">Moved here</p>
-      <p className="mt-1 text-sm text-fg">{MOVED_HERE_COPY[id]}</p>
+      <p className="mt-1 text-sm text-fg">{text}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs text-fg-secondary">Doesn't take focus · Esc closes</span>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="h-8 px-2 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
+        {/* No key hint on a phone (shell-and-navigation § Phones): Esc is the desktop half of the line. */}
+        <span className="text-xs text-fg-secondary">{phone ? "Doesn't take focus" : "Doesn't take focus · Esc closes"}</span>
+        <button type="button" onClick={dismiss} className={buttonClasses("quiet")}>
           Got it
         </button>
       </div>

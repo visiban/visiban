@@ -34,6 +34,8 @@ function writeHintSeen() {
 }
 
 export interface BoardChromeMenuProps {
+  /** #3127: hold the "Board tabs moved here" hint (unseen) while the onboarding tour or a first-meet message is up. */
+  holdHint?: boolean;
   view: TabName | "history";
   showLens: boolean;
   canExport: boolean;
@@ -84,9 +86,12 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
       if (root.contains(active) || panel?.contains(active)) onUnmountWithFocusRef.current?.();
     };
   }, []);
+  // #3127: the hint is a first-encounter note like the first-meet messages, so it waits while the tour or a first-meet
+  // message is on screen (`holdHint`) and is only marked seen once it has actually shown.
+  const hintShown = hint && !props.holdHint;
   useEffect(() => {
-    if (hint) writeHintSeen();
-  }, [hint]);
+    if (hintShown) writeHintSeen();
+  }, [hintShown]);
   useEffect(() => {
     if (open) setHint(false);
   }, [open]);
@@ -117,7 +122,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
         triggerTitle="Board tabs and actions"
         triggerTestId="board-chrome-menu-trigger"
         // The live state is the trigger's description, never its name, so the name stays "Board menu" in every state.
-        triggerDescribedBy={hint ? `${liveId} ${hintId}` : liveId}
+        triggerDescribedBy={hintShown ? `${liveId} ${hintId}` : liveId}
         externalOpen={open}
         onExternalOpenChange={onOpenChange}
         footer={
@@ -138,7 +143,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
         }
       />
       <span id={liveId} className="sr-only">{live.text}</span>
-      {hint && (
+      {hintShown && (
         <div
           id={hintId}
           role="note"
