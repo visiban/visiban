@@ -137,7 +137,7 @@ Each swimlane value has a **Show on public share links** checkbox under **Public
 What a share-link visitor sees:
 
 - **The whole swimlane, always.** The share page has no filter, and a value set to follow the board filter still counts every card in the swimlane there. Its card scope still applies: a value over open cards or over one label counts only those cards.
-- **The label and the number format** (prefix, suffix and decimals). Field names are not shown, and no other field, card field value or setting is.
+- **The label and the number format** (prefix, suffix and decimals). A value with no label of its own is shown under its field's name; no other field name is shown, and no other field, card field value or setting is.
 - **Swimlane values only.** Summary widgets are never shown on a share link, and the setting cannot be turned on for one.
 - **The value as of the visit.** The share page does not update live; turning the setting off, deleting the value or turning the link off takes effect on the next visit.
 
