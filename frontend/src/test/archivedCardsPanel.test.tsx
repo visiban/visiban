@@ -209,12 +209,23 @@ describe('ArchivedCardsPanel — Escape and restore refusals', () => {
     await userEvent.click(screen.getByText('Unarchive'))
 
     expect(
-      await screen.findByText('Old feature: WIP limit reached: "Backlog" is at its limit of 3 cards (3 active).'),
+      await screen.findByText('Old feature: WIP limit reached: "Backlog" is at its limit of 3 cards (3 active). Move a card out of "Backlog" first, or raise the limit in Column settings.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('WIP limit reached')
     expect(screen.getByText('Old feature')).toBeInTheDocument()
     expect(screen.getByText('Unarchive')).toBeEnabled()
     expect(onUnarchived).not.toHaveBeenCalled()
+  })
+
+  it('tells a member to ask a board admin, since they cannot raise the limit (#3231)', async () => {
+    mockGetArchivedCards.mockResolvedValue(makePage([archivedCard]))
+    mockUnarchiveCard.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'Backlog', current_count: 3, wip_limit: 3 } },
+    })
+    render(<ArchivedCardsPanel board={{ ...fakeBoard, current_user_role: 'member' }} onClose={vi.fn()} onUnarchived={vi.fn()} currentUser={archivedCard.created_by as never} />)
+    await waitFor(() => screen.getByText('Old feature'))
+    await userEvent.click(screen.getByText('Unarchive'))
+    expect(await screen.findByText(/ask a board admin to raise the limit\.$/)).toBeInTheDocument()
   })
 
   it('shows the weight-limit reason when restore is refused on weight', async () => {
@@ -233,7 +244,7 @@ describe('ArchivedCardsPanel — Escape and restore refusals', () => {
     await userEvent.click(screen.getByText('Unarchive'))
     expect(
       await screen.findByText(
-        'Old feature: Weight limit reached: "Backlog" has 4 weight — adding this card (+2) would reach 6 of 5.',
+        'Old feature: Weight limit reached: "Backlog" has 4 weight — adding this card (+2) would reach 6 of 5. Move a card out of "Backlog" first, or raise the limit in Column settings.',
       ),
     ).toBeInTheDocument()
   })

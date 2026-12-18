@@ -617,6 +617,17 @@ describe('CardSummary', () => {
       expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
     })
 
+    it('gives a member with no override the soft next step (#3231)', async () => {
+      await refuse({ board: { ...board, current_user_role: 'member' } as unknown as BoardFull, onForceMoveCard: vi.fn() })
+      expect(screen.getByText('Move a card out of "Prospect" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
+    })
+
+    it('gives a hard limit the hard next step (#3231)', async () => {
+      const hard = axiosRefusal({ code: 'wip_hard_blocked', column_name: 'Prospect', wip_limit: 2, current_count: 2 })
+      await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: hard }) })
+      expect(screen.getByText('To unblock, move a card out of "Prospect", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+    })
+
     it('never offers it for a hard limit', async () => {
       const hard = axiosRefusal({ code: 'wip_hard_blocked', column_name: 'Prospect', wip_limit: 2, current_count: 2 })
       await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: hard }) })

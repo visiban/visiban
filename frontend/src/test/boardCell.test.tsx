@@ -504,11 +504,24 @@ describe('BoardCell', () => {
     await user.click(screen.getByRole('button', { name: 'Add card' }))
 
     expect(
-      await screen.findByText('Column at capacity — no exceptions: "To Do" is at its limit of 1 card (1 active).'),
+      await screen.findByText('Column at capacity — no exceptions: "To Do" is at its limit of 1 card (1 active). To unblock, move a card out of "To Do", or ask an admin to raise the WIP limit.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Failed to add card.')).not.toBeInTheDocument()
     expect(props.onCardAdded).not.toHaveBeenCalled()
     expect(screen.getByDisplayValue('New Card')).toBeInTheDocument()
+  })
+
+  // #3231 — the inline add has no force action, so an admin is pointed at the limit settings.
+  it('points a board admin at Column settings, not at "an admin", when create is refused', async () => {
+    mockCreateCard.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'wip_hard_blocked', column_name: 'To Do', current_count: 1, wip_limit: 1 } },
+    })
+    render(<BoardCell {...defaultProps()} canConfigureColumns />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add card to To Do in Customer A' }))
+    await user.type(screen.getByPlaceholderText('Card title…'), 'New Card')
+    await user.click(screen.getByRole('button', { name: 'Add card' }))
+    expect(await screen.findByText(/To unblock, move a card out of "To Do", or raise the limit in Column settings\.$/)).toBeInTheDocument()
   })
 
   it('keeps the generic text for a 409 that is not a limit refusal', async () => {

@@ -851,6 +851,13 @@ describe('BoardView', () => {
     expect(screen.getByText('+ Add column')).toBeInTheDocument()
   })
 
+  it('tells a non-admin who can add columns, with no Add column button (#3231)', () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [], current_user_role: 'member' }) })
+    render(<BoardView {...defaultProps()} />)
+    expect(screen.getByText('No columns yet. A board admin can add them.')).toBeInTheDocument()
+    expect(screen.queryByText('+ Add column')).not.toBeInTheDocument()
+  })
+
   it('shows empty state when no swimlanes', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [] }) })
     render(<BoardView {...defaultProps()} />)

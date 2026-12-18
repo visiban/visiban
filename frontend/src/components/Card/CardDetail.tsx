@@ -22,7 +22,7 @@ import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
-import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal } from "../Board/moveBlockedMessages";
 import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
@@ -1108,7 +1108,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     } catch (err) {
       // save() has already rolled the weight back. Only a limit refusal gets
       // a reason; any other failure keeps the indicator's "Couldn't save".
-      const reason = limitBlockedMessage(err, board.custom_field_definitions);
+      const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
       throw err;
@@ -1693,9 +1693,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
   );
   const canForceMove = softRefusal && canOverride(eligibility);
+  // #3231: overrideHint speaks for self_assigned / other_member; for everyone else (none, and any hard
+  // limit) a limit refusal falls back to the shared next step, which is null for admin and assignee.
+  const limitStep = moveRefusal !== null ? limitNextStep(moveRefusal, eligibility) : null;
   const forceHint = softRefusal
-    ? overrideHint(eligibility)
-    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
+    ? overrideHint(eligibility) ?? limitStep
+    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : limitStep;
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its

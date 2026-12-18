@@ -39,7 +39,7 @@ import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice 
 import { BoardPreviewBanner } from "./BoardPreviewBanner";
 import { PreviewAsDialog } from "./PreviewAsDialog";
 import { PREVIEW_READ_ONLY_REASON, previewBoard } from "../../utils/boardPreview";
-import { noMatchLine } from "./boardStateCopy";
+import { noColumnsSentence, noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
 import { useIsStale } from "../../hooks/useIsStale";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
@@ -6229,7 +6229,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {/* Empty state: no columns */}
           {board.columns.length === 0 && (
             <div className="flex flex-col items-center justify-center h-64 gap-3 text-fg-tertiary">
-              <p className="text-sm">No columns — add one to continue.</p>
+              <p className="text-sm">{noColumnsSentence(isAdmin)}</p>
               {isAdmin && (
                 <button
                   onClick={() => setShowAddColumn(true)}

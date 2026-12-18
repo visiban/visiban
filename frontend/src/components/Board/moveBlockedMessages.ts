@@ -5,6 +5,7 @@
  */
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { EntryUnmetItem } from "../../types";
+import type { OverrideEligibility } from "../../utils/forceOverride";
 import { formatComparisonOperand, type OperandField } from "../../utils/entryRequirementsEditor";
 import { formatGroupedExact } from "../../utils/exactNumber";
 
@@ -116,16 +117,35 @@ const LIMIT_REFUSAL_CODES = new Set<string>([
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
 ]);
 
+/** The container a limit refusal is on: the column, or the swimlane for the three swimlane codes (#3231). */
+function limitContainer(error: LimitRefusal): string {
+  return error.code.startsWith("swimlane_") ? (error as { swimlane_name: string }).swimlane_name : (error as { column_name: string }).column_name;
+}
+
+export const NEXT_STEP_HARD = (name: string) => `To unblock, move a card out of "${name}", or ask an admin to raise the WIP limit.`;
+export const NEXT_STEP_SOFT_NO_OVERRIDE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to move it anyway.`;
+export const NEXT_STEP_SOFT_INLINE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to raise the limit.`;
+/** Inline add/restore have no force action, so a board admin is pointed at the limit's settings: Column settings, or Edit swimlane for a swimlane limit. */
+export const NEXT_STEP_SOFT_INLINE_ADMIN = (name: string, swimlane = false) => `Move a card out of "${name}" first, or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
+export const NEXT_STEP_HARD_INLINE_ADMIN = (name: string, swimlane = false) => `To unblock, move a card out of "${name}", or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
+
+/**
+ * The one next-step sentence for a limit refusal, shared by the toast and the inline add/restore
+ * surfaces so they cannot disagree (#3231). Null when the viewer has a Move anyway button (admin,
+ * assignee) or when `overrideHint` already names who to ask (self_assigned, other_member).
+ */
+export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibility, isAdmin = false): string | null {
+  const name = limitContainer(error);
+  const swimlane = error.code.startsWith("swimlane_");
+  // `isAdmin` applies to the inline path only (no eligibility): those surfaces have no force action.
+  if (isHardLimit(error.code)) return isAdmin && !eligibility ? NEXT_STEP_HARD_INLINE_ADMIN(name, swimlane) : NEXT_STEP_HARD(name);
+  if (!eligibility) return isAdmin ? NEXT_STEP_SOFT_INLINE_ADMIN(name, swimlane) : NEXT_STEP_SOFT_INLINE(name);
+  return eligibility.kind === "none" ? NEXT_STEP_SOFT_NO_OVERRIDE(name) : null;
+}
+
 /** True for the hard WIP refusals, which no role can override. */
 export function isHardLimit(code: string): boolean {
   return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked";
-}
-
-/** What a hard refusal is on, for the resolution hint: the column or the row. */
-export function hardLimitContainer(error: MoveBlockedError): string | null {
-  if (error.code === "wip_hard_blocked") return error.column_name;
-  if (error.code === "swimlane_wip_hard_blocked") return error.swimlane_name;
-  return null;
 }
 
 export function toastTitle(error: MoveBlockedError): string {
@@ -155,12 +175,13 @@ export function toastTitle(error: MoveBlockedError): string {
  * limit codes, so callers keep their existing generic message for every other
  * failure. No override is offered: the inline surfaces have no force action.
  */
-export function limitBlockedMessage(err: unknown, fields?: UnmetFields): string | null {
+export function limitBlockedMessage(err: unknown, fields?: UnmetFields, withNextStep = true, isAdmin = false): string | null {
   const entry = entryRefusal(err);
   if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}`;
   const data = limitRefusal(err);
   if (data === null) return null;
-  return `${toastTitle(data)}: ${toastBody(data)}`;
+  const next = withNextStep ? limitNextStep(data, undefined, isAdmin) : null;
+  return `${toastTitle(data)}: ${toastBody(data)}${next ? ` ${next}` : ""}`;
 }
 
 /** The typed 409 body of an entry-requirements refusal (#1923), or null for anything else. */

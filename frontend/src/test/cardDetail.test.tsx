@@ -922,6 +922,8 @@ describe('CardDetail', () => {
         'Weight limit reached: "To Do" has 3 weight — adding this card (+2) would reach 5 of 4.',
       ),
     ).toBeInTheDocument()
+    // A weight raise is not a move: no "move a card out" next step (#3231).
+    expect(screen.queryByText(/Move a card out of/)).not.toBeInTheDocument()
     expect(screen.getByText('1')).toBeInTheDocument()
     // The reason is set in saveWeight's catch, one microtask before runSave
     // marks the autosave status "error". Let the rejected save fully settle
@@ -3647,6 +3649,14 @@ describe('CardDetail', () => {
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
         expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
+      })
+
+      it('a member with no override path gets the soft next step, a hard limit the hard one (#3231)', async () => {
+        const { unmount } = await setup({ role: 'member', moveResult: { ok: false, error: axiosFailure(409, wipBody) } })
+        expect(screen.getByText('Move a card out of "In Progress" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
+        unmount()
+        await setup({ moveResult: { ok: false, error: axiosFailure(409, hardBody) } })
+        expect(screen.getByText('To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
       })
 
       it('self-assigned: a hint instead of an override (#1923)', async () => {

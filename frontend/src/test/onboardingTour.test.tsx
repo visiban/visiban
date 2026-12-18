@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 // Mock useEscapeStack before importing the component
 const mockEscapeHandlers: Array<{ fn: () => boolean | void; priority: number }> = []
+const phoneViewport = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phoneViewport.on }))
 vi.mock('../hooks/useEscapeStack', () => ({
   useEscapeStack: (fn: () => boolean | void, priority: number) => {
     // Store handler on mount for testing
@@ -21,7 +23,7 @@ vi.mock('../api/auth', () => ({
 
 import React from 'react'
 import OnboardingTour from '../components/Board/OnboardingTour'
-import { buildTourSteps, placeTooltip } from '../components/Board/onboardingTourSteps'
+import { buildTourSteps, placeTooltip, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH } from '../components/Board/onboardingTourSteps'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
 
@@ -349,6 +351,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     add({ 'data-tour-step': 'history' }, box(10, 300, 70, 20) as () => DOMRect)
   })
   afterEach(() => {
+    phoneViewport.on = false
     els.splice(0).forEach((el) => el.remove())
   })
 
@@ -369,6 +372,43 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     fireEvent.click(screen.getByText('Next'))
     await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
   }
+
+  it('on a phone the move clause names Move to… only, with no drag (#3231)', async () => {
+    phoneViewport.on = true
+    member()
+    await toCardStep()
+    expect(document.body.textContent).toContain(`To change its status, ${TOUR_MOVE_PHONE}.`)
+    expect(screen.queryByText(/drag/)).toBeNull()
+  })
+
+  it('a wide coarse pointer is told to press and hold (#3231)', async () => {
+    const mm = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia
+    try {
+      member()
+      await toCardStep()
+      expect(screen.getByText(/To change its status, press and hold it, then drag it to another column/)).toBeTruthy()
+    } finally {
+      window.matchMedia = mm
+    }
+  })
+
+  it('no cards: the tour skips Open a card and reaches History without a hang (#3231)', async () => {
+    document.querySelector('[data-tour-step="card"]')!.remove()
+    member()
+    fireEvent.click(screen.getByText('Next'))
+    fireEvent.click(screen.getByText('Next'))
+    await waitFor(() => expect(screen.getByText('Step 5 of 8')).toBeTruthy())
+    expect(screen.queryByText('Open a card')).toBeNull()
+    expect(screen.queryByText('Add a comment')).toBeNull()
+  })
+
+  it('a collaborator gets no move clause (#3231)', async () => {
+    member({ canMoveCards: false })
+    await toCardStep()
+    expect(screen.getByText('Open a card')).toBeTruthy()
+    expect(screen.queryByText(/To change its status/)).toBeNull()
+  })
 
   it('a member gets 8 steps; Open card opens the spotlit card, then Add a comment spotlights the comment box', async () => {
     const props = member()
@@ -600,5 +640,16 @@ describe('buildTourSteps copy (#3183)', () => {
     const steps = buildTourSteps({ canComment: true, canMoveCards: true })
     expect(steps.find((s) => s.id === 'swimlane')!.body).toMatch(/press C while hovering it\. Open Lanes in the toolbar/)
     expect(steps.map((s) => s.id)).toEqual(['view-tabs', 'swimlane', 'open-card', 'comment-composer', 'history', 'filters', 'live-indicator', 'pan'])
+  })
+})
+
+describe('buildTourSteps move clause (#3231)', () => {
+  const body = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'open-card')!.body
+  it('phone beats coarse beats mouse', () => {
+    const base = { canComment: true, canMoveCards: true }
+    expect(body({ ...base, phone: true, coarsePointer: true })).toContain(`To change its status, ${TOUR_MOVE_PHONE}.`)
+    expect(body({ ...base, coarsePointer: true })).toContain(`To change its status, ${TOUR_MOVE_TOUCH}.`)
+    expect(body(base)).toContain(`To change its status, ${TOUR_MOVE_MOUSE}.`)
+    expect(body({ ...base, phone: true })).not.toMatch(/drag/)
   })
 })

@@ -7,7 +7,7 @@ import { canOverride, overrideHint, overrideLabel, type OverrideEligibility } fr
 import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import OverrideReasonForm from "./OverrideReasonForm";
-import { entryRequirementCount, hardLimitContainer, isHardLimit, toastBody, toastTitle, type UnmetFields } from "./moveBlockedMessages";
+import { entryRequirementCount, isHardLimit, limitNextStep, toastBody, type LimitRefusal, toastTitle, type UnmetFields } from "./moveBlockedMessages";
 import { LimitMark } from "../Common/StatusIcons";
 
 interface Props {
@@ -50,7 +50,7 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   // no-override condition and the severity glyph are tracked separately.
   const noOverride = hardBlocked || error.code === "maintenance_mode" || error.code === "move_failed";
   const versionConflict = error.code === "version_conflict";
-  const hardContainer = hardLimitContainer(error);
+  const isLimit = "wip_limit" in error || "weight_limit" in error;
   // Other limits the same move tripped (#1150): the server names only the
   // strictest, so the second line names the rest from board state.
   const also = "also" in error ? error.also ?? [] : [];
@@ -59,8 +59,8 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   // is on; permission_denied has no actionable hint beyond the body text.
   const hint = entryHard
     ? "No one can override this column's requirements."
-    : !versionConflict && noOverride && hardContainer !== null
-      ? `To unblock, move a card out of ${hardContainer}, or ask an admin to raise the WIP limit.`
+    : !versionConflict && isLimit
+      ? limitNextStep(error as LimitRefusal, eligibility)
       : null;
   const overridable = !versionConflict && !noOverride;
   const actionLabel = overridable && canOverride(eligibility) ? overrideLabel(eligibility) : null;

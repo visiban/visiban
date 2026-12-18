@@ -126,3 +126,11 @@ describe('board state emphasis (#2450)', () => {
     expect(screen.getByTestId('board-no-match')).toHaveClass('py-4')
   })
 })
+
+describe('noColumnsSentence (#3231)', () => {
+  it('tells an admin how to start and anyone else who can', async () => {
+    const { noColumnsSentence } = await import('../components/Board/boardStateCopy')
+    expect(noColumnsSentence(true)).toBe('No columns yet. Add one to get started.')
+    expect(noColumnsSentence(false)).toBe('No columns yet. A board admin can add them.')
+  })
+})

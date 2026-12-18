@@ -11,6 +11,7 @@ import UnavailableChildBoards from "./UnavailableChildBoards";
 import ModalWrapper from "../shared/ModalWrapper";
 import SelectDropdown from "../Common/SelectDropdown";
 import HelpLink from "../Common/HelpLink";
+import { limitBlockedMessage } from "../Board/moveBlockedMessages";
 
 interface Props {
   /** The parent card and the board it is on. */
@@ -58,6 +59,9 @@ function refusal(err: unknown): { text: string; refetch: boolean } {
       if (first) return { text: first, refetch: true };
     }
   }
+  // A child lands in the parent's board column, which can be at its limit (#3231): name the cause and next step.
+  const limit = limitBlockedMessage(err);
+  if (limit) return { text: limit, refetch: false };
   return { text: "Couldn't add the child. Try again.", refetch: false };
 }
 
