@@ -244,7 +244,7 @@ export default function App() {
                   {/* Fallback bar: only while no page header is mounted (a route
                       still loading), so there is always a way into the drawer. */}
                   {headerCount === 0 && (
-                    <div data-testid="shell-fallback-bar" className="flex items-center gap-3 px-4 max-sm:px-1 h-14 max-sm:h-12 bg-sunken border-b border-line shrink-0">
+                    <div data-testid="shell-fallback-bar" className="flex items-center gap-3 px-4 max-sm:px-1 h-[calc(3.5rem+env(safe-area-inset-top))] max-sm:h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-sunken border-b border-line shrink-0">
                       <button type="button"
                         // Set-only ref: this bar unmounts as a header mounts, and a
                         // plain ref would null the header's button on the way out.

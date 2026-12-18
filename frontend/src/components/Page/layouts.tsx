@@ -207,7 +207,7 @@ export function BrandTile({ size = "md", decorative = false }: { size?: "sm" | "
 export function CenteredLayout({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
     <div data-layout="centered" data-testid={testId} className="min-h-screen bg-page flex justify-center sm:items-center">
-      <main className="w-full px-4 py-8 sm:max-w-[380px] sm:px-0">
+      <main className="w-full px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:max-w-[380px] sm:px-0">
         <div className="sm:rounded-[10px] sm:border sm:border-line sm:bg-surface sm:p-8 sm:shadow-xl">{children}</div>
       </main>
     </div>
