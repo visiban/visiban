@@ -5,7 +5,8 @@ import { staleCountLabel, type ColumnStaleCount } from "../../utils/columnStaleC
  * "3 stale cards, 1 shown" while filters hide some. The caller renders it only while the column holds a
  * stale card and never on a done column (`staleCountsByColumn` leaves those out). Selecting it shows that
  * column's stale cards at once (a quick filter with its own chip, cleared by Escape or the chip's x).
- * `short`: the count alone ("3 stale") where the header is narrow; the accessible name is always whole.
+ * `phone`: the phone header's 44px target with the whole label. Elsewhere a header narrower than 300px
+ * shows the count alone ("3 stale"); the accessible name is always whole.
  */
 export default function ColumnStaleCountButton({ columnName, count, onShow, phone = false }: {
   columnName: string;

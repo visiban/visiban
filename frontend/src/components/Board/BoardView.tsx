@@ -3540,14 +3540,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
-  // #3174: stale cards per column ("3 stale cards, 1 shown" counts what the filters leave on screen).
-  const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, chipFilteredCardIds), [board.cards, board.columns, chipFilteredCardIds]);
+  // #3174: the quick filter follows its column. Once the column is gone (deleted here or by someone else) the
+  // chip and its Escape listener go with it, so the filter must too: it would otherwise hold the board on an
+  // empty set with nothing left to clear it from. `activeStaleColumnId` drops it in the same render, and the
+  // effect forgets the id.
   const staleColumn = staleColumnId === null ? undefined : board.columns.find((c) => c.id === staleColumnId);
+  const activeStaleColumnId = staleColumn?.id ?? null;
+  useEffect(() => {
+    if (staleColumnId !== null && activeStaleColumnId === null) setStaleColumnId(null);
+  }, [staleColumnId, activeStaleColumnId]);
   // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
   const filteredCardIds: Set<number> | null = useMemo(() => {
-    if (staleColumnId === null) return chipFilteredCardIds;
-    return new Set(board.cards.filter((c) => c.column === staleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
-  }, [chipFilteredCardIds, staleColumnId, board.cards]);
+    if (activeStaleColumnId === null) return chipFilteredCardIds;
+    return new Set(board.cards.filter((c) => c.column === activeStaleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
+  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]);
+  // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
+  // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
+  const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
   // #1851 — swimlane values on the bands, always from the server. "Shown" is every card left on
   // screen: the Filter panel, Show chips and search text all count (owner decision 3, 2026-11-27).
   const valuesFilterActive = filteredCardIds !== null;
