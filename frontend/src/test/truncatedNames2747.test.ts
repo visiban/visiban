@@ -88,7 +88,8 @@ const ALLOWED: Record<string, number> = {
   // The title does not offer the clipped text.
   'components/Common/SelectDropdown.tsx': 1, // title is the disabled reason, not the selected label
   // Not user-authored names.
-  'components/Board/BoardCell.tsx': 2, // aria-hidden drag and empty-cell hints
+  'components/Board/BoardCell.tsx': 4, // aria-hidden drag and empty-cell hints (2); the drop-forecast chips (2, #3174), whose full wording is the context menu's sr-only line, Card detail's reason and the refusal note a refused move shows
+  'components/Board/ColumnStaleChip.tsx': 1, // the stale quick-filter chip (#3174); the full column name is in the Clear button's accessible name and on the column header
   'components/Board/Lens/LensProvenanceBanner.tsx': 1,
   'components/Board/SampleGallery.tsx': 1, // built-in sample titles
   'components/Board/flowMetrics/FlowRow.tsx': 1,
