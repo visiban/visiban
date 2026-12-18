@@ -21,6 +21,7 @@ import ChildStateBar from "../Card/ChildStateBar";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { LimitMark, LockIcon } from "../Common/StatusIcons";
+import { activeWipLimit } from "../../utils/wipLimit";
 
 /**
  * Children mode on the Board tab (#2370, planned sections #2550; canvas 6a/6b/7/8 §3): one row per parent, grouped
@@ -710,6 +711,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     // Whole-column counts and the limit meter are the child board's own (artboard 6a); the phone draws the shown column's.
     const columnHead = (col: CardChildrenColumn) => {
       const pct = columnMeterPct(col);
+      // Non-null whenever the meter renders: columnMeterPct is null for no limit (null or 0, #3245).
+      const limit = activeWipLimit(col.wip_limit) ?? 0;
       const shownHere = rows.reduce((n, r) => n + r.children.filter((k) => k.column_id === col.id).length, 0);
       return (
         <>
@@ -718,11 +721,11 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           {pct != null && !col.is_done && (
             <span
               role="meter"
-              aria-label={`${col.name} on ${board.name}: ${col.card_count} of limit ${col.wip_limit}`}
+              aria-label={`${col.name} on ${board.name}: ${col.card_count} of limit ${limit}`}
               aria-valuemin={0}
-              aria-valuemax={col.wip_limit ?? 0}
-              aria-valuenow={Math.min(col.card_count, col.wip_limit ?? 0)}
-              aria-valuetext={`${col.card_count} of limit ${col.wip_limit}${col.card_count > (col.wip_limit ?? 0) ? ", over limit" : ""}`}
+              aria-valuemax={limit}
+              aria-valuenow={Math.min(col.card_count, limit)}
+              aria-valuetext={`${col.card_count} of limit ${limit}${col.card_count > limit ? ", over limit" : ""}`}
               className="mt-1 block h-[3px] w-full overflow-hidden rounded-full bg-surface-active"
             >
               <span className="block h-full bg-primary-emphasis" style={{ width: `${pct}%` }} />

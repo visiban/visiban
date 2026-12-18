@@ -7,6 +7,7 @@ import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import { IntakeNoteIcon } from "./IntakeColumnCallout";
 import ModalWrapper from "../shared/ModalWrapper";
 import { isImeComposing } from "../../utils/imeComposition";
+import { activeWipLimit } from "../../utils/wipLimit";
 
 interface Props {
   boardId: number;
@@ -36,7 +37,8 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
       const column = await createColumn(boardId, {
         name: name.trim(),
         color,
-        wip_limit: wipLimit ? parseInt(wipLimit) : undefined,
+        // 0 is no limit (#3245): sent as none, as the column settings save it.
+        wip_limit: activeWipLimit(parseInt(wipLimit)) ?? undefined,
         weight_limit: weightLimit ? parseInt(weightLimit) : undefined,
       });
       onAdded(column);
