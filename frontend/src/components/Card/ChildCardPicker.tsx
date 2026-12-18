@@ -150,7 +150,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
   const linkDisabled = !selected || submitting || childCandidateReason(selected) !== null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start max-sm:pt-[env(safe-area-inset-top)]">
       <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={() => { if (!submittingRef.current) onClose(); }} />
       <div
         ref={dialogRef}

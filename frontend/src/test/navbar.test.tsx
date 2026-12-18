@@ -177,11 +177,12 @@ describe('Navbar', () => {
     expect(screen.queryByText(/^\d+\.\d+/)).not.toBeInTheDocument()
   })
 
-  it('renders Row 1 as <header role="banner"> with h-14', () => {
+  it('renders Row 1 as <header role="banner"> with a 3.5rem row plus the top inset (#3217)', () => {
     renderNavbar()
     const banner = screen.getByRole('banner')
     expect(banner.tagName).toBe('HEADER')
-    expect(banner.className).toMatch(/\bh-14\b/)
+    expect(banner.className).toContain('h-[calc(3.5rem+env(safe-area-inset-top))]')
+    expect(banner.className).toContain('pt-[env(safe-area-inset-top)]')
     expect(banner.className).toMatch(/bg-sunken/)
   })
 

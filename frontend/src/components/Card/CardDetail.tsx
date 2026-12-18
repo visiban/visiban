@@ -2393,7 +2393,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
             rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
-        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap" : ""}`}>
+        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))]" : ""}`}>
           {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
               a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
               non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
