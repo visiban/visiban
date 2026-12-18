@@ -1,5 +1,6 @@
 import { LINE_DASH } from "../../../utils/chartScale";
 import type { ChartColor } from "../../../utils/chartScale";
+import { activeWipLimit } from "../../../utils/wipLimit";
 import { effectiveLimit, wipCount } from "./flowRowData";
 import type { ReferenceLine } from "../../Common/Chart";
 import type {
@@ -291,9 +292,10 @@ export function columnsOverLimit(
   wipAge: Pick<FlowWipAge, "columns" | "samples">,
   columns: { uid: string; wip_limit: number | null }[],
 ): number {
-  return columns.filter(
-    (column) => !!column.wip_limit && wipCount(wipAge, column.uid) > column.wip_limit,
-  ).length;
+  return columns.filter((column) => {
+    const limit = activeWipLimit(column.wip_limit);
+    return limit !== null && wipCount(wipAge, column.uid) > limit;
+  }).length;
 }
 
 /** Cards in progress past the 85th percentile of cycle time; 0 without a P85. */

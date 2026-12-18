@@ -9,6 +9,7 @@
  * #2705) will add a server-side saved order; nothing here assumes there is none.
  */
 import type { Card, Column, ComputedValueDefinition, ComputedValueResult, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
+import { activeWipLimit } from "./wipLimit";
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
@@ -252,8 +253,9 @@ export function laneSortValue(lane: Swimlane, opt: LaneSortOption, ctx: LaneSort
     case "health": return lane.effective_health_status ?? null;
     case "count": return cardsInLane(lane, ctx).length;
     case "wip": {
-      if (!lane.wip_limit) return null;
-      return laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count / lane.wip_limit;
+      const limit = activeWipLimit(lane.wip_limit);
+      if (limit === null) return null;
+      return laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count / limit;
     }
     case "sum": {
       const fieldId = Number(opt.key.slice(4));
@@ -437,8 +439,9 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
     return band.healthWordShown === false && lane.effective_health_status ? `Health: ${healthLabel(lane.effective_health_status)}` : null;
   }
   if (opt.kind === "wip") {
-    if (band.wipShown || !lane.wip_limit) return null;
-    return `WIP ${laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count} / ${lane.wip_limit}`;
+    const limit = activeWipLimit(lane.wip_limit);
+    if (band.wipShown || limit === null) return null;
+    return `WIP ${laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count} / ${limit}`;
   }
   if (opt.key.startsWith("f:")) {
     const id = Number(opt.key.slice(2));
@@ -453,8 +456,9 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
 
 /** The WIP meter a collapsed band shows while sorted by WIP usage; null for any other sort or a lane with no limit. */
 export function laneSortBandMeter(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext): { count: number; limit: number } | null {
-  if (!opt || opt.kind !== "wip" || !lane.wip_limit) return null;
-  return { count: laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count, limit: lane.wip_limit };
+  const limit = activeWipLimit(lane.wip_limit);
+  if (!opt || opt.kind !== "wip" || limit === null) return null;
+  return { count: laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count, limit };
 }
 
 /**

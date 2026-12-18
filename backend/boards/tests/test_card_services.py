@@ -377,8 +377,9 @@ class WipEnforcementTests(CardServiceTestBase):
         self.board.enforce_wip_limits = False
         self.board.enforce_wip_hard = True
         self.board.save(update_fields=["enforce_wip_limits", "enforce_wip_hard"])
-        self.col_b.wip_limit = 0
+        self.col_b.wip_limit = 1  # a limit of 0 means no limit (#3245)
         self.col_b.save(update_fields=["wip_limit"])
+        self._fill(self.col_b, 1)
         with self.assertRaises(WipHardBlocked):
             self._move()
 
@@ -1294,8 +1295,9 @@ class SideEffectTests(CardServiceTestBase):
     def test_a_rejected_move_broadcasts_nothing_and_fires_no_hook(self):
         self.board.enforce_wip_hard = True
         self.board.save(update_fields=["enforce_wip_hard"])
-        self.col_b.wip_limit = 0
+        self.col_b.wip_limit = 1  # a limit of 0 means no limit (#3245)
         self.col_b.save(update_fields=["wip_limit"])
+        self._fill(self.col_b, 1)
 
         with self.captureOnCommitCallbacks(execute=True):
             with self.assertRaises(WipHardBlocked):

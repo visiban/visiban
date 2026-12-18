@@ -998,11 +998,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       <span role="status" aria-live="polite" className="sr-only">{copied}</span>
       <div aria-hidden="true" className="h-3" />
       {moving && (
+        // Resolve the board fresh: `moving.board` is a copy taken when the dialog opened, so a re-read of
+        // the head (rules changed meanwhile) must reach the open dialog's rules line (#3244).
         <ChildMovePopover
           child={{ ...moving.child, due_date: null }}
-          boardName={moving.board.name}
-          columns={moving.board.columns}
-          board={moving.board}
+          boardName={(boards.get(moving.board.id) ?? moving.board).name}
+          columns={(boards.get(moving.board.id) ?? moving.board).columns}
+          board={boards.get(moving.board.id) ?? moving.board}
           currentUserId={currentUserId}
           error={moveError}
           userTimezone={userTimezone}

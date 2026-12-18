@@ -91,3 +91,18 @@ describe('every WIP reader treats a limit of 0 as no limit (#3245)', () => {
     }
   })
 })
+
+describe('flow-metrics readers treat a stored negative limit as no limit (#3245)', () => {
+  it('effectiveLimit and columnsOverLimit ignore 0 and negative limits', async () => {
+    const { effectiveLimit } = await import('../components/Board/flowMetrics/flowRowData')
+    const { columnsOverLimit } = await import('../components/Board/flowMetrics/flowFormat')
+    expect(effectiveLimit(-2, false)).toBeNull()
+    expect(effectiveLimit(0, false)).toBeNull()
+    expect(effectiveLimit(4, false)).toBe(4)
+    expect(effectiveLimit(4, true)).toBeNull()
+    const wipAge = { columns: [{ column_uid: 'a', wip_count: 9 }], samples: [] } as never
+    expect(columnsOverLimit(wipAge, [{ uid: 'a', wip_limit: -2 }])).toBe(0)
+    expect(columnsOverLimit(wipAge, [{ uid: 'a', wip_limit: 0 }])).toBe(0)
+    expect(columnsOverLimit(wipAge, [{ uid: 'a', wip_limit: 4 }])).toBe(1)
+  })
+})
