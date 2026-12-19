@@ -2895,7 +2895,7 @@ One atomic write, recorded in the board's setting changes.
 | `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts`, or with no kept weight limit that the restore would enforce |
 | `409` | `{"code": "no_enforced_weight_limit", "detail": "..."}`: `card_counts` or `remove` when no weight limit is enforced; nothing changes |
 
-Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)).
+Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+, #3245)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children mode](#get-apiv1boardsidchildren) re-read ping; `remove` and `restore` send none.
 
 ## Swimlanes
 

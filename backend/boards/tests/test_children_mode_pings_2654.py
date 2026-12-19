@@ -368,6 +368,14 @@ class WeightLimitSwitchPingTests(_Fixture):
         frames = self.sent(self._switch)
         self.assertEqual(self.only(frames, CHILDREN, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
 
+    def test_remove_action_pings_nothing(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(pk=self.todo.pk).update(weight_limit=6)
+        frames = self.sent(lambda: client_for(self.owner).post(
+            f"/api/v1/boards/{self.cboard.pk}/weight-limits/", {"action": "remove"}, format="json",
+        ))
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [])
+
     def test_switch_that_changes_no_column_pings_nothing(self):
         Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
         Column.objects.filter(board=self.cboard).update(weight_limit=None)
