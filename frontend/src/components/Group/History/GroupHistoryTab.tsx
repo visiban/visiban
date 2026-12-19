@@ -194,12 +194,12 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef, reloa
                     data-testid={`group-history-entry-${e.id}`}
                     className={`flex gap-4 border-b border-line-subtle px-4 py-3.5 max-sm:flex-col max-sm:gap-1 ${live ? "bg-primary-emphasis/20" : ""}`}
                   >
-                    <time dateTime={e.created_at} className="w-[92px] shrink-0 pt-0.5 text-xs text-fg-tertiary">{when(e.created_at)}</time>
+                    <time dateTime={e.created_at} className="w-[92px] shrink-0 pt-0.5 text-xs text-fg-secondary">{when(e.created_at)}</time>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm text-fg">{summary(e, groupId)}</p>
                       <p className="mt-1 text-xs text-fg-secondary">{detail(e)}</p>
                       {e.event === "group.moved" && countsLine(e) && (
-                        <p className="mt-1 text-xs text-fg-tertiary">{countsLine(e)}</p>
+                        <p className="mt-1 text-xs text-fg-secondary">{countsLine(e)}</p>
                       )}
                     </div>
                     {live && <div className="shrink-0"><UndoButton left={leftFor(e)} onUndo={() => undo(e)} busy={busy} /></div>}
