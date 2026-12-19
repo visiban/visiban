@@ -7,6 +7,7 @@ import {
   allRefusedMessage, archiveCards, assignCards, assignChoices, cardActionEntries, moveCardsToColumn, parseMoveChoice,
   MOVE_ASSIGNED_REASON, OWNER_ONLY_REASON, moveChoices, priorityChoices, setCardsPriority, type CardActionContext, type OwnershipAction,
 } from "../../utils/cardActions";
+import { withMoveRefusalSentence } from "../../utils/cardMoveAccess";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { columnRulesById } from "../../utils/columnRulesLine";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -113,7 +114,9 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   // Same availability the context menu shows for this selection. A button is
   // refused when the client knows every selected card is (role, maintenance,
   // ownership); one card that may go keeps it enabled (#2173).
-  const entries = cardActionEntries(selectedCards, cardActionCtx);
+  // #3236: with ONE can't-move card selected, Move to… names who to ask (the same sentence as the card menu); the button
+  // stays refused (aria-disabled), so the sentence is its reason line rather than a list replacement.
+  const entries = withMoveRefusalSentence(cardActionEntries(selectedCards, cardActionCtx), selectedCards, board, cardActionCtx);
   const { notify: notifyToast } = useToast();
   const entryFor = (id: "move" | "assign" | "priority" | "archive" | "delete") => entries.find((e) => e.id === id)!;
   const deleteEntry = entryFor("delete");

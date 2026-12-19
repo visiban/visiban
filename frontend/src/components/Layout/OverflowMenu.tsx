@@ -31,7 +31,7 @@ export interface OverflowItem {
   onSelect: () => void;
   /** Disables the item; always pair with disabledReason for accessibility. */
   disabled?: boolean;
-  /** Tooltip + aria-label text explaining why the item is disabled. */
+  /** Why the item is disabled: shown as a visible line under it and linked by aria-describedby (no aria-label, no tooltip). */
   disabledReason?: string;
   /** Render an engraved separator before this item. */
   separatorBefore?: boolean;

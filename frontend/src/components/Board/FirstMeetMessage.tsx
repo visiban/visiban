@@ -50,7 +50,7 @@ export function FirstMeetTip({ text, onDismiss, className = "mt-1.5", style }: {
  * The member line names the menu path the viewer actually has: the switch is View › Show column rules on a desktop
  * and Board actions › Show column rules below 640px, where BoardChromeMenu (View) never renders (#3233).
  */
-export const upgradeLineMemberText = (phone: boolean) =>
+const upgradeLineMemberText = (phone: boolean) =>
   `Column rules now show when they apply. Show them all the time: ${phone ? "Board actions" : "View"} › Show column rules.`;
 export const UPGRADE_LINE_MEMBER_TEXT = upgradeLineMemberText(false);
 export const UPGRADE_LINE_MEMBER_PHONE_TEXT = upgradeLineMemberText(true);
