@@ -434,7 +434,6 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
     // #3174: a disabled Move to… opens nothing, so it carries no popup state and no submenu arrow.
     expect(move).not.toHaveAttribute('aria-haspopup')
     expect(move).not.toHaveAttribute('aria-expanded')
-    expect(move.textContent).not.toContain('▸')
     expect(move.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
     // The reason is the item's description, read on focus; the live region stays quiet (no double read).

@@ -70,8 +70,11 @@ function walk(dir: string, out: string[] = []): string[] {
 const BASE_GLYPH_RE =
   /[⛔⚠✓ℹⓘ]|🔒|\\u\{?0*(?:26a0|26d4|2713|2139|24d8|1f512)\}?|&#x0*(?:26a0|26d4|2713|2139|24d8|1f512);?|&#0*(?:9888|9940|10003|8505|9432|128274);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713|2139|24d8|1f512)|9888|9940|10003|8505|9432|128274)\b/i
 
-// #2999: the edit pencil, drag grip and carets are icons too (`PencilIcon`, `GripIcon`, `ChevronDownIcon`). Scanned in .tsx only: prose in
-// .ts copy ("fold into Board ▾") names a button's label and is not chrome.
+// #2999: the edit pencil, drag grip and carets are icons too (`PencilIcon`, `GripIcon`, `ChevronDownIcon`). Scanned in .ts and .tsx; the one
+// accepted exception is prose naming a button's label ("Board ▾" inside a tooltip string), listed per file below.
+const TS_PROSE_EXCEPTIONS: Record<string, string> = {
+  'src/components/Board/onboardingTourSteps.ts': '"Board ▾" is prose inside a tooltip string, not chrome',
+}
 const TSX_GLYPH_RE = /[✎⠿▾▸▴▶]|\\u\{?0*(?:270e|283f|25be|25b8|25b4|25b6)\}?|&#x0*(?:270e|283f|25be|25b8|25b4|25b6);?|&#0*(?:9998|10303|9662|9656|9652|9654);?/i
 const GLYPH_RE = { test: (line: string) => BASE_GLYPH_RE.test(line) || TSX_GLYPH_RE.test(line) }
 
@@ -100,15 +103,15 @@ describe('the glyph matcher', () => {
 })
 
 describe('no status-glyph literals in UI chrome (#2932)', () => {
-  it('has no ⛔ ⚠ ✓ ℹ ⓘ 🔒 ✎ ⠿ ▾ ▸ ▴ ▶ (#2999) in a non-test .tsx outside comments and the allowlist', () => {
+  it('has no ⛔ ⚠ ✓ ℹ ⓘ 🔒 ✎ ⠿ ▾ ▸ ▴ ▶ (#2999) in a non-test .ts/.tsx outside comments and the allowlist', () => {
     const offenders: string[] = []
     for (const file of walk('src')) {
-      if (ALLOWLIST[file]) continue
+      if (ALLOWLIST[file] || TS_PROSE_EXCEPTIONS[file]) continue
       // Drop block comments (incl. multi-line JSX ones) and whole-line // comments, keeping line numbers.
       const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
       src.split('\n').forEach((line, i) => {
         if (line.trim().startsWith('//')) return
-        if ((file.endsWith('.tsx') ? GLYPH_RE : BASE_GLYPH_RE).test(line)) offenders.push(`${file}:${i + 1}`)
+        if (GLYPH_RE.test(line)) offenders.push(`${file}:${i + 1}`)
       })
     }
     expect(offenders).toEqual([])

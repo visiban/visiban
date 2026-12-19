@@ -91,7 +91,7 @@ Any chip built as an `inline-flex` container around one or more `truncate` text 
 
 ## Edit, grip and caret icons (#2999)
 
-- **`✎`, `⠿`, `▾`, `▸`, `▴` and `▶` are never typed as text in a `.tsx`.** Use `PencilIcon`, `GripIcon` and `ChevronDownIcon` from `components/Layout/shellIcons.tsx` (stroke icons on `currentColor`, `aria-hidden`). Rotate the chevron for the other directions: `-rotate-90` points right, `rotate-180` points up. The icon replaces only the glyph: the button's `aria-label`, title, visible words and focus ring stay as they were. `statusIcons2932.test.tsx` scans non-test `.tsx` for the characters and their escapes. Prose in `.ts` copy that names a button label ("Board ▾") is not scanned.
+- **`✎`, `⠿`, `▾`, `▸`, `▴` and `▶` are never typed as text in a `.tsx`.** Use `PencilIcon`, `GripIcon` and `ChevronDownIcon` from `components/Layout/shellIcons.tsx` (stroke icons on `currentColor`, `aria-hidden`). Rotate the chevron for the other directions: `-rotate-90` points right, `rotate-180` points up. The icon replaces only the glyph: the button's `aria-label`, title, visible words and focus ring stay as they were. `statusIcons2932.test.tsx` scans non-test `.ts` and `.tsx` for the characters and their escapes. `.ts` files are scanned too; the single exception is `components/Board/onboardingTourSteps.ts`, whose tooltip prose names the "Board ▾" button label.
 
 ## Decorative glyphs (#2012)
 
