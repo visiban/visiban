@@ -448,7 +448,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
       title="Import Board"
       subtitle="Upload a Visiban JSON or CSV export to create a new board. JSON also preserves full card history — movements and activity log."
       maxWidth="max-w-[640px]"
-      panelClassName="max-h-[calc(100dvh-2rem)]"
+      panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
       noPadding
       labelId="import-board-title"
       headerBorder

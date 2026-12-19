@@ -142,7 +142,7 @@ export default function ModalWrapper({
     // keyboard users dismiss via Escape (useEscapeStack above) or the Close button (#1376).
     <div
       role="presentation"
-      className={`fixed inset-0 bg-backdrop/60 z-50 flex items-center justify-center p-4${bottom ? " max-sm:items-end max-sm:p-0" : ""}`}
+      className={`fixed inset-0 bg-backdrop/60 z-50 flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]${bottom ? " max-sm:items-end max-sm:p-0" : ""}`}
       onMouseDown={handleBackdropMouseDown}
       onClick={handleBackdropClick}
     >

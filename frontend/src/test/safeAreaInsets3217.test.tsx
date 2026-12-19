@@ -106,5 +106,21 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
       render(<SaveBar dirty saving={false} thing="x" onSave={() => {}} onDiscard={() => {}} />);
       expect(screen.getByRole("status").parentElement!.className).toContain("pb-[max(0.75rem,env(safe-area-inset-bottom))]");
     });
+
+    it("a centered ModalWrapper backdrop keeps 1rem and clears both insets", () => {
+      render(<ModalWrapper open onClose={() => {}} title="Backdrop"><p>b</p></ModalWrapper>);
+      const cls = screen.getByRole("presentation").className;
+      expect(cls).toContain("pt-[max(1rem,env(safe-area-inset-top))]");
+      expect(cls).toContain("pb-[max(1rem,env(safe-area-inset-bottom))]");
+    });
+
+    // Heavy to render, so these read the source: the class is the whole change.
+    it.each([
+      ["Board/BoardActivityDrawer.tsx", "max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"],
+      ["Board/PhoneBoard.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Card/LinksAndFiles.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
+    ])("%s carries its inset class", (file, cls) => {
+      expect(readFileSync(resolve(__dirname, "../components", file), "utf8")).toContain(cls);
+    });
   });
 });

@@ -83,6 +83,27 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     })
   }
 
+  test('a phoneBack panel header clears the top inset and the SaveBar clears the bottom inset at 390x844', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await expect(dialog).toBeVisible()
+    const header = dialog.getByRole('heading', { name: 'Column settings' }).locator('xpath=ancestor::div[contains(@class,"border-b") or contains(@class,"justify-between")][1]')
+    expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/settings')
+    const first = page.getByLabel('First name')
+    await expect(first).toBeVisible({ timeout: 10_000 })
+    await first.fill('Zed3217')
+    const bar = page.getByRole('status').filter({ hasText: 'unsaved profile changes' }).locator('..')
+    await expect(bar).toBeVisible()
+    expect(await bar.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+  })
+
   test('the insets are inert (zero) when the emulation is cleared, so the floors alone apply', async ({ page }) => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } })
