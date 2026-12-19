@@ -581,7 +581,7 @@ export default function CommandPalette({
                       <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
                         <PaletteHighlight text={group.name} query={q1} />
                       </span>
-                      <span className="text-xs text-fg-muted break-words">
+                      <span className={`text-xs break-words ${isActive ? "text-fg-secondary" : "text-fg-muted"}`}>
                         {path.length > 0 ? path.map((p) => p.name).join(" › ") : "Top-level group"}
                         {inDescription && <> · matched &ldquo;{q1}&rdquo; in description</>}
                       </span>
