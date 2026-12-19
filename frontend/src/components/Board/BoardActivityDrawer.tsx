@@ -471,7 +471,7 @@ export default function BoardActivityDrawer({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2 border-t border-line text-xs text-fg-muted flex items-center justify-between">
+      <div className="px-4 py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-line text-xs text-fg-muted flex items-center justify-between">
         {/* #2763: the History tab left the tab row, so this is a visible button, not a text link. Same label,
             icon and `H` hint as the board ⋮ menu's Full history item. */}
         <button

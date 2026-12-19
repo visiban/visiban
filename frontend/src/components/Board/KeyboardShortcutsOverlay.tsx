@@ -236,7 +236,7 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
     if (el && el.scrollHeight > el.clientHeight) el.focus();
   }, []);
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Keyboard shortcuts" maxWidth="max-w-md" noPadding panelClassName="max-h-[calc(100dvh-2rem)] min-h-0">
+    <ModalWrapper open={true} onClose={onClose} title="Keyboard shortcuts" maxWidth="max-w-md" noPadding panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-0">
       {/* Only the list scrolls, so the title and Close stay on screen. */}
       <div
         ref={listRef}

@@ -404,7 +404,7 @@ export default function PhoneBoard({
   const editLane = swimlanes.find((l) => l.id === editingLane) ?? null;
 
   return (
-    <div data-testid="phone-board" className="flex flex-col gap-2 px-3 pb-4 min-w-0">
+    <div data-testid="phone-board" className="flex flex-col gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0">
       <div
         role="tablist"
         aria-label="Columns"
