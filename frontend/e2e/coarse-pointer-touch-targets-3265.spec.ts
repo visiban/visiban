@@ -9,6 +9,12 @@ import { BOARD_FULL, BOARD_LIST_ITEM, CARD } from './fixtures/board'
 // context (isMobile + hasTouch makes Chromium match `pointer: coarse`) at 768x1024 and 844x390,
 // both at or above the 640px `sm` breakpoint, and once with a fine pointer at 1280 to prove the
 // compact desktop size is untouched.
+//
+// Discrimination: the RichTextEditor and GroupDetail tests fail if their coarse-pointer twin is
+// removed. The two modal-hosted tests (Fields tab pin, computed value actions) do NOT: those
+// controls sit inside `ModalWrapper`, whose `MODAL_PHONE_TOUCH_TARGETS` already lifts every button
+// to 44px on a coarse pointer at every width. They are regression checks of the 44px result, and
+// the pairing of those two files is guarded by the vitest source pin `coarsePointerTwins3265.test.ts`.
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -104,6 +110,23 @@ for (const vp of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
       big(await box(dialog.getByRole('button', { name: 'Bold (Ctrl+B)' })))
       await dialog.getByRole('button', { name: 'Text color' }).click()
       big(await box(dialog.getByRole('button', { name: 'Text color Custom' })))
+      const swatches = dialog.getByRole('button', { name: /^Text color (?!Custom$)\S/ })
+      const count = await swatches.count()
+      expect(count).toBeGreaterThan(1)
+      const boxes: { x: number; y: number; width: number; height: number }[] = []
+      for (let i = 0; i < count; i++) {
+        const b = (await swatches.nth(i).boundingBox())!
+        big(b)
+        boxes.push(b)
+      }
+      boxes.push((await dialog.getByRole('button', { name: 'Text color Custom' }).boundingBox())!)
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], c = boxes[j]
+          const overlap = a.x < c.x + c.width && c.x < a.x + a.width && a.y < c.y + c.height && c.y < a.y + a.height
+          expect(overlap, `swatch ${i} overlaps ${j}`).toBe(false)
+        }
+      }
     })
 
     test('GroupDetail star button is 44px', async ({ page }) => {
@@ -112,13 +135,13 @@ for (const vp of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
       big(await box(page.getByRole('button', { name: 'Star group' })))
     })
 
-    test('Board settings Fields tab pin button is 44px tall', async ({ page }) => {
+    test('regression: Board settings Fields tab pin button is 44px tall inside the modal (not a pairing proof)', async ({ page }) => {
       await openFieldsTab(page)
       const pin = await box(page.getByRole('button', { name: /^Pin Review to card face/ }))
       expect(pin.height).toBeGreaterThanOrEqual(44)
     })
 
-    test('computed value list actions are 44px', async ({ page }) => {
+    test('regression: computed value list actions are 44px inside the modal (not a pairing proof)', async ({ page }) => {
       await openSummaryWidgets(page)
       big(await box(page.getByRole('button', { name: 'Edit Widget 1' })))
     })
