@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { isImeComposing } from "../../utils/imeComposition";
+import { PencilIcon } from "../Layout/shellIcons";
 
 interface Props {
   name: string;
@@ -125,7 +126,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
             title="Rename board"
             aria-label="Rename board"
           >
-            ✎
+            <PencilIcon className="w-3.5 h-3.5" />
           </button>
         </>
       )}

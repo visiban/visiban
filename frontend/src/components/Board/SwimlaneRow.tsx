@@ -36,6 +36,7 @@ import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { GripIcon } from "../Layout/shellIcons";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
 export interface LaneBandReport {
@@ -536,7 +537,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               onClick={(e) => reorder?.onPress(e.currentTarget)}
               className={`inline-flex items-center justify-center w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 -my-1 shrink-0 rounded text-sm select-none text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${reorder?.sorted ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${reorder?.picked ? "bg-surface-hover ring-2 ring-primary-emphasis" : ""}`}
             >
-              <span aria-hidden="true">⠿</span>
+              <GripIcon />
             </button>
           )}
           <button type="button"

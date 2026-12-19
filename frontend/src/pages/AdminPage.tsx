@@ -56,6 +56,7 @@ import type { AdminInviteLink, AdminUser, AdminUserActivityCounts, AdminUserOrde
 import type { User } from "../types";
 import AnchoredMenuPanel from "../components/Common/AnchoredMenuPanel";
 import { setRuntimeDocsBase } from "../help/docsUrl";
+import HelpLink from "../components/Common/HelpLink";
 import { captureMenuAnchor, type MenuAnchor } from "../utils/menuAnchor";
 
 interface Props {
@@ -1006,6 +1007,14 @@ function GeneralSection() {
             </p>
           </div>
         </div>
+      </SettingsCard>
+
+      {/* #2641: a static, always-visible note, no dismiss state and no last-run status (that is #3243). */}
+      <SettingsCard title="Backups">
+        <p className="text-sm text-fg-secondary" data-testid="admin-backups-note">
+          Visiban keeps no backups of its own. Taking and storing them is your job as the operator of this instance.{" "}
+          <HelpLink topic="admin.backups" variant="text" />
+        </p>
       </SettingsCard>
 
     </>

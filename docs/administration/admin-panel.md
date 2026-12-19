@@ -97,6 +97,12 @@ Choose where the app's "?" and "Learn more" links open. By default they open `do
 
 See [In-app help links](configuration.md#in-app-help-links) for the build-time alternative.
 
+### Backups note
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+The **Backups** card at the end of the General section is a reminder, and nothing in it needs a response: Visiban keeps no backups of its own, so taking them and keeping copies off the host is the operator's job. The **How to back up this instance** link opens [Back up and restore](backup-and-restore.md#cadence-and-off-host-copies) (the `scripts/backup.sh` script, the Compose `backup` service and the Helm CronJob). Only site admins see it. It does not show when the last backup ran, because the backup jobs do not report back to the app.
+
 ### Change history
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>

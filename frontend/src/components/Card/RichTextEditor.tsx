@@ -30,6 +30,7 @@ import ColorSpan from "./RichTextColorSpan";
 import { editColorPlugin } from "./richTextEditColor";
 import { cssColorToHex } from "../../utils/colorContrast";
 import { COLOR_STYLE_PATTERN } from "../../utils/richTextSanitize";
+import { PencilIcon } from "../Layout/shellIcons";
 
 /**
  * Our own key for the mention suggestion plugin, so the popup can end the
@@ -874,7 +875,7 @@ export default function RichTextEditor({
             tabIndex={0}
             onFocus={enterEdit}
           >
-            ✎
+            <PencilIcon className="w-4 h-4" />
           </button>
         )}
 

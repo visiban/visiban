@@ -686,7 +686,8 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
   it('a Member who can move sees the Review ▾ button and no column fact', () => {
     renderCard({ board: board('member') })
     const button = within(facts()).getByRole('button', { name: 'Move card: in Review' })
-    expect(button).toHaveTextContent('Review▾')
+    expect(button).toHaveTextContent(/^Review$/)
+    expect(button.querySelector('svg')).not.toBeNull()
     expect(within(facts()).queryByRole('button', { name: /Go to Move/ })).not.toBeInTheDocument()
     expect(screen.queryByTestId('card-move-refused')).not.toBeInTheDocument()
   })

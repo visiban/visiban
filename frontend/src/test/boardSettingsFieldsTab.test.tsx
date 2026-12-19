@@ -786,7 +786,7 @@ describe("BoardSettingsFieldsTab — URL type (#1390)", () => {
 
     render(<BoardSettingsFieldsTab board={makeBoard()} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "+ Add field" }));
-    const typeButtons = ["Aa Text", "# Number", "📅 Date", "▾ Dropdown", "☑ Checkbox", "↗ URL"].map((name) =>
+    const typeButtons = ["Aa Text", "# Number", "📅 Date", "Dropdown", "☑ Checkbox", "↗ URL"].map((name) =>
       screen.getByRole("button", { name })
     );
     expect(typeButtons[typeButtons.length - 1]).toHaveTextContent("URL");

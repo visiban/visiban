@@ -9,6 +9,7 @@ import { forecastChipLabel, forecastFullLabel } from "../../utils/dropForecast";
 import type { TrippedLimit } from "../../utils/placementLimits";
 import { CARD_MENU_GROUPS, assignChoices, moveChoices, parseMoveChoice, priorityChoices, type CardActionEntry, type CardActionId, type CardChoice } from "../../utils/cardActions";
 import { LimitMark } from "../Common/StatusIcons";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 /**
  * Escape priority of the card context menu (#2059). The 1.3 UI spec proposed
@@ -345,7 +346,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                     {entry.id === "summary" && (
                       <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted shrink-0">Shift+Enter</kbd>
                     )}
-                    {hasSub && <span aria-hidden="true" className="text-fg-tertiary shrink-0">▸</span>}
+                    {hasSub && <ChevronDownIcon className="w-4 h-4 -rotate-90 text-fg-tertiary" />}
                   </span>
                   {!entry.enabled && entry.reason && (
                     // aria-hidden: read once, as the item's description, not also in its name.

@@ -52,6 +52,8 @@ export const SunIcon = (p: P) => (
 export const MonitorIcon = (p: P) => <Icon {...p}><rect x="2" y="3" width="12" height="8" rx="1" /><path d="M6 14h4M8 11v3" /></Icon>;
 export const SignOutIcon = (p: P) => <Icon {...p}><path d="M6.5 2.5h-4v11h4M10.5 5l3 3-3 3M13.5 8H6" /></Icon>;
 export const ChevronDownIcon = (p: P) => <Icon {...p}><path d="M4.5 6.5L8 10l3.5-3.5" /></Icon>;
+// #2999: the six-dot drag grip, replacing the ⠿ braille text glyph.
+export const GripIcon = (p: P) => <Icon {...p}><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" strokeWidth={2} /></Icon>;
 export const PencilIcon = (p: P) => <Icon {...p}><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z" /></Icon>;
 export const SearchIcon = (p: P) => <Icon {...p}><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5l3 3" /></Icon>;
 
