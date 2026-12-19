@@ -22,6 +22,53 @@ interface TreeNode {
 // is", which sends no request.
 const NOT_PLACEABLE_REASON = "Group admins only";
 const CURRENT_GROUP_NOTE = "Current group";
+// Taking a board out of the group it is in (to Personal or to another group)
+// needs admin standing on that group too. When the caller lacks it, every
+// destination but the current group is blocked with this reason, so the
+// picker does not offer moves the server will refuse.
+const NOT_LEAVABLE_REASON = "Current group admins only";
+const NOT_LEAVABLE_HINT = "Only an admin of this board's current group can move it out of that group.";
+
+/**
+ * Whether the caller may take the board out of its current group. The current
+ * group's `can_place_boards` is the same admin standing (on it or an ancestor)
+ * the server checks before a board leaves it. A group missing from the list is
+ * treated as leavable: the server stays the authority and its refusal copy
+ * covers that case.
+ */
+function canLeaveCurrentGroup(board: Board, groups: Group[]): boolean {
+  if (board.group === null) return true;
+  const current = groups.find((g) => g.id === board.group);
+  return current === undefined || current.can_place_boards === true;
+}
+
+/** The note shown on a group row: why it is blocked, or that it is the current group. */
+function groupRowNote(group: Group, isCurrent: boolean, leaveBlocked: boolean): string | undefined {
+  if (isCurrent) return group.can_place_boards ? undefined : CURRENT_GROUP_NOTE;
+  if (!group.can_place_boards) return NOT_PLACEABLE_REASON;
+  if (leaveBlocked) return NOT_LEAVABLE_REASON;
+  return undefined;
+}
+
+/** The error copy for a refused or failed move. */
+function moveErrorMessage(currentGroupId: number | null, selected: number | null, code: number | undefined): string {
+  // A 403 can come from the leave check (moving to Personal needs admin
+  // standing in the current group) or from the target-group check (moving
+  // between groups needs both), so only a Personal move gets the
+  // leave-specific copy.
+  if (currentGroupId !== null && code === 403) {
+    if (selected === null) {
+      return "Could not move this board out of its group. Only an admin of that group can move it.";
+    }
+    return "You must be an admin of this board's group and of the group you are moving it to.";
+  }
+  // Only a refusal (403/404) for a group target gets the group-specific copy;
+  // anything else (network, server, personal move) is a generic failure.
+  if (selected !== null && (code === 403 || code === 404)) {
+    return "Could not move this board to that group. Choose another group, or ask a group admin.";
+  }
+  return "Could not move this board. Try again.";
+}
 
 /** True when a descendant of `node` (not `node` itself) is placeable or is `selected`. */
 function hasTargetBelow(node: TreeNode, selected: number | null): boolean {
@@ -119,26 +166,9 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
       onMoved(updated);
       onClose();
     } catch (err) {
-      // Keep the modal open so the user can pick another group. Only a
-      // refusal (403/404) for a group target gets the group-specific copy;
-      // anything else (network, server, personal move) is a generic failure.
+      // Keep the modal open so the user can pick another group.
       const code = axios.isAxiosError(err) ? err.response?.status : undefined;
-      const refused = selected !== null && (code === 403 || code === 404);
-      // A 403 can come from the leave check (moving to Personal needs admin
-      // standing in the current group) or from the target-group check (moving
-      // between groups needs both), so only a Personal move gets the
-      // leave-specific copy.
-      const leaveRefused = board.group !== null && selected === null && code === 403;
-      const bothRefused = board.group !== null && selected !== null && code === 403;
-      setMoveError(
-        leaveRefused
-          ? "Could not move this board out of its group. Only an admin of that group can move it."
-          : bothRefused
-            ? "You must be an admin of this board's group and of the group you are moving it to."
-            : refused
-              ? "Could not move this board to that group. Choose another group, or ask a group admin."
-              : "Could not move this board. Try again.",
-      );
+      setMoveError(moveErrorMessage(board.group, selected, code));
       // The button is disabled while saving, which drops focus to body;
       // restore it once re-enabled so the failure does not strand keyboard users.
       setTimeout(() => moveButtonRef.current?.focus(), 0);
@@ -149,6 +179,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 
   const roots = buildGroupTree(groups);
   const hasChanged = selected !== board.group;
+  const leaveBlocked = !canLeaveCurrentGroup(board, groups);
 
   return (
     <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm">
@@ -167,6 +198,9 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
             icon={"\u{1F3E0}"}
             selected={selected === null}
             onSelect={() => { setSelected(null); setMoveError(null); }}
+            blocked={leaveBlocked}
+            note={leaveBlocked ? NOT_LEAVABLE_REASON : undefined}
+            noteId="move-board-personal-note"
           />
 
           {roots.length > 0 && <div className="my-1 h-px bg-surface-hover" />}
@@ -177,6 +211,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
               node={node}
               selected={selected}
               currentGroupId={board.group}
+              leaveBlocked={leaveBlocked}
               onSelect={(id) => { setSelected(id); setMoveError(null); }}
               onTreeChange={syncTabStop}
             />
@@ -185,7 +220,9 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
           {groups.length === 0 && (
             <p className="text-sm text-fg-muted px-3 py-2">No groups available.</p>
           )}
-          {groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
+          {leaveBlocked ? (
+            <p className="text-xs text-fg-tertiary px-3 py-2">{NOT_LEAVABLE_HINT}</p>
+          ) : groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
             <p className="text-xs text-fg-tertiary px-3 py-2">
               You can only place boards in groups where you are an admin.
             </p>
@@ -218,11 +255,13 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 }
 
 function GroupPickerNode({
-  node, selected, currentGroupId, onSelect, onTreeChange, depth = 0,
+  node, selected, currentGroupId, leaveBlocked, onSelect, onTreeChange, depth = 0,
 }: {
   node: TreeNode;
   selected: number | null;
   currentGroupId: number | null;
+  /** The caller may not take the board out of its current group: every other group row is blocked. */
+  leaveBlocked: boolean;
   onSelect: (id: number | null) => void;
   /** Called after expanding or collapsing, so the radio group can re-pick its Tab stop. */
   onTreeChange: () => void;
@@ -235,7 +274,7 @@ function GroupPickerNode({
   const { group } = node;
   useLayoutEffect(onTreeChange, [expanded, onTreeChange]);
   const isCurrent = group.id === currentGroupId;
-  const note = group.can_place_boards ? undefined : isCurrent ? CURRENT_GROUP_NOTE : NOT_PLACEABLE_REASON;
+  const note = groupRowNote(group, isCurrent, leaveBlocked);
 
   return (
     <div>
@@ -261,7 +300,7 @@ function GroupPickerNode({
           icon={"\u{1F465}"}
           selected={selected === group.id}
           onSelect={() => onSelect(group.id)}
-          blocked={!group.can_place_boards && !isCurrent}
+          blocked={!isCurrent && (!group.can_place_boards || leaveBlocked)}
           note={note}
           noteId={`move-board-group-note-${group.id}`}
         />
@@ -282,6 +321,7 @@ function GroupPickerNode({
                   node={child}
                   selected={selected}
                   currentGroupId={currentGroupId}
+                  leaveBlocked={leaveBlocked}
                   onSelect={onSelect}
                   onTreeChange={onTreeChange}
                   depth={depth + 1}

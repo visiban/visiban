@@ -450,14 +450,19 @@ describe('MoveBoardModal group placement rights', () => {
     expect(row).toHaveAccessibleDescription('Current group')
     expect(screen.queryByText('Group admins only')).not.toBeInTheDocument()
     const user = userEvent.setup()
-    // Leaving the group is possible, and so is choosing it again.
-    await user.click(screen.getByText('Personal (no group)'))
-    expect(screen.getByText('Move')).not.toBeDisabled()
+    // Leaving a group needs admin standing on it, so Personal is blocked with
+    // the reason; choosing the current group again stays possible.
+    const personal = screen.getByRole('radio', { name: /Personal \(no group\)/ })
+    expect(personal).toHaveAttribute('aria-disabled', 'true')
+    expect(personal).toHaveAccessibleDescription('Current group admins only')
+    await user.click(personal)
+    expect(personal).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByText('Move')).toBeDisabled()
     await user.click(row)
     expect(row).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('Move')).toBeDisabled()
     expect(mockMoveBoardToGroup).not.toHaveBeenCalled()
-    expect(screen.getByText('You can only place boards in groups where you are an admin.')).toBeInTheDocument()
+    expect(screen.getByText("Only an admin of this board's current group can move it out of that group.")).toBeInTheDocument()
   })
 
   it('opens a blocked parent with a placeable child and moves into the child', async () => {
