@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, renderHook, act, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, renderHook, act, fireEvent, waitFor, within } from "@testing-library/react";
 import type { BoardFull, Column, User } from "../types";
 
 const mockDismiss = vi.fn();
@@ -232,6 +232,23 @@ describe("the admin line's links (#3201)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
     expect(onPreview).toHaveBeenCalledTimes(1);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+  it("on a phone the sentence is plain text and the two actions are a row of 44px buttons", () => {
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      const onPreview = vi.fn();
+      render(<UpgradeLine admin onDismiss={vi.fn()} onPreview={onPreview} onOpenSettings={vi.fn()} />);
+      const row = screen.getByTestId("upgrade-line-actions");
+      const btn = within(row).getByRole("button", { name: "Preview as a member" });
+      expect(btn.className).toContain("min-h-11");
+      expect(screen.getAllByRole("button", { name: "Preview as a member" })).toHaveLength(1);
+      expect(screen.getByTestId("upgrade-line")).toHaveTextContent(UPGRADE_LINE_ADMIN_LINKED_TEXT);
+      fireEvent.click(btn);
+      expect(onPreview).toHaveBeenCalledTimes(1);
+    } finally {
+      window.matchMedia = orig;
+    }
   });
   it("without both links it is the plain sentence", () => {
     render(<UpgradeLine admin onDismiss={vi.fn()} onOpenSettings={vi.fn()} />);

@@ -496,8 +496,8 @@ describe('Board actions › Show column rules on a phone (#3233)', () => {
     render(<BoardView currentUser={seenAll} />)
     await userEvent.click(boardActionsButton())
     expect(item()).toHaveAttribute('aria-checked', 'true')
-    expect(item()).toBeDisabled()
-    expect(item()).toHaveAccessibleName(/This board always shows column rules/)
+    expect(item()).toHaveAttribute('aria-disabled', 'true')
+    expect(item()).toHaveAccessibleDescription(/This board always shows column rules/)
   })
 
   it('is not in the board menu for an admin, or on a desktop (View holds it there)', async () => {

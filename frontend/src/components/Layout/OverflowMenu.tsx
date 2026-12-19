@@ -257,7 +257,8 @@ export default function OverflowMenu({
     const n = items.length;
     for (let step = 1; step <= n; step++) {
       const i = (from + step * direction + n) % n;
-      if (!items[i]?.disabled) return i;
+      // aria-disabled rows stay in the roving order (#3201): the reader must be able to reach the reason.
+      if (items[i]) return i;
     }
     return from;
   };
@@ -286,16 +287,10 @@ export default function OverflowMenu({
       focusItem(findNextEnabled(i, -1));
     } else if (e.key === "Home") {
       e.preventDefault();
-      const first = items.findIndex((it) => !it.disabled);
-      if (first >= 0) focusItem(first);
+      if (items.length > 0) focusItem(0);
     } else if (e.key === "End") {
       e.preventDefault();
-      for (let i2 = items.length - 1; i2 >= 0; i2--) {
-        if (!items[i2].disabled) {
-          focusItem(i2);
-          return;
-        }
-      }
+      if (items.length > 0) focusItem(items.length - 1);
     } else if (e.key === "Tab") {
       // The panel is portaled to the end of <body>: move to the trigger first so
       // Tab continues from there instead of leaving the surface behind it.
@@ -347,13 +342,11 @@ export default function OverflowMenu({
             type="button"
             role={item.checked === undefined ? "menuitem" : item.toggle ? "menuitemcheckbox" : "menuitemradio"}
             aria-checked={item.checked}
-            disabled={item.disabled}
+            // aria-disabled, not native disabled: the row stays in the focus order and its visible reason line
+            // (aria-describedby) is read; a title alone does not exist on touch (#3201).
+            aria-disabled={item.disabled || undefined}
+            aria-describedby={item.disabled && item.disabledReason ? `${menuId}-reason-${item.id}` : undefined}
             title={item.disabled ? item.disabledReason : undefined}
-            aria-label={
-              item.disabled && item.disabledReason
-                ? `${item.label} — ${item.disabledReason}`
-                : undefined
-            }
             onClick={() => {
               if (item.disabled) return;
               // #1775: the focused item unmounts with the menu, so a surface
@@ -366,7 +359,7 @@ export default function OverflowMenu({
               setOpen(false);
             }}
             onKeyDown={(e) => handleItemKeyDown(e, i)}
-            className={`w-full flex items-center gap-3 px-3 py-1.5 text-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`w-full flex items-center gap-3 px-3 py-1.5 text-sm transition aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
               item.danger
                 ? `text-danger hover:bg-danger-bg/20 focus:bg-danger-bg/20 ${MENU_ITEM_FOCUS_RING_DANGER}`
                 : `text-fg-secondary hover:bg-surface-hover focus:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`
@@ -380,7 +373,14 @@ export default function OverflowMenu({
                 {item.icon}
               </span>
             )}
-            <span className="flex-1 text-left min-w-0 break-words" title={item.label}>{item.label}</span>
+            <span className="flex-1 text-left min-w-0 break-words" title={item.label}>
+              {item.label}
+              {item.disabled && item.disabledReason && (
+                <span id={`${menuId}-reason-${item.id}`} className="block text-xs text-fg-tertiary" aria-hidden="true" data-testid="menu-item-reason">
+                  {item.disabledReason}
+                </span>
+              )}
+            </span>
             {item.checked !== undefined && (
               // Fixed-width slot either way, so checking an item never shifts the row (#2183).
               <SelectedCheck selected={item.checked} testId="menu-item-check" slotClassName="w-3 shrink-0 text-fg" />
@@ -418,7 +418,7 @@ export default function OverflowMenu({
         <div aria-hidden="true" data-testid="overflow-menu-scrim" className={PHONE_SHEET_SCRIM} />
         <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={`${menuId}-title`} data-variant="sheet" className={PHONE_SHEET_PANEL}>
           <PhoneSheetHeader titleId={`${menuId}-title`} title={phoneSheetTitle ?? ariaLabel} onClose={() => setOpen(false)} />
-          <div {...menuProps} className="-mx-4 pb-1 [&_[role=menuitem]]:min-h-11">{menuBody}</div>
+          <div {...menuProps} className="-mx-4 pb-1 [&_[role^=menuitem]]:min-h-11">{menuBody}</div>
         </div>
       </>
     ) : (
@@ -435,7 +435,7 @@ export default function OverflowMenu({
         // Hidden only for the pre-paint measuring pass.
         visibility: placed ? undefined : "hidden",
       }}
-      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[240px] max-w-[320px] overflow-y-auto max-sm:[&_[role=menuitem]]:min-h-11 [@media(pointer:coarse)]:[&_[role=menuitem]]:min-h-11"
+      className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[240px] max-w-[320px] overflow-y-auto max-sm:[&_[role^=menuitem]]:min-h-11 [@media(pointer:coarse)]:[&_[role^=menuitem]]:min-h-11"
     >
       {menuBody}
     </div>

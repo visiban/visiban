@@ -255,7 +255,7 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     expect(box).toHaveAccessibleDescription(/What decides this: this board's lock if set, otherwise each person's own switch\./)
     // Off: members are not told they can't hide the rules.
     expect(box).not.toHaveAccessibleDescription(/can't hide/)
-    expect(box).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
+    expect(box).toHaveAccessibleDescription(/^Off, each person chooses with the Show column rules switch in the board menu\./)
     await act(async () => { fireEvent.click(box) })
     expect(save).toHaveBeenCalledWith(true)
     await act(async () => { fireEvent.click(box) })

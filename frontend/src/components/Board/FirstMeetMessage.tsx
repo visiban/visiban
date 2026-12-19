@@ -1,4 +1,6 @@
 import { useId, type CSSProperties, type KeyboardEvent } from "react";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useCoarsePointer } from "../../hooks/useCoarsePointer";
 
 /**
  * #3201 — the two shapes of the one message a visit can show (`hooks/useFirstMeetMessage.ts` decides which).
@@ -44,14 +46,18 @@ export function FirstMeetTip({ text, onDismiss, className = "mt-1.5", style }: {
   );
 }
 
-export const UPGRADE_LINE_MEMBER_TEXT = "Column rules now show when they apply. Show them all the time: View › Show column rules.";
+export const UPGRADE_LINE_MEMBER_TEXT = "Column rules now show when they apply. Show them all the time with the Show column rules switch in the board menu.";
 /** The admin line without its two links (no Preview as… or Board settings to open): the plain sentence. */
 export const UPGRADE_LINE_ADMIN_TEXT = "Members now see column rules only when they apply. Lock them on in Board settings.";
 /** The admin line as the spec words it, once Preview as a member exists (#3202). Its links are in the words. */
 export const UPGRADE_LINE_ADMIN_LINKED_TEXT = "Members now see column rules only when they apply. Preview as a member, or lock them on in Board settings.";
 
+// Desktop: inline links in the sentence. Padding on an inline box does not grow its target, so at max-sm and on
+// coarse pointers the actions leave the sentence for a row of real 44px text buttons (#3201).
 const inlineLinkCls =
-  "inline text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:py-2.5 max-sm:py-2.5";
+  "text-info underline rounded hover:text-primary-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const rowCls = "flex flex-wrap gap-x-3 basis-full";
+const rowBtnCls = `${inlineLinkCls} inline-flex items-center min-h-11 px-1`;
 
 /** The one-time upgrade line, one line under the board toolbar. */
 export function UpgradeLine({ admin, onDismiss, onShowEverything, onPreview, onOpenSettings }: {
@@ -68,6 +74,10 @@ export function UpgradeLine({ admin, onDismiss, onShowEverything, onPreview, onO
   onOpenSettings?: () => void;
 }) {
   const linked = admin && onPreview && onOpenSettings;
+  // Phone or touch: the two actions leave the sentence for a row of 44px buttons (an inline box's padding is no target).
+  const phone = useIsPhoneViewport();
+  const coarse = useCoarsePointer();
+  const stacked = phone || coarse;
   return (
     <div
       role="note"
@@ -80,11 +90,23 @@ export function UpgradeLine({ admin, onDismiss, onShowEverything, onPreview, onO
         {linked ? (
           <>
             Members now see column rules only when they apply.{" "}
-            <button type="button" className={inlineLinkCls} onClick={onPreview}>Preview as a member</button>, or lock them on in{" "}
-            <button type="button" className={inlineLinkCls} onClick={onOpenSettings}>Board settings</button>.
+            {stacked ? (
+              "Preview as a member, or lock them on in Board settings."
+            ) : (
+              <>
+                <button type="button" className={inlineLinkCls} onClick={onPreview}>Preview as a member</button>, or lock them on in{" "}
+                <button type="button" className={inlineLinkCls} onClick={onOpenSettings}>Board settings</button>.
+              </>
+            )}
           </>
         ) : admin ? UPGRADE_LINE_ADMIN_TEXT : UPGRADE_LINE_MEMBER_TEXT}
       </p>
+      {linked && stacked && (
+        <div className={rowCls} data-testid="upgrade-line-actions">
+          <button type="button" className={rowBtnCls} onClick={onPreview}>Preview as a member</button>
+          <button type="button" className={rowBtnCls} onClick={onOpenSettings}>Board settings</button>
+        </div>
+      )}
       {!admin && onShowEverything && (
         <button
           type="button"

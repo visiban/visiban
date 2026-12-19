@@ -234,8 +234,12 @@ describe('OverflowMenu', () => {
       screen.getByRole('button', { name: 'Board actions' }),
     )
     const menuItem = screen.getByRole('menuitem', { name: /Alpha/ })
-    expect(menuItem).toBeDisabled()
+    expect(menuItem).toHaveAttribute('aria-disabled', 'true')
+    expect(menuItem).not.toBeDisabled()
     expect(menuItem.getAttribute('title')).toBe('Export is not available for this board')
+    // #3201: the reason is visible text and the row's description, not just a title.
+    expect(screen.getByTestId('menu-item-reason')).toHaveTextContent('Export is not available for this board')
+    expect(menuItem).toHaveAccessibleDescription('Export is not available for this board')
     await userEvent.setup().click(menuItem)
     expect(onSelect).not.toHaveBeenCalled()
   })
@@ -331,7 +335,7 @@ describe('OverflowMenu — keyboard navigation', () => {
     expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Beta' }))
   })
 
-  it('ArrowDown moves focus to the next enabled item (skipping disabled)', () => {
+  it('ArrowDown moves focus onto an aria-disabled item too (#3201: it stays in the roving order)', () => {
     render(
       <OverflowMenu
         items={[
@@ -348,7 +352,7 @@ describe('OverflowMenu — keyboard navigation', () => {
     const alpha = screen.getByRole('menuitem', { name: 'Alpha' })
     alpha.focus()
     fireEvent.keyDown(alpha, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Gamma' }))
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /Beta/ }))
   })
 
   it('ArrowUp wraps from the first enabled item to the last enabled item', () => {
@@ -492,4 +496,21 @@ describe('OverflowMenu — keyboard navigation', () => {
     })
   })
 
+})
+
+describe('OverflowMenu — 44px rows on a phone (#3201)', () => {
+  it('sizes menuitemcheckbox and menuitemradio rows like menuitem rows', async () => {
+    render(
+      <OverflowMenu
+        items={[item('a', 'Alpha', { checked: true, toggle: true }), item('b', 'Beta', { checked: false })]}
+        showDot={false}
+        onDismissDot={() => {}}
+      />,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
+    const menu = screen.getByRole('menu')
+    expect(screen.getByRole('menuitemcheckbox')).toBeInTheDocument()
+    // One prefix selector covers menuitem, menuitemcheckbox and menuitemradio.
+    expect(menu.className).toMatch(/\[&_\[role\^=menuitem\]\]:min-h-11/)
+  })
 })

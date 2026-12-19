@@ -55,7 +55,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
       )}
       <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
         {/* #3174: "can't hide" is true only while the lock is on; off, each person's own switch decides. */}
-        {value ? "Members can't hide them here. " : "Off, each person chooses with View › Show column rules. "}
+        {value ? "Members can't hide them here. " : "Off, each person chooses with the Show column rules switch in the board menu. "}
         What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>
       {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
