@@ -164,6 +164,7 @@ from ._load_test_fixtures import (
     LOAD_TEST_MOVE_TARGET_GROUP_NAME,
     LOAD_TEST_PARENT_BOARD_PREFIX,
     LOAD_TEST_SHARE_LINK_BOARD_NAME,
+    assign_extra_board_cards,
     copy_archived_generations,
     ensure_analytics_user,
     seed_children_view_boards,
@@ -654,6 +655,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--assign-extra-board-cards",
+            action="store_true",
+            help=(
+                "Also assign every open card on the --extra-boards boards to their owner, 'demo3' "
+                "(#3192), so GET /cards/mine/ has an account with many open assigned cards across "
+                "many boards. Requires --extra-boards. Off by default."
+            ),
+        )
+        parser.add_argument(
             "--move-preview-group",
             action="store_true",
             help=(
@@ -856,6 +866,8 @@ class Command(BaseCommand):
             raise CommandError("--extra-boards must be >= 0.")
         if extra_boards and scale == 1:
             raise CommandError("--extra-boards requires --scale > 1.")
+        if options["assign_extra_board_cards"] and not extra_boards:
+            raise CommandError("--assign-extra-board-cards requires --extra-boards.")
         aged_generations = options["aged_generations"]
         if aged_generations < 0:
             raise CommandError("--aged-generations must be >= 0.")
@@ -980,6 +992,9 @@ class Command(BaseCommand):
                 f"Seeded {extra_boards} extra boards owned by '{users[2].username}' "
                 f"({extra_boards + 1} accessible boards)."
             )
+            if options["assign_extra_board_cards"]:
+                n_mine = assign_extra_board_cards(users[2], LOAD_TEST_EXTRA_BOARD_PREFIX)
+                self.stdout.write(f"Assigned {n_mine} extra-board cards to '{users[2].username}'.")
 
         if aged_generations:
             self._create_aged_board(scale, aged_generations)

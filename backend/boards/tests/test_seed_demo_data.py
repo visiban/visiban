@@ -760,6 +760,18 @@ class SeedExtraBoardsTests(TestCase):
         for board in Board.objects.filter(name__startswith=LOAD_TEST_EXTRA_BOARD_PREFIX):
             self.assertEqual(board.cards.count(), 8)
 
+    def test_assign_extra_board_cards_flag(self):
+        out, _ = _seed(scale=2, extra_boards=2, assign_extra_board_cards=True)
+        demo3 = User.objects.get(username="demo3")
+        qs = Card.objects.filter(board__name__startswith=LOAD_TEST_EXTRA_BOARD_PREFIX)
+        self.assertEqual(qs.filter(assignee=demo3).count(), 16)
+        self.assertIn("Assigned 16 extra-board cards", out)
+
+    def test_extra_board_cards_unassigned_by_default(self):
+        _seed(scale=2, extra_boards=2)
+        qs = Card.objects.filter(board__name__startswith=LOAD_TEST_EXTRA_BOARD_PREFIX)
+        self.assertFalse(qs.filter(assignee__isnull=False).exists())
+
     @pytest.mark.slow
     def test_extra_boards_do_not_change_main_fixture(self):
         _seed(scale=2)

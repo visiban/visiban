@@ -43,6 +43,7 @@ cursor page, as a one-board user (#1805).
   - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
   - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
+  - my_cards                GET  /api/v1/cards/mine/  (#3192, as demo3: about 1,600 open assigned cards over 199 boards)
   - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
@@ -537,6 +538,12 @@ _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 _HOME_COUNTS_SCENARIOS = ("home_attention_counts",)
 # The server's cap on ids per request (ATTENTION_COUNTS_MAX_BOARDS) and the board list's largest page.
 HOME_COUNTS_MAX_IDS = 200
+# #3192: Home's "My cards" list, as demo3 (every open card on their 199 extra boards is assigned to
+# them by --assign-extra-board-cards). Built in _run_measurements() beside the Home counts.
+_MY_CARDS_SCENARIOS = ("my_cards",)
+# The extra boards hold 8 open cards each (seed_demo_data LOAD_TEST_EXTRA_BOARD_CARDS); 1,000 leaves
+# room for a smaller --extra-boards while still refusing an unassigned fixture.
+MY_CARDS_MIN_COUNT = 1000
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
 # the movements pages are plain paged queries.
@@ -1188,7 +1195,19 @@ def _self_test():
         failures.append("_home_counts_endpoints accepted no ids, which the server answers 400 (#3186)")
     except RuntimeError:
         pass
-    for name in list(eps) + list(_HOME_COUNTS_SCENARIOS):
+    # #3192: the My cards scenario is built in run() beside the Home counts.
+    if _my_cards_endpoints("https://x") != {"my_cards": "https://x/api/v1/cards/mine/"} \
+            or set(_my_cards_endpoints("https://x")) != set(_MY_CARDS_SCENARIOS):
+        failures.append("_my_cards_endpoints must name GET /api/v1/cards/mine/ (#3192)")
+    for _body, _ok in (({"count": 1500}, True), ({"count": 3}, False), ({}, False), ([], False)):
+        try:
+            _check_my_cards_body(_body, MY_CARDS_MIN_COUNT)
+            if not _ok:
+                failures.append(f"_check_my_cards_body accepted {_body!r} (#3192)")
+        except RuntimeError:
+            if _ok:
+                failures.append(f"_check_my_cards_body refused {_body!r} (#3192)")
+    for name in list(eps) + list(_HOME_COUNTS_SCENARIOS) + list(_MY_CARDS_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -2861,6 +2880,25 @@ def _home_counts_endpoints(base_url, board_ids):
     return {"home_attention_counts": f"{base_url}/api/v1/boards/attention-counts/?ids={','.join(map(str, ids))}"}
 
 
+def _my_cards_endpoints(base_url):
+    """The Home "My cards" scenario (#3192)."""
+    return {"my_cards": f"{base_url}/api/v1/cards/mine/"}
+
+
+def _check_my_cards_body(body, minimum):
+    """Raise unless a ``cards/mine/`` page counts at least *minimum* cards (#3192).
+
+    A seed without --assign-extra-board-cards answers an almost empty list, and its p95 would say
+    nothing about the sort over thousands of assigned cards.
+    """
+    count = body.get("count") if isinstance(body, dict) else None
+    if not isinstance(count, int) or count < minimum:
+        raise RuntimeError(
+            f"cards/mine/ counts {count!r} cards for the multi-board user, fewer than {minimum}. "
+            "Seed with --assign-extra-board-cards (#3192)."
+        )
+
+
 def _count_accessible_boards(session, base_url):
     """Number of boards visible to *session*'s user."""
     r = session.get(f"{base_url}/api/v1/boards/", timeout=30)
@@ -4085,6 +4123,14 @@ def _run_measurements(args, cleanups):
     endpoints.update(_home_counts_endpoints(base_url, home_ids))
     sessions["home_attention_counts"] = home_session
     fixture["home_attention_count_boards"] = len(home_ids)
+    # Home's My cards (#3192), as demo3, refused when the seed left them nothing assigned.
+    endpoints.update(_my_cards_endpoints(base_url))
+    sessions["my_cards"] = home_session
+    my_cards_probe = home_session.get(endpoints["my_cards"], timeout=30)
+    my_cards_probe.raise_for_status()
+    my_cards_body = my_cards_probe.json()
+    _check_my_cards_body(my_cards_body, MY_CARDS_MIN_COUNT)
+    fixture["my_cards_count"] = my_cards_body["count"]
 
     budgets = {}
     if args.budget_file and not args.measure_only:

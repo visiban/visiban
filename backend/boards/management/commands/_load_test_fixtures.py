@@ -117,6 +117,10 @@ GATE_SUB_COLUMN_NAMES = ("Build", "Test", "Ready")
 
 _BULK_BATCH = 2000
 
+#: #3192: ``GET cards/mine/`` for a user with many open assigned cards across many boards. The
+#: extra boards' cards are unassigned, so the flag hands them to the extra boards' owner.
+MY_CARDS_DUE_SPREAD_DAYS = 30
+
 
 def ensure_analytics_user():
     """The dedicated owner of the aged and linked fixture boards (unusable password)."""
@@ -605,3 +609,29 @@ def seed_move_preview_group(owner, create_columns):
         Card.objects.bulk_create(cards, batch_size=_BULK_BATCH)
         open_assigned += sum(1 for c in cards if c.assignee is not None and c.archived_at is None)
     return moved, open_assigned
+
+
+def assign_extra_board_cards(owner, board_name_prefix):
+    """Assign every open card on *owner*'s extra boards to *owner* (#3192).
+
+    ``GET /api/v1/cards/mine/`` sorts the caller's open assigned cards by due date, then by a
+    correlated column-entry subquery, before it takes 50, so its cost grows with the number of
+    assigned cards. The extra boards' cards are unassigned, which would leave the scenario timing
+    an empty list. Every second card also gets a due date (spread over
+    ``MY_CARDS_DUE_SPREAD_DAYS`` days) so the sort has both keys to work with. Touches only
+    cards of boards named ``board_name_prefix*`` and owned by *owner* that nobody holds, so every
+    other fixture is unchanged. Returns the number of cards assigned.
+    """
+    today = timezone.now().date()
+    cards = list(
+        Card.objects.filter(
+            board__owner=owner, board__name__startswith=board_name_prefix,
+            assignee__isnull=True, archived_at__isnull=True,
+        ).order_by("id")
+    )
+    for i, card in enumerate(cards):
+        card.assignee = owner
+        if i % 2 == 0:
+            card.due_date = today + datetime.timedelta(days=i % MY_CARDS_DUE_SPREAD_DAYS)
+    Card.objects.bulk_update(cards, ["assignee", "due_date"], batch_size=_BULK_BATCH)
+    return len(cards)

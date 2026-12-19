@@ -551,6 +551,15 @@
       "budget_p95_ms": null,
       "pending_budget": "#3187",
       "note": "Home's live stale and blocked counts (#3186), as demo3 over every board they can see (the 2,400-card load-test board and the 199 extra boards): one columns read and one aggregate over every open card, with the per-card column-entry subquery. Not memory-gated: it replays no history. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges (#3187)."
+    },
+    "my_cards": {
+      "method": "GET",
+      "path": "/api/v1/cards/mine/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3267",
+      "note": "Home's My cards list (#3138), as demo3: about 1,600 open cards assigned to them across 199 extra boards (--assign-extra-board-cards, #3192), half with a due date. The filter is served by card_board_open_assignee_idx; the order (due_date, _column_entered_at, id) cannot use an index, so the column-entry subquery runs for every assigned open card before LIMIT 50. Not memory-gated: it reads at most 50 rows. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
     }
   }
 }
