@@ -291,8 +291,10 @@ class RulesLinePingTests(_Fixture):
         frames = self.sent(lambda: client_for(self.owner).patch(
             f"/api/v1/boards/{self.cboard.pk}/", {"staleness_threshold_days": days}, format="json",
         ))
+        # expect_one_bulk pins the payload to exactly {"parent_ids": []}, so the edited
+        # value cannot ride along. A bare str(days) assertNotIn would also match any
+        # autoincrement id in the frame (#2866).
         self.expect_one_bulk(frames)
-        self.assertNotIn(str(days), repr(self.bulk_only(frames)))
 
     def test_entry_requirements_put_pings_once_and_an_unchanged_put_pings_nothing(self):
         url = f"/api/v1/boards/{self.cboard.pk}/columns/{self.todo.pk}/entry-requirements/"
