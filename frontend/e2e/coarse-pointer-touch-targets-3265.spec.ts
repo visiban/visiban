@@ -1,0 +1,141 @@
+import type { Locator, Page, Route } from '@playwright/test'
+import { test, expect } from './fixtures/test'
+import { routeAuth, routeBoard } from './helpers'
+import { BOARD_FULL, BOARD_LIST_ITEM, CARD } from './fixtures/board'
+
+// #3265: a control that reached 44px only through `max-sm:` (below 640px) stayed small on a tablet
+// or a landscape phone, where the pointer is still coarse. Each such size now has a
+// `[@media(pointer:coarse)]:` twin. jsdom evaluates no media query, so this runs in a real touch
+// context (isMobile + hasTouch makes Chromium match `pointer: coarse`) at 768x1024 and 844x390,
+// both at or above the 640px `sm` breakpoint, and once with a fine pointer at 1280 to prove the
+// compact desktop size is untouched.
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+const owner = BOARD_LIST_ITEM.owner
+const GROUP = {
+  id: 7, name: 'Engineering', parent: null, parent_name: null, owner, description: '', member_preview: [owner], member_count: 3,
+  board_count: 1, subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true,
+  health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null,
+  health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null,
+  shared_labels: [], allowed_priorities: [], default_board_member_role: 'member', created_at: '2026-01-01T00:00:00Z',
+  current_user_role: 'admin', current_user_role_source: null,
+}
+
+const DIMENSION = {
+  id: 9, uid: 'cfuid00009', name: 'Review', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 0,
+  is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+  created_at: '2026-01-01T00:00:00Z', is_dimension: true, show_on_card: false, choice_resolutions: {},
+}
+const WIDGET = {
+  id: 1, uid: 'cv1', position: 0, label: 'Widget 1', aggregate: 'count', field: null, card_scope: 'all', scope_label: null,
+  scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null,
+  show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+}
+
+async function box(l: Locator) {
+  await expect(l).toBeVisible({ timeout: 10_000 })
+  return (await l.boundingBox())!
+}
+const big = (b: { width: number; height: number }) => {
+  expect(b.height).toBeGreaterThanOrEqual(44)
+  expect(b.width).toBeGreaterThanOrEqual(44)
+}
+
+async function openDescriptionEditor(page: Page) {
+  await routeAuth(page)
+  await routeBoard(page)
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await page.getByText(CARD.title).first().click()
+  const dialog = page.locator('[role="dialog"]')
+  await dialog.getByText(CARD.description).click()
+  await expect(dialog.locator('div[contenteditable="true"]')).toBeVisible({ timeout: 5_000 })
+  return dialog
+}
+
+async function routeGroups(page: Page) {
+  await routeAuth(page)
+  await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => json(r, { count: 1, results: [GROUP] }))
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => json(r, { count: 0, next: null, previous: null, results: [] }))
+  await page.route(/\/api\/v1\/groups\/\d+\/$/, (r) => json(r, GROUP))
+  await page.route(/\/api\/v1\/groups\/\d+\/members\/$/, (r) => json(r, []))
+  await page.route(/\/api\/v1\/groups\/\d+\/members\/paged\/(\?.*)?$/, (r) => json(r, { count: 0, offset: 0, page_size: 50, results: [] }))
+  await page.route(/\/api\/v1\/groups\/\d+\/subgroups\/$/, (r) => json(r, []))
+  await page.route(/\/api\/v1\/groups\/\d+\/boards\/$/, (r) => json(r, []))
+}
+
+async function openFieldsTab(page: Page) {
+  await routeAuth(page)
+  await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [DIMENSION] } as unknown as typeof BOARD_FULL)
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Control+,')
+  await page.getByRole('tab', { name: /^Card fields/ }).click()
+}
+
+async function openSummaryWidgets(page: Page) {
+  await routeAuth(page)
+  await routeBoard(page, { ...BOARD_FULL, current_user_role: 'admin' } as unknown as typeof BOARD_FULL)
+  await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/summary/`), (r) => json(r, { swimlanes: [], extension_panels: [] }))
+  await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/results/`), (r) => json(r, []))
+  await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/(\\?.*)?$`), (r) => json(r, [WIDGET]))
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+  await page.keyboard.press('Control+,')
+  await page.getByRole('tab', { name: /^Summary widgets/ }).click()
+}
+
+for (const vp of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+  test.describe(`coarse pointer ${vp.width}x${vp.height} (#3265)`, () => {
+    test.use({ viewport: vp, hasTouch: true, isMobile: true })
+
+    test('the context is a coarse pointer wider than the sm breakpoint', async ({ page }) => {
+      await routeAuth(page)
+      await page.goto('/')
+      // Without this every assertion below could pass against a fine-pointer or phone layout.
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+      expect(await page.evaluate(() => matchMedia('(min-width: 640px)').matches)).toBe(true)
+    })
+
+    test('RichTextEditor toolbar buttons and the text color panel are 44px', async ({ page }) => {
+      const dialog = await openDescriptionEditor(page)
+      big(await box(dialog.getByRole('button', { name: 'Bold (Ctrl+B)' })))
+      await dialog.getByRole('button', { name: 'Text color' }).click()
+      big(await box(dialog.getByRole('button', { name: 'Text color Custom' })))
+    })
+
+    test('GroupDetail star button is 44px', async ({ page }) => {
+      await routeGroups(page)
+      await page.goto(`/groups/${GROUP.id}`)
+      big(await box(page.getByRole('button', { name: 'Star group' })))
+    })
+
+    test('Board settings Fields tab pin button is 44px tall', async ({ page }) => {
+      await openFieldsTab(page)
+      const pin = await box(page.getByRole('button', { name: /^Pin Review to card face/ }))
+      expect(pin.height).toBeGreaterThanOrEqual(44)
+    })
+
+    test('computed value list actions are 44px', async ({ page }) => {
+      await openSummaryWidgets(page)
+      big(await box(page.getByRole('button', { name: 'Edit Widget 1' })))
+    })
+  })
+}
+
+test.describe('fine pointer 1280x800 keeps the compact size (#3265)', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false })
+
+  test('toolbar, star and list action stay below 44px', async ({ page }) => {
+    const dialog = await openDescriptionEditor(page)
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(false)
+    expect((await box(dialog.getByRole('button', { name: 'Bold (Ctrl+B)' }))).height).toBeLessThan(44)
+    await routeGroups(page)
+    await page.goto(`/groups/${GROUP.id}`)
+    expect((await box(page.getByRole('button', { name: 'Star group' }))).height).toBeLessThan(44)
+    await openSummaryWidgets(page)
+    expect((await box(page.getByRole('button', { name: 'Edit Widget 1' }))).height).toBeLessThan(44)
+  })
+})

@@ -171,7 +171,7 @@ const SG_PAGE_SIZE = 50;
 // A realtime re-read refreshes at most this many loaded pages; rows loaded beyond them stay (possibly stale) and Load more continues where it was.
 const SG_REFETCH_PAGES = 4;
 const sgNoun = (n: number) => `subgroup board${n !== 1 ? "s" : ""}`;
-const SG_TEXT_BUTTON = "max-sm:min-h-11 flex items-center gap-2 px-3 py-1.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+const SG_TEXT_BUTTON = "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 flex items-center gap-2 px-3 py-1.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
 
 export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
   const { id } = useParams<{ id: string }>();
@@ -1501,7 +1501,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       type="button"
       onClick={handleStarToggle}
       aria-disabled={starLoading || demoMode || undefined}
-      className={`${demoMode ? "opacity-40 cursor-not-allowed " : ""}h-9 w-9 max-sm:h-11 max-sm:w-11 inline-flex items-center justify-center text-lg transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"}`}
+      className={`${demoMode ? "opacity-40 cursor-not-allowed " : ""}h-9 w-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 max-sm:w-11 [@media(pointer:coarse)]:w-11 inline-flex items-center justify-center text-lg transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"}`}
       title={demoMode ? DEMO_GROUP_STAR_REASON : starLabel}
       aria-label={demoMode ? `${starLabel}. ${DEMO_GROUP_STAR_REASON}` : starLabel}
     >
@@ -1548,7 +1548,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       ref={renameTriggerRef}
       type="button"
       onClick={handleRenameStart}
-      className="font-semibold text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 -my-px max-sm:min-h-11 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+      className="font-semibold text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 -my-px max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
     >
       {group.name}
     </button>
@@ -1650,7 +1650,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               type="button"
               ref={descriptionTriggerRef}
               onClick={handleDescriptionStart}
-              className="block w-[calc(100%+1rem)] pr-8 max-sm:min-h-11 text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-2 py-1.5 -mx-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="block w-[calc(100%+1rem)] pr-8 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-2 py-1.5 -mx-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {group.description ? (
                 <span className="block text-sm text-fg-secondary whitespace-pre-wrap">{group.description}</span>
@@ -1745,7 +1745,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             onClick={() => navigate(`/boards/${b.id}`)}
             data-board-id={b.id}
             data-starred={b.is_starred ? "true" : "false"}
-            className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <span className="flex items-center gap-2 min-w-0">
               {boardIcon}
@@ -1758,7 +1758,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           {(isAdmin || canDeleteThis) && (
             <OverflowMenu
               ariaLabel={`More actions for ${b.name}`}
-              triggerClassName="shrink-0 h-9 w-9 max-sm:h-11 max-sm:w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              triggerClassName="shrink-0 h-9 w-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 max-sm:w-11 [@media(pointer:coarse)]:w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               items={items}
             />
           )}
@@ -1772,7 +1772,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       <div className="flex items-center gap-3 mb-3">
         <CardHeading as="h3" id="group-boards-heading">Boards</CardHeading>
         {subgroups.length > 0 && (
-          <label className="ml-auto flex items-center gap-2 cursor-pointer select-none max-sm:min-h-11">
+          <label className="ml-auto flex items-center gap-2 cursor-pointer select-none max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
             <span className="text-xs text-fg-secondary">Show subgroup boards</span>
             <Toggle checked={showSubgroupBoards} onChange={setShowSubgroupBoards} />
           </label>
@@ -1809,7 +1809,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                       type="button"
                       data-subgroup-board-id={b.id}
                       onClick={() => navigate(`/boards/${b.id}`)}
-                      className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         {boardIcon}
@@ -2029,7 +2029,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                         ref={removeMemberTriggerRef(m.user.id)}
                         onClick={() => setConfirmRemoveMemberId(m.user.id)}
                         aria-label={m.has_all_content_access === true ? `Remove group role for ${memberName(m)}` : `Remove ${memberName(m)} from group`}
-                        className="text-fg-secondary hover:text-danger transition text-xs px-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+                        className="text-fg-secondary hover:text-danger transition text-xs px-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                       >
                         Remove
                       </button>
@@ -2141,7 +2141,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     ref={removeLabelTriggerRef(label.id)}
                     onClick={() => setConfirmRemoveLabelId(label.id)}
                     aria-label={`Remove ${label.name} from group`}
-                    className="text-fg-secondary hover:text-danger transition text-xs px-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+                    className="text-fg-secondary hover:text-danger transition text-xs px-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                   >
                     Remove
                   </button>
@@ -2183,7 +2183,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               // surfaces failures via labelError, nothing further to await here.
               onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleAddGroupLabel(); }}
               placeholder="Label name…"
-              className="flex-1 h-9 max-sm:h-11 bg-surface border border-line-strong text-fg-secondary text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
+              className="flex-1 h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg-secondary text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             />
             <Button
               variant="primary"
@@ -2266,7 +2266,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 value={transferConfirmation}
                 onChange={(e) => setTransferConfirmation(e.target.value)}
                 placeholder={group.name}
-                className="w-full h-9 max-sm:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
+                className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
               />
             </div>
             {/* Reserved error slot: always rendered so an error does not shift the buttons, and the

@@ -877,7 +877,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
               aria-disabled={dimensionAtCap && !def.show_on_card ? true : undefined}
               aria-describedby={dimensionAtCap && !def.show_on_card ? "dimension-pin-cap-reason" : undefined}
               aria-label={def.show_on_card ? `Pinned, unpin ${def.name} from card face` : `Pin ${def.name} to card face`}
-              className={`text-xs rounded px-2 py-0.5 max-sm:min-h-11 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+              className={`text-xs rounded px-2 py-0.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                 def.show_on_card
                   ? "text-info-on-tint bg-primary-emphasis/10 border border-primary-emphasis/25 font-medium"
                   : dimensionAtCap ? "text-fg-muted cursor-not-allowed" : "text-fg-muted hover:text-fg-secondary"
