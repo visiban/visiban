@@ -134,7 +134,7 @@ See the [flow metric definition](../adr/0014-flow-metric-definitions.md). Analyt
 
 ## Stale card detection
 
-A card is stale when its time in its current column (from when it entered, else its last movement, else its creation) is longer than that column's stale threshold, which defaults to the board's `staleness_threshold_days` (default 7). [Notifications](notifications.md) covers the daily stale-card digest.
+A card is stale when its time in its current column (from when it entered, or from its release for a card released from planned if that is later, else its last movement, else its creation) is longer than that column's stale threshold, which defaults to the board's `staleness_threshold_days` (default 7). [Notifications](notifications.md) covers the daily stale-card digest.
 
 ### Card aging tint
 

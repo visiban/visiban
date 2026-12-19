@@ -209,7 +209,8 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                         ),
                         "column_age_days": serializers.FloatField(
                             help_text=(
-                                "Days since the card entered its current column, rounded to 0.1: what "
+                                "Days since the card entered its current column (or since its release, for a card "
+                                "released from planned, if that is later), rounded to 0.1: what "
                                 "stalled is decided on against its column's threshold (#2913). Additive."
                             ),
                         ),

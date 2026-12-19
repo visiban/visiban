@@ -11,7 +11,7 @@ import {
   countStaleNow, describeStalenessChange, fieldMessage, parseStaleDays, resolveDraftDays,
   daysText, savedColumnStaleness, staleDaysLiveHint, staleTag, trimStaleDaysInput, EMPTY_STALENESS_DRAFT, type StalenessDraft,
 } from "../../utils/stalenessSettings";
-import { boardStaleDays, effectiveStaleDays } from "../../utils/staleness";
+import { boardStaleDays, effectiveStaleDays, staleClockBoardNote } from "../../utils/staleness";
 
 type FieldKey = "board" | number;
 
@@ -367,7 +367,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
         <p className="text-sm text-fg-secondary">Board default: {daysText(savedBoard)}</p>
       )}
       <p className="text-xs text-fg-muted">
-        A card is stale once it has been in its column this long. The clock restarts when a card enters a column; moving between swimlanes doesn't restart it. Stale cards get a tint that deepens at 2× and 3× the threshold.
+        {staleClockBoardNote()} Stale cards get a tint that deepens at 2× and 3× the threshold.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

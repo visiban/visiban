@@ -3879,7 +3879,7 @@ export interface FlowAttentionItem {
   /** Never null from the server now (a card with no movement counts from its creation date); kept `number | null` for compatibility. */
   unmoved_days: number | null;
   /**
-   * Days since the card entered its current column (#2917), the figure `stalled` is decided on.
+   * Days since the card entered its current column, or since its release for a card released from planned if that is later (#2917), the figure `stalled` is decided on.
    * Null only for a card the service cannot place in a column.
    */
   column_age_days: number | null;

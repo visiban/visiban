@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
 import { daysText } from "../../utils/stalenessSettings";
 import { staleHiddenLine } from "../../utils/columnStaleCount";
-import { boardStaleDays, staleFact, staleHeaderPill, staleLimitShort, staleSummary } from "../../utils/staleness";
+import { boardStaleDays, staleClockPopoverNote, staleFact, staleHeaderPill, staleLimitShort, staleSummary } from "../../utils/staleness";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -170,7 +170,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       ) : (
         <>
           <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardStaleDays(boardDays))}.</p>
-          <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
+          <p className="text-xs text-fg-secondary">{staleClockPopoverNote(columnName)}</p>
           {staleCount !== undefined && (
             <p className="text-xs text-fg-secondary" data-testid="column-stale-count">
               {staleCount === 1 ? `1 card in ${columnName} is stale now.` : `${staleCount} cards in ${columnName} are stale now.`}

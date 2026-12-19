@@ -14,7 +14,7 @@ import { InlineConfirm } from "../Page";
 import { isImeComposing } from "../../utils/imeComposition";
 import ColumnStalenessField from "./ColumnStalenessField";
 import { parseStaleDays, staleTag } from "../../utils/stalenessSettings";
-import { boardStaleDays as resolveBoardStaleDays, effectiveStaleDays } from "../../utils/staleness";
+import { boardStaleDays as resolveBoardStaleDays, effectiveStaleDays, staleClockColumnNote } from "../../utils/staleness";
 import { stageSubColumns } from "../../utils/stages";
 import { entryHeaderLine } from "../../utils/entryRequirements";
 import { CONFIGURATION_FIELD_LABEL, configurationValueText, entryRequirementsSummary, savedMovesLine, stageExceptionsSeen } from "../../utils/columnSettings";
@@ -561,7 +561,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         <p className="mt-3 text-xs text-fg-muted" data-testid="column-settings-stale-note">
           {column.is_done
             ? "Cards in a done column are not flagged stale, and are left out of the stale digest, board health and Needs attention."
-            : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it."}
+            : staleClockColumnNote()}
         </p>
         </>
       ) : (
