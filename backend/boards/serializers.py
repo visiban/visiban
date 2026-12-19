@@ -6526,6 +6526,27 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             return
         request = self.context.get("request")
         user = getattr(request, "user", None)
+        if value is not None:
+            # The target is judged FIRST, with the uniform 400. Were the leave
+            # check (a 403) first, a caller without leave standing would get
+            # 403 for an existing group it cannot administer but 400 for an
+            # unknown id, which reveals which group ids exist.
+            if reread:
+                # ``value`` was loaded before the write transaction and carries
+                # the parent chain of that moment; judge the stored group.
+                value = type(value).objects.filter(pk=value.pk).first() or value
+            # code="does_not_exist" matches the error DRF raises for an unknown
+            # id, so the error detail is identical down to its code.
+            if user is None or not user.is_authenticated:
+                raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
+            from rest_framework.exceptions import PermissionDenied
+            from groups.views import _require_group_admin
+            try:
+                _require_group_admin(user, value)
+            except PermissionDenied:
+                # Same message as an unknown id (Meta.extra_kwargs above), so
+                # the response does not reveal whether the group exists.
+                raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
         if current_group_id is not None:
             # The board is leaving the group it is in (to null or another
             # group): admin standing on that group, read again, fail closed.
@@ -6533,24 +6554,6 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             # the board and its group already. Raised through to the view.
             from groups.views import require_group_admin_to_leave
             require_group_admin_to_leave(user, current_group_id)
-        if value is None:
-            return
-        if reread:
-            # ``value`` was loaded before the write transaction and carries
-            # the parent chain of that moment; judge the stored group.
-            value = type(value).objects.filter(pk=value.pk).first() or value
-        # code="does_not_exist" matches the error DRF raises for an unknown id,
-        # so the error detail is identical down to its code.
-        if user is None or not user.is_authenticated:
-            raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
-        from rest_framework.exceptions import PermissionDenied
-        from groups.views import _require_group_admin
-        try:
-            _require_group_admin(user, value)
-        except PermissionDenied:
-            # Same message as an unknown id (Meta.extra_kwargs above), so the
-            # response does not reveal whether the group exists.
-            raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
 
     def validate_parent_name_singular(self, value):
         """What a parent card on this board is called (#2212)."""

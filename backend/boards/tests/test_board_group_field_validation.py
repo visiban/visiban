@@ -212,6 +212,24 @@ class BoardGroupFieldTests(TestCase):
         board.refresh_from_db()
         self.assertEqual(board.group_id, self.group.id)
 
+    def test_update_target_judged_before_leave_so_group_existence_stays_hidden(self):
+        # A board admin with no standing on the board's group (so no leave
+        # standing) must get the same 400 for an existing group it does not
+        # administer as for an unknown id. Judging the leave first would
+        # answer 403 for the one and 400 for the other.
+        hidden = Group.objects.create(name="Hidden", owner=self.outsider)
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
+        missing_id = Group.objects.order_by("-pk").first().pk + 1000
+        r_missing = self._patch(self.member, board, missing_id)
+        r_hidden = self._patch(self.member, board, hidden.id)
+        self.assertEqual(r_missing.status_code, 400, r_missing.data)
+        self.assertEqual(r_hidden.status_code, r_missing.status_code)
+        self.assertEqual(r_hidden.data, r_missing.data)
+        self.assertEqual(r_hidden.content, r_missing.content)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
     def test_update_detach_owner_without_group_standing_refused(self):
         # Owner standing is not added: the board owner who is a plain group
         # member cannot detach either.
