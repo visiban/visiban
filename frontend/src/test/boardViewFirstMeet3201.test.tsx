@@ -86,17 +86,20 @@ vi.mock('../components/Board/AnalyticsView', () => ({
 }))
 // SwimlaneRow double: exposes the commitment separator index BoardView hands each lane (#2931).
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, commitmentSepIndex }: { swimlane: { id: number }; commitmentSepIndex?: number | null }) => (
-    <div data-testid={`swim-${swimlane.id}`} data-commitment-sep={commitmentSepIndex === null || commitmentSepIndex === undefined ? 'none' : String(commitmentSepIndex)} />
+  default: ({ swimlane, commitmentSepIndex, onToggleCardSelection }: { swimlane: { id: number }; commitmentSepIndex?: number | null; onToggleCardSelection?: (id: number) => void }) => (
+    <div data-testid={`swim-${swimlane.id}`} data-commitment-sep={commitmentSepIndex === null || commitmentSepIndex === undefined ? 'none' : String(commitmentSepIndex)}>
+      <button onClick={() => onToggleCardSelection?.(500)}>Select 500</button>
+    </div>
   ),
 }))
 vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onClose, onMoveCard, onUpdated }: { card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
+  default: ({ card, onClose, onMoveCard, onForceMoveCard, onUpdated }: { card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
     <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button>
       <button onClick={() => { void onMoveCard?.(500, 13, 20, 0) }}>Entry Move</button>
+      <button onClick={() => { void onForceMoveCard?.(500, 13, 20, 0) }}>Forced Entry Move</button>
       <button onClick={() => onUpdated?.({ ...card, custom_field_values: [{ field_definition: 9, value: 2 }] })}>Set Track</button>
       <button onClick={() => onUpdated?.({ ...card, title: 'Renamed' })}>Rename</button>
       <button onClick={() => { void onMoveCard?.(500, 11, 20, 0, 0) }}>Step Move</button>
@@ -133,7 +136,12 @@ vi.mock('../components/Common/Tooltip', () => ({
     React.cloneElement(children, { 'data-tooltip': content }),
 }))
 vi.mock('../components/Board/BulkActionToolbar', () => ({
-  default: ({ onStepMove }: { onStepMove?: () => void }) => <button data-testid="bulk-step" onClick={onStepMove}>step</button>,
+  default: ({ onStepMove, onCardsUpdated }: { onStepMove?: () => void; onCardsUpdated?: (cards: unknown[]) => void }) => (
+    <>
+      <button data-testid="bulk-step" onClick={onStepMove}>step</button>
+      <button onClick={() => onCardsUpdated?.([{ id: 500, column: 12, custom_field_values: [{ field_definition: 9, value: 2 }] }])}>Bulk Set Track</button>
+    </>
+  ),
 }))
 vi.mock('../components/Board/ArchivedCardsPanel', () => ({
   default: () => <div data-testid="archived-panel">Archived</div>,
@@ -373,6 +381,33 @@ describe('BoardView — using tracks or entry requirements retires their tip (#3
     render(<BoardView currentUser={member()} />)
     mockMoveCards.mockResolvedValueOnce({ done: [{ ...CARD, column: 13 }], held: [], failureMessage: null })
     await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500], action: 'move', value: 13 } })) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
+  })
+})
+
+describe('BoardView — the other update and move paths retire the tips too (#3201)', () => {
+  const ENTRY = col(13, 3, { name: 'Ship', entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: 'f9', field_set_uid: null, operator: 'gt', operand: '1', position: 0 }] } as Partial<Column>)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  it('a bulk edit that sets a track value retires the tracks tip', async () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, column: 12, custom_field_values: [] } as Card] }) })
+    render(<BoardView currentUser={member()} />)
+    await act(async () => { fireEvent.click(await screen.findByText('Select 500')) })
+    await act(async () => { fireEvent.click(await screen.findByText('Bulk Set Track')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_tracks'))
+  })
+
+  it('a forced move into a column with entry requirements retires that tip', async () => {
+    mockSearchParams = new URLSearchParams('card=500')
+    const forceMoveCardTo = vi.fn().mockResolvedValue({ ok: true })
+    mockBoardContextValue = defaultContext({ forceMoveCardTo, board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, column: 10 } as Card] }) })
+    render(<BoardView currentUser={member()} />)
+    await act(async () => { fireEvent.click(await screen.findByText('Forced Entry Move')) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
   })
 })

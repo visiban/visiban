@@ -46,7 +46,14 @@ export function FirstMeetTip({ text, onDismiss, className = "mt-1.5", style }: {
   );
 }
 
-export const UPGRADE_LINE_MEMBER_TEXT = "Column rules now show when they apply. Show them all the time with the Show column rules switch in the board menu.";
+/**
+ * The member line names the menu path the viewer actually has: the switch is View › Show column rules on a desktop
+ * and Board actions › Show column rules below 640px, where BoardChromeMenu (View) never renders (#3233).
+ */
+export const upgradeLineMemberText = (phone: boolean) =>
+  `Column rules now show when they apply. Show them all the time: ${phone ? "Board actions" : "View"} › Show column rules.`;
+export const UPGRADE_LINE_MEMBER_TEXT = upgradeLineMemberText(false);
+export const UPGRADE_LINE_MEMBER_PHONE_TEXT = upgradeLineMemberText(true);
 /** The admin line without its two links (no Preview as… or Board settings to open): the plain sentence. */
 export const UPGRADE_LINE_ADMIN_TEXT = "Members now see column rules only when they apply. Lock them on in Board settings.";
 /** The admin line as the spec words it, once Preview as a member exists (#3202). Its links are in the words. */
@@ -99,7 +106,7 @@ export function UpgradeLine({ admin, onDismiss, onShowEverything, onPreview, onO
               </>
             )}
           </>
-        ) : admin ? UPGRADE_LINE_ADMIN_TEXT : UPGRADE_LINE_MEMBER_TEXT}
+        ) : admin ? UPGRADE_LINE_ADMIN_TEXT : upgradeLineMemberText(phone)}
       </p>
       {linked && stacked && (
         <div className={rowCls} data-testid="upgrade-line-actions">

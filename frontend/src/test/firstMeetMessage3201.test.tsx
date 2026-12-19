@@ -10,7 +10,7 @@ vi.mock("../api/auth", () => ({
 }));
 
 import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, UPGRADE_LINES_LIVE, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
-import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_LINKED_TEXT, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT } from "../components/Board/FirstMeetMessage";
+import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_LINKED_TEXT, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT, UPGRADE_LINE_MEMBER_PHONE_TEXT } from "../components/Board/FirstMeetMessage";
 import { changedTrackValue, movedIntoEntryColumn } from "../hooks/useFirstMeetMessage";
 import { markOnboardingTourRunning } from "../utils/onboardingTourRunning";
 
@@ -207,6 +207,18 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
     fireEvent.keyDown(note, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
     expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("the member line names View on a desktop and Board actions on a phone", () => {
+    expect(UPGRADE_LINE_MEMBER_TEXT).toBe("Column rules now show when they apply. Show them all the time: View › Show column rules.");
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
+      expect(screen.getByText(UPGRADE_LINE_MEMBER_PHONE_TEXT)).toHaveTextContent("Board actions › Show column rules");
+    } finally {
+      window.matchMedia = orig;
+    }
   });
 
   it("the member line offers Show everything; the admin line does not", () => {

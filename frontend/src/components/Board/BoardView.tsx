@@ -648,6 +648,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
+    const forcedStage = b?.columns.find((c) => c.id === args[1]);
+    // #3201: a forced move into a stage with entry requirements is using them (the retirement the normal move gets).
+    if (before && forcedStage && !(outcome && outcome.ok === false) && movedIntoEntryColumn([before], [before], forcedStage)) retireNoticeRef.current("tip_entry_requirements");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [forceMoveCardToRaw, notifyToast, moveBack]);
@@ -6129,7 +6132,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onOpenCardMenu={selectedCard || peekCardId !== null ? undefined : openCardMenu}
               contextTargetCardId={cardMenu && cardMenu.cardIds.length === 1 && !selectedCardIds.has(cardMenu.originId) ? cardMenu.originId : null}
               onCardClick={handleCardClick}
-              onCardUpdated={onCardUpdated}
+              onCardUpdated={onCardDetailUpdated}
               density={effectiveCardDensity}
               userTimezone={userTimezone}
               currentUserId={currentUser?.id}
@@ -6385,7 +6388,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}
                       onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
                       onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}
-                      onCardUpdated={onCardUpdated}
+                      onCardUpdated={onCardDetailUpdated}
                       overlayCells={gridOverlayState?.cells}
                       overlayLabel={gridOverlayState?.label}
                       limitFlags={board}
@@ -6599,7 +6602,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <BulkActionToolbar
           board={board}
           selectedCardIds={selectedCardIds}
-          onCardsUpdated={(cards) => cards.forEach((c) => onCardUpdated(c))}
+          onCardsUpdated={(cards) => cards.forEach((c) => onCardDetailUpdated(c))}
           onCardsDeleted={(ids) => ids.forEach((id) => { onCardDeleted(id); })}
           onCardsArchived={(ids) => { ids.forEach((id) => { onCardArchived(id); }); if (ids.length > 0) showArchiveToast(); }}
           onClearSelection={clearSelection}
@@ -6628,7 +6631,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             currentUserId={currentUser?.id}
-            onCardUpdated={onCardUpdated}
+            onCardUpdated={onCardDetailUpdated}
             movesPaused={movesPaused}
             // Phone only (#2277): reorder within the cell, which on the grid is a drag.
             // Over the cards the filter shows, as PhoneBoard does.

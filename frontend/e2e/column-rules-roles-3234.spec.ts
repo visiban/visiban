@@ -34,9 +34,13 @@ async function open(page: Page, role: string) {
   await expect(page.getByText(MET.title).first()).toBeVisible({ timeout: 20_000 })
 }
 
+// The lock lives only inside Board settings, which only a board admin can open (Ctrl+, is admin-only). So the
+// non-admin check is: the shortcut opens nothing and no lock is on the page. The admin control opens it.
 async function expectNoLockText(page: Page) {
-  await expect(page.getByText("Members can't hide them here")).toHaveCount(0)
+  await page.keyboard.press('Control+,')
+  await expect(page.getByRole('dialog', { name: 'Board settings' })).toHaveCount(0)
   await expect(page.getByTestId('board-column-rules-lock')).toHaveCount(0)
+  await expect(page.getByText('Always show column rules on this board')).toHaveCount(0)
 }
 
 for (const [label, viewport] of [['1440', { width: 1440, height: 900 }], ['390', { width: 390, height: 844 }]] as const) {
@@ -52,6 +56,7 @@ for (const [label, viewport] of [['1440', { width: 1440, height: 900 }], ['390',
           await expect(page.getByTestId('column-entry-line')).toHaveCount(1)
           await expect(page.getByTestId('column-entry-unmet')).toHaveText('1')
         } else {
+          // The phone shows one column at a time: Quiet, whose bare rule stays quiet for these roles.
           await expect(page.getByTestId('column-entry-line')).toHaveCount(0)
         }
         await expectNoLockText(page)
@@ -61,7 +66,15 @@ for (const [label, viewport] of [['1440', { width: 1440, height: 900 }], ['390',
     test('a board admin sees the pill and the bare marker (the control)', async ({ page }) => {
       await open(page, 'admin')
       await expect(page.getByTestId('column-stale-pill').first()).toBeVisible()
-      if (label === '1440') await expect(page.getByTestId('column-entry-line')).toHaveCount(2)
+      // 1440 draws both columns' markers; the phone draws the shown column's (Quiet's bare rule), which only an admin sees.
+      await expect(page.getByTestId('column-entry-line')).toHaveCount(label === '1440' ? 2 : 1)
+      // The lock is there for them, as a control: Board settings opens, and the checkbox is on the page.
+      await page.keyboard.press('Control+,')
+      const dialog = page.getByRole('dialog', { name: 'Board settings' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('searchbox', { name: 'Find a setting' }).fill('Always show column rules')
+      await dialog.getByRole('option').first().click()
+      await expect(dialog.getByRole('checkbox', { name: 'Always show column rules on this board' })).toBeVisible()
     })
   })
 }
