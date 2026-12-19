@@ -130,6 +130,8 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     expect(await page.getByRole('banner').evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeLessThan(TOP)
+    // The landscape side inset on #root (#3254) is 0 too, so the banner still spans the screen.
+    expect((await page.getByRole('banner').boundingBox())!.x).toBe(0)
 
     // The max-sm floors alone: the card sheet's composer keeps its 8px and its header its 16px.
     await page.getByText(CARD.title).first().click()
@@ -243,5 +245,72 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     // The ModalWrapper body (footer -> content div -> body) ends where the footer ends: no second inset below it.
     const gap = await footer.evaluate((n) => n.parentElement!.parentElement!.getBoundingClientRect().bottom - n.getBoundingClientRect().bottom)
     expect(Math.abs(gap)).toBeLessThanOrEqual(1)
+  })
+})
+
+// #3254 — landscape on a notched phone: the notch sits over the left or right edge and the viewport is wider than
+// max-sm, so the phone-only padding never applies. #root pads both side insets once for every in-flow surface; a
+// position: fixed surface pads its own edge.
+test.describe('landscape left and right safe-area insets (#3254)', () => {
+  const SIDE = 47 // iOS reports the notch inset on both sides in landscape
+  const LAND_BOTTOM = 21
+  const [W, H] = [844, 390]
+
+  test.beforeEach(async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: SIDE, bottom: LAND_BOTTOM, right: SIDE } })
+    await page.setViewportSize({ width: W, height: H })
+    await routeAuth(page)
+  })
+
+  test(`the menu button, the board columns and the docked card panel clear both side insets at ${W}x${H}`, async ({ page }) => {
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+    const banner = page.getByRole('banner')
+    const menu = (await banner.getByRole('button', { name: 'Open navigation' }).boundingBox())!
+    expect(menu.x).toBeGreaterThanOrEqual(SIDE)
+    const bar = (await banner.boundingBox())!
+    expect(bar.x + bar.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+
+    const scroller = (await page.locator('[data-board-scroll]').boundingBox())!
+    expect(scroller.x).toBeGreaterThanOrEqual(SIDE)
+    expect(scroller.x + scroller.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+
+    // The docked card panel is fixed to the right edge, so #root's padding does not reach it: it pads that edge itself.
+    await page.getByText(CARD.title).first().click()
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toHaveAttribute('data-sheet-mode', 'docked')
+    expect(await sheet.evaluate((n) => parseFloat(getComputedStyle(n).paddingRight))).toBeGreaterThanOrEqual(SIDE)
+    const close = (await sheet.getByRole('button', { name: /^Close/ }).first().boundingBox())!
+    expect(close.x + close.width).toBeLessThanOrEqual(W - SIDE)
+  })
+
+  test(`the public share-link header clears both side insets at ${W}x${H}`, async ({ page }) => {
+    const token = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f3254' // gitleaks:allow -- fake share token for a mocked route, not a credential
+    const board = {
+      uid: 'shareuid3254', name: 'Shared landscape board', swimlanes: [], labels: [], cards: [], computed_values: [],
+      columns: [{ id: 1, uid: 'col1', name: 'Todo', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: false, is_done: false }],
+    }
+    await page.route(`**/api/share/${token}/`, (route) => route.fulfill({ json: board }))
+    await page.goto(`/share/${token}`)
+    const header = page.getByTestId('share-board-page').locator('header').first()
+    await expect(header).toContainText('Shared landscape board')
+    const box = (await header.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(SIDE)
+    expect(box.x + box.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+  })
+
+  test(`a centered modal backdrop pads both side insets at ${W}x${H}`, async ({ page }) => {
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.keyboard.press('Shift+?')
+    const backdrop = page.getByRole('dialog').first().locator('xpath=ancestor::div[@role="presentation"][1]')
+    await expect(backdrop).toBeVisible()
+    const [l, r] = await backdrop.evaluate((n) => [parseFloat(getComputedStyle(n).paddingLeft), parseFloat(getComputedStyle(n).paddingRight)])
+    expect(l).toBeGreaterThanOrEqual(SIDE)
+    expect(r).toBeGreaterThanOrEqual(SIDE)
   })
 })

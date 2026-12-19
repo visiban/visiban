@@ -226,6 +226,20 @@ body {
 }
 
 /*
+  Landscape notch (#3254). With viewport-fit=cover a landscape phone puts the
+  notch over the left or right edge, and landscape phones are wider than the
+  max-sm: breakpoint, so the phone-only padding never applies there. One shared
+  inset on the app root clears every in-flow surface at once (top bars, the
+  board, pages, the public share link). It is 0 everywhere without a side
+  inset. position: fixed surfaces escape it and pad their own left/right edge
+  (frontend/ui-conventions/shell-and-navigation.md).
+*/
+#root {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/*
   Colored custom-field choice badge (#1391). The element carries
   --cf-{bg,fg}-{light,dark} inline (choiceBadgeStyle() in
   src/constants/choiceColors.ts, the only place the hex lives); this class

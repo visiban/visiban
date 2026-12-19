@@ -682,7 +682,7 @@ function ImageViewer({ images, index, onIndex, onClose, onRename }: {
   // aria-disabled, not disabled: an end stop keeps focus, so the arrows and the trap still work.
   const nav = "min-h-11 min-w-11 rounded text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-backdrop/60 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-backdrop/60 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}
         className="flex max-h-full w-full max-w-3xl flex-col gap-2 rounded-lg bg-surface p-3 shadow-xl" data-testid="image-viewer">
         <div className="flex items-center gap-2">
