@@ -1489,7 +1489,11 @@ class BoardViewSet(
     )
     @action(detail=True, methods=["post"], url_path="move-group")
     def move_group(self, request, pk=None):
-        """Move a board into a group the requesting user administers (or back to personal)."""
+        """Move a board into a group the requesting user administers (or back to personal).
+
+        Leaving the board's current group needs admin standing on that group
+        too (``require_group_admin_to_leave``), not just board admin.
+        """
         board, role = get_board_for_user(pk, request.user)
         if board.owner != request.user and role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
@@ -1526,6 +1530,12 @@ class BoardViewSet(
             # queued, which would send board.deleted to a group the board had
             # already left and leave the real old group unnotified.
             old_group_id = locked.group_id
+            if old_group_id is not None and old_group_id != board.group_id:
+                # Leaving a group (to personal or to another group) needs
+                # admin standing on the group being left, judged against the
+                # locked row: board admin alone is not enough. Rule 6.
+                from groups.views import require_group_admin_to_leave
+                require_group_admin_to_leave(request.user, old_group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
             # A group-derived admin role can end with the move; a share link

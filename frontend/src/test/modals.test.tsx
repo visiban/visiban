@@ -374,8 +374,18 @@ describe('MoveBoardModal', () => {
     await waitFor(() => expect(screen.getByText('Move')).toHaveFocus())
   })
 
-  it('shows a generic message when a move to personal fails', async () => {
+  it('says only an admin of the current group can move the board out when a move to personal is refused', async () => {
     mockMoveBoardToGroup.mockRejectedValueOnce(httpError(403))
+    const boardInGroup: Board = { ...fakeBoard, group: 5 }
+    render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByText('Personal (no group)'))
+    await user.click(screen.getByText('Move'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
+  })
+
+  it('shows a generic message when a move to personal fails', async () => {
+    mockMoveBoardToGroup.mockRejectedValueOnce(httpError(500))
     const boardInGroup: Board = { ...fakeBoard, group: 5 }
     render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
     const user = userEvent.setup()

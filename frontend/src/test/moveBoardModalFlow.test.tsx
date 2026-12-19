@@ -104,6 +104,15 @@ describe('MoveBoardModal flow', () => {
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
+  it('a 403 on a board that is in a group says only an admin of that group can move it out', async () => {
+    vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(403))
+    const user = userEvent.setup()
+    setup(5)
+    await user.click(await screen.findByRole('radio', { name: /Personal/ }))
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
+  })
+
   it('a server error shows the generic message and choosing again clears it', async () => {
     vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(500))
     const user = userEvent.setup()

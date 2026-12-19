@@ -169,7 +169,7 @@ Use the move icon that appears when you hover over or tab to a board row to open
 
 You can also move a board back to your personal boards.
 
-**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group.
+**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group. Moving a board out of its group (to personal, or to another group) needs group admin on the group it is leaving too.
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 

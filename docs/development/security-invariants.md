@@ -348,7 +348,27 @@ its admins, so the role needed must not depend on which endpoint is used.
 | JSON, CSV and Trello import | `boards/views/import_export.py` `_resolve_import_group` | `resolve_group_for_board_placement` | Same as move group |
 | Django admin board form | `boards/admin.py` `BoardAdmin` / `BoardAdminForm` (`fields = "__all__"`, so `group` is editable) | Not covered by this rule | Staff-only surface; see the exception below |
 
-Every API surface in this table judges the caller's group standing again
+**Leaving a group.** The same standing is needed to take a board out of the
+group it is in, to no group or to another one: admin of the group being left or
+of an ancestor, or all-content access. Board admin (or board owner) alone is not
+enough, and owner standing is not added. The guard is
+`groups.views.require_group_admin_to_leave`; it fails closed (an anonymous
+caller, a missing user or a group that cannot be read is denied) and reads the
+group being left again, from the locked board row where there is one.
+
+| Surface | Entry point | Enforced via | Refusal |
+|---|---|---|---|
+| Board `group` field (`PATCH`/`PUT`) | `BoardSerializer._check_group_change` (validation, and again under the board lock through `recheck_group_under_lock`) | `require_group_admin_to_leave` | `403` |
+| Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
+| Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
+| Django admin board form | Staff-only, as above | Not covered by this rule | |
+
+Tests: `boards/tests/test_board_group_field_validation.py`
+(`RequireGroupAdminToLeaveAbsentInputTests` builds the guard without its
+inputs), `boards/tests/test_group_placement_roles.py`, and the
+`GROUP_PLACEMENT_PINS` entries in `accounts/tests/test_auth_entry_points.py`.
+
+Every API surface in the placement table judges the caller's group standing again
 inside the write transaction, after taking the group row lock
 (`groups.services.lock_group_for_board_placement`), as `PATCH`/`PUT` does
 through `BoardSerializer.recheck_group_under_lock`. The second check reads the

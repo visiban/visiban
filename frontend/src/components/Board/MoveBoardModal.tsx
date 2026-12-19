@@ -124,10 +124,15 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
       // anything else (network, server, personal move) is a generic failure.
       const code = axios.isAxiosError(err) ? err.response?.status : undefined;
       const refused = selected !== null && (code === 403 || code === 404);
+      // Leaving the board's current group needs admin standing there too, so a
+      // 403 can also mean the caller may not take the board out of it.
+      const leaveRefused = board.group !== null && code === 403;
       setMoveError(
-        refused
-          ? "Could not move this board to that group. Choose another group, or ask a group admin."
-          : "Could not move this board. Try again.",
+        leaveRefused
+          ? "Could not move this board out of its group. Only an admin of that group can move it."
+          : refused
+            ? "Could not move this board to that group. Choose another group, or ask a group admin."
+            : "Could not move this board. Try again.",
       );
       // The button is disabled while saving, which drops focus to body;
       // restore it once re-enabled so the failure does not strand keyboard users.
