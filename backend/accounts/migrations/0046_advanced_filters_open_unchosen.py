@@ -23,7 +23,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Reverse is a no-op: NULL and False both read as "not open" to a
-        # pre-0044 schema, and the original per-row values are not recoverable.
+        # Reverse is a no-op: the original per-row values are not recoverable.
+        # Reversing 0044 (NOT NULL again) fills any NULL with default=False,
+        # which reads as "not open", so nothing is lost that matters.
         migrations.RunPython(false_to_unchosen, migrations.RunPython.noop),
     ]

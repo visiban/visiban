@@ -39,12 +39,16 @@ class AdvancedFiltersOpenUnchosenMigrationTests(TransactionTestCase):
         apps = self._migrate(BEFORE)
         pks = [self._make(apps, "f3239", False), self._make(apps, "t3239", True)]
         apps = self._migrate(AFTER)
-        # Re-run the data step directly: nothing matches, nothing changes.
         from importlib import import_module
 
         mod = import_module("accounts.migrations.0046_advanced_filters_open_unchosen")
+        # Re-run with nothing matching: no change.
         mod.false_to_unchosen(apps, None)
         self.assertEqual(self._values(apps, pks), [None, True])
+        # A new False row appears; a rerun changes only that row.
+        new_pk = self._make(apps, "new3239", False)
+        mod.false_to_unchosen(apps, None)
+        self.assertEqual(self._values(apps, pks + [new_pk]), [None, True, None])
 
     def test_reverse_is_a_noop(self):
         apps = self._migrate(AFTER)
