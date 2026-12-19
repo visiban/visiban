@@ -57,9 +57,10 @@ describe("grip dots meet 3:1 non-text contrast in both themes (#3264)", () => {
   const css = src("index.css");
   const block = (selector: string) => css.slice(css.indexOf(selector), css.indexOf("}", css.indexOf(selector)));
   const tokens = (b: string) => (name: string) => {
-    const m = b.match(new RegExp(`--${name}:\\s*(\\d+) (\\d+) (\\d+);`));
-    if (!m) throw new Error(`missing --${name}`);
-    return "#" + m.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+    const at = b.indexOf(`--${name}:`);
+    if (at < 0) throw new Error(`missing --${name}`);
+    const rgb = b.slice(at + name.length + 3, b.indexOf(";", at)).trim().split(/\s+/).map(Number);
+    return "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("");
   };
   const themes = { dark: tokens(block(":root,")), light: tokens(block('[data-theme="light"] {')) };
 
