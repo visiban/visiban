@@ -332,6 +332,28 @@ class RulesLinePingTests(_Fixture):
         ))
         self.assertEqual(self.bulk_only(frames), [])
 
+    def test_renaming_a_field_set_a_requirement_names_pings_once_and_no_name(self):
+        from boards.models import ColumnEntryRequirement, CustomFieldSet
+
+        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Qual")
+        ColumnEntryRequirement.objects.create(column=self.todo, field_set=field_set, operator="set_complete")
+        url = f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/"
+        frames = self.sent(lambda: client_for(self.owner).patch(url, {"name": "Qualified"}, format="json"))
+        self.expect_one_bulk(frames)
+        self.assertNotIn("Qualified", repr(self.bulk_only(frames)))
+        # The same name again changes nothing the line shows.
+        frames = self.sent(lambda: client_for(self.owner).patch(url, {"name": "Qualified"}, format="json"))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_renaming_a_field_set_no_requirement_names_pings_nothing(self):
+        from boards.models import CustomFieldSet
+
+        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Loose")
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/", {"name": "Still loose"}, format="json",
+        ))
+        self.assertEqual(self.bulk_only(frames), [])
+
     def test_deleting_a_field_set_a_requirement_names_pings_once(self):
         from boards.models import ColumnEntryRequirement, CustomFieldSet
 

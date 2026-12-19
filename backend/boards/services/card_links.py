@@ -2387,7 +2387,7 @@ CHILD_BOARD_SHOWN_FIELDS = frozenset({
 #: name, color, WIP limit and done flag (#2654), and the column's own stale
 #: rule (#3244), which feeds the rules line's "Stale after N days". The line's
 #: other inputs are not column fields: the entry-requirements PUT and a custom
-#: field rename or delete ping from their own views.
+#: field or field set rename or delete ping from their own views.
 CHILD_COLUMN_SHOWN_FIELDS = frozenset({
     "name", "color", "wip_limit", "is_done", "staleness_threshold_days", "never_stale",
 })
@@ -2401,7 +2401,7 @@ def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
     stale threshold, or a column's name, color, WIP limit or stale rule (also
     a column added, removed or reordered), or anything else a column's rules
     line shows (#3244): its entry requirements, or the name of a custom field
-    they name. Each parent board with a live parent linked to a live child
+    or field set they name. Each parent board with a live parent linked to a live child
     on ``board`` gets ONE ``card.children_bulk_changed {"parent_ids": []}``.
 
     **Why an empty id list** (#2654): no parent's rollup changed, so there is
