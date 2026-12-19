@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 
 /**
  * Board settings › Rules & limits, beside the stale threshold (#3174): "Always show column rules on this
@@ -12,6 +13,8 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
   onChange: (next: boolean) => Promise<void>;
 }) {
   const id = useId();
+  // The switch is View › Show column rules on a desktop and Board actions › Show column rules below 640px (#3233).
+  const switchPath = useIsPhoneViewport() ? "Board actions" : "View";
   const [pending, setPending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = pending ?? checked;
@@ -55,7 +58,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
       )}
       <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
         {/* #3174: "can't hide" is true only while the lock is on; off, each person's own switch decides. */}
-        {value ? "Members can't hide them here. " : "Off, each person chooses with View › Show column rules. "}
+        {value ? "Members can't hide them here. " : `Off, each person chooses with ${switchPath} › Show column rules. `}
         What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>
       {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}

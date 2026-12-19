@@ -61,6 +61,12 @@ export interface CardActionEntry {
   enabled: boolean;
   /** Second-line reason when disabled. Never hidden instead (§ Card context menu). */
   reason?: string;
+  /**
+   * #3236: Move to… for one card this viewer may not move (`withMoveRefusalSentence`). The card menu still opens
+   * it, and shows `reason` (who to ask) in place of the column list. The entry stays `enabled: false`, so every
+   * other surface (the ⌘K palette) keeps listing it disabled with the same sentence.
+   */
+  askInstead?: boolean;
 }
 
 export interface CardTargetInfo {

@@ -385,6 +385,22 @@ describe('BulkActionToolbar', () => {
     expect(onStepMove).toHaveBeenCalledTimes(1)
   })
 
+  it('a move into a column with entry requirements calls onEntryMove (#3201); a move to a plain column does not', async () => {
+    const user = userEvent.setup()
+    const board = makeBoard()
+    const done = board.columns.find((c) => c.id === 11)!
+    Object.assign(done, { entry_requirements: [{ kind: 'assignee' }], entry_enforcement: 'warn' })
+    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], column: 11 } })
+    const onEntryMove = vi.fn()
+    render(
+      <BulkActionToolbar board={board} selectedCardIds={new Set([100])} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()}
+        onCardsArchived={vi.fn()} onClearSelection={vi.fn()} onEntryMove={onEntryMove} />
+    )
+    await user.click(screen.getByText('Move to...'))
+    await user.click(screen.getByText('Done'))
+    await waitFor(() => expect(onEntryMove).toHaveBeenCalledTimes(1))
+  })
+
   it('continues moving remaining cards when one move fails', async () => {
     const user = userEvent.setup()
     const updatedCard = { ...makeBoard().cards[1], column: 11 }
@@ -1367,5 +1383,37 @@ describe('BulkActionToolbar: Select held cards (#2571)', () => {
     render(<BulkActionToolbar {...base()} initialMessage={text} initialHeld={{ text, ids: [101] }} />, { wrapper: ToastProvider })
     expect(screen.getByText(text)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Select held cards' })).not.toBeInTheDocument()
+  })
+})
+
+describe('BulkActionToolbar — one can\'t-move card names who to ask (#3236)', () => {
+  const me = {
+    id: 99, username: 'member', email: '', first_name: '', last_name: '', avatar_url: '',
+    display_name: 'Member', is_site_admin: false, must_change_password: false, must_change_username: false,
+  }
+  const boardWith = (ids: number[]): BoardFull => {
+    const b = makeBoard()
+    const jane = b.members[0].user
+    return {
+      ...b,
+      current_user_role: 'member',
+      members: [...b.members, { id: 9, user: me, role: 'member', is_moderator: false, joined_at: '' }],
+      cards: b.cards.map((c) => ({ ...c, assignee: ids.includes(c.id) ? jane : null })),
+    }
+  }
+
+  it('shows the who-to-ask sentence as the reason for a single assigned-to-someone-else card', async () => {
+    const board = boardWith([100])
+    const jane = board.members[0].user.display_name
+    render(<BulkActionToolbar board={board} selectedCardIds={new Set([100])} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} currentUser={me} />)
+    const move = screen.getByRole('button', { name: /^Move/ })
+    expect(move).toHaveAttribute('aria-disabled', 'true')
+    expect(move).toHaveAccessibleDescription(`Assigned to ${jane}. Ask ${jane} or a board admin to move it.`)
+  })
+
+  it('keeps the generic reason for two selected cards', () => {
+    const board = boardWith([100, 101])
+    render(<BulkActionToolbar board={board} selectedCardIds={new Set([100, 101])} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} currentUser={me} />)
+    expect(screen.getByRole('button', { name: /^Move/ })).not.toHaveAccessibleDescription(/Ask .* or a board admin/)
   })
 })

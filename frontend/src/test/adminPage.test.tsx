@@ -480,7 +480,7 @@ describe('AdminPage — Users section', () => {
     // request for the same user.
     await openRowMenu(toured.display_name)
     const pendingItem = await screen.findByRole('menuitem', { name: 'Restarting…' })
-    expect(pendingItem).toBeDisabled()
+    expect(pendingItem).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(pendingItem)
     expect(mockPatchAdminUser).toHaveBeenCalledTimes(1)
 
@@ -523,7 +523,7 @@ describe('AdminPage — Users section', () => {
 
     await openRowMenu(toured.display_name)
     const pendingItem = await screen.findByRole('menuitem', { name: 'Restarting…' })
-    expect(pendingItem).toBeDisabled()
+    expect(pendingItem).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(pendingItem)
 
     expect(mockPatchAdminUser).toHaveBeenCalledTimes(1)

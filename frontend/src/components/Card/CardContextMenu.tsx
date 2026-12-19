@@ -39,6 +39,8 @@ export type CardMenuCloseReason = "escape" | "tab" | "outside" | "action";
 
 type Submenu = "move" | "assign" | "priority";
 const SUBMENU_IDS = new Set<CardActionId>(["move", "assign", "priority"]);
+/** #3236: a can't-move card's Move to… opens, and its submenu holds the who-to-ask sentence instead of columns. */
+const asksInstead = (entry: CardActionEntry) => entry.id === "move" && !entry.enabled && entry.askInstead === true && !!entry.reason;
 
 // A card face's own scroll never moves the menu's trigger (#2397). At coarse pointer
 // the 44px ⋯ button overflows the face (a follow-up, #2402, stops the overhang), so focusing
@@ -157,7 +159,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
         itemRefs.current[idx]?.focus();
         // A disabled entry speaks its reason through aria-describedby on focus; announcing it in
         // the live region as well would read it twice.
-        if (flat[idx].enabled) activate(flat[idx], idx);
+        if (flat[idx].enabled || asksInstead(flat[idx])) activate(flat[idx], idx);
         return;
       }
     }
@@ -216,6 +218,9 @@ export default function CardContextMenu({ anchor, label, header, entries, column
 
   const subItems = (id: Submenu): CardChoice[] =>
     id === "move" ? [...reorder, ...moveChoices(columns)] : id === "assign" ? assignChoices(members) : priorityChoices();
+  // #3236: the who-to-ask sentence that replaces the column list, when Move to… is a can't-move card's.
+  const moveEntry = flat.find((e) => e.id === "move");
+  const askSentence = submenu?.id === "move" && moveEntry && asksInstead(moveEntry) ? moveEntry.reason ?? null : null;
 
   const openSubmenu = (id: Submenu, idx: number) => {
     cancelGrace(); // an open trigger replaces the submenu; a stale close must not hit the new one
@@ -227,6 +232,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   };
 
   const activate = (entry: CardActionEntry, idx: number) => {
+    if (asksInstead(entry)) { openSubmenu("move", idx); return; }
     if (!entry.enabled) {
       // Re-announce: a trailing no-break space makes the text differ each time.
       setAnnounce((prev) => (prev === entry.reason ? `${entry.reason}\u00a0` : entry.reason ?? ""));
@@ -255,7 +261,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
     if (roving(itemRefs.current, typeahead, flat.map((f) => ({ label: f.label, disabled: !f.enabled })), idx, e)) return;
     if (e.key === "ArrowRight" && SUBMENU_IDS.has(entry.id)) {
       e.preventDefault();
-      if (entry.enabled) openSubmenu(entry.id as Submenu, idx);
+      if (entry.enabled || asksInstead(entry)) openSubmenu(entry.id as Submenu, idx);
       else activate(entry, idx);
     }
   };
@@ -263,7 +269,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
   // #3198: the destination column's rules, in Move to… only.
   const ruleText = (item: { value?: unknown }): string | undefined =>
     submenu?.id === "move" && typeof item.value !== "undefined" ? columnRules?.get(parseMoveChoice(item.value as number | string)?.columnId ?? -1) : undefined;
-  const currentSubItems = submenu ? subItems(submenu.id) : [];
+  const currentSubItems: readonly TypeaheadItem[] = askSentence !== null ? [{ label: askSentence, disabled: true }] : submenu ? subItems(submenu.id) : [];
   const onSubKeyDown = (e: React.KeyboardEvent, idx: number) => {
     if (e.key === "ArrowLeft") { e.preventDefault(); closeSubmenu(); return; }
     roving(subItemRefs.current, subTypeahead, currentSubItems, idx, e);
@@ -307,8 +313,11 @@ export default function CardContextMenu({ anchor, label, header, entries, column
             {group.map((entry) => {
               const idx = rendered++;
               const danger = entry.id === "delete";
-              // #3174: a disabled Move to… opens nothing, so it carries no arrow or popup state.
-              const hasSub = SUBMENU_IDS.has(entry.id) && entry.enabled;
+              // #3174: a disabled Move to… opens nothing, so it carries no arrow or popup state. #3236: a can't-move
+              // card's Move to… does open, onto the who-to-ask sentence, so it reads as an ordinary submenu item.
+              const asks = asksInstead(entry);
+              const live = entry.enabled || asks;
+              const hasSub = SUBMENU_IDS.has(entry.id) && live;
               const reasonId = `${baseId}-reason-${entry.id}`;
               return (
                 <button
@@ -317,8 +326,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                   type="button"
                   role="menuitem"
                   tabIndex={-1}
-                  aria-disabled={entry.enabled ? undefined : true}
-                  aria-describedby={entry.enabled ? undefined : reasonId}
+                  aria-disabled={live ? undefined : true}
+                  aria-describedby={live ? undefined : reasonId}
                   aria-haspopup={hasSub ? "menu" : undefined}
                   aria-expanded={hasSub ? submenu?.id === entry.id : undefined}
                   aria-controls={hasSub && submenu?.id === entry.id ? submenuId : undefined}
@@ -335,10 +344,10 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                     }
                   }}
                   className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 max-sm:justify-center text-sm transition flex flex-col ${
-                    entry.enabled ? "hover:bg-surface-hover" : "cursor-not-allowed"
+                    live ? "hover:bg-surface-hover" : "cursor-not-allowed"
                   } ${danger ? MENU_ITEM_FOCUS_RING_DANGER : MENU_ITEM_FOCUS_RING}`}
                 >
-                  <span className={`flex items-center gap-3 ${entry.enabled ? (danger ? "text-danger" : "text-fg-secondary") : "text-fg-tertiary"}`}>
+                  <span className={`flex items-center gap-3 ${live ? (danger ? "text-danger" : "text-fg-secondary") : "text-fg-tertiary"}`}>
                     <span className="flex-1 truncate">{entry.label}</span>
                     {entry.id === "open" && (
                       <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted shrink-0">Enter</kbd>
@@ -348,7 +357,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                     )}
                     {hasSub && <ChevronDownIcon className="w-4 h-4 -rotate-90 text-fg-tertiary" />}
                   </span>
-                  {!entry.enabled && entry.reason && (
+                  {!live && entry.reason && (
                     // aria-hidden: read once, as the item's description, not also in its name.
                     <span id={reasonId} aria-hidden="true" className="text-xs text-fg-tertiary mt-0.5">{entry.reason}</span>
                   )}
@@ -374,7 +383,22 @@ export default function CardContextMenu({ anchor, label, header, entries, column
             visibility: subTop === null || subLeft === null ? "hidden" : undefined,
           }}
         >
-          {currentSubItems.map((item, i) => (
+          {askSentence !== null ? (
+            // #3236: in place of the columns, the one thing this viewer can do: who to ask. A disabled item, not
+            // bare text, so the submenu's focus lands on it and a screen reader reads the sentence.
+            <button
+              ref={(el) => { subItemRefs.current[0] = el; }}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-disabled="true"
+              data-testid="move-ask-instead"
+              onKeyDown={(e) => onSubKeyDown(e, 0)}
+              className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm text-fg-secondary whitespace-normal break-words cursor-default ${MENU_ITEM_FOCUS_RING}`}
+            >
+              {askSentence}
+            </button>
+          ) : (subItems(submenu.id)).map((item, i) => (
             <button
               key={item.key}
               ref={(el) => { subItemRefs.current[i] = el; }}

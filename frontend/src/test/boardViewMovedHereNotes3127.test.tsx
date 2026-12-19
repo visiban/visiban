@@ -6,9 +6,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockDismiss = vi.hoisted(() => vi.fn())
+const mockPrefs = vi.hoisted(() => vi.fn())
 vi.mock('../api/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/auth')>()),
   dismissNotice: (...a: unknown[]) => mockDismiss(...a),
+  updateQuietDefaultsPrefs: (...a: unknown[]) => mockPrefs(...a),
 }))
 import React from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
@@ -456,5 +458,58 @@ describe('BoardView — Moved here notes (#3127)', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'View options' })).toBeNull()
     expect(retired()).toEqual(['moved_view'])
+  })
+})
+
+describe('Board actions › Show column rules on a phone (#3233)', () => {
+  const seenAll = { ...fakeUser, dismissed_notices: ['moved_board_actions', 'moved_view', 'upgrade_line', 'upgrade_line_admin', 'tip_sub_columns', 'tip_tracks', 'tip_entry_requirements'], show_column_rules: false } as unknown as User
+  const asMember = (over: Partial<BoardFull> = {}) => setBoard({ current_user_role: 'member', members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }], ...over })
+  const item = () => screen.queryByRole('menuitemcheckbox', { name: /Show column rules/ })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockDismiss.mockResolvedValue(undefined)
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    env.status = 'connected'
+    env.stale = false
+    env.phone = true
+  })
+
+  it('a member on a phone gets the switch in the board menu, and it saves on the account', async () => {
+    asMember()
+    // Held in flight: the harness passes no onUserUpdated, so a settled save would fall back to the prop's value.
+    mockPrefs.mockImplementationOnce(() => new Promise(() => {}))
+    render(<BoardView currentUser={seenAll} />)
+    await userEvent.click(boardActionsButton())
+    const sw = item()
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(sw!)
+    expect(mockPrefs).toHaveBeenCalledWith({ show_column_rules: true })
+    await userEvent.click(boardActionsButton())
+    await waitFor(() => expect(item()).toHaveAttribute('aria-checked', 'true'))
+  })
+
+  it('reads on and cannot change while the board locks column rules on', async () => {
+    asMember({ always_show_column_rules: true })
+    render(<BoardView currentUser={seenAll} />)
+    await userEvent.click(boardActionsButton())
+    expect(item()).toHaveAttribute('aria-checked', 'true')
+    expect(item()).toHaveAttribute('aria-disabled', 'true')
+    expect(item()).toHaveAccessibleDescription(/This board always shows column rules/)
+  })
+
+  it('is not in the board menu for an admin, or on a desktop (View holds it there)', async () => {
+    setBoard()
+    const { unmount } = render(<BoardView currentUser={seenAll} onRenameBoard={vi.fn()} />)
+    await userEvent.click(boardActionsButton())
+    expect(item()).toBeNull()
+    unmount()
+    env.phone = false
+    asMember()
+    render(<BoardView currentUser={seenAll} />)
+    await userEvent.click(boardActionsButton())
+    expect(item()).toBeNull()
   })
 })

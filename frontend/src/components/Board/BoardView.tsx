@@ -16,7 +16,7 @@ import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/p
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
-import { useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { changedTrackValue, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
@@ -139,7 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
-import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
+import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -638,6 +638,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const moved = !!before && !(outcome && outcome.ok === false);
     const stage = b?.columns.find((c) => c.id === args[1]);
     if (moved && stage && movedBetweenSteps([before], [before], stage, args[4])) retireNoticeRef.current("tip_sub_columns");
+    if (moved && stage && movedIntoEntryColumn([before], [before], stage)) retireNoticeRef.current("tip_entry_requirements");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
@@ -647,6 +648,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
+    const forcedStage = b?.columns.find((c) => c.id === args[1]);
+    // #3201: a forced move into a stage with entry requirements is using them (the retirement the normal move gets).
+    if (before && forcedStage && !(outcome && outcome.ok === false) && movedIntoEntryColumn([before], [before], forcedStage)) retireNoticeRef.current("tip_entry_requirements");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [forceMoveCardToRaw, notifyToast, moveBack]);
@@ -2697,6 +2701,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
+        if (movedIntoEntryColumn(cards, r.done, column)) retireNoticeRef.current("tip_entry_requirements");
         r.done.forEach((c) => onCardUpdated(c));
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
@@ -4266,6 +4271,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     entryUnmetByColumn,
   });
   retireNoticeRef.current = firstMeet.retire;
+  // #3201: a card sheet save that sets a track on the card is using tracks, which retires that tip.
+  const onCardDetailUpdated = useCallback((c: Card) => {
+    const b = latestBoardRef.current;
+    if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
+    onCardUpdated(c);
+  }, [onCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
   const tourRunning = useOnboardingTourRunning();
   const movedNoteRef = useRef(movedNote);
@@ -4835,8 +4846,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     ),
     [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
   );
+  // #3233: on a phone the board menu (Board actions) carries View › Show column rules too, as the #3174 spec puts it at
+  // 390. Non-admins only, like the View item (admins always see the rules, so they get no switch).
+  // Read as primitives (switchProps is a new object each render) so the memo below holds.
+  const rulesSwitchOn = columnRules.switchProps ? columnRules.switchProps.checked : null;
+  const rulesSwitchLocked = columnRules.switchProps?.locked === true;
+  const rulesSwitchChange = columnRules.switchProps?.onChange;
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
+    if (isPhone && rulesSwitchOn !== null && rulesSwitchChange) {
+      items.push({
+        id: "show-column-rules",
+        label: "Show column rules",
+        toggle: true,
+        checked: rulesSwitchLocked || rulesSwitchOn,
+        disabled: rulesSwitchLocked,
+        disabledReason: COLUMN_RULES_LOCKED_REASON,
+        onSelect: () => rulesSwitchChange(!rulesSwitchOn),
+      });
+    }
 
     // #2763: the menu holds only what the toolbar does not show. Export and Board settings stay labeled
     // toolbar buttons (#2435), so their #2450 copies are gone on a desktop; Full history replaces the History tab.
@@ -4901,7 +4929,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -5315,7 +5343,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             board={board}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
-            onUpdated={onCardUpdated}
+            onUpdated={onCardDetailUpdated}
             onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}
@@ -5757,6 +5785,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             firstMeet.showEverything("upgrade_line");
             requestPanel("join", "join", null);
           }}
+          // #3201: the admin line's two links. Following one is using the line, so it retires it.
+          onPreview={canPreview && !previewing ? () => { firstMeet.retire("upgrade_line_admin"); setShowPreviewPicker(true); } : undefined}
+          onOpenSettings={isAdmin ? () => { firstMeet.retire("upgrade_line_admin"); setSettingsInitialTab("rules"); setShowSettings(true); } : undefined}
         />
       )}
 
@@ -6101,7 +6132,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onOpenCardMenu={selectedCard || peekCardId !== null ? undefined : openCardMenu}
               contextTargetCardId={cardMenu && cardMenu.cardIds.length === 1 && !selectedCardIds.has(cardMenu.originId) ? cardMenu.originId : null}
               onCardClick={handleCardClick}
-              onCardUpdated={onCardUpdated}
+              onCardUpdated={onCardDetailUpdated}
               density={effectiveCardDensity}
               userTimezone={userTimezone}
               currentUserId={currentUser?.id}
@@ -6357,7 +6388,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}
                       onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
                       onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}
-                      onCardUpdated={onCardUpdated}
+                      onCardUpdated={onCardDetailUpdated}
                       overlayCells={gridOverlayState?.cells}
                       overlayLabel={gridOverlayState?.label}
                       limitFlags={board}
@@ -6571,7 +6602,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <BulkActionToolbar
           board={board}
           selectedCardIds={selectedCardIds}
-          onCardsUpdated={(cards) => cards.forEach((c) => onCardUpdated(c))}
+          onCardsUpdated={(cards) => cards.forEach((c) => onCardDetailUpdated(c))}
           onCardsDeleted={(ids) => ids.forEach((id) => { onCardDeleted(id); })}
           onCardsArchived={(ids) => { ids.forEach((id) => { onCardArchived(id); }); if (ids.length > 0) showArchiveToast(); }}
           onClearSelection={clearSelection}
@@ -6584,6 +6615,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
           onMoveBack={moveBack}
           onStepMove={() => retireNoticeRef.current("tip_sub_columns")}
+          onEntryMove={() => retireNoticeRef.current("tip_entry_requirements")}
         />
       )}
 
@@ -6600,7 +6632,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             currentUserId={currentUser?.id}
-            onCardUpdated={onCardUpdated}
+            onCardUpdated={onCardDetailUpdated}
             movesPaused={movesPaused}
             // Phone only (#2277): reorder within the cell, which on the grid is a drag.
             // Over the cards the filter shows, as PhoneBoard does.
@@ -6629,7 +6661,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCardFields={isAdmin ? () => { setSettingsInitialTab("fields"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
-            onUpdated={onCardUpdated}
+            onUpdated={onCardDetailUpdated}
             onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}

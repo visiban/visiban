@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
-import type { BoardFull, Column, NoticeKey, User } from "../types";
+import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
 
 /**
@@ -65,6 +65,33 @@ export function listNames(names: string[]): string {
 /** A column with its own stale threshold (a column value or Never), as the threshold pill reads it. */
 const ownStaleThreshold = (c: Column) => c.staleness_source === "column" || c.staleness_source === "never";
 const hasEntryRequirements = (c: Column) => (c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement != null;
+
+/**
+ * #3201: using a concept retires its tip, like dismissing it. What counts as use, per concept:
+ * - sub-columns: moving a card between a stage's steps (`movedBetweenSteps`, utils/stages).
+ * - entry requirements: moving a card into a column that has them, from another column (this helper). The rule
+ *   let it in, so the person has met the concept the tip explains.
+ * - tracks: changing a track's value on a card that sits in a stage with tracks (`changedTrackValue`).
+ */
+export function movedIntoEntryColumn(before: Pick<Card, "id" | "column">[], done: Pick<Card, "id">[], column: Column): boolean {
+  if (!hasEntryRequirements(column)) return false;
+  const doneIds = new Set(done.map((c) => c.id));
+  return before.some((c) => doneIds.has(c.id) && c.column !== column.id);
+}
+
+/** #3201: the card's value for one of its stage's track fields changed (see `movedIntoEntryColumn`). */
+export function changedTrackValue(
+  before: Pick<Card, "custom_field_values"> | undefined,
+  after: Pick<Card, "column" | "custom_field_values">,
+  columns: readonly Column[],
+): boolean {
+  if (!before) return false;
+  const tracks = columns.find((c) => c.id === after.column)?.tracks ?? [];
+  if (tracks.length === 0) return false;
+  const valueOf = (card: Pick<Card, "custom_field_values">, fieldId: number) =>
+    JSON.stringify(card.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? null);
+  return tracks.some((t) => valueOf(before, t.field_id) !== valueOf(after, t.field_id));
+}
 
 /** The upgrade line only concerns boards that have column rules: entry requirements or an own stale threshold. */
 export function boardHasColumnRules(board: Pick<BoardFull, "columns">): boolean {

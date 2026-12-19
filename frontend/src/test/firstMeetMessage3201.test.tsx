@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, renderHook, act, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, renderHook, act, fireEvent, waitFor, within } from "@testing-library/react";
 import type { BoardFull, Column, User } from "../types";
 
 const mockDismiss = vi.fn();
@@ -10,7 +10,8 @@ vi.mock("../api/auth", () => ({
 }));
 
 import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, UPGRADE_LINES_LIVE, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
-import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT } from "../components/Board/FirstMeetMessage";
+import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_LINKED_TEXT, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT, UPGRADE_LINE_MEMBER_PHONE_TEXT } from "../components/Board/FirstMeetMessage";
+import { changedTrackValue, movedIntoEntryColumn } from "../hooks/useFirstMeetMessage";
 import { markOnboardingTourRunning } from "../utils/onboardingTourRunning";
 
 const col = (id: number, extra: Partial<Column> = {}): Column => ({ id, uid: `c${id}`, name: `Col ${id}`, position: id, color: "#000", wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null, ...extra } as Column);
@@ -208,6 +209,18 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
     expect(onDismiss).toHaveBeenCalledTimes(2);
   });
 
+  it("the member line names View on a desktop and Board actions on a phone", () => {
+    expect(UPGRADE_LINE_MEMBER_TEXT).toBe("Column rules now show when they apply. Show them all the time: View › Show column rules.");
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
+      expect(screen.getByText(UPGRADE_LINE_MEMBER_PHONE_TEXT)).toHaveTextContent("Board actions › Show column rules");
+    } finally {
+      window.matchMedia = orig;
+    }
+  });
+
   it("the member line offers Show everything; the admin line does not", () => {
     const onShow = vi.fn();
     const { unmount } = render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={onShow} />);
@@ -218,5 +231,64 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
     render(<UpgradeLine admin onDismiss={vi.fn()} onShowEverything={onShow} />);
     expect(screen.getByText(UPGRADE_LINE_ADMIN_TEXT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Show everything/ })).toBeNull();
+  });
+});
+
+describe("the admin line's links (#3201)", () => {
+  it("names Preview as a member and Board settings in the sentence, each a button that does its thing", () => {
+    const onPreview = vi.fn();
+    const onOpenSettings = vi.fn();
+    render(<UpgradeLine admin onDismiss={vi.fn()} onPreview={onPreview} onOpenSettings={onOpenSettings} />);
+    expect(screen.getByTestId("upgrade-line")).toHaveTextContent(UPGRADE_LINE_ADMIN_LINKED_TEXT);
+    fireEvent.click(screen.getByRole("button", { name: "Preview as a member" }));
+    fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+  it("on a phone the sentence is plain text and the two actions are a row of 44px buttons", () => {
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      const onPreview = vi.fn();
+      render(<UpgradeLine admin onDismiss={vi.fn()} onPreview={onPreview} onOpenSettings={vi.fn()} />);
+      const row = screen.getByTestId("upgrade-line-actions");
+      const btn = within(row).getByRole("button", { name: "Preview as a member" });
+      expect(btn.className).toContain("min-h-11");
+      expect(screen.getAllByRole("button", { name: "Preview as a member" })).toHaveLength(1);
+      expect(screen.getByTestId("upgrade-line")).toHaveTextContent(UPGRADE_LINE_ADMIN_LINKED_TEXT);
+      fireEvent.click(btn);
+      expect(onPreview).toHaveBeenCalledTimes(1);
+    } finally {
+      window.matchMedia = orig;
+    }
+  });
+  it("without both links it is the plain sentence", () => {
+    render(<UpgradeLine admin onDismiss={vi.fn()} onOpenSettings={vi.fn()} />);
+    expect(screen.getByText(UPGRADE_LINE_ADMIN_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preview as a member" })).toBeNull();
+  });
+});
+
+describe("what counts as using tracks and entry requirements (#3201)", () => {
+  const rule = { uid: "r", field_uid: "f", field_set_uid: null, operator: "is_set", operand: "", position: 0 };
+  const entryCol = { id: 5, entry_enforcement: "block", entry_requirements: [rule] } as never;
+  const plainCol = { id: 6 } as never;
+  it("a move into a column with entry requirements, from another column", () => {
+    expect(movedIntoEntryColumn([{ id: 1, column: 4 }], [{ id: 1 }], entryCol)).toBe(true);
+    // Not moved (refused), already there, or a column without requirements: no.
+    expect(movedIntoEntryColumn([{ id: 1, column: 4 }], [], entryCol)).toBe(false);
+    expect(movedIntoEntryColumn([{ id: 1, column: 5 }], [{ id: 1 }], entryCol)).toBe(false);
+    expect(movedIntoEntryColumn([{ id: 1, column: 4 }], [{ id: 1 }], plainCol)).toBe(false);
+    // Rules kept but evaluation turned off is not a column with entry requirements.
+    expect(movedIntoEntryColumn([{ id: 1, column: 4 }], [{ id: 1 }], { ...(entryCol as object), entry_enforcement: null } as never)).toBe(false);
+  });
+  it("a change to a track's value on a card in a stage with tracks", () => {
+    const columns = [{ id: 7, tracks: [{ id: 1, field_id: 9, field_uid: "f9", name: "Design", position: 0 }] }, { id: 8 }] as never;
+    const before = { custom_field_values: [{ field_definition: 9, value: 1 }, { field_definition: 3, value: "x" }] } as never;
+    const at = (column: number, values: unknown[]) => ({ column, custom_field_values: values }) as never;
+    expect(changedTrackValue(before, at(7, [{ field_definition: 9, value: 2 }, { field_definition: 3, value: "x" }]), columns)).toBe(true);
+    expect(changedTrackValue(before, at(7, [{ field_definition: 9, value: 1 }, { field_definition: 3, value: "y" }]), columns)).toBe(false);
+    expect(changedTrackValue(before, at(8, [{ field_definition: 9, value: 2 }]), columns)).toBe(false);
+    expect(changedTrackValue(undefined, at(7, [{ field_definition: 9, value: 2 }]), columns)).toBe(false);
   });
 });

@@ -7,11 +7,13 @@ import {
   allRefusedMessage, archiveCards, assignCards, assignChoices, cardActionEntries, moveCardsToColumn, parseMoveChoice,
   MOVE_ASSIGNED_REASON, OWNER_ONLY_REASON, moveChoices, priorityChoices, setCardsPriority, type CardActionContext, type OwnershipAction,
 } from "../../utils/cardActions";
+import { withMoveRefusalSentence } from "../../utils/cardMoveAccess";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { columnRulesById } from "../../utils/columnRulesLine";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { usePublishedHeight } from "../../hooks/usePublishedHeight";
 import { useToast } from "../../contexts/useToast";
+import { movedIntoEntryColumn } from "../../hooks/useFirstMeetMessage";
 import { movedBetweenSteps, notifyLeaveWarning } from "../../utils/stages";
 import { DEMO_CARD_FOOTER_NOTE } from "../../constants/demoCopy";
 
@@ -47,6 +49,8 @@ interface Props {
   /** #3084: the leave warning's Move back, when the move took one card out of a split stage early. */
   /** #3201: a successful move between a stage's own steps (retires the sub-columns tip). */
   onStepMove?: () => void;
+  /** #3201: a successful move into a column with entry requirements (retires the entry-requirements tip). */
+  onEntryMove?: () => void;
   onMoveBack?: (card: Card, toColumnId: number, toLaneId: number, toGates?: number) => Promise<unknown>;
   /** Replaces the selection (#2571 "Select held cards"). Without it the action is not offered. */
   onSelectCards?: (cardIds: number[]) => void;
@@ -63,7 +67,7 @@ type Dropdown = "move" | "assign" | "priority" | null;
 // 44px minimum target on touch devices, for every button and menu item here (#2134).
 const TOUCH_TARGET = "[@media(pointer:coarse)]:min-h-11";
 
-export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError, held, onHeldChange, onSelectCards, onMoveBack, onStepMove }: Props) {
+export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError, held, onHeldChange, onSelectCards, onMoveBack, onStepMove, onEntryMove }: Props) {
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -113,7 +117,9 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   // Same availability the context menu shows for this selection. A button is
   // refused when the client knows every selected card is (role, maintenance,
   // ownership); one card that may go keeps it enabled (#2173).
-  const entries = cardActionEntries(selectedCards, cardActionCtx);
+  // #3236: with ONE can't-move card selected, Move to… names who to ask (the same sentence as the card menu); the button
+  // stays refused (aria-disabled), so the sentence is its reason line rather than a list replacement.
+  const entries = withMoveRefusalSentence(cardActionEntries(selectedCards, cardActionCtx), selectedCards, board, cardActionCtx);
   const { notify: notifyToast } = useToast();
   const entryFor = (id: "move" | "assign" | "priority" | "archive" | "delete") => entries.find((e) => e.id === id)!;
   const deleteEntry = entryFor("delete");
@@ -176,6 +182,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     setBusy(true);
     const r = await moveCardsToColumn(board.id, selectedCards, column, cardActionCtx, target.gatesPassed);
     if (movedBetweenSteps(selectedCards, r.done, column, target.gatesPassed)) onStepMove?.();
+    if (movedIntoEntryColumn(selectedCards, r.done, column)) onEntryMove?.();
     if (r.done.length > 0) onCardsUpdated(r.done);
     onHeldChange?.(r.held?.length && r.failureMessage ? { text: r.failureMessage, ids: r.held.map((c) => c.id) } : null);
     // Same leave warning as every other Move surface (#1102): announced, never a block.
