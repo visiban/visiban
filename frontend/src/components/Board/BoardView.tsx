@@ -375,9 +375,12 @@ export function ViewToggle({
         {...(tourStep ? { "data-tour-step": tourStep } : {})}
       >
         {/* #3257: the active tab is bold, so every tab reserves its bold width with a hidden bold copy; a switch moves no neighbor. */}
-        <span className="inline-grid">
-          <span className="col-start-1 row-start-1">{label}</span>
-          <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-bold not-italic">{label}</span>
+        {/* The bold copy is a pseudo-element, so the tab's text content stays the bare label. */}
+        <span
+          data-label={label}
+          className="inline-block after:content-[attr(data-label)] after:block after:h-0 after:overflow-hidden after:invisible after:font-bold after:not-italic"
+        >
+          {label}
         </span>
       </button>
     </Tooltip>

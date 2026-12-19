@@ -3851,9 +3851,9 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByText('Beta')).not.toBeInTheDocument()
       const analyticsBtn = screen.getByRole('button', { name: 'Analytics' })
-      // The hidden bold copy that reserves the active width (#3257) is aria-hidden; the name is still exactly the label.
+      // The bold-width reservation (#3257) is a CSS pseudo-element, so the text is exactly the label.
       expect(analyticsBtn).toHaveAccessibleName('Analytics')
-      expect(analyticsBtn.textContent).toBe('AnalyticsAnalytics')
+      expect(analyticsBtn.textContent).toBe('Analytics')
     })
 
     it('Board tab does not render a "Beta" badge', () => {
