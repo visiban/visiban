@@ -19,6 +19,7 @@
  */
 import { entryMode, isForwardMove, unmetRequirements, type EntryContext } from "./entryRequirements";
 import type { Card, Column, Swimlane } from "../types";
+import { activeWipLimit } from "./wipLimit";
 
 export interface LimitFlags {
   enforce_wip_limits: boolean;
@@ -115,7 +116,7 @@ export interface LaneLimitReading {
  * WIP leads when both are equally placed. Null when the lane has no limit.
  */
 export function laneLimitState(lane: Swimlane, usage: LaneUsage): LaneLimitReading | null {
-  const wip = lane.wip_limit ?? null;
+  const wip = activeWipLimit(lane.wip_limit);
   const weight = lane.weight_limit ?? null;
   if (wip === null && weight === null) return null;
   if (wip !== null && usage.count > wip) return { state: "overWip", metric: "wip" };
@@ -181,8 +182,10 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
   if (card.column !== column.id) {
     const modes = columnLimitModes(flags);
     const inColumn = others.filter((c) => c.column === column.id);
-    if (modes.wip && column.wip_limit !== null && inColumn.length >= column.wip_limit) {
-      tripped.push({ scope: "column", kind: "wip", mode: modes.wip, name: column.name, current: inColumn.length, limit: column.wip_limit, cardWeight: card.weight });
+    // A limit of 0 is no limit (#3245): the server never enforces it.
+    const columnWip = activeWipLimit(column.wip_limit);
+    if (modes.wip && columnWip !== null && inColumn.length >= columnWip) {
+      tripped.push({ scope: "column", kind: "wip", mode: modes.wip, name: column.name, current: inColumn.length, limit: columnWip, cardWeight: card.weight });
     }
     const weight = inColumn.reduce((sum, c) => sum + c.weight, 0);
     if (modes.weight && column.weight_limit !== null && weight + card.weight > column.weight_limit) {
@@ -195,7 +198,7 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
   if (laneCountsColumn(lane, column) && !alreadyCounted) {
     const modes = swimlaneLimitModes(flags, lane);
     const usage = laneUsage(lane, columns, others);
-    const wipLimit = lane.wip_limit ?? null;
+    const wipLimit = activeWipLimit(lane.wip_limit);
     const weightLimit = lane.weight_limit ?? null;
     if (modes.wip && wipLimit !== null && usage.count >= wipLimit) {
       tripped.push({ scope: "swimlane", kind: "wip", mode: modes.wip, name: lane.name, current: usage.count, limit: wipLimit, cardWeight: card.weight });

@@ -28,6 +28,7 @@ import OverrideReasonForm from "../Board/OverrideReasonForm";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
+import { activeWipLimit } from "../../utils/wipLimit";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 
 /** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
@@ -44,9 +45,9 @@ function segmentOf(child: CardChildRow, columns: CardChildrenColumn[]): Segment 
   return columns[0]?.id === child.column_id ? "todo" : "doing";
 }
 
-/** The board treats a `wip_limit` of 0 as no limit (ColumnHeader, PhoneBoard); so does this tab. */
+/** A `wip_limit` of 0 is no limit (#3245), the one rule in `activeWipLimit`, as the server enforces it. */
 function hasLimit(col: CardChildrenColumn): col is CardChildrenColumn & { wip_limit: number } {
-  return col.wip_limit != null && col.wip_limit > 0;
+  return activeWipLimit(col.wip_limit) !== null;
 }
 
 interface Props {

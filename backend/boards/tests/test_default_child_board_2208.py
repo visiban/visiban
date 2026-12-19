@@ -367,8 +367,12 @@ class AddChildTests(AddChildFixture):
 
     def test_hard_wip_limit_of_the_first_column_applies(self):
         col = self.child.columns.order_by("position").first()
-        col.wip_limit = 0
+        # A limit of 0 means no limit (#3245), so the hard limit under test is a real 1 with a card in it.
+        col.wip_limit = 1
         col.save(update_fields=["wip_limit"])
+        Card.objects.create(
+            board=self.child, column=col, swimlane=self.child.swimlanes.first(), title="occupant", position=0,
+        )
         Board.objects.filter(pk=self.child.pk).update(enforce_wip_limits=True, enforce_wip_hard=True)
         r = self.add_child(self.member)
         self.assertEqual(r.status_code, 409)

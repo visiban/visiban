@@ -175,19 +175,16 @@ class CardUpdateValidationTests(TestCase):
 
     @patch(PATCH_BROADCAST)
     def test_set_negative_wip_limit_on_column(self, _):
-        """Setting a negative WIP limit on a column.
+        """A negative WIP limit means no limit, stored as null (#3245).
 
-        The Column model uses a plain IntegerField for wip_limit, so
-        negative values are accepted at the database level. Document
-        the current behavior.
+        ``ColumnSerializer.validate_wip_limit`` normalizes 0 and below to null,
+        the same as the owner's ruling for 0, so the PATCH succeeds and nothing
+        negative is ever stored.
         """
         r = self.client.patch(
             f"/api/v1/boards/{self.board_a.id}/columns/{self.col_a.id}/",
             {"wip_limit": -5},
         )
-        # Current behavior: negative WIP limit is accepted since no
-        # model-level or serializer-level validation prevents it.
-        self.assertIn(r.status_code, [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])
-        if r.status_code == status.HTTP_200_OK:
-            self.col_a.refresh_from_db()
-            self.assertEqual(self.col_a.wip_limit, -5)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.col_a.refresh_from_db()
+        self.assertIsNone(self.col_a.wip_limit)

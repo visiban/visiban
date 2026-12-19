@@ -32,6 +32,7 @@ from visiban.permissions import (
 
 from visiban.request_shape import is_json_id, require_json_object
 
+from ..services.card_links import announce_child_board_shown_changed
 from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
@@ -191,6 +192,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 ),
             )
             was_dimension = serializer.instance.is_dimension
+            old_name = serializer.instance.name
             if was_dimension and not serializer.validated_data.get("is_dimension", True):
                 # Again under the board and definition locks (#2831). The entry
                 # requirement save takes the board lock, and the stage save and
@@ -226,6 +228,14 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 actor_id=self.request.user.id,
             )
             record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
+            # #3244: a field an entry requirement names shows by name in each
+            # parent board's Children Move dialog ("Needs Design link"), so a
+            # rename re-reads Children mode there. One ids-free frame per
+            # parent board, on commit; the lookup runs only on a rename.
+            if definition.name != old_name and ColumnEntryRequirement.objects.filter(
+                field_definition=definition,
+            ).exists():
+                announce_child_board_shown_changed(board, actor_id=self.request.user.id)
 
     def perform_destroy(self, instance):
         board = self._require_admin()
@@ -247,14 +257,15 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             # mark it not applicable. custom_field.deleted names only the field,
             # so without their own frames other clients keep the track chip and
             # the lane exception until they reload.
-            track_column_ids = sorted(set(
-                StageTrack.objects.filter(field_definition=instance).values_list("column_id", flat=True)
-            ) | set(
-                # #1923: the CASCADE also removes the entry requirements that
-                # name this field; those columns get the same frame.
+            # #1923: the CASCADE also removes the entry requirements that
+            # name this field; those columns get the same frame.
+            requirement_column_ids = set(
                 ColumnEntryRequirement.objects.filter(field_definition=instance)
                 .values_list("column_id", flat=True)
-            ))
+            )
+            track_column_ids = sorted(set(
+                StageTrack.objects.filter(field_definition=instance).values_list("column_id", flat=True)
+            ) | requirement_column_ids)
             exception_lane_ids = sorted(set(
                 SwimlaneTrackException.objects.filter(field_definition=instance)
                 .values_list("swimlane_id", flat=True)
@@ -291,6 +302,10 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             if was_rollup_field:
                 self._broadcast_board_updated(board_id)
             self._broadcast_tracks_removed(board_id, track_column_ids, exception_lane_ids)
+            # #3244: the removed requirements leave each parent board's
+            # Children Move dialog (the rules line), so it re-reads.
+            if requirement_column_ids:
+                announce_child_board_shown_changed(board, actor_id=self.request.user.id)
 
     def _broadcast_tracks_removed(self, board_id, column_ids, lane_ids):
         """Existing ``column.updated`` / ``swimlane.updated`` frames for the cascade (#2361).

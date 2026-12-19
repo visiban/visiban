@@ -965,7 +965,9 @@ class BoardViewSet(
             "nothing_to_restore); the suspension ends, enforce_weight_limits goes back to "
             "the value it had before the switch (never on when it was off), the Weight "
             "section goes back on, and the card-count limits are kept. Broadcasts "
-            "board.updated and column.updated / swimlane.updated for each row it changed."
+            "board.updated and column.updated / swimlane.updated for each row it changed; "
+            "card_counts also sends each parent board's card.children_bulk_changed with "
+            "parent_ids [] (the Children-mode re-read ping)."
         ),
         request=WeightLimitsActionSerializer,
         responses={200: WeightLimitsResultSerializer, 409: WEIGHT_LIMITS_409},
@@ -1002,6 +1004,13 @@ class BoardViewSet(
                     status=status.HTTP_409_CONFLICT,
                 )
             self._broadcast_limit_rows(board.pk, changed_columns, changed_lanes)
+            # A column's WIP limit is on a child board's Children-mode rules
+            # line (#3244, #3245): the card_counts switch writes WIP limits
+            # (also where a 0 was stored), so re-read Children mode, once, on
+            # commit. remove only clears weight_limit, which Children mode
+            # does not show, and restore writes no column limit shown there.
+            if action_name == _weight_limits.CARD_COUNTS and changed_columns:
+                card_links.announce_child_board_shown_changed(board, actor_id=request.user.id)
             board_data = self._persist_and_broadcast_board_updated(board.pk, board.group_id)
         return Response({"action": action_name, "limits": [p.as_dict() for p in items], "board": board_data})
 

@@ -1,4 +1,5 @@
 import { movementLine } from "../components/Card/childrenRollup";
+import { activeWipLimit } from "./wipLimit";
 import type { ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from "../types";
 
 /**
@@ -112,12 +113,15 @@ export function columnHeadCaption(
 ): string {
   // A narrower child board's Done head only names itself: the first board's already explains the counts (canvas 6a).
   if (col.is_done && !showDone) return padded ? "Done column" : "Count per row · Show opens them";
-  return `${shownHere} of ${col.card_count} on ${boardName}${col.wip_limit != null ? ` · limit ${col.wip_limit}${columnOverLimit(col) ? " over" : ""}` : ""}`;
+  // A limit of 0 is no limit (#3245).
+  const limit = activeWipLimit(col.wip_limit);
+  return `${shownHere} of ${col.card_count} on ${boardName}${limit !== null ? ` · limit ${limit}${columnOverLimit(col) ? " over" : ""}` : ""}`;
 }
 
 /** A column past its WIP limit (#2370 ruling): warning tone and the word "over", never danger (frontend/CLAUDE.md § Column headers). */
 export function columnOverLimit(col: { card_count: number; wip_limit: number | null }): boolean {
-  return col.wip_limit != null && col.wip_limit > 0 && col.card_count > col.wip_limit;
+  const limit = activeWipLimit(col.wip_limit);
+  return limit !== null && col.card_count > limit;
 }
 
 /**
@@ -148,8 +152,9 @@ export function changesPillText(n: number, laneName: string, phone: boolean): st
 
 /** The column meter's fill, the whole column against its WIP limit (0-100), or null with no limit. */
 export function columnMeterPct(col: { card_count: number; wip_limit: number | null }): number | null {
-  if (col.wip_limit == null || col.wip_limit <= 0) return null;
-  return Math.min(100, Math.round((col.card_count / col.wip_limit) * 100));
+  const limit = activeWipLimit(col.wip_limit);
+  if (limit === null) return null;
+  return Math.min(100, Math.round((col.card_count / limit) * 100));
 }
 
 /** The shareable link to one lane in Children mode: `?show=children&lane=<lane id>`. */

@@ -1,5 +1,6 @@
 import type { BoardFull, CardChildrenColumn, ChildRequirementField, Column, ColumnEntryRequirement } from "../types";
 import { boardStaleDays, effectiveStaleDays } from "./staleness";
+import { activeWipLimit } from "./wipLimit";
 
 /** Fields named before "+N more" (the line stays one short line). */
 const NAMED_MAX = 2;
@@ -31,7 +32,9 @@ export function columnRulesLine(
       parts.push(`Needs ${shown}${names.length > NAMED_MAX ? ` +${names.length - NAMED_MAX}` : ""}`);
     }
   }
-  if (column.wip_limit != null) parts.push(`WIP limit ${column.wip_limit}`);
+  // A limit of 0 is no limit (#3245), as the server enforces it.
+  const wip = activeWipLimit(column.wip_limit);
+  if (wip !== null) parts.push(`WIP limit ${wip}`);
   const stale = effectiveStaleDays(column, boardStaleDays(board.staleness_threshold_days));
   if (stale !== null) parts.push(`Stale after ${stale} ${stale === 1 ? "day" : "days"}`);
   return parts.length > 0 ? parts.join(" · ") : "No rules";

@@ -120,7 +120,7 @@ Update board fields. `PUT` and `PATCH` are both accepted, and every field is opt
 
 *(1.3+, #2894)* Sending `enforce_weight_limits: true` on a board whose weight limits were [switched to card counts](#weight-limits-since-13) also clears `weight_limits_suspended` and turns the `weight` [card section](#card-sections-since-13) back on, in the same write, so no weight limit is enforced while Weight is hidden.
 
-*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children mode shows the new name and WIP enforcement. See [WebSockets](websockets.md).
+*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` (and, since #3244, `staleness_threshold_days`) on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children mode shows the new name, WIP enforcement and each column's rules line. See [WebSockets](websockets.md).
 
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing. The check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) or `null` (detach to a personal board) needs only board admin. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
@@ -1763,7 +1763,7 @@ The whole-import limit caps every row the import inserts. It is counted from the
 
 **Malformed values in a JSON file** return `400 Bad Request` naming the item and key, and nothing is created. Since 1.2 (#1507) this covers:
 
-- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`.
+- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+, #3245)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters: column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`. A plain number or `true`/`false` is stored as its text (`5` → `"5"`, `true` → `"True"`), as in earlier releases, except for `color` on columns, swimlanes, and labels, which must be hex (since 1.3): a number or boolean there is replaced by the default and counted in `import_summary.skipped.colors`; `NaN` and `Infinity` are refused. A key left out takes its default.
@@ -2648,7 +2648,7 @@ Column objects returned by all endpoints include the following fields:
 | `name` | string | Column name |
 | `position` | integer | Display order (0-based); update via `reorder/` only — a `PATCH`/`PUT` that changes `position` returns `400 Bad Request` (since 1.2, #1275). Echoing the current value back is accepted. |
 | `color` | string | Hex color code, `#RRGGBB`. Since 1.3 a written value must be hex: `#RGB` is accepted and stored expanded (`#abc` becomes `#aabbcc`, case kept), and anything else is `400`. A value equal to the stored one is accepted as is, so rows saved before 1.3 with a non-hex color still load and can be renamed. See [Color values](#color-values). |
-| `wip_limit` | integer / null | Maximum number of cards; `null` means unlimited (binding on every API card write path except board import; see note) |
+| `wip_limit` | integer / null | Maximum number of cards; `null` means unlimited (binding on every API card write path except board import; see note). *(1.3+, #3245)* `0` also means no limit: a REST write (create or `PATCH`) of `0` or a negative value is stored and returned as `null`; JSON import accepts `0` and stores it as `null`, but rejects a negative value with `400`. A `0` stored before 1.3 is never enforced and keeps returning `0` until the column is edited |
 | `weight_limit` | integer / null | Maximum total card weight; `null` means unlimited (binding on every API card write path except board import; see note) |
 | `allow_card_creation` | boolean | When `false`, new cards cannot be created directly in this column |
 | `is_done` | boolean | When `true`, marks this column as a "done" stage used for cycle-time and throughput metrics. Default: `false`. |
@@ -2660,7 +2660,7 @@ Column objects returned by all endpoints include the following fields:
 
 > When `allow_card_creation` is `false`, posting a new card to that column returns `400 Bad Request` with `{"column": "Card creation is not allowed in this column."}`.
 >
-> WIP and weight limits are enforced when `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board. A card move, create, or restore into an over-limit column (or a PATCH raising a card's `weight` past the weight limit) returns `409 Conflict` — see the move endpoint in the [Cards API](cards.md) for the full error schema and the `?force=true` admin override. When enforcement is disabled, limits are displayed but not enforced.
+> WIP and weight limits are enforced when `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board. A card move, create, or restore into an over-limit column (or a PATCH raising a card's `weight` past the weight limit) returns `409 Conflict` — see the move endpoint in the [Cards API](cards.md) for the full error schema and the `?force=true` admin override. When enforcement is disabled, limits are displayed but not enforced. *(1.3+, #3245)* A column `wip_limit` of `0` is never a limit: a REST write of `0` or a negative value is stored as `null` (JSON import converts `0` the same way and rejects a negative with `400`), and a `0` stored before 1.3 is not enforced.
 >
 > Since 1.2 (#1428) limits are checked on every API card write path except board import (REST, MCP, and the Django admin), not just the move endpoint. Board import and the operator seed commands are exempt by design: import restores a board as exported, so an imported column can hold more than its limit — see [Field Enforcement](../architecture/field-enforcement.md).
 
@@ -2714,7 +2714,7 @@ The `column.updated` socket event carries the column with its `policy`, like eve
 
 *(1.3+, #2968)* Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](#allow_assignee_override-since-13-1923). *(since 1.3, #3117)* Every other `is_done` change writes a `column:<column uid>:is_done` row (the commitment column being marked done writes only the `commitment_column_uid` row), and a `policy` change writes a `column:<column uid>:policy` row.
 
-*(1.3+, #2500)* A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged. *(1.3+, #2654)* Creating a child board's column, or changing its `name`, `color` or `wip_limit`, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on that board (folded into the `is_done` frame when one is sent), so Children mode shows the change. An `is_done` change when no linked child sits in that column sends the same frame with the empty `parent_ids` list, because Children mode shows `is_done` per column. See [WebSockets](websockets.md).
+*(1.3+, #2500)* A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged. *(1.3+, #2654)* Creating a child board's column, or changing its `name`, `color` or `wip_limit` (or, since #3244, its `staleness_threshold_days` or `never_stale`), sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on that board (folded into the `is_done` frame when one is sent), so Children mode shows the change. An `is_done` change when no linked child sits in that column sends the same frame with the empty `parent_ids` list, because Children mode shows `is_done` per column. See [WebSockets](websockets.md).
 
 ### `DELETE /api/v1/boards/{id}/columns/{col_id}/`
 Delete a column. Requires board admin.
@@ -2768,6 +2768,11 @@ Returns the column. `ColumnSerializer` gains two read-only fields:
 `entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
 operator, operand, position}]`; `operand` is a decimal string or `null`). A
 column `PATCH` cannot write them. The public share endpoint omits both.
+
+*(1.3+, #3244)* A save that changes a child board column's requirements or mode also sends one
+`card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked
+to a live child on that board, so the Children Move dialog's rules line refreshes. A save that
+changes nothing sends none.
 
 While any column on the board has a `satisfied` requirement, the `dimensions` [card section](#card-sections-since-13) cannot be turned off (`400`). In the other direction, while `dimensions` is off a save that adds a `satisfied` requirement, or changes one into `satisfied`, is `400` with `{"requirements": {"<index>": "Dimensions is off on this board, so a requirement that a dimension is satisfied can't be added. Turn Dimensions on in Board settings, Cards first."}}` and nothing is saved. A `satisfied` requirement the column already has on the same field is kept on a re-save. Both checks read the switch under the board row lock, so a concurrent switch-off and requirement save cannot both succeed.
 
@@ -2890,7 +2895,7 @@ One atomic write, recorded in the board's setting changes.
 | `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts`, or with no kept weight limit that the restore would enforce |
 | `409` | `{"code": "no_enforced_weight_limit", "detail": "..."}`: `card_counts` or `remove` when no weight limit is enforced; nothing changes |
 
-Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)).
+Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+, #3245)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children mode](#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
 
 ## Swimlanes
 
@@ -3479,8 +3484,10 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   that no stage tracks no longer refuses the change; it is deleted with the flag, and the
   lane emits `swimlane.updated`. An `is_dimension` value equal to the stored one is never refused.
 
+*(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
+
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
-Delete a definition. Requires board admin. **Every card's value for that field is deleted
+Delete a definition. Requires board admin. *(1.3+, #3244)* On a child board, deleting a field an entry requirement names sends the same Children mode frame as a rename. **Every card's value for that field is deleted
 with it.** *(since 1.3)* So is every [computed value](#computed-values-since-13) that reads the field or, since #2664, groups by it.
 
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
@@ -3534,7 +3541,11 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 
 ### `GET`, `PATCH`, `PUT`, `DELETE /api/v1/boards/{id}/field-sets/{set_id}/`
 Read any role; write board admin. A set id from another board is a `404`. **Delete**
-ungroups the set's fields; it never deletes a field or a value.
+ungroups the set's fields; it never deletes a field or a value. *(1.3+, #3244)* On a
+child board, deleting a set a `set_complete` requirement names sends one
+`card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
+Children Move dialog's rules line shows the changed requirement count. A rename sends
+none: the line never shows a set's name.
 
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`. Ids on another board are ignored;
@@ -3975,7 +3986,7 @@ cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](#public-share-endpoint), which carry none of
 this.
 
-*(1.3+, #2654)* Children mode refreshes over the socket for most edits: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered) sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. *(1.3+, #2850, #2851)* A child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee, send `card.children_changed` too. *(1.3+, #2849)* Column card counts (`child_boards[].columns[].card_count`) changed by any card created, moved to another column, archived, restored or deleted on the child board send `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds; re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
+*(1.3+, #2654)* Children mode refreshes over the socket for most edits: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered) sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. *(1.3+, #3244)* So does any change to a child-board column's rules line: its stale rule (the column's or the board default), its entry requirements, or the rename or delete of a custom field, or delete of a field set, a requirement names. *(1.3+, #2850, #2851)* A child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee, send `card.children_changed` too. *(1.3+, #2849)* Column card counts (`child_boards[].columns[].card_count`) changed by any card created, moved to another column, archived, restored or deleted on the child board send `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds; re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
 
 `in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 

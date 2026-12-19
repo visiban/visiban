@@ -251,6 +251,141 @@ class ChildBoardEditPingTests(_Fixture):
         bc.assert_not_called()
 
 
+class RulesLinePingTests(_Fixture):
+    """Every write that changes a child-board column's rules line pings the parent board (#3244).
+
+    The Children Move dialog shows each column's rules line (#3218): its entry
+    requirements by field name, its WIP limit and its stale rule. Each write
+    below changes that line and sends ONE ids-free
+    ``card.children_bulk_changed {"parent_ids": []}`` per parent board, on
+    commit; the same write that changes nothing the line shows sends none.
+    """
+
+    def setUp(self):
+        super().setUp()
+        from boards.models import ColumnEntryRequirement, CustomFieldDefinition
+
+        self.design = CustomFieldDefinition.objects.create(
+            board=self.cboard, name="Design link", field_type="text", position=0,
+        )
+        self.loose_field = CustomFieldDefinition.objects.create(
+            board=self.cboard, name="Unnamed by any rule", field_type="text", position=1,
+        )
+        ColumnEntryRequirement.objects.create(column=self.doing, field_definition=self.design, operator="filled")
+
+    def bulk_only(self, frames):
+        return self.only(frames, CHILDREN, BULK)
+
+    def expect_one_bulk(self, frames, msg=None):
+        self.assertEqual(self.bulk_only(frames), [(self.pboard.pk, BULK, {"parent_ids": []})], msg)
+
+    def test_column_stale_rule_edits_ping_each_parent_board_once(self):
+        for body in ({"staleness_threshold_days": 9}, {"never_stale": True}):
+            frames = self.sent(lambda: client_for(self.owner).patch(
+                f"/api/v1/boards/{self.cboard.pk}/columns/{self.doing.pk}/", body, format="json",
+            ))
+            self.expect_one_bulk(frames, body)
+
+    def test_board_default_stale_threshold_edit_pings_each_parent_board_once(self):
+        days = (self.cboard.staleness_threshold_days or 0) + 3
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/", {"staleness_threshold_days": days}, format="json",
+        ))
+        # expect_one_bulk pins the payload to exactly {"parent_ids": []}, so the edited
+        # value cannot ride along. A bare str(days) assertNotIn would also match any
+        # autoincrement id in the frame (#2866).
+        self.expect_one_bulk(frames)
+
+    def test_entry_requirements_put_pings_once_and_an_unchanged_put_pings_nothing(self):
+        url = f"/api/v1/boards/{self.cboard.pk}/columns/{self.todo.pk}/entry-requirements/"
+        body = {"requirements": [{"field_uid": self.design.uid, "operator": "filled"}]}
+        frames = self.sent(lambda: client_for(self.owner).put(url, body, format="json"))
+        self.expect_one_bulk(frames)
+        # The same rows again change nothing the line shows.
+        frames = self.sent(lambda: client_for(self.owner).put(url, body, format="json"))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_renaming_a_field_a_requirement_names_pings_once_and_no_name(self):
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.design.pk}/", {"name": "Spec link"}, format="json",
+        ))
+        self.expect_one_bulk(frames)
+        self.assertNotIn("Spec link", repr(self.bulk_only(frames)))
+
+    def test_renaming_an_unnamed_field_or_keeping_the_name_pings_nothing(self):
+        for field, body in (
+            (self.loose_field, {"name": "Still unnamed"}),
+            (self.design, {"name": self.design.name}),
+        ):
+            frames = self.sent(lambda: client_for(self.owner).patch(
+                f"/api/v1/boards/{self.cboard.pk}/custom-fields/{field.pk}/", body, format="json",
+            ))
+            self.assertEqual(self.bulk_only(frames), [], body)
+
+    def test_deleting_a_field_a_requirement_names_pings_once(self):
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.design.pk}/",
+        ))
+        self.expect_one_bulk(frames)
+
+    def test_deleting_an_unnamed_field_pings_nothing(self):
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/custom-fields/{self.loose_field.pk}/",
+        ))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_renaming_a_field_set_pings_nothing(self):
+        # The rules line never shows a set's name, so a rename changes nothing it shows.
+        from boards.models import ColumnEntryRequirement, CustomFieldSet
+
+        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Qual")
+        ColumnEntryRequirement.objects.create(column=self.todo, field_set=field_set, operator="set_complete")
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/", {"name": "Qualified"}, format="json",
+        ))
+        self.assertEqual(self.bulk_only(frames), [])
+
+    def test_deleting_a_field_set_a_requirement_names_pings_once(self):
+        from boards.models import ColumnEntryRequirement, CustomFieldSet
+
+        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Qual")
+        ColumnEntryRequirement.objects.create(column=self.todo, field_set=field_set, operator="set_complete")
+        frames = self.sent(lambda: client_for(self.owner).delete(
+            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/",
+        ))
+        self.expect_one_bulk(frames)
+
+
+class WeightLimitSwitchPingTests(_Fixture):
+    """The weight-limit switch to card counts writes column WIP limits (#3245)."""
+
+    def _switch(self):
+        return client_for(self.owner).post(
+            f"/api/v1/boards/{self.cboard.pk}/weight-limits/", {"action": "card_counts"}, format="json",
+        )
+
+    def test_switch_that_changes_a_column_pings_each_parent_board_once(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(pk=self.todo.pk).update(weight_limit=6, wip_limit=None)
+        frames = self.sent(self._switch)
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+
+    def test_remove_action_pings_nothing(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(pk=self.todo.pk).update(weight_limit=6)
+        frames = self.sent(lambda: client_for(self.owner).post(
+            f"/api/v1/boards/{self.cboard.pk}/weight-limits/", {"action": "remove"}, format="json",
+        ))
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [])
+
+    def test_switch_that_changes_no_column_pings_nothing(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(board=self.cboard).update(weight_limit=None)
+        Swimlane.objects.filter(pk=self.clane.pk).update(weight_limit=6)
+        frames = self.sent(self._switch)
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [])
+
+
 class AdminChildShownPingTests(_Fixture):
     """The Django admin's card and column saves ping as the REST writes do (#2654)."""
 
@@ -298,6 +433,41 @@ class AdminChildShownPingTests(_Fixture):
         col = Column.objects.get(pk=self.doing.pk)
         frames = self.admin_save(ColumnAdmin, Column, col, ["allow_card_creation"])
         self.assertEqual(self.only(frames, BULK), [])
+
+    def test_column_admin_stale_rule_edits_ping_once(self):
+        """#3244: the column's stale rule shows on the Children Move dialog's rules line."""
+        from boards.admin import ColumnAdmin
+
+        for field, value in (("staleness_threshold_days", 11), ("never_stale", True)):
+            col = Column.objects.get(pk=self.doing.pk)
+            setattr(col, field, value)
+            frames = self.admin_save(ColumnAdmin, Column, col, [field])
+            self.assertEqual(self.only(frames, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})], field)
+
+    def test_board_admin_stale_threshold_edit_pings_once(self):
+        """#3244: the board's default stale threshold feeds each column's rules line."""
+        from boards.admin import BoardAdmin
+
+        def save(board, field):
+            # BoardAdmin keeps every field its form does not carry as stored
+            # (admin_row_version), so this stand-in form carries the one field.
+            class _Form:
+                is_bound = True
+                fields = {field: None}
+                changed_data = [field]
+
+            def run():
+                with transaction.atomic():
+                    BoardAdmin(Board, self.site).save_model(self.request, board, _Form(), True)
+            return self.sent(run)
+
+        board = Board.objects.get(pk=self.cboard.pk)
+        board.staleness_threshold_days = (board.staleness_threshold_days or 0) + 4
+        frames = save(board, "staleness_threshold_days")
+        self.assertEqual(self.only(frames, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+        board = Board.objects.get(pk=self.cboard.pk)
+        board.description = "not on the rules line"
+        self.assertEqual(self.only(save(board, "description"), BULK), [])
 
     def test_board_admin_rename_pings_once(self):
         from boards.admin import BoardAdmin

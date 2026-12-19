@@ -24,6 +24,7 @@ import { draftPolicy, nextCriterionKey, useColumnDraft, type ColumnDraftSections
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
+import { activeWipLimit } from "../../utils/wipLimit";
 
 /** Column settings' sections (#3115). Deep links open on one: the policy popover's Edit policy opens Entering. */
 export type ColumnSettingsSection = DraftSection | "stage";
@@ -100,7 +101,8 @@ function columnFields(d: ColumnDraftSections): Partial<Column> {
     name: d.general.name.trim(),
     color: d.general.color,
     allow_card_creation: d.general.allowCardCreation,
-    wip_limit: d.limits.wipLimit ? parseInt(d.limits.wipLimit) : null,
+    // 0 is no limit (#3245): saved as null, as the server stores it.
+    wip_limit: activeWipLimit(parseInt(d.limits.wipLimit)),
     weight_limit: d.limits.weightLimit ? parseInt(d.limits.weightLimit) : null,
     never_stale: d.limits.neverStale,
     staleness_threshold_days: parseStaleDays(d.limits.staleDays, true).days,
@@ -432,7 +434,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   })();
   const railValue: Record<ColumnSettingsSection, string> = {
     general: general.name.trim() || "No name",
-    limits: `${limits.wipLimit ? `WIP ${limits.wipLimit}` : "No WIP limit"} · ${staleText}`,
+    limits: `${activeWipLimit(parseInt(limits.wipLimit)) !== null ? `WIP ${limits.wipLimit}` : "No WIP limit"} · ${staleText}`,
     entering: `${entering.entry.some((c) => c.text.trim()) ? plural(entering.entry.filter((c) => c.text.trim()).length, "criterion", "criteria") : "No guidance"}${requirementsSummary ? " · requirements" : ""}`,
     completion: isDone ? "Counts as completed" : "Not completed",
     stage: (() => {
@@ -554,7 +556,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       return readOnly ? (
         <>
         <dl className="flex flex-col gap-2">
-          {readOnlyRow("WIP limit", column.wip_limit?.toString() ?? "None")}
+          {readOnlyRow("WIP limit", activeWipLimit(column.wip_limit)?.toString() ?? "None")}
           {readOnlyRow("Weight limit", column.weight_limit?.toString() ?? "None")}
           {readOnlyRow("Stale after", readOnlyStale)}
         </dl>

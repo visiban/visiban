@@ -1,3 +1,4 @@
+import { activeWipLimit } from "../../../utils/wipLimit";
 import type { Column, FlowCumulativeColumn, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
 
 /** One in-progress column of the flow row (#2262), from numbers the server already returned. */
@@ -104,11 +105,11 @@ export function connectorNote(index: number, col: Pick<FlowCumulativeColumn, "en
 
 /**
  * The WIP limit to compare a column's count with, or null for "no limit". A
- * limit of 0 means unlimited (as in ColumnHeader), and a swimlane or label
+ * limit of 0 or below means unlimited (`activeWipLimit`), and a swimlane or label
  * filter leaves a count that no longer matches the board-wide limit.
  */
 export function effectiveLimit(wipLimit: number | null | undefined, filtered: boolean): number | null {
-  return filtered || !wipLimit ? null : wipLimit;
+  return filtered ? null : activeWipLimit(wipLimit);
 }
 
 export function buildFlowRow(
