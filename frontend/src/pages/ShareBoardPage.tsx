@@ -419,7 +419,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
   if (!column) return null;
   const inColumn = board.cards.filter((c) => c.column === column.id);
   return (
-    <div className="flex-1 p-4 flex flex-col gap-4" data-testid="share-phone-board">
+    <div className="flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4" data-testid="share-phone-board">
       <div>
         <label htmlFor="share-phone-column" className="mb-1 block text-sm font-medium text-fg-secondary">Column</label>
         <select

@@ -3,7 +3,7 @@
 // these measure real computed padding. Each assertion fails if the env() padding is removed from its surface.
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, BOARD_USER, CARD } from './fixtures/board'
 
 const TOP = 47 // a notched phone's status-bar inset
 const BOTTOM = 34 // the home-indicator inset
@@ -128,5 +128,69 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     expect(await dialog.getByTestId('modal-safe-area-spacer').evaluate((n) => n.getBoundingClientRect().height)).toBe(0)
     await dialog.getByRole('tab', { name: 'General' }).click()
     expect(await dialog.getByTestId('column-settings-status').locator('..').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(12)
+  })
+
+  test('the parent picker sheet fits below the top inset with its footer on screen, keyboard down and up, at 390x844', async ({ page }) => {
+    // The backdrop pads the top inset and the sheet is as tall as visualViewport, so the sheet must subtract the
+    // inset from that height or it runs 47px past the screen bottom and Cancel/Link are off screen.
+    const board = { ...BOARD_FULL, current_user_role: 'admin' as const, cards_can_have_children: false, cards: [{ ...CARD, parent: null }] }
+    await routeBoard(page, board)
+    await page.route(`**/api/v1/boards/${board.id}/parent-boards/`, (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [{ id: 9, name: 'Roadmap', parent_name_singular: '', parent_name_plural: '' }] }) }))
+    await page.route(`**/api/v1/boards/${board.id}/cards/${CARD.id}/parent-candidates/**`, (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${board.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByText(CARD.title).first().click()
+    await page.getByRole('button', { name: 'Link a parent' }).click()
+    const picker = page.getByTestId('parent-card-picker')
+    await expect(picker).toBeVisible()
+    const box = (await picker.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(TOP)
+    expect(box.y + box.height).toBeLessThanOrEqual(844)
+    const cancel = (await picker.getByRole('button', { name: 'Cancel' }).boundingBox())!
+    expect(cancel.y + cancel.height).toBeLessThanOrEqual(844 - BOTTOM)
+    // The footer pads past the home indicator, its py-4 floor kept.
+    expect(await pad(page, 'parent-picker-footer', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
+
+    // Keyboard up: only visualViewport shrinks (see card-parent-link-2441.spec.ts). Soft-keyboard insets are #3256.
+    await page.evaluate(() => {
+      const vv = window.visualViewport!
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => 420 })
+      vv.dispatchEvent(new Event('resize'))
+    })
+    await expect.poll(async () => { const b = (await picker.boundingBox())!; return b.y + b.height }).toBeLessThanOrEqual(420)
+    const cancelUp = (await picker.getByRole('button', { name: 'Cancel' }).boundingBox())!
+    expect(cancelUp.y + cancelUp.height).toBeLessThanOrEqual(420)
+  })
+
+  test('the Admin Transfer dialog pads the bottom inset once: nothing of the body pads below its pinned footer', async ({ page }) => {
+    // ModalWrapper pads a max-sm:inset-0 body by the inset and the sticky footer pads it too; scrolled to the end, the
+    // body must end at the footer rather than float a second inset below it.
+    const owned = [{ id: 40, uid: 'boarduid00040', name: 'Ops' }, { id: 41, uid: 'boarduid00041', name: 'Web' }]
+    const user = (id: number, username: string, ownedBoards: typeof owned) => ({
+      id, username, email: `${username}@example.com`, display_name: username, first_name: username, last_name: '', avatar_url: '',
+      is_active: true, is_site_admin: id === 1, can_access_all_content: false, is_superuser: false, must_change_password: false,
+      has_completed_tour: true, date_joined: '2024-01-01T00:00:00Z', owned_boards: ownedBoards,
+    })
+    await page.route('**/api/v1/auth/user/', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_USER, is_site_admin: true }) }))
+    await page.route('**/api/v1/admin/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, offset: 0, page_size: 50, results: [] }) }))
+    await page.route('**/api/v1/admin/users/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ count: 2, offset: 0, page_size: 50, results: [user(1, 'testuser', []), user(5, 'bob', owned)] }),
+    }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin?tab=users')
+    await page.getByRole('button', { name: 'More actions for bob' }).click()
+    await page.getByRole('dialog', { name: 'bob' }).getByRole('button', { name: /Transfer boards and deactivate…/ }).click()
+    const modal = page.getByRole('dialog', { name: 'Transfer boards & deactivate' })
+    await expect(modal).toBeVisible()
+    await modal.evaluate((n) => { n.scrollTop = n.scrollHeight })
+    const footer = modal.getByTestId('transfer-deactivate-footer')
+    expect(await pad(page, 'transfer-deactivate-footer', 'Bottom')).toBeGreaterThanOrEqual(12 + BOTTOM)
+    // The ModalWrapper body (footer -> content div -> body) ends where the footer ends: no second inset below it.
+    const gap = await footer.evaluate((n) => n.parentElement!.parentElement!.getBoundingClientRect().bottom - n.getBoundingClientRect().bottom)
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1)
   })
 })
