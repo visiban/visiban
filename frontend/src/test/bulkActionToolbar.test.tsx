@@ -217,7 +217,8 @@ describe('BulkActionToolbar', () => {
     // Explicit width (#2071): a fixed, left-1/2 box shrink-fits into half the
     // viewport otherwise. Wrapping keeps every control inside the capped box.
     expect(bar.className).toContain('w-max')
-    expect(bar.className).toContain('max-w-[calc(100%-2rem)]')
+    // Landscape notch (#3254): the cap also subtracts the left/right safe-area insets.
+    expect(bar.className).toContain('max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))]')
     expect(bar.className).toContain('flex-wrap')
     await userEvent.setup().click(screen.getByText('Move to...'))
     // Below 540px the menu anchors to the bar, not its mid-row trigger.

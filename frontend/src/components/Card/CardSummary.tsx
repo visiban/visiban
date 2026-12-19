@@ -574,7 +574,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     ? "rounded-lg border border-primary-emphasis shadow-2xl"
     : fullscreen
       ? "inset-0"
-      : "top-0 bottom-0 right-0 w-[400px] border-l border-line shadow-2xl";
+      : "top-0 bottom-0 right-0 w-[400px] pr-[env(safe-area-inset-right)] border-l border-line shadow-2xl";
   const notch = anchored ? placement.notch : null;
 
   return (

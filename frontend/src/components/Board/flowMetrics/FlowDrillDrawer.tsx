@@ -749,7 +749,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative w-[540px] max-w-full h-full bg-surface border-l border-line shadow-xl flex flex-col outline-none max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]"
+        className="relative w-[540px] max-w-full h-full bg-surface border-l border-line shadow-xl flex flex-col outline-none pr-[env(safe-area-inset-right)] max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-4 border-b border-line shrink-0">
           {back && (

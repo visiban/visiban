@@ -3,7 +3,7 @@
 // these measure real computed padding. Each assertion fails if the env() padding is removed from its surface.
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, BOARD_USER, CARD } from './fixtures/board'
+import { BOARD_FULL, BOARD_USER, CARD, USER } from './fixtures/board'
 
 const TOP = 47 // a notched phone's status-bar inset
 const BOTTOM = 34 // the home-indicator inset
@@ -130,6 +130,8 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     expect(await page.getByRole('banner').evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeLessThan(TOP)
+    // The landscape side inset on #root (#3254) is 0 too, so the banner still spans the screen.
+    expect((await page.getByRole('banner').boundingBox())!.x).toBe(0)
 
     // The max-sm floors alone: the card sheet's composer keeps its 8px and its header its 16px.
     await page.getByText(CARD.title).first().click()
@@ -244,4 +246,155 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     const gap = await footer.evaluate((n) => n.parentElement!.parentElement!.getBoundingClientRect().bottom - n.getBoundingClientRect().bottom)
     expect(Math.abs(gap)).toBeLessThanOrEqual(1)
   })
+})
+
+// #3254 — landscape on a notched phone: the notch sits over the left or right edge and the viewport is wider than
+// max-sm, so the phone-only padding never applies. #root pads both side insets once for every in-flow surface; a
+// position: fixed surface pads its own edge.
+test.describe('landscape left and right safe-area insets (#3254)', () => {
+  const SIDE = 47 // iOS reports the notch inset on both sides in landscape
+  const LAND_BOTTOM = 21
+  const [W, H] = [844, 390]
+
+  test.beforeEach(async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: SIDE, bottom: LAND_BOTTOM, right: SIDE } })
+    await page.setViewportSize({ width: W, height: H })
+    await routeAuth(page)
+  })
+
+  test(`the menu button, the board columns and the docked card panel clear both side insets at ${W}x${H}`, async ({ page }) => {
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+    const banner = page.getByRole('banner')
+    const menu = (await banner.getByRole('button', { name: 'Open navigation' }).boundingBox())!
+    expect(menu.x).toBeGreaterThanOrEqual(SIDE)
+    const bar = (await banner.boundingBox())!
+    expect(bar.x + bar.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+
+    const scroller = (await page.locator('[data-board-scroll]').boundingBox())!
+    expect(scroller.x).toBeGreaterThanOrEqual(SIDE)
+    expect(scroller.x + scroller.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+
+    // The docked card panel is fixed to the right edge, so #root's padding does not reach it: it pads that edge itself.
+    await page.getByText(CARD.title).first().click()
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toHaveAttribute('data-sheet-mode', 'docked')
+    expect(await sheet.evaluate((n) => parseFloat(getComputedStyle(n).paddingRight))).toBeGreaterThanOrEqual(SIDE)
+    const close = (await sheet.getByRole('button', { name: /^Close/ }).first().boundingBox())!
+    expect(close.x + close.width).toBeLessThanOrEqual(W - SIDE)
+  })
+
+  test(`the public share-link header clears both side insets at ${W}x${H}`, async ({ page }) => {
+    const token = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f3254' // gitleaks:allow -- fake share token for a mocked route, not a credential
+    const board = {
+      uid: 'shareuid3254', name: 'Shared landscape board', swimlanes: [], labels: [], cards: [], computed_values: [],
+      columns: [{ id: 1, uid: 'col1', name: 'Todo', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: false, is_done: false }],
+    }
+    await page.route(`**/api/share/${token}/`, (route) => route.fulfill({ json: board }))
+    await page.goto(`/share/${token}`)
+    const header = page.getByTestId('share-board-page').locator('header').first()
+    await expect(header).toContainText('Shared landscape board')
+    const box = (await header.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(SIDE)
+    expect(box.x + box.width).toBeLessThanOrEqual(W - SIDE + 0.5)
+  })
+
+  test('the toast region clears both side insets at 812x375, under its 820px full-width breakpoint', async ({ page }) => {
+    await page.setViewportSize({ width: 812, height: 375 })
+    const blocked = { ...CARD, is_blocked: true, blocked_at: new Date(Date.now() - 3 * 86400 * 1000).toISOString(), blocked_reason: 'Waiting' }
+    await routeBoard(page, { ...BOARD_FULL, cards: BOARD_FULL.cards.map((c) => (c.id === CARD.id ? blocked : c)) })
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(blocked) }))
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/unblock/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...CARD, version: CARD.version + 1 }) }))
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.locator('[role="dialog"]')
+    await expect(dialog.getByTestId('card-blocked-banner')).toBeVisible({ timeout: 5_000 })
+    await dialog.getByRole('button', { name: 'Unblock', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Unblock card' }).click()
+    // A fixed region is placed against the viewport, so the notch would cover its edge (and an Undo button) unless it pads itself.
+    const region = page.getByTestId('toast-region')
+    await expect(region).toBeVisible()
+    // At 812 the 28rem cap centers the stack well inside the insets, so the box alone cannot prove the rule; the
+    // region's own left and right offsets must be at least the insets (they decide where it sits once it is wider).
+    const [l, r] = await region.evaluate((n) => [parseFloat(getComputedStyle(n).left), parseFloat(getComputedStyle(n).right)])
+    expect(l).toBeGreaterThanOrEqual(SIDE)
+    expect(r).toBeGreaterThanOrEqual(SIDE)
+  })
+
+  test(`a centered modal backdrop pads both side insets at ${W}x${H}`, async ({ page }) => {
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.keyboard.press('Shift+?')
+    const backdrop = page.getByRole('dialog').first().locator('xpath=ancestor::div[@role="presentation"][1]')
+    await expect(backdrop).toBeVisible()
+    const [l, r] = await backdrop.evaluate((n) => [parseFloat(getComputedStyle(n).paddingLeft), parseFloat(getComputedStyle(n).paddingRight)])
+    expect(l).toBeGreaterThanOrEqual(SIDE)
+    expect(r).toBeGreaterThanOrEqual(SIDE)
+  })
+})
+
+// #3255 — the onboarding tour's tooltip is placed in JavaScript and its full-screen step card is centered in a fixed
+// backdrop; both must stay inside the safe area, in portrait (notch and home indicator) and landscape (side notches).
+test.describe('the onboarding tour stays inside the safe area (#3255)', () => {
+  async function freshUser(page: Page) {
+    await routeAuth(page)
+    const fresh = { ...USER, has_completed_tour: false }
+    await page.route('**/api/v1/auth/user/', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fresh) }))
+    await page.route('**/api/v1/auth/me/', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...fresh, has_completed_tour: route.request().method() === 'PATCH' }) }))
+    await routeBoard(page)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/**`, (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.includes('/timeline/')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) })
+      if (url.pathname.endsWith(`/cards/${CARD.id}/`)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CARD) })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+  }
+
+  const CASES = [
+    { name: 'portrait', w: 390, h: 844, insets: { top: TOP, right: 0, bottom: BOTTOM, left: 0 } },
+    { name: 'landscape', w: 844, h: 390, insets: { top: 0, right: 47, bottom: 21, left: 47 } },
+  ] as const
+
+  for (const c of CASES) {
+    test(`every tour step sits inside the insets, ${c.name} ${c.w}x${c.h}`, async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: c.insets })
+      await page.setViewportSize({ width: c.w, height: c.h })
+      await freshUser(page)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const inside = async (box: { x: number; y: number; width: number; height: number }, what: string) => {
+        expect(box.y, `${what} top`).toBeGreaterThanOrEqual(c.insets.top)
+        expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(c.h - c.insets.bottom + 0.5)
+        expect(box.x, `${what} left`).toBeGreaterThanOrEqual(c.insets.left)
+        expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(c.w - c.insets.right + 0.5)
+      }
+      const tooltip = page.getByTestId('tour-tooltip')
+      const card = page.getByTestId('tour-fullscreen-card')
+      await expect(tooltip.or(card)).toBeVisible({ timeout: 10_000 })
+      let steps = 0
+      for (let i = 0; i < 12; i++) {
+        if (await card.isVisible()) {
+          await inside((await card.boundingBox())!, 'full-screen step card')
+          steps++
+          break
+        }
+        await expect(tooltip).toBeVisible()
+        const counter = tooltip.getByText(/^Step \d+ of \d+$/)
+        const before = await counter.textContent()
+        await inside((await tooltip.boundingBox())!, `tooltip at ${before}`)
+        steps++
+        const primary = tooltip.getByRole('button', { name: /^(Next|Open card|Done)$/ })
+        const label = await primary.textContent()
+        await primary.click()
+        if (label === 'Done') break
+        await expect(counter.or(card).first()).not.toHaveText(before ?? '')
+      }
+      expect(steps).toBeGreaterThanOrEqual(4)
+    })
+  }
 })

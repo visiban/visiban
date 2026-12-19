@@ -1569,7 +1569,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 type="button"
                 tabIndex={-1}
                 onClick={handleRenameStart}
-                className="h-9 w-9 inline-flex items-center justify-center text-fg-muted hover:text-fg-secondary text-sm rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:hidden"
+                className="h-9 w-9 inline-flex items-center justify-center [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 text-fg-muted hover:text-fg-secondary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:hidden"
                 title="Rename group"
                 aria-label="Rename group"
               >
@@ -1663,7 +1663,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               type="button"
               tabIndex={-1}
               onClick={handleDescriptionStart}
-              className="absolute top-1 right-1 opacity-0 group-hover/description:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-muted hover:text-fg-secondary transition-opacity text-xs focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+              className="absolute top-1 right-1 inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 opacity-0 group-hover/description:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-muted hover:text-fg-secondary transition-opacity focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
               title="Edit description"
               aria-label="Edit description"
             >

@@ -332,3 +332,98 @@ test.describe('fine pointer at 1280px', () => {
     expect((await box(dialog.getByRole('textbox').first())).height).toBe(34)
   })
 })
+
+// #3264: the inline pencil (rename, edit) and drag-grip buttons on lane bands and settings rows have a 44px hit area
+// whenever the pointer is coarse. The lane band and the board-name pencil exist only above the phone breakpoint.
+const fieldDef = (id: number, name: string) => ({
+  id, uid: `cfuid0000${id}`, name, field_type: 'text', choices: [], position: 0,
+  show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band',
+  number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+})
+
+for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
+  test.describe(`pencil and grip buttons at ${width}px with a coarse pointer (#3264)`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+
+    test('lane band grip, board-name pencil and the card and lane field rows are 44px', async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        custom_field_definitions: [fieldDef(3264, 'Customer')],
+        swimlane_custom_field_definitions: [fieldDef(3265, 'Owner')],
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      // The board-name pencil only shows inside the Rename board editor's idle state, which the header no longer
+      // reaches (#3122); its class is pinned in vitest instead.
+      if (width > 640) await expectHitAreas({ laneGrip: page.getByRole('button', { name: `Reorder ${SWIMLANE.name}` }) }, 44)
+
+      await page.goto(`/boards/${BOARD_FULL.id}?settings=rules`)
+      const settings = page.getByRole('dialog', { name: 'Board settings' })
+      await expect(settings).toBeVisible({ timeout: 10_000 })
+      // Phones pick the section from a native select; wider screens from the sidebar tabs.
+      const openSection = async (label: string) => {
+        if (width <= 640) await settings.getByRole('combobox', { name: 'Section' }).selectOption({ label })
+        else await settings.getByRole('tab', { name: new RegExp(`^${label.split(' (')[0]}`) }).click()
+      }
+      await openSection('Card fields (1)')
+      const fieldRow = {
+        grip: page.getByRole('button', { name: 'Drag to reorder Customer' }),
+        edit: page.getByRole('button', { name: 'Edit Customer' }),
+        remove: page.getByRole('button', { name: 'Delete Customer' }),
+      }
+      await expect(fieldRow.edit).toBeVisible()
+      await expectHitAreas(fieldRow, 44)
+
+      await openSection('Swimlane fields (1)')
+      const laneRow = {
+        grip: page.getByRole('button', { name: 'Drag to reorder Owner' }),
+        edit: page.getByRole('button', { name: 'Edit Owner' }),
+        remove: page.getByRole('button', { name: 'Delete Owner' }),
+      }
+      await expect(laneRow.edit).toBeVisible()
+      await expectHitAreas(laneRow, 44)
+    })
+  })
+}
+
+// #3264: the card description pencil and the group rename and description pencils grew from 36px or less to 44px at
+// widths above the phone breakpoint, where only `max-sm:` used to apply. Opened at 768px with a coarse pointer, so a
+// revert of the `[@media(pointer:coarse)]` classes fails here.
+test.describe('inline pencils above the phone breakpoint with a coarse pointer (#3264)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
+
+  test('the card description pencil is 44px', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().tap()
+    const panel = page.getByRole('dialog').first()
+    await expectHitAreas({ descriptionPencil: panel.getByRole('button', { name: 'Edit description' }) }, 44)
+  })
+
+  test('the group rename and description pencils are 44px', async ({ page }) => {
+    const owner = BOARD_LIST_ITEM.owner
+    const group = {
+      id: 3264, name: 'Platform', parent: null, parent_name: null, owner, description: 'Shared platform work.', member_preview: [owner],
+      member_count: 8, board_count: 0, subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true,
+      health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null,
+      health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null,
+      shared_labels: [], allowed_priorities: [], default_board_member_role: 'member', created_at: '2026-01-01T00:00:00Z',
+      current_user_role: 'admin', current_user_role_source: null,
+    }
+    await routeAuth(page)
+    await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+    // The group page's own sub-resources (boards, members, labels, history) answer empty; the group itself answers by id.
+    await page.route(/\/api\/v1\/groups\/3264\/.*/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(/\/api\/v1\/groups\/3264\/?(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(group) }))
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(list([group])))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(list([])))
+    await page.goto(`/groups/${group.id}`)
+    const detail = page.locator('main')
+    await expectHitAreas({
+      renamePencil: detail.getByRole('button', { name: 'Rename group' }),
+      descriptionPencil: detail.getByRole('button', { name: 'Edit description' }),
+    }, 44)
+  })
+})

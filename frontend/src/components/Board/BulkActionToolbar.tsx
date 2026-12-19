@@ -322,7 +322,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     <>
       {/* An open menu opens upward into the space the toast region floats in,
           so the toolbar outranks the region (z-[55]) while one is open. */}
-      <div ref={rootRef} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 ${dropdown !== null ? "z-[56]" : "z-40"} w-max max-w-[calc(100%-2rem)] flex flex-wrap items-center justify-center gap-2 bg-surface text-fg rounded-lg shadow-2xl px-4 max-sm:pr-14 py-2.5 border border-line`}>
+      <div ref={rootRef} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 ${dropdown !== null ? "z-[56]" : "z-40"} w-max max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex flex-wrap items-center justify-center gap-2 bg-surface text-fg rounded-lg shadow-2xl px-4 max-sm:pr-14 py-2.5 border border-line`}>
         <span className="text-sm font-medium tabular-nums">
           {count} selected
         </span>

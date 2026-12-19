@@ -186,7 +186,7 @@ export default function ToastRegion({
       className={[
         "fixed z-[55] flex flex-col gap-2 pointer-events-none",
         "left-1/2 -translate-x-1/2 w-max max-w-[min(24rem,calc(100%-2rem))]",
-        "max-[820px]:left-4 max-[820px]:right-4 max-[820px]:translate-x-0 max-[820px]:mx-auto max-[820px]:w-auto max-[820px]:max-w-[28rem]",
+        "max-[820px]:left-[max(1rem,env(safe-area-inset-left))] max-[820px]:right-[max(1rem,env(safe-area-inset-right))] max-[820px]:translate-x-0 max-[820px]:mx-auto max-[820px]:w-auto max-[820px]:max-w-[28rem]",
         "max-[820px]:pb-[env(safe-area-inset-bottom)] max-[640px]:max-w-none",
       ].join(" ")}
     >

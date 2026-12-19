@@ -2218,7 +2218,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     ? "rounded-lg border border-primary-emphasis shadow-2xl"
     : fullscreen
       ? "inset-0"
-      : "top-0 bottom-0 right-0 w-[540px] border-l border-line shadow-2xl";
+      : "top-0 bottom-0 right-0 w-[540px] pr-[env(safe-area-inset-right)] border-l border-line shadow-2xl";
   const panelStyle: React.CSSProperties | undefined = anchored
     ? { left: placement.left ?? undefined, top: placement.top, bottom: placement.bottom, width: 540 }
     : undefined;
