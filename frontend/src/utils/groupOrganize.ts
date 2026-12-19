@@ -22,7 +22,7 @@ export function ghostSubgroupsCaption(levels: number): string | null {
   return levels > 1 ? `+ ${levels - 1} ${levels - 1 === 1 ? "level" : "levels"} of subgroups` : null;
 }
 
-export const ORGANIZE_HINT = "Hold the grip for 250 ms to lift a group, then drop it on its new parent. Esc cancels. Or select a group and press M.";
+export const ORGANIZE_HINT = "Hold the grip for 250 ms to lift a group, then drop it on its new parent. Or select a group and press M.";
 
 /**
  * Where a drop lands, or null when it does nothing (#3031). The same reasons

@@ -185,6 +185,26 @@ describe('MoveGroupDialog (#3031)', () => {
     expect(getMovePreview).toHaveBeenCalledWith(4, null)
     expect(screen.getByTestId('move-after-path')).toHaveTextContent('Top level › Team')
   })
+
+  it('omits the reasons on zero-count rows and names the fallbacks', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ moves: { groups: 1, boards: 0, direct_members: 0 }, access: { lost: 0, gained: 0, role_changed: 0, unchanged: 2 } }))
+    const orphan = grp({ id: 7, name: 'Orphan', parent: 77 })
+    render(<MoveGroupDialog group={orphan} groups={[...groups, orphan]} onMoved={() => {}} onClose={() => {}} initialTarget={99} />)
+    await screen.findByText('Inherited access will change')
+    expect(screen.getByRole('dialog', { name: 'Move “Orphan” to the new parent?' })).toBeInTheDocument()
+    expect(screen.getByText(/It has no subgroups\. Nothing is deleted/)).toBeInTheDocument()
+    expect(screen.queryByText(/they only had it through/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/gain access through/)).not.toBeInTheDocument()
+  })
+
+  it('names the fallback old and new parents when the rows have counts', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview())
+    const orphan = grp({ id: 7, name: 'Orphan', parent: 77 })
+    render(<MoveGroupDialog group={orphan} groups={[...groups, orphan]} onMoved={() => {}} onClose={() => {}} initialTarget={99} />)
+    await screen.findByText('Inherited access will change')
+    expect(screen.getByText(/they only had it through its old parent/)).toBeInTheDocument()
+    expect(screen.getByText(/gain access through the new parent/)).toBeInTheDocument()
+  })
 })
 
 describe('GroupDetailPanel Move… button (#3031)', () => {

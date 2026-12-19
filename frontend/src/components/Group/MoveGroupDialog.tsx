@@ -119,8 +119,8 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   };
 
   const accessRows: { key: Change; count: number; pill: string; words: string; reason?: string }[] = preview ? [
-    { key: "lost", count: preview.access.lost, pill: `−${preview.access.lost}`, words: `${preview.access.lost === 1 ? "person loses" : "people lose"} access`, reason: `they only had it through ${oldParentName}` },
-    { key: "gained", count: preview.access.gained, pill: `+${preview.access.gained}`, words: `${preview.access.gained === 1 ? "person gains" : "people gain"} access`, reason: `gain access through ${targetName}` },
+    { key: "lost", count: preview.access.lost, pill: `−${preview.access.lost}`, words: `${preview.access.lost === 1 ? "person loses" : "people lose"} access`, reason: preview.access.lost > 0 ? `they only had it through ${oldParentName}` : undefined },
+    { key: "gained", count: preview.access.gained, pill: `+${preview.access.gained}`, words: `${preview.access.gained === 1 ? "person gains" : "people gain"} access`, reason: preview.access.gained > 0 ? `gain access through ${targetName}` : undefined },
     { key: "role_changed", count: preview.access.role_changed, pill: String(preview.access.role_changed), words: "change role" },
     { key: "unchanged", count: preview.access.unchanged, pill: "=", words: `${plural(preview.access.unchanged, "person", "people")} unchanged` },
   ] : [];
