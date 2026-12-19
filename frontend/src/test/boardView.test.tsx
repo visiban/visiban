@@ -1436,6 +1436,18 @@ describe('BoardView', () => {
       expect(localStorage.getItem('board:1:filters')).toBeNull()
     })
 
+    // #3246: a ?f_tracks link on a board with no track is stale; FilterBar sees no trackStates and no card is hidden.
+    it('ignores ?f_tracks=open on a board with no track: cards still show and FilterBar sees it pruned', () => {
+      mockSearchParams = new URLSearchParams('f_tracks=open')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByText('No cards match the active filters')).not.toBeInTheDocument()
+      expect((capturedFilterBarProps.filters as { trackStates?: unknown } | undefined)?.trackStates).toBeUndefined()
+      expect(capturedFilterBarProps.filters).toBeDefined()
+    })
+
     // #2367 — the board's columns must reach the stale sub-column prune; without them every
     // remembered sub-column id looks stale and the filter silently switches itself off.
     describe('#2367 — sub-column filter', () => {

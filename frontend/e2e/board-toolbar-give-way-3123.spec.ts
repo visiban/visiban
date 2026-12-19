@@ -18,8 +18,9 @@ const CARDS = Array.from({ length: 129 }, (_, k) => ({
 
 // #3125: a board whose cards have children, with one lane drawing from 4 child boards, so the View button carries
 // the full hint "View · 4 child boards" (the widest View the design draws at 1280 and 1440).
-const CHILD_LANES = LANES.map((l, i) => ({
-  id: l.id, name: l.name, position: i, parents: i === 0 ? 3 : 0, child_boards: i === 0 ? 4 : 0, total: i === 0 ? 12 : 0, in_progress: i === 0 ? 12 : 0,
+// `perLane` is each lane's child-board count: one lane with boards gives an exact count (4, or 1), two or more give "Child boards" (#3252).
+const childLanes = (perLane: number[]) => LANES.map((l, i) => ({
+  id: l.id, name: l.name, position: i, parents: perLane[i] ? 3 : 0, child_boards: perLane[i] ?? 0, total: perLane[i] ? 12 : 0, in_progress: perLane[i] ? 12 : 0,
   done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null,
 }))
 
@@ -32,7 +33,7 @@ const LONG_FIELD = {
 }
 const SORT_LANES = LANES.map((l, i) => ({ ...l, custom_field_values: [{ field_definition: LONG_FIELD.id, value: ['Low', 'Critical', 'High'][i] }] }))
 
-async function openBoard(page: Page, { childBoards = false, longSort = false } = {}) {
+async function openBoard(page: Page, { childBoards = false, longSort = false, perLane = [4] }: { childBoards?: boolean; longSort?: boolean; perLane?: number[] } = {}) {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
@@ -42,7 +43,7 @@ async function openBoard(page: Page, { childBoards = false, longSort = false } =
   )
   if (childBoards) {
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/children-view/**`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ board_total: { in_progress: 12, total: 12, blocked: 0, hidden: 0, planned: 0 }, lanes: CHILD_LANES, rows: [], child_boards: [], next_cursor: null }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ board_total: { in_progress: 12, total: 12, blocked: 0, hidden: 0, planned: 0 }, lanes: childLanes(perLane), rows: [], child_boards: [], next_cursor: null }) }),
     )
   }
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
@@ -264,15 +265,23 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
 // #3252: the View button's name contains its visible label (WCAG 2.5.3, axe label-content-name-mismatch),
 // in the full form "View · 4 child boards" (1440) and the badge form (1024 and phones).
 test.describe('View button name matches its visible label (#3252)', () => {
-  for (const [width, name] of [[1440, 'View · 4 child boards'], [1024, 'View 4 child boards'], [390, 'View 4 child boards']] as const) {
-    test(`no label-content-name-mismatch with child boards at ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await openBoard(page, { childBoards: true })
-      const trigger = page.locator('[data-tour-step="view-menu"]')
-      await expect(trigger).toBeVisible()
-      await expect(trigger).toHaveAccessibleName(name)
-      const results = await new AxeBuilder({ page }).include('[data-tour-step="view-menu"]').withRules(['label-content-name-mismatch']).analyze()
-      expect(results.violations).toEqual([])
-    })
+  // [perLane, full form at 1440, badge form at 1024 and 390]: 4 and 1 are exact counts, two lanes with boards read "Child boards".
+  const CASES = [
+    [[4], 'View · 4 child boards', 'View 4 child boards'],
+    [[1], 'View · 1 child board', 'View 1 child board'],
+    [[2, 3], 'View · Child boards', 'View Child boards'],
+  ] as const
+  for (const [perLane, full, badge] of CASES) {
+    for (const [width, name] of [[1440, full], [1024, badge], [390, badge]] as const) {
+      test(`no label-content-name-mismatch with lanes ${perLane.join('+')} at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await openBoard(page, { childBoards: true, perLane: [...perLane] })
+        const trigger = page.locator('[data-tour-step="view-menu"]')
+        await expect(trigger).toBeVisible()
+        await expect(trigger).toHaveAccessibleName(name)
+        const results = await new AxeBuilder({ page }).include('[data-tour-step="view-menu"]').withRules(['label-content-name-mismatch']).analyze()
+        expect(results.violations).toEqual([])
+      })
+    }
   }
 })
