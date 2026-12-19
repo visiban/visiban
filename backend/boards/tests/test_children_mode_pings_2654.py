@@ -332,25 +332,14 @@ class RulesLinePingTests(_Fixture):
         ))
         self.assertEqual(self.bulk_only(frames), [])
 
-    def test_renaming_a_field_set_a_requirement_names_pings_once_and_no_name(self):
+    def test_renaming_a_field_set_pings_nothing(self):
+        # The rules line never shows a set's name, so a rename changes nothing it shows.
         from boards.models import ColumnEntryRequirement, CustomFieldSet
 
         field_set = CustomFieldSet.objects.create(board=self.cboard, name="Qual")
         ColumnEntryRequirement.objects.create(column=self.todo, field_set=field_set, operator="set_complete")
-        url = f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/"
-        frames = self.sent(lambda: client_for(self.owner).patch(url, {"name": "Qualified"}, format="json"))
-        self.expect_one_bulk(frames)
-        self.assertNotIn("Qualified", repr(self.bulk_only(frames)))
-        # The same name again changes nothing the line shows.
-        frames = self.sent(lambda: client_for(self.owner).patch(url, {"name": "Qualified"}, format="json"))
-        self.assertEqual(self.bulk_only(frames), [])
-
-    def test_renaming_a_field_set_no_requirement_names_pings_nothing(self):
-        from boards.models import CustomFieldSet
-
-        field_set = CustomFieldSet.objects.create(board=self.cboard, name="Loose")
         frames = self.sent(lambda: client_for(self.owner).patch(
-            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/", {"name": "Still loose"}, format="json",
+            f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/", {"name": "Qualified"}, format="json",
         ))
         self.assertEqual(self.bulk_only(frames), [])
 
@@ -363,6 +352,28 @@ class RulesLinePingTests(_Fixture):
             f"/api/v1/boards/{self.cboard.pk}/field-sets/{field_set.pk}/",
         ))
         self.expect_one_bulk(frames)
+
+
+class WeightLimitSwitchPingTests(_Fixture):
+    """The weight-limit switch to card counts writes column WIP limits (#3245)."""
+
+    def _switch(self):
+        return client_for(self.owner).post(
+            f"/api/v1/boards/{self.cboard.pk}/weight-limits/", {"action": "card_counts"}, format="json",
+        )
+
+    def test_switch_that_changes_a_column_pings_each_parent_board_once(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(pk=self.todo.pk).update(weight_limit=6, wip_limit=None)
+        frames = self.sent(self._switch)
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+
+    def test_switch_that_changes_no_column_pings_nothing(self):
+        Board.objects.filter(pk=self.cboard.pk).update(enforce_weight_limits=True)
+        Column.objects.filter(board=self.cboard).update(weight_limit=None)
+        Swimlane.objects.filter(pk=self.clane.pk).update(weight_limit=6)
+        frames = self.sent(self._switch)
+        self.assertEqual(self.only(frames, CHILDREN, BULK), [])
 
 
 class AdminChildShownPingTests(_Fixture):

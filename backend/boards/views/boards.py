@@ -1002,6 +1002,11 @@ class BoardViewSet(
                     status=status.HTTP_409_CONFLICT,
                 )
             self._broadcast_limit_rows(board.pk, changed_columns, changed_lanes)
+            # A column's WIP limit is on a child board's Children-mode rules
+            # line (#3244, #3245): the switch writes limits (also where a 0
+            # was stored), so re-read Children mode, once, on commit.
+            if changed_columns:
+                card_links.announce_child_board_shown_changed(board, actor_id=request.user.id)
             board_data = self._persist_and_broadcast_board_updated(board.pk, board.group_id)
         return Response({"action": action_name, "limits": [p.as_dict() for p in items], "board": board_data})
 
