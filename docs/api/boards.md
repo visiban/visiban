@@ -3542,10 +3542,10 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 ### `GET`, `PATCH`, `PUT`, `DELETE /api/v1/boards/{id}/field-sets/{set_id}/`
 Read any role; write board admin. A set id from another board is a `404`. **Delete**
 ungroups the set's fields; it never deletes a field or a value. *(1.3+, #3244)* On a
-child board, renaming or deleting a set a `set_complete` requirement names sends one
+child board, deleting a set a `set_complete` requirement names sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
-Children Move dialog's rules line shows the change. A rename of a set no requirement names
-sends none.
+Children Move dialog's rules line shows the changed requirement count. A rename sends
+none: the line never shows a set's name.
 
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`. Ids on another board are ignored;
@@ -3986,7 +3986,7 @@ cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](#public-share-endpoint), which carry none of
 this.
 
-*(1.3+, #2654)* Children mode refreshes over the socket for most edits: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered) sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. *(1.3+, #3244)* So does any change to a child-board column's rules line: its stale rule (the column's or the board default), its entry requirements, or the rename or delete of a custom field (or delete of a field set) a requirement names. *(1.3+, #2850, #2851)* A child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee, send `card.children_changed` too. *(1.3+, #2849)* Column card counts (`child_boards[].columns[].card_count`) changed by any card created, moved to another column, archived, restored or deleted on the child board send `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds; re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
+*(1.3+, #2654)* Children mode refreshes over the socket for most edits: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered) sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. *(1.3+, #3244)* So does any change to a child-board column's rules line: its stale rule (the column's or the board default), its entry requirements, or the rename or delete of a custom field, or delete of a field set, a requirement names. *(1.3+, #2850, #2851)* A child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee, send `card.children_changed` too. *(1.3+, #2849)* Column card counts (`child_boards[].columns[].card_count`) changed by any card created, moved to another column, archived, restored or deleted on the child board send `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds; re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
 
 `in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 
