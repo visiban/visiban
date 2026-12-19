@@ -290,8 +290,8 @@ export default function SampleGallery({
               onClick={toggle}
               className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              {expanded ? "Show fewer samples" : `Show all ${samples.length} samples`}
-               <ChevronDownIcon className={`w-3 h-3 inline ${expanded ? "rotate-180" : ""}`} />
+              {expanded ? "Show fewer samples" : `Show all ${samples.length} samples`}{" "}
+              <ChevronDownIcon className={`w-3 h-3 inline ${expanded ? "rotate-180" : ""}`} />
             </button>
           )}
         </>
