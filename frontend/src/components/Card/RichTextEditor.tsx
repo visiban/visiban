@@ -238,21 +238,25 @@ function ColorPicker({
     else close();
   }, 33);
 
-  // The wider custom body is shifted to stay inside the editor container.
+  // The wider panels (Custom body, and the 5-per-row swatch grid on a coarse pointer) are
+  // shifted to stay inside the editor container. Measured net of the shift already applied,
+  // because the panel stays mounted when switching between the two bodies.
+  const shiftRef = useRef(0);
+  shiftRef.current = shift;
   useLayoutEffect(() => {
-    if (!custom) {
+    const pop = popoverRef.current;
+    const box = containerRef.current;
+    if (!open || !pop || !box) {
       setShift(0);
       return;
     }
-    const pop = popoverRef.current;
-    const box = containerRef.current;
-    if (!pop || !box) return;
     const popRect = pop.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
-    const overflow = popRect.right - boxRect.right;
-    if (overflow > 0) setShift(-Math.min(overflow, popRect.left - boxRect.left));
-    pop.scrollIntoView?.({ block: "nearest" });
-  }, [custom, containerRef]);
+    const base = shiftRef.current;
+    const overflow = popRect.right - base - boxRect.right;
+    setShift(overflow > 0 ? -Math.min(overflow, popRect.left - base - boxRect.left) : 0);
+    if (custom) pop.scrollIntoView?.({ block: "nearest" });
+  }, [open, custom, containerRef]);
 
   // Any non-empty color value (including White) means a color is actively set.
   // Previously excluded #f1f5f9 (White) from the active state, causing the
@@ -324,7 +328,7 @@ function ColorPicker({
             if (!control || !e.currentTarget.contains(control)) e.preventDefault();
           }}
           className={`absolute top-full left-0 mt-1 z-50 bg-surface border border-line-strong rounded-lg shadow-xl p-2 ${
-            custom ? "w-max" : "flex flex-wrap gap-2.5 w-40"
+            custom ? "w-max" : "flex flex-wrap gap-2.5 w-40 [@media(pointer:coarse)]:w-[17.5rem]"
           }`}
         >
           {custom ? (

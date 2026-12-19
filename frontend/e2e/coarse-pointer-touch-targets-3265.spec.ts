@@ -120,6 +120,31 @@ for (const vp of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
         boxes.push(b)
       }
       boxes.push((await dialog.getByRole('button', { name: 'Text color Custom' }).boundingBox())!)
+      // Wide enough for 5 swatches per row: 2 rows, not a tall column the sheet footer covers.
+      const panel = swatches.first().locator('xpath=..')
+      const pb = (await panel.boundingBox())!
+      expect(pb.height, 'text color panel height').toBeLessThanOrEqual(130)
+      expect(pb.x).toBeGreaterThanOrEqual(0)
+      expect(pb.x + pb.width).toBeLessThanOrEqual(vp.width)
+      const all = [...(await swatches.all()), dialog.getByRole('button', { name: 'Text color Custom' })]
+      for (const [i, sw] of all.entries()) {
+        await sw.scrollIntoViewIfNeeded()
+        // The sheet scrolls under a sticky footer that the viewport check ignores: bring the
+        // swatch into the scroll area itself, as a user's swipe would.
+        const hit = await sw.evaluate((el) => {
+          let sc: HTMLElement | null = el.parentElement
+          while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement
+          if (sc) {
+            const sr = sc.getBoundingClientRect()
+            const er = el.getBoundingClientRect()
+            sc.scrollTop += er.top + er.height / 2 - (sr.top + sr.height / 2)
+          }
+          const r = el.getBoundingClientRect()
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          return top === el || el.contains(top) || `${top?.tagName} y=${r.y} sc=${sc?.scrollTop}/${sc?.scrollHeight}/${sc?.clientHeight}`
+        })
+        expect(hit, `swatch ${i} is reachable`).toBe(true)
+      }
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
           const a = boxes[i], c = boxes[j]
