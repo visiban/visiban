@@ -435,6 +435,7 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
     expect(move).not.toHaveAttribute('aria-haspopup')
     expect(move).not.toHaveAttribute('aria-expanded')
     expect(move.textContent).not.toContain('▸')
+    expect(move.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
     // The reason is the item's description, read on focus; the live region stays quiet (no double read).
     expect(move).toHaveAccessibleDescription(/\S/)

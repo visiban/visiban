@@ -410,7 +410,7 @@ describe('the column drawer (#2262)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'open it' }))
     const colButton = within(screen.getByRole('dialog')).getAllByRole('listitem')[0].querySelector('button')!
     expect(colButton.className).toContain('group')
-    expect(colButton.querySelector('.text-fg-tertiary')!.className).toContain('group-hover:text-fg-secondary')
+    expect(colButton.querySelector('.text-fg-tertiary')!.getAttribute('class')).toContain('group-hover:text-fg-secondary')
     unmount()
     const uid = cards[0].uid
     const picked: DrillSelection = { kind: 'cards', title: 'Day', groups: [{ label: null, uids: [uid] }] }

@@ -33,7 +33,7 @@ export interface KeyFact {
   /** Leading decorative glyph, `aria-hidden`; never the only carrier of meaning. */
   glyph?: string;
   /** A status mark drawn as SVG (#2932) instead of a text glyph: warning or check. */
-  icon?: "warning" | "check";
+  icon?: "warning" | "check" | "chevron-right";
   /** Visible value text. */
   text: string;
   /** Accessible name: starts with the visible text (label-in-name), ends "Go to <field>". */
@@ -97,7 +97,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
     facts.push({
       key: "column",
       target: "move",
-      glyph: "▸",
+      icon: "chevron-right",
       text,
       label: `${text}, ${what}. Go to Move`,
       staticLabel: `${text}, ${what}`,

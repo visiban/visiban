@@ -2,6 +2,7 @@ import HelpLink from "../Common/HelpLink";
 import { useEffect, useRef, useState } from "react";
 import type { SampleBoardInclude, SampleBoardSummary } from "../../types";
 import { focusSurvivor } from "../../utils/focusSurvivor";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 export type SampleListState = "loading" | "ready" | "unavailable";
 
@@ -290,7 +291,7 @@ export default function SampleGallery({
               className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {expanded ? "Show fewer samples" : `Show all ${samples.length} samples`}
-              <span aria-hidden="true"> {expanded ? "▴" : "▾"}</span>
+               <ChevronDownIcon className={`w-3 h-3 inline ${expanded ? "rotate-180" : ""}`} />
             </button>
           )}
         </>

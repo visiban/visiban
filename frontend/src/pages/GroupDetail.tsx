@@ -63,6 +63,7 @@ import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
+import { PencilIcon } from "../components/Layout/shellIcons";
 
 interface Props {
   user: User;
@@ -1572,7 +1573,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 title="Rename group"
                 aria-label="Rename group"
               >
-                ✎
+                <PencilIcon className="w-4 h-4" />
               </button>
             )}
             {/* Health is withheld for a navigation-only group (#1681, #1133). */}
@@ -1666,7 +1667,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               title="Edit description"
               aria-label="Edit description"
             >
-              ✎
+              <PencilIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         ) : group.description ? (

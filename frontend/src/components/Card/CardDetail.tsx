@@ -107,6 +107,7 @@ import { activeDueDate } from "../../utils/plannedFields";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
@@ -2039,7 +2040,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
       className="inline-flex items-center gap-1 max-w-[14rem] min-h-11 min-w-11 sm:[@media(pointer:fine)]:min-h-6 sm:[@media(pointer:fine)]:min-w-0 border border-line-strong rounded px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
     >
       <span className="truncate">{column.name}</span>
-      <span aria-hidden="true">▾</span>
+      <ChevronDownIcon className="w-3 h-3" />
     </button>
   ) : null;
 

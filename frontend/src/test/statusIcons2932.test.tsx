@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { GripIcon } from '../components/Layout/shellIcons'
 import { BlockedFilledIcon, BlockedIcon, CheckIcon, EntryModeGlyph, InfoIcon, LimitMark, LockIcon, WarningIcon } from '../components/Common/StatusIcons'
 
 // #2932: the status marks are SVG components, never ⛔ / ⚠ / ✓ text glyphs (font and OS dependent).
@@ -66,15 +67,29 @@ function walk(dir: string, out: string[] = []): string[] {
 
 // U+26A0 (9888), U+26D4 (9940), U+2713 (10003), plus the literal ℹ, ⓘ and 🔒 (#2998), written as the character itself or as a JS escape
 // (`\u26A0`, `\u{26D4}`), an HTML entity (`&#x26A0;`, `&#9940;`, `&check;`) or a `fromCharCode`/`fromCodePoint` call.
-const GLYPH_RE =
+const BASE_GLYPH_RE =
   /[⛔⚠✓ℹⓘ]|🔒|\\u\{?0*(?:26a0|26d4|2713|2139|24d8|1f512)\}?|&#x0*(?:26a0|26d4|2713|2139|24d8|1f512);?|&#0*(?:9888|9940|10003|8505|9432|128274);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713|2139|24d8|1f512)|9888|9940|10003|8505|9432|128274)\b/i
+
+// #2999: the edit pencil, drag grip and carets are icons too (`PencilIcon`, `GripIcon`, `ChevronDownIcon`). Scanned in .tsx only: prose in
+// .ts copy ("fold into Board ▾") names a button's label and is not chrome.
+const TSX_GLYPH_RE = /[✎⠿▾▸▴▶]|\\u\{?0*(?:270e|283f|25be|25b8|25b4|25b6)\}?|&#x0*(?:270e|283f|25be|25b8|25b4|25b6);?|&#0*(?:9998|10303|9662|9656|9652|9654);?/i
+const GLYPH_RE = { test: (line: string) => BASE_GLYPH_RE.test(line) || TSX_GLYPH_RE.test(line) }
+
+describe('GripIcon (#2999)', () => {
+  it('is a decorative 16px svg', () => {
+    const { container } = render(<GripIcon />)
+    const svg = container.querySelector('svg')
+    expect(svg).toHaveAttribute('aria-hidden', 'true')
+    expect(svg).toHaveClass('w-4', 'h-4')
+  })
+})
 
 describe('the glyph matcher', () => {
   it.each([
     '⛔', '⚠', '✓', 'ℹ', '🔒', '"\\u26A0"', '"\\u{26D4}"', '"\\u2713"', '&#x26A0;', '&#X2713;', '&#9888;', '&#10003;', '&#9940;',
     '&check;', 'String.fromCharCode(0x2713)', 'String.fromCodePoint(0x26D4)', 'String.fromCharCode(9888)',
     '"\\u2139"', '"\\u{1F512}"', '&#x2139;', '&#8505;', '&#x1F512;', '&#128274;', 'String.fromCharCode(0x2139)', 'String.fromCodePoint(0x1F512)', 'String.fromCodePoint(128274)', 'String.fromCharCode(8505)',
-    'ⓘ', '"\\u24D8"', '&#x24D8;', '&#9432;', 'String.fromCharCode(0x24D8)',
+    '✎', '⠿', '▾', '▸', '▴', '▶', '"\\u270E"', '&#x283F;', '&#9662;', 'ⓘ', '"\\u24D8"', '&#x24D8;', '&#9432;', 'String.fromCharCode(0x24D8)',
   ])('catches %s', (sample) => {
     expect(GLYPH_RE.test(sample)).toBe(true)
   })
@@ -85,7 +100,7 @@ describe('the glyph matcher', () => {
 })
 
 describe('no status-glyph literals in UI chrome (#2932)', () => {
-  it('has no ⛔ ⚠ ✓ ℹ ⓘ 🔒 in a non-test .tsx outside comments and the allowlist', () => {
+  it('has no ⛔ ⚠ ✓ ℹ ⓘ 🔒 ✎ ⠿ ▾ ▸ ▴ ▶ (#2999) in a non-test .tsx outside comments and the allowlist', () => {
     const offenders: string[] = []
     for (const file of walk('src')) {
       if (ALLOWLIST[file]) continue
@@ -93,7 +108,7 @@ describe('no status-glyph literals in UI chrome (#2932)', () => {
       const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
       src.split('\n').forEach((line, i) => {
         if (line.trim().startsWith('//')) return
-        if (GLYPH_RE.test(line)) offenders.push(`${file}:${i + 1}`)
+        if ((file.endsWith('.tsx') ? GLYPH_RE : BASE_GLYPH_RE).test(line)) offenders.push(`${file}:${i + 1}`)
       })
     }
     expect(offenders).toEqual([])

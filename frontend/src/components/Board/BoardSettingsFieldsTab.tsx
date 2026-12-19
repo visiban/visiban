@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
 import { CUSTOM_FIELD_TYPE_LABEL as TYPE_LABEL } from "../../utils/customFieldValue";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -45,21 +47,21 @@ function FieldSetChip({ name }: { name: string | undefined }) {
   return <span className="text-xs text-fg-secondary bg-surface-hover rounded px-2 py-0.5 shrink-0 max-w-[10rem] truncate" title={`In field set ${name}`}>{name}</span>;
 }
 
-const FIELD_TYPE_OPTIONS: { value: CustomFieldType; label: string; glyph: string }[] = [
+const FIELD_TYPE_OPTIONS: { value: CustomFieldType; label: string; glyph: ReactNode }[] = [
   { value: "text", label: "Text", glyph: "Aa" },
   { value: "number", label: "Number", glyph: "#" },
   { value: "date", label: "Date", glyph: "📅" },
-  { value: "dropdown", label: "Dropdown", glyph: "▾" },
+  { value: "dropdown", label: "Dropdown", glyph: <ChevronDownIcon className="w-3.5 h-3.5 inline" /> },
   { value: "checkbox", label: "Checkbox", glyph: "☑" },
   { value: "url", label: "URL", glyph: "↗" },
   { value: "multi_select", label: "Multi-select", glyph: "☰" },
 ];
 
-const TYPE_GLYPH: Record<CustomFieldType, string> = {
+const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
   text: "Aa",
   number: "#",
   date: "📅",
-  dropdown: "▾",
+  dropdown: <ChevronDownIcon className="w-3.5 h-3.5 inline" />,
   checkbox: "☑",
   url: "↗",
   multi_select: "☰",
@@ -898,7 +900,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
         </button>
         )}
         <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
-          <button type="button" onClick={onEdit} className="text-xs text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}>✎</button>
+          <button type="button" onClick={onEdit} className="text-xs text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}><PencilIcon className="w-3.5 h-3.5" /></button>
           <button type="button" onClick={onDelete} className="text-xs text-fg-tertiary hover:text-danger focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded" title={`Delete ${def.name}`} aria-label={`Delete ${def.name}`}>✕</button>
         </span>
       </div>

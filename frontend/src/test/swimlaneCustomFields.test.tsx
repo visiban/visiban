@@ -610,7 +610,7 @@ describe('BoardSettingsSwimlaneFieldsTab — editing, pinning, deleting, reorder
       renderTab([])
       await user.click(screen.getByRole('button', { name: '+ Add field' }))
       await user.type(screen.getByPlaceholderText(NAME), 'Region')
-      await user.click(screen.getByRole('button', { name: /▾ Dropdown/ }))
+      await user.click(screen.getByRole('button', { name: /Dropdown/ }))
       await user.click(screen.getByRole('button', { name: 'Save field' }))
       expect(screen.getByText('A dropdown field needs at least one choice.')).toBeInTheDocument()
       expect(mockApi.createSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
@@ -642,7 +642,7 @@ describe('BoardSettingsSwimlaneFieldsTab — editing, pinning, deleting, reorder
       await user.click(screen.getByRole('button', { name: '+ Add field' }))
       await user.type(screen.getByPlaceholderText(NAME), 'Region')
       await user.type(screen.getByPlaceholderText('Shown as hint text'), ' Sales region ')
-      await user.click(screen.getByRole('button', { name: /▾ Dropdown/ }))
+      await user.click(screen.getByRole('button', { name: /Dropdown/ }))
 
       await user.click(screen.getByRole('button', { name: '+ Add choice' }))
       // name, help text, then the one choice input

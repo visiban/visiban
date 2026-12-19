@@ -19,6 +19,7 @@ import {
 import OverflowMenu from "../Layout/OverflowMenu";
 import ModalWrapper from "../shared/ModalWrapper";
 import ComputedValueForm from "./ComputedValueForm";
+import { GripIcon } from "../Layout/shellIcons";
 
 /** Above ModalWrapper (40) and the form's own Escape (40.5): Escape closes the row menu alone. */
 const ROW_MENU_ESCAPE_PRIORITY = 45;
@@ -417,7 +418,7 @@ function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLan
           aria-label={`Drag to reorder ${def.label}`}
           className="min-h-9 min-w-6 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          <span aria-hidden="true">⠿</span>
+          <GripIcon />
         </button>
       )}
       <span aria-hidden="true" className="w-4 text-xs text-fg-muted tabular-nums">{index + 1}</span>

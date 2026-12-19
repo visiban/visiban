@@ -7,6 +7,7 @@ import { formatAgeWithBlocked, formatDate, formatDays, periodPhrase, pluralize, 
 import type { FlowRowSubColumn } from "./flowRowData";
 import type { GateData, MoveData, StageColumns } from "./drillMoves";
 import { gateText, moveText, skippedText, TRANSITION_LIMIT } from "./drillMoves";
+import { ChevronDownIcon } from "../../Layout/shellIcons";
 
 export interface DrillFact {
   label: string;
@@ -545,7 +546,7 @@ function ColumnBody({
                   >
                     {/* The title wraps, never clips (#2747): a row is read in full by keyboard and touch too, not only in a hover title. */}
                     <span className="text-fg-secondary min-w-0 break-words">
-                      <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary mr-1">{open ? "▾" : "▸"}</span>
+                      <ChevronDownIcon className={`w-3 h-3 inline mr-1 text-fg-tertiary group-hover:text-fg-secondary ${open ? "" : "-rotate-90"}`} />
                       {cards.get(card.uid)?.title ?? card.uid}
                     </span>
                     <span className="font-mono text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{formatAgeWithBlocked(card.days, card.blockedDays)}</span>

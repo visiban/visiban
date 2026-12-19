@@ -7,6 +7,7 @@ import SelectDropdown from "../Common/SelectDropdown";
 import { putLensConnection, deleteLensConnection } from "../../api/gitLens";
 import type { LensConnection, LensProvider } from "../../types";
 import { isImeComposing } from "../../utils/imeComposition";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 interface Props {
   boardId: number;
@@ -136,7 +137,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
             aria-expanded={showAdvanced}
             className="text-xs text-fg-secondary hover:text-fg flex items-center gap-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            <span aria-hidden="true">{showAdvanced ? "▾" : "▸"}</span>
+            <ChevronDownIcon className={`w-3 h-3 ${showAdvanced ? "" : "-rotate-90"}`} />
             Advanced: choose dimensions
           </button>
           {showAdvanced && (
