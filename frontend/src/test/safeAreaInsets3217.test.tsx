@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import ModalWrapper from "../components/shared/ModalWrapper";
 import { MemoryRouter } from "react-router-dom";
 import ShareBoardHeader from "../components/Board/ShareBoardHeader";
+import { SaveBar } from "../components/Page/parts";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { CenteredLayout } from "../components/Page/layouts";
 import ColumnSettingsDialog from "../components/Board/ColumnSettingsDialog";
@@ -99,6 +100,11 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
       expect(root.className).toContain("pt-[max(2rem,env(safe-area-inset-top))]");
       expect(root.className).toContain("pb-[max(2rem,env(safe-area-inset-bottom))]");
       spy.mockRestore();
+    });
+
+    it("the sticky SaveBar clears the home indicator", () => {
+      render(<SaveBar dirty saving={false} thing="x" onSave={() => {}} onDiscard={() => {}} />);
+      expect(screen.getByRole("status").parentElement!.className).toContain("pb-[max(0.75rem,env(safe-area-inset-bottom))]");
     });
   });
 });
