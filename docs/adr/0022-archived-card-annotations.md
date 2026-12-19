@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, owner decision pending (#1957). This record proposes and decides nothing. Until the owner rules, the endpoints keep today's behavior, described below. The ruling is recorded as a dated note under this record, never as a silent rewrite. |
-| **Date** | not recorded (the record has dated notes) |
+| **Status** | Accepted, option C (decided 2026-12-18, implemented under #1957). See the dated note at the end of this record. |
+| **Date** | 2026-12-18 (decision); the record has earlier dated notes |
 | **Issues** | #1957 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
@@ -99,3 +99,7 @@ For each refused endpoint in `docs/api/cards.md`, after its role line:
 > Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved.
 
 Under A, the `card-archiving.md` sentence would instead read: "Comments, attachments, checklist items and relations on an archived card can still be added and changed over the API; the web app does not offer it."
+
+## Decision note, 2026-12-18
+
+**Decided 2026-12-18: option C; see #1957.** Adding or editing comments, attachments, checklist items and relations on an archived card returns `404`; removing them stays allowed. The owner accepted the behavior tightening for a minor release, with a changelog note, because the web app never makes these writes. Implemented by `lock_card_for_annotation_write` (`backend/boards/services/cards.py`), which checks `archived_at` on the row read under the card lock. The parent-link and Needed writes named in option C are outside the four resources of the ruling and unchanged by it.

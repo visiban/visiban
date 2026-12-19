@@ -27,7 +27,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0019](0019-dimension-plans-templates-csv.md) | Dimension plans in board templates and the CSV | Accepted | 2026-12-16 |
 | [0020](0020-parent-links-export-import.md) | Parent/child links in JSON export and import | Accepted | 2026-12-16 |
 | [0021](0021-member-export-import.md) | Board members and roles in JSON export and import | Proposed | 2026-12-12 |
-| [0022](0022-archived-card-annotations.md) | Writes to an archived card's comments, attachments, checklist and relations | Proposed | not recorded |
+| [0022](0022-archived-card-annotations.md) | Writes to an archived card's comments, attachments, checklist and relations | Accepted | 2026-12-18 |
 | [0023](0023-registry-retention.md) | Registry retention and release image tags | Accepted | not recorded |
 | [0024](0024-public-demo-mode.md) | Public demo mode | Accepted | not recorded |
 | [0025](0025-group-membership-board-frames.md) | Board-channel frames for a group join or group role change | Accepted | 2026-12-16 |

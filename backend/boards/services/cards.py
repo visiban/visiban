@@ -2478,6 +2478,25 @@ def lock_card_for_write(card_id):
     return locked
 
 
+def lock_card_for_annotation_write(card_id):
+    """``lock_card_for_write`` for ADDING or EDITING a card's comments,
+    attachments, checklist items and relations; refuses an archived card
+    (ADR-0022 option C, #1957).
+
+    Why: ``update_card`` already answers 404 for an archived card, so an
+    archived card is read-only except move and restore. Annotation writes
+    were the exception. The check reads ``archived_at`` from the row as it is
+    under the lock, not from the handler's earlier lookup, so an archive that
+    commits in between is still refused. Removals keep the plain
+    ``lock_card_for_write`` on purpose: cleanup must work without a restore.
+    Raising inside the caller's ``transaction.atomic()`` rolls the write back.
+    """
+    locked = lock_card_for_write(card_id)
+    if locked.archived_at is not None:
+        raise CardNotFound()
+    return locked
+
+
 def _read_card_for_move(card_id, board):
     """The unlocked read that starts each ``move_card`` attempt."""
     try:

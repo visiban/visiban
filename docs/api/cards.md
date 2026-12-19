@@ -1049,7 +1049,7 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 | `imported_from_username` | string \| `null` | *Since 1.2.* Read-only. `null` unless the comment was created by a JSON or Trello board import; then `author` is the importing user and this is the author name the source named (a JSON file's `author`, a Trello member's display name; `""` when it named nobody). Comments imported by earlier versions carry `null`. See [Imported history](../features/card-history.md#imported-history) |
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/comments/`
-Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
 **Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
 
@@ -1060,7 +1060,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 ```
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
-*Since 1.3* (#3136). Edit your own comment. **Minimum role: Collaborator**, and only the comment's author. The moderator entitlement and the admin role do not extend to editing someone else's comment.
+*Since 1.3* (#3136). Edit your own comment. **Minimum role: Collaborator**, and only the comment's author. The moderator entitlement and the admin role do not extend to editing someone else's comment. Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1129,7 +1129,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 ```
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
-Upload an attachment (`multipart/form-data`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Upload an attachment (`multipart/form-data`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); the request has no effect.
 
 | Form field | Type | Required | Description |
 |---|---|---|---|
@@ -1231,7 +1231,7 @@ Delete an attachment. **Minimum role: Collaborator.** Collaborators may delete o
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT`. **Minimum role: Collaborator.** Anyone with that role may pin or unpin any file. Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
+Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT`. **Minimum role: Collaborator.** Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved. Anyone with that role may pin or unpin any file. Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1438,7 +1438,7 @@ blocker does **not** count toward `blocker_count`.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/relations/`
 
-Link this card to another card on the same board. **Minimum role: Member.** Returns `404 Not Found` if the card in the URL was deleted concurrently; nothing is saved.
+Link this card to another card on the same board. **Minimum role: Member.** Returns `404 Not Found` if the card in the URL was deleted concurrently, or is archived (*since 1.3*, #1957); nothing is saved. A relation can be removed from an archived card.
 
 One tier stricter than the checklist and comment endpoints, which admit
 collaborators: a relation changes how a *different* card reads for everyone on
@@ -2001,7 +2001,7 @@ sent when a child changes a rollup state (#2210), and `card.children_bulk_change
 List checklist items.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/`
-Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
 **Request** `{ "text": "Write tests" }`
 
@@ -2012,7 +2012,7 @@ Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if
 ```
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
-Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
+Update an item (e.g. check/uncheck). **Minimum role: Collaborator.** Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved. Deleting an item stays allowed.
 
 > **Concurrent card delete:** if the card is deleted while the request is in flight, the response is `404 Not Found` and the change is not saved.
 
@@ -2026,7 +2026,7 @@ Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
 Delete a checklist item. **Minimum role: Collaborator.** Same ownership gate as `PATCH` above. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/reorder/`
-Reorder checklist items on a card. **Minimum role: Collaborator.** Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the whole list's display order, not one item's content, so any collaborator+ may reorder whoever created each item. *(Since 1.2, #1292.)* Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Reorder checklist items on a card. **Minimum role: Collaborator.** Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the whole list's display order, not one item's content, so any collaborator+ may reorder whoever created each item. *(Since 1.2, #1292.)* Returns `404 Not Found` if the card was deleted concurrently, or is archived (*since 1.3*, #1957); the request has no effect.
 
 **Request** `{ "order": [17, 21, 19] }`. `order` must be **exactly** this card's current checklist item IDs: every item once, no duplicates, no ID from another card. A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns the reordered list (same shape as `GET`).
 

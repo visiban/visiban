@@ -2362,7 +2362,7 @@ class CardViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             # Hold the card row for the whole write (#1587): a delete that
             # committed first answers 404 here; one that starts later waits.
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             # Counted under the card lock, before the insert (#2376).
             refused = _per_card_cap_error(
                 CardComment.objects.filter(card_id=card.pk), "COMMENT_MAX_PER_CARD",
@@ -2533,7 +2533,7 @@ class CardViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         new_body = serializer.validated_data["body"]
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             # Re-read under the card lock: a concurrent delete or edit that
             # committed first decides what "the old body" is, so a mention is
             # never notified twice by two racing edits.
@@ -2724,7 +2724,8 @@ class CardViewSet(viewsets.ModelViewSet):
         file.seek(0)
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
-            card_services.lock_card_for_write(card.pk)
+            # An archived card takes no new attachment (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Per-card quotas (#2007), read under that lock so concurrent
             # uploads to one card are counted one after the other.
             over_quota = _attachment_quota_error(card.pk, file.size)
@@ -2837,7 +2838,7 @@ class CardViewSet(viewsets.ModelViewSet):
         if refused is not None:
             return refused
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             attachment = get_object_or_404(
                 CardAttachment.objects.select_related("uploaded_by").select_for_update(of=("self",)),
                 pk=attachment_pk, card=card,
@@ -3046,7 +3047,8 @@ class CardViewSet(viewsets.ModelViewSet):
         position = len(card.checklist_items.all())
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
-            card_services.lock_card_for_write(card.pk)
+            # An archived card takes no new checklist item (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Counted under the card lock, before the insert (#2376); not the
             # prefetched ``position`` above, which was read before the lock.
             refused = _per_card_cap_error(
@@ -3120,8 +3122,9 @@ class CardViewSet(viewsets.ModelViewSet):
                 _broadcast.record_board_event(board_id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
             return Response(status=status.HTTP_204_NO_CONTENT)
         with transaction.atomic():
-            # May insert a card-FK activity row below (#1587).
-            card_services.lock_card_for_write(card.pk)
+            # May insert a card-FK activity row below (#1587). An archived
+            # card's items cannot be edited, only deleted (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Build the PATCH from the row as it is under the card lock (#2196).
             # The serializer saves every field of its instance, not only the
             # ones the request sent, so an instance read before the lock would
@@ -3205,6 +3208,9 @@ class CardViewSet(viewsets.ModelViewSet):
             order, existing_ids, item_label="checklist item", scope_label="this card",
         )
         with transaction.atomic():
+            # Reordering is an edit: refused on an archived card (#1957), and
+            # the card row is held so an archive cannot commit mid-write.
+            card_services.lock_card_for_annotation_write(card.pk)
             # Single-pass bulk_update suffices here — unlike Column/Swimlane,
             # CardChecklist has no unique_together(card, position) to violate
             # mid-update, so there's no need for the two-pass high-then-final
@@ -3388,20 +3394,25 @@ class CardViewSet(viewsets.ModelViewSet):
                     # Not a usable id — the serializer will reject it in a
                     # moment; locking only the card in the URL is enough.
                     pass
-                locked_ids = list(
+                locked_rows = dict(
                     Card.objects.select_for_update()
                     .filter(board=board, pk__in=sorted(lock_ids))
                     .order_by("pk")
-                    .values_list("pk", flat=True)
+                    .values_list("pk", "archived_at")
                 )
                 # The card in the URL was deleted after the lookup above
                 # (#1587): answer 404 now rather than insert a relation whose
                 # deferred FK fails at COMMIT. A vanished *target* needs no
                 # check here — the serializer's board-scoped lookup rejects it.
-                if card.pk not in locked_ids:
+                if card.pk not in locked_rows:
                     raise CardNotFound()
-            elif not Card.objects.filter(pk=card.pk).exists():
-                # Same answer on a backend without row locks.
+                # An archived card takes no new relation (#1957); the target
+                # side is refused by the serializer (`archived_card`).
+                if locked_rows[card.pk] is not None:
+                    raise CardNotFound()
+            elif not Card.objects.filter(pk=card.pk, archived_at__isnull=True).exists():
+                # Same answer on a backend without row locks, for a deleted
+                # or an archived card (#1957).
                 raise CardNotFound()
 
             serializer.is_valid(raise_exception=True)
