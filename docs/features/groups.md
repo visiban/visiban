@@ -129,9 +129,10 @@ On the Groups page, select a group and press `M`, or choose **Move…** in its d
 The confirmation shows:
 
 - **Now** and **After**: the group's path before and after.
-- **Moves with it**: its boards, subgroups and direct members. Direct (custom) access travels with the group; only access inherited from the parent chain changes. Subgroups can't be restricted, so to isolate a group, move it.
-- **Inherited access will change**: how many people lose access, gain it, change role, or stay the same. **See who** on any of those rows lists the people, up to eight names and "and N more". People with access to all content are not counted: no move changes what they can reach. Someone whose direct role is now below an admin role they inherit counts as a role change: they get the higher role. When the move would revoke invite or share links, it says how many; undo doesn't restore them.
-- **Cards assigned to people who lose access**: **Keep and flag** (the default) leaves them assigned and listed in Needs reassignment; **Unassign now** unassigns them, with an entry in each card's activity and no notification. One move can unassign at most 500 cards.
+- A line saying the group moves with its subgroups, that nothing is deleted, and that the move can be undone. The title names the new parent: Move “Infrastructure” to Backend?
+- **Moves with it**: its boards, the number of groups including this one, and its direct members. Direct (custom) access travels with the group; only access inherited from the parent chain changes. Subgroups can't be restricted, so to isolate a group, move it.
+- **Inherited access will change**: how many people lose access ("they only had it through" the old parent), gain it ("through" the new parent), change role, or stay the same. **See who** on any of those rows lists the people, up to eight names and "and N more". People with access to all content are not counted: no move changes what they can reach. Someone whose direct role is now below an admin role they inherit counts as a role change: they get the higher role. When the move would revoke invite or share links, it says how many; undo doesn't restore them.
+- **Cards assigned to people who lose access**: **Keep assignments and flag them** (the default) leaves them assigned and listed in Needs reassignment; **Unassign these cards now** unassigns them, with an entry in each card's activity and no notification. One move can unassign at most 500 cards.
 - A warning when subgroups would land on level 6 and so can't have subgroups of their own.
 
 The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened.
