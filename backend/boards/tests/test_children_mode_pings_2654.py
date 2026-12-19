@@ -413,6 +413,41 @@ class AdminChildShownPingTests(_Fixture):
         frames = self.admin_save(ColumnAdmin, Column, col, ["allow_card_creation"])
         self.assertEqual(self.only(frames, BULK), [])
 
+    def test_column_admin_stale_rule_edits_ping_once(self):
+        """#3244: the column's stale rule shows on the Children Move dialog's rules line."""
+        from boards.admin import ColumnAdmin
+
+        for field, value in (("staleness_threshold_days", 11), ("never_stale", True)):
+            col = Column.objects.get(pk=self.doing.pk)
+            setattr(col, field, value)
+            frames = self.admin_save(ColumnAdmin, Column, col, [field])
+            self.assertEqual(self.only(frames, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})], field)
+
+    def test_board_admin_stale_threshold_edit_pings_once(self):
+        """#3244: the board's default stale threshold feeds each column's rules line."""
+        from boards.admin import BoardAdmin
+
+        def save(board, field):
+            # BoardAdmin keeps every field its form does not carry as stored
+            # (admin_row_version), so this stand-in form carries the one field.
+            class _Form:
+                is_bound = True
+                fields = {field: None}
+                changed_data = [field]
+
+            def run():
+                with transaction.atomic():
+                    BoardAdmin(Board, self.site).save_model(self.request, board, _Form(), True)
+            return self.sent(run)
+
+        board = Board.objects.get(pk=self.cboard.pk)
+        board.staleness_threshold_days = (board.staleness_threshold_days or 0) + 4
+        frames = save(board, "staleness_threshold_days")
+        self.assertEqual(self.only(frames, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+        board = Board.objects.get(pk=self.cboard.pk)
+        board.description = "not on the rules line"
+        self.assertEqual(self.only(save(board, "description"), BULK), [])
+
     def test_board_admin_rename_pings_once(self):
         from boards.admin import BoardAdmin
 
