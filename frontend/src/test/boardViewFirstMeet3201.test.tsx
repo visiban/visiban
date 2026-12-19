@@ -1,7 +1,7 @@
 /** BoardView wiring for first-meet tips (#3201): role mapping, focus return, step-move retire, phone slot. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, Column, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -94,8 +94,11 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onClose, onMoveCard }: { card: { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown> }) => (
+  default: ({ card, onClose, onMoveCard, onUpdated }: { card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
     <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button>
+      <button onClick={() => { void onMoveCard?.(500, 13, 20, 0) }}>Entry Move</button>
+      <button onClick={() => onUpdated?.({ ...card, custom_field_values: [{ field_definition: 9, value: 2 }] })}>Set Track</button>
+      <button onClick={() => onUpdated?.({ ...card, title: 'Renamed' })}>Rename</button>
       <button onClick={() => { void onMoveCard?.(500, 11, 20, 0, 0) }}>Step Move</button>
       <button onClick={() => { void onMoveCard?.(500, 11, 20, 3) }}>Reorder No Step</button>
     </div>
@@ -334,5 +337,71 @@ describe('BoardView — first-meet tips wiring (#3201)', () => {
     fireEvent.keyDown(screen.getByTestId('first-meet-tip'), { key: 'Escape' })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))
     expect(document.activeElement).toBe(document.querySelector('[role="tab"][data-phone-column="11"]'))
+  })
+})
+
+describe('BoardView — using tracks or entry requirements retires their tip (#3201)', () => {
+  const ENTRY = col(13, 3, { name: 'Ship', entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: 'f9', field_set_uid: null, operator: 'gt', operand: '1', position: 0 }] } as Partial<Column>)
+  const open = (cardOver: Partial<Card>) => {
+    mockSearchParams = new URLSearchParams('card=500')
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, ...cardOver } as Card] }) })
+    return render(<BoardView currentUser={member()} />)
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  it('setting a track on a card in a stage with tracks retires the tracks tip; another edit does not', async () => {
+    open({ column: 12, custom_field_values: [] } as Partial<Card>)
+    await act(async () => { fireEvent.click(await screen.findByText('Rename')) })
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_tracks')
+    await act(async () => { fireEvent.click(screen.getByText('Set Track')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_tracks'))
+  })
+
+  it('moving a card into a column with entry requirements retires that tip', async () => {
+    open({ column: 10 })
+    await act(async () => { fireEvent.click(await screen.findByText('Entry Move')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
+  })
+
+  it('a card-menu move into a column with entry requirements retires it too', async () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, column: 10 } as Card] }) })
+    render(<BoardView currentUser={member()} />)
+    mockMoveCards.mockResolvedValueOnce({ done: [{ ...CARD, column: 13 }], held: [], failureMessage: null })
+    await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500], action: 'move', value: 13 } })) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
+  })
+})
+
+describe('BoardView — the admin upgrade line links (#3201)', () => {
+  const STALE = col(14, 4, { name: 'Wait', staleness_source: 'column' } as Partial<Column>)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [col(10, 0), STALE], current_user_role: 'admin', cards: [] }) })
+  })
+  const admin = () => ({ ...fakeUser, dismissed_notices: ['moved_board_actions', 'moved_view'] }) as unknown as User
+
+  it('Board settings opens Rules & limits and retires the line', async () => {
+    render(<BoardView currentUser={admin()} />)
+    const line = screen.getByTestId('upgrade-line')
+    expect(line).toHaveTextContent('Members now see column rules only when they apply. Preview as a member, or lock them on in Board settings.')
+    await act(async () => { fireEvent.click(within(line).getByRole('button', { name: 'Board settings' })) })
+    expect(screen.getByTestId('settings-modal')).toHaveAttribute('data-initial-tab', 'rules')
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('upgrade_line_admin'))
+  })
+
+  it('Preview as a member opens the picker and retires the line', async () => {
+    render(<BoardView currentUser={admin()} />)
+    await act(async () => { fireEvent.click(within(screen.getByTestId('upgrade-line')).getByRole('button', { name: 'Preview as a member' })) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('upgrade_line_admin'))
+    expect(screen.getByRole('dialog', { name: /Preview as/ })).toBeInTheDocument()
   })
 })

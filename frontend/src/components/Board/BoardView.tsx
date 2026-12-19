@@ -16,7 +16,7 @@ import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/p
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
-import { useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { changedTrackValue, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
@@ -638,6 +638,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const moved = !!before && !(outcome && outcome.ok === false);
     const stage = b?.columns.find((c) => c.id === args[1]);
     if (moved && stage && movedBetweenSteps([before], [before], stage, args[4])) retireNoticeRef.current("tip_sub_columns");
+    if (moved && stage && movedIntoEntryColumn([before], [before], stage)) retireNoticeRef.current("tip_entry_requirements");
     if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
@@ -2697,6 +2698,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
+        if (movedIntoEntryColumn(cards, r.done, column)) retireNoticeRef.current("tip_entry_requirements");
         r.done.forEach((c) => onCardUpdated(c));
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
@@ -4266,6 +4268,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     entryUnmetByColumn,
   });
   retireNoticeRef.current = firstMeet.retire;
+  // #3201: a card sheet save that sets a track on the card is using tracks, which retires that tip.
+  const onCardDetailUpdated = useCallback((c: Card) => {
+    const b = latestBoardRef.current;
+    if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
+    onCardUpdated(c);
+  }, [onCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
   const tourRunning = useOnboardingTourRunning();
   const movedNoteRef = useRef(movedNote);
@@ -5332,7 +5340,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             board={board}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
-            onUpdated={onCardUpdated}
+            onUpdated={onCardDetailUpdated}
             onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}
@@ -5774,6 +5782,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             firstMeet.showEverything("upgrade_line");
             requestPanel("join", "join", null);
           }}
+          // #3201: the admin line's two links. Following one is using the line, so it retires it.
+          onPreview={canPreview && !previewing ? () => { firstMeet.retire("upgrade_line_admin"); setShowPreviewPicker(true); } : undefined}
+          onOpenSettings={isAdmin ? () => { firstMeet.retire("upgrade_line_admin"); setSettingsInitialTab("rules"); setShowSettings(true); } : undefined}
         />
       )}
 
@@ -6646,7 +6657,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCardFields={isAdmin ? () => { setSettingsInitialTab("fields"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
-            onUpdated={onCardUpdated}
+            onUpdated={onCardDetailUpdated}
             onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}
