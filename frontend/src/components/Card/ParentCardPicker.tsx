@@ -70,7 +70,9 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
   // The phone sheet is as tall as what the user can see: the on-screen
   // keyboard shrinks `visualViewport` but not the layout viewport, so a
   // `h-full` sheet would run under it with Cancel and Link. Unset (no
-  // visualViewport) the sheet falls back to the full height.
+  // visualViewport) the sheet falls back to the full height. The backdrop pads the
+  // top inset (#3217), so the measured height subtracts it or the sheet runs past
+  // the screen bottom; the `100%` fallback already resolves inside that padding.
   const [visibleHeight, setVisibleHeight] = useState<number | null>(() =>
     typeof window !== "undefined" && window.visualViewport ? window.visualViewport.height : null);
   useEffect(() => {
@@ -197,7 +199,7 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
   const linkDisabled = !selected || submitting || candidateDisabledReason(selected) !== null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start max-sm:pt-[env(safe-area-inset-top)]">
       <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={() => { if (!submittingRef.current) onClose(); }} />
       <div
         ref={dialogRef}
@@ -206,8 +208,8 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
         aria-label={HEADING}
         tabIndex={-1}
         data-testid="parent-card-picker"
-        style={visibleHeight ? ({ "--parent-picker-vh": `${visibleHeight}px` } as React.CSSProperties) : undefined}
-        className="relative bg-surface border border-line rounded-lg shadow-xl w-[28rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex flex-col outline-none max-sm:w-full max-sm:max-w-none max-sm:h-[var(--parent-picker-vh,100%)] max-sm:max-h-none max-sm:rounded-none max-sm:border-0"
+        style={visibleHeight ? ({ "--parent-picker-vh": `calc(${visibleHeight}px - env(safe-area-inset-top))` } as React.CSSProperties) : undefined}
+        className="relative bg-surface border border-line rounded-lg shadow-xl w-[28rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col outline-none max-sm:w-full max-sm:max-w-none max-sm:h-[var(--parent-picker-vh,100%)] max-sm:max-h-none max-sm:rounded-none max-sm:border-0"
       >
         <div className="flex items-center gap-2 px-5 pt-4 pb-3 max-sm:px-2 max-sm:pt-2">
           <button
@@ -333,7 +335,7 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
           <p role="alert" className={error ? "text-xs text-danger" : "sr-only"} data-testid="parent-picker-error">{error ?? ""}</p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4">
+        <div data-testid="parent-picker-footer" className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}

@@ -419,7 +419,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
   if (!column) return null;
   const inColumn = board.cards.filter((c) => c.column === column.id);
   return (
-    <div className="flex-1 p-4 flex flex-col gap-4" data-testid="share-phone-board">
+    <div className="flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4" data-testid="share-phone-board">
       <div>
         <label htmlFor="share-phone-column" className="mb-1 block text-sm font-medium text-fg-secondary">Column</label>
         <select
@@ -468,7 +468,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
 function ShareBoardSkeleton() {
   return (
     <div className="flex flex-col min-h-screen bg-page" role="status" aria-busy="true" data-testid="share-board-skeleton">
-      <div aria-hidden="true" className="h-14 bg-sunken border-b border-line" />
+      <div aria-hidden="true" className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-sunken border-b border-line" />
       <main className="flex flex-col gap-3 p-4 overflow-hidden">
         <h1 className="sr-only">Loading board</h1>
         <div aria-hidden="true" className="flex gap-3">

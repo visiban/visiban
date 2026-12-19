@@ -385,6 +385,7 @@ describe("ParentCardPicker (#1104)", () => {
     return { onLinked, onClose, input: screen.getByRole("combobox", { name: "Card" }) };
   }
 
+  // The measured height subtracts the top inset the backdrop pads (#3217); the 100% fallback does not need to.
   it("sizes the phone sheet from visualViewport and follows its resize, falling back without it", () => {
     const listeners = new Set<() => void>();
     const vv = {
@@ -397,9 +398,9 @@ describe("ParentCardPicker (#1104)", () => {
       const { unmount } = render(<ParentCardPicker boardId={7} cardId={51} parentBoards={boards} onLinked={vi.fn()} onClose={vi.fn()} />);
       const dialog = screen.getByTestId("parent-card-picker");
       expect(dialog).toHaveClass("max-sm:h-[var(--parent-picker-vh,100%)]");
-      expect(dialog.style.getPropertyValue("--parent-picker-vh")).toBe("500px");
+      expect(dialog.style.getPropertyValue("--parent-picker-vh")).toBe("calc(500px - env(safe-area-inset-top))");
       act(() => { vv.height = 300; listeners.forEach((fn) => fn()); });
-      expect(dialog.style.getPropertyValue("--parent-picker-vh")).toBe("300px");
+      expect(dialog.style.getPropertyValue("--parent-picker-vh")).toBe("calc(300px - env(safe-area-inset-top))");
       unmount();
       expect(listeners.size).toBe(0);
     } finally {

@@ -614,7 +614,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         </svg>
       )}
       <div className={`flex h-full min-h-0 flex-col overflow-hidden ${anchored ? "rounded-[7px]" : ""}`}>
-      <div className="flex items-start justify-between gap-2 px-4 pt-4">
+      <div className={`flex items-start justify-between gap-2 px-4 ${fullscreen ? "pt-[max(1rem,env(safe-area-inset-top))]" : "pt-4"}`}>
         <p className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-fg-tertiary" title={lane?.name ?? undefined}>{lane?.name ?? ""}</p>
         <div className="flex items-center gap-1 -mt-2 -mr-2">
         {!fullscreen && <CardSheetDockToggle docked={dockedPref} onToggle={setDockedPref} />}
@@ -629,7 +629,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-5">
+      <div className={`flex-1 min-h-0 overflow-y-auto px-4 ${fullscreen ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-4"} space-y-5`}>
         <div>
           <h2 id="card-summary-title" className="text-lg font-semibold text-fg break-words">{card.title}</h2>
           {descriptionText && (

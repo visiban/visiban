@@ -40,7 +40,7 @@ export function WorkspaceLayout({ toolbar, children }: { toolbar?: ReactNode; ch
 export function PageFrame({ heading, children }: { heading?: ReactNode; children: ReactNode }) {
   return (
     <div data-layout="frame" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {heading && <div className="mb-6">{heading}</div>}
         {children}
       </div>
@@ -63,7 +63,7 @@ export function OverviewLayout({ heading, aside, children, bare = false }: { hea
   if (bare) return body;
   return (
     <div data-layout="overview" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {heading && <div className="mb-6">{heading}</div>}
         {body}
       </div>
@@ -172,7 +172,7 @@ export function SettingsLayout({ title, sections, bare = false, param = "tab", n
   if (bare) return body;
   return (
     <div data-layout="settings" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {title && <div className="mb-6">{title}</div>}
         {body}
       </div>
@@ -207,7 +207,7 @@ export function BrandTile({ size = "md", decorative = false }: { size?: "sm" | "
 export function CenteredLayout({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
     <div data-layout="centered" data-testid={testId} className="min-h-screen bg-page flex justify-center sm:items-center">
-      <main className="w-full px-4 py-8 sm:max-w-[380px] sm:px-0">
+      <main className="w-full px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:max-w-[380px] sm:px-0">
         <div className="sm:rounded-[10px] sm:border sm:border-line sm:bg-surface sm:p-8 sm:shadow-xl">{children}</div>
       </main>
     </div>

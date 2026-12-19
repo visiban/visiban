@@ -182,7 +182,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
       subtitle="Name your board, pick a template, then optionally add a swimlane."
       maxWidth="max-w-2xl"
       noPadding
-      panelClassName="max-h-[90vh]"
+      panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
       headerBorder
     >
         {/* Body — scrollable */}

@@ -150,7 +150,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
   const linkDisabled = !selected || submitting || childCandidateReason(selected) !== null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-start max-sm:pt-[env(safe-area-inset-top)]">
       <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={() => { if (!submittingRef.current) onClose(); }} />
       <div
         ref={dialogRef}
@@ -159,7 +159,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
         aria-label={HEADING}
         tabIndex={-1}
         data-testid="child-card-picker"
-        className="relative bg-surface border border-line rounded-lg shadow-xl w-[28rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex flex-col outline-none max-sm:w-full max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:border-0"
+        className="relative bg-surface border border-line rounded-lg shadow-xl w-[28rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col outline-none max-sm:w-full max-sm:max-w-none max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:border-0"
       >
         <div className="flex items-center gap-2 px-5 pt-4 pb-3 max-sm:px-2 max-sm:pt-2">
           <button
@@ -285,7 +285,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
           <p role="alert" className={error ? "text-xs text-danger" : "sr-only"} data-testid="child-picker-error">{error ?? ""}</p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4">
+        <div data-testid="child-picker-footer" className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}

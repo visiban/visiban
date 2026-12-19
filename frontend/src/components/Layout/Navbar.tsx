@@ -354,7 +354,7 @@ drawer && (
     // spacer, Notifications and Activity. BoardView portals Live and Activity into the two line-2 slots. The
     // account menu is in the navigation drawer (epic #3121 decision 2); G then U opens the drawer there.
     return (
-      <header role="banner" data-two-line="phone" className="relative shrink-0 bg-sunken border-b border-line flex flex-col px-4 py-1 gap-y-0.5">
+      <header role="banner" data-two-line="phone" className="relative shrink-0 bg-sunken border-b border-line flex flex-col px-4 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] gap-y-0.5">
         <div data-testid="board-header-line1" className="flex items-center gap-x-1 min-w-0">
           {menuButton}
           {breadcrumbNav}
@@ -374,7 +374,7 @@ drawer && (
 
   return (
     <>
-      <header role="banner" className={`h-14 max-sm:relative bg-sunken border-b border-line flex items-center px-4 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1" : "max-sm:h-12 max-sm:px-1 max-sm:gap-1"} shrink-0`}>
+      <header role="banner" className={`h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] max-sm:relative bg-sunken border-b border-line flex items-center px-4 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1" : "max-sm:h-[calc(3rem+env(safe-area-inset-top))] max-sm:px-1 max-sm:gap-1"} shrink-0`}>
         {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
             Home is reached from the breadcrumb root and the drawer. */}
         {menuButton}

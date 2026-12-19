@@ -993,7 +993,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-end">
     <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={onClose} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface shadow-xl p-4 flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface shadow-xl p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-fg">Move {child.title}</span>
         <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>

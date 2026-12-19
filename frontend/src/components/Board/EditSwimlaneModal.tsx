@@ -254,7 +254,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
       // viewport, so the body scrolls and the footer stays put, as in
       // ImportBoardModal.
       // Below 640px it is a full-screen sheet (#2211, #2206 rule 7), footer pinned at the bottom.
-      panelClassName="max-h-[calc(100dvh-2rem)] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+      panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
       noPadding
     >
       {confirmDelete ? (

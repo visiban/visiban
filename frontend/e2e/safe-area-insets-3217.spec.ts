@@ -1,0 +1,247 @@
+// #3217 — the viewport meta carries viewport-fit=cover, and every full-bleed phone surface pads past the notch and the
+// home indicator. Chromium has no notch, but CDP's Emulation.setSafeAreaInsetsOverride sets env(safe-area-inset-*), so
+// these measure real computed padding. Each assertion fails if the env() padding is removed from its surface.
+import { test, expect, type Page } from './fixtures/test'
+import { routeAuth, routeBoard } from './helpers'
+import { BOARD_FULL, BOARD_USER, CARD } from './fixtures/board'
+
+const TOP = 47 // a notched phone's status-bar inset
+const BOTTOM = 34 // the home-indicator inset
+
+async function emulateNotch(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: TOP, left: 0, bottom: BOTTOM, right: 0 } })
+}
+const pad = (page: Page, testId: string, side: 'Top' | 'Bottom') =>
+  page.getByTestId(testId).evaluate((n, s) => parseFloat(getComputedStyle(n)[`padding${s}` as 'paddingTop']), side)
+
+test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
+  test.beforeEach(async ({ page }) => {
+    await emulateNotch(page)
+    await routeAuth(page)
+    await routeBoard(page)
+  })
+
+  for (const [w, h] of [[390, 844], [320, 568]] as const) {
+    test(`the meta opts in and the shell, drawer, Filters sheet and card sheet clear the insets at ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/)
+
+      // App shell top bar: the first control sits below the status bar.
+      const banner = page.getByRole('banner')
+      expect(await banner.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      const menu = (await banner.getByRole('button', { name: 'Open navigation' }).boundingBox())!
+      expect(menu.y).toBeGreaterThanOrEqual(TOP)
+
+      // Phone drawer.
+      await banner.getByRole('button', { name: 'Open navigation' }).click()
+      const drawer = page.getByRole('dialog', { name: 'Main navigation' })
+      await expect(drawer).toBeVisible()
+      expect(await drawer.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      expect(await drawer.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+      await page.keyboard.press('Escape')
+
+      // Filters sheet header and footer.
+      await page.getByTestId('board-controls').getByRole('button', { name: /^Filters/ }).click()
+      await expect(page.getByTestId('filter-panel-header')).toBeVisible()
+      expect(await pad(page, 'filter-panel-header', 'Top')).toBeGreaterThanOrEqual(TOP)
+      expect(await pad(page, 'filter-panel-footer', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
+      await page.keyboard.press('Escape')
+
+      // Full-screen card sheet: header clears the status bar, composer footer clears the indicator.
+      await page.getByText(CARD.title).first().click()
+      const sheet = page.getByTestId('card-detail-dialog')
+      await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
+      const header = sheet.locator('div.border-b').first()
+      expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+      // max-sm:pb-[calc(0.5rem+inset)]: the composer's own 8px plus the home-indicator inset.
+      await expect(page.getByTestId('card-tab-composer')).toBeVisible()
+      expect(await pad(page, 'card-tab-composer', 'Bottom')).toBeGreaterThanOrEqual(8 + BOTTOM)
+    })
+
+    test(`the Column settings full-screen sheet keeps its footer padding and adds the bottom inset at ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      await page.getByTestId('phone-column-actions-toggle').click()
+      await page.getByTestId('phone-column-actions').click()
+      const dialog = page.getByRole('dialog', { name: 'Column settings' })
+      await expect(dialog).toBeVisible()
+      const spacer = dialog.getByTestId('modal-safe-area-spacer')
+      expect(await spacer.evaluate((n) => n.getBoundingClientRect().height)).toBeCloseTo(BOTTOM, 0)
+      // The spacer sits at the sheet's bottom edge, below whatever footer the section shows.
+      const box = (await dialog.boundingBox())!
+      const sb = (await spacer.boundingBox())!
+      expect(Math.abs(sb.y + sb.height - (box.y + box.height))).toBeLessThanOrEqual(1)
+      // Opening a section shows the footer with its own py-3 (12px) intact: the inset is not folded into it.
+      await dialog.getByRole('tab', { name: 'General' }).click()
+      const footer = dialog.getByTestId('column-settings-status').locator('..')
+      expect(await footer.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(12)
+    })
+  }
+
+  test('a phoneBack panel header clears the top inset and the SaveBar clears the bottom inset at 390x844', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await expect(dialog).toBeVisible()
+    const header = dialog.getByRole('heading', { name: 'Column settings' }).locator('xpath=ancestor::div[contains(@class,"border-b") or contains(@class,"justify-between")][1]')
+    expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/settings')
+    const first = page.getByLabel('First name')
+    await expect(first).toBeVisible({ timeout: 10_000 })
+    await first.fill('Zed3217')
+    const bar = page.getByRole('status').filter({ hasText: 'unsaved profile changes' }).locator('..')
+    await expect(bar).toBeVisible()
+    expect(await bar.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+  })
+
+  test('the card sheet body with no composer and a Settings page scroll end clear the home indicator at 390x844', async ({ page }) => {
+    await routeBoard(page, { ...BOARD_FULL, cards_can_have_children: true } as typeof BOARD_FULL) // shows the Children tab
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByText(CARD.title).first().click()
+    await expect(page.getByTestId('card-detail-dialog')).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    // Children has no composer below it, so the scroll body itself owns the inset.
+    await page.getByRole('tab', { name: /^Children/ }).click()
+    const body = page.getByRole('tabpanel', { name: 'Children' })
+    expect(await body.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/settings')
+    await expect(page.getByLabel('First name')).toBeVisible({ timeout: 10_000 })
+    const frame = page.locator('[data-layout] > div').first()
+    expect(await frame.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+  })
+
+  test('the insets are inert (zero) when the emulation is cleared, so the floors alone apply', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    expect(await page.getByRole('banner').evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeLessThan(TOP)
+
+    // The max-sm floors alone: the card sheet's composer keeps its 8px and its header its 16px.
+    await page.getByText(CARD.title).first().click()
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    expect(await pad(page, 'card-tab-composer', 'Bottom')).toBe(8)
+    expect(await sheet.locator('div.border-b').first().evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBe(16)
+    await page.keyboard.press('Escape')
+
+    // A full-screen ModalWrapper panel: the spacer collapses to 0 and the footer keeps py-3.
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await expect(dialog).toBeVisible()
+    expect(await dialog.getByTestId('modal-safe-area-spacer').evaluate((n) => n.getBoundingClientRect().height)).toBe(0)
+    await dialog.getByRole('tab', { name: 'General' }).click()
+    expect(await dialog.getByTestId('column-settings-status').locator('..').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(12)
+  })
+
+  test('the parent picker sheet fits below the top inset with its footer on screen, keyboard down and up, at 390x844', async ({ page }) => {
+    // The backdrop pads the top inset and the sheet is as tall as visualViewport, so the sheet must subtract the
+    // inset from that height or it runs 47px past the screen bottom and Cancel/Link are off screen.
+    const board = { ...BOARD_FULL, current_user_role: 'admin' as const, cards_can_have_children: false, cards: [{ ...CARD, parent: null }] }
+    await routeBoard(page, board)
+    await page.route(`**/api/v1/boards/${board.id}/parent-boards/`, (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [{ id: 9, name: 'Roadmap', parent_name_singular: '', parent_name_plural: '' }] }) }))
+    await page.route(`**/api/v1/boards/${board.id}/cards/${CARD.id}/parent-candidates/**`, (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${board.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByText(CARD.title).first().click()
+    await page.getByRole('button', { name: 'Link a parent' }).click()
+    const picker = page.getByTestId('parent-card-picker')
+    await expect(picker).toBeVisible()
+    const box = (await picker.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(TOP)
+    expect(box.y + box.height).toBeLessThanOrEqual(844)
+    const cancel = (await picker.getByRole('button', { name: 'Cancel' }).boundingBox())!
+    expect(cancel.y + cancel.height).toBeLessThanOrEqual(844 - BOTTOM)
+    // The footer pads past the home indicator, its py-4 floor kept.
+    expect(await pad(page, 'parent-picker-footer', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
+
+    // Keyboard up: only visualViewport shrinks (see card-parent-link-2441.spec.ts). Soft-keyboard insets are #3256.
+    await page.evaluate(() => {
+      const vv = window.visualViewport!
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => 420 })
+      vv.dispatchEvent(new Event('resize'))
+    })
+    await expect.poll(async () => { const b = (await picker.boundingBox())!; return b.y + b.height }).toBeLessThanOrEqual(420)
+    const cancelUp = (await picker.getByRole('button', { name: 'Cancel' }).boundingBox())!
+    expect(cancelUp.y + cancelUp.height).toBeLessThanOrEqual(420)
+  })
+
+  test('a sticky SaveBar and the Groups phone New group bar sit flush with the screen bottom: the frame padding below them is cancelled', async ({ page }) => {
+    // Both bars pad the home-indicator inset themselves; a sticky bar cannot pass its containing block, so the shell
+    // frame's own max(floor, inset) bottom padding must be cancelled or the inset doubles below the bar.
+    const scrollEnd = () => page.evaluate(() => { document.querySelectorAll('main').forEach((m) => { m.scrollTop = m.scrollHeight }) })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/settings')
+    await expect(page.getByLabel('First name')).toBeVisible({ timeout: 10_000 })
+    await page.getByLabel('First name').fill('Zed3217')
+    const bar = page.getByRole('status').filter({ hasText: 'unsaved profile changes' }).locator('..')
+    await expect(bar).toBeVisible()
+    await scrollEnd()
+    expect(Math.round((await bar.boundingBox())!.y + (await bar.boundingBox())!.height)).toBe(844)
+
+    const mk = (id: number, name: string) => ({
+      id, name, parent: null, parent_name: null, owner: BOARD_USER, description: '', member_preview: [], member_count: 1, board_count: 0,
+      subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true, health_status: null, effective_health_status: null,
+      health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null,
+      health_review_due_at: null, shared_labels: [], allowed_priorities: [], default_board_member_role: 'member', created_at: '2024-01-01T00:00:00Z',
+      current_user_role: 'admin', current_user_role_source: null,
+    })
+    const list = [mk(1, 'Acme'), mk(2, 'Design')]
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 2, results: list }) }))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) }))
+    await page.routeWebSocket(/\/ws\//, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+    await page.goto('/groups')
+    const newGroup = page.getByRole('button', { name: '+ New group' })
+    await expect(newGroup).toBeVisible({ timeout: 10_000 })
+    await scrollEnd()
+    const gb = (await newGroup.locator('..').boundingBox())!
+    expect(Math.round(gb.y + gb.height)).toBe(844)
+  })
+
+  test('the Admin Transfer dialog pads the bottom inset once: nothing of the body pads below its pinned footer', async ({ page }) => {
+    // ModalWrapper pads a max-sm:inset-0 body by the inset and the sticky footer pads it too; scrolled to the end, the
+    // body must end at the footer rather than float a second inset below it.
+    const owned = [{ id: 40, uid: 'boarduid00040', name: 'Ops' }, { id: 41, uid: 'boarduid00041', name: 'Web' }]
+    const user = (id: number, username: string, ownedBoards: typeof owned) => ({
+      id, username, email: `${username}@example.com`, display_name: username, first_name: username, last_name: '', avatar_url: '',
+      is_active: true, is_site_admin: id === 1, can_access_all_content: false, is_superuser: false, must_change_password: false,
+      has_completed_tour: true, date_joined: '2024-01-01T00:00:00Z', owned_boards: ownedBoards,
+    })
+    await page.route('**/api/v1/auth/user/', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_USER, is_site_admin: true }) }))
+    await page.route('**/api/v1/admin/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, offset: 0, page_size: 50, results: [] }) }))
+    await page.route('**/api/v1/admin/users/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ count: 2, offset: 0, page_size: 50, results: [user(1, 'testuser', []), user(5, 'bob', owned)] }),
+    }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin?tab=users')
+    await page.getByRole('button', { name: 'More actions for bob' }).click()
+    await page.getByRole('dialog', { name: 'bob' }).getByRole('button', { name: /Transfer boards and deactivate…/ }).click()
+    const modal = page.getByRole('dialog', { name: 'Transfer boards & deactivate' })
+    await expect(modal).toBeVisible()
+    await modal.evaluate((n) => { n.scrollTop = n.scrollHeight })
+    const footer = modal.getByTestId('transfer-deactivate-footer')
+    expect(await pad(page, 'transfer-deactivate-footer', 'Bottom')).toBeGreaterThanOrEqual(12 + BOTTOM)
+    // The ModalWrapper body (footer -> content div -> body) ends where the footer ends: no second inset below it.
+    const gap = await footer.evaluate((n) => n.parentElement!.parentElement!.getBoundingClientRect().bottom - n.getBoundingClientRect().bottom)
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1)
+  })
+})

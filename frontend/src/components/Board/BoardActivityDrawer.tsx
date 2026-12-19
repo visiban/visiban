@@ -224,7 +224,7 @@ export default function BoardActivityDrawer({
       }`}
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-line flex items-center justify-between">
+      <div className="px-4 py-3 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-line flex items-center justify-between">
         <div>
           <div className="text-[17px] font-semibold text-fg">Activity</div>
           {drawerTab === "archived" && <div className="text-xs text-fg-tertiary">Restore archived cards</div>}
@@ -471,7 +471,7 @@ export default function BoardActivityDrawer({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2 border-t border-line text-xs text-fg-muted flex items-center justify-between">
+      <div className="px-4 py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-line text-xs text-fg-muted flex items-center justify-between">
         {/* #2763: the History tab left the tab row, so this is a visible button, not a text link. Same label,
             icon and `H` hint as the board ⋮ menu's Full history item. */}
         <button
