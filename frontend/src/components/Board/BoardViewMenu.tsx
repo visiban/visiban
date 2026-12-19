@@ -10,7 +10,7 @@ import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
-import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
+import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
 import { SHOW_AS_LABEL } from "./movedHereText";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -423,8 +423,8 @@ export default function BoardViewMenu(props: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        // #3125: with a child-board hint the name says so in every form ("View options, this board has 4 child boards").
-        aria-label={hint ? viewTriggerName(hint) : undefined}
+        // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
+        // "View · 4 child boards" in the full form, "View 4 child boards" in the badge form (sr-only words after the count).
         data-tour-step="view-menu"
         data-testid="view-menu-trigger"
         className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
@@ -438,10 +438,11 @@ export default function BoardViewMenu(props: Props) {
           // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
           // never the active-filter tint).
           <>
-            <span aria-hidden="true" data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-sm:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
-            <span aria-hidden="true" data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-sm:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
+            <span data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-sm:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
+            <span data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-sm:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
               <ChildBoardGlyph />
               {hint.count != null && hint.count}
+              <span className="sr-only">{hint.count == null ? "Child boards" : ` ${hint.count === 1 ? "child board" : "child boards"}`}</span>
             </span>
           </>
         )}

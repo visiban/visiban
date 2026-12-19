@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
+import AxeBuilder from '@axe-core/playwright'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
@@ -67,7 +68,7 @@ function rowControls(page: Page, withTabs: boolean) {
       controls.locator('[data-filters-trigger]'),
       // By test id: with a personal sort its name is the sort label (#3124).
       controls.getByTestId('lanes-menu-trigger'),
-      // The trigger, by its tour marker: with a child-board hint its name is "View options, this board has …" (#3125).
+      // The trigger, by its tour marker: with a child-board hint its name is its visible content, "View · 4 child boards" (#3125).
       controls.locator('[data-tour-step="view-menu"]'),
       controls.getByTestId('board-count'),
       controls.getByRole('button', { name: 'Add column', exact: true }),
@@ -256,6 +257,22 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
       }
       await kebab.click()
       await expect(page.getByRole('menu', { name: 'Board actions' }).getByRole('menuitem', { name: /Full history/ })).toBeVisible()
+    })
+  }
+})
+
+// #3252: the View button's name contains its visible label (WCAG 2.5.3, axe label-content-name-mismatch),
+// in the full form "View · 4 child boards" (1440) and the badge form (1024 and phones).
+test.describe('View button name matches its visible label (#3252)', () => {
+  for (const [width, name] of [[1440, 'View · 4 child boards'], [1024, 'View 4 child boards'], [390, 'View 4 child boards']] as const) {
+    test(`no label-content-name-mismatch with child boards at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openBoard(page, { childBoards: true })
+      const trigger = page.locator('[data-tour-step="view-menu"]')
+      await expect(trigger).toBeVisible()
+      await expect(trigger).toHaveAccessibleName(name)
+      const results = await new AxeBuilder({ page }).include('[data-tour-step="view-menu"]').withRules(['label-content-name-mismatch']).analyze()
+      expect(results.violations).toEqual([])
     })
   }
 })
