@@ -2896,7 +2896,7 @@ class CardViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             # Counted under the card lock, before the insert, so two concurrent
             # adds cannot both take the last slot (#2376 pattern).
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             refused = _per_card_cap_error(
                 CardReference.objects.filter(card_id=card.pk), "REFERENCE_MAX_PER_CARD",
                 REFERENCE_QUOTA_EXCEEDED,
@@ -2969,7 +2969,7 @@ class CardViewSet(viewsets.ModelViewSet):
         if refused is not None:
             return refused
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             reference = get_object_or_404(
                 CardReference.objects.select_related("created_by").select_for_update(of=("self",)),
                 pk=reference_pk, card=card,

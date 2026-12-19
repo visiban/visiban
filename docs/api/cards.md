@@ -1313,7 +1313,7 @@ Returns `201` with the link object, writes a `reference_added` [history entry](#
 | `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
 | `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits.md)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
 | `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
-| `404` | No access to the board, or the card is not on it |
+| `404` | No access to the board, the card is not on it, or the card is archived (*since 1.3*, #1957); nothing is saved |
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -1331,7 +1331,7 @@ Returns `200` with the link object. Each part that changes writes one `reference
 |---|---|
 | `400` | Invalid field |
 | `403` | Viewer; or editing someone else's link without moderator rights (`{"detail": "You can only edit your own links and files."}`); or public demo |
-| `404` | No access to the board, or the card or link is not there |
+| `404` | No access to the board, the card or link is not there, or the card is archived (*since 1.3*, #1957); nothing is saved |
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -1528,7 +1528,7 @@ one. The rules:
 ### `POST /api/v1/boards/{board_id}/cards/{id}/parent/`
 
 Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
-`201` returns `{"parent_id", "child_id"}`. Refusals are `400` with a `code`:
+`201` returns `{"parent_id", "child_id"}`. Returns `404 Not Found` if this card is archived (*since 1.3*, #1957); nothing is saved. Refusals are `400` with a `code`:
 
 | `code` | Meaning |
 |---|---|
@@ -1543,7 +1543,7 @@ Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`
 
-Remove this card's parent link. `204`, or `404` when it has none. The server
+Remove this card's parent link. `204`, or `404` when it has none. Allowed on an archived card. The server
 remembers the pair, so the card can be linked back to the same parent even
 while that parent is archived (see `parent_archived` above). The record has no
 API, export or event of its own; linking the pair again clears it, and
@@ -1773,7 +1773,7 @@ Empty lists and `null`s when this card's board cannot have children.
 plans the child again. `200` returns
 `{"needed_at_column", "planned", "planned_released_at"}`.
 
-- **Roles:** `member` or higher on this card's board (`403` below that).
+- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived (*since 1.3*, #1957); nothing is saved.
 - **A column** also needs `member` or higher on the parent's board (a viewer there may only set Now), must come after the
   parent's current column, and the card must be in its board's first column.
   Every refusal is `400` keyed `needed_at_column` and names no column.

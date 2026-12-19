@@ -30,6 +30,8 @@ The name appears in two places: on a child card, the parent row is labeled with 
 
 A card on a board whose cards cannot have children can be linked to one **parent** card on another board. The parent's own columns and this card's columns stay independent: moving one never moves the other.
 
+An archived card cannot be linked to a parent and its Needed cannot be changed; restore it first. Unlinking a parent or child still works on an archived card (*since 1.3*, #1957).
+
 - **Link a parent.** The **Parent** row at the top of the card details reads "Not linked" with a **Link a parent** button, for members and admins, when you belong to at least one parent board. The picker lists those boards in a **Board** select; search by title or card number, then choose **Link to** *card* (Up, Down and Enter work). Cards that can't be chosen stay listed with the reason, such as "Its children are on Onboarding" (a parent's children all live on one board) or "Has 100 children (the limit)". A card you can't open is never listed.
 - **Siblings.** When the parent has two or more live children on this board, the Parent row reads, for example, "2 of 5 siblings done". A child counts as done in a done column unless it is blocked, the rule the parent's Children tab summary uses, so the two never disagree. Archived children and children on other boards are not counted. The line is not shown for a parent you can't open.
 - **On the card face.** A linked card shows one line above its title with the parent's title. The compact card layout shows no parent line, and no lock for a hidden parent.

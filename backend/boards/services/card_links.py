@@ -46,7 +46,7 @@ from ..models import (
     CardRelation, Column, Label,
 )
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_roles
-from .errors import LinksChanged
+from .errors import CardNotFound, LinksChanged
 
 #: Hard cap on the children of one parent (threat model: write amplification
 #: and rollup cost). Enforced under the parent card's row lock.
@@ -303,6 +303,15 @@ def lock_board_rows(board_pks):
     )
 
 
+class _LockedEndpoints(dict):
+    """``{card_pk: board_id}`` plus ``.archived``: ``{card_pk: archived_at}``."""
+
+    def __init__(self, rows):
+        rows = list(rows)
+        super().__init__((pk, board_id) for pk, board_id, _ in rows)
+        self.archived = {pk: archived_at for pk, _, archived_at in rows}
+
+
 def _lock_endpoints(parent_pk, child_pk, board_pks=()):
     """Lock both boards, then both cards, each in pk order.
 
@@ -318,12 +327,15 @@ def _lock_endpoints(parent_pk, child_pk, board_pks=()):
 
     Returns ``{card_pk: board_id}`` for the cards still present, read under
     the lock so a card moved to another board meanwhile is judged where it is.
+    The result's ``archived`` attribute is ``{card_pk: archived_at}`` read at
+    the same moment, so a write the archived-card rule refuses (ADR-0022
+    option C, #1957) judges the row as it is under the lock.
     """
     if not connection.features.has_select_for_update:
         # SQLite (the default test harness) serializes writers database-wide,
         # so the race these locks guard against cannot occur there.
-        return dict(
-            Card.objects.filter(pk__in=[parent_pk, child_pk]).values_list("pk", "board_id")
+        return _LockedEndpoints(
+            Card.objects.filter(pk__in=[parent_pk, child_pk]).values_list("pk", "board_id", "archived_at")
         )
     # An unlink passes no boards: removing a link can only lower the count a
     # flag flip reads, so it does not need to hold the flip off.
@@ -333,11 +345,11 @@ def _lock_endpoints(parent_pk, child_pk, board_pks=()):
         .order_by("pk")
         .values_list("pk", flat=True)
     )
-    return dict(
+    return _LockedEndpoints(
         Card.objects.select_for_update()
         .filter(pk__in=sorted({parent_pk, child_pk}))
         .order_by("pk")
-        .values_list("pk", "board_id")
+        .values_list("pk", "board_id", "archived_at")
     )
 
 
@@ -660,6 +672,11 @@ def create_link(*, user, child, child_role, parent_id):
         # board the role checks above were not made against.
         if boards_now.get(child.pk) != child.board_id or boards_now.get(parent.pk) != parent.board_id:
             raise NotFound()
+        # ADR-0022 option C (#1957): an archived card cannot be linked to a
+        # parent. Read under the lock, so an archive that commits after the
+        # handler's lookup is still refused. Unlinking stays allowed.
+        if boards_now.archived.get(child.pk) is not None:
+            raise CardNotFound()
         _check_link_rules_under_lock(parent, child.board, child=child)
         link = CardParentLink.objects.create(parent=parent, child=child, created_by=user)
         # The pair is linked again, so it is no longer "previously unlinked":

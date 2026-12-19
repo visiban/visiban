@@ -31,6 +31,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from .. import broadcast as _broadcast
 from ..models import Card, CardActivity, CardMovement, CardParentLink, Column
 from ..permissions import get_board_roles
+from .errors import CardNotFound
 
 #: A planned link row: Needed set to a later column and not yet released.
 LINK_PLANNED_Q = Q(needed_at_column__isnull=False, planned_released_at__isnull=True)
@@ -357,6 +358,10 @@ def set_needed(card, *, user, child_role, value):
         locked = lock_card_row(card.pk)  # already held; reads the column under it
         if locked is None:
             raise NotFound()
+        # ADR-0022 option C (#1957): an archived card's Needed cannot change.
+        # ``locked`` is read under the lock, not from the handler's lookup.
+        if locked.archived_at is not None:
+            raise CardNotFound()
         link = (
             CardParentLink.objects.select_for_update(of=("self",))
             .select_related("parent").filter(child_id=card.pk).first()
