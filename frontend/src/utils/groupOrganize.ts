@@ -7,6 +7,21 @@ export const HOLD_TO_DRAG_MS = 250;
 export const HOVER_EXPAND_MS = 600;
 export const TOP_LEVEL_DROP_ID = "top";
 export const DROP_HERE = "Drop to move here";
+/** Artboard 3's banner while Organize mode is on and nothing is lifted (#3248). */
+export const ORGANIZE_BANNER = "Organize mode · you can create, move and restructure groups you administer";
+export const TOP_LEVEL_ZONE = "Drop here to make it a top-level group";
+
+/** The banner while a group is lifted; `levels` counts the group itself (`subtreeHeight`), shown only when it has subgroups. */
+export function movingCaption(name: string, levels: number): string {
+  const withSubgroups = levels > 1 ? ` (${levels} levels with its subgroups)` : "";
+  return `Moving “${name}”${withSubgroups} · Esc cancels`;
+}
+
+/** The drag ghost's second line: the levels of subgroups that travel with the lifted group, or null for a leaf. */
+export function ghostSubgroupsCaption(levels: number): string | null {
+  return levels > 1 ? `+ ${levels - 1} ${levels - 1 === 1 ? "level" : "levels"} of subgroups` : null;
+}
+
 export const ORGANIZE_HINT = "Hold the grip for 250 ms to lift a group, then drop it on its new parent. Esc cancels. Or select a group and press M.";
 
 /**
