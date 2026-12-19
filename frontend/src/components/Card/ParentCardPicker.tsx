@@ -9,6 +9,7 @@ import SelectDropdown from "../Common/SelectDropdown";
 import { candidateDisabledReason, linkErrorCopy } from "./cardParent";
 import { customParentPlural } from "../../utils/parentItemNames";
 import { CheckIcon } from "../Common/StatusIcons";
+import { useKeyboardUp } from "../../hooks/useKeyboardUp";
 
 interface Props {
   boardId: number;
@@ -83,6 +84,9 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
     vv.addEventListener("resize", sync);
     return () => vv.removeEventListener("resize", sync);
   }, []);
+  // #3256 — the sheet ends at the visible viewport's bottom, which with the keyboard up is the keyboard's top, so the
+  // footer pads the home-indicator inset only while the keyboard is down.
+  const keyboardUp = useKeyboardUp();
 
   useFocusTrap(dialogRef, true);
   useEscapeStack(() => {
@@ -335,7 +339,7 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
           <p role="alert" className={error ? "text-xs text-danger" : "sr-only"} data-testid="parent-picker-error">{error ?? ""}</p>
         </div>
 
-        <div data-testid="parent-picker-footer" className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div data-testid="parent-picker-footer" className={`flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4 ${keyboardUp ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
           <button
             type="button"
             onClick={onClose}

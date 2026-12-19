@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { BoardFull, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
 import { POPOVER_VIEWPORT_MARGIN, getVisibleViewport, subscribeVisualViewport, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { useKeyboardUp } from "../../hooks/useKeyboardUp";
 import { isCardBlocked } from "../../utils/blockedState";
 import { parentFilterAvailable, parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
 import { plannedFilterAvailable, plannedFilterLabel } from "../../utils/plannedFilter";
@@ -360,6 +361,10 @@ export default function FilterPanel({
     if (!open || !isPhone) return;
     return subscribeVisualViewport(() => setViewportTick((n) => n + 1));
   }, [open, isPhone]);
+  // #3256 — with the keyboard up the sheet's bottom is the keyboard's top, not the home indicator, so the footer keeps
+  // only its own floor. The header keeps the top inset: the keyboard does not hide the status bar, and the sheet's top
+  // is the visible viewport's top, which is the screen's.
+  const keyboardUp = useKeyboardUp();
 
   // The panel is portaled to <body>: move focus to Find a field on open so Tab from the button does not skip it.
   useEffect(() => {
@@ -1260,7 +1265,7 @@ export default function FilterPanel({
 
 
       </div>
-      <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2">
+      <div data-testid="filter-panel-footer" className={`shrink-0 border-t border-line px-3 py-2 ${keyboardUp ? "" : "max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"} space-y-2`}>
         <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>

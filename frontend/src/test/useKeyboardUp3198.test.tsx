@@ -36,6 +36,19 @@ describe('useKeyboardUp (#3198)', () => {
     expect(result.current).toBe(false)
   })
 
+  it('a pinch zoom is not a keyboard: the visible height counts at its on-screen size (#3256)', () => {
+    coarse(true)
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const vp = fakeViewport(800)
+    const { result } = renderHook(() => useKeyboardUp())
+    const vv = window.visualViewport as unknown as { scale: number }
+    act(() => { vv.scale = 2; vp.set(400) })
+    expect(result.current).toBe(false)
+    // Zoomed with the keyboard up: 200 CSS px at 2x is 400 screen px, so 400 of 800 are covered.
+    act(() => vp.set(200))
+    expect(result.current).toBe(true)
+  })
+
   it('is never up without visualViewport', () => {
     const { result } = renderHook(() => useKeyboardUp())
     expect(result.current).toBe(false)
