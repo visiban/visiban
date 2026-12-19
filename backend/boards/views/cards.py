@@ -2340,6 +2340,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Viewers cannot comment (collaborators and above may).",
                 response=inline_serializer(name="CommentViewerDenied", fields={"detail": serializers.CharField()}),
             ),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["post", "get"])
@@ -2506,7 +2507,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Not the comment's author, or a viewer.",
                 response=inline_serializer(name="CommentEditDenied", fields={"detail": serializers.CharField()}),
             ),
-            404: OpenApiResponse(description="No such comment on this card."),
+            404: OpenApiResponse(description="No such comment on this card, or the card is archived (since 1.3)."),
         },
     )
     @delete_comment.mapping.patch
@@ -2640,6 +2641,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 ),
             ),
             429: OpenApiResponse(description="Upload rate limit exceeded (`attachment_upload` scope, since 1.3)."),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
             403: OpenApiResponse(
                 description="Viewers cannot upload attachments, or uploads are disabled site-wide.",
                 response=inline_serializer(
@@ -2815,7 +2817,10 @@ class CardViewSet(viewsets.ModelViewSet):
             "moderator rights. `url` is refused: replace a file by uploading a new one."
         ),
         request=CardItemPatchSerializer,
-        responses={200: CardAttachmentSerializer},
+        responses={
+            200: CardAttachmentSerializer,
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
     )
     @delete_attachment.mapping.patch
     def patch_attachment(self, request, board_pk=None, pk=None, attachment_pk=None):
@@ -2877,6 +2882,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Invalid body, or the card is at its link cap (`code`: `reference_quota_exceeded`).",
             ),
             403: OpenApiResponse(description="Viewers cannot add links."),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["get", "post"], url_path="references")
@@ -2925,7 +2931,10 @@ class CardViewSet(viewsets.ModelViewSet):
         ),
         methods=["PATCH"],
         request=CardItemPatchSerializer,
-        responses={200: CardReferenceSerializer},
+        responses={
+            200: CardReferenceSerializer,
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
     )
     @extend_schema(
         summary="Remove a link from a card",
@@ -3008,6 +3017,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Viewers cannot add checklist items.",
                 response=inline_serializer(name="ChecklistViewerDenied", fields={"detail": serializers.CharField()}),
             ),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["get", "post"], url_path="checklist")
@@ -3079,7 +3089,7 @@ class CardViewSet(viewsets.ModelViewSet):
         summary="Update a checklist item",
         methods=["PATCH"],
         request=CardChecklistSerializer,
-        responses=CardChecklistSerializer,
+        responses={200: CardChecklistSerializer, 404: OpenApiResponse(description="Card or item not found on this card, or the card is archived (since 1.3)."),},
     )
     @extend_schema(summary="Delete a checklist item", methods=["DELETE"], responses={204: None})
     @action(detail=True, methods=["patch", "delete"], url_path=r"checklist/(?P<item_pk>[0-9]+)")
@@ -3179,7 +3189,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 ),
             },
         ),
-        responses=CardChecklistSerializer(many=True),
+        responses={200: CardChecklistSerializer(many=True), 404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3).")},
     )
     @action(detail=True, methods=["post"], url_path="checklist/reorder")
     def checklist_reorder(self, request, board_pk=None, pk=None):
@@ -3302,7 +3312,10 @@ class CardViewSet(viewsets.ModelViewSet):
     @extend_schema(
         methods=["POST"],
         request=CardRelationCreateSerializer,
-        responses={201: CardRelationSerializer},
+        responses={
+            201: CardRelationSerializer,
+            404: OpenApiResponse(description="Card or target not found on this board, or the card is archived (since 1.3)."),
+        },
         description=(
             "Link this card to another card on the same board. Minimum role: "
             "member. Cross-board targets, self-relations, duplicates and "
@@ -3530,7 +3543,8 @@ class CardViewSet(viewsets.ModelViewSet):
         description=(
             "Link this card (the child) to a parent card on another board. "
             "Minimum role: member on BOTH boards. A parent id that is missing or "
-            "on a board the caller cannot open is a 404, identical in both cases. "
+            "on a board the caller cannot open is a 404, identical in both cases; "
+            "so is an archived child card (since 1.3). "
             "Two-tier, already-linked, archived-parent, other-child-board and "
             "100-children refusals are 400s carrying a `code`. An archived parent "
             "(`parent_archived`) still accepts a card that was linked to it and "
@@ -3579,9 +3593,12 @@ class CardViewSet(viewsets.ModelViewSet):
             "CardNeededUpdate",
             fields={"needed_at_column": serializers.IntegerField(allow_null=True)},
         ),
-        responses={200: OpenApiResponse(description=(
-            "`{needed_at_column, planned, planned_released_at}` after the change."
-        ))},
+        responses={
+            200: OpenApiResponse(description=(
+                "`{needed_at_column, planned, planned_released_at}` after the change."
+            )),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
         description=(
             "Change this child card's Needed (#2371, since 1.3): `null` is Now, a column id "
             "plans the child for when its parent reaches that column. Minimum role: member "

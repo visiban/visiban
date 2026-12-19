@@ -178,3 +178,68 @@ class ListOrderingFieldsTests(TestCase):
         view = SwimlaneViewSet()
         view._board_and_role = lambda: (None, None)
         self.assertEqual(set(view.ordering_fields) & ADMIN_ONLY_SWIMLANE, set())
+
+
+class ListOrderingDuplicateRowsTests(TestCase):
+    """Pin today's duplicate rows for to-many sort fields (#2619, no behavior change).
+
+    ``?ordering=<field>`` on a field that is backed by a reverse or many-to-many
+    relation joins that relation, so a parent with N related rows is returned N
+    times. Owner ruling A keeps these fields in the allow-list for all of 1.x, so
+    the result is documented and pinned here. If a change makes these return one
+    row per parent, that is a deliberate edit of ``EXPECTED_DUPLICATES`` and of
+    ``docs/api/index.md`` (Ordering), not an accident.
+    """
+
+    # (list key, ordering field) -> rows returned for the one parent that has
+    # two related rows (the list holds that parent plus one with none).
+    EXPECTED_DUPLICATES = {
+        ("field-sets", "swimlanes"): 2,
+        ("columns", "sub_columns"): 2,
+        ("columns", "stage_tracks"): 2,
+        ("columns", "entry_requirements"): 2,
+        ("groups", "labels"): 2,
+        ("swimlanes", "custom_field_values"): 2,
+    }
+
+    def setUp(self):
+        from boards.models import ColumnEntryRequirement, StageTrack, SubColumn, SwimlaneCustomFieldValue
+        from groups.models import GroupLabel
+
+        self.admin = User.objects.create_user(username="o2619d-admin", password="pw", is_superuser=True, is_staff=True)
+        self.board = Board.objects.create(name="Dup", owner=self.admin)
+        BoardMembership.objects.create(board=self.board, user=self.admin, role="admin")
+        self.col = Column.objects.create(board=self.board, name="Multi", position=0)
+        Column.objects.create(board=self.board, name="Plain", position=1)
+        for i in range(2):
+            SubColumn.objects.create(column=self.col, name=f"s{i}", position=i)
+            fd = CustomFieldDefinition.objects.create(board=self.board, name=f"d{i}", field_type="text", position=i)
+            StageTrack.objects.create(column=self.col, field_definition=fd, position=i)
+            ColumnEntryRequirement.objects.create(column=self.col, field_definition=fd, operator="filled", position=i)
+        self.lane = Swimlane.objects.create(board=self.board, name="Multi", position=0)
+        Swimlane.objects.create(board=self.board, name="Plain", position=1)
+        self.fset = CustomFieldSet.objects.create(board=self.board, name="Multi", position=0)
+        CustomFieldSet.objects.create(board=self.board, name="Plain", position=1)
+        self.fset.swimlanes.add(self.lane, Swimlane.objects.get(board=self.board, name="Plain"))
+        for i in range(2):
+            sfd = SwimlaneCustomFieldDefinition.objects.create(
+                board=self.board, name=f"f{i}", field_type="text", position=i,
+            )
+            SwimlaneCustomFieldValue.objects.create(swimlane=self.lane, field_definition=sfd, value="v")
+        self.group = Group.objects.create(name="Multi", owner=self.admin)
+        Group.objects.create(name="Plain", owner=self.admin)
+        for i in range(2):
+            GroupLabel.objects.create(group=self.group, name=f"l{i}")
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+
+    def test_to_many_sort_fields_repeat_a_row_per_related_item(self):
+        urls = {"groups": "/api/v1/groups/"}
+        for (key, field), expected in self.EXPECTED_DUPLICATES.items():
+            with self.subTest(key=key, ordering=field):
+                url = urls.get(key, f"/api/v1/boards/{self.board.pk}/{key}/")
+                resp = self.client.get(url, {"ordering": field})
+                self.assertEqual(resp.status_code, 200)
+                data = resp.data["results"] if isinstance(resp.data, dict) and "results" in resp.data else resp.data
+                multi = [row for row in data if row["name"] == "Multi"]
+                self.assertEqual(len(multi), expected)

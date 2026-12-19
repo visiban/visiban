@@ -28,10 +28,14 @@ class _Fixture(TestCase):
         cache.clear()
         self.owner = User.objects.create_user(username="l1957-owner", password="pw")
         self.maya = User.objects.create_user(username="l1957-maya", password="pw")
+        self.boss = User.objects.create_user(username="l1957-boss", password="pw")
+        self.collab = User.objects.create_user(username="l1957-collab", password="pw")
         self.pboard = Board.objects.create(name="P", owner=self.owner, cards_can_have_children=True)
         self.cboard = Board.objects.create(name="C", owner=self.owner)
         for board in (self.pboard, self.cboard):
             BoardMembership.objects.create(board=board, user=self.maya, role=Role.MEMBER)
+            BoardMembership.objects.create(board=board, user=self.boss, role=Role.ADMIN)
+        BoardMembership.objects.create(board=self.cboard, user=self.collab, role=Role.COLLABORATOR)
         pcol = Column.objects.create(board=self.pboard, name="Lead", position=0)
         self.later = Column.objects.create(board=self.pboard, name="Won", position=1)
         plane = Swimlane.objects.create(board=self.pboard, name="G", position=0)
@@ -42,6 +46,11 @@ class _Fixture(TestCase):
         self.live = Card.objects.create(board=self.cboard, column=ccol, swimlane=clane, title="Live", position=1)
         self.client = APIClient()
         self.client.force_authenticate(self.maya)
+
+    def roles(self, *names):
+        """(name, user) pairs; each ADR 0022 write is checked for every role that may make it."""
+        users = {"admin": self.boss, "member": self.maya, "collaborator": self.collab}
+        return [(n, users[n]) for n in names]
 
     def url(self, card, tail):
         return f"/api/v1/boards/{card.board_id}/cards/{card.pk}/{tail}"
@@ -56,8 +65,11 @@ class ArchivedParentLinkTests(_Fixture):
 
     def test_link_archived_child_404(self):
         self.archive()
-        self.assertEqual(self.link().status_code, 404)
-        self.assertFalse(CardParentLink.objects.exists())
+        for role, user in self.roles("admin", "member"):
+            with self.subTest(role=role):
+                self.client.force_authenticate(user)
+                self.assertEqual(self.link().status_code, 404)
+                self.assertFalse(CardParentLink.objects.exists())
 
     def test_active_child_links_unchanged(self):
         self.archive()  # a different card
@@ -95,9 +107,12 @@ class ArchivedNeededTests(_Fixture):
 
     def test_set_needed_on_archived_card_404(self):
         self.archive()
-        self.assertEqual(self.needed(self.later.pk).status_code, 404)
-        self.assertEqual(self.needed(None).status_code, 404)
-        self.assertIsNone(CardParentLink.objects.get(child=self.child).needed_at_column_id)
+        for role, user in self.roles("admin", "member"):
+            with self.subTest(role=role):
+                self.client.force_authenticate(user)
+                self.assertEqual(self.needed(self.later.pk).status_code, 404)
+                self.assertEqual(self.needed(None).status_code, 404)
+                self.assertIsNone(CardParentLink.objects.get(child=self.child).needed_at_column_id)
 
     def test_active_card_needed_unchanged(self):
         r = self.needed(self.later.pk)
@@ -133,16 +148,19 @@ class ArchivedReferenceTests(_Fixture):
         self.base = self.url(self.child, "references/")
 
     def test_create_and_edit_404_delete_allowed(self):
-        ref = CardReference.objects.create(card=self.child, url=SHEET, title="old", created_by=self.maya, position=0)
         self.archive()
-        resp = self.client.post(self.base, {"url": SHEET, "title": "new"}, format="json")
-        self.assertEqual(resp.status_code, 404)
-        resp = self.client.patch(f"{self.base}{ref.pk}/", {"title": "edit"}, format="json")
-        self.assertEqual(resp.status_code, 404)
-        ref.refresh_from_db()
-        self.assertEqual(ref.title, "old")
-        self.assertEqual(CardReference.objects.filter(card=self.child).count(), 1)
-        self.assertEqual(self.client.delete(f"{self.base}{ref.pk}/").status_code, 204)
+        for role, user in self.roles("admin", "member", "collaborator"):
+            with self.subTest(role=role):
+                self.client.force_authenticate(user)
+                ref = CardReference.objects.create(card=self.child, url=SHEET, title="old", created_by=user, position=0)
+                resp = self.client.post(self.base, {"url": SHEET, "title": "new"}, format="json")
+                self.assertEqual(resp.status_code, 404)
+                resp = self.client.patch(f"{self.base}{ref.pk}/", {"title": "edit"}, format="json")
+                self.assertEqual(resp.status_code, 404)
+                ref.refresh_from_db()
+                self.assertEqual(ref.title, "old")
+                self.assertEqual(CardReference.objects.filter(card=self.child).count(), 1)
+                self.assertEqual(self.client.delete(f"{self.base}{ref.pk}/").status_code, 204)
 
     def test_active_card_references_unchanged(self):
         self.archive()  # a different card

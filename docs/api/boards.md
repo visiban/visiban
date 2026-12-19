@@ -2632,7 +2632,7 @@ Column objects include a read-only `uid`, a stable 16-character hex identifier t
 ### `GET /api/v1/boards/{id}/columns/`
 List all columns on the board in position order. Available to all board members.
 
-**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `position`, `color`, `wip_limit`, `weight_limit`, `allow_card_creation`, `is_done`, `policy`, `sub_columns`, `stage_tracks`, `entry_enforcement`, `entry_requirements`, `staleness_threshold_days`, `never_stale`. Any other value is ignored and the default order applies.
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `position`, `color`, `wip_limit`, `weight_limit`, `allow_card_creation`, `is_done`, `policy`, `sub_columns`, `stage_tracks`, `entry_enforcement`, `entry_requirements`, `staleness_threshold_days`, `never_stale`. Sorting by `sub_columns`, `stage_tracks` or `entry_requirements` repeats a column once per related row (a column with two sub-columns appears twice); these fields are kept only for backward compatibility. Any other value is ignored and the default order applies.
 
 Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
 
@@ -2912,7 +2912,7 @@ Swimlane objects include a `uid` field — stable across renames, read-only.
 ### `GET /api/v1/boards/{id}/swimlanes/`
 List all swimlanes on the board in position order. Available to all board members. `admin` and `site_admin` roles see `contact_email` and `notes`; all other roles receive swimlane objects without those fields.
 
-**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `contact_email`, `notes`, `position`, `color`, `is_collapsed`, `created_at`, `custom_field_values`, `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `health_status`, `computed_health_status`, `health_computed_at`, `health_computed_counts`, `default_team`, `health_status_changed_at`, `health_status_changed_by`, `health_status_note`. `contact_email` and `notes` are accepted for `admin` and `site_admin` only; for any other role they are ignored, like the fields themselves are omitted from the payload. Any other value is ignored and the default order applies.
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `contact_email`, `notes`, `position`, `color`, `is_collapsed`, `created_at`, `custom_field_values`, `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `health_status`, `computed_health_status`, `health_computed_at`, `health_computed_counts`, `default_team`, `health_status_changed_at`, `health_status_changed_by`, `health_status_note`. `contact_email` and `notes` are accepted for `admin` and `site_admin` only; for any other role they are ignored, like the fields themselves are omitted from the payload. Sorting by `custom_field_values` repeats a swimlane once per stored value; it is kept only for backward compatibility. Any other value is ignored and the default order applies.
 
 Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
 
@@ -3544,7 +3544,7 @@ definition carries a read-only `field_set` (the set's `id`, or `null`).
 ### `GET /api/v1/boards/{id}/field-sets/`
 List the board's sets in position order. Any role with access to the board. Not paginated.
 
-**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `description`, `position`, `default_size`, `scope`, `swimlanes`, `created_at`. Any other value is ignored and the default order applies.
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `description`, `position`, `default_size`, `scope`, `swimlanes`, `created_at`. Sorting by `swimlanes` repeats a field set once per swimlane it applies to; it is kept only for backward compatibility. Any other value is ignored and the default order applies.
 
 ### `POST /api/v1/boards/{id}/field-sets/`
 Create a set, appended to the end. Requires board admin (a lower role gets `403`, checked

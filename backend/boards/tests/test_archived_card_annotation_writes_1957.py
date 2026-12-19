@@ -63,68 +63,89 @@ class ArchivedCardAnnotationWriteTests(TestCase):
     def archive(self):
         Card.objects.filter(pk=self.card.pk).update(archived_at=timezone.now())
 
+    def _roles(self, *names):
+        users = {"admin": self.admin, "member": self.member, "collaborator": self.collab}
+        return [(n, users[n]) for n in names]
+
+    # Every annotation role is checked, as the ADR 0022 test plan asks: the
+    # guard sits behind the role gate, so a role-specific path would show here.
+    # Each role acts on items it authored, so the delete assertion tests the
+    # archived-card rule and not the ownership rule.
     # -- comments ----------------------------------------------------------
     def test_comment_create_and_edit_404_delete_allowed(self):
-        comment = CardComment.objects.create(card=self.card, author=self.collab, body="old")
         self.archive()
-        c = self.as_(self.collab)
-        self.assertEqual(c.post(f"{self.base}/comments/", {"body": "new"}, format="json").status_code, 404)
-        self.assertEqual(
-            c.patch(f"{self.base}/comments/{comment.pk}/", {"body": "edit"}, format="json").status_code, 404,
-        )
-        comment.refresh_from_db()
-        self.assertEqual(comment.body, "old")
-        self.assertEqual(CardComment.objects.filter(card=self.card).count(), 1)
-        self.assertEqual(c.delete(f"{self.base}/comments/{comment.pk}/").status_code, 204)
+        for role, user in self._roles("admin", "member", "collaborator"):
+            with self.subTest(role=role):
+                comment = CardComment.objects.create(card=self.card, author=user, body="old")
+                before = CardComment.objects.filter(card=self.card).count()
+                c = self.as_(user)
+                self.assertEqual(c.post(f"{self.base}/comments/", {"body": "new"}, format="json").status_code, 404)
+                self.assertEqual(
+                    c.patch(f"{self.base}/comments/{comment.pk}/", {"body": "edit"}, format="json").status_code, 404,
+                )
+                comment.refresh_from_db()
+                self.assertEqual(comment.body, "old")
+                self.assertEqual(CardComment.objects.filter(card=self.card).count(), before)
+                self.assertEqual(c.delete(f"{self.base}/comments/{comment.pk}/").status_code, 204)
 
     # -- attachments -------------------------------------------------------
     def test_attachment_create_and_edit_404_delete_allowed(self):
-        att = CardAttachment.objects.create(
-            card=self.card, file="attachments/a1957.png", filename="a.png", size=1, uploaded_by=self.collab,
-        )
         self.archive()
-        c = self.as_(self.collab)
-        self.assertEqual(c.post(f"{self.base}/attachments/", {"file": _png()}, format="multipart").status_code, 404)
-        self.assertEqual(
-            c.patch(f"{self.base}/attachments/{att.pk}/", {"title": "t"}, format="json").status_code, 404,
-        )
-        att.refresh_from_db()
-        self.assertIsNone(att.title)
-        self.assertEqual(CardAttachment.objects.filter(card=self.card).count(), 1)
-        self.assertEqual(c.delete(f"{self.base}/attachments/{att.pk}/").status_code, 204)
+        for role, user in self._roles("admin", "member", "collaborator"):
+            with self.subTest(role=role):
+                att = CardAttachment.objects.create(
+                    card=self.card, file=f"attachments/a1957-{role}.png", filename="a.png", size=1, uploaded_by=user,
+                )
+                before = CardAttachment.objects.filter(card=self.card).count()
+                c = self.as_(user)
+                self.assertEqual(
+                    c.post(f"{self.base}/attachments/", {"file": _png()}, format="multipart").status_code, 404,
+                )
+                self.assertEqual(
+                    c.patch(f"{self.base}/attachments/{att.pk}/", {"title": "t"}, format="json").status_code, 404,
+                )
+                att.refresh_from_db()
+                self.assertIsNone(att.title)
+                self.assertEqual(CardAttachment.objects.filter(card=self.card).count(), before)
+                self.assertEqual(c.delete(f"{self.base}/attachments/{att.pk}/").status_code, 204)
 
     # -- checklist ---------------------------------------------------------
     def test_checklist_create_edit_reorder_404_delete_allowed(self):
-        a = CardChecklist.objects.create(card=self.card, text="a", position=0, created_by=self.collab)
-        b = CardChecklist.objects.create(card=self.card, text="b", position=1, created_by=self.collab)
         self.archive()
-        c = self.as_(self.collab)
-        self.assertEqual(c.post(f"{self.base}/checklist/", {"text": "x"}, format="json").status_code, 404)
-        self.assertEqual(
-            c.patch(f"{self.base}/checklist/{a.pk}/", {"is_checked": True}, format="json").status_code, 404,
-        )
-        self.assertEqual(
-            c.post(f"{self.base}/checklist/reorder/", {"order": [b.pk, a.pk]}, format="json").status_code, 404,
-        )
-        a.refresh_from_db()
-        b.refresh_from_db()
-        self.assertEqual((a.is_checked, a.position, b.position), (False, 0, 1))
-        self.assertEqual(CardChecklist.objects.filter(card=self.card).count(), 2)
-        self.assertEqual(c.delete(f"{self.base}/checklist/{a.pk}/").status_code, 204)
+        for role, user in self._roles("admin", "member", "collaborator"):
+            with self.subTest(role=role):
+                a = CardChecklist.objects.create(card=self.card, text="a", position=0, created_by=user)
+                b = CardChecklist.objects.create(card=self.card, text="b", position=1, created_by=user)
+                c = self.as_(user)
+                self.assertEqual(c.post(f"{self.base}/checklist/", {"text": "x"}, format="json").status_code, 404)
+                self.assertEqual(
+                    c.patch(f"{self.base}/checklist/{a.pk}/", {"is_checked": True}, format="json").status_code, 404,
+                )
+                self.assertEqual(
+                    c.post(f"{self.base}/checklist/reorder/", {"order": [b.pk, a.pk]}, format="json").status_code, 404,
+                )
+                a.refresh_from_db()
+                b.refresh_from_db()
+                self.assertEqual((a.is_checked, a.position, b.position), (False, 0, 1))
+                self.assertEqual(CardChecklist.objects.filter(card=self.card).count(), 2)
+                self.assertEqual(c.delete(f"{self.base}/checklist/{a.pk}/").status_code, 204)
+                self.assertEqual(c.delete(f"{self.base}/checklist/{b.pk}/").status_code, 204)
 
     # -- relations ---------------------------------------------------------
     def test_relation_create_404_delete_allowed(self):
-        rel = CardRelation.objects.create(
-            from_card=self.card, to_card=self.other, relation_type="blocks", created_by=self.member,
-        )
         self.archive()
-        c = self.as_(self.member)
-        resp = c.post(
-            f"{self.base}/relations/", {"to_card": self.live.pk, "direction": "blocks"}, format="json",
-        )
-        self.assertEqual(resp.status_code, 404)
-        self.assertEqual(CardRelation.objects.count(), 1)
-        self.assertEqual(c.delete(f"{self.base}/relations/{rel.pk}/").status_code, 204)
+        for role, user in self._roles("admin", "member"):
+            with self.subTest(role=role):
+                rel = CardRelation.objects.create(
+                    from_card=self.card, to_card=self.other, relation_type="blocks", created_by=user,
+                )
+                c = self.as_(user)
+                resp = c.post(
+                    f"{self.base}/relations/", {"to_card": self.live.pk, "direction": "blocks"}, format="json",
+                )
+                self.assertEqual(resp.status_code, 404)
+                self.assertEqual(CardRelation.objects.count(), 1)
+                self.assertEqual(c.delete(f"{self.base}/relations/{rel.pk}/").status_code, 204)
 
     # -- active cards unchanged -------------------------------------------
     def test_active_card_writes_unchanged(self):

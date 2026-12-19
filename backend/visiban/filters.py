@@ -115,12 +115,11 @@ class ListOnlyOrderingFilterExtension(OpenApiFilterExtension):
     ``APIView`` has no ``action`` and is left to the stock rule.
 
     Schema only: nothing here runs at request time, and ``OrderingFilter``
-    stays in ``DEFAULT_FILTER_BACKENDS``. That is deliberate. A viewset
-    ``list`` with no ``ordering_fields`` still honors ``?ordering=`` through
-    DRF's fallback to the serializer's readable fields (``/boards/``,
-    ``/groups/``, ``/boards/{id}/columns/`` and the other stock lists), and a
-    1.x client may rely on that. Removing the backend would change behavior;
-    keeping the parameter on those lists keeps the schema truthful.
+    stays in ``DEFAULT_FILTER_BACKENDS``. That is deliberate. Every stock
+    list now pins its own ``ordering_fields`` (#2619); a viewset ``list`` that still sets none honors
+    ``?ordering=`` through DRF's fallback to the serializer's readable fields,
+    and a 1.x client may rely on that. Removing the backend would change
+    behavior; keeping the parameter on those lists keeps the schema truthful.
     """
 
     target_class = "rest_framework.filters.OrderingFilter"
