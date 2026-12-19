@@ -139,7 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
-import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
+import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -4835,8 +4835,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     ),
     [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
   );
+  // #3233: on a phone the board menu (Board actions) carries View › Show column rules too, as the #3174 spec puts it at
+  // 390. Non-admins only, like the View item (admins always see the rules, so they get no switch).
+  // Read as primitives (switchProps is a new object each render) so the memo below holds.
+  const rulesSwitchOn = columnRules.switchProps ? columnRules.switchProps.checked : null;
+  const rulesSwitchLocked = columnRules.switchProps?.locked === true;
+  const rulesSwitchChange = columnRules.switchProps?.onChange;
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
+    if (isPhone && rulesSwitchOn !== null && rulesSwitchChange) {
+      items.push({
+        id: "show-column-rules",
+        label: "Show column rules",
+        toggle: true,
+        checked: rulesSwitchLocked || rulesSwitchOn,
+        disabled: rulesSwitchLocked,
+        disabledReason: COLUMN_RULES_LOCKED_REASON,
+        onSelect: () => rulesSwitchChange(!rulesSwitchOn),
+      });
+    }
 
     // #2763: the menu holds only what the toolbar does not show. Export and Board settings stay labeled
     // toolbar buttons (#2435), so their #2450 copies are gone on a desktop; Full history replaces the History tab.
@@ -4901,7 +4918,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by

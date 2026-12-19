@@ -42,6 +42,11 @@ export interface OverflowItem {
    * `menuitemradio` with `aria-checked`, and a check mark shows the chosen one; tint is never the only cue.
    */
   checked?: boolean;
+  /**
+   * With `checked`: the item is an on/off switch of its own (`menuitemcheckbox`), not one of a set of choices
+   * (#3233: Board actions › Show column rules on a phone). The same check mark shows its state.
+   */
+  toggle?: boolean;
 }
 
 interface OverflowMenuProps {
@@ -340,7 +345,7 @@ export default function OverflowMenu({
               itemRefs.current[i] = el;
             }}
             type="button"
-            role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+            role={item.checked === undefined ? "menuitem" : item.toggle ? "menuitemcheckbox" : "menuitemradio"}
             aria-checked={item.checked}
             disabled={item.disabled}
             title={item.disabled ? item.disabledReason : undefined}
