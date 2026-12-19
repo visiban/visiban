@@ -42,7 +42,8 @@ export function moveRefusedCardIds(cards: Card[], ctx: CardActionContext): Reado
 
 /**
  * #3174: for one card the viewer cannot move, Move to… names who to ask ("Assigned to Jordan. Ask
- * Jordan or a board admin to move it.") instead of the generic clause. The sentence is
+ * Jordan or a board admin to move it.") instead of the generic clause. #3236: the card menu opens it and shows
+ * the sentence in place of the column list (`askInstead`). The sentence is
  * `cardMoveAccess`'s, so the menu, the palette and the card sheet word it identically. Every other
  * entry, and a multi-card set, is returned unchanged.
  */
@@ -55,5 +56,5 @@ export function withMoveRefusalSentence(
   if (cards.length !== 1) return entries;
   const access = cardMoveAccess(cards[0], board, ctx, true);
   if (access.kind !== "refused") return entries;
-  return entries.map((e) => (e.id === "move" && !e.enabled && e.reason === MOVE_ASSIGNED_REASON ? { ...e, reason: access.sentence } : e));
+  return entries.map((e) => (e.id === "move" && !e.enabled && e.reason === MOVE_ASSIGNED_REASON ? { ...e, reason: access.sentence, askInstead: true } : e));
 }

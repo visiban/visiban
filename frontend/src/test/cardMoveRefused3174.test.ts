@@ -24,7 +24,7 @@ describe("can't-move on the board (#3174)", () => {
     const before = cardActionEntries([c], ctx());
     expect(moveEntry(before).reason).toBe(MOVE_ASSIGNED_REASON);
     const after = withMoveRefusalSentence(before, [c], board([3]), ctx());
-    expect(moveEntry(after)).toMatchObject({ enabled: false, reason: expect.stringMatching(/^Assigned to .*Jordan.*\. Ask .*Jordan.* or a board admin to move it\.$/) });
+    expect(moveEntry(after)).toMatchObject({ enabled: false, askInstead: true, reason: expect.stringMatching(/^Assigned to .*Jordan.*\. Ask .*Jordan.* or a board admin to move it\.$/) });
     // Every other entry is untouched.
     expect(after.filter((e) => e.id !== "move")).toEqual(before.filter((e) => e.id !== "move"));
   });

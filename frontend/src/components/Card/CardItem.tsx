@@ -360,7 +360,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const { attributes: dragAttributes, listeners, setNodeRef, isDragging } = draggable;
   // #3174: never dnd-kit's aria-disabled on the root. A card the viewer can't move still opens, takes comments
   // and has its card menu, so announcing the whole card as unavailable is wrong; the can't-move state lives on
-  // the move controls (Move to… is disabled with its reason) and the drag stays off.
+  // the move controls (Move to… names who to ask, #3236) and the drag stays off.
   const attributes = { ...dragAttributes, "aria-disabled": undefined };
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();

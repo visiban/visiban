@@ -524,3 +524,47 @@ describe('Move to… rules line (#3198)', () => {
     expect(screen.queryByTestId('move-rules')).not.toBeInTheDocument()
   })
 })
+
+describe("a card this viewer can't move: Move to… names who to ask in place of the columns (#3236)", () => {
+  afterEach(cleanup)
+  const ASK = 'Assigned to Jordan. Ask Jordan or a board admin to move it.'
+  // What withMoveRefusalSentence hands the menu for a card assigned to someone else that the member did not create.
+  const askEntries = () => cardActionEntries([makeCard()], member).map((e) => (e.id === 'move' ? { ...e, enabled: false, reason: ASK, askInstead: true } : e))
+
+  it('opens like any submenu, and the submenu holds the sentence, not the column list', () => {
+    const { onAction } = renderMenu([makeCard()], member, { entries: askEntries() })
+    const move = item(/Move to…/)
+    expect(move).not.toHaveAttribute('aria-disabled')
+    expect(move).toHaveAttribute('aria-haspopup', 'menu')
+    // The sentence is not also a second line on the item.
+    expect(move).not.toHaveTextContent(ASK)
+    fireEvent.click(move)
+    const sub = screen.getByRole('menu', { name: 'Move to column' })
+    expect(within(sub).getAllByRole('menuitem')).toHaveLength(1)
+    const ask = within(sub).getByRole('menuitem', { name: ASK })
+    expect(ask).toHaveAttribute('aria-disabled', 'true')
+    expect(within(sub).queryByRole('menuitem', { name: 'Doing' })).not.toBeInTheDocument()
+    expect(ask).toHaveFocus()
+    fireEvent.click(ask)
+    expect(onAction).not.toHaveBeenCalled()
+    fireEvent.keyDown(ask, { key: 'ArrowDown' })
+    expect(ask).toHaveFocus()
+    fireEvent.keyDown(ask, { key: 'ArrowLeft' })
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+    expect(move).toHaveFocus()
+    fireEvent.keyDown(move, { key: 'ArrowRight' })
+    expect(screen.getByRole('menuitem', { name: ASK })).toBeInTheDocument()
+  })
+
+  it('V (opening at Move) lands on the sentence', () => {
+    renderMenu([makeCard()], member, { entries: askEntries(), initialSubmenu: 'move' })
+    expect(screen.getByRole('menuitem', { name: ASK })).toHaveFocus()
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('another disabled reason (a viewer) still opens nothing', () => {
+    renderMenu([makeCard()], member, { entries: cardActionEntries([makeCard()], member).map((e) => (e.id === 'move' ? { ...e, enabled: false, reason: 'Moves are paused' } : e)) })
+    fireEvent.click(item(/Move to…/))
+    expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+  })
+})
