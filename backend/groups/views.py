@@ -212,6 +212,34 @@ def _is_owner_with_admin_membership(user, group):
     ).exists()
 
 
+def require_group_admin_to_leave(user, group_id):
+    """Raise PermissionDenied unless ``user`` may take a board out of group ``group_id``.
+
+    Detaching a board (to personal, or to another group) ends the inherited
+    access of everyone in the group being left, so it needs the same standing
+    as placing a board there: admin of that group or an ancestor, or
+    all-content access. Board admin alone is not enough. ``None`` means the
+    board is in no group, so nothing is being left.
+
+    Fails closed: an anonymous caller, or a group that cannot be read, is
+    denied rather than skipped. The group is read again here, never taken from
+    an instance loaded earlier, so a parent chain or role that changed since
+    is judged as stored (security-invariants Rule 6).
+    """
+    from rest_framework.exceptions import PermissionDenied
+    from django.utils.translation import gettext_lazy as _
+
+    if group_id is None:
+        return
+    denied = PermissionDenied(_("You must be a group admin to remove a board from its group."))
+    if user is None or not getattr(user, "is_authenticated", False):
+        raise denied
+    group = Group.objects.filter(pk=group_id).first()
+    if group is None:
+        raise denied
+    _require_group_admin(user, group)
+
+
 def resolve_group_for_board_placement(user, group_id):
     """Return the group a board may be placed in, or raise.
 

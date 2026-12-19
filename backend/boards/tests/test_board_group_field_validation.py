@@ -173,14 +173,109 @@ class BoardGroupFieldTests(TestCase):
         self.assertEqual(board.name, "Renamed")
         self.assertEqual(board.group_id, self.group.id)
 
-    def test_update_detach_from_group_allowed_for_board_admin(self):
-        # Detaching (group -> null) follows move-group: a board admin may do it.
+    def test_update_detach_from_group_refused_for_board_admin_without_group_standing(self):
+        # Leaving a group needs admin standing on it, like placing a board
+        # there; board admin alone is not enough. Nothing changes.
         board = self._own_board(self.group_owner, group=self.group)
         BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
         r = self._patch(self.member, board, None)
+        self.assertEqual(r.status_code, 403, r.data)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_update_detach_from_group_allowed_for_group_admin(self):
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.group_admin, role=BoardMembership.Role.ADMIN)
+        r = self._patch(self.group_admin, board, None)
         self.assertEqual(r.status_code, 200, r.data)
         board.refresh_from_db()
         self.assertIsNone(board.group_id)
+
+    def test_update_detach_from_group_allowed_for_all_content_site_admin(self):
+        board = self._own_board(self.group_owner, group=self.group)
+        site_admin = User.objects.create_user(username="allcontent", password="x")
+        site_admin.can_access_all_content = True
+        site_admin.save(update_fields=["can_access_all_content"])
+        r = self._patch(site_admin, board, None)
+        self.assertEqual(r.status_code, 200, r.data)
+        board.refresh_from_db()
+        self.assertIsNone(board.group_id)
+
+    def test_update_move_to_other_group_needs_standing_on_group_left(self):
+        # Admin of the target group only: placing is allowed, leaving is not.
+        other = Group.objects.create(name="Other", owner=self.outsider)
+        GroupMembership.objects.create(group=other, user=self.member, role=GroupMembership.Role.ADMIN)
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
+        r = self._patch(self.member, board, other.id)
+        self.assertEqual(r.status_code, 403, r.data)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_update_target_judged_before_leave_so_group_existence_stays_hidden(self):
+        # A board admin with no standing on the board's group (so no leave
+        # standing) must get the same 400 for an existing group it does not
+        # administer as for an unknown id. Judging the leave first would
+        # answer 403 for the one and 400 for the other.
+        hidden = Group.objects.create(name="Hidden", owner=self.outsider)
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
+        missing_id = Group.objects.order_by("-pk").first().pk + 1000
+        r_missing = self._patch(self.member, board, missing_id)
+        r_hidden = self._patch(self.member, board, hidden.id)
+        self.assertEqual(r_missing.status_code, 400, r_missing.data)
+        self.assertEqual(r_hidden.status_code, r_missing.status_code)
+        self.assertEqual(r_hidden.data, r_missing.data)
+        self.assertEqual(r_hidden.content, r_missing.content)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_update_detach_owner_without_group_standing_refused(self):
+        # Owner standing is not added: the board owner who is a plain group
+        # member cannot detach either.
+        board = self._own_board(self.member, group=self.group)
+        r = self._patch(self.member, board, None)
+        self.assertEqual(r.status_code, 403, r.data)
+
+    def test_move_group_to_personal_refused_without_group_standing(self):
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
+        r = self._client(self.member).post(
+            f"/api/v1/boards/{board.id}/move-group/", {"group_id": None}, format="json"
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_move_group_to_personal_allowed_for_group_admin(self):
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.group_admin, role=BoardMembership.Role.ADMIN)
+        r = self._client(self.group_admin).post(
+            f"/api/v1/boards/{board.id}/move-group/", {"group_id": None}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        board.refresh_from_db()
+        self.assertIsNone(board.group_id)
+
+    def test_move_group_between_groups_needs_standing_on_group_left(self):
+        other = Group.objects.create(name="Other", owner=self.outsider)
+        GroupMembership.objects.create(group=other, user=self.member, role=GroupMembership.Role.ADMIN)
+        board = self._own_board(self.group_owner, group=self.group)
+        BoardMembership.objects.create(board=board, user=self.member, role=BoardMembership.Role.ADMIN)
+        r = self._client(self.member).post(
+            f"/api/v1/boards/{board.id}/move-group/", {"group_id": other.id}, format="json"
+        )
+        self.assertEqual(r.status_code, 403, r.data)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_move_group_from_personal_unchanged(self):
+        # A personal board has no group to leave: placing needs only the target.
+        board = self._own_board(self.group_admin)
+        r = self._client(self.group_admin).post(
+            f"/api/v1/boards/{board.id}/move-group/", {"group_id": self.group.id}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.data)
 
     def test_update_without_group_unchanged(self):
         board = self._own_board(self.outsider)
@@ -243,6 +338,53 @@ class BoardGroupFieldTests(TestCase):
         board.refresh_from_db()
         self.assertEqual(board.name, "Mine")
 
+    def _board_moved_to_other_group_before_lock(self):
+        """A board in ``self.group`` (caller administers it) whose group is
+        switched to one the caller does not administer after the request's
+        snapshot is read but before the row lock is taken. Returns
+        ``(board, other_group, patcher)`` with ``patcher`` active."""
+        from unittest.mock import patch
+
+        from boards.views import boards as board_views
+
+        other = Group.objects.create(name="Other", owner=self.group_owner)
+        board = self._own_board(self.group_admin, group=self.group)
+        real_lock = board_views.lock_board_row_or_404
+
+        def change_group_then_lock(b, *args, **kwargs):
+            Board.objects.filter(pk=b.pk).update(group=other)
+            return real_lock(b, *args, **kwargs)
+
+        patcher = patch.object(board_views, "lock_board_row_or_404", side_effect=change_group_then_lock)
+        return board, other, patcher
+
+    def test_patch_leave_judged_against_group_read_under_lock(self):
+        # Validation saw the board in a group the caller administers, so
+        # leaving it passed. Under the lock the board is in another group the
+        # caller does not administer: the leave is judged against that one.
+        board, other, patcher = self._board_moved_to_other_group_before_lock()
+        with patcher:
+            r = self._client(self.group_admin).patch(
+                f"/api/v1/boards/{board.id}/", {"group": None}, format="json"
+            )
+        self.assertEqual(r.status_code, 403, r.data)
+        # Refused, nothing written. (The simulated concurrent change ran inside
+        # the request's transaction, so it rolls back with it.)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_move_group_leave_judged_against_locked_row_group(self):
+        board, other, patcher = self._board_moved_to_other_group_before_lock()
+        with patcher:
+            r = self._client(self.group_admin).post(
+                f"/api/v1/boards/{board.id}/move-group/", {"group_id": None}, format="json"
+            )
+        self.assertEqual(r.status_code, 403, r.data)
+        # Refused, nothing written. (The simulated concurrent change ran inside
+        # the request's transaction, so it rolls back with it.)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
     def test_recheck_group_under_lock_allows_group_admin(self):
         from rest_framework.test import APIRequestFactory
 
@@ -259,4 +401,66 @@ class BoardGroupFieldTests(TestCase):
         request.user = self.member
         ser = BoardSerializer(board, data={"group": None}, partial=True, context={"request": request})
         self.assertTrue(ser.is_valid(), ser.errors)
-        ser.recheck_group_under_lock(board)  # null is always accepted
+        ser.recheck_group_under_lock(board)  # the board has no group here, so nothing is left
+
+
+class RequireGroupAdminToLeaveAbsentInputTests(TestCase):
+    """The leave guard denies when its group or caller cannot be resolved (#1075)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="leaver", password="x")
+        self.group = Group.objects.create(name="Team", owner=self.user)
+
+    def test_no_group_means_nothing_to_leave(self):
+        from groups.views import require_group_admin_to_leave
+
+        require_group_admin_to_leave(self.user, None)
+
+    def test_missing_user_is_denied(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.views import require_group_admin_to_leave
+
+        with self.assertRaises(PermissionDenied):
+            require_group_admin_to_leave(None, self.group.pk)
+
+    def test_anonymous_user_is_denied(self):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.views import require_group_admin_to_leave
+
+        with self.assertRaises(PermissionDenied):
+            require_group_admin_to_leave(AnonymousUser(), self.group.pk)
+
+    def test_unresolvable_group_is_denied(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.views import require_group_admin_to_leave
+
+        missing = Group.objects.order_by("-pk").first().pk + 1000
+        with self.assertRaises(PermissionDenied):
+            require_group_admin_to_leave(self.user, missing)
+
+    def test_non_admin_is_denied_and_admin_passes(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.views import require_group_admin_to_leave
+
+        GroupMembership.objects.create(group=self.group, user=self.user, role=GroupMembership.Role.MEMBER)
+        with self.assertRaises(PermissionDenied):
+            require_group_admin_to_leave(self.user, self.group.pk)
+        GroupMembership.objects.filter(group=self.group, user=self.user).update(
+            role=GroupMembership.Role.ADMIN
+        )
+        require_group_admin_to_leave(self.user, self.group.pk)
+
+    def test_serializer_without_request_denies_detach(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from boards.serializers import BoardSerializer
+
+        board = Board.objects.create(name="B", owner=self.user, group=self.group)
+        serializer = BoardSerializer(board, data={"group": None}, partial=True, context={})
+        with self.assertRaises(PermissionDenied):
+            serializer.is_valid(raise_exception=True)

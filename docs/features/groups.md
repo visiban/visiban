@@ -169,11 +169,13 @@ Use the move icon that appears when you hover over or tab to a board row to open
 
 You can also move a board back to your personal boards.
 
-**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group.
+**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group. Moving a board out of its group (to personal, or to another group) needs group admin on the group it is leaving too.
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The dialog lists every group you can see. Groups you can't place boards in are disabled and marked **Group admins only**, while their usable subgroups stay reachable. A current group you can't use shows **Current group**, so you can switch back. If you can't use any group, the dialog says so. **New board** and **Import** appear on a group page only if you can place boards there.
+The dialog lists every group you can see. Groups you can't place boards in are disabled and marked **Group admins only**, while their usable subgroups stay reachable. A current group you can't use shows **Current group**, so you can switch back. If you can't use any group, the dialog says so.
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> If the board is in a group you are not an admin of, **Personal (no group)** and every other group are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. **New board** and **Import** appear on a group page only if you can place boards there.
 
 **API:** `POST /api/v1/boards/{id}/move-group/` with `{ "group_id": 5 }`, or `{ "group_id": null }` for personal.
 

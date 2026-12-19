@@ -2162,7 +2162,12 @@ GROUP_PLACEMENT_PINS: dict[str, frozenset] = {
     "boards.views.import_export.BoardImportExportMixin._resolve_import_group": frozenset(
         {"resolve_group_for_board_placement"}
     ),
-    "boards.serializers.BoardSerializer._check_group_change": frozenset({"_require_group_admin"}),
+    "boards.serializers.BoardSerializer._check_group_change": frozenset(
+        {"_require_group_admin", "require_group_admin_to_leave"}
+    ),
+    # Leaving a group needs admin standing on the group left (Rule 6).
+    "boards.views.boards.BoardViewSet.move_group": frozenset({"require_group_admin_to_leave"}),
+    "groups.views.require_group_admin_to_leave": frozenset({"_require_group_admin"}),
     "boards.serializers.BoardSerializer.validate_group": frozenset({"_check_group_change"}),
     # Trello import takes the group as an argument, so its entry point must
     # resolve it (execute_plan is allowlisted below on that basis).

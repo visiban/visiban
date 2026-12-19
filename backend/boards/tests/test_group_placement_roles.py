@@ -118,12 +118,25 @@ class GroupPlacementRoleTests(TestCase):
         self.assertEqual(missing.json(), inaccessible.json())
         self.assertIsNone(board.group_id)
 
-    def test_move_to_personal_still_allowed(self):
+    def test_move_to_personal_refused_without_group_admin(self):
+        # Board owner, no standing on the group: leaving it is refused.
+        board = Board.objects.create(name="Mine", owner=self.user, group=self.group)
+        resp = self.client.post(
+            f"/api/v1/boards/{board.pk}/move-group/", {"group_id": None}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.pk)
+
+    def test_move_to_personal_allowed_for_group_admin(self):
+        self._join(Role.ADMIN)
         board = Board.objects.create(name="Mine", owner=self.user, group=self.group)
         resp = self.client.post(
             f"/api/v1/boards/{board.pk}/move-group/", {"group_id": None}, format="json"
         )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        board.refresh_from_db()
+        self.assertIsNone(board.group_id)
 
     # --- importers -----------------------------------------------------
 

@@ -66,6 +66,56 @@ describe('MoveBoardModal flow', () => {
     expect(screen.getByRole('radio', { name: /Platform/ })).toBeInTheDocument()
   })
 
+  it('without admin standing on the current group, Personal and every other group are blocked with the reason', async () => {
+    vi.mocked(listAllGroups).mockResolvedValue([g(1, 'Eng', null, false), g(4, 'Design', null), g(3, 'Platform', 1)])
+    const user = userEvent.setup()
+    setup(1)
+    const personal = await screen.findByRole('radio', { name: /Personal/ })
+    const design = screen.getByRole('radio', { name: /Design/ })
+    const platform = screen.getByRole('radio', { name: /Platform/ })
+    for (const row of [personal, design, platform]) {
+      expect(row).toHaveAttribute('aria-disabled', 'true')
+      expect(row).toHaveAccessibleDescription('Current group admins only')
+    }
+    // The current group stays choosable ("leave it where it is").
+    expect(screen.getByRole('radio', { name: /Eng/ })).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByText("Only an admin of this board's current group can move it out of that group.")).toBeInTheDocument()
+    await user.click(personal)
+    await user.click(design)
+    expect(personal).toHaveAttribute('aria-checked', 'false')
+    expect(design).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled()
+    // Arrow keys still reach a blocked row but do not select it.
+    screen.getByRole('radio', { name: /Eng/ }).focus()
+    await user.keyboard('{ArrowUp}')
+    expect(personal).toHaveFocus()
+    expect(personal).toHaveAttribute('aria-checked', 'false')
+    expect(moveBoardToGroup).not.toHaveBeenCalled()
+  })
+
+  it('with admin standing on the current group, Personal and placeable groups are not blocked', async () => {
+    vi.mocked(listAllGroups).mockResolvedValue([g(1, 'Eng', null), g(4, 'Design', null)])
+    setup(1)
+    const personal = await screen.findByRole('radio', { name: /Personal/ })
+    expect(personal).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('radio', { name: /Design/ })).not.toHaveAttribute('aria-disabled')
+    expect(screen.queryByText('Current group admins only')).not.toBeInTheDocument()
+  })
+
+  it('a personal board blocks nothing for the leave rule', async () => {
+    vi.mocked(listAllGroups).mockResolvedValue([g(4, 'Design', null)])
+    setup(null)
+    expect(await screen.findByRole('radio', { name: /Design/ })).not.toHaveAttribute('aria-disabled')
+    expect(screen.queryByText('Current group admins only')).not.toBeInTheDocument()
+  })
+
+  it('a current group missing from the list leaves the server to decide', async () => {
+    vi.mocked(listAllGroups).mockResolvedValue([g(4, 'Design', null)])
+    setup(9)
+    expect(await screen.findByRole('radio', { name: /Personal/ })).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('radio', { name: /Design/ })).not.toHaveAttribute('aria-disabled')
+  })
+
   it('expands and collapses a parent group', async () => {
     vi.mocked(listAllGroups).mockResolvedValue([g(1, 'Eng', null, false), g(3, 'Platform', 1, false)])
     const user = userEvent.setup()
@@ -101,6 +151,30 @@ describe('MoveBoardModal flow', () => {
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board to that group.'))
+    expect(props.onClose).not.toHaveBeenCalled()
+  })
+
+  it('a 403 on a board that is in a group says only an admin of that group can move it out', async () => {
+    vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(403))
+    const user = userEvent.setup()
+    setup(5)
+    await user.click(await screen.findByRole('radio', { name: /Personal/ }))
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
+  })
+
+  it('a 403 moving between two groups names both admin requirements, not only the leave rule', async () => {
+    vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(403))
+    const user = userEvent.setup()
+    const props = setup(5)
+    await user.click(await screen.findByRole('radio', { name: /Eng/ }))
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "You must be an admin of this board's group and of the group you are moving it to.",
+      ),
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Only an admin of that group can move it.')
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
