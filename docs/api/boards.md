@@ -3542,8 +3542,10 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 ### `GET`, `PATCH`, `PUT`, `DELETE /api/v1/boards/{id}/field-sets/{set_id}/`
 Read any role; write board admin. A set id from another board is a `404`. **Delete**
 ungroups the set's fields; it never deletes a field or a value. *(1.3+, #3244)* On a
-child board, deleting a set a `set_complete` requirement names sends one
-`card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board.
+child board, renaming or deleting a set a `set_complete` requirement names sends one
+`card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
+Children Move dialog's rules line shows the change. A rename of a set no requirement names
+sends none.
 
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`. Ids on another board are ignored;

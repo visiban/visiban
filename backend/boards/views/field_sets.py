@@ -250,6 +250,7 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
             # delete answers 404 instead of resurrecting the set.
             lock_board_and_row_or_404(board, CustomFieldSet, serializer.instance.pk)
             serializer.instance.refresh_from_db()
+            old_name = serializer.instance.name
             serializer.check_references(board, serializer.validated_data)
             field_set = serializer.save()
             _broadcast.record_board_event(
@@ -257,6 +258,17 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
                 actor_id=self.request.user.id,
             )
             self._broadcast_affected(board.id, getattr(serializer, "affected_set_ids", ()))
+            # #3244: a set a "set complete" requirement names shows by name in
+            # each parent board's Children Move dialog (the rules line), so a
+            # rename re-reads Children mode there, as a field rename does. One
+            # ids-free frame per parent board, on commit; the lookup runs only
+            # on a rename.
+            if field_set.name != old_name and ColumnEntryRequirement.objects.filter(
+                field_set=field_set,
+            ).exists():
+                from ..services.card_links import announce_child_board_shown_changed
+
+                announce_child_board_shown_changed(board, actor_id=self.request.user.id)
 
     def destroy(self, request, *args, **kwargs):
         self._require_admin()
