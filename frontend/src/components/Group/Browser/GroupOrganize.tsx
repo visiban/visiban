@@ -152,7 +152,7 @@ export function OrganizeDropSlot({ group }: { group: Group }) {
   if (!ctx) return null;
   return (
     <span ref={ref} className="contents">
-      {ctx.active && reason && <span className="ml-2 text-xs text-fg-tertiary whitespace-nowrap">{reason}</span>}
+      {ctx.active && reason && <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{reason}</span>}
       {ctx.active && !reason && ctx.overId === String(group.id) && (
         <span className="ml-2 text-xs font-semibold text-info-on-tint whitespace-nowrap">{DROP_HERE}</span>
       )}

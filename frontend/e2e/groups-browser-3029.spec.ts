@@ -113,6 +113,33 @@ for (const theme of ['light', 'dark'] as const) {
     await noAxeViolations(page)
   })
 
+  // #3249: the active option's board sublabel (muted text on the hover tint).
+  test(`command palette board result active (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/groups')
+    await expect(page.getByRole('tree', { name: 'Groups' }).getByRole('treeitem')).toHaveCount(GROUPS.length)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('design reviews')
+    const results = page.getByRole('listbox', { name: 'Results' })
+    const board = results.getByRole('option', { name: /Design reviews/ })
+    await expect(board).toBeVisible()
+    await board.hover()
+    await expect(board).toHaveAttribute('aria-selected', 'true')
+    await noAxeViolations(page)
+  })
+
+  // #3249: a level 5 row shows "Level 5 of 6"; selected, it sits on the primary tint.
+  test(`deep selected group row (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('/groups')
+    const tree = page.getByRole('tree', { name: 'Groups' })
+    await tree.getByRole('treeitem', { name: /^Backup and recovery/ }).click()
+    await expect(tree.getByRole('treeitem', { name: /^Backup and recovery/ })).toContainText('Level 5 of 6')
+    await noAxeViolations(page)
+  })
+
   test(`Home: Your groups card with Starred and Recent (${theme})`, async ({ page }) => {
     await page.addInitScript(([t, recent]) => {
       localStorage.setItem('user:prefs:theme', t)

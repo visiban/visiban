@@ -652,7 +652,7 @@ export default function CommandPalette({
                     )
                   )}
                   {sublabel && (
-                    <span className="text-xs text-fg-muted ml-auto shrink-0 break-words max-w-[140px]">
+                    <span className={`text-xs ${isActive ? "text-fg-secondary" : "text-fg-muted"} ml-auto shrink-0 break-words max-w-[140px]`}>
                       {sublabel}
                     </span>
                   )}
