@@ -1240,7 +1240,8 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     const base = makeBoard()
     renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
     const names = tabStops().map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim())
-    const key = names.map((n) => (/^(Board|Summary|Analytics)$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)\d/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : n === 'Add column' ? 'add-column' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
+    // A view tab's textContent is its label twice: the hidden bold copy that reserves the active width (#3257).
+    const key = names.map((n) => (/^(Board|Summary|Analytics)\1$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)\d/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : n === 'Add column' ? 'add-column' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
     expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'view', 'clear', 'add-column', 'live', 'activity', 'actions'])
   })
 })
