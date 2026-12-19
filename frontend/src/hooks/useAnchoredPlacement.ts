@@ -1,7 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { isCompensatingScroll } from "../utils/compensatingScroll";
+import { readSafeAreaInsets } from "../utils/safeAreaInsets";
 
-/** Gap kept between a fixed popover and the viewport edge (#1455). */
+/**
+ * Gap kept between a fixed popover and the viewport edge (#1455). A flat 8px: the horizontal clamp
+ * (`clampLeftToVisible`) takes `max(margin, side inset)` so a notch never covers a popover (#3254); vertical
+ * callers that need an inset read `readSafeAreaInsets()` themselves.
+ */
 export const POPOVER_VIEWPORT_MARGIN = 8;
 
 /**
@@ -49,8 +54,11 @@ export function visibleMaxHeight(reserve: number = 2 * POPOVER_VIEWPORT_MARGIN, 
  */
 export function clampLeftToVisible(left: number, width: number, margin: number = POPOVER_VIEWPORT_MARGIN): number {
   const vv = getVisibleViewport();
-  const max = vv.left + vv.width - margin - width;
-  return Math.max(vv.left + margin, Math.min(left, max));
+  // The notch covers the left or right edge in landscape, so the clamp is max(margin, inset) per side (#3254).
+  const insets = readSafeAreaInsets();
+  const lo = vv.left + Math.max(margin, insets.left);
+  const max = vv.left + vv.width - Math.max(margin, insets.right) - width;
+  return Math.max(lo, Math.min(left, max));
 }
 
 /**

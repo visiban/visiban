@@ -38,7 +38,7 @@ export default function UsersBulkBar({ selected, actor, message, onAction, onRef
       ref={rootRef}
       role="region"
       aria-label="Bulk actions"
-      className="fixed z-40 bg-surface text-fg border-line shadow-2xl sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-max sm:max-w-[calc(100%-2rem)] sm:rounded-lg sm:border sm:px-4 sm:py-2.5 max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:px-3 max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="fixed z-40 bg-surface text-fg border-line shadow-2xl sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-max sm:max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] sm:rounded-lg sm:border sm:px-4 sm:py-2.5 max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:px-3 max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
         <span className="text-sm font-medium tabular-nums max-sm:col-span-1 max-sm:self-center">{count} selected</span>

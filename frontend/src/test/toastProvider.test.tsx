@@ -356,7 +356,7 @@ describe('ToastProvider — dismissal, Escape and the Undo guard (#2060)', () =>
     setup()
     act(() => { api.notify({ variant: 'warning', title: 'Over limit', message: 'A long sentence.', action: { label: 'Undo', onAction: () => {} } }) })
     const cls = region().className
-    for (const c of ['max-[820px]:left-4', 'max-[820px]:right-4', 'max-[820px]:translate-x-0', 'max-[820px]:max-w-[28rem]', 'max-[820px]:pb-[env(safe-area-inset-bottom)]', 'max-[640px]:max-w-none']) {
+    for (const c of ['max-[820px]:left-[max(1rem,env(safe-area-inset-left))]', 'max-[820px]:right-[max(1rem,env(safe-area-inset-right))]', 'max-[820px]:translate-x-0', 'max-[820px]:max-w-[28rem]', 'max-[820px]:pb-[env(safe-area-inset-bottom)]', 'max-[640px]:max-w-none']) {
       expect(cls).toContain(c)
     }
     const message = within(region()).getByText('Over limit').closest('p') as HTMLElement

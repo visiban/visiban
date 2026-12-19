@@ -302,6 +302,29 @@ test.describe('landscape left and right safe-area insets (#3254)', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(W - SIDE + 0.5)
   })
 
+  test('the toast region clears both side insets at 812x375, under its 820px full-width breakpoint', async ({ page }) => {
+    await page.setViewportSize({ width: 812, height: 375 })
+    const blocked = { ...CARD, is_blocked: true, blocked_at: new Date(Date.now() - 3 * 86400 * 1000).toISOString(), blocked_reason: 'Waiting' }
+    await routeBoard(page, { ...BOARD_FULL, cards: BOARD_FULL.cards.map((c) => (c.id === CARD.id ? blocked : c)) })
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(blocked) }))
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/unblock/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...CARD, version: CARD.version + 1 }) }))
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.locator('[role="dialog"]')
+    await expect(dialog.getByTestId('card-blocked-banner')).toBeVisible({ timeout: 5_000 })
+    await dialog.getByRole('button', { name: 'Unblock', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Unblock card' }).click()
+    // A fixed region is placed against the viewport, so the notch would cover its edge (and an Undo button) unless it pads itself.
+    const region = page.getByTestId('toast-region')
+    await expect(region).toBeVisible()
+    // At 812 the 28rem cap centers the stack well inside the insets, so the box alone cannot prove the rule; the
+    // region's own left and right offsets must be at least the insets (they decide where it sits once it is wider).
+    const [l, r] = await region.evaluate((n) => [parseFloat(getComputedStyle(n).left), parseFloat(getComputedStyle(n).right)])
+    expect(l).toBeGreaterThanOrEqual(SIDE)
+    expect(r).toBeGreaterThanOrEqual(SIDE)
+  })
+
   test(`a centered modal backdrop pads both side insets at ${W}x${H}`, async ({ page }) => {
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)

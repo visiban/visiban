@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import * as safeArea from "../utils/safeAreaInsets";
 import { stubVisualViewport, clearVisualViewport } from "./visualViewportStub";
 import {
   computeAnchoredPlacement, computeAnchoredTop, placeFixedElement,
@@ -126,6 +127,19 @@ describe("visualViewport placement (#2138)", () => {
     stubVisualViewport({ height: 300 });
     expect(visibleMaxHeight()).toBe("284px");
     expect(visibleMaxHeight(16, "5.5rem")).toBe("calc(284px - 5.5rem)");
+  });
+
+  it("clampLeftToVisible clamps to max(margin, side inset) so a landscape notch never covers it (#3254)", () => {
+    clearVisualViewport();
+    const spy = vi.spyOn(safeArea, "readSafeAreaInsets").mockReturnValue({ top: 0, right: 47, bottom: 0, left: 47 });
+    try {
+      expect(clampLeftToVisible(5, 100)).toBe(47);
+      expect(clampLeftToVisible(window.innerWidth, 100)).toBe(window.innerWidth - 47 - 100);
+      // A margin larger than the inset still wins.
+      expect(clampLeftToVisible(5, 100, 60)).toBe(60);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("clampLeftToVisible keeps the popover inside the visible box (#2161)", () => {

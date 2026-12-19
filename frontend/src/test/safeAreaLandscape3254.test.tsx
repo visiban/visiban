@@ -30,6 +30,8 @@ describe("landscape left and right safe-area insets (#3254)", () => {
     ["components/Card/CardSummary.tsx", "top-0 bottom-0 right-0 w-[400px] pr-[env(safe-area-inset-right)]"],
     ["components/Board/BoardActivityDrawer.tsx", "fixed inset-y-0 right-0 z-40 border-l pr-[env(safe-area-inset-right)]"],
     ["components/Board/flowMetrics/FlowDrillDrawer.tsx", "outline-none pr-[env(safe-area-inset-right)]"],
+    ["components/Common/ToastRegion.tsx", "max-[820px]:left-[max(1rem,env(safe-area-inset-left))] max-[820px]:right-[max(1rem,env(safe-area-inset-right))]"],
+    ["components/Admin/UsersBulkBar.tsx", "sm:max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))]"],
     ["components/Card/LinksAndFiles.tsx", "bg-backdrop/60 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"],
   ])("%s pads its own side inset", (file, cls) => {
     expect(src(file)).toContain(cls);
