@@ -667,8 +667,10 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
 
         {error && <p className="text-sm text-danger mb-3">{error}</p>}
 
-        {/* Full screen on a phone: the actions stay pinned while a long board list scrolls. */}
-        <div className="flex justify-end gap-3 max-sm:sticky max-sm:bottom-0 max-sm:bg-surface max-sm:border-t max-sm:border-line max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {/* Full screen on a phone: the actions stay pinned while a long board list scrolls. The pinned footer owns the
+            home-indicator inset, so it cancels the inset ModalWrapper pads below a `max-sm:inset-0` body (#3217);
+            otherwise the inset is doubled when the list is scrolled to its end. */}
+        <div data-testid="transfer-deactivate-footer" className="flex justify-end gap-3 max-sm:sticky max-sm:bottom-0 max-sm:bg-surface max-sm:border-t max-sm:border-line max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:-mb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {confirmingDiscard ? (
             <div className="w-full">
               <InlineConfirm message="Discard unsaved changes?" actionLabel="Discard" onConfirm={onClose} onCancel={keepEditing} />

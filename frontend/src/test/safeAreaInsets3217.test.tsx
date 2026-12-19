@@ -119,6 +119,14 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
       ["Board/BoardActivityDrawer.tsx", "max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"],
       ["Board/PhoneBoard.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
       ["Card/LinksAndFiles.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Card/ChildCardPicker.tsx", "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Card/ParentCardPicker.tsx", "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      // The measured sheet height subtracts the top inset its backdrop pads, or the sheet runs past the screen bottom.
+      ["Card/ParentCardPicker.tsx", "calc(${visibleHeight}px - env(safe-area-inset-top))"],
+      ["../pages/ShareBoardPage.tsx", "p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      // The pinned footer owns the inset and cancels the one ModalWrapper pads below a max-sm:inset-0 body.
+      ["../pages/AdminPage.tsx", "max-sm:-mb-[max(1.5rem,env(safe-area-inset-bottom))]"],
+      ["Board/CreateBoardModal.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
     ])("%s carries its inset class", (file, cls) => {
       expect(readFileSync(resolve(__dirname, "../components", file), "utf8")).toContain(cls);
     });

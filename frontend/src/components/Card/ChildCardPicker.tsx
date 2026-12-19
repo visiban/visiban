@@ -285,7 +285,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
           <p role="alert" className={error ? "text-xs text-danger" : "sr-only"} data-testid="child-picker-error">{error ?? ""}</p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4">
+        <div data-testid="child-picker-footer" className="flex items-center justify-end gap-3 px-5 py-4 border-t border-line mt-3 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}
