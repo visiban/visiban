@@ -320,6 +320,53 @@ class BoardGroupFieldTests(TestCase):
         board.refresh_from_db()
         self.assertEqual(board.name, "Mine")
 
+    def _board_moved_to_other_group_before_lock(self):
+        """A board in ``self.group`` (caller administers it) whose group is
+        switched to one the caller does not administer after the request's
+        snapshot is read but before the row lock is taken. Returns
+        ``(board, other_group, patcher)`` with ``patcher`` active."""
+        from unittest.mock import patch
+
+        from boards.views import boards as board_views
+
+        other = Group.objects.create(name="Other", owner=self.group_owner)
+        board = self._own_board(self.group_admin, group=self.group)
+        real_lock = board_views.lock_board_row_or_404
+
+        def change_group_then_lock(b, *args, **kwargs):
+            Board.objects.filter(pk=b.pk).update(group=other)
+            return real_lock(b, *args, **kwargs)
+
+        patcher = patch.object(board_views, "lock_board_row_or_404", side_effect=change_group_then_lock)
+        return board, other, patcher
+
+    def test_patch_leave_judged_against_group_read_under_lock(self):
+        # Validation saw the board in a group the caller administers, so
+        # leaving it passed. Under the lock the board is in another group the
+        # caller does not administer: the leave is judged against that one.
+        board, other, patcher = self._board_moved_to_other_group_before_lock()
+        with patcher:
+            r = self._client(self.group_admin).patch(
+                f"/api/v1/boards/{board.id}/", {"group": None}, format="json"
+            )
+        self.assertEqual(r.status_code, 403, r.data)
+        # Refused, nothing written. (The simulated concurrent change ran inside
+        # the request's transaction, so it rolls back with it.)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
+    def test_move_group_leave_judged_against_locked_row_group(self):
+        board, other, patcher = self._board_moved_to_other_group_before_lock()
+        with patcher:
+            r = self._client(self.group_admin).post(
+                f"/api/v1/boards/{board.id}/move-group/", {"group_id": None}, format="json"
+            )
+        self.assertEqual(r.status_code, 403, r.data)
+        # Refused, nothing written. (The simulated concurrent change ran inside
+        # the request's transaction, so it rolls back with it.)
+        board.refresh_from_db()
+        self.assertEqual(board.group_id, self.group.id)
+
     def test_recheck_group_under_lock_allows_group_admin(self):
         from rest_framework.test import APIRequestFactory
 
@@ -336,7 +383,7 @@ class BoardGroupFieldTests(TestCase):
         request.user = self.member
         ser = BoardSerializer(board, data={"group": None}, partial=True, context={"request": request})
         self.assertTrue(ser.is_valid(), ser.errors)
-        ser.recheck_group_under_lock(board)  # null is always accepted
+        ser.recheck_group_under_lock(board)  # the board has no group here, so nothing is left
 
 
 class RequireGroupAdminToLeaveAbsentInputTests(TestCase):

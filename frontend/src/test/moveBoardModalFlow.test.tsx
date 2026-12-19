@@ -113,6 +113,21 @@ describe('MoveBoardModal flow', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
   })
 
+  it('a 403 moving between two groups names both admin requirements, not only the leave rule', async () => {
+    vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(403))
+    const user = userEvent.setup()
+    const props = setup(5)
+    await user.click(await screen.findByRole('radio', { name: /Eng/ }))
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "You must be an admin of this board's group and of the group you are moving it to.",
+      ),
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Only an admin of that group can move it.')
+    expect(props.onClose).not.toHaveBeenCalled()
+  })
+
   it('a server error shows the generic message and choosing again clears it', async () => {
     vi.mocked(moveBoardToGroup).mockRejectedValue(httpError(500))
     const user = userEvent.setup()

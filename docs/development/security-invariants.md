@@ -362,6 +362,13 @@ group being left again, from the locked board row where there is one.
 | Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
 | Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
 | Django admin board form | Staff-only, as above | Not covered by this rule | |
+| Group delete | The board's group foreign key is set to null by the delete | Not applicable: deleting a group already needs owner plus admin standing on that group (Rule 11), which is stricter than the leave rule | |
+| MCP and WebSocket consumers | No writer of `Board.group` | Not applicable | |
+| Management commands and seed data | Operator tools, not request paths | Not covered by this rule | |
+
+The group being left is read fresh, not locked, so a demotion that commits after
+the check serializes as "leave first, then demotion", consistent with Rule 6's
+"fresh read, not a wait" window.
 
 Tests: `boards/tests/test_board_group_field_validation.py`
 (`RequireGroupAdminToLeaveAbsentInputTests` builds the guard without its
