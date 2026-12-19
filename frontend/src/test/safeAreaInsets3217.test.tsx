@@ -164,3 +164,22 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
     });
   });
 });
+
+describe('readSafeAreaInsets cache (#3254)', () => {
+  it('probes once for consecutive reads and again after an invalidating event', async () => {
+    const { readSafeAreaInsets, invalidateSafeAreaInsets } = await import('../utils/safeAreaInsets')
+    invalidateSafeAreaInsets()
+    const create = vi.spyOn(document, 'createElement')
+    readSafeAreaInsets()
+    readSafeAreaInsets()
+    expect(create.mock.calls.filter(([t]) => t === 'div')).toHaveLength(1)
+    window.dispatchEvent(new Event('resize'))
+    readSafeAreaInsets()
+    expect(create.mock.calls.filter(([t]) => t === 'div')).toHaveLength(2)
+    window.dispatchEvent(new Event('orientationchange'))
+    readSafeAreaInsets()
+    expect(create.mock.calls.filter(([t]) => t === 'div')).toHaveLength(3)
+    create.mockRestore()
+    expect(document.body.querySelector('[aria-hidden="true"][style*="env("]')).toBeNull()
+  })
+})

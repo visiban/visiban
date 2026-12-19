@@ -386,3 +386,44 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
     })
   })
 }
+
+// #3264: the card description pencil and the group rename and description pencils grew from 36px or less to 44px at
+// widths above the phone breakpoint, where only `max-sm:` used to apply. Opened at 768px with a coarse pointer, so a
+// revert of the `[@media(pointer:coarse)]` classes fails here.
+test.describe('inline pencils above the phone breakpoint with a coarse pointer (#3264)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
+
+  test('the card description pencil is 44px', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().tap()
+    const panel = page.getByRole('dialog').first()
+    await expectHitAreas({ descriptionPencil: panel.getByRole('button', { name: 'Edit description' }) }, 44)
+  })
+
+  test('the group rename and description pencils are 44px', async ({ page }) => {
+    const owner = BOARD_LIST_ITEM.owner
+    const group = {
+      id: 3264, name: 'Platform', parent: null, parent_name: null, owner, description: 'Shared platform work.', member_preview: [owner],
+      member_count: 8, board_count: 0, subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true,
+      health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null,
+      health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null,
+      shared_labels: [], allowed_priorities: [], default_board_member_role: 'member', created_at: '2026-01-01T00:00:00Z',
+      current_user_role: 'admin', current_user_role_source: null,
+    }
+    await routeAuth(page)
+    await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+    // The group page's own sub-resources (boards, members, labels, history) answer empty; the group itself answers by id.
+    await page.route(/\/api\/v1\/groups\/3264\/.*/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(/\/api\/v1\/groups\/3264\/?(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(group) }))
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(list([group])))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(list([])))
+    await page.goto(`/groups/${group.id}`)
+    const detail = page.locator('main')
+    await expectHitAreas({
+      renamePencil: detail.getByRole('button', { name: 'Rename group' }),
+      descriptionPencil: detail.getByRole('button', { name: 'Edit description' }),
+    }, 44)
+  })
+})

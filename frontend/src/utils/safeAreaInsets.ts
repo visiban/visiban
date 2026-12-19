@@ -12,8 +12,28 @@ export interface SafeAreaInsets {
 
 export const NO_SAFE_AREA_INSETS: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
+// The probe forces a style read, and callers place on every scroll, resize and animation frame, so the result is cached
+// and dropped only when the insets can change: a resize, a rotation, or a visual viewport change (#3254).
+let cached: SafeAreaInsets | null = null;
+let listening = false;
+
+/** Drop the cached insets so the next read probes again. Also exported for tests that change the insets. */
+export function invalidateSafeAreaInsets(): void {
+  cached = null;
+}
+
+function listenForInsetChanges(): void {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  window.addEventListener("resize", invalidateSafeAreaInsets);
+  window.addEventListener("orientationchange", invalidateSafeAreaInsets);
+  window.visualViewport?.addEventListener("resize", invalidateSafeAreaInsets);
+}
+
 export function readSafeAreaInsets(): SafeAreaInsets {
   if (typeof document === "undefined" || !document.body) return NO_SAFE_AREA_INSETS;
+  listenForInsetChanges();
+  if (cached) return cached;
   const probe = document.createElement("div");
   probe.setAttribute("aria-hidden", "true");
   probe.style.cssText =
@@ -24,5 +44,6 @@ export function readSafeAreaInsets(): SafeAreaInsets {
   const px = (v: string) => parseFloat(v) || 0;
   const insets = { top: px(style.paddingTop), right: px(style.paddingRight), bottom: px(style.paddingBottom), left: px(style.paddingLeft) };
   probe.remove();
+  cached = insets;
   return insets;
 }
