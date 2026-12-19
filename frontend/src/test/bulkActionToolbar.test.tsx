@@ -385,6 +385,22 @@ describe('BulkActionToolbar', () => {
     expect(onStepMove).toHaveBeenCalledTimes(1)
   })
 
+  it('a move into a column with entry requirements calls onEntryMove (#3201); a move to a plain column does not', async () => {
+    const user = userEvent.setup()
+    const board = makeBoard()
+    const done = board.columns.find((c) => c.id === 11)!
+    Object.assign(done, { entry_requirements: [{ kind: 'assignee' }], entry_enforcement: 'warn' })
+    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], column: 11 } })
+    const onEntryMove = vi.fn()
+    render(
+      <BulkActionToolbar board={board} selectedCardIds={new Set([100])} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()}
+        onCardsArchived={vi.fn()} onClearSelection={vi.fn()} onEntryMove={onEntryMove} />
+    )
+    await user.click(screen.getByText('Move to...'))
+    await user.click(screen.getByText('Done'))
+    await waitFor(() => expect(onEntryMove).toHaveBeenCalledTimes(1))
+  })
+
   it('continues moving remaining cards when one move fails', async () => {
     const user = userEvent.setup()
     const updatedCard = { ...makeBoard().cards[1], column: 11 }

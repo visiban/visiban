@@ -346,7 +346,6 @@ export default function OverflowMenu({
             // (aria-describedby) is read; a title alone does not exist on touch (#3201).
             aria-disabled={item.disabled || undefined}
             aria-describedby={item.disabled && item.disabledReason ? `${menuId}-reason-${item.id}` : undefined}
-            title={item.disabled ? item.disabledReason : undefined}
             onClick={() => {
               if (item.disabled) return;
               // #1775: the focused item unmounts with the menu, so a surface

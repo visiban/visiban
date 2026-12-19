@@ -6615,6 +6615,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
           onMoveBack={moveBack}
           onStepMove={() => retireNoticeRef.current("tip_sub_columns")}
+          onEntryMove={() => retireNoticeRef.current("tip_entry_requirements")}
         />
       )}
 

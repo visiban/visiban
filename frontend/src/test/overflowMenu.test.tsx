@@ -236,7 +236,7 @@ describe('OverflowMenu', () => {
     const menuItem = screen.getByRole('menuitem', { name: /Alpha/ })
     expect(menuItem).toHaveAttribute('aria-disabled', 'true')
     expect(menuItem).not.toBeDisabled()
-    expect(menuItem.getAttribute('title')).toBe('Export is not available for this board')
+    expect(menuItem.getAttribute('title')).toBeNull()
     // #3201: the reason is visible text and the row's description, not just a title.
     expect(screen.getByTestId('menu-item-reason')).toHaveTextContent('Export is not available for this board')
     expect(menuItem).toHaveAccessibleDescription('Export is not available for this board')

@@ -136,9 +136,10 @@ vi.mock('../components/Common/Tooltip', () => ({
     React.cloneElement(children, { 'data-tooltip': content }),
 }))
 vi.mock('../components/Board/BulkActionToolbar', () => ({
-  default: ({ onStepMove, onCardsUpdated }: { onStepMove?: () => void; onCardsUpdated?: (cards: unknown[]) => void }) => (
+  default: ({ onStepMove, onEntryMove, onCardsUpdated }: { onStepMove?: () => void; onEntryMove?: () => void; onCardsUpdated?: (cards: unknown[]) => void }) => (
     <>
       <button data-testid="bulk-step" onClick={onStepMove}>step</button>
+      <button onClick={onEntryMove}>Bulk Entry Move</button>
       <button onClick={() => onCardsUpdated?.([{ id: 500, column: 12, custom_field_values: [{ field_definition: 9, value: 2 }] }])}>Bulk Set Track</button>
     </>
   ),
@@ -400,6 +401,14 @@ describe('BoardView — the other update and move paths retire the tips too (#32
     await act(async () => { fireEvent.click(await screen.findByText('Select 500')) })
     await act(async () => { fireEvent.click(await screen.findByText('Bulk Set Track')) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_tracks'))
+  })
+
+  it('a selection-toolbar move into a column with entry requirements retires that tip', async () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, column: 10 } as Card] }) })
+    render(<BoardView currentUser={member()} />)
+    await act(async () => { fireEvent.click(await screen.findByText('Select 500')) })
+    await act(async () => { fireEvent.click(await screen.findByText('Bulk Entry Move')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
   })
 
   it('a forced move into a column with entry requirements retires that tip', async () => {
