@@ -3,7 +3,7 @@
 // these measure real computed padding. Each assertion fails if the env() padding is removed from its surface.
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, BOARD_USER, CARD } from './fixtures/board'
+import { BOARD_FULL, BOARD_USER, CARD, USER } from './fixtures/board'
 
 const TOP = 47 // a notched phone's status-bar inset
 const BOTTOM = 34 // the home-indicator inset
@@ -313,4 +313,65 @@ test.describe('landscape left and right safe-area insets (#3254)', () => {
     expect(l).toBeGreaterThanOrEqual(SIDE)
     expect(r).toBeGreaterThanOrEqual(SIDE)
   })
+})
+
+// #3255 — the onboarding tour's tooltip is placed in JavaScript and its full-screen step card is centered in a fixed
+// backdrop; both must stay inside the safe area, in portrait (notch and home indicator) and landscape (side notches).
+test.describe('the onboarding tour stays inside the safe area (#3255)', () => {
+  async function freshUser(page: Page) {
+    await routeAuth(page)
+    const fresh = { ...USER, has_completed_tour: false }
+    await page.route('**/api/v1/auth/user/', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fresh) }))
+    await page.route('**/api/v1/auth/me/', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...fresh, has_completed_tour: route.request().method() === 'PATCH' }) }))
+    await routeBoard(page)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/**`, (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.includes('/timeline/')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) })
+      if (url.pathname.endsWith(`/cards/${CARD.id}/`)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CARD) })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+  }
+
+  const CASES = [
+    { name: 'portrait', w: 390, h: 844, insets: { top: TOP, right: 0, bottom: BOTTOM, left: 0 } },
+    { name: 'landscape', w: 844, h: 390, insets: { top: 0, right: 47, bottom: 21, left: 47 } },
+  ] as const
+
+  for (const c of CASES) {
+    test(`every tour step sits inside the insets, ${c.name} ${c.w}x${c.h}`, async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: c.insets })
+      await page.setViewportSize({ width: c.w, height: c.h })
+      await freshUser(page)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const inside = async (box: { x: number; y: number; width: number; height: number }, what: string) => {
+        expect(box.y, `${what} top`).toBeGreaterThanOrEqual(c.insets.top)
+        expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(c.h - c.insets.bottom + 0.5)
+        expect(box.x, `${what} left`).toBeGreaterThanOrEqual(c.insets.left)
+        expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(c.w - c.insets.right + 0.5)
+      }
+      const tooltip = page.getByTestId('tour-tooltip')
+      const card = page.getByTestId('tour-fullscreen-card')
+      await expect(tooltip.or(card)).toBeVisible({ timeout: 10_000 })
+      let steps = 0
+      for (let i = 0; i < 12; i++) {
+        if (await card.isVisible()) {
+          await inside((await card.boundingBox())!, 'full-screen step card')
+          steps++
+          break
+        }
+        await expect(tooltip).toBeVisible()
+        const counter = tooltip.getByText(/^Step \d+ of \d+$/)
+        const before = await counter.textContent()
+        await inside((await tooltip.boundingBox())!, `tooltip at ${before}`)
+        steps++
+        const primary = tooltip.getByRole('button', { name: /^(Next|Open card|Done)$/ })
+        const label = await primary.textContent()
+        await primary.click()
+        if (label === 'Done') break
+        await expect(counter.or(card).first()).not.toHaveText(before ?? '')
+      }
+      expect(steps).toBeGreaterThanOrEqual(4)
+    })
+  }
 })

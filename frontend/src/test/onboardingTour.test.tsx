@@ -24,6 +24,7 @@ vi.mock('../api/auth', () => ({
 import React from 'react'
 import OnboardingTour from '../components/Board/OnboardingTour'
 import { buildTourSteps, placeTooltip, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH } from '../components/Board/onboardingTourSteps'
+import { readSafeAreaInsets } from '../utils/safeAreaInsets'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
 
@@ -622,6 +623,49 @@ describe('placeTooltip (#3183)', () => {
   it('places other steps below the target, or above when below does not fit', () => {
     expect(placeTooltip(r(100, 100, 100, 20), 180, vp).top).toBe(132)
     expect(placeTooltip(r(700, 100, 100, 20), 180, vp).top).toBe(700 - 12 - 180)
+  })
+})
+
+describe('placeTooltip clamps to the safe-area insets (#3255)', () => {
+  const r = (top: number, left: number, width: number, height: number) =>
+    ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => {} }) as DOMRect
+  const phone = { width: 390, height: 844 }
+  const notch = { top: 47, right: 0, bottom: 34, left: 0 }
+
+  it('with no insets it places exactly as before', () => {
+    const target = r(100, 100, 100, 20)
+    expect(placeTooltip(target, 180, phone, null, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(placeTooltip(target, 180, phone))
+  })
+
+  it('keeps a capped tooltip below the notch, not under it', () => {
+    const pos = placeTooltip(r(150, 0, 390, 100), 200, { width: 390, height: 300 }, { rect: r(0, 0, 390, 300), mode: 'fullscreen' }, notch)
+    expect(pos.top).toBe(16 + 47)
+    expect(pos.maxHeight).toBe(150 - 12 - 16 - 47)
+  })
+
+  it('goes above a target rather than below it into the home indicator', () => {
+    // 844 - 16 = 828 would fit 600 + 12 + 210 = 822 with no inset; the 34px home indicator pushes it above.
+    expect(placeTooltip(r(580, 100, 100, 20), 210, phone).top).toBe(612)
+    expect(placeTooltip(r(580, 100, 100, 20), 210, phone, null, notch).top).toBe(580 - 12 - 210)
+  })
+
+  it('stays clear of a landscape notch on either side', () => {
+    const land = { width: 844, height: 390 }
+    const sides = { top: 0, right: 47, bottom: 21, left: 47 }
+    expect(placeTooltip(r(100, 0, 40, 20), 120, land, null, sides).left).toBe(16 + 47)
+    const right = placeTooltip(r(100, 800, 40, 20), 120, land, null, sides)
+    expect(right.left + right.width).toBe(844 - 16 - 47)
+    // Beside a docked sheet, bottom-aligned with the comment box but clamped above the home indicator.
+    const beside = placeTooltip(r(300, 500, 300, 60), 120, land, { rect: r(0, 450, 394, 390), mode: 'docked' }, sides)
+    expect(beside).toEqual({ top: 390 - 16 - 21 - 120, left: 450 - 12 - 320, width: 320 })
+    // Too little room left of the sheet once the inset is counted: it goes above the comment box instead.
+    const narrow = placeTooltip(r(300, 500, 300, 60), 120, land, { rect: r(0, 390, 454, 390), mode: 'docked' }, sides)
+    expect(narrow.top).toBe(300 - 12 - 120)
+  })
+
+  it('readSafeAreaInsets reads 0 on every side where env() is not evaluated', () => {
+    expect(readSafeAreaInsets()).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+    expect(document.body.querySelectorAll('[aria-hidden="true"][style*="position"]').length).toBe(0)
   })
 })
 

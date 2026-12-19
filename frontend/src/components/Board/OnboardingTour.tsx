@@ -4,6 +4,7 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
+import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
 import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourStep } from "./onboardingTourSteps";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
@@ -106,10 +107,10 @@ function FullScreenStep({
       data-tour-pan
       // A click here is the tour's, not a click outside an open card sheet (#3183).
       data-keeps-card-sheet-open
-      className="fixed inset-0 z-50 bg-backdrop/60 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-backdrop/60 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
       data-testid="onboarding-tour"
     >
-      <div ref={panelRef} className="bg-surface border border-line rounded-lg shadow-xl w-full max-w-sm p-6 flex flex-col gap-4">
+      <div ref={panelRef} data-testid="tour-fullscreen-card" className="bg-surface border border-line rounded-lg shadow-xl w-full max-w-sm max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <span className="text-xs text-fg-tertiary">Step {step + 1} of {total}</span>
           <button onClick={skip} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 -mr-2 text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Skip tour</button>
@@ -182,7 +183,7 @@ function TourTooltip({
     if (placed) primaryRef.current?.focus();
   }, [placed]);
 
-  const pos = placeTooltip(targetRect, height ?? 180, { width: window.innerWidth, height: window.innerHeight }, sheet);
+  const pos = placeTooltip(targetRect, height ?? 180, { width: window.innerWidth, height: window.innerHeight }, sheet, readSafeAreaInsets());
   const titleId = `tour-title-${step.id}`;
   const countId = `tour-count-${step.id}`;
   const bodyId = `tour-body-${step.id}`;
@@ -196,7 +197,7 @@ function TourTooltip({
       aria-describedby={`${countId} ${bodyId}`}
       // The tour copy says to press F and C, so the board does not hold them back (#2710).
       data-tour-keys
-      className="absolute bg-surface border border-line rounded-lg shadow-xl p-4 z-50 overflow-y-auto max-h-[calc(100dvh-32px)]"
+      className="absolute bg-surface border border-line rounded-lg shadow-xl p-4 z-50 overflow-y-auto max-h-[calc(100dvh-32px-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
       style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight, visibility: placed ? undefined : "hidden" }}
       data-testid="tour-tooltip"
     >

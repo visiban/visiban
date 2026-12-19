@@ -3,6 +3,8 @@
  * tested and the component file only exports components (fast refresh).
  */
 
+import { NO_SAFE_AREA_INSETS, type SafeAreaInsets } from "../../utils/safeAreaInsets";
+
 export interface TourStep {
   id: string;
   selector: string;
@@ -140,31 +142,37 @@ export function placeTooltip(
   height: number,
   viewport: { width: number; height: number },
   sheet: { rect: DOMRect; mode: string | null } | null = null,
+  insets: SafeAreaInsets = NO_SAFE_AREA_INSETS,
 ): TooltipPlacement {
   const { width: vw, height: vh } = viewport;
-  const width = Math.min(TOOLTIP_WIDTH, vw - EDGE * 2);
-  const clampTop = (t: number) => Math.max(EDGE, Math.min(t, vh - height - EDGE));
-  const clampLeft = (l: number) => Math.max(EDGE, Math.min(l, vw - width - EDGE));
+  // The usable box: the viewport less the 16px edge and, under viewport-fit=cover, the notch and home indicator (#3255).
+  const minLeft = EDGE + insets.left;
+  const maxRight = vw - EDGE - insets.right;
+  const minTop = EDGE + insets.top;
+  const maxBottom = vh - EDGE - insets.bottom;
+  const width = Math.min(TOOLTIP_WIDTH, maxRight - minLeft);
+  const clampTop = (t: number) => Math.max(minTop, Math.min(t, maxBottom - height));
+  const clampLeft = (l: number) => Math.max(minLeft, Math.min(l, maxRight - width));
   const centered = clampLeft(target.left + target.width / 2 - width / 2);
 
   if (sheet) {
     if (sheet.mode !== "fullscreen") {
-      const roomLeft = sheet.rect.left - GAP - EDGE;
-      const roomRight = vw - sheet.rect.right - GAP - EDGE;
+      const roomLeft = sheet.rect.left - GAP - minLeft;
+      const roomRight = maxRight - sheet.rect.right - GAP;
       const useLeft = roomLeft >= roomRight;
       if ((useLeft ? roomLeft : roomRight) >= width) {
         return { top: clampTop(target.bottom - height), left: useLeft ? sheet.rect.left - GAP - width : sheet.rect.right + GAP, width };
       }
     }
     const above = target.top - GAP - height;
-    if (above >= EDGE) return { top: above, left: centered, width };
-    return { top: EDGE, left: centered, width, maxHeight: Math.max(0, target.top - GAP - EDGE) };
+    if (above >= minTop) return { top: above, left: centered, width };
+    return { top: minTop, left: centered, width, maxHeight: Math.max(0, target.top - GAP - minTop) };
   }
 
   const below = target.bottom + GAP;
-  if (below + height <= vh - EDGE) return { top: below, left: centered, width };
+  if (below + height <= maxBottom) return { top: below, left: centered, width };
   const above = target.top - GAP - height;
-  if (above >= EDGE) return { top: above, left: centered, width };
+  if (above >= minTop) return { top: above, left: centered, width };
   const roomBelow = vh - target.bottom;
   return { top: clampTop(roomBelow >= target.top ? below : above), left: centered, width };
 }
