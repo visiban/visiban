@@ -35,6 +35,7 @@
  *   Shortcuts        shortcuts                features/keyboard-shortcuts#keyboard-shortcuts (overlay)
  *   User menu        help/pageTopic.ts: board.overview, groups, admin.panel, else home
  *   Site admin       admin.general, admin.email, admin.users, admin.invites, admin.board-invites, admin.legacy-tokens  administration/admin-panel#...  (section headings)
+ *                    admin.backups            administration/backup-and-restore#cadence-and-off-host-copies  (Backups card, #2641)
  *   Group overview   groups.members                              (Members card heading)
  *   Not in scope     the home page (#2474) and the app shell (#2473) are outside #2593's area list. SSO/OIDC has
  *                    no UI surface in the app (configured by env vars), so it has no link.
@@ -239,6 +240,13 @@ export const HELP_TOPICS = {
     anchor: "general-and-email-sections",
     subject: "the General and Email settings",
     summary: "What the General and Email switches control.",
+  },
+  "admin.backups": {
+    path: "administration/backup-and-restore/",
+    anchor: "cadence-and-off-host-copies",
+    subject: "backing up this instance",
+    summary: "How to schedule backups and copy them off the host.",
+    linkText: "How to back up this instance",
   },
   "admin.users": {
     path: "administration/admin-panel/",
