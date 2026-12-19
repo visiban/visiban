@@ -421,11 +421,6 @@ export function childBoardPhrase(hint: ChildBoardHint): string {
   if (hint.count == null) return "Child boards";
   return `${hint.count} ${hint.count === 1 ? "child board" : "child boards"}`;
 }
-/** The View trigger's accessible name in every form (full, badge, phone). */
-export function viewTriggerName(hint: ChildBoardHint | null): string {
-  if (!hint) return "View";
-  return hint.count == null ? "View options, this board has child boards" : `View options, this board has ${childBoardPhrase(hint)}`;
-}
 /** The View trigger's tooltip; M is named only where Show as exists, which a hint implies. */
 export function viewTriggerTooltip(hint: ChildBoardHint | null): string {
   return hint ? `View options · ${childBoardPhrase(hint)} · M switches Show as` : "View";

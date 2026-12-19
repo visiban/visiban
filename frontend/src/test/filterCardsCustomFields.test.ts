@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filterCards, hasActiveClientFilters, pruneStaleCustomFields, pruneStaleFilters, pruneStaleLabelIds, pruneStaleSubColumnIds } from "../utils/filterCards";
+import { filterCards, hasActiveClientFilters, pruneStaleCustomFields, pruneStaleFilters, pruneStaleLabelIds, pruneStaleSubColumnIds, pruneStaleTrackStates } from "../utils/filterCards";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
 import type { Card } from "../types";
 
@@ -318,5 +318,20 @@ describe("filterCards — number operators (#2357)", () => {
   it("legacy equals-only and explicit eq entries still match on equality", () => {
     expect(run({ equals: "8" })).toEqual([4]);
     expect(run({ equals: "8", op: "eq" })).toEqual([4]);
+  });
+});
+
+describe("pruneStaleTrackStates (#3246)", () => {
+  it("drops trackStates when the last track is removed, and keeps the same object otherwise", () => {
+    const f = { ...EMPTY_FILTER, trackStates: ["open" as const] };
+    const pruned = pruneStaleTrackStates(f, [{ tracks: [] }, {}]);
+    expect("trackStates" in pruned).toBe(false);
+    expect(pruneStaleTrackStates(f, [{ tracks: [{}] }])).toBe(f);
+    expect(pruneStaleTrackStates(EMPTY_FILTER, [])).toBe(EMPTY_FILTER);
+  });
+  it("pruneStaleFilters applies it so a board with no tracks is not emptied", () => {
+    const f = { ...EMPTY_FILTER, trackStates: ["open" as const] };
+    const pruned = pruneStaleFilters(f, { labels: [], custom_field_definitions: [], columns: [{ tracks: [] }] });
+    expect(pruned.trackStates).toBeUndefined();
   });
 });

@@ -374,7 +374,14 @@ export function ViewToggle({
         {...(muted ? { "data-deemphasized": "true" } : {})}
         {...(tourStep ? { "data-tour-step": tourStep } : {})}
       >
-        {label}
+        {/* #3257: the active tab is bold, so every tab reserves its bold width with a hidden bold copy; a switch moves no neighbor. */}
+        {/* The bold copy is a pseudo-element, so the tab's text content stays the bare label. */}
+        <span
+          data-label={label}
+          className="inline-block after:content-[attr(data-label)] after:block after:h-0 after:overflow-hidden after:invisible after:font-bold after:not-italic"
+        >
+          {label}
+        </span>
       </button>
     </Tooltip>
   );
@@ -5198,8 +5205,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
-        {/* From 640px this row matches the Board view's (padding and height), so the tabs do not move between views. */}
-        <div data-testid="board-toolbar" className={`min-h-10 sm:min-h-12 sm:[@media(pointer:coarse)]:min-h-14 sm:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
+        {/* From 640px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
+        <div data-testid="board-toolbar" className={`min-h-10 sm:min-h-12 sm:[@media(pointer:coarse)]:min-h-14 sm:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:px-4 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>

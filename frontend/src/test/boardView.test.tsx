@@ -748,9 +748,9 @@ describe('BoardView', () => {
 
   it('renders view toggle buttons', () => {
     render(<BoardView {...defaultProps()} />)
-    expect(screen.getByText('Board')).toBeInTheDocument()
-    expect(screen.getByText('Summary')).toBeInTheDocument()
-    expect(screen.getByText('Analytics')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Board' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Summary' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analytics' })).toBeInTheDocument()
   })
 
   it('renders Live status when connected', () => {
@@ -866,13 +866,13 @@ describe('BoardView', () => {
 
   it('switches to Summary view', async () => {
     render(<BoardView {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Summary'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.getByTestId('summary-view')).toBeInTheDocument()
   })
 
   it('switches to Analytics view', async () => {
     render(<BoardView {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Analytics'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Analytics' }))
     // The view is a React.lazy chunk (#2829): it arrives after the click.
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
   })
@@ -882,7 +882,7 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     mockSetSearchParams.mockClear()
-    await userEvent.setup().click(screen.getByText('Board'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Board' }))
     const write = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
     const next = write(new URLSearchParams('view=analytics&a_days=30&a_tab=swimlanes'))
     expect([...next.keys()].filter((k) => k.startsWith('a_'))).toEqual([])
@@ -904,7 +904,7 @@ describe('BoardView', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [stalledCard] }) })
     render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
-    await user.click(screen.getByText('Analytics'))
+    await user.click(screen.getByRole('button', { name: 'Analytics' }))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     // Simulate analytics view calling onOpenCard with the card's id
     await user.click(screen.getByTestId('open-card-btn'))
@@ -923,7 +923,7 @@ describe('BoardView', () => {
   it('Escape from analytics view goes directly to board', async () => {
     render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
-    await user.click(screen.getByText('Analytics'))
+    await user.click(screen.getByRole('button', { name: 'Analytics' }))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
@@ -933,7 +933,7 @@ describe('BoardView', () => {
   it('Escape from summary view goes back to board', async () => {
     render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
-    await user.click(screen.getByText('Summary'))
+    await user.click(screen.getByRole('button', { name: 'Summary' }))
     expect(screen.getByTestId('summary-view')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
@@ -1436,6 +1436,18 @@ describe('BoardView', () => {
       expect(localStorage.getItem('board:1:filters')).toBeNull()
     })
 
+    // #3246: a ?f_tracks link on a board with no track is stale; FilterBar sees no trackStates and no card is hidden.
+    it('ignores ?f_tracks=open on a board with no track: cards still show and FilterBar sees it pruned', () => {
+      mockSearchParams = new URLSearchParams('f_tracks=open')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByText('No cards match the active filters')).not.toBeInTheDocument()
+      expect((capturedFilterBarProps.filters as { trackStates?: unknown } | undefined)?.trackStates).toBeUndefined()
+      expect(capturedFilterBarProps.filters).toBeDefined()
+    })
+
     // #2367 — the board's columns must reach the stale sub-column prune; without them every
     // remembered sub-column id looks stale and the filter silently switches itself off.
     describe('#2367 — sub-column filter', () => {
@@ -1511,7 +1523,9 @@ describe('BoardView', () => {
     // #3083 — the Sub-column and Track state filters travel in the URL.
     it('reads f_sub and f_tracks, writes them back, and removes them when cleared', () => {
       mockSearchParams = new URLSearchParams('f_sub=31,x,32&f_tracks=open,bogus')
-      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      // A board with a track: trackStates on a board with none is pruned (#3246).
+      const withTrack = makeBoard({ cards: [card] })
+      mockBoardContextValue = defaultContext({ board: { ...withTrack, columns: withTrack.columns.map((c, i) => (i === 0 ? { ...c, tracks: [{ id: 1, field_id: 41, field_uid: 'f41', name: 'Legal', position: 0 }] } : c)) } })
       capturedFilterBarProps = {}
       render(<BoardView {...defaultProps()} />)
       fireEvent.keyDown(document, { key: 'f' })
@@ -1966,20 +1980,20 @@ describe('BoardView', () => {
 
   it('switching to Summary tab calls setSearchParams with functional updater and replace: true', async () => {
     render(<BoardView {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Summary'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Summary' }))
     expect(mockSetSearchParams).toHaveBeenCalled()
   })
 
   it('switching to Analytics tab calls setSearchParams with functional updater and replace: true', async () => {
     render(<BoardView {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Analytics'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Analytics' }))
     expect(mockSetSearchParams).toHaveBeenCalled()
   })
 
   it('switching to Board tab calls setSearchParams with functional updater and replace: true', async () => {
     mockSearchParams = new URLSearchParams('view=summary')
     render(<BoardView {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Board'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Board' }))
     expect(mockSetSearchParams).toHaveBeenCalled()
   })
 
@@ -3837,6 +3851,8 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByText('Beta')).not.toBeInTheDocument()
       const analyticsBtn = screen.getByRole('button', { name: 'Analytics' })
+      // The bold-width reservation (#3257) is a CSS pseudo-element, so the text is exactly the label.
+      expect(analyticsBtn).toHaveAccessibleName('Analytics')
       expect(analyticsBtn.textContent).toBe('Analytics')
     })
 

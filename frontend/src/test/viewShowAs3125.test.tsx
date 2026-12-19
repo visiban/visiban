@@ -4,7 +4,7 @@ import BoardViewMenu from '../components/Board/BoardViewMenu'
 import KeyboardShortcutsOverlay from '../components/Board/KeyboardShortcutsOverlay'
 import * as cardsApi from '../api/cards'
 import { useChildrenLaneRollups } from '../hooks/useChildrenLaneCounts'
-import { childBoardHint, childBoardPhrase, childrenDefinition, laneWayInLine, nextShowMode, viewTriggerName, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from '../utils/childrenMode'
+import { childBoardHint, childBoardPhrase, childrenDefinition, laneWayInLine, nextShowMode, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from '../utils/childrenMode'
 
 // #3125: View › Show as, the child-board hint on the View trigger, and M.
 
@@ -16,19 +16,17 @@ describe('child-board hint helpers', () => {
     expect(childBoardHint([{ child_boards: 4 }, { child_boards: 1 }])).toEqual({ count: null })
   })
 
-  it.each<[ChildBoardHint, string, string, string, string]>([
-    [{ count: 4 }, '4 child boards', 'View options, this board has 4 child boards', 'View options · 4 child boards · M switches Show as', 'One row per parent card, with its child cards from 4 child boards in their columns.'],
-    [{ count: 1 }, '1 child board', 'View options, this board has 1 child board', 'View options · 1 child board · M switches Show as', 'One row per parent card, with its child cards from 1 child board in their columns.'],
-    [{ count: null }, 'Child boards', 'View options, this board has child boards', 'View options · Child boards · M switches Show as', 'One row per parent card, with its child cards from child boards in their columns.'],
-  ])('words %j', (hint, phrase, name, tooltip, definition) => {
+  it.each<[ChildBoardHint, string, string, string]>([
+    [{ count: 4 }, '4 child boards', 'View options · 4 child boards · M switches Show as', 'One row per parent card, with its child cards from 4 child boards in their columns.'],
+    [{ count: 1 }, '1 child board', 'View options · 1 child board · M switches Show as', 'One row per parent card, with its child cards from 1 child board in their columns.'],
+    [{ count: null }, 'Child boards', 'View options · Child boards · M switches Show as', 'One row per parent card, with its child cards from child boards in their columns.'],
+  ])('words %j', (hint, phrase, tooltip, definition) => {
     expect(childBoardPhrase(hint)).toBe(phrase)
-    expect(viewTriggerName(hint)).toBe(name)
     expect(viewTriggerTooltip(hint)).toBe(tooltip)
     expect(childrenDefinition(hint)).toBe(definition)
   })
 
   it('keeps the plain View name and tooltip with no hint', () => {
-    expect(viewTriggerName(null)).toBe('View')
     expect(viewTriggerTooltip(null)).toBe('View')
     expect(childrenDefinition(null)).toBe('One row per parent card, with its child cards from child boards in their columns.')
   })
@@ -128,16 +126,22 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
   })
 
   it.each([
-    [{ count: 4 }, false, '· 4 child boards', '4'],
-    [{ count: null }, false, '· Child boards', ''],
-    [{ count: 4 }, true, '· 4 child boards', '4'],
-    [{ count: null }, true, '· Child boards', ''],
+    [{ count: 4 }, false, '· 4 child boards', '4 child boards'],
+    [{ count: 1 }, false, '· 1 child board', '1 child board'],
+    [{ count: null }, false, '· Child boards', 'Child boards'],
+    [{ count: 4 }, true, '· 4 child boards', '4 child boards'],
+    [{ count: 1 }, true, '· 1 child board', '1 child board'],
+    [{ count: null }, true, '· Child boards', 'Child boards'],
   ])('hint %j, badge %s: full text or badge, named in every form', (hint, badge, full, count) => {
     const { trigger } = renderMenu({ childBoards: hint, childBoardsBadge: badge })
-    expect(trigger).toHaveAccessibleName(viewTriggerName(hint))
+    expect(trigger).not.toHaveAttribute('aria-label')
+    // jsdom applies no CSS, so the hidden form still counts: the name is "View", the full text, then the badge words.
+    // The exact per-width names ("View · 4 child boards", "View 4 child boards") are pinned in the e2e (#3123 spec).
+    expect(trigger).toHaveAccessibleName(`View ${full} ${count}`)
     const text = screen.getByTestId('view-child-boards-hint')
     const pill = screen.getByTestId('view-child-boards-badge')
     expect(text).toHaveTextContent(full)
+    // The visible count, then the sr-only words that keep the button's name containing its visible label (#3252).
     expect(pill.textContent).toBe(count)
     expect(within(pill).getByTestId('child-board-glyph')).toBeInTheDocument()
     // A count, not a state: never the active-filter tint.

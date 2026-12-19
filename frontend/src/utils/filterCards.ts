@@ -124,17 +124,33 @@ export function pruneStaleSubColumnIds(
   return kept.length > 0 ? { ...rest, subColumnIds: kept } : rest;
 }
 
-/** The stale-reference prunes (labels #1888, custom fields #1928, sub-columns #2367) for a board. */
+/**
+ * Drop `trackStates` when no stage on the board has tracks any more (#3246). The Track state
+ * row is only shown while the board has tracks, so a URL, saved or remembered filter that
+ * outlives the last track would reject every card with no row to clear it. Same contract as
+ * `pruneStaleSubColumnIds`: an absent key, the same object when nothing is stale.
+ */
+export function pruneStaleTrackStates(
+  filters: FilterState,
+  columns: { tracks?: unknown[] }[],
+): FilterState {
+  if ((filters.trackStates?.length ?? 0) === 0) return filters;
+  if (columns.some((c) => (c.tracks?.length ?? 0) > 0)) return filters;
+  const { trackStates: _dropped, ...rest } = filters;
+  return rest;
+}
+
+/** The stale-reference prunes (labels #1888, custom fields #1928, sub-columns #2367, track states #3246) for a board. */
 export function pruneStaleFilters(
   filters: FilterState,
   board: {
     labels: { id: number }[];
     custom_field_definitions: { id: number }[];
-    columns: { sub_columns?: { id: number }[] }[];
+    columns: { sub_columns?: { id: number }[]; tracks?: unknown[] }[];
   },
 ): FilterState {
   const pruned = pruneStaleCustomFields(pruneStaleLabelIds(filters, board.labels), board.custom_field_definitions);
-  return pruneStaleSubColumnIds(pruned, board.columns);
+  return pruneStaleTrackStates(pruneStaleSubColumnIds(pruned, board.columns), board.columns);
 }
 
 /**
