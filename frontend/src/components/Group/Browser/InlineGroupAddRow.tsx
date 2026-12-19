@@ -53,8 +53,9 @@ export default function InlineGroupAddRow({ depth, level, parentName, value, err
   const hintId = "inline-group-add-hint";
   return (
     <div
-      role="group"
-      aria-label={`New subgroup of ${parentName}`}
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-selected={false}
       className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[34px] [@media(pointer:coarse)]:min-h-11 py-1 pr-3 bg-primary-emphasis/10 text-sm"
       style={{ paddingLeft: `${12 + 24 * depth + 24}px` }}
     >

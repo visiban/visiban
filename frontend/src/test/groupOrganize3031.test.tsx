@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { Group } from '../types'
-import { resolveDrop, TOP_LEVEL_DROP_ID, HOLD_TO_DRAG_MS, HOVER_EXPAND_MS } from '../utils/groupOrganize'
+import { resolveDrop, TOP_LEVEL_DROP_ID, HOLD_TO_DRAG_MS, HOVER_EXPAND_MS, ORGANIZE_BANNER, ghostSubgroupsCaption, movingCaption } from '../utils/groupOrganize'
 import { OrganizeDnd, OrganizeDropSlot, OrganizeGrip } from '../components/Group/Browser/GroupOrganize'
 
 const grp = (over: Partial<Group>): Group => ({
@@ -71,5 +71,21 @@ describe('Organize mode pieces (#3031)', () => {
   it('renders nothing for a drop slot outside Organize mode', () => {
     const { container } = render(<OrganizeDropSlot group={team} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('Organize copy from artboard 3 (#3248)', () => {
+  it('shows the Organize banner while nothing is lifted', () => {
+    render(<OrganizeDnd groups={[team]} rows={[]} onToggle={() => {}} onDrop={() => {}}><p>tree</p></OrganizeDnd>)
+    expect(screen.getByTestId('organize-banner')).toHaveTextContent(ORGANIZE_BANNER)
+    expect(ORGANIZE_BANNER).toBe('Organize mode · you can create, move and restructure groups you administer')
+  })
+
+  it('words the moving caption and the ghost line from the levels that travel', () => {
+    expect(movingCaption('Infrastructure', 3)).toBe('Moving “Infrastructure” (3 levels with its subgroups) · Esc cancels')
+    expect(movingCaption('Leaf', 1)).toBe('Moving “Leaf” · Esc cancels')
+    expect(ghostSubgroupsCaption(3)).toBe('+ 2 levels of subgroups')
+    expect(ghostSubgroupsCaption(2)).toBe('+ 1 level of subgroups')
+    expect(ghostSubgroupsCaption(1)).toBeNull()
   })
 })

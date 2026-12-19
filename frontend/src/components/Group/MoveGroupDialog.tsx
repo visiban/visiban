@@ -97,6 +97,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     return () => { live = false; };
   }, [step, group.id, target, attempt]);
 
+  // Artboard 4's title and reasons name the new parent; Top level when the group is detached (#3247).
+  const targetName = target === null ? "the top level" : byId.get(target)?.name ?? "the new parent";
+  const oldParentName = group.parent === null ? "the top level" : byId.get(group.parent)?.name ?? "its old parent";
   const nowPath = pathWithSelf(group, byId).map((g) => g.name);
   const afterPath = [...(preview?.new_path.map((g) => g.name) ?? (target !== null && byId.get(target) ? pathWithSelf(byId.get(target)!, byId).map((g) => g.name) : [])), group.name];
   const overCap = !!preview && cards === "unassign" && preview.cards_assigned_to_losers > preview.unassign_max;
@@ -115,9 +118,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     }
   };
 
-  const accessRows: { key: Change; count: number; pill: string; words: string }[] = preview ? [
-    { key: "lost", count: preview.access.lost, pill: `−${preview.access.lost}`, words: `${preview.access.lost === 1 ? "person loses" : "people lose"} access` },
-    { key: "gained", count: preview.access.gained, pill: `+${preview.access.gained}`, words: `${preview.access.gained === 1 ? "person gains" : "people gain"} access` },
+  const accessRows: { key: Change; count: number; pill: string; words: string; reason?: string }[] = preview ? [
+    { key: "lost", count: preview.access.lost, pill: `−${preview.access.lost}`, words: `${preview.access.lost === 1 ? "person loses" : "people lose"} access`, reason: preview.access.lost > 0 ? `they only had it through ${oldParentName}` : undefined },
+    { key: "gained", count: preview.access.gained, pill: `+${preview.access.gained}`, words: `${preview.access.gained === 1 ? "person gains" : "people gain"} access`, reason: preview.access.gained > 0 ? `gain access through ${targetName}` : undefined },
     { key: "role_changed", count: preview.access.role_changed, pill: String(preview.access.role_changed), words: "change role" },
     { key: "unchanged", count: preview.access.unchanged, pill: "=", words: `${plural(preview.access.unchanged, "person", "people")} unchanged` },
   ] : [];
@@ -126,7 +129,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     <ModalWrapper
       open
       onClose={onClose}
-      title={step === "pick" ? `Move ${group.name} to…` : `Move ${group.name}?`}
+      title={step === "pick" ? `Move ${group.name} to…` : `Move “${group.name}” to ${targetName}?`}
       labelId={labelId}
       maxWidth="max-w-[640px]"
       noPadding
@@ -170,9 +173,12 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                 {preview.guard_refusal && <p id={`${labelId}-why`} role="alert" className="text-sm text-danger-on-tint">{preview.guard_refusal.detail}</p>}
                 <section aria-label="Moves with it" className="flex flex-col gap-1.5">
                   <h3 className="text-xs font-semibold text-fg-secondary">Moves with it</h3>
+                  <p className="text-sm text-fg">
+                    {preview.moves.groups > 1 ? `It moves with its ${plural(preview.moves.groups - 1, "subgroup", "subgroups")}.` : "It has no subgroups."} Nothing is deleted, and the move can be undone.
+                  </p>
                   <ListWell>
                     <p className="px-2 py-1 text-sm text-fg">
-                      {plural(preview.moves.boards, "board", "boards")} · {plural(preview.moves.groups - 1, "subgroup", "subgroups")} · {plural(preview.moves.direct_members, "direct member", "direct members")}
+                      {plural(preview.moves.boards, "board", "boards")} · {plural(preview.moves.groups, "group", "groups")} incl. this one · {plural(preview.moves.direct_members, "direct member", "direct members")}
                     </p>
                   </ListWell>
                   <p className="text-xs text-fg-tertiary">Direct (custom) access travels with the group; only inherited access changes. Subgroups can&rsquo;t be restricted: to isolate a group, move it.</p>
@@ -184,7 +190,10 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                       <div key={row.key} className="flex flex-col">
                         <div className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
-                          <span className="flex-1">{row.words}</span>
+                          <span className="flex-1">
+                            {row.words}
+                            {row.reason && <span className="text-fg-secondary"> · {row.reason}</span>}
+                          </span>
                           {row.count > 0 && (
                             <button type="button" aria-label={`See who: ${row.words}`} aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : row.key)}
                               className="text-xs text-info underline underline-offset-2 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11">
@@ -208,7 +217,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                       Cards assigned to people who lose access · {preview.cards_assigned_to_losers}
                     </h3>
                     <div role="radiogroup" aria-label="Cards assigned to people who lose access" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {([["keep_flag", "Keep and flag", "They stay assigned and show in Needs reassignment."], ["unassign", "Unassign now", "Undo puts them back."]] as const).map(([value, title, hint]) => (
+                      {([["keep_flag", "Keep assignments and flag them", "They stay assigned and show in Needs reassignment."], ["unassign", "Unassign these cards now", "Undo puts them back."]] as const).map(([value, title, hint]) => (
                         <label key={value} className={`flex flex-col gap-0.5 rounded-lg border p-3 cursor-pointer focus-within:ring-2 focus-within:ring-primary-emphasis ${cards === value ? "border-primary-emphasis bg-primary-emphasis/20" : "border-line bg-surface"}`}>
                           <input type="radio" className="sr-only" name={`${labelId}-cards`} value={value} checked={cards === value} onChange={() => setCards(value)} />
                           <span className="flex items-center gap-2 text-sm font-semibold text-fg">
@@ -221,7 +230,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                     </div>
                     {overCap && (
                       <p role="alert" className="text-xs text-danger-on-tint">
-                        One move can unassign at most {preview.unassign_max} cards. Keep and flag them instead.
+                        One move can unassign at most {preview.unassign_max} cards. Keep the assignments and flag them instead.
                       </p>
                     )}
                   </section>
@@ -240,7 +249,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
             {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, which carries this id. */}
             {!canMove && !saving && !preview?.guard_refusal && (
               <p id={`${labelId}-why`} className="text-xs text-fg-secondary">
-                {!preview ? "Move group is available once the access impact has loaded." : "Too many cards to unassign: choose Keep and flag."}
+                {!preview ? "Move group is available once the access impact has loaded." : "Too many cards to unassign: choose Keep assignments and flag them."}
               </p>
             )}
           </div>
@@ -250,9 +259,6 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               Logged in the audit trail. You can undo for 10 seconds.
             </p>
             <div className="flex gap-2">
-              {initialTarget === undefined && (
-                <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setStep("pick")}>Back</Button>
-              )}
               <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
               <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} aria-describedby={!canMove && !saving ? `${labelId}-why` : undefined} onClick={submit}>
                 {saving ? "Moving…" : "Move group"}

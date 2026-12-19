@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test'
 import { test, expect } from './fixtures/test'
 import { BOARD_LIST_ITEM } from './fixtures/board'
 import { routeAuth } from './helpers'
+import AxeBuilder from '@axe-core/playwright'
 
 // #3030: create groups in place and the New group dialog's parent picker. Data as in the Groups page spec.
 // (#3029 original note: the Groups page. A realistic tree (nesting, inherited health, direct and inherited
@@ -66,6 +67,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 
+async function noAxeViolations(page: import('@playwright/test').Page) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.length} ${v.nodes.map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`)).toEqual([])
+}
+
 const SHOTS = 'test-results/3030-shots'
 
 for (const theme of ['light', 'dark'] as const) {
@@ -88,6 +94,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tree.getByRole('treeitem', { name: /Local environments/ })).toContainText('Created')
     await box.fill('Release tool')
     await page.screenshot({ path: `${SHOTS}/03-inline-add-${theme}.png` })
+    // #3250: the open new-name row must sit in the tree as a treeitem.
+    await noAxeViolations(page)
     // Tab indents under the group just created, here a second level of the same chain.
     await page.keyboard.press('Enter')
     await expect(tree.getByRole('treeitem', { name: /Release tool/ })).toContainText('Created')
@@ -102,6 +110,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Pipelines is level 5, so the next row is level 6: the limit is named and Tab stays.
     await expect(page.getByText('Level 6 of 6 · limit')).toBeVisible()
     await page.screenshot({ path: `${SHOTS}/03-inline-add-limit-${theme}.png` })
+    await noAxeViolations(page)
     await page.keyboard.press('Tab')
     await expect(page.getByRole('textbox', { name: /New subgroup name/ })).toBeFocused()
     await page.keyboard.press('Escape')

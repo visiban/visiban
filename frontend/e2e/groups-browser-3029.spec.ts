@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/test'
 import { BOARD_LIST_ITEM } from './fixtures/board'
 import { routeAuth } from './helpers'
+import AxeBuilder from '@axe-core/playwright'
 
 // #3029: the Groups page. A realistic tree (nesting, inherited health, direct and inherited
 // admin, a navigation-only parent) so layout, wrapping and the 390px phone width are exercised.
@@ -54,6 +55,11 @@ test.beforeEach(async ({ page }) => {
 
 const SHOTS = 'test-results/3029-shots'
 
+async function noAxeViolations(page: import('@playwright/test').Page) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.length} ${v.nodes.map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`)).toEqual([])
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`browse, search and keyboard (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
@@ -64,6 +70,8 @@ for (const theme of ['light', 'dark'] as const) {
     await tree.getByRole('treeitem', { name: /^Design/ }).click()
     await expect(page.getByRole('complementary', { name: 'Design details' })).toContainText('Design reviews')
     await page.screenshot({ path: `${SHOTS}/01-browse-${theme}.png` })
+    // #3249: the selected row's Admin chip is the tinted-on-tinted case.
+    await noAxeViolations(page)
 
     // Keyboard: one tab stop, arrows move the selection, Left goes to the parent.
     await tree.getByRole('treeitem', { name: /^Design/ }).focus()
@@ -101,6 +109,35 @@ for (const theme of ['light', 'dark'] as const) {
     const results = page.getByRole('listbox', { name: 'Results' })
     await expect(results.getByRole('option', { name: /Infrastructure/ })).toBeVisible()
     await page.screenshot({ path: `${SHOTS}/07-palette-${theme}.png` })
+    // #3249: the active option's muted path text.
+    await noAxeViolations(page)
+  })
+
+  // #3249: the active option's board sublabel (muted text on the hover tint).
+  test(`command palette board result active (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/groups')
+    await expect(page.getByRole('tree', { name: 'Groups' }).getByRole('treeitem')).toHaveCount(GROUPS.length)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('design reviews')
+    const results = page.getByRole('listbox', { name: 'Results' })
+    const board = results.getByRole('option', { name: /Design reviews/ })
+    await expect(board).toBeVisible()
+    await board.hover()
+    await expect(board).toHaveAttribute('aria-selected', 'true')
+    await noAxeViolations(page)
+  })
+
+  // #3249: a level 5 row shows "Level 5 of 6"; selected, it sits on the primary tint.
+  test(`deep selected group row (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('/groups')
+    const tree = page.getByRole('tree', { name: 'Groups' })
+    await tree.getByRole('treeitem', { name: /^Backup and recovery/ }).click()
+    await expect(tree.getByRole('treeitem', { name: /^Backup and recovery/ })).toContainText('Level 5 of 6')
+    await noAxeViolations(page)
   })
 
   test(`Home: Your groups card with Starred and Recent (${theme})`, async ({ page }) => {

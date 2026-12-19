@@ -3,7 +3,7 @@ import { DndContext, DragOverlay, MeasuringStrategy, pointerWithin, useDraggable
 import type { Group } from "../../../types";
 import { GatedTouchSensor, PrimaryButtonMouseSensor } from "../../../hooks/useDragSensors";
 import { moveTargetReason, REASON_ALREADY_PARENT, subtreeHeight } from "../../../utils/groupParents";
-import { DROP_HERE, HOLD_TO_DRAG_MS, HOVER_EXPAND_MS, resolveDrop, TOP_LEVEL_DROP_ID } from "../../../utils/groupOrganize";
+import { DROP_HERE, HOLD_TO_DRAG_MS, HOVER_EXPAND_MS, ORGANIZE_BANNER, TOP_LEVEL_ZONE, ghostSubgroupsCaption, movingCaption, resolveDrop, TOP_LEVEL_DROP_ID } from "../../../utils/groupOrganize";
 import Tooltip from "../../Common/Tooltip";
 import type { VisibleRow } from "../../../utils/groupsBrowser";
 
@@ -78,13 +78,19 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
       }}
     >
       <OrganizeContext.Provider value={value}>
+        <div data-testid="organize-banner" className="mx-3 mt-2 px-3 py-1.5 rounded-lg border border-primary-emphasis bg-primary-emphasis/10 text-xs text-fg">
+          {active ? movingCaption(active.name, height) : ORGANIZE_BANNER}
+        </div>
         {active && <TopLevelZone reason={active.parent === null ? REASON_ALREADY_PARENT : null} />}
         {children}
       </OrganizeContext.Provider>
       <DragOverlay dropAnimation={null}>
         {active && (
-          <div className="inline-flex items-center gap-2 px-3 h-9 rounded-lg bg-surface text-sm font-semibold text-fg shadow-lg border border-primary-emphasis -rotate-1">
-            {active.name}
+          <div className="inline-flex items-center gap-2 px-3 min-h-9 py-1 rounded-lg bg-surface text-sm font-semibold text-fg shadow-lg border border-primary-emphasis -rotate-1">
+            <span className="flex flex-col leading-tight">
+              {active.name}
+              {ghostSubgroupsCaption(height) && <span className="text-xs font-normal text-fg-secondary">{ghostSubgroupsCaption(height)}</span>}
+            </span>
           </div>
         )}
       </DragOverlay>
@@ -96,7 +102,7 @@ function TopLevelZone({ reason }: { reason: string | null }) {
   const { setNodeRef, isOver } = useDroppable({ id: TOP_LEVEL_DROP_ID, disabled: reason !== null });
   return (
     <div ref={setNodeRef} data-testid="top-level-drop" className={`sticky top-0 z-10 mx-3 my-2 h-10 flex items-center gap-2 px-3 border border-dashed rounded-lg text-sm text-fg-secondary ${isOver && !reason ? "border-primary-emphasis bg-primary-emphasis/10" : "border-line-boundary bg-surface"}`}>
-      Top level
+      {TOP_LEVEL_ZONE}
       {reason ? <span className="text-xs text-fg-tertiary">{reason}</span> : isOver && <span className="text-xs font-semibold text-info-on-tint">{DROP_HERE}</span>}
     </div>
   );
@@ -146,7 +152,7 @@ export function OrganizeDropSlot({ group }: { group: Group }) {
   if (!ctx) return null;
   return (
     <span ref={ref} className="contents">
-      {ctx.active && reason && <span className="ml-2 text-xs text-fg-tertiary whitespace-nowrap">{reason}</span>}
+      {ctx.active && reason && <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{reason}</span>}
       {ctx.active && !reason && ctx.overId === String(group.id) && (
         <span className="ml-2 text-xs font-semibold text-info-on-tint whitespace-nowrap">{DROP_HERE}</span>
       )}

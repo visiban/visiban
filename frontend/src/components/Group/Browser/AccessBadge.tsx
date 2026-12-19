@@ -10,11 +10,13 @@ function ShieldGlyph() {
 /**
  * The tag family (#3029, `status-and-feedback.md` § Badges): solid for a role
  * held directly on this group, dashed for one inherited from a parent. Tags
- * take the artboard's `rounded` shape, unlike status pills.
+ * take the artboard's `rounded` shape, unlike status pills. The direct chip's
+ * text is `text-fg`, not `text-info-on-tint`: the chip's own tint stacks on the
+ * selected row's tint, and the info token fell to 3.92:1 light / 4.35:1 dark there (#3249).
  */
 export default function AccessBadge({ variant, label, title }: { variant: "direct" | "inherited"; label: string; title?: string }) {
   const tone = variant === "direct"
-    ? "bg-primary-emphasis/20 text-info-on-tint border border-transparent"
+    ? "bg-primary-emphasis/20 text-fg border border-transparent"
     : "border border-dashed border-line-boundary text-fg-secondary";
   return (
     <span title={title} data-access={variant} className={`inline-flex items-center gap-1 h-5 px-1.5 rounded text-xs font-semibold whitespace-nowrap ${tone}`}>

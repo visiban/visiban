@@ -215,7 +215,7 @@ export default function GroupTree({
                 </span>
               )}
               {depth >= MAX_GROUP_LEVEL - 2 && !navOnly && (
-                <span className="ml-2 text-xs text-fg-tertiary whitespace-nowrap">{`Level ${depth + 1} of ${MAX_GROUP_LEVEL}`}</span>
+                <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{`Level ${depth + 1} of ${MAX_GROUP_LEVEL}`}</span>
               )}
               {created && <span className="ml-2 text-xs font-semibold text-success-on-tint whitespace-nowrap">Created</span>}
               {rowActions?.(row)}
