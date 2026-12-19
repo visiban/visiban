@@ -20,6 +20,8 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 ### `GET /api/v1/boards/`
 List all boards accessible to the current user.
 
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `description`, `owner`, `group`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, `allow_assignee_override`, `export_min_role`, `card_density`, `show_wip_at_limit`, `always_show_column_rules`, `show_row_chip_field_names`, `lane_details_cap`, `created_at`, `updated_at`, `health_status`, `health_status_changed_at`, `health_status_changed_by`, `health_status_note`, `default_preset`, `health_review_days`, `health_auto_enabled`, `health_off_track_cards`, `computed_health_status`, `health_computed_at`, `health_computed_counts`, `swimlane_rollup_field`, `commitment_column_uid`, `time_zone`, `cards_can_have_children`, `default_child_board`, `parent_name_singular`, `parent_name_plural`, `weight_limits_suspended`. Any other value is ignored and the default order applies.
+
 **Query parameters**
 
 | Parameter | Description |
@@ -2630,6 +2632,8 @@ Column objects include a read-only `uid`, a stable 16-character hex identifier t
 ### `GET /api/v1/boards/{id}/columns/`
 List all columns on the board in position order. Available to all board members.
 
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `position`, `color`, `wip_limit`, `weight_limit`, `allow_card_creation`, `is_done`, `policy`, `sub_columns`, `stage_tracks`, `entry_enforcement`, `entry_requirements`, `staleness_threshold_days`, `never_stale`. Sorting by `sub_columns`, `stage_tracks` or `entry_requirements` repeats a column once per related row (a column with two sub-columns appears twice); these fields are kept only for backward compatibility. Any other value is ignored and the default order applies.
+
 Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
 
 ### `GET /api/v1/boards/{id}/columns/{col_id}/`
@@ -2908,6 +2912,8 @@ Swimlane objects include a `uid` field — stable across renames, read-only.
 ### `GET /api/v1/boards/{id}/swimlanes/`
 List all swimlanes on the board in position order. Available to all board members. `admin` and `site_admin` roles see `contact_email` and `notes`; all other roles receive swimlane objects without those fields.
 
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `contact_email`, `notes`, `position`, `color`, `is_collapsed`, `created_at`, `custom_field_values`, `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `health_status`, `computed_health_status`, `health_computed_at`, `health_computed_counts`, `default_team`, `health_status_changed_at`, `health_status_changed_by`, `health_status_note`. `contact_email` and `notes` are accepted for `admin` and `site_admin` only; for any other role they are ignored, like the fields themselves are omitted from the payload. Sorting by `custom_field_values` repeats a swimlane once per stored value; it is kept only for backward compatibility. Any other value is ignored and the default order applies.
+
 Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
 
 ### `GET /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
@@ -3090,6 +3096,8 @@ Label objects include a `uid` field — stable across renames, read-only.
 
 ### `GET /api/v1/boards/{id}/labels/`
 List board labels. Available to all board members.
+
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `color`. Any other value is ignored and the default order applies.
 
 Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
 
@@ -3422,6 +3430,8 @@ An optional, **display-only** color per choice on a `"dropdown"` or `"multi_sele
 ### `GET /api/v1/boards/{id}/custom-fields/`
 List the board's custom field definitions in `position` order. Available to **all board members, including viewers**, who need the schema to read the values they already see. Paginated with the project-wide offset pagination.
 
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days`, `created_at`, `is_dimension`, `choice_resolutions`, `field_set`. Any other value is ignored and the default order applies.
+
 ### `GET /api/v1/boards/{id}/custom-fields/{field_id}/`
 Get a single definition. Available to all board members.
 
@@ -3533,6 +3543,8 @@ definition carries a read-only `field_set` (the set's `id`, or `null`).
 
 ### `GET /api/v1/boards/{id}/field-sets/`
 List the board's sets in position order. Any role with access to the board. Not paginated.
+
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `description`, `position`, `default_size`, `scope`, `swimlanes`, `created_at`. Sorting by `swimlanes` repeats a field set once per swimlane it applies to; it is kept only for backward compatibility. Any other value is ignored and the default order applies.
 
 ### `POST /api/v1/boards/{id}/field-sets/`
 Create a set, appended to the end. Requires board admin (a lower role gets `403`, checked
@@ -3667,6 +3679,8 @@ they can already see. This lists the schema regardless of `is_admin_only`; it is
 *values* that are withheld from non-admins, not the field's existence. Paginated with the
 project-wide offset pagination.
 
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `band_visibility`, `created_at`. Any other value is ignored and the default order applies.
+
 ### `GET /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Get a single definition. Available to all board members. A definition `id` belonging to
 another board returns `404 Not Found`.
@@ -3745,7 +3759,7 @@ Per-board definitions of a number the swimlane band shows for each row: an aggre
 
 **Limits:** at most **8** swimlane values and, separately, at most **8** Summary widgets per board. `placement` is fixed when a definition is created, so a definition cannot move between the two caps.
 
-The list is unpaginated (at most 16 rows) and always in position order; `?ordering=` is not accepted. Both placements share one position space: `reorder/` may list the definitions of one placement only, and the others keep their relative order after them.
+The list is unpaginated (at most 16 rows) and always in position order; `?ordering=` is ignored, here and in the published schema. Both placements share one position space: `reorder/` may list the definitions of one placement only, and the others keep their relative order after them.
 
 | Field | Type | Read-only | Description |
 |---|---|---|---|

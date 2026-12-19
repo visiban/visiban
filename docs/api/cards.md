@@ -1049,7 +1049,7 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 | `imported_from_username` | string \| `null` | *Since 1.2.* Read-only. `null` unless the comment was created by a JSON or Trello board import; then `author` is the importing user and this is the author name the source named (a JSON file's `author`, a Trello member's display name; `""` when it named nobody). Comments imported by earlier versions carry `null`. See [Imported history](../features/card-history.md#imported-history) |
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/comments/`
-Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
 **Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
 
@@ -1060,7 +1060,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 ```
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
-*Since 1.3* (#3136). Edit your own comment. **Minimum role: Collaborator**, and only the comment's author. The moderator entitlement and the admin role do not extend to editing someone else's comment.
+*Since 1.3* (#3136). Edit your own comment. **Minimum role: Collaborator**, and only the comment's author. The moderator entitlement and the admin role do not extend to editing someone else's comment. Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1129,7 +1129,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 ```
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
-Upload an attachment (`multipart/form-data`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Upload an attachment (`multipart/form-data`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); the request has no effect.
 
 | Form field | Type | Required | Description |
 |---|---|---|---|
@@ -1231,7 +1231,7 @@ Delete an attachment. **Minimum role: Collaborator.** Collaborators may delete o
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT`. **Minimum role: Collaborator.** Anyone with that role may pin or unpin any file. Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
+Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT`. **Minimum role: Collaborator.** Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved. Anyone with that role may pin or unpin any file. Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1313,7 +1313,7 @@ Returns `201` with the link object, writes a `reference_added` [history entry](#
 | `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
 | `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits.md)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
 | `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
-| `404` | No access to the board, or the card is not on it |
+| `404` | No access to the board, the card is not on it, or the card is archived (*since 1.3*, #1957); nothing is saved |
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -1331,7 +1331,7 @@ Returns `200` with the link object. Each part that changes writes one `reference
 |---|---|
 | `400` | Invalid field |
 | `403` | Viewer; or editing someone else's link without moderator rights (`{"detail": "You can only edit your own links and files."}`); or public demo |
-| `404` | No access to the board, or the card or link is not there |
+| `404` | No access to the board, the card or link is not there, or the card is archived (*since 1.3*, #1957); nothing is saved |
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -1438,7 +1438,7 @@ blocker does **not** count toward `blocker_count`.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/relations/`
 
-Link this card to another card on the same board. **Minimum role: Member.** Returns `404 Not Found` if the card in the URL was deleted concurrently; nothing is saved.
+Link this card to another card on the same board. **Minimum role: Member.** Returns `404 Not Found` if the card in the URL was deleted concurrently, or is archived (*since 1.3*, #1957); nothing is saved. A relation can be removed from an archived card.
 
 One tier stricter than the checklist and comment endpoints, which admit
 collaborators: a relation changes how a *different* card reads for everyone on
@@ -1528,7 +1528,7 @@ one. The rules:
 ### `POST /api/v1/boards/{board_id}/cards/{id}/parent/`
 
 Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
-`201` returns `{"parent_id", "child_id"}`. Refusals are `400` with a `code`:
+`201` returns `{"parent_id", "child_id"}`. Returns `404 Not Found` if this card is archived (*since 1.3*, #1957); nothing is saved. Refusals are `400` with a `code`:
 
 | `code` | Meaning |
 |---|---|
@@ -1543,7 +1543,7 @@ Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`
 
-Remove this card's parent link. `204`, or `404` when it has none. The server
+Remove this card's parent link. `204`, or `404` when it has none. Allowed on an archived card. The server
 remembers the pair, so the card can be linked back to the same parent even
 while that parent is archived (see `parent_archived` above). The record has no
 API, export or event of its own; linking the pair again clears it, and
@@ -1773,7 +1773,7 @@ Empty lists and `null`s when this card's board cannot have children.
 plans the child again. `200` returns
 `{"needed_at_column", "planned", "planned_released_at"}`.
 
-- **Roles:** `member` or higher on this card's board (`403` below that).
+- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived (*since 1.3*, #1957); nothing is saved.
 - **A column** also needs `member` or higher on the parent's board (a viewer there may only set Now), must come after the
   parent's current column, and the card must be in its board's first column.
   Every refusal is `400` keyed `needed_at_column` and names no column.
@@ -2001,7 +2001,7 @@ sent when a child changes a rollup state (#2210), and `card.children_bulk_change
 List checklist items.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/`
-Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
 **Request** `{ "text": "Write tests" }`
 
@@ -2012,7 +2012,7 @@ Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if
 ```
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
-Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
+Update an item (e.g. check/uncheck). **Minimum role: Collaborator.** Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved. Deleting an item stays allowed.
 
 > **Concurrent card delete:** if the card is deleted while the request is in flight, the response is `404 Not Found` and the change is not saved.
 
@@ -2026,7 +2026,7 @@ Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
 Delete a checklist item. **Minimum role: Collaborator.** Same ownership gate as `PATCH` above. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/reorder/`
-Reorder checklist items on a card. **Minimum role: Collaborator.** Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the whole list's display order, not one item's content, so any collaborator+ may reorder whoever created each item. *(Since 1.2, #1292.)* Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Reorder checklist items on a card. **Minimum role: Collaborator.** Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the whole list's display order, not one item's content, so any collaborator+ may reorder whoever created each item. *(Since 1.2, #1292.)* Returns `404 Not Found` if the card was deleted concurrently, or is archived (*since 1.3*, #1957); the request has no effect.
 
 **Request** `{ "order": [17, 21, 19] }`. `order` must be **exactly** this card's current checklist item IDs: every item once, no duplicates, no ID from another card. A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns the reordered list (same shape as `GET`).
 

@@ -410,6 +410,23 @@ class BoardViewSet(
     viewsets.ModelViewSet,
 ):
     """CRUD endpoints for boards, scoped to boards the requesting user has access to."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "description", "owner", "group", "staleness_threshold_days", "stale_warning_pct",
+        "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits",
+        "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit",
+        "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at",
+        "updated_at", "health_status", "health_status_changed_at", "health_status_changed_by",
+        "health_status_note", "default_preset", "health_review_days", "health_auto_enabled",
+        "health_off_track_cards", "computed_health_status", "health_computed_at", "health_computed_counts",
+        "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children",
+        "default_child_board", "parent_name_singular", "parent_name_plural", "weight_limits_suspended",
+    ]
+
 
     # Constrains the router-generated `pk` regex to digits, so a non-numeric
     # board id 404s at URL resolution instead of reaching the view and raising

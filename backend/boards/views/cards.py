@@ -2340,6 +2340,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Viewers cannot comment (collaborators and above may).",
                 response=inline_serializer(name="CommentViewerDenied", fields={"detail": serializers.CharField()}),
             ),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["post", "get"])
@@ -2362,7 +2363,7 @@ class CardViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             # Hold the card row for the whole write (#1587): a delete that
             # committed first answers 404 here; one that starts later waits.
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             # Counted under the card lock, before the insert (#2376).
             refused = _per_card_cap_error(
                 CardComment.objects.filter(card_id=card.pk), "COMMENT_MAX_PER_CARD",
@@ -2506,7 +2507,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Not the comment's author, or a viewer.",
                 response=inline_serializer(name="CommentEditDenied", fields={"detail": serializers.CharField()}),
             ),
-            404: OpenApiResponse(description="No such comment on this card."),
+            404: OpenApiResponse(description="No such comment on this card, or the card is archived (since 1.3)."),
         },
     )
     @delete_comment.mapping.patch
@@ -2533,7 +2534,7 @@ class CardViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         new_body = serializer.validated_data["body"]
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             # Re-read under the card lock: a concurrent delete or edit that
             # committed first decides what "the old body" is, so a mention is
             # never notified twice by two racing edits.
@@ -2640,6 +2641,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 ),
             ),
             429: OpenApiResponse(description="Upload rate limit exceeded (`attachment_upload` scope, since 1.3)."),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
             403: OpenApiResponse(
                 description="Viewers cannot upload attachments, or uploads are disabled site-wide.",
                 response=inline_serializer(
@@ -2724,7 +2726,8 @@ class CardViewSet(viewsets.ModelViewSet):
         file.seek(0)
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
-            card_services.lock_card_for_write(card.pk)
+            # An archived card takes no new attachment (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Per-card quotas (#2007), read under that lock so concurrent
             # uploads to one card are counted one after the other.
             over_quota = _attachment_quota_error(card.pk, file.size)
@@ -2814,7 +2817,10 @@ class CardViewSet(viewsets.ModelViewSet):
             "moderator rights. `url` is refused: replace a file by uploading a new one."
         ),
         request=CardItemPatchSerializer,
-        responses={200: CardAttachmentSerializer},
+        responses={
+            200: CardAttachmentSerializer,
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
     )
     @delete_attachment.mapping.patch
     def patch_attachment(self, request, board_pk=None, pk=None, attachment_pk=None):
@@ -2837,7 +2843,7 @@ class CardViewSet(viewsets.ModelViewSet):
         if refused is not None:
             return refused
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             attachment = get_object_or_404(
                 CardAttachment.objects.select_related("uploaded_by").select_for_update(of=("self",)),
                 pk=attachment_pk, card=card,
@@ -2876,6 +2882,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Invalid body, or the card is at its link cap (`code`: `reference_quota_exceeded`).",
             ),
             403: OpenApiResponse(description="Viewers cannot add links."),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["get", "post"], url_path="references")
@@ -2895,7 +2902,7 @@ class CardViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             # Counted under the card lock, before the insert, so two concurrent
             # adds cannot both take the last slot (#2376 pattern).
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             refused = _per_card_cap_error(
                 CardReference.objects.filter(card_id=card.pk), "REFERENCE_MAX_PER_CARD",
                 REFERENCE_QUOTA_EXCEEDED,
@@ -2924,7 +2931,10 @@ class CardViewSet(viewsets.ModelViewSet):
         ),
         methods=["PATCH"],
         request=CardItemPatchSerializer,
-        responses={200: CardReferenceSerializer},
+        responses={
+            200: CardReferenceSerializer,
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
     )
     @extend_schema(
         summary="Remove a link from a card",
@@ -2968,7 +2978,7 @@ class CardViewSet(viewsets.ModelViewSet):
         if refused is not None:
             return refused
         with transaction.atomic():
-            card_services.lock_card_for_write(card.pk)
+            card_services.lock_card_for_annotation_write(card.pk)
             reference = get_object_or_404(
                 CardReference.objects.select_related("created_by").select_for_update(of=("self",)),
                 pk=reference_pk, card=card,
@@ -3007,6 +3017,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 description="Viewers cannot add checklist items.",
                 response=inline_serializer(name="ChecklistViewerDenied", fields={"detail": serializers.CharField()}),
             ),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
         },
     )
     @action(detail=True, methods=["get", "post"], url_path="checklist")
@@ -3046,7 +3057,8 @@ class CardViewSet(viewsets.ModelViewSet):
         position = len(card.checklist_items.all())
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
-            card_services.lock_card_for_write(card.pk)
+            # An archived card takes no new checklist item (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Counted under the card lock, before the insert (#2376); not the
             # prefetched ``position`` above, which was read before the lock.
             refused = _per_card_cap_error(
@@ -3077,7 +3089,7 @@ class CardViewSet(viewsets.ModelViewSet):
         summary="Update a checklist item",
         methods=["PATCH"],
         request=CardChecklistSerializer,
-        responses=CardChecklistSerializer,
+        responses={200: CardChecklistSerializer, 404: OpenApiResponse(description="Card or item not found on this card, or the card is archived (since 1.3)."),},
     )
     @extend_schema(summary="Delete a checklist item", methods=["DELETE"], responses={204: None})
     @action(detail=True, methods=["patch", "delete"], url_path=r"checklist/(?P<item_pk>[0-9]+)")
@@ -3120,8 +3132,9 @@ class CardViewSet(viewsets.ModelViewSet):
                 _broadcast.record_board_event(board_id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
             return Response(status=status.HTTP_204_NO_CONTENT)
         with transaction.atomic():
-            # May insert a card-FK activity row below (#1587).
-            card_services.lock_card_for_write(card.pk)
+            # May insert a card-FK activity row below (#1587). An archived
+            # card's items cannot be edited, only deleted (#1957).
+            card_services.lock_card_for_annotation_write(card.pk)
             # Build the PATCH from the row as it is under the card lock (#2196).
             # The serializer saves every field of its instance, not only the
             # ones the request sent, so an instance read before the lock would
@@ -3176,7 +3189,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 ),
             },
         ),
-        responses=CardChecklistSerializer(many=True),
+        responses={200: CardChecklistSerializer(many=True), 404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3).")},
     )
     @action(detail=True, methods=["post"], url_path="checklist/reorder")
     def checklist_reorder(self, request, board_pk=None, pk=None):
@@ -3205,6 +3218,9 @@ class CardViewSet(viewsets.ModelViewSet):
             order, existing_ids, item_label="checklist item", scope_label="this card",
         )
         with transaction.atomic():
+            # Reordering is an edit: refused on an archived card (#1957), and
+            # the card row is held so an archive cannot commit mid-write.
+            card_services.lock_card_for_annotation_write(card.pk)
             # Single-pass bulk_update suffices here — unlike Column/Swimlane,
             # CardChecklist has no unique_together(card, position) to violate
             # mid-update, so there's no need for the two-pass high-then-final
@@ -3296,7 +3312,10 @@ class CardViewSet(viewsets.ModelViewSet):
     @extend_schema(
         methods=["POST"],
         request=CardRelationCreateSerializer,
-        responses={201: CardRelationSerializer},
+        responses={
+            201: CardRelationSerializer,
+            404: OpenApiResponse(description="Card or target not found on this board, or the card is archived (since 1.3)."),
+        },
         description=(
             "Link this card to another card on the same board. Minimum role: "
             "member. Cross-board targets, self-relations, duplicates and "
@@ -3388,20 +3407,25 @@ class CardViewSet(viewsets.ModelViewSet):
                     # Not a usable id — the serializer will reject it in a
                     # moment; locking only the card in the URL is enough.
                     pass
-                locked_ids = list(
+                locked_rows = dict(
                     Card.objects.select_for_update()
                     .filter(board=board, pk__in=sorted(lock_ids))
                     .order_by("pk")
-                    .values_list("pk", flat=True)
+                    .values_list("pk", "archived_at")
                 )
                 # The card in the URL was deleted after the lookup above
                 # (#1587): answer 404 now rather than insert a relation whose
                 # deferred FK fails at COMMIT. A vanished *target* needs no
                 # check here — the serializer's board-scoped lookup rejects it.
-                if card.pk not in locked_ids:
+                if card.pk not in locked_rows:
                     raise CardNotFound()
-            elif not Card.objects.filter(pk=card.pk).exists():
-                # Same answer on a backend without row locks.
+                # An archived card takes no new relation (#1957); the target
+                # side is refused by the serializer (`archived_card`).
+                if locked_rows[card.pk] is not None:
+                    raise CardNotFound()
+            elif not Card.objects.filter(pk=card.pk, archived_at__isnull=True).exists():
+                # Same answer on a backend without row locks, for a deleted
+                # or an archived card (#1957).
                 raise CardNotFound()
 
             serializer.is_valid(raise_exception=True)
@@ -3519,7 +3543,8 @@ class CardViewSet(viewsets.ModelViewSet):
         description=(
             "Link this card (the child) to a parent card on another board. "
             "Minimum role: member on BOTH boards. A parent id that is missing or "
-            "on a board the caller cannot open is a 404, identical in both cases. "
+            "on a board the caller cannot open is a 404, identical in both cases; "
+            "so is an archived child card (since 1.3). "
             "Two-tier, already-linked, archived-parent, other-child-board and "
             "100-children refusals are 400s carrying a `code`. An archived parent "
             "(`parent_archived`) still accepts a card that was linked to it and "
@@ -3568,9 +3593,12 @@ class CardViewSet(viewsets.ModelViewSet):
             "CardNeededUpdate",
             fields={"needed_at_column": serializers.IntegerField(allow_null=True)},
         ),
-        responses={200: OpenApiResponse(description=(
-            "`{needed_at_column, planned, planned_released_at}` after the change."
-        ))},
+        responses={
+            200: OpenApiResponse(description=(
+                "`{needed_at_column, planned, planned_released_at}` after the change."
+            )),
+            404: OpenApiResponse(description="Card not found on this board, or the card is archived (since 1.3)."),
+        },
         description=(
             "Change this child card's Needed (#2371, since 1.3): `null` is Now, a column id "
             "plans the child for when its parent reaches that column. Minimum role: member "

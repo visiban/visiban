@@ -137,6 +137,15 @@ def broadcast_requirement_columns(board_id, column_ids, actor_id):
 
 class CustomFieldSetViewSet(viewsets.ModelViewSet):
     """CRUD for a board's custom field sets; writes require the admin role."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "description", "position", "default_size", "scope", "swimlanes", "created_at",
+    ]
+
 
     lookup_value_regex = r"\d+"
     permission_classes = [

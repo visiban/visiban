@@ -26,6 +26,8 @@ Click **Archive card** in the card detail panel to hide a card from the board. I
 
 **Permission:** member role or higher, for both archiving and unarchiving. Viewers and collaborators cannot.
 
+**An archived card takes no new content.** You cannot add comments, attachments, checklist items, relations or links (the Links and files section) to an archived card, edit its comments, attachments, checklist or links, link it to a parent or change its Needed; restore it first. You can still remove them: delete a comment, an attachment, a checklist item, a relation or a link, or unlink its parent or a child, with the same permissions as on an active card. *Changed in 1.3 (#1957).* The web app never offers these actions on an archived card, so only direct API clients notice.
+
 ## Real-time sync
 
 Archive and unarchive events are broadcast to all board members over WebSockets:

@@ -58,6 +58,17 @@ from ._helpers import (
 
 class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     """CRUD for a board's swimlane custom field definitions; writes need admin."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "field_type", "choices_json", "position", "show_on_row", "is_admin_only",
+        "is_required", "help_text", "number_prefix", "number_suffix", "number_decimals", "choice_colors",
+        "number_style", "band_visibility", "created_at",
+    ]
+
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment: without
     # it a non-numeric id is a 500 rather than a 404.

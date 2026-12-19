@@ -175,13 +175,13 @@ class ChecklistOldValuesReadUnderLockTests(TestCase):
         """PATCH while a 'concurrent' request commits `racing_update` just as the lock is taken."""
         from boards.services import cards as card_services
 
-        real_lock = card_services.lock_card_for_write
+        real_lock = card_services.lock_card_for_annotation_write
 
         def lock_then_race(card_id):
             real_lock(card_id)
             CardChecklist.objects.filter(pk=self.item.pk).update(**racing_update)
 
-        with patch("boards.views.cards.card_services.lock_card_for_write", side_effect=lock_then_race):
+        with patch("boards.views.cards.card_services.lock_card_for_annotation_write", side_effect=lock_then_race):
             with self.captureOnCommitCallbacks(execute=True):
                 r = self.client.patch(self.item_url, body, format="json")
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)

@@ -157,6 +157,47 @@ _SET_COLLAPSED_DEPRECATED_SCHEMA = _set_collapsed_schema(
 )
 class SwimlaneViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for swimlanes on a board; write operations require admin role."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    # ``contact_email`` and ``notes`` are sortable by board admins only, mirroring
+    # the serializer split below (a sort order would otherwise leak the PII a
+    # non-admin's payload omits). An unresolved role gets the restricted list.
+    ORDERING_FIELDS_PUBLIC = [
+        "id",
+        "uid",
+        "name",
+        "position",
+        "color",
+        "is_collapsed",
+        "created_at",
+        "custom_field_values",
+        "wip_limit",
+        "weight_limit",
+        "limit_enforcement",
+        "limit_column_ids",
+        "health_status",
+        "computed_health_status",
+        "health_computed_at",
+        "health_computed_counts",
+        "default_team",
+        "health_status_changed_at",
+        "health_status_changed_by",
+        "health_status_note",
+    ]
+    ORDERING_FIELDS_ADMIN = [*ORDERING_FIELDS_PUBLIC, "contact_email", "notes"]
+
+    @property
+    def ordering_fields(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.ORDERING_FIELDS_ADMIN
+        _, role = self._board_and_role()
+        if role in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            return self.ORDERING_FIELDS_ADMIN
+        return self.ORDERING_FIELDS_PUBLIC
+
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment.
     lookup_value_regex = r"\d+"
