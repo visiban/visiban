@@ -175,7 +175,7 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     // The footer pads past the home indicator, its py-4 floor kept.
     expect(await pad(page, 'parent-picker-footer', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
 
-    // Keyboard up: only visualViewport shrinks (see card-parent-link-2441.spec.ts). Soft-keyboard insets are #3256.
+    // Keyboard up: only visualViewport shrinks (see card-parent-link-2441.spec.ts). The footer's inset with the keyboard up is e2e/soft-keyboard-insets-3256.spec.ts.
     await page.evaluate(() => {
       const vv = window.visualViewport!
       Object.defineProperty(vv, 'height', { configurable: true, get: () => 420 })
