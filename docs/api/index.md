@@ -199,6 +199,12 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 | `GET /groups/{id}/invite-links/` and `GET /groups/{id}/labels/` | Bare JSON array, not paginated and not capped. Invite links hold at most 5 active shareable links and 50 pending emailed invites per group, but also every consumed or expired link, so the list grows with use; labels grow only as admins add them. Since 1.3, `GET /groups/{id}/invite-links/paged/` and `GET /groups/{id}/labels/paged/` return the same rows in the standard envelope |
 | Small, bounded lists (board saved filters; `GET /users/` (search, capped at 10 rows); sample boards and templates; notifications; personal access tokens; connected accounts; a card's checklist and relations) | Bare JSON array, not paginated |
 
+### Ordering
+
+The standard list endpoints accept `?ordering=<field>`, with a leading `-` for descending: `GET /api/v1/boards/` and `/groups/`, and the lists under `/api/v1/boards/{id}/` for `columns`, `swimlanes`, `labels`, `custom-fields`, `field-sets` and `swimlane-custom-fields`. Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [Cards](cards.md). A value that is not listed (or not a field) is ignored, not an error, and the endpoint's default order applies. Several fields can be comma-separated (`?ordering=color,-name`).
+
+The set is fixed per endpoint: a field added to a response later is not sortable unless this documentation lists it. Fields that work today stay accepted for all of 1.x. Lists that always return a fixed order (for example computed values) ignore the parameter.
+
 ### Maintenance mode (503)
 
 > **Added in 1.2**

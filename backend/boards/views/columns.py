@@ -44,6 +44,17 @@ from ._helpers import (
 )
 class ColumnViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for columns on a board; write operations require admin role."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "position", "color", "wip_limit", "weight_limit", "allow_card_creation",
+        "is_done", "policy", "sub_columns", "stage_tracks", "entry_enforcement", "entry_requirements",
+        "staleness_threshold_days", "never_stale",
+    ]
+
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment.
     lookup_value_regex = r"\d+"

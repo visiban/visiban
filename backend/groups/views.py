@@ -674,6 +674,17 @@ class GroupMovePreviewThrottle(FailOpenUserRateThrottle):
 @extend_schema_view(list=extend_schema(parameters=[_GROUPS_STARRED_PARAMETER]))
 class GroupViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for groups, scoped to groups the requesting user is a member of."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "name", "description", "owner", "parent", "created_at", "default_board_member_role",
+        "allowed_priorities", "labels", "health_status", "health_status_changed_at",
+        "health_status_changed_by", "health_status_note", "health_review_days",
+    ]
+
 
     # Groups are only ever addressed by integer pk (no slug/uid lookup field
     # exists or is exposed to clients). Constraining the router's pk segment

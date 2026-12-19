@@ -25,6 +25,15 @@ from ._helpers import (
 
 class LabelViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for labels on a board; write operations require admin role."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "color",
+    ]
+
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment.
     lookup_value_regex = r"\d+"

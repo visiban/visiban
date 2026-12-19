@@ -60,6 +60,18 @@ from ._helpers import (
 
 class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     """CRUD for a board's custom field definitions; writes require admin role."""
+    # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
+    # fallback honored before this was explicit, so behavior is unchanged; a
+    # serializer field added later is NOT sortable until it is listed here.
+    # Never narrow it in a 1.x release (the parameter is public API); see
+    # docs/api/index.md (Ordering) and each list endpoint.
+    ordering_fields = [
+        "id", "uid", "name", "field_type", "choices_json", "position", "show_on_card", "is_required",
+        "help_text", "number_prefix", "number_suffix", "number_decimals", "choice_colors", "number_style",
+        "threshold_direction", "threshold_warn", "threshold_alert", "threshold_warn_days",
+        "threshold_alert_days", "created_at", "is_dimension", "choice_resolutions", "field_set",
+    ]
+
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment.
     lookup_value_regex = r"\d+"
