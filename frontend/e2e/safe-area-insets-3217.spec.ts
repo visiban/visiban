@@ -184,6 +184,38 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     expect(cancelUp.y + cancelUp.height).toBeLessThanOrEqual(420)
   })
 
+  test('a sticky SaveBar and the Groups phone New group bar sit flush with the screen bottom: the frame padding below them is cancelled', async ({ page }) => {
+    // Both bars pad the home-indicator inset themselves; a sticky bar cannot pass its containing block, so the shell
+    // frame's own max(floor, inset) bottom padding must be cancelled or the inset doubles below the bar.
+    const scrollEnd = () => page.evaluate(() => { document.querySelectorAll('main').forEach((m) => { m.scrollTop = m.scrollHeight }) })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/settings')
+    await expect(page.getByLabel('First name')).toBeVisible({ timeout: 10_000 })
+    await page.getByLabel('First name').fill('Zed3217')
+    const bar = page.getByRole('status').filter({ hasText: 'unsaved profile changes' }).locator('..')
+    await expect(bar).toBeVisible()
+    await scrollEnd()
+    expect(Math.round((await bar.boundingBox())!.y + (await bar.boundingBox())!.height)).toBe(844)
+
+    const mk = (id: number, name: string) => ({
+      id, name, parent: null, parent_name: null, owner: BOARD_USER, description: '', member_preview: [], member_count: 1, board_count: 0,
+      subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true, health_status: null, effective_health_status: null,
+      health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null,
+      health_review_due_at: null, shared_labels: [], allowed_priorities: [], default_board_member_role: 'member', created_at: '2024-01-01T00:00:00Z',
+      current_user_role: 'admin', current_user_role_source: null,
+    })
+    const list = [mk(1, 'Acme'), mk(2, 'Design')]
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 2, results: list }) }))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) }))
+    await page.routeWebSocket(/\/ws\//, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+    await page.goto('/groups')
+    const newGroup = page.getByRole('button', { name: '+ New group' })
+    await expect(newGroup).toBeVisible({ timeout: 10_000 })
+    await scrollEnd()
+    const gb = (await newGroup.locator('..').boundingBox())!
+    expect(Math.round(gb.y + gb.height)).toBe(844)
+  })
+
   test('the Admin Transfer dialog pads the bottom inset once: nothing of the body pads below its pinned footer', async ({ page }) => {
     // ModalWrapper pads a max-sm:inset-0 body by the inset and the sticky footer pads it too; scrolled to the end, the
     // body must end at the footer rather than float a second inset below it.

@@ -352,7 +352,9 @@ export function SaveBar({ thing, saveLabel, dirty, saving = false, onDiscard, on
 }) {
   if (!dirty) return null;
   return (
-    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-line bg-sunken px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    // The bar owns the bottom inset (#3217), so on a phone it cancels the SettingsLayout frame's own
+    // `pb-[max(1.5rem,inset)]`; a sticky element cannot pass its containing block's bottom, so without this the inset doubles below it.
+    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-line bg-sunken px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:-mb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <p role="status" className="flex-1 min-w-0 text-sm text-fg-secondary">You have unsaved {thing} changes.</p>
       <Button variant="quiet" onClick={onDiscard} disabled={saving}>Discard</Button>
       <Button variant="primary" buttonRef={saveRef} onClick={() => { if (!saving) onSave(); }} aria-busy={saving || undefined}>{saving ? "Saving…" : (saveLabel ?? `Save ${thing}`)}</Button>

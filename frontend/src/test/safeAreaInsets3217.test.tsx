@@ -105,6 +105,8 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
     it("the sticky SaveBar clears the home indicator", () => {
       render(<SaveBar dirty saving={false} thing="x" onSave={() => {}} onDiscard={() => {}} />);
       expect(screen.getByRole("status").parentElement!.className).toContain("pb-[max(0.75rem,env(safe-area-inset-bottom))]");
+      // It owns the inset, so on a phone it cancels the SettingsLayout frame's max(1.5rem, inset) bottom padding below it.
+      expect(screen.getByRole("status").parentElement!.className).toContain("max-sm:-mb-[max(1.5rem,env(safe-area-inset-bottom))]");
     });
 
     it("a centered ModalWrapper backdrop keeps 1rem and clears both insets", () => {
@@ -123,6 +125,9 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
       ["Card/ParentCardPicker.tsx", "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
       // The measured sheet height subtracts the top inset its backdrop pads, or the sheet runs past the screen bottom.
       ["Card/ParentCardPicker.tsx", "calc(${visibleHeight}px - env(safe-area-inset-top))"],
+      // The phone New group bar owns the inset and cancels GroupsPage main's max(1.25rem, inset) padding below it.
+      ["Group/Browser/GroupsPhoneDrillDown.tsx", "-mb-[max(1.25rem,env(safe-area-inset-bottom))]"],
+      ["Group/Browser/GroupsPhoneDrillDown.tsx", "sticky bottom-[calc(-1*max(1.25rem,env(safe-area-inset-bottom)))]"],
       ["../pages/ShareBoardPage.tsx", "p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"],
       // The pinned footer owns the inset and cancels the one ModalWrapper pads below a max-sm:inset-0 body.
       ["../pages/AdminPage.tsx", "max-sm:-mb-[max(1.5rem,env(safe-area-inset-bottom))]"],
