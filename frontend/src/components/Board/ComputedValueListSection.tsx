@@ -416,7 +416,7 @@ function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLan
           {...attributes}
           {...listeners}
           aria-label={`Drag to reorder ${def.label}`}
-          className="min-h-9 min-w-6 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="inline-flex items-center justify-center min-h-9 min-w-6 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           <GripIcon />
         </button>

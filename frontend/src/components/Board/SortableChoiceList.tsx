@@ -128,7 +128,7 @@ function SortableChoiceRow({ id, name, handleRef, children }: {
         {...attributes}
         {...listeners}
         aria-label={`Drag to reorder choice ${name}`}
-        className="w-4 text-fg-tertiary hover:text-fg text-xs cursor-grab shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="w-4 inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-tertiary hover:text-fg text-xs cursor-grab shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >
         <span aria-hidden="true">⋮⋮</span>
       </button>

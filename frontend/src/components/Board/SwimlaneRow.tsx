@@ -535,7 +535,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               onKeyDown={reorder?.onKeyDown}
               onBlur={reorder?.onBlur}
               onClick={(e) => reorder?.onPress(e.currentTarget)}
-              className={`inline-flex items-center justify-center w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 -my-1 shrink-0 rounded text-sm select-none text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${reorder?.sorted ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${reorder?.picked ? "bg-surface-hover ring-2 ring-primary-emphasis" : ""}`}
+              className={`inline-flex items-center justify-center w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 -my-1 shrink-0 rounded select-none text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${reorder?.sorted ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${reorder?.picked ? "bg-surface-hover ring-2 ring-primary-emphasis" : ""}`}
             >
               <GripIcon />
             </button>

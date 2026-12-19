@@ -332,3 +332,57 @@ test.describe('fine pointer at 1280px', () => {
     expect((await box(dialog.getByRole('textbox').first())).height).toBe(34)
   })
 })
+
+// #3264: the inline pencil (rename, edit) and drag-grip buttons on lane bands and settings rows have a 44px hit area
+// whenever the pointer is coarse. The lane band and the board-name pencil exist only above the phone breakpoint.
+const fieldDef = (id: number, name: string) => ({
+  id, uid: `cfuid0000${id}`, name, field_type: 'text', choices: [], position: 0,
+  show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band',
+  number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+})
+
+for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
+  test.describe(`pencil and grip buttons at ${width}px with a coarse pointer (#3264)`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+
+    test('lane band grip, board-name pencil and the card and lane field rows are 44px', async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        custom_field_definitions: [fieldDef(3264, 'Customer')],
+        swimlane_custom_field_definitions: [fieldDef(3265, 'Owner')],
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      // The board-name pencil only shows inside the Rename board editor's idle state, which the header no longer
+      // reaches (#3122); its class is pinned in vitest instead.
+      if (width > 640) await expectHitAreas({ laneGrip: page.getByRole('button', { name: `Reorder ${SWIMLANE.name}` }) }, 44)
+
+      await page.goto(`/boards/${BOARD_FULL.id}?settings=rules`)
+      const settings = page.getByRole('dialog', { name: 'Board settings' })
+      await expect(settings).toBeVisible({ timeout: 10_000 })
+      // Phones pick the section from a native select; wider screens from the sidebar tabs.
+      const openSection = async (label: string) => {
+        if (width <= 640) await settings.getByRole('combobox', { name: 'Section' }).selectOption({ label })
+        else await settings.getByRole('tab', { name: new RegExp(`^${label.split(' (')[0]}`) }).click()
+      }
+      await openSection('Card fields (1)')
+      const fieldRow = {
+        grip: page.getByRole('button', { name: 'Drag to reorder Customer' }),
+        edit: page.getByRole('button', { name: 'Edit Customer' }),
+        remove: page.getByRole('button', { name: 'Delete Customer' }),
+      }
+      await expect(fieldRow.edit).toBeVisible()
+      await expectHitAreas(fieldRow, 44)
+
+      await openSection('Swimlane fields (1)')
+      const laneRow = {
+        grip: page.getByRole('button', { name: 'Drag to reorder Owner' }),
+        edit: page.getByRole('button', { name: 'Edit Owner' }),
+        remove: page.getByRole('button', { name: 'Delete Owner' }),
+      }
+      await expect(laneRow.edit).toBeVisible()
+      await expectHitAreas(laneRow, 44)
+    })
+  })
+}
