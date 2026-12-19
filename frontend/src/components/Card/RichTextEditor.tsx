@@ -158,7 +158,7 @@ function ToolbarButton({
       title={title}
       aria-label={title}
       aria-pressed={active ?? false}
-      className={`max-sm:min-h-11 max-sm:min-w-11 relative px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 relative px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         active
           ? "bg-surface-active text-fg"
           : "text-fg-secondary hover:bg-surface-hover hover:text-fg"
@@ -238,21 +238,25 @@ function ColorPicker({
     else close();
   }, 33);
 
-  // The wider custom body is shifted to stay inside the editor container.
+  // The wider panels (Custom body, and the 5-per-row swatch grid on a coarse pointer) are
+  // shifted to stay inside the editor container. Measured net of the shift already applied,
+  // because the panel stays mounted when switching between the two bodies.
+  const shiftRef = useRef(0);
+  shiftRef.current = shift;
   useLayoutEffect(() => {
-    if (!custom) {
+    const pop = popoverRef.current;
+    const box = containerRef.current;
+    if (!open || !pop || !box) {
       setShift(0);
       return;
     }
-    const pop = popoverRef.current;
-    const box = containerRef.current;
-    if (!pop || !box) return;
     const popRect = pop.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
-    const overflow = popRect.right - boxRect.right;
-    if (overflow > 0) setShift(-Math.min(overflow, popRect.left - boxRect.left));
-    pop.scrollIntoView?.({ block: "nearest" });
-  }, [custom, containerRef]);
+    const base = shiftRef.current;
+    const overflow = popRect.right - base - boxRect.right;
+    setShift(overflow > 0 ? -Math.min(overflow, popRect.left - base - boxRect.left) : 0);
+    if (custom) pop.scrollIntoView?.({ block: "nearest" });
+  }, [open, custom, containerRef]);
 
   // Any non-empty color value (including White) means a color is actively set.
   // Previously excluded #f1f5f9 (White) from the active state, causing the
@@ -300,7 +304,7 @@ function ColorPicker({
         title="Text color"
         aria-label="Text color"
         aria-expanded={open}
-        className={`max-sm:min-h-11 max-sm:min-w-11 px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis relative flex items-center gap-1 ${
+        className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis relative flex items-center gap-1 ${
           active ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"
         }`}
       >
@@ -324,7 +328,7 @@ function ColorPicker({
             if (!control || !e.currentTarget.contains(control)) e.preventDefault();
           }}
           className={`absolute top-full left-0 mt-1 z-50 bg-surface border border-line-strong rounded-lg shadow-xl p-2 ${
-            custom ? "w-max" : "flex flex-wrap gap-2.5 w-40"
+            custom ? "w-max" : "flex flex-wrap gap-2.5 w-40 [@media(pointer:coarse)]:w-[17.5rem]"
           }`}
         >
           {custom ? (
@@ -356,7 +360,7 @@ function ColorPicker({
                     title={c.label}
                     aria-label={`Text color ${c.label}`}
                     aria-pressed={selected}
-                    className={`max-sm:min-h-11 max-sm:min-w-11 w-5 h-5 rounded-full border-2 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                    className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 w-5 h-5 rounded-full border-2 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                       selected
                         ? "border-fg ring-2 ring-fg ring-offset-2 ring-offset-surface"
                         : "border-line-strong"
@@ -373,7 +377,7 @@ function ColorPicker({
                 aria-label="Text color Custom"
                 aria-haspopup="dialog"
                 aria-pressed={customSelected}
-                className={`max-sm:min-h-11 max-sm:min-w-11 w-5 h-5 rounded-full border-2 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 w-5 h-5 rounded-full border-2 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                   customSelected
                     ? "border-fg ring-2 ring-fg ring-offset-2 ring-offset-surface"
                     : "border-line-strong"
@@ -1063,7 +1067,7 @@ export default function RichTextEditor({
             // Keyboard activation fires click with detail 0; a mouse click already
             // acted on mousedown, so detail > 0 must not run it a second time.
             onClick={(e) => { if (e.detail === 0) handleCancel(); }}
-            className="max-sm:min-h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Cancel
           </button>
@@ -1071,7 +1075,7 @@ export default function RichTextEditor({
             type="button"
             onMouseDown={(e) => { e.preventDefault(); handleSave(); }}
             onClick={(e) => { if (e.detail === 0) handleSave(); }}
-            className="max-sm:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Save
           </button>

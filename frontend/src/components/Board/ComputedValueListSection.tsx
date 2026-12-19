@@ -24,7 +24,7 @@ import { GripIcon } from "../Layout/shellIcons";
 /** Above ModalWrapper (40) and the form's own Escape (40.5): Escape closes the row menu alone. */
 const ROW_MENU_ESCAPE_PRIORITY = 45;
 
-const ACTION = "min-h-9 min-w-9 max-sm:min-h-11 max-sm:min-w-11 px-2 text-xs rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+const ACTION = "min-h-9 min-w-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 px-2 text-xs rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
 
 /** The server's `detail` or first field error, else the fallback. */
 function errorText(err: unknown, fallback: string): string {
