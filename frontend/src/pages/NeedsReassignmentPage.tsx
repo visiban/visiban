@@ -252,7 +252,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Needs reassignment" }]} />
       <main className="flex-1 min-h-0 overflow-y-auto">
-        <div className="mx-auto w-full flex flex-col gap-4 px-4 py-5 sm:px-6">
+        <div className="mx-auto w-full flex flex-col gap-4 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
           {/* The actions take their own full-width line on phones instead of squeezing the title. */}
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
             <div className="min-w-0 flex-1 max-sm:basis-full">

@@ -212,7 +212,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   return (
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Groups" }]} />
-      <main className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col gap-4 px-6 max-sm:px-4 py-5">
+      <main className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col gap-4 px-6 max-sm:px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {phoneDrill ? <h1 className="sr-only">Groups</h1> : <PageHeading
           title="Groups"
           description={loading || loadFailed ? undefined : groups.length === 0 ? "You aren’t in any groups yet" : readOnly ? `${countOf(groups.length, "group")} you can see` : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}

@@ -130,5 +130,32 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
     ])("%s carries its inset class", (file, cls) => {
       expect(readFileSync(resolve(__dirname, "../components", file), "utf8")).toContain(cls);
     });
+
+    // Fix-round surfaces (class pins; the e2e measures the card sheet body and a Settings page scroll end).
+    const B = "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]";
+    it.each([
+      ["Card/CardDetail.tsx", `${B}"`],
+      ["Page/layouts.tsx", "pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"],
+      ["../pages/NeedsReassignmentPage.tsx", "pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"],
+      ["../pages/GroupsPage.tsx", "pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"],
+      ["Board/EditSwimlaneModal.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
+      ["Card/ChildCardPicker.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
+      ["Card/ParentCardPicker.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
+      ["Board/BulkActionToolbar.tsx", "bottom-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Board/flowMetrics/FlowDrillDrawer.tsx", "max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]"],
+      ["Card/CardChildrenTab.tsx", "p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Layout/NavDrawer.tsx", "pl-[env(safe-area-inset-left)]"],
+      ["Board/ImportBoardModal.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
+      ["Board/KeyboardShortcutsOverlay.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
+      ["Card/ChildCardPicker.tsx", "max-sm:pt-[env(safe-area-inset-top)]"],
+      ["Board/BoardActivityDrawer.tsx", "max-sm:pt-[max(0.75rem,env(safe-area-inset-top))]"],
+      ["Card/LinksAndFiles.tsx", "pt-[max(1rem,env(safe-area-inset-top))]"],
+      ["Card/CardSummary.tsx", 'fullscreen ? "pt-[max(1rem,env(safe-area-inset-top))]'],
+      ["Card/CardSummary.tsx", 'fullscreen ? "pb-[max(1rem,env(safe-area-inset-bottom))]'],
+      ["../App.tsx", "h-[calc(3.5rem+env(safe-area-inset-top))]"],
+      ["../pages/ShareBoardPage.tsx", "safe-area-inset-top"],
+    ])("%s carries %s", (file, cls) => {
+      expect(readFileSync(resolve(__dirname, "../components", file), "utf8")).toContain(cls);
+    });
   });
 });

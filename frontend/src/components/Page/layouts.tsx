@@ -40,7 +40,7 @@ export function WorkspaceLayout({ toolbar, children }: { toolbar?: ReactNode; ch
 export function PageFrame({ heading, children }: { heading?: ReactNode; children: ReactNode }) {
   return (
     <div data-layout="frame" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {heading && <div className="mb-6">{heading}</div>}
         {children}
       </div>
@@ -63,7 +63,7 @@ export function OverviewLayout({ heading, aside, children, bare = false }: { hea
   if (bare) return body;
   return (
     <div data-layout="overview" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {heading && <div className="mb-6">{heading}</div>}
         {body}
       </div>
@@ -172,7 +172,7 @@ export function SettingsLayout({ title, sections, bare = false, param = "tab", n
   if (bare) return body;
   return (
     <div data-layout="settings" className="min-h-full bg-page">
-      <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {title && <div className="mb-6">{title}</div>}
         {body}
       </div>

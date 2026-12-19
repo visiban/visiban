@@ -104,6 +104,25 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     expect(await bar.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
   })
 
+  test('the card sheet body with no composer and a Settings page scroll end clear the home indicator at 390x844', async ({ page }) => {
+    await routeBoard(page, { ...BOARD_FULL, cards_can_have_children: true } as typeof BOARD_FULL) // shows the Children tab
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByText(CARD.title).first().click()
+    await expect(page.getByTestId('card-detail-dialog')).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    // Children has no composer below it, so the scroll body itself owns the inset.
+    await page.getByRole('tab', { name: /^Children/ }).click()
+    const body = page.getByRole('tabpanel', { name: 'Children' })
+    expect(await body.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/settings')
+    await expect(page.getByLabel('First name')).toBeVisible({ timeout: 10_000 })
+    const frame = page.locator('[data-layout] > div').first()
+    expect(await frame.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
+  })
+
   test('the insets are inert (zero) when the emulation is cleared, so the floors alone apply', async ({ page }) => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } })
