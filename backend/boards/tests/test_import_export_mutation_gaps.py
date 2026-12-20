@@ -2062,6 +2062,7 @@ class ExportJsonShapeTests(ExportBase):
                     "created_at": t0.isoformat(),
                     "imported_from_username": None,
                     "edited_at": None,
+                    "body_format": "plain",
                 },
                 {
                     "author": "owner",
@@ -2069,12 +2070,20 @@ class ExportJsonShapeTests(ExportBase):
                     "created_at": c_late.created_at.isoformat(),
                     "imported_from_username": None,
                     "edited_at": None,
+                    "body_format": "plain",
                 },
             ],
         )
         # imported_from_username is additive (#1702).
         self.assertEqual(
-            list(out["comments"][0]), ["author", "body", "created_at", "imported_from_username", "edited_at"]
+            list(out["comments"][0]), [
+                "author",
+                "body",
+                "created_at",
+                "imported_from_username",
+                "edited_at",
+                "body_format",
+            ]
         )
         self.assertEqual(
             out["checklist"],
