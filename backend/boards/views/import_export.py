@@ -174,7 +174,10 @@ def _format_import_limit(max_bytes: int) -> str:
         return f"{whole} MB" if frac == 0 else f"{whole}.{frac} MB"
     if max_bytes < 1024:
         return f"{max_bytes} B"
-    tenths = (max_bytes * 10 + 512) // 1024
+    tenths = (
+        max_bytes * 10 +
+        512  # pragma: no mutate -- equivalent: 10n+513 is odd, never a multiple of 1024, so the floor is unchanged
+    ) // 1024
     return f"{tenths // 10}.{tenths % 10} KB"
 
 
