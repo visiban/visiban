@@ -32,7 +32,7 @@ export function isPlainLeftClick(e: { button: number; metaKey: boolean; ctrlKey:
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
 
 export function isImage(att: CardAttachment): boolean {
   return IMAGE_EXT.test(att.filename);

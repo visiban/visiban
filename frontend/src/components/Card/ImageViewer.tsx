@@ -40,7 +40,7 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
           </h2>
           {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
           {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
-          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`} aria-label={`Open ${img.title || img.filename} in new tab`}>Open in new tab</a>}
+          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`} aria-label={`Open in new tab: ${img.title || img.filename}`}>Open in new tab</a>}
           <button autoFocus type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
         </div>
         <div className="flex items-center gap-2 min-h-0">

@@ -93,15 +93,21 @@ describe("CommentBody image viewer", () => {
   };
 
   it("plain click opens the viewer, Escape closes it and focus returns to the image link", () => {
-    const link = open();
-    link.focus();
+    const link = open(); // not focused first: Safari and Firefox on macOS do not focus a clicked link
     expect(fireEvent.click(link)).toBe(false);
     const viewer = screen.getByTestId("image-viewer");
     expect(viewer).toHaveTextContent("1 of 2");
     expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
-    expect(within(viewer).getByRole("link", { name: /Open shot\.png in new tab/ })).toHaveAttribute("target", "_blank");
-    fireEvent.click(within(viewer).getByRole("button", { name: "Next image" }));
+    expect(within(viewer).getByRole("link", { name: /Open in new tab: shot\.png/ })).toHaveAttribute("target", "_blank");
+    const dl = within(viewer).getByRole("link", { name: "Download" });
+    expect(dl.getAttribute("href")).toContain("/media/attachments/shot.png");
+    expect(dl).toHaveAttribute("download", "shot.png");
+    const nt = within(viewer).getByRole("link", { name: /Open in new tab/ });
+    expect(nt.getAttribute("aria-label")).toContain(nt.textContent);
+    fireEvent.keyDown(viewer, { key: "ArrowRight" });
     expect(viewer).toHaveTextContent("2 of 2");
+    fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+    expect(viewer).toHaveTextContent("1 of 2");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("image-viewer")).toBeNull();
     expect(link).toHaveFocus();
@@ -114,6 +120,14 @@ describe("CommentBody image viewer", () => {
     expect(fireEvent.click(link, { metaKey: true })).toBe(true);
     expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
     expect(fireEvent.click(link, { button: 1 })).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  it("a non-image attachment never gets a viewer link: it shows the placeholder", () => {
+    const svg: CardAttachment = { ...SHOT, id: 9, filename: "scan.svg", url: "/media/attachments/scan.svg" };
+    render(<CommentBody comment={{ body: "![x](attachment:9)", body_format: "markdown" }} attachments={[svg]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeInTheDocument();
     expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
 });

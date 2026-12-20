@@ -446,7 +446,7 @@ export default function LinksAndFiles(props: Props) {
                         target="_blank"
                         rel="noreferrer noopener"
                         {...(item.type === "attachment" ? { download: item.att.filename } : {})}
-                        onClick={openImage ? (e) => { if (isPlainLeftClick(e)) { e.preventDefault(); openImage(); } } : undefined}
+                        onClick={openImage ? (e) => { if (isPlainLeftClick(e) && images.some((i) => i.key === item.key)) { e.preventDefault(); e.currentTarget.focus(); openImage(); } } : undefined}
                         className="text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                       >{itemTitle(item)}</a>
                     ) : itemTitle(item)}

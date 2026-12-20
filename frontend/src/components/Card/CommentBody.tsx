@@ -4,7 +4,8 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Components } from "react-markdown";
 import type { CardAttachment, CardComment } from "../../types";
 import ImageViewer from "./ImageViewer";
-import { isPlainLeftClick } from "./linksAndFilesItems";
+import { fileHref, isImage, isPlainLeftClick } from "./linksAndFilesItems";
+import { isSafeHttpUrl } from "../../utils/safeUrl";
 import { ATTACHMENT_SRC, NOT_INCLUDED_COPY, REMOVED_IMAGE_COPY, richUrlTransform } from "../../utils/richComment";
 
 /**
@@ -28,10 +29,6 @@ const COMMENT_SANITIZE_SCHEMA = {
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["attachment"] },
 };
 
-function isImage(att: CardAttachment): boolean {
-  return /\.(png|jpe?g|gif|webp|avif)$/i.test(att.filename);
-}
-
 function InlineImage({ src, alt, attachments }: { src?: string; alt?: string; attachments: CardAttachment[] }) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const match = src ? ATTACHMENT_SRC.exec(src) : null;
@@ -49,17 +46,25 @@ function InlineImage({ src, alt, attachments }: { src?: string; alt?: string; at
   const name = att.title || att.filename;
   // Prev/next steps through every image on the card (comment images are also in Links and files).
   const images = attachments.filter((a) => isImage(a));
-  const open = (e: React.MouseEvent) => {
+  const open = (e: React.MouseEvent<HTMLAnchorElement>) => {
     // Keep the real href so Ctrl/Cmd-click and middle-click open a tab; only a plain click opens the viewer.
     if (!isPlainLeftClick(e)) return;
+    const idx = images.findIndex((a) => a.id === att.id);
+    // Not a viewable image (e.g. .svg): let the link open its tab rather than swallow the click.
+    if (idx < 0) return;
     e.preventDefault();
-    setViewerIndex(images.findIndex((a) => a.id === att.id));
+    // Safari and Firefox on macOS do not focus a clicked link; the viewer returns focus to it on close.
+    e.currentTarget.focus();
+    setViewerIndex(idx);
   };
+  const img = <img src={att.url} alt={alt || name} className="block max-w-[360px] w-full h-auto rounded border border-line" loading="lazy" />;
   return (
     <span className="block my-1">
-      <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
-        <img src={att.url} alt={alt || name} className="block max-w-[360px] w-full h-auto rounded border border-line" loading="lazy" />
-      </a>
+      {isSafeHttpUrl(fileHref(att)) ? (
+        <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+          {img}
+        </a>
+      ) : img}
       <span className="block text-xs text-fg-muted mt-0.5">{name} · also in Links and files</span>
       {viewerIndex !== null && images[viewerIndex] && (
         <ImageViewer images={images} index={viewerIndex} onIndex={setViewerIndex} onClose={() => setViewerIndex(null)} />
