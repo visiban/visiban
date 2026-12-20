@@ -1659,7 +1659,7 @@ The JSON export lists files but does not carry their bytes; a plain import shows
 | `403` | `export_restricted` | The caller's role is below `export_min_role`. |
 | `403` | `export_files_demo` | Demo mode: export with files is not available. |
 | `404` | | No access to the board. |
-| `400` | `export_too_large` | The files plus `board.json` exceed the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, or the archive would exceed `IMPORT_ARCHIVE_MAX_ENTRIES`. The export is refused whole, never truncated; export without files or remove files from cards. |
+| `400` | `export_too_large` | The files plus `board.json` plus the zip's per-entry overhead (256 bytes an entry) exceed the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, or the archive would exceed `IMPORT_ARCHIVE_MAX_ENTRIES`. The export is refused whole, never truncated; export without files or remove files from cards. |
 | `429` | | `board_export_files` or `board_export` rate limit. |
 
 The export is recorded in [export history](#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`.
@@ -1674,7 +1674,7 @@ Returns the size of the board's files without building an archive, so a client c
 | Field | Type | Description |
 |---|---|---|
 | `file_count` | integer | Number of card files on the board. |
-| `file_bytes` | integer | Total bytes of those files (counted per attachment row; identical files are stored once in the archive). |
+| `file_bytes` | integer | Total bytes of those files (counted per attachment row; identical files are stored once in the archive), plus the zip's per-entry overhead (256 bytes per file, 512 and 22 more for the archive itself), so it is the figure the `max_bytes` check uses. |
 | `max_bytes` | integer | The largest an export with files may be: the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`. |
 
 ### `GET /api/v1/boards/{id}/export-history/`
@@ -1872,7 +1872,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `archive_unsafe_entry` | A symlink, encrypted, duplicate, directory or unlisted entry. |
 | `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
 | `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
-| `archive_file_refused` | A file the attachment upload would refuse (type, content, per-card quota). |
+| `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota). A file whose name does not map to an allowed type (no extension, an unknown one) is skipped, not refused, and counted in `files.skipped`. |
 | `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage quota](../administration/limits.md). |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance (default 1 GiB; `0` turns it off) is used up. Try again later or import without files. |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |

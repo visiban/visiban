@@ -69,7 +69,7 @@ Click **Create board**. You see an upload progress bar, then **Creating board…
 | Labels | Labels. Each Trello color maps to the closest Visiban color. Unnamed labels are named after their color. Duplicate names get a " (2)" suffix. |
 | Checklists | One checklist per card. Visiban supports one checklist per card, so multiple Trello checklists are combined, and each item is prefixed with `Checklist name: `. New in 1.3: each item keeps its due date and its assigned member (matched like card members, see below). |
 | Comments | Comments, with their original timestamps, posted under your name with the Trello author's name kept beside it. See [Comment authors](#comment-authors). Comments over 10,000 characters are shortened; card descriptions over 50,000 characters are too. The preview warns when this happens. |
-| Attachments | Each attachment link becomes a card reference (its name as the title), in the card's References section. The files themselves are not copied. Before 1.3 the links were added to the description under **Attachments (imported from Trello)**. A link that is not `http`, `https` or `mailto` is left out. |
+| Attachments | Each attachment link becomes a card reference (its name as the title), in the card's References section. The files themselves are not copied. Before 1.3 the links were added to the description under **Attachments (imported from Trello)**. A link that is not `http` or `https` is left out. |
 | Members | Matched to Visiban users when possible. See below. |
 
 **Not imported:** Power-Up data, custom fields, start dates, stickers, attachment files, votes, and covers. The preview lists what applies to your board.

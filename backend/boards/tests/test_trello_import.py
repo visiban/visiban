@@ -132,6 +132,16 @@ class TrelloImportConfirmTests(TrelloImportBase):
         self.assertEqual(board.cards.count(), 3)
         self.assertFalse(board.cards.filter(title="Frozen card").exists())
 
+    def test_attachment_image_refs_in_description_become_missing(self):
+        # A Trello description has no files to map to (#2897): an inline
+        # attachment:<id> image must not point at another board's attachment.
+        data = load_fixture()
+        data["cards"][1]["desc"] = "![x](attachment:5)"
+        resp = self.post("confirm", data=data)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        card = Board.objects.get(pk=resp.data["board"]["id"]).cards.get(title="Fix checkout bug")
+        self.assertEqual(card.description, "![x](attachment:missing)")
+
     def test_response_counts_are_ints_with_cards(self):
         # Counts come from annotate_board_counts (#1765).
         resp = self.confirm()

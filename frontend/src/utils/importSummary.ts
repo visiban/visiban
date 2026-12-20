@@ -71,7 +71,7 @@ export function skippedFiles(summary: ImportSummary | null | undefined): { files
 
 /**
  * "3 files were not in this export; their places show “File not included”." and
- * "1 link was left out: its address was not a web or email link.", only for
+ * "1 link was left out.", only for
  * non-zero counts.
  */
 function skippedFilesSentences(summary: ImportSummary | null | undefined): string[] {
@@ -84,8 +84,8 @@ function skippedFilesSentences(summary: ImportSummary | null | undefined): strin
   }
   if (references > 0) {
     out.push(references === 1
-      ? "1 link was left out: its address was not a web or email link."
-      : `${references} links were left out: their addresses were not web or email links.`);
+      ? "1 link was left out."
+      : `${references} links were left out.`);
   }
   return out;
 }

@@ -677,10 +677,10 @@ describe('formatImportSkipped (#119)', () => {
     )
     expect(formatImportSkipped(files(3, 2))).toBe(
       'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d. '
-        + '2 links were left out: their addresses were not web or email links. Skipped: 2 cards.',
+        + '2 links were left out. Skipped: 2 cards.',
     )
     expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 0, skipped: 0, bytes: 0, references_skipped: 1 } })).toBe(
-      'Board imported. 1 link was left out: its address was not a web or email link.',
+      'Board imported. 1 link was left out.',
     )
     expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 5, skipped: 0, bytes: 9, references_skipped: 0 } })).toBeNull()
     expect(hasImportSkips({ ...summaryOf({}), files: { imported: 0, skipped: 2, bytes: 0, references_skipped: 0 } })).toBe(true)

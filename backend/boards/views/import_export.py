@@ -3416,6 +3416,16 @@ def _card_files_error(card, where):
     return None
 
 
+def _zip_overhead(file_count):
+    """Bytes a zip adds around its payload: local headers and central directory.
+
+    About 100-150 bytes per entry; 256 each (files plus ``board.json`` and the
+    manifest) plus the end record, so an export under the cap never produces an
+    archive the import refuses as too large (#2897).
+    """
+    return 256 * (file_count + 2) + 22
+
+
 def _plan_import_files(cards, archive):
     """Which listed files an import stores, validated before anything is written (#2897).
 
@@ -3429,7 +3439,7 @@ def _plan_import_files(cards, archive):
     SHA-256 in one archive share one stored copy.
     """
     import mimetypes
-    from .cards import _sanitize_attachment_filename, _validate_upload_mime
+    from .cards import _ALLOWED_MIME_TYPES, _sanitize_attachment_filename, _validate_upload_mime
 
     max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
     max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
@@ -3443,6 +3453,12 @@ def _plan_import_files(cards, archive):
                 continue
             filename = _sanitize_attachment_filename(entry.get("filename") or "file")
             content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            if content_type not in _ALLOWED_MIME_TYPES:
+                # The upload trusted the client's declared type, which the
+                # filename cannot reproduce (extensionless, .jfif): skip this
+                # one file rather than refuse the user's own export (#2897).
+                skipped += 1
+                continue
             if (sha, content_type) not in checked:
                 if problem := _validate_upload_mime(archive.open_file(sha, content_type)):
                     raise _archive.ArchiveRefusal(
@@ -5829,9 +5845,12 @@ class BoardImportExportMixin:
                     CardAttachment.objects.filter(card__board=board)
                     .aggregate(n=Count("pk"), b=Sum("size"))
                 )
+                n_files = totals["n"] or 0
                 return Response({
-                    "file_count": totals["n"] or 0,
-                    "file_bytes": totals["b"] or 0,
+                    "file_count": n_files,
+                    # Includes the zip's per-entry overhead, so the dialog
+                    # and the server's cap check agree (#2897).
+                    "file_bytes": (totals["b"] or 0) + _zip_overhead(n_files),
                     "max_bytes": _archive.export_files_max_bytes(),
                 })
             export_format = "json"
@@ -6595,7 +6614,7 @@ class BoardImportExportMixin:
         board_json = content.encode("utf-8")
         file_bytes = sum(size for size, _ in export_files.values())
         cap = _archive.export_files_max_bytes()
-        if file_bytes + len(board_json) > cap or len(export_files) + 2 > _archive.archive_max_entries():
+        if file_bytes + len(board_json) + _zip_overhead(len(export_files)) > cap or len(export_files) + 2 > _archive.archive_max_entries():
             return Response(
                 {
                     "detail": (

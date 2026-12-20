@@ -3400,7 +3400,7 @@ export interface ImportFilesSummary {
   skipped: number;
   /** Bytes stored, counted against the importer's daily allowance. */
   bytes: number;
-  /** References left out because their URL was not http, https or mailto. */
+  /** References left out: a URL that is not http or https, or over the per-card limit. */
   references_skipped: number;
 }
 

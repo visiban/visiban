@@ -19,7 +19,9 @@ from unittest import mock
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, transaction
+from unittest import skipIf
+
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -181,6 +183,28 @@ class ArchiveImportTests(_Base):
         self.assertEqual(new.description, f"![i](attachment:{new_att.pk})")
         self.assertEqual(CardReference.objects.filter(card=new).count(), 1)
 
+    def test_unguessable_type_files_are_skipped_not_refused(self):
+        # The original upload trusted the client's declared type; a filename
+        # cannot reproduce it (extensionless, .jfif). Skip that file, import the rest.
+        def att(i, name, sha):
+            return {"id": i, "filename": name, "size": 1, "content_sha256": sha, "uploaded_by": "alice"}
+        odd1, odd2 = b"plain-text-2897-a", b"plain-text-2897-b"
+        s1, s2 = hashlib.sha256(odd1).hexdigest(), hashlib.sha256(odd2).hexdigest()
+        card = _card(
+            description="![a](attachment:1) ![b](attachment:2) ![c](attachment:3)",
+            attachments=[att(1, "README", s1), att(2, "photo.jfif", s2), att(3, "shot.png", PNG_SHA)],
+        )
+        resp = self.post_zip(_zip(_board_json([card]), files=[odd1, odd2, PNG]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["import_summary"]["files"]["skipped"], 2)
+        imported = Card.objects.get()
+        stored = CardAttachment.objects.get(card=imported)
+        self.assertEqual(CardAttachment.objects.count(), 1)
+        self.assertEqual(
+            imported.description,
+            f"![a](attachment:missing) ![b](attachment:missing) ![c](attachment:{stored.pk})",
+        )
+
     def test_plain_json_export_carries_details_and_json_import_skips_files(self):
         card = _png_card()
         upload = SimpleUploadedFile("b.json", json.dumps(_board_json([card])).encode(), content_type="application/json")
@@ -255,6 +279,10 @@ class ArchiveLimitRefusalTests(_Base):
         with mock.patch.object(board_archive, "ARCHIVE_BOARD_JSON_MAX_BYTES", 20):
             self.refused(self.post_zip(_zip()), ImportErrorCode.ARCHIVE_BOARD_JSON_TOO_LARGE)
 
+    # PostgreSQL session advisory locks are re-entrant in one session, so this
+    # test (both slots on its own connection) cannot refuse there;
+    # ImportSlotAcrossConnectionsTests covers PostgreSQL across connections.
+    @skipIf(connection.vendor == "postgresql", "re-entrant session locks; see ImportSlotAcrossConnectionsTests")
     def test_concurrent_imports(self):
         with board_archive.archive_import_slot(), board_archive.archive_import_slot():
             resp = self.post_zip(_zip())
@@ -404,6 +432,28 @@ class ExportWithFilesTests(_Base):
         from django.conf import settings
         self.assertEqual(BoardExportFilesThrottle.scope, "board_export_files")
         self.assertIn("board_export_files", settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"])
+        # Behavior: one zip export per hour, JSON exports unaffected.
+        rates = {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "board_export_files": "1/hour"}
+        cache.clear()
+        with mock.patch.object(BoardExportFilesThrottle, "THROTTLE_RATES", rates):
+            url = f"/api/v1/boards/{self.board.pk}/export/"
+            self.assertEqual(self.client.get(url, {"format": "zip"}).status_code, 200)
+            self.assertEqual(self.client.get(url, {"format": "zip"}).status_code, 429)
+            self.assertEqual(self.client.get(url, {"format": "json"}).status_code, 200)
+
+    def test_export_cap_counts_zip_overhead(self):
+        from boards.views.import_export import _zip_overhead
+        url = f"/api/v1/boards/{self.board.pk}/export/?format=zip"
+        est = self.client.get(url + "&estimate=true").json()
+        self.assertEqual(est["file_bytes"], len(PNG) + _zip_overhead(1))
+        board_json = len(json.dumps(self.client.get(url.replace("zip", "json")).json()))
+        # Payload alone fits; payload plus overhead does not.
+        cap = len(PNG) + board_json + 100
+        self.assertLess(cap, len(PNG) + board_json + _zip_overhead(1))
+        with mock.patch.object(board_archive, "export_files_max_bytes", return_value=cap):
+            resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["code"], "export_too_large")
 
 
 class ExportEstimateTests(ExportWithFilesTests):
@@ -411,7 +461,7 @@ class ExportEstimateTests(ExportWithFilesTests):
         resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip&estimate=true")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.json(), {
-            "file_count": 1, "file_bytes": len(PNG), "max_bytes": board_archive.export_files_max_bytes(),
+            "file_count": 1, "file_bytes": len(PNG) + 256 * 3 + 22, "max_bytes": board_archive.export_files_max_bytes(),
         })
         self.assertFalse(BoardExportLog.objects.exists())
 
