@@ -6668,7 +6668,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
-            onOpenCardFields={isAdmin ? () => { setSettingsInitialTab("fields"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}

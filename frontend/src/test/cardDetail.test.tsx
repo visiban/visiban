@@ -5573,30 +5573,30 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
   })
 })
 
-describe('CardDetail Dimensions empty state (#3223)', () => {
+describe('CardDetail Dimensions block on a board with no dimension field (#3223, #3286)', () => {
   const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
+  const withDim = () => makeBoard({ card_sections: undefined, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] } as unknown as Partial<BoardFull>)
 
-  it('shows "No dimensions on this board" with Open Board settings to an admin, and the button opens Card fields', async () => {
-    const onOpenCardFields = vi.fn()
-    render(<CardDetail {...defaultProps()} board={noDims()} onOpenCardFields={onOpenCardFields} />)
-    await waitForSheetLoaded()
-    const empty = screen.getByTestId('card-dimensions-empty')
-    expect(within(empty).getByText('No dimensions on this board')).toBeInTheDocument()
-    fireEvent.click(within(empty).getByRole('button', { name: 'Open Board settings' }))
-    expect(onOpenCardFields).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows a member nothing (no opener is passed to non-admins)', async () => {
+  it('shows no Dimensions block, empty state or heading (the gate reads no role, so members see the same)', async () => {
     render(<CardDetail {...defaultProps()} board={noDims()} />)
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(screen.queryByText('No dimensions on this board')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Dimensions' })).toBeNull()
+  })
+
+  it('still shows the section once the board has a dimension field', async () => {
+    render(<CardDetail {...defaultProps()} board={withDim()} />)
+    await waitForSheetLoaded()
+    expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
+    expect(await screen.findByText('Review')).toBeInTheDocument()
   })
 
   it('stays hidden when the board turned the Dimensions section off', async () => {
     const board = makeBoard({ card_sections: { dimensions: false }, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
-    render(<CardDetail {...defaultProps()} board={board} onOpenCardFields={vi.fn()} />)
+    render(<CardDetail {...defaultProps()} board={board} />)
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
   })
+
 })
