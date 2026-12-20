@@ -19,6 +19,12 @@ import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../ut
  *   is dismissed or used, and after that nothing else shows until the next visit. Tips never queue behind each
  *   other: the next one waits for a new visit, not for the first to close.
  *
+ * A "Moved here" note shows on at most TWO visits per account (#3284): the first time, and once more as a reminder,
+ * whether or not Got it was clicked. A visit that claims the note counts as a showing (localStorage, per user and
+ * key, so a refresh in the same visit does not count). The second showing retires the note on the account at once
+ * so no third visit shows it, but not in this tab's `localDismissed` and without echoing it into `currentUser`:
+ * the reminder must stay on screen for the rest of its visit. Got it / Esc retires at once, as before.
+ *
  * Eligibility fails closed: a server that sends no `dismissed_notices` (older than 1.3) shows nothing, and the
  * server already lists the upgrade keys (both upgrade lines and both "Moved here" notes) as dismissed for anyone who
  * joined after the upgrade marker (or when the marker is unknown), so a new account never sees them.
@@ -51,6 +57,19 @@ function readVisit(userId: number): VisitState {
     return parsed && typeof parsed === "object" ? (parsed as VisitState) : {};
   } catch {
     return {};
+  }
+}
+const MOVED_COUNT_KEY = (userId: number, key: string) => `visiban:moved-showings:${userId}:${key}`;
+/** #3284: how many visits have claimed a "Moved here" note; at this many it is retired on the account. */
+export const MOVED_MAX_SHOWINGS = 2;
+function bumpMovedShowings(userId: number, key: string): number {
+  try {
+    const k = MOVED_COUNT_KEY(userId, key);
+    const n = (Number.parseInt(localStorage.getItem(k) ?? "0", 10) || 0) + 1;
+    localStorage.setItem(k, String(n));
+    return n;
+  } catch {
+    return 1; // storage blocked: never auto-retire on a count we cannot keep; Got it / Esc still work
   }
 }
 function writeVisit(userId: number, next: VisitState): void {
@@ -242,10 +261,18 @@ export function useFirstMeetMessage(args: {
   // The first message on screen claims the visit.
   useEffect(() => {
     if (!message || userId === null || visit.shown) return;
+    // Idempotent per visit (StrictMode runs effects twice from one closure): count only the claim that writes.
+    if (readVisit(userId).shown) return;
+    if (message.kind === "moved" && bumpMovedShowings(userId, message.key) >= MOVED_MAX_SHOWINGS && !demoMode) {
+      // The reminder visit. Write the account only: no localDismissed, no onUserUpdated, because either would make
+      // pickFirstMeetMessage hide the note now. It stays up until Got it / Esc or the visit ends; the next
+      // page load reads the retired key from the server, so no third visit shows it.
+      dismissNotice(message.key).catch(() => { /* the next visit claims it again and retries */ });
+    }
     const next = { ...visit, shown: message.key };
     writeVisit(userId, next);
     setVisit(next);
-  }, [message, userId, visit]);
+  }, [message, userId, visit, demoMode]);
 
   const retire = useCallback((key: NoticeKey) => {
     if (!currentUser || currentUser.dismissed_notices?.includes(key)) return;

@@ -117,15 +117,15 @@ describe('useFirstMeetMessage — Moved here notes (#3127)', () => {
 
 describe('Moved here copy (#3127)', () => {
   it('an admin gets the issue copy, with Board settings shortcut as the menu renders it', () => {
-    expect(boardActionsMovedText(ADMIN_ITEMS, false)).toBe('Rename board, Board settings (⌘,), Export board and Full history are in Board actions now. Shows once.')
+    expect(boardActionsMovedText(ADMIN_ITEMS, false)).toBe('Rename board, Board settings (⌘,), Export board and Full history are in Board actions now.')
     expect(boardActionsMovedText(ADMIN_ITEMS.map((i) => (i.id === 'board-settings' ? { ...i, shortcut: 'Ctrl+,' } : i)), false))
       .toContain('Board settings (Ctrl+,)')
   })
 
   it('a member is only told about what their menu holds', () => {
     const member = ADMIN_ITEMS.filter((i) => i.id !== 'rename-board' && i.id !== 'board-settings')
-    expect(boardActionsMovedText(member, false)).toBe('Export board and Full history are in Board actions now. Shows once.')
-    expect(boardActionsMovedText(member.filter((i) => i.id !== 'export-board'), false)).toBe('Full history is in Board actions now. Shows once.')
+    expect(boardActionsMovedText(member, false)).toBe('Export board and Full history are in Board actions now.')
+    expect(boardActionsMovedText(member.filter((i) => i.id !== 'export-board'), false)).toBe('Full history is in Board actions now.')
   })
 
   it('names nothing, so no note, when none of the items apply', () => {
@@ -134,9 +134,9 @@ describe('Moved here copy (#3127)', () => {
   })
 
   it('no shortcut hints on a phone', () => {
-    expect(boardActionsMovedText(ADMIN_ITEMS, true)).toBe('Rename board, Board settings, Export board and Full history are in Board actions now. Shows once.')
-    expect(viewMovedText(['cards', 'children', 'matrix'], false)).toBe('Cards, Children and Matrix are under Show as in View now. Press M to switch. Visiban remembers your choice for each board. Shows once.')
-    expect(viewMovedText(['cards', 'matrix'], true)).toBe('Cards and Matrix are under Show as in View now. Visiban remembers your choice for each board. Shows once.')
+    expect(boardActionsMovedText(ADMIN_ITEMS, true)).toBe('Rename board, Board settings, Export board and Full history are in Board actions now.')
+    expect(viewMovedText(['cards', 'children', 'matrix'], false)).toBe('Cards, Children and Matrix are under Show as in View now. Press M to switch. Visiban remembers your choice for each board.')
+    expect(viewMovedText(['cards', 'matrix'], true)).toBe('Cards and Matrix are under Show as in View now. Visiban remembers your choice for each board.')
   })
 })
 

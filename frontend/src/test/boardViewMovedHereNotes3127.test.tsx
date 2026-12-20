@@ -325,7 +325,7 @@ describe('BoardView — Moved here notes (#3127)', () => {
 
   it('an admin gets the issue copy; opening Board actions spends its note, and View follows on the next visit only', async () => {
     const { unmount } = render(<BoardView currentUser={knewOldToolbar()} onRenameBoard={vi.fn()} />)
-    expect(boardNote()).toHaveTextContent(/Rename board, Board settings \(.+\), Export board and Full history are in Board actions now\. Shows once\./)
+    expect(boardNote()).toHaveTextContent(/Rename board, Board settings \(.+\), Export board and Full history are in Board actions now\./)
     expect(viewNote()).toBeNull()
     await userEvent.click(boardActionsButton())
     await waitFor(() => expect(retired()).toEqual(['moved_board_actions']))
