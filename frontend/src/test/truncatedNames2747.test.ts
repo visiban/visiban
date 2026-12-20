@@ -348,7 +348,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/ColumnHeader.tsx', '<span className="min-w-0 break-words">{column.name}</span>', '<span className="truncate">{column.name}</span>'],
   ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted min-w-0 break-all', 'text-xs text-fg-muted truncate'],
   ['components/Layout/NavDrawer.tsx', 'text-xs text-fg-tertiary break-words">Signed in as', 'text-xs text-fg-tertiary truncate">Signed in as'],
-  ['components/Common/Chart.tsx', 'max-w-[14rem] break-words', 'max-w-[14rem] truncate'],
+  ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
 ]
 
 
