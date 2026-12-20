@@ -214,6 +214,9 @@ describe('bulk actions (#3185)', () => {
     expect(handle).toBeInTheDocument()
     expect(handle).not.toHaveClass('truncate')
     expect(handle).toHaveClass('break-all')
+    const name = within(within(dialog).getByLabelText('Accounts that will change')).getByText('Longname')
+    expect(name).not.toHaveClass('truncate')
+    expect(name).toHaveClass('break-words')
   })
 
   it('make admin names every account before granting', async () => {

@@ -51,7 +51,6 @@ const ALLOWED: Record<string, number> = {
   // Another control or surface gives the full text, on activation or elsewhere on screen.
   'components/Admin/EmailSettingsSection.tsx': 1, // saved SMTP values, also in the form fields
   'components/Admin/UsersBulkBar.tsx': 1, // result/refusal slot clamps to two lines by the bulk-operations rule (cards.md); the Users table row and the run summary carry the detail
-  'components/Admin/UsersBulkDialog.tsx': 1, // confirm list name; the Users table lists every name in full
   'components/Board/BoardSettingsFieldsTab.tsx': 1, // field set chip; Field sets lists the name in full
   'components/Board/BoardSettingsModal.tsx': 1, // share URL, copy button
   'components/Board/BoardView.tsx': 1, // column drag ghost
@@ -341,9 +340,10 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/MentionTextarea.tsx', 'font-medium text-fg break-all', 'font-medium text-fg truncate'],
   ['components/Group/InviteLinkPanel.tsx', 'text-xs font-medium text-fg min-w-[8ch] break-words flex-1', 'text-xs font-medium text-fg truncate flex-1'],
   ['components/Board/DimensionMatrixPeek.tsx', 'min-w-0 text-sm text-fg-secondary break-words">{description}', 'text-sm text-fg-secondary truncate">{description}'],
-  // Sixth pass (#2747): the scan cannot see a clip whose class sits in a variable (`className={cls}`), so each is pinned here.
+  // Seventh pass (#2747): pinned here by exact class, whether the old clip sat in a variable (`className={cls}`, CardParentSection) or in a plain `className`.
   ['components/Card/CardParentSection.tsx', 'block text-sm text-info hover:underline break-words rounded', 'block text-sm text-info hover:underline truncate rounded'],
   ['components/Board/ColumnHeader.tsx', '<span className="min-w-0 break-words">{column.name}</span>', '<span className="truncate">{column.name}</span>'],
+  ['components/Admin/UsersBulkDialog.tsx', 'text-fg min-w-[8ch] break-words', 'text-fg truncate'],
   ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted shrink-0 max-w-[50%] break-all', 'text-xs text-fg-muted truncate'],
   ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
 ]

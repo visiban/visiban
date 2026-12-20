@@ -1,1 +1,0 @@
-Truncated names that the earlier sweeps missed now wrap instead of clipping: the opened card's parent link, the column menu heading, the bulk-action dialog's usernames, the nav drawer's signed-in line and the first column of chart data tables. The truncated-name scan test also pins clips whose class is held in a variable (#2747, #2883).
