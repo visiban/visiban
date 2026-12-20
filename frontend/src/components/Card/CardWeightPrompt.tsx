@@ -18,7 +18,7 @@ export default function CardWeightPrompt({ stageName, usage, suggested, onAccept
     "inline-flex items-center min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line rounded px-2 py-0.5 text-xs text-fg-secondary " +
     "hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
   return (
-    <div data-testid="card-weight-prompt" role="group" aria-label="Set weight" className="mx-5 mt-2 flex flex-wrap items-center gap-2 rounded border border-line bg-surface px-3 py-2 text-xs text-fg-secondary">
+    <div id="card-weight-prompt" data-testid="card-weight-prompt" role="group" aria-label="Set weight" className="mx-5 mt-2 flex flex-wrap items-center gap-2 rounded border border-line bg-surface px-3 py-2 text-xs text-fg-secondary">
       <p className="basis-full">
         How big this is compared with other cards.
         {stageName && usage ? ` ${stageName} counts weight toward its limit (${usage} used).` : ""}

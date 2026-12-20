@@ -27,12 +27,13 @@ export default function CardPinnedStrip({ pinned, onMore }: Props) {
   if (!pinned || pinned.length === 0) return null;
   const shown = pinned.slice(0, PINNED_STRIP_MAX);
   const more = pinned.length - shown.length;
-  const chip =
-    "inline-flex items-center gap-1.5 max-w-full min-h-6 max-sm:min-h-11 border border-line rounded px-2 py-0.5 text-xs text-fg-secondary " +
-    "hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+  const base = "inline-flex items-center gap-1.5 max-w-full min-h-6 max-sm:min-h-11 border border-line rounded px-2 py-0.5 text-xs";
+  const interactive = "hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+  const chip = `${base} text-fg-secondary ${interactive}`;
+  const moreChip = `${base} text-fg-tertiary hover:text-fg ${interactive}`;
   return (
-    <div data-testid="card-pinned-strip" role="group" aria-label="Pinned" className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Pinned</span>
+    <div data-testid="card-pinned-strip" role="group" aria-labelledby="card-pinned-label" className="flex flex-wrap items-center gap-1.5">
+      <span id="card-pinned-label" className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Pinned</span>
       {shown.map((item) => {
         const href = hrefOf(item);
         const body = (
@@ -48,11 +49,11 @@ export default function CardPinnedStrip({ pinned, onMore }: Props) {
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <span key={item.key} className={chip}>{body}</span>
+          <span key={item.key} className={`${base} text-fg-secondary`}>{body}</span>
         );
       })}
       {more > 0 && (
-        <button type="button" onClick={onMore} className={`${chip} text-fg-tertiary hover:text-fg`}>
+        <button type="button" onClick={onMore} className={moreChip}>
           +{more} more in Links and files
         </button>
       )}

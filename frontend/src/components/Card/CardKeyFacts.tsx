@@ -143,6 +143,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
                   else onJump(fact.target, e.currentTarget);
                 }}
                 aria-expanded={fact.empty === "set-weight" ? weightPromptOpen : undefined}
+                aria-controls={fact.empty === "set-weight" && weightPromptOpen ? "card-weight-prompt" : undefined}
                 aria-label={fact.label}
                 title={fact.title}
                 className={`${chip} hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}

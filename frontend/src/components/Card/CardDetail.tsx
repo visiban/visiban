@@ -2045,7 +2045,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   });
   const handleEmptyFactAction = (action: "assign-me" | "add-due" | "set-weight") => {
     if (action === "set-weight") { setWeightPromptOpen((o) => !o); return; }
-    if (action === "assign-me" && currentUser) save({ assignee_id: currentUser.id }).catch(() => {});
+    // The chip is replaced by the assignee fact on success, so focus follows it (a failed save keeps the chip, and focus).
+    if (action === "assign-me" && currentUser) save({ assignee_id: currentUser.id }).then(() => focusFact("assignee")).catch(() => {});
+  };
+  // #2905: a set button that unmounts its own trigger hands focus to the fact that takes its place.
+  const focusFact = (key: string) => {
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-fact-key="${key}"] button`)?.focus());
   };
   const weightPromptStage = column ?? null;
   const weightPromptUsage = weightPromptStage?.weight_limit != null
@@ -2522,9 +2527,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             stageName={weightPromptStage?.name ?? null}
             usage={weightPromptUsage}
             suggested={suggestedWeight(board.cards)}
-            onAccept={(w) => { setLocalCard((c) => ({ ...c, weight: w })); setWeightPromptOpen(false); void weightRunSave(saveWeight(w)); }}
+            onAccept={(w) => { setLocalCard((c) => ({ ...c, weight: w })); setWeightPromptOpen(false); void weightRunSave(saveWeight(w)).then(() => focusFact("weight")); }}
             onChoose={() => { setWeightPromptOpen(false); jumpTo("weight"); }}
-            onClose={() => setWeightPromptOpen(false)}
+            onClose={() => { setWeightPromptOpen(false); focusFact("weight"); }}
           />
         )}
 
