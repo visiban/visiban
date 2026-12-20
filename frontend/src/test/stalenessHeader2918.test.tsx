@@ -32,6 +32,9 @@ describe("StalenessPill (#2918)", () => {
     expect(pill.className).toContain("w-11");
     expect(pill.className).toContain("h-11");
     expect(screen.getByTestId("column-stale-pill-drawn").className).toContain("w-6");
+    // #3060: only the horizontal margin is negative. -m-2.5 also pulled the 44px box 10px off its row's midline.
+    expect(pill.className).toContain("-mx-1");
+    expect(pill.className).not.toContain("-m-2.5");
     open();
     expect(screen.queryByRole("button", { name: /Change for/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show stale cards" }));

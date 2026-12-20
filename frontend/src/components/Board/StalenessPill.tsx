@@ -65,7 +65,10 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={phone
-          ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -m-2.5 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          // -mx-1, not -m-2.5 (#3060): a flex item's negative margin also shrinks its row footprint. -m-2.5 left a 24px
+          // box top-aligned in the 44px row (drawn pill 10px above its neighbors' midline) whose 44px hit area ran 2px into
+          // both neighbors across the 8px gap; -mx-1 keeps the full 44px row height and 4px clear on each side.
+          ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -mx-1 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           : "shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:-my-3"}
       >
         {phone ? (
