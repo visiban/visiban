@@ -30,7 +30,6 @@ from boards.models import (
     ImportByteCharge, Swimlane,
 )
 from boards.services import board_archive
-from boards.tests.import_error_asserts import assert_import_error
 
 IMPORT_URL = "/api/v1/boards/import/"
 PNG = b"\x89PNG\r\n\x1a\n" + b"pixels-2897" * 20
