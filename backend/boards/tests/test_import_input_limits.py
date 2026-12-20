@@ -8,6 +8,8 @@ toward the distinct-username cap like every other name the resolver reads,
 ``dimension_plans`` map holds at most one entry per possible dimension field.
 """
 
+import csv
+import io
 import itertools
 import json
 import types
@@ -21,7 +23,15 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.import_errors import ImportErrorCode
-from boards.models import Board, Card, CustomFieldDefinition, SwimlaneCustomFieldDefinition
+from boards.models import (
+    Board,
+    BoardMembership,
+    Card,
+    Column,
+    CustomFieldDefinition,
+    Swimlane,
+    SwimlaneCustomFieldDefinition,
+)
 from boards.tests.import_error_asserts import assert_import_error
 from boards.views import import_export
 
@@ -74,10 +84,42 @@ def _header(width):
 
 class CsvHeaderWidthTests(_Base):
     def test_ceiling_fits_the_widest_export(self):
-        # 16 fixed export columns plus one per card and swimlane custom field.
-        self.assertGreaterEqual(
-            WIDTH, 16 + CustomFieldDefinition.MAX_PER_BOARD + SwimlaneCustomFieldDefinition.MAX_PER_BOARD,
+        """A real export of a board at both field limits fits the ceiling and re-imports."""
+        board = Board.objects.create(name="Wide", owner=self.user)
+        BoardMembership.objects.create(
+            board=board, user=self.user, role=BoardMembership.Role.ADMIN
         )
+        CustomFieldDefinition.objects.bulk_create([
+            CustomFieldDefinition(board=board, name=f"C{i}", field_type="text", position=i)
+            for i in range(CustomFieldDefinition.MAX_PER_BOARD)
+        ])
+        SwimlaneCustomFieldDefinition.objects.bulk_create([
+            SwimlaneCustomFieldDefinition(board=board, name=f"S{i}", field_type="text", position=i)
+            for i in range(SwimlaneCustomFieldDefinition.MAX_PER_BOARD)
+        ])
+        column = Column.objects.create(board=board, name="To Do", position=0)
+        swimlane = Swimlane.objects.create(board=board, name="General", position=0)
+        Card.objects.create(
+            board=board, column=column, swimlane=swimlane, title="c", position=0,
+            created_by=self.user,
+        )
+        cache.clear()
+        export = self.client.get(f"/api/v1/boards/{board.pk}/export/?format=csv")
+        self.assertEqual(export.status_code, status.HTTP_200_OK)
+        raw = b"".join(export.streaming_content) if export.streaming else export.content
+        header = next(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+        self.assertLessEqual(len(header), WIDTH)
+        # The upgrade docs say a board's own export has at most 76 columns.
+        self.assertLessEqual(len(header), 76)
+        before = Board.objects.count()
+        cache.clear()
+        resp = self.client.post(
+            IMPORT_URL,
+            {"file": SimpleUploadedFile("export.csv", raw, content_type="text/csv")},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
+        self.assertEqual(Board.objects.count(), before + 1)
 
     def test_header_at_the_ceiling_imports(self):
         resp = self.post_csv(_header(WIDTH) + "t,A,B\n")

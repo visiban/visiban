@@ -49,8 +49,10 @@ REASONS = (REASON_NO_ACCESS, REASON_VIEW_ONLY)
 # Reader roles that see the full rule: the board's admins and site admins.
 ACCOUNT_STATE_READER_ROLES = frozenset({"admin", "site_admin"})
 # Explicit marker for callers that act on the full rule without showing a
-# reason to a reader (the digest's recipients are board admins; bulk assign and
-# group moves only test assignability). Never inferred from a missing value.
+# reason to a reader (the digest's recipients are board admins; bulk assign
+# only tests assignability). Never inferred from a missing value. Group moves
+# and the group access diff call ``reason()`` directly, without the marker:
+# they only test whether a reason exists, and show none to a reader.
 ALL_READERS_UNREDACTED = object()
 
 
