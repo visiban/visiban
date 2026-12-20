@@ -330,6 +330,18 @@ class AttachmentSameCardTests(_Base):
                 self.assertIn("body", resp.data)
         self.assertEqual(CardComment.objects.count(), 0)
 
+    def test_bare_cr_inside_code_span_cannot_hide_a_foreign_id(self):
+        # A bare CR in a code span must not make the raw-body reads
+        # (foreign_attachment_ids, unmap_attachment_refs) disagree with the
+        # normalized read of markdown_body_errors (#2896).
+        body = f"![a `x\r](attachment:{self.foreign.id}) `"
+        resp = self._post(body)
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(CardComment.objects.count(), 0)
+        stored, fmt = imported_comment("![a `x\r](attachment:5) `", "markdown")
+        self.assertTrue(fmt == "plain" or "attachment:missing" in stored, (stored, fmt))
+        self.assertNotIn("attachment:5", stored if fmt == "markdown" else "")
+
     def test_nonexistent_id_rejected(self):
         self.assertEqual(self._post("![a](attachment:999999999)").status_code, 400)
         self.assertEqual(self._post("![a](attachment:9223372036854775808)").status_code, 400)

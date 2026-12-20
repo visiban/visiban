@@ -31,7 +31,7 @@ import re
 # bounded, and an opener after a backslash is not read, so a body of ``[``,
 # ``![`` or ``\\[`` stays linear (security-review on #2896). A longer or
 # nested text leaves its ``](`` unread, and an unread ``](`` is refused below.
-_TEXT = r"(?:\\[\s\S]|`[^`\n]{0,200}`|[^\[\]\\]){0,1000}+"
+_TEXT = r"(?:\\[\s\S]|`[^`\r\n]{0,200}`|[^\[\]\\]){0,1000}+"
 # ``![alt](src "title")`` and ``![alt](<src>)``; group 1 is the closing ``]``,
 # group 2 the source (the first token after the paren).
 _IMAGE_RE = re.compile(r"(?<!\\)!\[" + _TEXT + r"(\])\(\s{0,20}<?([^\s)>]{0,2048})")
