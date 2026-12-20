@@ -2592,6 +2592,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 canCheck={(id) => canEdit && checklist.some((i) => i.id === id && canModifyChecklistItem(i))}
                 loading={loading || childrenState.loading}
                 failed={childrenState.error}
+                withChildren={canHaveChildren}
                 onRetry={childrenState.reload}
                 onSave={(value) => save({ next_action: value })}
                 onCheckItem={canEdit ? (id) => {

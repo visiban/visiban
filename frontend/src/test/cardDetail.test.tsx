@@ -56,7 +56,7 @@ vi.mock('../api/boards', () => ({
 // The Next action panel (#2893) repeats the first open checklist item's text and
 // adds a checkbox for it, by design; these suites address checklist rows by text
 // and role, so the panel is stubbed here and covered in nextAction.test.tsx.
-vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: () => null }));
+vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: (p: { withChildren?: boolean }) => <span data-testid="next-action-probe" data-with-children={String(p.withChildren)} /> }));
 
 vi.mock('../components/Card/ActivityTabPanel', () => ({
   default: ({ focusFirstEntry, excludeGroups }: { focusFirstEntry?: boolean; excludeGroups?: readonly string[] }) => (
@@ -5570,6 +5570,20 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(screen.queryByTestId('add-link-form')).not.toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: '¬', code: 'KeyL', altKey: true })
     expect(await screen.findByTestId('add-link-form')).toBeInTheDocument()
+  })
+})
+
+describe('CardDetail Next action rule text (#3287)', () => {
+  it('leaves the child-card step out on a board whose cards cannot have children', async () => {
+    render(<CardDetail {...defaultProps()} board={makeBoard({ cards_can_have_children: false } as unknown as Partial<BoardFull>)} />)
+    await waitForSheetLoaded()
+    expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'false')
+  })
+
+  it('keeps the child-card step where cards can have children', async () => {
+    render(<CardDetail {...defaultProps()} board={makeBoard({ cards_can_have_children: true } as unknown as Partial<BoardFull>)} />)
+    await waitForSheetLoaded()
+    expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'true')
   })
 })
 
