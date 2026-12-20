@@ -34,7 +34,7 @@ Also leave out: persona-panel scores, and simulated feedback presented as custom
 
 ## How a snapshot is committed
 
-The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`), never on `main`, and opens an MR like any other change. The MR needs no changelog fragment: this directory is docs only. The directory is unpublished (it stays on GitLab and out of the docs site), so a snapshot needs only the file and, if wanted, a row in the table below.
+The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`), never on `main`, and opens an MR like any other change. The MR needs no changelog fragment: this directory is docs only. The directory is unpublished (it stays on GitLab and out of the docs site), but the docs-site test requires redirects for every unpublished page: a snapshot needs the file, three redirect rules in `docs-site/public/_redirects` (`/next/audits/<name>/`, `/audits/<name>/` and `/v1.2/audits/<name>/`, each to the file on GitLab, copying the existing `audits` rules; `docs-site/scripts/test-version-slugs.mjs` fails without them), and, if wanted, a row in the table below.
 
 ## Snapshots
 
