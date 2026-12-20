@@ -331,6 +331,15 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     render(<ColumnSettingsDialog {...props({ readOnly: true, initialSection: 'stage', column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
     expect(screen.getByRole('tab', { name: /General/ })).toHaveAttribute('aria-selected', 'true')
   })
+  it('moves a member off Stage when a live update removes its last track (#3289)', async () => {
+    const tracks = [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }]
+    const user = userEvent.setup()
+    const { rerender } = render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks } as Partial<Column>) })} />)
+    await user.click(screen.getByRole('tab', { name: /Stage/ }))
+    rerender(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
+    expect(screen.queryByRole('tab', { name: /Stage/ })).toBeNull()
+    expect(screen.getByRole('tab', { name: /General/ })).toHaveAttribute('aria-selected', 'true')
+  })
   it('an admin still sees Stage on a column with neither (#3289)', () => {
     render(<ColumnSettingsDialog {...props({ column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
     expect(screen.getByRole('tab', { name: /Stage/ })).toBeInTheDocument()

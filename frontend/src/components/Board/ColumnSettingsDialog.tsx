@@ -145,6 +145,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const [section, setSection] = useState<ColumnSettingsSection>(initialSection === "stage" && hideStage ? "general" : initialSection ?? "general");
   // Phones show the section list first, then one section at a time; a deep link opens straight on its section.
   const [phoneView, setPhoneView] = useState<"list" | "section">(initialSection ? "section" : "list");
+  // A live update that removes the last sub-column or track while a member sits on Stage drops the section; land on General.
+  if (section === "stage" && hideStage) setSection("general");
   const showRail = !isPhone || phoneView === "list";
   const showPanel = !isPhone || phoneView === "section";
   // The panel mounts on first view and then stays mounted (hidden) on a phone's section list, so a section's own
