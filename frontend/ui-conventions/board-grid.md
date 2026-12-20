@@ -176,7 +176,7 @@ empty state. Rules:
 - **A phone control whose hit area is larger than its drawn glyph uses the smallest negative margin that clears its neighbors, on one axis (#3060).** A negative margin on a flex item also shrinks the item's footprint in the row: `-m-2.5` on the 44px staleness pill left a 24px box top-aligned in the row (drawn pill 10px above its neighbors' midline) and a hit area 2px into each neighbor across `gap-2`. Use `-mx-1` (4px clear each side, full 44px row height kept). The pull is outside the row's left edge when the control is first on a line, so its focus ring needs room (the clipping rule below). Prove it by measuring bounding boxes (`column-staleness-phone-3060.spec.ts`: drawn-pill center on the neighbors' midline, hit rects not intersecting), never by the class string.
 - **The dwell overlay's steps are 1/4, 1/2, 1x and 2x of each column's own stale threshold (decided #3060).**
   The canvas (#2913, artboard 0 item l) says only that the overlay colors by each column's effective
-  threshold and names no step values, so the shipped steps in `gridOverlays/builtin/dwell.ts` (`RATIO_STEPS`,
+  threshold and names no step values, so the shipped steps in `frontend/src/gridOverlays/builtin/dwell.ts` (`RATIO_STEPS`,
   !2358) stand: a cell is stepped by its median dwell as a share of its own column's limit, a column on
   the board default uses the board number, and a never-stale or done column has no limit and is read
   against nothing. The `scale.thresholds` in the overlay definition are unused for the level. Changing a

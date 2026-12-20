@@ -66,7 +66,13 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       </p>
       {liveHint && <p id={liveId} data-testid="column-staleness-live-hint" className="text-xs text-fg-secondary">{liveHint}</p>}
       {/* Below the checkbox and hint: appearing on blur must not move the click target. */}
-      {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
+      {error && (
+        // Icon plus red edge plus text, as on the #2913 canvas (artboard 6): the message is never color alone (#3060).
+        <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs text-danger">
+          <svg aria-hidden="true" className="w-3.5 h-3.5 shrink-0 mt-px" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="8" cy="8" r="6.25" /><path d="M8 4.75v3.5M8 10.75v.01" /></svg>
+          <span>{error}</span>
+        </p>
+      )}
       {!isDone && tag === "Custom" && (
         <button
           type="button"
