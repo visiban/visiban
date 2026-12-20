@@ -1063,8 +1063,9 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 A `"markdown"` body is checked on write (*since 1.3*, #2896) and refused with a `400` on `body` when it holds:
 
 - an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); a write whose id is not a file of this same card is refused with `400` on `body`, and the web app resolves it only against the same card's files, so a file removed later shows a "Removed image" placeholder;
-- a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target);
-- a raw HTML `<img>`, `<a>`, `<iframe>`, `<object>` or `<embed>` tag.
+- a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target). This covers inline links, including link text that spans lines or holds escaped brackets, and `<scheme:...>` autolinks: `<https://example.com>` is accepted, `<javascript:alert(1)>` is refused;
+- a raw HTML tag, comment or declaration outside code. `<script>` or `<div>` in the text is refused; ``List<String>`` in a code span or a fenced code block is code, and a `<` that starts no tag (`a <b`, `x < y`) is text;
+- a form the check cannot read with certainty: a reference definition or reference-style link (`[r]: https://...`, also inside a blockquote or list), nested brackets before a destination, link text over 1,000 characters, or a `](` that belongs to no link or image it can read.
 
 A `"plain"` body is never checked this way: it is shown as text. Mentions are `@username` in either format; in a `"markdown"` body, Markdown's backslash escapes are undone first (`@ana\_lee` mentions `ana_lee`). Webhooks, email notifications and share links carry no comment body, so nothing in them changes. MCP comment tools return `body_format` next to `body`, and inline images there are `attachment:<id>` references, never file URLs.
 

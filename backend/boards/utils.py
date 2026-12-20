@@ -305,7 +305,9 @@ def notify_new_mentions(card, actor, old_text: str, new_text: str) -> None:
     from .models import Card, Notification
     from .services.notifications import create_notifications, quoted_card_verb
 
-    added_usernames = extract_mentions(new_text) - extract_mentions(old_text)
+    # Descriptions are Markdown from the rich editor (#2896): undo its
+    # backslash escapes, or ``@ana\_lee`` would notify ``ana``.
+    added_usernames = extract_mentions(new_text, "markdown") - extract_mentions(old_text, "markdown")
     if not added_usernames:
         return
 

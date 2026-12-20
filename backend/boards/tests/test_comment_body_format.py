@@ -57,6 +57,17 @@ class _Base(TestCase):
         return f"{self.list_url}{comment.id}/"
 
 
+# Each passed both checks before the #2896 fix round.
+BYPASS_BODIES = (
+    "[click\nme](javascript:alert(1))",
+    "![a\nb](attachment:999)",
+    "> [r]: javascript:x\n\n[r]",
+    "- [r]: javascript:x\n\n[r]",
+    "[" + "a" * 600 + "](javascript:alert(1))",
+    "[a\\]b](javascript:alert(1))",
+)
+
+
 class BodyFormatApiTests(_Base):
     def test_create_without_format_is_plain(self):
         resp = self.client.post(self.list_url, {"body": "**not bold** 1. x"}, format="json")
@@ -97,12 +108,41 @@ class BodyFormatApiTests(_Base):
             "[x](\\javascript:1)",
             "<svg onload=alert(1)>",
             "<script>x</script>",
+            # completeness-check bypasses: link text across a newline, a
+            # definition after a blockquote or list marker, link text past the
+            # read bound, an escaped bracket, HTML hidden behind a backtick that
+            # opens no code span, other HTML forms.
+            *BYPASS_BODIES,
+            "[" + "a" * 1200 + "](https://x.example)",
+            "\\`<script>`",
+            "`a\n<script>\n`",
+            "| `a | <script> ` |",
+            "<!-- x -->",
+            "<img\nsrc=x onerror=alert(1)>",
+            "x\u2028```\n<script>\n```",
         ):
             with self.subTest(body=body):
                 resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn("body", resp.data)
         self.assertFalse(CardComment.objects.exists())
+
+    def test_markdown_accepts_autolinks_code_and_lone_angle_brackets(self):
+        # Not HTML: an autolink (its scheme is checked like a link's), code,
+        # and a ``<`` that starts no tag.
+        for body in (
+            "<https://example.com>",
+            "<mailto:a@example.com>",
+            "Use `List<String>` here",
+            "```\n<div>x</div>\n```",
+            "~~~js\n<b>x</b>\n~~~",
+            "a <b",
+            "x < y and y > z",
+            "[`code`](https://x.example)",
+        ):
+            with self.subTest(body=body):
+                resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
+                self.assertEqual(resp.status_code, 201, resp.content)
 
     def test_plain_comment_may_hold_the_same_text(self):
         # Plain bodies render as text, so nothing in them is refused.
@@ -161,6 +201,18 @@ class BodyFormatApiTests(_Base):
         )
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertTrue(Notification.objects.filter(recipient=self.mentioned).exists())
+
+    def test_deleting_a_comment_keeps_the_attachment_it_shows(self):
+        # The comment only references the file; the file belongs to the card.
+        att = _attach(self.card)
+        resp = self.client.post(
+            self.list_url, {"body": f"![s](attachment:{att.id})", "body_format": "markdown"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        comment = CardComment.objects.get(pk=resp.data["id"])
+        self.assertIn(self.client.delete(self._detail_url(comment)).status_code, (200, 204))
+        self.assertFalse(CardComment.objects.filter(pk=comment.pk).exists())
+        self.assertTrue(CardAttachment.objects.filter(pk=att.pk).exists())
 
     def test_mcp_output_carries_format(self):
         from mcp_server.tools import _serialize_comment
@@ -241,22 +293,50 @@ class SignalContextTests(_Base):
     delivery backends, so removing or renaming it is a breaking change.
     """
 
-    def test_mention_context_has_comment_body_format(self):
+    def _listen(self):
         received = []
 
         def _receiver(sender, notification, context, **kwargs):
-            received.append(context)
+            received.append((notification.action_type, context))
 
         post_notification_created.connect(_receiver, dispatch_uid="t2896", weak=False)
         self.addCleanup(post_notification_created.disconnect, dispatch_uid="t2896")
+        return received
+
+    def test_watcher_context_has_comment_body_format(self):
+        # The card's creator (the owner) watches it, so a comment notifies them
+        # COMMENT_ADDED once they opt in.
+        self.owner.notif_comment_added = True
+        self.owner.save(update_fields=["notif_comment_added"])
+        received = self._listen()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(self.list_url, {"body": "**hi**", "body_format": "markdown"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        contexts = [c for kind, c in received if kind == Notification.ActionType.COMMENT_ADDED]
+        self.assertTrue(contexts)
+        self.assertEqual(contexts[0]["comment_body_format"], "markdown")
+
+    def test_edit_mention_context_has_comment_body_format(self):
+        comment = CardComment.objects.create(card=self.card, author=self.author, body="hi", body_format="markdown")
+        received = self._listen()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.patch(self._detail_url(comment), {"body": "hi @ana.lee_2896"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        contexts = [c for kind, c in received if kind == Notification.ActionType.MENTIONED]
+        self.assertTrue(contexts)
+        self.assertEqual(contexts[0]["comment_body_format"], "markdown")
+        self.assertEqual(contexts[0]["source"], "comment")
+
+    def test_mention_context_has_comment_body_format(self):
+        received = self._listen()
         with self.captureOnCommitCallbacks(execute=True):
             resp = self.client.post(
                 self.list_url, {"body": "hi @ana.lee_2896", "body_format": "markdown"}, format="json",
             )
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertTrue(received)
-        self.assertEqual(received[0]["comment_body_format"], "markdown")
-        self.assertEqual(received[0]["source"], "comment")
+        self.assertEqual(received[0][1]["comment_body_format"], "markdown")
+        self.assertEqual(received[0][1]["source"], "comment")
 
 
 class DemoDescriptionTests(_Base):
@@ -268,6 +348,7 @@ class DemoDescriptionTests(_Base):
         '<a href="https://example.com">x</a>',
         "[x][r]\n\n[r]: https://example.com",
         "![a [b]](https://example.com/a.png)",
+        *BYPASS_BODIES,
     )
 
     def _patch(self, description):
@@ -285,6 +366,27 @@ class DemoDescriptionTests(_Base):
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertEqual(resp.data["code"], "demo_read_only")
                 self.assertEqual(resp.data["detail"], "This is a shared demo — links and images can't be added here.")
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_refuses_links_and_images_on_create(self):
+        self.client.force_authenticate(self.owner)
+        self.col.allow_card_creation = True
+        self.col.save(update_fields=["allow_card_creation"])
+        for body in self.BODIES:
+            with self.subTest(body=body):
+                resp = self.client.post(
+                    f"/api/v1/boards/{self.board.id}/cards/",
+                    {"title": "t", "column": self.col.id, "swimlane": self.lane.id, "description": body},
+                    format="json",
+                )
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertEqual(resp.data["code"], "demo_read_only")
+        resp = self.client.post(
+            f"/api/v1/boards/{self.board.id}/cards/",
+            {"title": "t", "column": self.col.id, "swimlane": self.lane.id, "description": "just words"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
 
     @override_settings(DEMO_MODE=True)
     def test_demo_allows_plain_text(self):
@@ -354,6 +456,40 @@ class RichTextUnitTests(SimpleTestCase):
     def test_link_and_image_detection(self):
         self.assertFalse(has_link_or_image("plain https://x.example and - [ ] task"))
         self.assertTrue(has_link_or_image("[a](b)"))
+
+    def test_long_adversarial_bodies_stay_fast(self):
+        import time
+
+        for body in ("![" * 300_000, "[" * 300_000, "> " * 300_000, "![" * 30_000, "[" * 60_000,
+                     "\n[" * 30_000, "\\[" * 30_000, "`a" * 30_000, "<ab:" * 15_000):
+            with self.subTest(body=body[:6]):
+                start = time.monotonic()
+                markdown_body_errors(body)
+                has_link_or_image(body)
+                imported_comment(body, "markdown")
+                self.assertLess(time.monotonic() - start, 1.0)
+
+    def test_imported_comment_over_scan_limit_is_plain_and_fast(self):
+        import time
+
+        start = time.monotonic()
+        result = imported_comment("![" * 300_000, "markdown")
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertEqual(result, ("![" * 300_000, "plain"))
+
+    def test_bypass_bodies_are_links_or_images(self):
+        for body in BYPASS_BODIES:
+            with self.subTest(body=body[:40]):
+                self.assertTrue(has_link_or_image(body))
+        for body in BYPASS_BODIES:
+            if "attachment:" not in body:
+                with self.subTest(body=body[:40]):
+                    self.assertTrue(markdown_body_errors(body))
+
+    def test_raw_html_outside_code_only(self):
+        self.assertEqual(markdown_body_errors("`List<String>` and <https://x.example>"), [])
+        self.assertTrue(markdown_body_errors("List<String> outside code"))
+        self.assertTrue(markdown_body_errors("<javascript:alert(1)>"))
 
     def test_imported_comment_defaults(self):
         self.assertEqual(imported_comment("x", None), ("x", "plain"))

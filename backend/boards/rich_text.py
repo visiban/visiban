@@ -1,44 +1,71 @@
 """Server-side rules for Markdown written by the rich editor (#2896).
 
-The web client renders Markdown with its own allowlist (``urlTransform`` and
-``rehype-sanitize`` in ``frontend/src/components/Card/RichMarkdown.tsx``). These
-checks are the boundary half of the same rule: a body that the renderer would
-have to strip is refused on write, so no stored comment depends on the renderer
-alone (threat model on #2887, item 3; owner rulings 2026-12-19).
+The web client renders Markdown with its own allowlist (``urlTransform`` in
+``frontend/src/utils/richComment.ts`` and ``rehype-sanitize`` in
+``frontend/src/components/Card/CommentBody.tsx``). These checks are the
+boundary half of the same rule: a body that the renderer would have to strip is
+refused on write, so no stored comment depends on the renderer alone (threat
+model on #2887, item 3; owner rulings 2026-12-19).
 
 - An image source is exactly ``attachment:<id>`` or ``attachment:missing``. The
   id is resolved by the renderer against the same card's attachments only; an
   id that names another card's file renders the "Removed image" placeholder.
-- A link target is ``http:``, ``https:`` or ``mailto:``. ``attachment:`` is not
-  allowed in a link (ruling 5), and neither is any other scheme.
+- A link target, inline or ``<scheme:...>`` autolink, is ``http:``, ``https:``
+  or ``mailto:``. ``attachment:`` is not allowed in a link (ruling 5), and
+  neither is any other scheme.
+- Raw HTML tags are refused, except inside a code span or a fenced code block.
 
-These are regex checks over the Markdown source, not a parse: they are a
-refusal of the forms the editor never writes, and the renderer stays the
-control for anything they do not see.
+These are regex checks over the Markdown source, not a parse. Where a regex
+cannot tell what the renderer will make of a form, the body is refused rather
+than guessed at: every ``](`` must belong to a link or image the checks read,
+and reference definitions and reference-style uses are refused outright. The
+renderer stays the control for anything the checks do not see.
 """
 import re
 
-# ``![alt](src "title")`` and ``![alt](<src>)``. Every class is bounded and
-# excludes newlines so a body of ``[`` characters stays linear (security-review
-# on #2896); the source is the first token after the paren.
-_IMAGE_RE = re.compile(r"!\[[^\]\n]{0,500}\]\(\s{0,20}<?([^\s)>]{0,2048})")
+# Link and image text, read the way CommonMark finds the nearest opener: any
+# character but an unescaped bracket, with newlines, backslash escapes and
+# one-line code spans (which may hold a bracket) included. Possessive and
+# bounded, and an opener after a backslash is not read, so a body of ``[``,
+# ``![`` or ``\\[`` stays linear (security-review on #2896). A longer or
+# nested text leaves its ``](`` unread, and an unread ``](`` is refused below.
+_TEXT = r"(?:\\[\s\S]|`[^`\n]{0,200}`|[^\[\]\\]){0,1000}+"
+# ``![alt](src "title")`` and ``![alt](<src>)``; group 1 is the closing ``]``,
+# group 2 the source (the first token after the paren).
+_IMAGE_RE = re.compile(r"(?<!\\)!\[" + _TEXT + r"(\])\(\s{0,20}<?([^\s)>]{0,2048})")
 # ``[text](href)`` not preceded by ``!`` (that is an image, checked above).
-_LINK_RE = re.compile(r"(?<!!)\[[^\]\n]{0,500}\]\(\s{0,20}<?([^\s)>]{0,2048})")
-# ``<scheme:...>`` autolinks.
-_AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]{0,31}:[^\s>]{0,2048})>")
+_LINK_RE = re.compile(r"(?<![!\\])\[" + _TEXT + r"(\])\(\s{0,20}<?([^\s)>]{0,2048})")
+_CLOSE_PAREN_RE = re.compile(r"\]\(")
+# ``<scheme:...>`` autolinks (CommonMark: a 2-32 character scheme). The target
+# stops at whitespace or ``<``, so the scan stays linear without a length cap.
+_AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*)>")
 # Forms a regex cannot judge, refused outright rather than parsed: a reference
-# definition (``[r]: javascript:...``), a reference-style use (``][``), nested
-# brackets before a destination (``[[x]](...)``), and an entity or backslash
-# opening a destination (``](&#106;avascript:``).
+# definition (``[r]: javascript:...``, also after a blockquote or list marker),
+# a reference-style use (``][``), nested brackets before a destination
+# (``[[x]](...)``), and an entity or backslash opening a destination
+# (``](&#106;avascript:``).
 _AMBIGUOUS_RE = re.compile(
-    r"(?m)^ {0,3}\[[^\]\n]{1,500}\]:"
+    r"(?m)^[ \t>*+\-\d.)]{0,12}\[(?:\\[\s\S]|[^\[\]\\]){1,1000}+\]:"
     r"|\]\s{0,20}\["
     r"|\]\]\("
     r"|\]\(\s{0,20}<?[&\\]"
 )
-# Any raw HTML tag: comments are text with Markdown, never HTML, and other
-# readers of the body (email, extensions) may not sanitize it.
-_RAW_HTML_RE = re.compile(r"<\s{0,5}/?[A-Za-z]")
+# Raw HTML: an open or close tag (a tag name followed by whitespace, ``/`` or
+# ``>``), a comment, a declaration, CDATA or a processing instruction. Comments
+# are text with Markdown, never HTML, and other readers of the body (email,
+# extensions) may not sanitize it. ``<https://x>`` is an autolink, not HTML: a
+# ``:`` never follows a tag name.
+_RAW_HTML = r"</?[A-Za-z][A-Za-z0-9-]*(?=[\s/>])|<(?:!--|!\[CDATA\[|![A-Za-z]|\?)"
+# One left-to-right pass for HTML, skipping what CommonMark reads first: a
+# backslash escape (not ``\<``, which a non-Markdown reader still sees as a
+# tag), an autolink, and a code span opened by a backtick run.
+_INLINE_SCAN_RE = re.compile(
+    r"(?P<esc>\\[^<])|(?P<auto><[a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*>)|(?P<html>" + _RAW_HTML + r")|(?P<ticks>`+)"
+)
+# A fence opens only at column 0: an indented one can belong to a list item
+# that ends on the next unindented line, and what follows is then not code.
+_FENCE_OPEN_RE = re.compile(r"(`{3,})[^`\n]*$|(~{3,}).*$")
+_BACKTICK_RUN_RE = re.compile(r"`+")
 # Longer bodies are not scanned (a comment is capped at 10,000 characters and a
 # description at 50,000 by their serializers); refused as ambiguous instead.
 _MAX_SCAN = 60_000
@@ -48,23 +75,112 @@ _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _LINK_SCHEMES = frozenset({"http", "https", "mailto"})
 
 
+def _code_span_end(line: str, start: int, ticks: int) -> int:
+    """End of the code span opened at ``line[start]``, or ``-1`` if unclosed.
+
+    Only a span closed on the same line, with no ``|`` inside, counts as code
+    here: a span across lines can cross a block boundary, and a GFM table cell
+    boundary splits a span. Either way the renderer would not read it as code,
+    so it is scanned as text (a conservative refusal at worst).
+    """
+    pipe = line.find("|", start)
+    for run in _BACKTICK_RUN_RE.finditer(line, start):
+        if pipe != -1 and run.start() > pipe:
+            return -1
+        if len(run.group()) == ticks:
+            return run.end()
+    return -1
+
+
+def _line_has_raw_html(line: str) -> bool:
+    pos = 0
+    unclosed = set()  # backtick run lengths with no closer later on the line
+    while True:
+        m = _INLINE_SCAN_RE.search(line, pos)
+        if m is None:
+            return False
+        if m.group("html"):
+            return True
+        pos = m.end()
+        ticks = m.group("ticks")
+        if ticks and len(ticks) not in unclosed:
+            end = _code_span_end(line, m.end(), len(ticks))
+            if end == -1:
+                unclosed.add(len(ticks))
+            else:
+                pos = end
+
+
+def _has_raw_html(body: str) -> bool:
+    """True when ``body`` holds a raw HTML tag outside code (#2896).
+
+    ``List<String>`` in a code span or a fenced block is code, so it is not
+    HTML; ``a <b`` without a tag end is not HTML either.
+    """
+    fence = None  # (char, length) of the open fence
+    # Lines keep their ``\n``, so ``<img`` at a line end is a tag start. Only
+    # ``\n`` splits: ``str.splitlines`` would also split on characters that
+    # end no Markdown line, and a fence would then open where none does.
+    lines = body.split("\n")
+    for i, line in enumerate(lines):
+        if i < len(lines) - 1:
+            line += "\n"
+        if fence is not None:
+            stripped = line.lstrip(" ")
+            if len(line) - len(stripped) <= 3:
+                run = len(stripped) - len(stripped.lstrip(fence[0]))
+                if run >= fence[1] and not stripped[run:].strip():
+                    fence = None
+            continue
+        opened = _FENCE_OPEN_RE.match(line)
+        if opened:
+            run = opened.group(1) or opened.group(2)
+            fence = (run[0], len(run))
+            continue
+        if _line_has_raw_html(line):
+            return True
+    return False
+
+
+def _links_and_images(body: str):
+    """``(images, links, unread)``: sources, targets, and whether a ``](`` went unread.
+
+    Every ``](`` in the body opens a destination the renderer may follow. One
+    that neither regex read (link text over the bound, nested brackets, a code
+    span around a ``]``) is unread, and an unread destination is refused.
+    """
+    images, links, read = [], [], set()
+    for m in _IMAGE_RE.finditer(body):
+        images.append(m.group(2))
+        read.add(m.start(1))
+    for m in _LINK_RE.finditer(body):
+        links.append(m.group(2))
+        read.add(m.start(1))
+    unread = any(m.start() not in read for m in _CLOSE_PAREN_RE.finditer(body))
+    return images, links, unread
+
+
 def markdown_body_errors(body: str) -> list[str]:
     """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
+    ambiguous = ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
     if len(body) > _MAX_SCAN or _AMBIGUOUS_RE.search(body):
-        return ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
+        return ambiguous
+    images, links, unread = _links_and_images(body)
+    if unread:
+        return ambiguous
     errors = []
-    for src in _IMAGE_RE.findall(body):
+    for src in images:
         if not _ATTACHMENT_SRC_RE.match(src):
             errors.append("Images can only show a file attached to this card.")
             break
-    for href in _LINK_RE.findall(body) + _AUTOLINK_RE.findall(body):
+    for href in links + _AUTOLINK_RE.findall(body):
         match = _SCHEME_RE.match(href)
         # A scheme-less target (``#top``, ``page``) is not a link anywhere the
         # renderer can follow; only a named scheme outside the list is refused.
         if match and match.group(1).lower() not in _LINK_SCHEMES:
             errors.append("Links must start with http://, https:// or mailto:.")
             break
-    if _RAW_HTML_RE.search(body):
+    if _has_raw_html(body):
         errors.append("HTML is not allowed; use the editor's Link and Image buttons.")
     return errors
 
@@ -73,20 +189,19 @@ def has_link_or_image(text: str) -> bool:
     """True when ``text`` holds a Markdown link, autolink or image, or raw HTML one.
 
     The demo refuses these in a card description (#2896, decided 2026-12-05):
-    anyone on the internet can write there.
+    anyone on the internet can write there. Any ``](`` counts, read or not.
     """
     if len(text) > _MAX_SCAN:
         return True
     return bool(
         _AMBIGUOUS_RE.search(text)
-        or _IMAGE_RE.search(text)
-        or _LINK_RE.search(text)
+        or _CLOSE_PAREN_RE.search(text)
         or _AUTOLINK_RE.search(text)
-        or _RAW_HTML_RE.search(text)
+        or _has_raw_html(text)
     )
 
 
-_ATTACHMENT_REF_RE = re.compile(r"(!\[[^\]]*\]\(\s*<?)attachment:[1-9][0-9]{0,18}")
+_ATTACHMENT_REF_RE = re.compile(r"(!\[" + _TEXT + r"\]\(\s{0,20}<?)attachment:[1-9][0-9]{0,18}")
 _ATTACHMENT_ID_RE = re.compile(r"^attachment:([1-9][0-9]{0,18})$")
 
 
@@ -101,7 +216,8 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     from .models import CardAttachment
 
     # Only image sources resolve a file; the same sources markdown_body_errors vets.
-    ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, _IMAGE_RE.findall(body)) if m}
+    srcs = (m.group(2) for m in _IMAGE_RE.finditer(body))
+    ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, srcs) if m}
     if not ids:
         return []
     if card is None:
@@ -132,7 +248,9 @@ def imported_comment(body: str, body_format: str | None) -> tuple[str, str]:
     (an image that is not an attachment, a ``javascript:`` link) is kept word
     for word but stored as ``plain``, so it shows as text and nothing renders.
     """
-    if body_format != "markdown":
+    # Over the scan limit it is refused anyway; checked first so the unmap
+    # never runs on an unbounded body (bound the attachment-reference scan).
+    if body_format != "markdown" or len(body) > _MAX_SCAN:
         return body, "plain"
     body = unmap_attachment_refs(body)
     if markdown_body_errors(body):
