@@ -42,15 +42,15 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
             {img.title || img.filename} <span className="font-normal text-fg-muted">{index + 1} of {images.length}</span>
           </h2>
           {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
-          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
-          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`} aria-label={`Open in new tab: ${img.title || img.filename}`}>Open in new tab</a>}
+          {!broken && isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
+          {!broken && isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`} aria-label={`Open in new tab: ${img.title || img.filename}`}>Open in new tab</a>}
           <button autoFocus type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
         </div>
         <div className="flex items-center gap-2 min-h-0">
           <button type="button" className={nav} aria-label="Previous image" aria-disabled={index === 0} onClick={() => { if (index > 0) onIndex(index - 1); }}>‹</button>
           {broken ? (
-            <div role="alert" data-testid="image-viewer-broken" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 py-10 text-sm text-fg-secondary">
-              <p>This image can't be shown.</p>
+            <div data-testid="image-viewer-broken" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 py-10 text-sm text-fg-secondary">
+              <p role="alert">This image can't be shown.</p>
               {isSafeHttpUrl(fileHref(img)) && (
                 <div className="flex gap-2">
                   <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>

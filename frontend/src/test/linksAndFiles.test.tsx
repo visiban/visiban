@@ -459,6 +459,7 @@ describe("LinksAndFiles", () => {
     expect(within(broken).getByRole("link", { name: "Download" })).toBeInTheDocument();
     expect(within(broken).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
     expect(within(viewer).queryByRole("img")).toBeNull();
+    expect(within(viewer).getAllByRole("link", { name: "Download" })).toHaveLength(1);
   });
 
   it("the viewer skips an image pending removal (#3280)", async () => {
