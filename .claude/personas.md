@@ -42,9 +42,10 @@ no, it belongs in OSS (see [open-core boundary](../docs/architecture/open-core-b
 
 ## Core personas
 
-Handles are role names. They/them throughout.
+Handles (the `Handle:` field on each persona) are role names. They/them throughout.
 
 ### 1. Operations / Pipeline Manager
+- **Handle:** `ops-manager`
 Owns a queue of entities moving through known gates. The lead core persona.
 - **Top criteria:** see where each entity is stuck and why; change gate rules safely; report health without assembling it by hand.
 - **Hard NOs:** forced sprint, capacity or Gantt concepts; a rule change that silently breaks in-flight entities; re-keying data from another system.
@@ -54,6 +55,7 @@ Owns a queue of entities moving through known gates. The lead core persona.
 - **Grounding:** T0. Inferred from the product's design.
 
 ### 2. Process and Compliance Owner
+- **Handle:** `compliance-owner`
 Defines the gates and the evidence they produce.
 - **Top criteria:** configure gates and overrides without code; preview what a rule change does to in-flight work; an exportable trail with the reason for every override.
 - **Hard NOs:** silent breakage of in-flight work; an override with no recorded reason; history that omits changes.
@@ -63,15 +65,18 @@ Defines the gates and the evidence they produce.
 - **Grounding:** T0. Inferred; compliance-guidance themes are B/C at most.
 
 ### 3. IT / Security Admin (buyer and operator)
+- **Handle:** `it-admin`
 Evaluates, installs, upgrades and offboards. Often one human doing both jobs.
-- **Top criteria:** free OIDC/SSO; roughly 30-minute install; safe upgrades and rollback; visible backup status; sizing guidance; nothing phones home; bulk membership and offboarding.
-- **Hard NOs:** SSO behind a paywall; license rug-pulls; irreversible migrations; per-user manual work at scale.
+- **Top criteria:** free generic OIDC (OSS today); roughly 30-minute install; safe upgrades and rollback; visible backup status; sizing guidance; nothing phones home; bulk membership and offboarding.
+- **Boundary note:** SAML and SCIM are Enterprise by design. A panel records them as a known tension, not a hard-NO violation. The [open-core boundary](../docs/architecture/open-core-boundary.md) governs; this file does not decide it.
+- **Hard NOs:** generic OIDC moved behind a paywall; license rug-pulls; irreversible migrations; per-user manual work at scale.
 - **Filter:** "When this breaks at 2am, can I recover it from the docs, and will it pass security review?"
 - **Surfaces:** [authentication](../docs/administration/authentication.md), [admin panel](../docs/administration/admin-panel.md), [backup and restore](../docs/administration/backup-and-restore.md), [upgrade](../docs/administration/upgrade.md), [sizing](../docs/administration/sizing.md).
-- **Known gaps:** #3243 (backup status visibility). There is no usage-monitoring view; do not claim one.
-- **Grounding:** T0 persona, but **grade A evidence on the SSO concern**: Planka removed OIDC/SSO from its free edition on 2026-08-07 with heavy negative reaction ([plankanban/planka#1754](https://github.com/plankanban/planka/issues/1754)), and Plane moved OIDC behind a paid plan ([makeplane/plane#8047](https://github.com/makeplane/plane/issues/8047)). The other criteria are inferred.
+- **Known gaps:** #3243 (backup status visibility). There are no usage or adoption analytics beyond the sign-in counts and Inactive filter in the [admin panel](../docs/administration/admin-panel.md).
+- **Grounding:** T0 persona, but **grade A evidence on the SSO concern**: Planka announced a move of OIDC/SSO to its paid tier (2026-08-07), with a large reaction ([plankanban/planka#1754](https://github.com/plankanban/planka/issues/1754)). Grade A for that thread only. One open request to move OIDC back to Plane's OSS edition corroborates it ([makeplane/plane#8047](https://github.com/makeplane/plane/issues/8047)); grade B. The other criteria are inferred.
 
 ### 4. Overlay Specialist
+- **Handle:** `overlay`
 One specialist serving many accounts, working beside a locked-down CRM system of record and a separate forecasting/commit tool, neither of which they can reach by API.
 - **Top criteria:** a cross-board "my work across accounts" view; the real evolution of an engagement, not only when the system of record records a change; no double entry.
 - **Hard NOs:** re-keying data a CRM already holds; anything requiring API access or an admin install; hiding the lag between what happened and what was recorded.
@@ -79,9 +84,10 @@ One specialist serving many accounts, working beside a locked-down CRM system of
 - **Card model:** the card is the overlay's **engagement** on an opportunity, not the opportunity. The CRM stays the system of record.
 - **Surfaces:** [card history](../docs/features/card-history.md), [blocked cards](../docs/features/blocked-cards.md), [filtering](../docs/features/filtering.md), [saved filters](../docs/features/saved-filters.md), [export and import](../docs/features/export-import.md).
 - **Known gaps:** #191 (cross-board search).
-- **Grounding:** **T1.** One first-hand practitioner report (2026-12-20); not yet corroborated by a second user. The reporter also builds the product, so dogfooding bias applies. T2 needs a second overlay user and confirmed top-3 criteria.
+- **Grounding:** **T1.** One first-hand practitioner report (2026-12-20); not yet corroborated by a second user. A single first-hand report carries the bias of any single source. The report is held outside the tracker; it should be recorded in a non-confidential tracker issue so it is checkable. T2 needs a second overlay user and confirmed top-3 criteria.
 
 ### 5. Practitioner
+- **Handle:** `practitioner`
 Works items through gates and sometimes overrides them. Lives in the board.
 - **Top criteria:** speed and keyboard flow; complete history; no interruptions.
 - **Hard NOs:** a gate that blocks with no reason shown or no override path; history that hides changes.
@@ -91,6 +97,7 @@ Works items through gates and sometimes overrides them. Lives in the board.
 - **Grounding:** T0. Keyboard and history needs have no external evidence.
 
 ### 6. Occasional Participant
+- **Handle:** `participant`
 Touches an item at one gate a few times a week. Often on a phone.
 - **Top criteria:** no training; read track, dimension and gate chips unassisted; mobile use; see what changed since the last visit.
 - **Hard NOs:** vocabulary to learn first; a feature that assumes daily familiarity.
@@ -100,15 +107,17 @@ Touches an item at one gate a few times a week. Often on a phone.
 - **Grounding:** T0. Ease-of-use praise in review summaries is B at best.
 
 ### 7. Approver
+- **Handle:** `approver`
 Clears a gate with a recorded reason. Many people, each occasional.
 - **Top criteria:** a queue of what waits on me; a one-click decision with a reason; notifications that do not spam.
 - **Hard NOs:** an invisible bottleneck; a full seat cost just to approve; a decision that is not recorded.
 - **Filter:** "Can I clear this fast and leave a record?"
 - **Surfaces:** [entry requirements](../docs/features/entry-requirements.md), [blocked cards](../docs/features/blocked-cards.md), [notifications](../docs/features/notifications.md).
-- **Known gaps:** #2981 ("Waiting on you" view). No approval queue exists today.
+- **Known gaps:** #2981 (a per-viewer "Waiting on you" line on the card). No approval queue exists today.
 - **Grounding:** T0. Inferred; auditor guidance only (B/C).
 
 ### 8. Requester
+- **Handle:** `requester`
 Submits work by form or email without an account, and wants to see status. Includes clients and employees.
 - **Top criteria:** submit without learning the tool; see status.
 - **Hard NOs:** account friction; no status visibility.
@@ -122,6 +131,7 @@ Submits work by form or email without an account, and wants to see status. Inclu
 Panel these only when a feature touches them.
 
 ### Client Services / Agency Lead
+- **Handle:** `agency-lead`
 Runs many client accounts with repeatable onboarding and retainers.
 - **Criteria:** strict per-client separation; reusable onboarding templates (#3240, #2978); recurring cards for retainers (#3291); client-facing status without a seat.
 - **Hard NOs:** one client able to see another's data; a per-seat cost for clients.
@@ -130,8 +140,9 @@ Runs many client accounts with repeatable onboarding and retainers.
 - **Grounding:** T0, inferred.
 
 ### Internal Service-Queue Lead (IT, procurement, facilities)
+- **Handle:** `service-queue-lead`
 Runs approval-gated queues with limited slots.
-- **Criteria:** intake from employees; approvals; slot limits per lane (per-swimlane WIP); a "waiting on me" view (#2981).
+- **Criteria:** intake from employees; approvals; slot limits per lane (per-swimlane WIP); a per-viewer "waiting on you" line on the card (#2981).
 - **Hard NOs:** SLA clocks or a CMDB demanded as table stakes (that is full ITSM, an anti-persona); no way to see a queue's limit.
 - **Filter:** "Can I see which queue is full and who is holding it?"
 - **Surfaces:** [column policies](../docs/features/column-policies.md), [swimlanes](../docs/features/swimlanes.md), [needs reassignment](../docs/features/needs-reassignment.md).
@@ -189,14 +200,14 @@ Do not soften a recommendation to please these.
 
 ## Retired names
 
-Existing references resolve through this table.
+Retired aliases: Maya, Jordan, Sam, Alex. Existing references resolve through this table.
 
 | Old name | Now | Why it changed |
 |---|---|---|
 | Maya | Operations / Pipeline Manager | The old "plans sprints" description contradicted the product: no sprint concept exists. |
 | Jordan | Practitioner | Same role, now framed around gates and overrides. |
 | Sam | Occasional Participant | Same role, now framed around gate chips and mobile. |
-| Alex | IT / Security Admin | The old "monitors usage" named a view that does not exist. |
+| Alex | IT / Security Admin | The old "monitors usage" claimed analytics that do not exist. |
 
 ## Calibration
 

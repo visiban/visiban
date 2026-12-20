@@ -38,7 +38,7 @@ for a user report. Three rules follow, and they are not stylistic:
 
 Every output of this skill opens with this banner:
 
-> **Simulated persona panel (/voc-audit) — not user research.** Personas: root `CLAUDE.md`.
+> **Simulated persona panel (/voc-audit) — not user research.** Personas: `.claude/personas.md`.
 > No real user was consulted. These are modeled concerns, verified against the code, not
 > customer feedback.
 
@@ -72,7 +72,7 @@ the ones you excluded and why.
 
 ## Step 3 — Run the panel
 
-Spawn one sub-agent per seated persona, in parallel. Hand each the persona's `CLAUDE.md`
+Spawn one sub-agent per seated persona, in parallel. Hand each the persona's entry from `.claude/personas.md`
 entry and the Step 1 brief (never the design doc). Each returns:
 
 ```

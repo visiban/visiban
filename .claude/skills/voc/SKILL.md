@@ -10,7 +10,7 @@ You are running a structured Voice of Customer (VoC) review. Your job is to eval
 
 ## Arguments
 
-`$ARGUMENTS` — a description of the feature or change to evaluate. If `all` is the first word, evaluate from the 8 core personas. Otherwise, evaluate only from the personas named by handle (e.g. `practitioner approver`); retired names (Maya, Jordan, Sam, Alex) are accepted through the alias table in `.claude/personas.md`. With no names, choose the personas the feature touches (typically 4-6) and say which were chosen and why.
+`$ARGUMENTS` — a description of the feature or change to evaluate. If `all` is the first word, evaluate from the 8 core personas. Otherwise, evaluate only from the personas named by handle (the `Handle:` values in `.claude/personas.md`, e.g. `practitioner approver`); retired names (Maya, Jordan, Sam, Alex) are accepted through the alias table in `.claude/personas.md`. With no names, choose the personas the feature touches (typically 4-6) and say which were chosen and why.
 
 ## Personas
 
