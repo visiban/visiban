@@ -1,7 +1,10 @@
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Components } from "react-markdown";
 import type { CardAttachment, CardComment } from "../../types";
+import ImageViewer from "./ImageViewer";
+import { isPlainLeftClick } from "./linksAndFilesItems";
 import { ATTACHMENT_SRC, NOT_INCLUDED_COPY, REMOVED_IMAGE_COPY, richUrlTransform } from "../../utils/richComment";
 
 /**
@@ -30,6 +33,7 @@ function isImage(att: CardAttachment): boolean {
 }
 
 function InlineImage({ src, alt, attachments }: { src?: string; alt?: string; attachments: CardAttachment[] }) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const match = src ? ATTACHMENT_SRC.exec(src) : null;
   const id = match && match[1] !== "missing" ? Number(match[1]) : null;
   const att = id === null ? undefined : attachments.find((a) => a.id === id);
@@ -43,12 +47,23 @@ function InlineImage({ src, alt, attachments }: { src?: string; alt?: string; at
     );
   }
   const name = att.title || att.filename;
+  // Prev/next steps through every image on the card (comment images are also in Links and files).
+  const images = attachments.filter((a) => isImage(a));
+  const open = (e: React.MouseEvent) => {
+    // Keep the real href so Ctrl/Cmd-click and middle-click open a tab; only a plain click opens the viewer.
+    if (!isPlainLeftClick(e)) return;
+    e.preventDefault();
+    setViewerIndex(images.findIndex((a) => a.id === att.id));
+  };
   return (
     <span className="block my-1">
-      <a href={att.url} target="_blank" rel="noopener noreferrer" className="inline-block focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+      <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
         <img src={att.url} alt={alt || name} className="block max-w-[360px] w-full h-auto rounded border border-line" loading="lazy" />
       </a>
       <span className="block text-xs text-fg-muted mt-0.5">{name} · also in Links and files</span>
+      {viewerIndex !== null && images[viewerIndex] && (
+        <ImageViewer images={images} index={viewerIndex} onIndex={setViewerIndex} onClose={() => setViewerIndex(null)} />
+      )}
     </span>
   );
 }

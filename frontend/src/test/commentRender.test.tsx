@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import CommentBody from "../components/Card/CommentBody";
 import { richUrlTransform, REMOVED_IMAGE_COPY, NOT_INCLUDED_COPY } from "../utils/richComment";
 import type { CardAttachment } from "../types";
@@ -81,5 +81,39 @@ describe("richUrlTransform", () => {
     expect(richUrlTransform("attachment:5", "href")).toBe("");
     expect(richUrlTransform("JaVaScRiPt:alert(1)", "href")).toBe("");
     expect(richUrlTransform("x", "cite")).toBe("");
+  });
+});
+
+// #3279: a comment image opens the shared lightbox instead of a new tab.
+describe("CommentBody image viewer", () => {
+  const OTHER: CardAttachment = { ...SHOT, id: 43, filename: "other.png", url: "/media/attachments/other.png" };
+  const open = () => {
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT, OTHER]} />);
+    return screen.getByRole("link", { name: "shot" });
+  };
+
+  it("plain click opens the viewer, Escape closes it and focus returns to the image link", () => {
+    const link = open();
+    link.focus();
+    expect(fireEvent.click(link)).toBe(false);
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer).toHaveTextContent("1 of 2");
+    expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
+    expect(within(viewer).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
+    fireEvent.click(within(viewer).getByRole("button", { name: "Next image" }));
+    expect(viewer).toHaveTextContent("2 of 2");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(link).toHaveFocus();
+  });
+
+  it("modifier and middle clicks keep the new-tab link", () => {
+    const link = open();
+    expect(link).toHaveAttribute("href", "/media/attachments/shot.png");
+    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
+    expect(fireEvent.click(link, { button: 1 })).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
 });

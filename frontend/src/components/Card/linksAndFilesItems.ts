@@ -27,6 +27,11 @@ export type LinkItem =
   | { key: string; type: "pull_request"; ext: CardExternalRef };
 
 
+/** A plain unmodified left click. Ctrl/Cmd/Shift/Alt-click and middle-click keep the browser's new-tab behavior. */
+export function isPlainLeftClick(e: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
 
 export function isImage(att: CardAttachment): boolean {
