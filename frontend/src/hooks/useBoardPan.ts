@@ -66,13 +66,13 @@ export function useBoardPan(el: HTMLElement | null) {
       // Space on a focused card face opens the card (#2273, #2358); it must not also arm pan.
       if (e.defaultPrevented || (e.target instanceof Element && e.target.closest("[data-card-id]"))) return;
       // Space inside a dialog, card sheet/peek or popover presses the focused control. isCardSheetKey
-      // also covers layers the sheet portals to <body>. The onboarding tour's pan step says to hold
-      // Space, so it still arms pan there.
-      if (isCardSheetKey(e) || (e.target instanceof Element && e.target.closest('[aria-modal="true"]:not([data-tour-pan]), [data-shortcut-scope]'))) return;
+      // also covers layers the sheet portals to <body>. The onboarding tour is a dialog too: its pan step,
+      // the one exception here, left the tour in #975.
+      if (isCardSheetKey(e) || (e.target instanceof Element && e.target.closest('[aria-modal="true"], [data-shortcut-scope]'))) return;
       // Space on a focused button or other control presses it (#2966): the column header's Policy, add (+),
       // collapse and commitment buttons, and any other control on the board. Cancelling it here would leave
-      // only Enter working. The tour's pan step keeps its exception: its own buttons hold focus there.
-      if (e.target instanceof Element && !e.target.closest("[data-tour-pan]") && e.target.closest(INTERACTIVE_CONTROL)) return;
+      // only Enter working.
+      if (e.target instanceof Element && e.target.closest(INTERACTIVE_CONTROL)) return;
       if (e.code === "Space" && !e.repeat && !isEditableFocused()) {
         e.preventDefault(); // prevent browser default Space-to-scroll
         if (!panArmed.current) armPan();

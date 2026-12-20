@@ -10,7 +10,6 @@ export interface TourStep {
   selector: string;
   title: string;
   body: string;
-  fullScreen?: true;
   /** Step 3 for someone who can comment (#3183): the primary button opens the spotlit card. */
   opensCard?: true;
   /** Step 4 (#3183): leaving it any way closes the card the tour opened. */
@@ -34,21 +33,45 @@ export const TOUR_MOVE_MOUSE = "drag it to another column or choose Move to… f
 export const TOUR_MOVE_TOUCH = "press and hold it, then drag it to another column, or choose Move to… from its ⋯ menu";
 export const TOUR_MOVE_PHONE = "choose Move to… from its ⋯ menu";
 
+/** #975: what "Stale" means, in the words a first-time user needs (the Stale quick filter is on by default). */
+export const TOUR_STALE_MEANING = "Stale marks cards that have sat in one column too long.";
+
+export interface TourStepOptions {
+  canComment: boolean;
+  canMoveCards: boolean;
+  coarsePointer?: boolean;
+  phone?: boolean;
+  /** A board admin: the column menu renames, changes settings and deletes; anyone else's shows the details. */
+  canManageColumns?: boolean;
+  /**
+   * The toolbar draws its filters (#975). Children mode has no Filters button and no quick filters, so the Filters
+   * step is left out of the list there, and "Step N of M" counts only steps the board can show.
+   */
+  showsFilters?: boolean;
+}
+
 /**
- * The steps a user sees (#3183). Someone who can comment gets 8: the card step opens a card and the next one shows
- * its comment box. A viewer, or anyone on the hosted demo (which refuses comments), gets 7: the card step only
- * says how to open a card. Collaborators comment but do not move cards, so their card step leaves moving out.
+ * The steps a user sees (#3183, refreshed for 1.3 by #975). At most 8: an editor who can comment gets all of them;
+ * someone who cannot add cards has no "Add a card" step, and someone who cannot comment (a viewer, the hosted demo)
+ * has no "Add a comment" step and a copy-only card step. Collaborators comment but do not move cards, so their card
+ * step leaves moving out.
+ *
+ * The tour covers only what a first-time user sees with no setup (#975, #3274 audit): the toolbar row and View,
+ * lanes, columns and their menu, adding and opening cards, the quick filters (Stale is the one 1.3 concept on by
+ * default) and the history. Concepts a board admin has to turn on are not toured.
+ *
+ * #3261: on a touch screen or a phone there is no keyboard to press, so no step names a key there.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false }: { canComment: boolean; canMoveCards: boolean; coarsePointer?: boolean; phone?: boolean }): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, showsFilters = true }: TourStepOptions): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
+  const keys = !coarsePointer && !phone;
   const steps: TourStep[] = [
     {
-      // #3123: the tabs start the toolbar row; while the #2927 scroll rule folds them, Board ▾ in the same spot carries
-      // the same marker.
-      id: "view-tabs",
-      selector: '[data-tour-step="view-tabs"]',
-      title: "Switch between views",
-      body: "Board, Summary, and Analytics, at the start of the toolbar, give you different lenses on the same data. When you scroll down the board, they fold into Board ▾ in the same spot. Where a board offers Cards, Children, or Matrix, View › Show as switches between them, or press M.",
+      // #975: the whole toolbar row (#2926), the tabs at its start (folded into Board ▾ on scroll, #2927) and View.
+      id: "toolbar",
+      selector: '[data-tour-step="toolbar"]',
+      title: "Your toolbar",
+      body: "Board, Summary, and Analytics start this row: each is a different view of the same work. When you scroll down, they fold into Board ▾. Further along, View sets how much each card shows: Comfortable, Standard, or Dense.",
     },
     {
       // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label. #3124: Collapse
@@ -57,8 +80,26 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       selector: '[data-tour-step="swimlane"]',
       title: "Swimlanes group your work",
       // A coarse pointer has no hover or keyboard (frontend/CLAUDE.md), so the C hint is for a mouse only.
-      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${coarsePointer ? "" : ", or press C while hovering it"}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
+      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${keys ? ", or press C while hovering it" : ""}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
     },
+    {
+      // #975 (#965): the column menu. On a desktop with a mouse its ⋮ shows on hover, so the step spotlights the header.
+      id: "column-menu",
+      selector: '[data-tour-step="column-menu"]',
+      title: "Column menu",
+      body: `${phone ? `${canManageColumns ? "Column actions" : "Column details"}, at the top of each column,` : coarsePointer ? "The ⋮ next to a column's name" : "Point at a column's name to show its ⋮ menu. It"} ${canManageColumns ? "lets you rename the column, change its settings, or delete it." : "opens the column's details."}`,
+    },
+    ...(canMoveCards
+      ? [{
+          // #975 (#962): the empty-cell affordance; on a phone, a lane's + Add card.
+          id: "add-card",
+          selector: '[data-tour-step="add-card"]',
+          title: "Add a card",
+          body: phone
+            ? "Tap + Add card under a lane to add a card there."
+            : `${click} any empty cell to add a card there.${keys ? " With the keyboard, Tab to the cell and press Enter to start typing." : ""}`,
+        } satisfies TourStep]
+      : []),
     canComment
       ? {
           id: "open-card",
@@ -82,38 +123,28 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           selector: COMPOSER_SELECTOR,
           // The UI's own word: the box is "Add a comment" and its button is Comment.
           title: "Add a comment",
-          body: "After the tour, type here and press Enter to leave a comment for your team. Type @ to mention someone. Above it, History lists every change made to this card.",
+          // #3261: Enter is a keyboard key; on touch the Comment button sends.
+          body: `After the tour, type here and ${keys ? "press Enter" : "tap Comment"} to leave a comment for your team. Type @ to mention someone. Above it, History lists every change made to this card.`,
           closesCard: true,
           shield: true,
         } satisfies TourStep]
       : []),
+    ...(showsFilters
+      ? [{
+          // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match
+          // in document order, so the quick filters win and Filters is the fallback where they are not drawn (Matrix).
+          id: "filters",
+          selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
+          title: "Filter to focus",
+          body: `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`,
+        } satisfies TourStep]
+      : []),
     {
+      // #975: Live folded in here (it sits next to Activity in the header; on a phone, in the toolbar row).
       id: "history",
       selector: '[data-tour-step="history"]',
       title: "Every move is recorded",
-      body: "Activity shows the latest moves. Its Full history button opens the complete audit trail of every card movement across the board.",
-    },
-    {
-      // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match in
-      // document order, so the quick filters win and Filters is the fallback where they are not drawn (children mode).
-      id: "filters",
-      selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
-      title: "Filter to focus",
-      body: "Overdue, Stale, and Due soon narrow the board in one click. Next to them, the Filters button opens the filter panel for assignee, label, or due date, with priority and more under Advanced; press F to toggle the filter bar.",
-    },
-    {
-      id: "live-indicator",
-      selector: '[data-tour-step="live-indicator"]',
-      title: "Real-time updates",
-      // #3122: Live sits in the board header, before Activity (on a phone it stays in the toolbar row).
-      body: "Live, in the board header next to Activity, shows your connection to the board. Changes from teammates appear instantly without a page reload.",
-    },
-    {
-      id: "pan",
-      selector: "",
-      fullScreen: true,
-      title: "Pan the board",
-      body: "Hold Space and drag to pan across a wide board. This works anywhere on the board surface — no scrollbars needed.",
+      body: "Activity shows the latest moves, and its Full history button opens every card move on this board. While the board shows Live, changes from your teammates appear as they happen.",
     },
   ];
   return steps;

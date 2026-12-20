@@ -530,6 +530,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <div
           className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
+          // #975: the tour's Column menu step spotlights the line that holds the ⋮ (hover-revealed for a mouse).
+          data-tour-step="column-menu"
           ref={lineRef}
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}

@@ -425,7 +425,6 @@ export default function BoardViewMenu(props: Props) {
         aria-controls={open ? panelId : undefined}
         // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
         // "View · 4 child boards" in the full form, "View 4 child boards" in the badge form (sr-only words after the count).
-        data-tour-step="view-menu"
         data-testid="view-menu-trigger"
         className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"

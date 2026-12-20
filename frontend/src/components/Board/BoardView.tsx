@@ -315,7 +315,6 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
     <div
       ref={ref}
       onScroll={measure}
-      data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
       className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:min-w-20 max-sm:scroll-pe-6 ${
@@ -5680,7 +5679,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
       {/* Phone (#3126): equal-width tabs, then labeled Filters, Lanes and View (each a bottom sheet), the quick filters and the counts caption; Live, Activity and Board actions are in the two-line header. */}
       {/* Show as (Cards / Children / Matrix) lives in View (#3125), on a phone too (the View sheet, #3126). */}
-      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+      {/* #975: the tour's first step spotlights this whole row. */}
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" data-tour-step="toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
@@ -5738,7 +5738,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               className={`min-h-12 [@media(pointer:coarse)]:min-h-14 flex items-center gap-x-2 gap-y-1 px-3 py-1.5 ${giveWayStep >= GIVE_WAY_LAST_STEP ? "flex-wrap" : "flex-nowrap"}${tabsOwnLine ? " border-t border-line" : ""}`}
             >
               {chromeCollapsed ? (
-                <div data-testid="board-toolbar-board-menu" data-tour-step="view-tabs" className="flex shrink-0">{boardMenu}</div>
+                <div data-testid="board-toolbar-board-menu" className="flex shrink-0">{boardMenu}</div>
               ) : !tabsOwnLine && (
                 <div ref={setChromeEl} data-testid="board-toolbar" className="flex items-center shrink-0">{tabStrip}</div>
               )}
@@ -6721,6 +6721,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
           canMoveCards={roleCanEditCards(board.current_user_role)}
+          // #975: the column menu's copy is role-specific, and Children mode draws no filters to tour.
+          canManageColumns={isAdmin}
+          showsFilters={!childrenMode}
           // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
           canComment={roleCanComment(board.current_user_role) && !demoMode}
           hasOpenCard={selectedCard != null && selectedCard.id !== tourCardId}

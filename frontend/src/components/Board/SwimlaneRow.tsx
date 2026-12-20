@@ -541,7 +541,6 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             </button>
           )}
           <button type="button"
-            data-tour-step="swimlane-collapse"
             // #2928 — a Go to lane jump (picker, J / K) lands focus here: every band has it, for every role.
             data-lane-jump-target={swimlane.id}
             onClick={onToggleCollapse}

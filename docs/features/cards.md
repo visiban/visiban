@@ -193,7 +193,7 @@ At this width the header is two lines and the toolbar has labeled **Filters**, *
 
 ### Board panning
 
-Hold **Space** and drag to pan the board in any direction. This helps on dense boards where the visible area is smaller than the full grid. Release Space to return to normal drag-to-move mode. Space on a focused card opens the card instead of panning, and Space inside a dialog, card or popover presses the focused control (except on the onboarding tour's **Pan the board** step); otherwise Space pans.
+Hold **Space** and drag to pan the board in any direction. This helps on dense boards where the visible area is smaller than the full grid. Release Space to return to normal drag-to-move mode. Space on a focused card opens the card instead of panning, and Space inside a dialog, card or popover presses the focused control; otherwise Space pans.
 
 ## Bulk card operations
 
