@@ -518,7 +518,7 @@ export default function PhoneBoard({
                   }`}
                 >
                   {on && <ActiveMark active />}
-                  <span className="min-w-0 truncate">{sub.name}</span> <span className="shrink-0 tabular-nums">{n}</span>
+                  <span className="min-w-[3ch] break-words text-center">{sub.name}</span> <span className="shrink-0 tabular-nums">{n}</span>
                 </button>
               );
             })}

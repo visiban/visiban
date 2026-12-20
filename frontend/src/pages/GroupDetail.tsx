@@ -1434,7 +1434,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     if (firstViewRef.current) { firstViewRef.current = false; return; }
     // The strip is rendered once and persists across views (#3229), so the tab link that was
     // pressed keeps focus. Any other switch (a header shortcut such as Invite or Group settings,
-    // Manage, Back to group, a control that unmounted) moves focus to the new view's heading.
+    // Manage, a control that unmounted) moves focus to the new view's heading.
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.isConnected && active.closest("[data-page-tabs]")) return;
     viewHeadingRef.current?.focus();
@@ -1700,19 +1700,16 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     </div>
   );
 
-  // The strip shows for group admins of a group that has the other views (#3034).
-  const showTabStrip = isAdmin && !group.navigation_only;
+  // The strip shows for every group admin (#3034). A navigation-only group has only Overview and
+  // Settings, so its strip names just those two (#3270).
+  const showTabStrip = isAdmin;
   // Rendered once, in the one `PageFrame` every view shares, so a tab switch (Settings included)
   // re-renders the header and the strip in place: they never remount, move, reset the strip's
   // scroll or drop the pressed tab's focus (#3229). Each view below it is a `bare` layout.
   const pageHeader = (
     <>
       {sharedHeader}
-      {showTabStrip && <div className="mt-4"><GroupPageTabs active={view} /></div>}
-      {/* A navigation-only group has no strip, so its admin needs a way back from Settings (#3229). */}
-      {!showTabStrip && view === "settings" && (
-        <div className="mt-2"><Button variant="quiet" onClick={() => setSearchParams({})}>Back to group</Button></div>
-      )}
+      {showTabStrip && <div className="mt-4"><GroupPageTabs active={view} navigationOnly={group.navigation_only === true} /></div>}
       {/* Without the strip there is only Overview: its description and meta line stay in the header. */}
       {!showTabStrip && view === "overview" && overviewIntro}
     </>

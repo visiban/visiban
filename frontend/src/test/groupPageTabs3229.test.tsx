@@ -41,3 +41,12 @@ describe('GroupPageTabs keeps the active tab inside the strip (#3229)', () => {
     expect(nav.scrollLeft).toBe(36)
   })
 })
+
+describe('GroupPageTabs navigationOnly (#3270)', () => {
+  it('offers only Overview and Settings', () => {
+    render(<MemoryRouter><GroupPageTabs active="settings" navigationOnly /></MemoryRouter>)
+    const links = screen.getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['Overview', 'Settings'])
+    expect(links[1]).toHaveAttribute('aria-current', 'page')
+  })
+})

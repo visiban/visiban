@@ -442,7 +442,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
               // Everything the account menu holds that a phone can use: Help & docs, Theme and Sign out (Settings
               // and Site admin are the rows above; Keyboard shortcuts is left out, a phone has no keyboard).
               <li ref={accountRef} className="sm:hidden" data-testid="drawer-account">
-                <p className="px-3 pt-2 pb-1 text-xs text-fg-tertiary truncate">Signed in as {userDisplayName(user) || user.username}</p>
+                <p className="px-3 pt-2 pb-1 text-xs text-fg-tertiary break-words">Signed in as {userDisplayName(user) || user.username}</p>
                 <a href={docsUrl(helpTopicForPath(pathname))} target="_blank" rel="noopener noreferrer" className={`${ROW} ${ROW_IDLE}`}>
                   <HelpIcon className="w-4 h-4 text-fg-tertiary" />
                   <span className="flex-1">Help &amp; docs</span>

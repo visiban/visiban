@@ -121,6 +121,15 @@ describe("PreviewAsDialog", () => {
 
   const members = [member(1, "member"), member(2, "viewer"), member(4, "admin")];
 
+  it("wraps a long member name instead of clipping it (#2883)", () => {
+    const long = "Extraordinarily-long-unbroken-member-display-name-for-a-phone";
+    const m = member(1, "member", { user: { id: 1, username: "u1", display_name: long, avatar_url: "" } } as Partial<EffectiveBoardMember>);
+    render(<PreviewAsDialog boardId={3} members={[m]} ownerId={99} callerId={50} onClose={() => {}} onStarted={() => {}} />);
+    const name = screen.getByText(long);
+    expect(name).toHaveClass("break-words", "min-w-[8ch]");
+    expect(name).not.toHaveClass("truncate");
+  });
+
   it("lists the default first, then previewable members, and starts a preview", async () => {
     const d = descriptor();
     vi.mocked(boardsApi.startBoardPreview).mockResolvedValueOnce(d);

@@ -215,16 +215,27 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(within(screen.getByTestId('group-page-header')).getByRole('button', { name: 'Group settings' })).toBe(button)
     })
 
-    it('an admin of a navigation-only group has Back to group on Settings, and it focuses the group heading', async () => {
+    it('an admin of a navigation-only group has an Overview and Settings strip, and no Back to group (#3270)', async () => {
       renderPage(setup({ navigation_only: true, member_count: 0, board_count: 0, subgroup_count: 0 } as Partial<Group>, admin), '/groups/1?tab=settings')
       await h2('Group settings')
-      expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
-      const back = screen.getByRole('button', { name: 'Back to group' })
-      back.focus()
-      fireEvent.click(back)
-      await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toHaveFocus())
-      expect(screen.getByTestId('probe')).toHaveTextContent('')
+      const strip = screen.getByRole('navigation', { name: 'Group sections' })
+      expect(within(strip).getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview', 'Settings'])
+      expect(within(strip).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
       expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
+      const overview = within(strip).getByRole('link', { name: 'Overview' })
+      overview.focus()
+      fireEvent.click(overview)
+      await h2('Engineering')
+      expect(screen.getByTestId('probe')).toHaveTextContent('')
+      expect(overview).toHaveFocus()
+      expect(within(screen.getByRole('navigation', { name: 'Group sections' })).getAllByRole('link')).toHaveLength(2)
+      expect(screen.queryByRole('button', { name: 'Back to group' })).not.toBeInTheDocument()
+    })
+
+    it('a non-admin of a navigation-only group sees no strip (#3270)', async () => {
+      renderPage(setup({ navigation_only: true, member_count: 0, board_count: 0, subgroup_count: 0 } as Partial<Group>, member), '/groups/1')
+      await h2('Engineering')
+      expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
     })
 
     it('shows the same header and strip on every tab; description and meta only on Overview', async () => {
