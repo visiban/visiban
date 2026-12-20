@@ -22,6 +22,39 @@ from boards.tests.conftest import (
 )
 from boards.tests.test_comment_body_format import BYPASS_BODIES
 
+# Plain text 1.2 stored through the API and MCP, with no description rules:
+# bracket text, a ``[Note]:`` line that reads as a reference definition, and a
+# disclosure block. The web editor escapes brackets, so only integrations write
+# these, and they must still save (1.0 REST contract).
+PLAIN_BRACKET_BODIES = (
+    "Tags: [draft] [urgent]",
+    "Array a[i][j] is ok",
+    "[Note]: call Bob first",
+    "<details><summary>More</summary>body</details>",
+    "[x][y] with no definition",
+    "[x][r]\n\n[r]: https://example.com",
+    "[docs]\n\n[docs]: <mailto:a@b.c>",
+)
+# A definition is read instead of refused in a description, so its target is
+# what the rules check: at any nesting depth, on the next line, in angle
+# brackets or behind an entity. A reference-style image beside any definition
+# is refused: an image may only show an attachment, and no definition may
+# name one.
+UNSAFE_REFERENCE_BODIES = (
+    "[x]: javascript:alert(1)\n\n[x]",
+    "![a][b]\n\n[b]: data:image/png;base64,AAAA",
+    "[b]: https://e.example/a.png\n\n![b]",
+    "![a][b]\n\n[b]: https://e.example/a.png",
+    "[r]: attachment:5\n\n[x][r]",
+    "[r]:\n> javascript:x\n\n[r]",
+    "[r]: <javascript:x>\n\n[r]",
+    "[r]: <java\tscript:x>\n\n[r]",
+    "[r]: &#106;avascript:x\n\n[r]",
+    "[r]: java&#115;cript:x\n\n[r]",
+    ">" * 14 + "[r]: JavaScript:x\n\n[r]",
+    "- - - - - - - - [r]: data:text/html,x\n\n[r]",
+)
+
 
 def _attach(card, source="description"):
     # An inline-image upload by default: only those resolve inline (#3268).
@@ -64,14 +97,27 @@ class DescriptionRulesApiTests(TestCase):
 
     def test_unsafe_links_remote_images_and_bypasses_refused(self):
         for body in ("[x](javascript:alert(1))", "![s](https://e.example/a.png)", "<javascript:alert(1)>",
-                     "[x][r]\n\n[r]: https://example.com", *BYPASS_BODIES):
+                     *UNSAFE_REFERENCE_BODIES, *BYPASS_BODIES):
             with self.subTest(body=body[:40]):
                 resp = self._patch(body)
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn("description", resp.data)
 
+    def test_plain_bracket_text_saves_on_patch_and_create(self):
+        for i, body in enumerate(PLAIN_BRACKET_BODIES):
+            with self.subTest(body=body):
+                self.assertEqual(self._patch(body).status_code, 200)
+                self.card.refresh_from_db()
+                self.assertEqual(self.card.description, body)
+                resp = self.client.post(
+                    f"/api/v1/boards/{self.board.id}/cards/",
+                    {"title": f"t{i}", "column": self.col.id, "swimlane": self.lane.id, "description": body},
+                    format="json",
+                )
+                self.assertEqual(resp.status_code, 201, resp.content)
+
     def test_form_controls_and_parser_mode_tags_refused(self):
-        for tag in ("input", "button", "textarea", "select", "details", "dialog", "template", "xmp", "math", "noscript"):
+        for tag in ("input", "button", "textarea", "select", "dialog", "template", "xmp", "math", "noscript"):
             with self.subTest(tag=tag):
                 resp = self._patch(f"x <{tag}>y</{tag}>")
                 self.assertEqual(resp.status_code, 400, resp.content)
@@ -139,6 +185,23 @@ class DescriptionRulesUnitTests(SimpleTestCase):
             with self.subTest(body=body):
                 self.assertTrue(description_body_errors(body, None))
         self.assertEqual(description_body_errors("a <b and List<String> and <span>x</span>", None), [])
+
+
+    def test_definitions_read_not_refused_but_targets_checked(self):
+        for body in PLAIN_BRACKET_BODIES:
+            with self.subTest(body=body):
+                self.assertEqual(description_body_errors(body, None), [])
+        for body in UNSAFE_REFERENCE_BODIES:
+            with self.subTest(body=body):
+                self.assertTrue(description_body_errors(body, None))
+
+    def test_comment_rules_unchanged_for_bracket_text(self):
+        # Comments keep refusing every reference form: they have the plain format.
+        from boards.rich_text import markdown_body_errors
+
+        for body in PLAIN_BRACKET_BODIES[:3]:
+            with self.subTest(body=body):
+                self.assertTrue(markdown_body_errors(body))
 
 
 class DescriptionCodeSamplesTests(SimpleTestCase):

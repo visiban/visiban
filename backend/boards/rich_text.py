@@ -59,6 +59,21 @@ _AMBIGUOUS_RE = re.compile(
     r"|\]\]\("
     r"|\]\(\s{0,20}<?[&\\]"
 )
+# A description reads reference definitions instead of refusing them (#3268):
+# integrations wrote plain text such as ``[Note]: call Bob`` or ``a[i][j]``
+# through the API before descriptions were checked, and 1.2 accepted it. The
+# line start is the one ``_AMBIGUOUS_RE`` reads (any depth of container
+# markers); group 1 is the target, which may sit on the next line after ``>``
+# or spaces. A ``<`` that does not close is no destination, so it reads as
+# empty here, and so does a definition with nothing after the colon.
+_DEFINITION_RE = re.compile(
+    r"(?m)^[ \t>*+\-\d.)]*+\[(?:\\[\s\S]|[^\[\]\\]){1,1000}+\]:[ \t]*+(?:\n[ \t>]*+)?"
+    r"(<[^<>\n]{0,2048}>|[^\s<]{0,2048})"
+)
+# With every definition vetted, only the entity or backslash that opens an
+# inline destination is still a form a regex cannot judge in a description.
+_DESCRIPTION_AMBIGUOUS_RE = re.compile(r"\]\(\s{0,20}<?[&\\]")
+_IMAGE_OPEN_RE = re.compile(r"(?<!\\)!\[")
 # Raw HTML: an open or close tag (a tag name followed by whitespace, ``/`` or
 # ``>``), a comment, a declaration, CDATA or a processing instruction. Comments
 # are text with Markdown, never HTML, and other readers of the body (email,
@@ -87,7 +102,7 @@ _LINE_END_RE = re.compile(r"\r\n?")
 # with no raw HTML outside code (see ``_description_has_tag``).
 _DESCRIPTION_TAG_RE = re.compile(
     r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta"
-    r"|input|button|textarea|select|details|dialog|template|xmp|math|noscript)(?=[\s/>])",
+    r"|input|button|textarea|select|dialog|template|xmp|math|noscript)(?=[\s/>])",
     re.IGNORECASE,
 )
 
@@ -208,6 +223,47 @@ def _links_and_images(body: str):
     return images, links, unread
 
 
+def _definition_target_refused(target: str) -> bool:
+    """True when a reference definition's ``target`` may not be stored (#3268).
+
+    A target a link may name (``http``, ``https``, ``mailto``, or no scheme,
+    like an inline link) passes. ``attachment:`` is refused too: a definition
+    can be used as a link, where ruling 5 refuses it, and the same-card id
+    check reads inline images only. An angle target holding whitespace, and a
+    scheme-less one with an entity or backslash before its first ``:``, may
+    decode to a scheme the raw text hides, so both are refused.
+    """
+    if target.startswith("<"):
+        target = target[1:-1]
+        if any(ch.isspace() for ch in target):
+            return True
+    match = _SCHEME_RE.match(target)
+    if match:
+        return match.group(1).lower() not in _LINK_SCHEMES
+    head, colon, _ = target.partition(":")
+    return bool(colon) and ("&" in head or "\\" in head)
+
+
+def _description_reference_errors(body: str) -> list[str]:
+    """Reasons a description's reference definitions are refused, or ``[]``.
+
+    Every definition is vetted, so a reference-style link (``[x][r]``,
+    ``[r]``) can only reach a target an inline link could. An image can only
+    show ``attachment:`` and no definition may name one, so with any
+    definition present every ``![`` must open an inline image the checks
+    read: a reference-style image would otherwise load a remote file.
+    """
+    targets = [m.group(1) for m in _DEFINITION_RE.finditer(body)]
+    if not targets:
+        return []
+    if any(_definition_target_refused(t) for t in targets):
+        return ["Links must start with http://, https:// or mailto:."]
+    inline = {m.start() for m in _IMAGE_RE.finditer(body)}
+    if any(m.start() not in inline for m in _IMAGE_OPEN_RE.finditer(body)):
+        return ["Images can only show a file attached to this card."]
+    return []
+
+
 def markdown_body_errors(body: str, *, allow_raw_html: bool = False) -> list[str]:
     """Return the reasons ``body`` is refused as rich Markdown, or ``[]``.
 
@@ -215,13 +271,23 @@ def markdown_body_errors(body: str, *, allow_raw_html: bool = False) -> list[str
     editor stores text colors as ``<span style="color: ...">``, and the
     description renderer keeps raw HTML through ``rehype-sanitize``, so refusing
     HTML there would refuse every colored description. Links and images are
-    still held to the same rules as a comment.
+    still held to the same rules as a comment, except that bracket text and
+    reference definitions are read rather than refused: plain text such as
+    ``a[i][j]`` or ``[Note]: call Bob`` saved through the API before 1.3.
     """
     ambiguous = ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
     if len(body) > _MAX_SCAN:
         return ambiguous
     body = _unix_lines(body)
-    if _AMBIGUOUS_RE.search(body):
+    if allow_raw_html:
+        # A description vets definitions rather than refusing every bracket
+        # form a comment refuses (#3268, see ``_DEFINITION_RE``).
+        if _DESCRIPTION_AMBIGUOUS_RE.search(body):
+            return ambiguous
+        reference_errors = _description_reference_errors(body)
+        if reference_errors:
+            return reference_errors
+    elif _AMBIGUOUS_RE.search(body):
         return ambiguous
     images, links, unread = _links_and_images(body)
     if unread:
@@ -285,9 +351,10 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
 
     # Only inline image sources resolve a file; the same sources
     # markdown_body_errors vets. A reference-style image (``![r]`` with
-    # ``[r]: attachment:<id>``) is not read here because no body with a
-    # definition passes markdown_body_errors: call that first, as
-    # comment_body_errors does.
+    # ``[r]: attachment:<id>``) is not read here because markdown_body_errors
+    # refuses it: a comment may hold no definition, and a description no
+    # ``attachment:`` definition and no reference-style image beside any
+    # definition. Call that first, as comment_body_errors does.
     srcs = (m.group(2) for m in _IMAGE_RE.finditer(body))
     ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, srcs) if m}
     if not ids:

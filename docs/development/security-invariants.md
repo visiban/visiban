@@ -1391,8 +1391,11 @@ Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, 
 `description` render links and images, so every writer holds them to the same
 rules: a link target is `http`, `https` or `mailto`; an image source is
 `attachment:<id>` naming an inline upload (`source` `description` or `comment`)
-of the same card, or `attachment:missing`; reference-style links and
-definitions are refused; a comment holds no raw HTML outside code, and a
+of the same card, or `attachment:missing`; a comment refuses reference-style
+links and definitions, and a description accepts a definition only when its
+target is one a link may have (with no reference-style image beside one), so
+plain bracket text written through the API before 1.3 still saves; a comment
+holds no raw HTML outside code, and a
 description holds none of the tags that link to or load something. A writer
 that brings no files (an import) unmaps every `attachment:<id>` image to
 `attachment:missing`, so an id from another instance never comes to name a
@@ -1408,7 +1411,7 @@ the serializer that the REST rules alone do not cover.
 | JSON import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Comments: `rich_text.imported_comment` (unmaps ids; a body that breaks the rules is stored as `plain`). Descriptions: `rich_text.imported_description` (unmaps ids) |
 | CSV import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Descriptions: `rich_text.imported_description`; CSV carries no comments |
 | Trello import | `boards/services/trello_import.py` plan builder, `import_trello` | Descriptions: `rich_text.imported_description` before the length cut; attachment links are written as `http(s)` Markdown links only |
-| Card copy and duplicate | `boards/views/cards.py`, `boards/services/cards.py` | Copy the description verbatim: an id names a file of the source card, which the renderer and the same-card check do not resolve on the copy, and ids are never reused on one instance |
+| Card copy and duplicate | None today: no endpoint or MCP tool copies or duplicates a card | A future copy path must not carry `attachment:<id>` images verbatim without this rule's review: an id names a file of the source card, which the renderer and the same-card check do not resolve on the copy |
 
 Imported descriptions are unmapped but not otherwise checked: a link or raw tag
 the description rules refuse is kept as written and left to the renderer's
