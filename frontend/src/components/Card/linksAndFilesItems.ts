@@ -27,7 +27,12 @@ export type LinkItem =
   | { key: string; type: "pull_request"; ext: CardExternalRef };
 
 
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+/** A plain unmodified left click. Ctrl/Cmd/Shift/Alt-click and middle-click keep the browser's new-tab behavior. */
+export function isPlainLeftClick(e: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
 
 export function isImage(att: CardAttachment): boolean {
   return IMAGE_EXT.test(att.filename);
@@ -76,6 +81,15 @@ export function sortItems(items: LinkItem[]): LinkItem[] {
     if (a.type === "reference" && b.type === "reference") return a.ref.position - b.ref.position;
     return 0;
   });
+}
+
+/**
+ * The images the viewer steps through, in Links and files order (pinned first, then list order),
+ * so a comment image and the Links and files row step through the same sequence (#3279).
+ */
+export function viewerImages(attachments: CardAttachment[]): CardAttachment[] {
+  const items = attachments.filter((a) => isImage(a)).map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att }));
+  return (sortItems(items) as typeof items).map((i) => i.att);
 }
 
 export function kindOf(item: LinkItem): Kind {

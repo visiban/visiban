@@ -120,7 +120,7 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
     it.each([
       ["Board/BoardActivityDrawer.tsx", "max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"],
       ["Board/PhoneBoard.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
-      ["Card/LinksAndFiles.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
+      ["Card/ImageViewer.tsx", "pb-[max(1rem,env(safe-area-inset-bottom))]"],
       ["Card/ChildCardPicker.tsx", "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
       ["Card/ParentCardPicker.tsx", "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"],
       // The measured sheet height subtracts the top inset its backdrop pads, or the sheet runs past the screen bottom.
@@ -154,7 +154,7 @@ describe("viewport-fit=cover and full-bleed insets (#3217)", () => {
       ["Board/KeyboardShortcutsOverlay.tsx", "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"],
       ["Card/ChildCardPicker.tsx", "max-sm:pt-[env(safe-area-inset-top)]"],
       ["Board/BoardActivityDrawer.tsx", "max-sm:pt-[max(0.75rem,env(safe-area-inset-top))]"],
-      ["Card/LinksAndFiles.tsx", "pt-[max(1rem,env(safe-area-inset-top))]"],
+      ["Card/ImageViewer.tsx", "pt-[max(1rem,env(safe-area-inset-top))]"],
       ["Card/CardSummary.tsx", 'fullscreen ? "pt-[max(1rem,env(safe-area-inset-top))]'],
       ["Card/CardSummary.tsx", 'fullscreen ? "pb-[max(1rem,env(safe-area-inset-bottom))]'],
       ["../App.tsx", "h-[calc(3.5rem+env(safe-area-inset-top))]"],

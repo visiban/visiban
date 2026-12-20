@@ -30,6 +30,8 @@ With a card open and no text field selected, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>
 - **A link** (`https://` or `http://`) opens **Add link** with the address filled in, ready for a title. Visiban never opens or fetches the link.
 - **Plain text** goes nowhere: select a field first.
 
+Select an image, its name in the list or an image in a comment to open the image viewer. Escape closes it, the arrow keys step through the card's images in list order (pinned first), from a comment image as from the list, and it offers Download and Open in new tab. Ctrl/Cmd-click or middle-click on the name opens the file in a new tab.
+
 Paste into a text field works as usual. An image pasted into a field such as the title is not inserted there; a message offers to add it to Links and files instead. In this release the description and comments still take text only.
 
 You can also **drag files onto the open card**: an outline shows how many files will be added, and dropping uploads them.
