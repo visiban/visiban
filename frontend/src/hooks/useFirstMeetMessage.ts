@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
 import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
@@ -62,6 +62,10 @@ function readVisit(userId: number): VisitState {
 const MOVED_COUNT_KEY = (userId: number, key: string) => `visiban:moved-showings:${userId}:${key}`;
 /** #3284: how many visits have claimed a "Moved here" note; at this many it is retired on the account. */
 export const MOVED_MAX_SHOWINGS = 2;
+function readMovedShowings(userId: number, key: string): number {
+  try { return Number.parseInt(localStorage.getItem(MOVED_COUNT_KEY(userId, key)) ?? "0", 10) || 0; } catch { return 0; }
+}
+const MOVED_KEYS: MovedKey[] = ["moved_board_actions", "moved_view"];
 function bumpMovedShowings(userId: number, key: string): number {
   try {
     const k = MOVED_COUNT_KEY(userId, key);
@@ -253,10 +257,27 @@ export function useFirstMeetMessage(args: {
     setVisit(next);
   }, [tourRunning, userId, visit]);
 
+  // #3284: a note whose reminder already happened (count at the cap, claimed by an EARLIER visit) is not a
+  // candidate, even when the reminder's account write failed. The reminder visit itself keeps it (visit.shown).
+  const spentMoved = useMemo(() => {
+    if (userId === null || demoMode) return [] as MovedKey[];
+    return MOVED_KEYS.filter((k) => visit.shown !== k && readMovedShowings(userId, k) >= MOVED_MAX_SHOWINGS);
+  }, [userId, demoMode, visit]);
+  const hidden = useMemo(() => (spentMoved.length ? new Set<string>([...localDismissed, ...spentMoved]) : localDismissed), [localDismissed, spentMoved]);
+  // Retry the retire quietly: no localDismissed or onUserUpdated change beyond hiding it.
+  const retried = useRef<Set<string>>(new Set()); // once per key per mount, whatever the user object's identity
+  useEffect(() => {
+    for (const k of spentMoved) {
+      if (retried.current.has(k) || !currentUser || currentUser.dismissed_notices?.includes(k)) continue;
+      retried.current.add(k);
+      dismissNotice(k).catch(() => { /* retried next visit */ });
+    }
+  }, [spentMoved, currentUser]);
+
   const message = useMemo(() => pickFirstMeetMessage({
-    board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
+    board, user: currentUser, role, tourRunning, visit, localDismissed: hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
     boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn,
-  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
+  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
 
   // The first message on screen claims the visit.
   useEffect(() => {
@@ -266,8 +287,9 @@ export function useFirstMeetMessage(args: {
     if (message.kind === "moved" && bumpMovedShowings(userId, message.key) >= MOVED_MAX_SHOWINGS && !demoMode) {
       // The reminder visit. Write the account only: no localDismissed, no onUserUpdated, because either would make
       // pickFirstMeetMessage hide the note now. It stays up until Got it / Esc or the visit ends; the next
-      // page load reads the retired key from the server, so no third visit shows it.
-      dismissNotice(message.key).catch(() => { /* the next visit claims it again and retries */ });
+      // page load reads the retired key from the server. If this write fails, the next visit sees the count at
+      // the cap, does not show the note, and retries the write (`spentMoved`), so there is no third showing.
+      dismissNotice(message.key).catch(() => { /* the next visit retries (spentMoved) */ });
     }
     const next = { ...visit, shown: message.key };
     writeVisit(userId, next);
