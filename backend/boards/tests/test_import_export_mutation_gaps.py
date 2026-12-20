@@ -2521,7 +2521,7 @@ class ExportCsvShapeTests(ExportBase):
         return list(csv.reader(io.StringIO(self.export("csv", **kw).getvalue().decode())))
 
     def test_header_row_without_cards(self):
-        self.assertEqual(self.rows(), [self.HEADER + ["Sub-column"]])
+        self.assertEqual(self.rows(), [self.HEADER + ["Sub-column", "References"]])
 
     def test_data_row_is_exact(self):
         assignee = User.objects.create_user(username="asg", password="x")
@@ -2558,7 +2558,7 @@ class ExportCsvShapeTests(ExportBase):
         CardMovement.objects.filter(pk=m2.pk).update(moved_at=t2)
         card.refresh_from_db()
         rows = self.rows()
-        self.assertEqual(rows[0], self.HEADER + ["Sub-column"])
+        self.assertEqual(rows[0], self.HEADER + ["Sub-column", "References"])
         self.assertEqual(
             rows[1],
             [
@@ -2577,6 +2577,7 @@ class ExportCsvShapeTests(ExportBase):
                 t2.isoformat(),
                 "2",
                 f"{t1.isoformat()}||Todo|; {t2.isoformat()}|Todo|Done|owner",
+                "",
                 "",
             ],
         )
@@ -2663,15 +2664,16 @@ class ExportCsvShapeTests(ExportBase):
                 "Swimlane Custom: Owner",
                 "Swimlane Custom: Secret",
                 "Sub-column",
+                "References",
             ],
         )
-        self.assertEqual(rows[1][15:], ["UI; API", "1+1", "Avery", "shh", ""])
+        self.assertEqual(rows[1][15:], ["UI; API", "1+1", "Avery", "shh", "", ""])
         viewer = self.member(Role.VIEWER)
         vrows = self.rows(user=viewer)
         self.assertEqual(
-            vrows[0][15:], ["Custom: Areas", "Custom: Note", "Swimlane Custom: Owner", "Sub-column"]
+            vrows[0][15:], ["Custom: Areas", "Custom: Note", "Swimlane Custom: Owner", "Sub-column", "References"]
         )
-        self.assertEqual(vrows[1][15:], ["UI; API", "1+1", "Avery", ""])
+        self.assertEqual(vrows[1][15:], ["UI; API", "1+1", "Avery", "", ""])
 
     def test_missing_custom_value_is_an_empty_cell(self):
         CustomFieldDefinition.objects.create(
@@ -2681,7 +2683,7 @@ class ExportCsvShapeTests(ExportBase):
             board=self.board, name="Owner", field_type="text"
         )
         self.make_card("T")
-        self.assertEqual(self.rows()[1][15:], ["", "", ""])
+        self.assertEqual(self.rows()[1][15:], ["", "", "", ""])
 
 
 class ExportHelperUnitTests(TestCase):

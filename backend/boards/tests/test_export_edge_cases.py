@@ -165,7 +165,7 @@ class ExportFieldCompletenessTests(TestCase):
             "Card ID", "Title", "Description", "Column", "Swimlane",
             "Priority", "Assignee", "Labels", "Due Date", "Weight",
             "Created At", "Created By", "Last Moved At", "Movement Count",
-            "Movement History", "Sub-column",
+            "Movement History", "Sub-column", "References",
         ]
         self.assertEqual(header, expected)
 

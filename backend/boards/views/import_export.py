@@ -81,7 +81,7 @@ from ..import_schemas import (
     BoardImportResponseSerializer, ImportErrorSerializer, TrelloImportConfirmSerializer,
     TrelloImportPreviewSerializer,
 )
-from ..rich_text import imported_comment, remap_attachment_refs
+from ..rich_text import imported_comment, remap_attachment_refs, unmap_attachment_refs
 from ..services import board_archive as _archive
 from ._helpers import annotate_board_counts, get_accessible_boards_queryset, get_board_for_user
 
@@ -1903,7 +1903,7 @@ _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
 # Columns in a CSV import's header line, unnamed ones included. A wider header
 # is refused before any row is read.
-# The CSV export writes at most 16 fixed columns plus one per card and per
+# The CSV export writes at most 17 fixed columns plus one per card and per
 # swimlane custom field (30 each), so a board's own export always fits.
 _IMPORT_MAX_CSV_COLUMNS = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
@@ -5561,7 +5561,10 @@ class BoardImportExportMixin:
                     column=column,
                     swimlane=swimlane,
                     title=_cell(row, "Title"),
-                    description=_cell(row, "Description"),
+                    # A CSV carries no files, so every ``attachment:<id>``
+                    # image becomes ``attachment:missing`` ("File not
+                    # included"), like every other import path (#2897).
+                    description=unmap_attachment_refs(_cell(row, "Description")),
                     priority=priority,
                     assignee=assignee,
                     due_date=due_date,
@@ -5858,6 +5861,9 @@ class BoardImportExportMixin:
                 # Dimension plans (#2704), owner and field joined.
                 "dimension_plans__owner",
                 "dimension_plans__field_definition",
+                # References (#2897): the CSV "References" column and the JSON
+                # per-card list.
+                "references",
                 # Row field values (#1140). The CSV branch denormalizes these
                 # onto every card row, so without this prefetch it would issue
                 # two queries per *card* to walk card.swimlane.custom_field_values
@@ -6448,6 +6454,10 @@ class BoardImportExportMixin:
             # Last, after the custom field blocks (#3087), so no earlier column
             # moves. The CSV importer ignores it, like any unknown header.
             "Sub-column",
+            # A card's references as text (#2897), appended last so no earlier
+            # column moves. The CSV importer ignores it like "Sub-column": CSV
+            # stays a spreadsheet view, and JSON or the archive carries them.
+            "References",
         ]
 
         # One query for the whole export, not one per card. A card's sub-column
@@ -6468,6 +6478,14 @@ class BoardImportExportMixin:
                 return ""
             # Clamped: an out-of-range index reads as the last sub-column.
             return s(names[min(max(card.gates_passed, 0), len(names) - 1)])
+
+        def _references_cell(card):
+            # "title <url>" per reference, in panel order, "; " between them.
+            # Sanitized as one cell: only its first character reaches a formula.
+            refs = sorted(card.references.all(), key=lambda r: (r.position, r.id))
+            return s("; ".join(
+                f"{r.title} <{r.url}>" if r.title and r.title != r.url else r.url for r in refs
+            ))
 
         def _csv_row(card):
             movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
@@ -6532,6 +6550,7 @@ class BoardImportExportMixin:
                 *custom_cells,
                 *swimlane_cells,
                 _sub_column_cell(card),
+                _references_cell(card),
             ]
 
         emitted = [0]
