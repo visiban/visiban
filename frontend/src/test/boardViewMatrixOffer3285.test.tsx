@@ -3,7 +3,7 @@
  * `useFirstMeetMessage`: what opening Board actions or View spends, that a note is never spent unseen, Esc order,
  * the tour hold-back, the phone flag on the View note, and that a column tip never shows with a note.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockDismiss = vi.hoisted(() => vi.fn())
 const mockPrefs = vi.hoisted(() => vi.fn())
@@ -16,6 +16,7 @@ vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div 
 import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, User } from '../types'
@@ -152,11 +153,16 @@ vi.mock('../components/Board/FilterBar', () => ({
   countActiveFilters: () => 0,
   isCustomFieldFilterActive: () => false,
 }))
-vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
-    <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
-  ),
-}))
+// The stub by default; `realOverlay.on` swaps in the real overlay to test what BoardView passes it (#3288).
+const realOverlay = vi.hoisted(() => ({ on: false }))
+vi.mock('../components/Board/KeyboardShortcutsOverlay', async () => {
+  const { default: Real } = await vi.importActual<typeof import('../components/Board/KeyboardShortcutsOverlay')>('../components/Board/KeyboardShortcutsOverlay')
+  return {
+    default: (props: React.ComponentProps<typeof Real>) => realOverlay.on
+      ? <Real {...props} />
+      : <div data-testid="shortcuts-overlay"><button onClick={props.onClose}>Close Shortcuts</button></div>,
+  }
+})
 // A test double that stamps data-tooltip; `realTooltip.on` swaps in the real component for the focus test (#3041).
 const realTooltip = vi.hoisted(() => ({ on: false }))
 vi.mock('../components/Common/Tooltip', async () => {
@@ -369,19 +375,57 @@ describe('View > Show column rules appears only once a column has a rule (#3289)
 
   it('is hidden from a member on a board whose columns have no rule, and the stored choice is untouched', async () => {
     setBoard(member)
-    render(<BoardView currentUser={{ ...fakeUser, show_column_rules: true } as User} />)
+    const onUserUpdated = vi.fn()
+    render(<BoardView currentUser={{ ...fakeUser, show_column_rules: true } as User} onUserUpdated={onUserUpdated} />)
     await openView()
     expect(screen.queryByTestId('view-menu-show-column-rules')).toBeNull()
+    // Nothing was written to the account either.
+    expect(mockPrefs).not.toHaveBeenCalled()
+    expect(onUserUpdated).not.toHaveBeenCalled()
+  })
+
+  it('is hidden from the phone Board actions menu and the palette snapshot is null too', async () => {
+    env.phone = true
+    setBoard(member)
+    const Probe = () => <span data-testid="snap">{String(useColumnRulesSwitchSnapshot())}</span>
+    render(<><Probe /><BoardView currentUser={fakeUser} /></>)
+    await userEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Show column rules' })).toBeNull()
+    expect(screen.getByTestId('snap')).toHaveTextContent('null')
   })
 
   it.each([
-    ['a stale threshold', { staleness_threshold_days: 10 }],
-    ['never stale', { never_stale: true }],
+    ['a stale threshold', { staleness_source: 'column' }],
+    ['never stale', { staleness_source: 'never' }],
     ['entry requirements', { entry_enforcement: 'warn', entry_requirements: [{ id: 1 }] }],
   ])('is offered to a member once a column has %s', async (_n, extra) => {
     setBoard({ ...member, columns: [ruled(extra)] })
     render(<BoardView currentUser={fakeUser} />)
     await openView()
     expect(screen.getByTestId('view-menu-show-column-rules')).toBeInTheDocument()
+  })
+})
+
+describe('BoardView tells the shortcuts overlay what the board offers (#3288)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    env.status = 'connected'
+    env.stale = false
+    env.phone = false
+    realOverlay.on = true
+  })
+  afterEach(() => { realOverlay.on = false })
+
+  it('lists Matrix and not Children mode on a board with a dimension field and no children', async () => {
+    setBoard({ custom_field_definitions: [DIM], cards_can_have_children: false })
+    render(<BoardView currentUser={fakeUser} />)
+    // The shell's one `?` handler asks BoardView to open the overlay with this event.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:show-board-shortcuts', { cancelable: true })) })
+    expect(await screen.findByRole('heading', { name: 'Matrix' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Children mode' })).toBeNull()
   })
 })

@@ -24,11 +24,13 @@ describe("resolveColumnRules (shared case table)", () => {
 describe("boardHasColumnRules (#3289)", () => {
   it("is false for no columns and for columns with no rule of their own", () => {
     expect(boardHasColumnRules([])).toBe(false);
-    expect(boardHasColumnRules([{}, { staleness_threshold_days: null, never_stale: false, entry_requirements: [], entry_enforcement: null }])).toBe(false);
+    expect(boardHasColumnRules([{}, { staleness_source: "board", entry_requirements: [], entry_enforcement: null }])).toBe(false);
   });
   it("is true for a stale threshold, never stale, or entry requirements that are on", () => {
-    expect(boardHasColumnRules([{ staleness_threshold_days: 7 }])).toBe(true);
-    expect(boardHasColumnRules([{ never_stale: true }])).toBe(true);
+    // A column that owns its threshold is a rule even when the days field is absent (the pills read staleness_source).
+    expect(boardHasColumnRules([{ staleness_source: "column" }])).toBe(true);
+    expect(boardHasColumnRules([{ staleness_source: "done" }])).toBe(false);
+    expect(boardHasColumnRules([{ staleness_source: "never" }])).toBe(true);
     expect(boardHasColumnRules([{ entry_requirements: [{}], entry_enforcement: "warn" }])).toBe(true);
   });
   it("ignores entry requirement rows kept while enforcement is off or unset", () => {

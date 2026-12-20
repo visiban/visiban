@@ -1,3 +1,5 @@
+import type { StalenessSource } from "../types";
+
 /**
  * Column rules visibility (#3174, #3202): one rule with two implementations.
  *
@@ -27,18 +29,18 @@ export function resolveColumnRules(input: {
 }
 
 /**
- * Whether any column carries a rule the Show column rules switch would reveal (#3289): its own stale threshold,
- * "never stale", or entry requirements that are on. Without one the switch has nothing to show, so a member's View
- * menu leaves it out; their stored choice is kept and applies the moment a rule exists.
+ * Whether any column carries a rule the Show column rules switch would reveal (#3289): its own stale threshold or
+ * "never stale" (`staleness_source`, the field the header pills read: ColumnHeader, PhoneBoard), or entry
+ * requirements that are on. Without one the switch has nothing to show, so a member's View menu leaves it out; their
+ * stored choice is kept and applies the moment a rule exists. The first-meet upgrade note shares this one answer.
  */
 export function boardHasColumnRules(columns: ReadonlyArray<{
-  staleness_threshold_days?: number | null;
-  never_stale?: boolean;
+  staleness_source?: StalenessSource;
   entry_requirements?: ReadonlyArray<unknown>;
   entry_enforcement?: string | null;
 }>): boolean {
   return columns.some((c) =>
-    (c.staleness_threshold_days !== null && c.staleness_threshold_days !== undefined)
-    || c.never_stale === true
+    c.staleness_source === "column"
+    || c.staleness_source === "never"
     || ((c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement != null));
 }

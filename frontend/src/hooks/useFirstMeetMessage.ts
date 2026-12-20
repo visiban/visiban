@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
 import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
+import { boardHasColumnRules } from "../utils/columnRulesVisibility";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
 
 /**
@@ -63,7 +64,6 @@ export function listNames(names: string[]): string {
 }
 
 /** A column with its own stale threshold (a column value or Never), as the threshold pill reads it. */
-const ownStaleThreshold = (c: Column) => c.staleness_source === "column" || c.staleness_source === "never";
 const hasEntryRequirements = (c: Column) => (c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement != null;
 
 /**
@@ -91,11 +91,6 @@ export function changedTrackValue(
   const valueOf = (card: Pick<Card, "custom_field_values">, fieldId: number) =>
     JSON.stringify(card.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? null);
   return tracks.some((t) => valueOf(before, t.field_id) !== valueOf(after, t.field_id));
-}
-
-/** The upgrade line only concerns boards that have column rules: entry requirements or an own stale threshold. */
-export function boardHasColumnRules(board: Pick<BoardFull, "columns">): boolean {
-  return board.columns.some((c) => hasEntryRequirements(c) || ownStaleThreshold(c));
 }
 
 type TipBoard = Pick<BoardFull, "columns" | "custom_field_definitions" | "custom_field_sets">;
@@ -181,7 +176,7 @@ export function pickFirstMeetMessage(input: FirstMeetInput): FirstMeetMessage | 
   const dismissed = new Set<string>([...user.dismissed_notices, ...localDismissed]);
   const candidates: FirstMeetMessage[] = [];
   const live = input.upgradeLinesLive ?? UPGRADE_LINES_LIVE;
-  if (live && !visit.tourSeen && boardHasColumnRules(board)) {
+  if (live && !visit.tourSeen && boardHasColumnRules(board.columns)) {
     if (role === "admin") {
       if (!dismissed.has("upgrade_line_admin")) candidates.push({ kind: "upgrade", key: "upgrade_line_admin" });
     } else if (!dismissed.has("upgrade_line") && user.show_column_rules !== true && board.always_show_column_rules !== true) {
