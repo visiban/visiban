@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isImeComposing } from "../../utils/imeComposition";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -31,6 +31,7 @@ import { editColorPlugin } from "./richTextEditColor";
 import { cssColorToHex } from "../../utils/colorContrast";
 import { COLOR_STYLE_PATTERN } from "../../utils/richTextSanitize";
 import { PencilIcon } from "../Layout/shellIcons";
+import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 
 /**
  * Our own key for the mention suggestion plugin, so the popup can end the
@@ -435,6 +436,14 @@ const SANITIZE_SCHEMA = {
 };
 
 const VIEW_COMPONENTS = { span: ColorSpan };
+// Public demo (#2896, decided 2026-12-05): a description's links show as plain text, so the
+// shared demo never serves a clickable link someone typed there (a stored `[text](url)` rendered
+// as a link before this). Images are dropped the same way. Seeded text keeps showing.
+const DEMO_VIEW_COMPONENTS = {
+  span: ColorSpan,
+  a: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+};
 
 export default function RichTextEditor({
   value,
@@ -446,6 +455,7 @@ export default function RichTextEditor({
   showActions = false,
   draftKey,
 }: Props) {
+  const demoMode = useInstanceFlags().demo_mode;
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -911,7 +921,7 @@ export default function RichTextEditor({
               "[&_blockquote]:border-l-4 [&_blockquote]:border-line-strong [&_blockquote]:pl-4 [&_blockquote]:text-fg-tertiary",
               "[&_hr]:border-line",
             ].join(" ")}>
-              <ReactMarkdown rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={VIEW_COMPONENTS}>{value}</ReactMarkdown>
+              <ReactMarkdown rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={demoMode ? DEMO_VIEW_COMPONENTS : VIEW_COMPONENTS}>{value}</ReactMarkdown>
             </div>
           ) : (
             !readOnly && (

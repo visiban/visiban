@@ -277,5 +277,5 @@ Right-click a card to act on it without opening it: open its editable summary (*
 
 **What other places show.** Email notifications, webhooks and share links carry no comment text, so nothing changes there. [MCP](mcp-server.md) comment tools return the text with `body_format` (`plain` or `markdown`); images there are `attachment:<id>` references, never file links. Extensions listening to the notification signal receive `comment_body_format` with the comment text ([API](../api/cards.md#rich-comments)).
 
-**Public demo.** On the shared demo, comments are read-only, and a card description cannot gain a link or an image: saving one shows "This is a shared demo — links and images can't be added here." Text already on the demo boards keeps showing.
+**Public demo.** On the shared demo, comments are read-only, and a card description cannot gain a link or an image: saving one shows "This is a shared demo — links and images can't be added here." Text already on the demo boards keeps showing, and on the demo any link in a description shows as plain text (before 1.3 a description typed as `[text](url)` showed as a clickable link there).
 
