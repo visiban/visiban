@@ -401,8 +401,8 @@ def pre_mutation(context):
 # Anything still untested after the last attempt is counted by the export, which exits
 # 2 (fail closed); this never marks a mutant killed.
 RUN_BUDGET_S = (
-    125 * 60
-)  # all attempts together; the job has 150 min for setup, results, export
+    140 * 60
+)  # all attempts together; the job has 165 min for setup, results, export (#3277)
 MAX_RETRIES = 2
 WEDGE_GRACE_S = 180  # worker gone this long (it normally respawns within a second)
 POLL_S = 10
