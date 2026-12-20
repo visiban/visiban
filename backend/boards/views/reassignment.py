@@ -47,6 +47,7 @@ from ..permissions import (
 from ..services import cards as card_services
 from ..services.errors import CardNotFound
 from ..services.reassignment import (
+    ALL_READERS_UNREDACTED,
     AccessSnapshot,
     cards_needing_reassignment,
 )
@@ -74,6 +75,10 @@ def _optional_int(request, name):
 def administered_boards(user, *, board_id=None, group_id=None):
     """Boards on which *user*'s current role is admin or site admin.
 
+    Each returned board carries the caller's role as ``reader_role``, so a
+    reason served to the caller can be judged for that role without a second
+    role read (see ``reader_roles_for``).
+
     ``board_id``: a board the caller cannot access is a 404 (Rule 7, no
     existence oracle); one they can see but do not administer is a 403.
     ``group_id`` keeps only boards in that group's subtree, read from the
@@ -98,11 +103,22 @@ def administered_boards(user, *, board_id=None, group_id=None):
         if roles[board_id] not in _ADMIN_ROLES:
             raise PermissionDenied("Only board admins can see cards that need reassignment.")
     administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
+    for b in administered:
+        b.reader_role = roles[b.pk]
     if group_id is not None:
         from ..permissions import _group_ancestor_ids
 
         administered = [b for b in administered if group_id in _group_ancestor_ids(b)]
     return administered
+
+
+def reader_roles_for(boards):
+    """``{board_id: role}`` of the caller, from boards ``administered_boards`` returned.
+
+    A board without ``reader_role`` maps to None, which the reason projection
+    treats as an unknown reader (#1075: fail closed).
+    """
+    return {b.pk: getattr(b, "reader_role", None) for b in boards}
 
 
 class NeedsReassignmentRowSerializer(serializers.Serializer):
@@ -170,7 +186,7 @@ class NeedsReassignmentListView(APIView):
             # group filter simply matches nothing.
             administered_boards(request.user, board_id=board_id)
         by_id = {b.pk: b for b in scope}
-        flagged = cards_needing_reassignment(scope)
+        flagged = cards_needing_reassignment(scope, reader_roles=reader_roles_for(scope))
 
         counts = {}
         for row in flagged:
@@ -258,7 +274,7 @@ class BoardNeedsReassignmentView(APIView):
         boards = administered_boards(request.user, board_id=board_pk)
         if len(boards) != 1 or boards[0].pk != board_pk:
             raise PermissionDenied("Only board admins can see cards that need reassignment.")
-        flagged = cards_needing_reassignment(boards)
+        flagged = cards_needing_reassignment(boards, reader_roles=reader_roles_for(boards))
         return Response(
             {
                 "board": board_pk,
@@ -344,7 +360,8 @@ def bulk_assign(request, card_ids, assignee_id):
     flagged = {
         f.card_id: f
         for f in cards_needing_reassignment(
-            administered, card_ids=[pk for pk, c in cards.items() if c.board_id in {b.pk for b in administered}]
+            administered, card_ids=[pk for pk, c in cards.items() if c.board_id in {b.pk for b in administered}],
+            reader_roles=ALL_READERS_UNREDACTED,
         )
     }
     snapshot = (
@@ -408,7 +425,9 @@ def _assign_one(request, board, card_id, flagged_assignee_id, assignee_id):
         role = get_board_roles(request.user, [locked_board]).get(board.pk)
         if role not in _ADMIN_ROLES:
             return "forbidden"
-        if not cards_needing_reassignment([locked_board], card_ids=[card_id]):
+        if not cards_needing_reassignment(
+            [locked_board], card_ids=[card_id], reader_roles=ALL_READERS_UNREDACTED
+        ):
             return "not_flagged"
         if assignee_id is not None and AccessSnapshot(
             [locked_board], user_ids={assignee_id}

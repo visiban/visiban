@@ -153,7 +153,7 @@ class CsvCardCapTests(_ImportBase):
     def test_refuses_one_over_the_cap(self):
         self.assert_limit(
             self.post(_csv_upload(self._rows(CAP + 1))),
-            "Import contains 5001 rows, which exceeds the card limit of 5000.",
+            "Import contains more than 5000 rows, which exceeds the card limit of 5000.",
         )
 
 

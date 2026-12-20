@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import CardActivity
 from boards.models import BoardMembership
-from boards.services.reassignment import cards_needing_reassignment
+from boards.services.reassignment import ALL_READERS_UNREDACTED, cards_needing_reassignment
 from boards.tests.lock_wait import assert_blocked_on_lock
 from boards.tests.test_reassignment_3033 import _board, _card, _loaded
 from groups import access_diff, hooks
@@ -359,12 +359,12 @@ class MoveActionTests(_Tree, TestCase):
     def test_preview_matches_the_post_move_queue(self):
         """Parity with #3033: the unassign set is what the move newly flags."""
         _card(self.board, "already", assignee=self.outsider)
-        before = {f.card_id for f in cards_needing_reassignment(_loaded(self.board))}
+        before = {f.card_id for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED)}
         team = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=self.team.pk)
         target = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=self.backend.pk)
         predicted = set(compute_access_diff(team, target).unassign_card_ids)
         self.move(self.backend.pk)
-        after = {f.card_id for f in cards_needing_reassignment(_loaded(self.board))}
+        after = {f.card_id for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED)}
         self.assertEqual(predicted, after - before)
         self.assertEqual(predicted, {self.plat_card.pk})
 

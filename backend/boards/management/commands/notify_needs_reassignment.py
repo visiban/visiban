@@ -45,7 +45,11 @@ from boards.notifications_email import (
 )
 from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
 from boards.services.notifications import create_notifications
-from boards.services.reassignment import AccessSnapshot, cards_needing_reassignment
+from boards.services.reassignment import (
+    ALL_READERS_UNREDACTED,
+    AccessSnapshot,
+    cards_needing_reassignment,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +86,7 @@ class Command(BaseCommand):
                 ).values("board_id")
             ).select_related(GROUP_ANCESTOR_SELECT_RELATED)
         )
-        flagged = cards_needing_reassignment(boards)
+        flagged = cards_needing_reassignment(boards, reader_roles=ALL_READERS_UNREDACTED)
         by_board = {}
         for row in flagged:
             by_board.setdefault(row.board_id, []).append(row)

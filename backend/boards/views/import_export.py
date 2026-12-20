@@ -9,6 +9,7 @@ import decimal
 import functools
 import hashlib
 import io
+import itertools
 import json
 import logging
 import math
@@ -1022,6 +1023,11 @@ def _default_team_error(value):
         return "must be a list of usernames"
     if len(value) > SwimlaneAdminSerializer.MAX_DEFAULT_TEAM:
         return f"has more than {SwimlaneAdminSerializer.MAX_DEFAULT_TEAM} entries"
+    # Same bound as every other username in the file: these names go into the
+    # same resolver query.
+    username_len = _field_max_length(get_user_model(), "username")
+    if any(len(v) > username_len for v in value):
+        return f"has a username longer than {username_len} characters"
     return None
 
 
@@ -1819,14 +1825,22 @@ _IMPORT_MAX_ROWS = 50_000
 _IMPORT_MAX_CARDS = 5_000
 _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
+# Columns in a CSV import's header line, unnamed ones included. A wider header
+# is refused before any row is read.
+# The CSV export writes at most 16 fixed columns plus one per card and per
+# swimlane custom field (30 each), so a board's own export always fits.
+_IMPORT_MAX_CSV_COLUMNS = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
 # above; this bounds an entry that carries none (an empty entry writes nothing).
 _IMPORT_MAX_DELETED_CARDS = 10_000
 # A card uid as ``Card.uid`` writes it (16 lowercase hex characters).
 _CARD_UID_RE = re.compile(r"[0-9a-f]{16}")
-# Distinct usernames (assignee, moved_by, actor) a file may reference. Only
-# assignees are resolved to accounts (one query); history names are kept as
-# text (#1675) but still count, so the documented cap is unchanged.
+# Distinct usernames a file may reference: card and checklist assignees,
+# dimension plan owners, swimlane default team names, history names
+# (moved_by, actor, blocked_by, unblocked_by) and, with ``import_members``,
+# member names. Assignees, plan owners, default team names and member names
+# are resolved to accounts in one query; history names are kept as text
+# (#1675) but still count.
 _IMPORT_MAX_USERNAMES = 1000
 # Rows per UPDATE in the timestamp backfills: one unbatched bulk_update builds
 # a single CASE with an arm per row, which PostgreSQL evaluates in O(n^2).
@@ -2402,7 +2416,15 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     username_len = _field_max_length(get_user_model(), "username")
     # Lowercased: usernames are unique case-insensitively and resolve that way,
     # so one person spelled two ways is one distinct name (#3111).
-    usernames = set()
+    # Swimlane default team names (lengths checked with the swimlanes above)
+    # go into the same resolver query as the card names, so they count too.
+    usernames = {
+        name.lower()
+        for sw in data.get("swimlanes", [])
+        for name in (sw.get("default_team") or ())
+    }
+    if len(usernames) > _IMPORT_MAX_USERNAMES:
+        return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
     total_rows = _board_rows(data)
     for ci, card in enumerate(data.get("cards", [])):
         where = f"Card at index {ci}"
@@ -2433,8 +2455,19 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         total_rows += _card_rows(card)
         if total_rows > _IMPORT_MAX_ROWS:
             return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
+        # A card has at most one plan per dimension field, and a board at
+        # most MAX_PER_BOARD fields, so a longer map is not an export.
+        plans = card.get("dimension_plans")
+        if isinstance(plans, dict) and len(plans) > CustomFieldDefinition.MAX_PER_BOARD:
+            return _limit_error(
+                f"{where}: 'dimension_plans' has {len(plans)} entries; the limit is "
+                f"{CustomFieldDefinition.MAX_PER_BOARD}"
+            )
         # Usernames feed one ``IN`` query; bound how many and how long.
-        for key, value in _card_usernames(card):
+        for key, value in itertools.chain(
+            _card_usernames(card),
+            (("dimension_plans owner", name) for name in _imported_plan_owner_names([card])),
+        ):
             if len(value) > username_len:
                 return f"{where}: '{key}' must be at most {username_len} characters"
             usernames.add(value.lower())
@@ -4769,16 +4802,6 @@ class BoardImportExportMixin:
         shape becomes a ``number``, ``checkbox`` or ``date`` field instead,
         listed in ``import_summary.inferred_field_types``.
         """
-        try:
-            raw = file.read().decode("utf-8")
-            reader = csv.DictReader(io.StringIO(raw))
-            rows = list(reader)
-        except (UnicodeDecodeError, csv.Error) as exc:
-            return Response({"detail": f"Invalid CSV: {exc}", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
-
-        if not rows:
-            return Response({"detail": "CSV file is empty.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
-
         # Normalize headers to canonical casing so that exports from external tools
         # (which commonly use lowercase or snake_case) import cleanly.  Unknown
         # headers are preserved as-is and simply ignored during card creation.
@@ -4795,10 +4818,32 @@ class BoardImportExportMixin:
             "due_date": "Due Date",
             "due date": "Due Date",  # defensive: handles pre-normalized header with space and lowercase
         }
-        rows = [
-            {_HEADER_MAP.get(k.strip().lower(), k.strip()): v for k, v in row.items() if k is not None}
-            for row in rows
-        ]
+        try:
+            raw = file.read().decode("utf-8")
+            reader = csv.DictReader(io.StringIO(raw))
+            # Reads only the header line: the header may have at most
+            # _IMPORT_MAX_CSV_COLUMNS columns (a board's own export has at
+            # most 76); a wider file is refused before any row is read.
+            width = len(reader.fieldnames or ())
+            if width > _IMPORT_MAX_CSV_COLUMNS:
+                return Response(
+                    {"detail": f"CSV header has {width} columns, which exceeds the limit of {_IMPORT_MAX_CSV_COLUMNS}.",
+                     "code": ImportErrorCode.LIMIT_EXCEEDED},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            # At most one row past the card cap, so an oversized file is refused
+            # without reading the rest of it. Each row is normalized as it is
+            # read, so the raw and normalized rows are never both held.
+            rows = [
+                {_HEADER_MAP.get(k.strip().lower(), k.strip()): v for k, v in row.items() if k is not None}
+                for row in itertools.islice(reader, _IMPORT_MAX_CARDS + 1)
+            ]
+        except (UnicodeDecodeError, csv.Error) as exc:
+            return Response({"detail": f"Invalid CSV: {exc}", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not rows:
+            return Response({"detail": "CSV file is empty.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
+
         # Rebuild fieldnames from the normalized first row so header validation works.
         # Filter None entries — DictReader produces None keys for trailing commas in headers.
         # ``rows`` is non-empty, so DictReader has read a header line and
@@ -4810,10 +4855,11 @@ class BoardImportExportMixin:
         # Enforce row (card) ceiling early — before scanning for columns/swimlanes —
         # so that oversized imports are rejected without building intermediate data
         # structures.  Column and swimlane counts are validated after the first
-        # pass collects unique names.
+        # pass collects unique names. Rows past the first one over the cap are
+        # never read, so the message does not count them.
         if len(rows) > _IMPORT_MAX_CARDS:
             return Response(
-                {"detail": f"Import contains {len(rows)} rows, which exceeds the card limit of {_IMPORT_MAX_CARDS}.",
+                {"detail": f"Import contains more than {_IMPORT_MAX_CARDS} rows, which exceeds the card limit of {_IMPORT_MAX_CARDS}.",
                  "code": ImportErrorCode.LIMIT_EXCEEDED},
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -4827,6 +4873,22 @@ class BoardImportExportMixin:
         if missing:
             return Response(
                 {"detail": f"CSV is missing required headers: {', '.join(sorted(missing))}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Assignee names feed one resolver query, bounded like the JSON path's
+        # names. A name longer than any username cannot match, so it is left
+        # out of the query and its card imports unassigned, as before.
+        username_len = _field_max_length(get_user_model(), "username")
+        csv_assignees = {
+            name.lower()
+            for name in (_cell(row, "Assignee") for row in rows)
+            if name and len(name) <= username_len
+        }
+        if len(csv_assignees) > _IMPORT_MAX_USERNAMES:
+            return Response(
+                {"detail": f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.",
+                 "code": ImportErrorCode.LIMIT_EXCEEDED},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -5138,8 +5200,7 @@ class BoardImportExportMixin:
             # The export writes the assignee's username; resolve with the same
             # rule as the JSON importer so a CSV round trip keeps assignees (#1442).
             csv_user_map = _resolve_import_users(
-                (_cell(row, "Assignee") for row in rows),
-                request.user, group,
+                csv_assignees, request.user, group,
             ) if options["cards"] else {}
             # ``cards`` off imports structure (and labels) only (#119).
             for row in (rows if options["cards"] else []):
