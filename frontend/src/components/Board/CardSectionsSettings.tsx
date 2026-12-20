@@ -11,7 +11,7 @@ import { joinNames, limitName, mergedRows, outcomeMessage, switchSummary } from 
 import { applyWeightLimits, getWeightLimits } from "../../api/boards";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { columnLimitModes, swimlaneLimitModes, weightLimitsSuspended } from "../../utils/placementLimits";
+import { hasActiveWeightLimit, weightLimitsSuspended } from "../../utils/placementLimits";
 import { buttonClasses } from "../Page/buttonClasses";
 import {
   CARD_SECTION_ROWS, CARD_SECTION_SETUPS, dimensionsLockReason, matchSetup, resolveCardSections, setupPatch,
@@ -77,8 +77,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const removeDescId = `${baseId}-weight-prompt-remove`;
   const columns = board.columns ?? [];
   const lanes = board.swimlanes ?? [];
-  const activeWeightLimit = (columnLimitModes(board).weight !== null && columns.some((c) => c.weight_limit != null))
-    || lanes.some((l) => l.weight_limit != null && swimlaneLimitModes(board, l).weight !== null);
+  const activeWeightLimit = hasActiveWeightLimit(board, columns, lanes);
   const restorable = weightLimitsSuspended(board) && (columns.some((c) => c.weight_limit != null) || lanes.some((l) => l.weight_limit != null));
 
   const closeWeightPrompt = (status: string | null) => {

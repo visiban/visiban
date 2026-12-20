@@ -915,7 +915,9 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       expect(btn).toHaveAttribute('aria-expanded', 'false')
       await userEvent.click(btn)
       const prompt = screen.getByTestId('card-weight-prompt')
-      expect(prompt).toHaveTextContent('Review counts weight toward its limit (14 of 20 used).')
+      // This card's own weight (1) counts, as the column header and placementVerdict count it.
+      expect(prompt).toHaveTextContent('Review counts weight toward its limit (15 of 20 used).')
+      expect(prompt.contains(document.activeElement)).toBe(true)
       expect(updateCard).not.toHaveBeenCalled()
       await userEvent.click(within(prompt).getByRole('button', { name: /Suggested 3/ }))
       await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, expect.objectContaining({ weight: 3 })))
@@ -941,13 +943,53 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       await userEvent.keyboard('{Escape}')
       expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
       expect(p.onClose).not.toHaveBeenCalled()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
     })
 
     it('Assign to me and Suggested hand focus to the fact that replaces the button', async () => {
-      vi.mocked(updateCard).mockResolvedValueOnce(makeCard({ assignee: alex, version: 2 }))
+      vi.mocked(updateCard)
+        .mockResolvedValueOnce(makeCard({ assignee: alex, version: 2 }))
+        .mockResolvedValueOnce(makeCard({ assignee: alex, weight: 3, version: 3 }))
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other }))} />)
+      const list = () => screen.getByRole('list', { name: 'Key facts' })
+      await userEvent.click(within(list()).getByRole('button', { name: 'Assign to me' }))
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="assignee"]')).not.toBeNull())
+      await userEvent.click(within(list()).getByRole('button', { name: 'Set weight' }))
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: /Suggested 3/ }))
+      await waitFor(() => expect(within(list()).getByRole('button', { name: /Weight: 3/ })).toBeInTheDocument())
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('a failed Assign to me says so and keeps the button', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce(new Error('boom'))
       render(<CardDetail {...props(makeCard(), limited())} />)
       await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' }))
-      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="assignee"]')).not.toBeNull())
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't assign you.")
+      expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' })).toBeInTheDocument()
+    })
+
+    it('Set weight from another tab switches to the Card tab, scrolls the hint into view and focuses it', async () => {
+      render(<CardDetail {...props(makeCard(), limited())} />)
+      await userEvent.click(screen.getByRole('tab', { name: /^Comments and history/ }))
+      vi.mocked(Element.prototype.scrollIntoView).mockClear()
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+      const prompt = await screen.findByTestId('card-weight-prompt')
+      await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true))
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(prompt)
+    })
+
+    it('names no column limit when only a lane weight limit is enforced', async () => {
+      const board = limited({
+        enforce_weight_limits: false,
+        swimlanes: [{ ...makeBoard().swimlanes[0], weight_limit: 10, limit_enforcement: 'block' }],
+      })
+      render(<CardDetail {...props(makeCard(), board)} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      const prompt = screen.getByTestId('card-weight-prompt')
+      expect(prompt).toHaveTextContent('How big this is compared with other cards.')
+      expect(prompt).not.toHaveTextContent(/counts weight toward its limit/)
     })
 
     it('the Priority and Weight facts jump to their sections', async () => {
@@ -967,6 +1009,7 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       expect(within(screen.getByTestId('card-weight-prompt')).queryByRole('button', { name: /Suggested/ })).toBeNull()
       await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: 'Close' }))
       expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
       await open()
       await userEvent.click(screen.getByRole('button', { name: 'Choose weight' }))
       expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
@@ -996,6 +1039,8 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       await userEvent.click(within(strip).getByRole('button', { name: '+1 more in Links and files' }))
       expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
       expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.some((el) => (el as HTMLElement).matches?.('[data-card-section="links"]'))).toBe(true)
+      // Like a key-fact jump, focus moves to the target section.
+      expect(document.activeElement?.closest('[data-card-section="links"]')).not.toBeNull()
     })
 
     it('renders no Pinned strip when nothing is pinned', async () => {

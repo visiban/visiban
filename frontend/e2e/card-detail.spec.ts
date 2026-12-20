@@ -275,6 +275,34 @@ test.describe('card detail', () => {
     expect(after.height).toBeGreaterThanOrEqual(before.height - 1)
   })
 
+  test.describe('first screen on a coarse-pointer tablet (#2905)', () => {
+    test.use({ hasTouch: true, isMobile: true })
+    test('first screen: Pinned strip chips and weight hint buttons are 44px at 768px', async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 1024 })
+      const board = { ...BOARD_FULL, enforce_weight_limits: true, columns: BOARD_FULL.columns.map((c) => ({ ...c, weight_limit: 20 })) } as unknown as typeof BOARD_FULL
+      await routeBoard(page, board)
+      const pin = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: `2026-12-0${id}T00:00:00Z`, position: id, created_by: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' })
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/references/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([pin(1, 'Spec'), pin(2, 'Design'), pin(3, 'Runbook')]) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.locator('[role="dialog"]')
+      await expect(dialog).toBeVisible({ timeout: 5_000 })
+      const strip = dialog.getByTestId('card-pinned-strip')
+      await expect(strip.getByRole('link')).toHaveCount(2)
+      for (const target of [...await strip.getByRole('link').all(), strip.getByRole('button', { name: '+1 more in Links and files' })]) {
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+      await dialog.getByRole('list', { name: 'Key facts' }).getByRole('button', { name: 'Set weight' }).click()
+      const prompt = dialog.getByTestId('card-weight-prompt')
+      await expect(prompt).toBeVisible()
+      for (const target of await prompt.getByRole('button').all()) {
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+    })
+  })
+
   test.describe('key facts row on a short window (#1916)', () => {
     // A short window is one whose anchored sheet is about 440px tall. The sheet starts below the board
     // chrome, which grew by tier 2's 49px row with the two-tier toolbar (#2763), so the window that gives

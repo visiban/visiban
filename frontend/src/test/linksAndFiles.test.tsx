@@ -679,4 +679,16 @@ describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
     await screen.findByText(/Could not load links/i);
     expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
   });
+
+  it("reports null while attachments still load, even once the references have", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref({ id: 1, title: "Pin", pinned_at: "2026-12-04T00:00:00Z" })]);
+    const onPinnedChange = vi.fn();
+    const { props, rerender } = setup({ onPinnedChange, attachmentsLoading: true });
+    await waitFor(() => expect(api.getCardReferences).toHaveBeenCalled());
+    await act(async () => {});
+    expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
+    // The references had loaded: the pinned list arrives as soon as the attachments do.
+    rerender(<Host {...props} attachmentsLoading={false} />);
+    await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(1));
+  });
 });

@@ -14,7 +14,7 @@ import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection, { CardDimensionsEmpty } from "./CardDimensionsSection";
 import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts, suggestedWeight } from "../../utils/cardKeyFacts";
-import { hasActiveWeightLimit } from "../../utils/placementLimits";
+import { columnLimitModes, hasActiveWeightLimit } from "../../utils/placementLimits";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -407,6 +407,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   // #2905: the pinned items LinksAndFiles reports (one read, no second fetch); null until its list has loaded.
   const [pinnedItems, setPinnedItems] = useState<LinkItem[] | null>(null);
   const [weightPromptOpen, setWeightPromptOpen] = useState(false);
+  const focusWeightPromptNext = useRef(false);
+  // The card whose Assign to me failed; per card, so a card swap does not carry the line over.
+  const [assignMeFailedFor, setAssignMeFailedFor] = useState<number | null>(null);
   const [connectedSummary, setConnectedSummary] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
@@ -2045,17 +2048,47 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     emptyFor: canEditContent ? "editor" : "viewer", canAssignToMe, weightLimitActive,
   });
   const handleEmptyFactAction = (action: "assign-me" | "add-due" | "set-weight") => {
-    if (action === "set-weight") { setWeightPromptOpen((o) => !o); return; }
-    // The chip is replaced by the assignee fact on success, so focus follows it (a failed save keeps the chip, and focus).
-    if (action === "assign-me" && currentUser) save({ assignee_id: currentUser.id }).then(() => focusFact("assignee")).catch(() => {});
+    if (action === "set-weight") {
+      // The hint lives on the Card tab, so Set weight from another tab switches to it and opens (never toggles shut).
+      if (tab !== "details") {
+        if (!selectTab("details")) return;
+        focusWeightPromptNext.current = true;
+        setWeightPromptOpen(true);
+        return;
+      }
+      focusWeightPromptNext.current = !weightPromptOpen;
+      setWeightPromptOpen(!weightPromptOpen);
+      return;
+    }
+    // The chip is replaced by the assignee fact on success, so focus follows it. A failed save keeps
+    // the chip (and focus) and says so: a silent failure reads as a click that did nothing.
+    if (action === "assign-me" && currentUser) {
+      const failedId = localCard.id;
+      setAssignMeFailedFor(null);
+      save({ assignee_id: currentUser.id }).then(() => focusFact("assignee"), () => setAssignMeFailedFor(failedId));
+    }
   };
+  // The opened hint is brought into view and focused, so a keyboard or screen-reader user lands in it,
+  // even when the Card tab body was scrolled down or Set weight was pressed from another tab.
+  useEffect(() => {
+    if (!weightPromptOpen || tab !== "details" || !focusWeightPromptNext.current) return;
+    focusWeightPromptNext.current = false;
+    const prompt = document.getElementById("card-weight-prompt");
+    if (prompt && typeof prompt.scrollIntoView === "function") {
+      prompt.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+    prompt?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  }, [weightPromptOpen, tab]);
   // #2905: a set button that unmounts its own trigger hands focus to the fact that takes its place.
   const focusFact = (key: string) => {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-fact-key="${key}"] button`)?.focus());
   };
   const weightPromptStage = column ?? null;
-  const weightPromptUsage = weightPromptStage?.weight_limit != null
-    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)} of ${weightPromptStage.weight_limit}`
+  // Counted as the column header and placementVerdict count it: this card included. Shown only while the
+  // column's own limits are enforced; a lane-only weight limit is not this column's limit.
+  const weightPromptUsage = weightPromptStage?.weight_limit != null && columnLimitModes(board).weight !== null
+    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)
+      + (localCard.column === weightPromptStage.id && !localCard.archived_at ? localCard.weight : 0)} of ${weightPromptStage.weight_limit}`
     : null;
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
@@ -2523,6 +2556,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
         {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2656,7 +2690,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               />
 
               {/* Pinned (#2905): up to two pinned items from Links and files; nothing when none is pinned. */}
-              <CardPinnedStrip pinned={pinnedItems} onMore={() => jumpToSection("links")} />
+              <CardPinnedStrip pinned={pinnedItems} onMore={() => {
+                jumpToSection("links");
+                // Like a key-fact jump, focus lands on the target: the section's heading button.
+                document.getElementById(`card-section-links-${card.id}`)?.closest<HTMLElement>("button")?.focus({ preventScroll: true });
+              }} />
 
               {/* Assignee + Due date */}
               <div className="grid grid-cols-2 gap-4">

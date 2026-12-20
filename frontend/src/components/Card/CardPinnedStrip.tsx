@@ -27,7 +27,7 @@ export default function CardPinnedStrip({ pinned, onMore }: Props) {
   if (!pinned || pinned.length === 0) return null;
   const shown = pinned.slice(0, PINNED_STRIP_MAX);
   const more = pinned.length - shown.length;
-  const base = "inline-flex items-center gap-1.5 max-w-full min-h-6 max-sm:min-h-11 border border-line rounded px-2 py-0.5 text-xs";
+  const base = "inline-flex items-center gap-1.5 max-w-full min-h-6 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 border border-line rounded px-2 py-0.5 text-xs";
   const interactive = "hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
   const chip = `${base} text-fg-secondary ${interactive}`;
   const moreChip = `${base} text-fg-tertiary hover:text-fg ${interactive}`;

@@ -207,9 +207,6 @@ export default function LinksAndFiles(props: Props) {
   const closeAddForm = () => { setAdding(false); setFocusTarget("add"); };
   const closeEditForm = (key: string) => { setEditingKey(null); setFocusTarget(`edit:${key}`); };
   const pinnedCount = items.filter((i) => pinnedAt(i)).length;
-  useEffect(() => {
-    onPinnedChange?.(referencesLoaded && !loadFailed ? items.filter((i) => pinnedAt(i)) : null);
-  }, [items, referencesLoaded, loadFailed, onPinnedChange]);
   const images = items.filter((i): i is Extract<LinkItem, { type: "attachment" }> => i.type === "attachment" && isImage(i.att));
 
   const ownsItem = (item: LinkItem): boolean => {
@@ -334,6 +331,10 @@ export default function LinksAndFiles(props: Props) {
   // In list order (pinned first), so the summary names what the open section shows first.
   const summary = knownCount === null ? null : namesSummary(items.map((i) => itemTitle(i)));
   useEffect(() => { onSummaryChange?.(summary); }, [onSummaryChange, summary]);
+  // #2905: reported only once both halves have loaded, like the count, so the strip never shows a partial list.
+  useEffect(() => {
+    onPinnedChange?.(!loading && !loadFailed ? items.filter((i) => pinnedAt(i)) : null);
+  }, [items, loading, loadFailed, onPinnedChange]);
   const errorShown = loadFailed || !!removal.error;
   useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 
