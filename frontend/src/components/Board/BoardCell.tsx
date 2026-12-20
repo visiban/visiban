@@ -289,6 +289,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
       data-column-id={column.id}
       data-swimlane-id={swimlane.id}
       role={isEmptyAddable ? "button" : undefined}
+      // #975: the tour's Add a card step spotlights the first empty cell a card can be added to.
+      data-tour-step={isEmptyAddable ? "add-card" : undefined}
       tabIndex={isEmptyAddable ? 0 : undefined}
       aria-label={isEmptyAddable ? cellAriaLabel : undefined}
       onClick={isEmptyAddable ? startAdding : undefined}
