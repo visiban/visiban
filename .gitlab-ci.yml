@@ -5344,6 +5344,22 @@ sonar:scan:
     # accurate (the default shallow clone makes Sonar warn and skip blame
     # attribution).
     GIT_DEPTH: "0"
+    # Fresh clone every run (#3278). The default `fetch` strategy reuses the
+    # runner's builds dir. Root cause is unconfirmed. The one trace-backed
+    # candidate: earlier jobs in the same runner slot fetched at depth 20,
+    # then this job fetched at depth 0 into the same `.git`, and jgit could
+    # not read a blob afterwards. Nothing in the trace proves it (no fsck,
+    # pack, commit-graph or shallow warning). SonarScanner's blame uses jgit,
+    # not the git CLI, and died with MissingObjectException on a blob
+    # reachable from main (nightly of 2026-12-20). `clone` makes the job
+    # independent of leftover state for the cost of one full clone per
+    # nightly, which is cheap next to the scan. If it recurs after this fix,
+    # reopen #3278 or file a new issue. `sonar:scan` is the only jgit/blame
+    # consumer among the GIT_DEPTH 0 jobs: `gitleaks-history` uses the git
+    # CLI and has its own `--is-shallow-repository` guard, so it is
+    # deliberately left alone. Rejected: `sonar.scm.disabled=true`, which
+    # would also drop the blame data behind new-code detection.
+    GIT_STRATEGY: clone
     # Keep the analysis cache inside the workspace so it can be cached below.
     SONAR_USER_HOME: "$CI_PROJECT_DIR/.sonar"
   cache:
