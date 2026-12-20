@@ -38,7 +38,7 @@ describe('ImportBoardModal', () => {
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
     expect(screen.getByText('Import Board')).toBeInTheDocument()
-    expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
     expect(screen.getByText(/Imports are limited to/).closest('div')?.parentElement?.querySelector('[data-status-icon="info"]')).not.toBeNull()
     expect(screen.getByText('Import')).toBeInTheDocument()
     expect(screen.getByText('Cancel')).toBeInTheDocument()
@@ -82,6 +82,30 @@ describe('ImportBoardModal', () => {
       // Over the old 10 MB and the 25 MB default, under the server's 50 MB: uploaded.
       await submit(30 * MB)
       await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+    })
+
+    it('leaves a .zip export with files to the server limit (#2897)', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 25 * MB } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText('25 MB')).toBeInTheDocument())
+      const user = userEvent.setup()
+      const zip = Object.defineProperty(new File(['PK'], 'board.zip', { type: 'application/zip' }), 'size', { value: 200 * MB })
+      await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, zip)
+      expect(screen.getByText(/ZIP/)).toBeInTheDocument()
+      await user.click(screen.getByText('Import'))
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+      expect(vi.mocked(onImport).mock.calls[0][0]).toBe(zip)
+      expect(screen.queryByText(/File is too large/)).toBeNull()
+    })
+
+    it('detects a .zip by its type when the name has no extension (#2897)', async () => {
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      const user = userEvent.setup({ applyAccept: false })
+      await user.upload(
+        document.querySelector('input[type="file"]') as HTMLInputElement,
+        new File(['PK'], 'export', { type: 'application/x-zip-compressed' }),
+      )
+      expect(screen.getByText(/ZIP/)).toBeInTheDocument()
     })
 
     it('refuses a file over a raised limit and names that limit', async () => {
@@ -147,12 +171,12 @@ describe('ImportBoardModal', () => {
     expect(onSwitch).toHaveBeenCalledTimes(1)
   })
 
-  it('has a hidden file input that accepts .json and .csv', () => {
+  it('has a hidden file input that accepts .json, .csv and .zip', () => {
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     expect(fileInput).toBeTruthy()
-    expect(fileInput.accept).toBe('.json,.csv')
+    expect(fileInput.accept).toBe('.json,.csv,.zip')
   })
 
   it('Import button is disabled when no file is selected', () => {
@@ -191,7 +215,7 @@ describe('ImportBoardModal', () => {
     await user.click(importBtn)
 
     await waitFor(() => {
-      expect(screen.getByText('Unsupported file format. Please upload a .json or .csv file.')).toBeInTheDocument()
+      expect(screen.getByText('Unsupported file format. Please upload a .json, .csv or .zip file.')).toBeInTheDocument()
     })
 
     expect(onImport).not.toHaveBeenCalled()
@@ -202,7 +226,7 @@ describe('ImportBoardModal', () => {
 
     const picker = screen.getByLabelText('File', { exact: false, selector: 'button' })
     expect(picker.tagName).toBe('BUTTON')
-    expect(picker).toHaveAccessibleName(/^File\s+Click to select a \.json or \.csv file$/)
+    expect(picker).toHaveAccessibleName(/^File\s+Click to select a \.json, \.csv or \.zip file$/)
 
     const nameInput = screen.getByLabelText(/Board name/)
     expect(nameInput.tagName).toBe('INPUT')
@@ -373,7 +397,7 @@ describe('ImportBoardModal — keyboard (#1376)', () => {
   it('the file dropzone is a real button that opens the file chooser on Enter and Space', async () => {
     const user = userEvent.setup()
     render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
-    const zone = screen.getByRole('button', { name: /click to select a \.json or \.csv file/i })
+    const zone = screen.getByRole('button', { name: /click to select a \.json, \.csv or \.zip file/i })
     expect(zone).toHaveAttribute('type', 'button')
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click')
     zone.focus()
