@@ -530,7 +530,7 @@ confirm it is still on its branch.
 Every agent finishes by, in order:
 
 1. Tests and docs in the **same commit** as the code change, per `CLAUDE.md`.
-2. A changelog fragment at `changelog.d/<issue>.<type>.md`, unless the change is
+2. A changelog fragment at `changelog.d/<issue>.<type>.md` (contributor-tooling entries use a `tooling-` slug prefix; see `changelog.d/README.md`), unless the change is
    exempt (chore/ci/docs, matching the `changelog-check` job's exemptions).
 3. Local scoped checks green: `cd frontend && npm run lint -- src/ --max-warnings 15`
    and `npx tsc -p tsconfig.app.json --noEmit` for frontend changes;

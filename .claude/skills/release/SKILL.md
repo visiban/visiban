@@ -15,7 +15,7 @@ If not provided in `$ARGUMENTS`, determine it:
 
 1. Read `CHANGELOG.md [Unreleased]` and the git log since the last tag
 2. Apply these rules:
-   - **PATCH** — only `### Fixed` entries → e.g. `0.1.1`
+   - **PATCH** — only `### Fixed` entries → e.g. `0.1.1` (`### For contributors` entries do not count)
    - **MINOR** — any `### Added` entries → e.g. `0.2.0`
    - **MAJOR** — any breaking change (removed/renamed API endpoints, changed auth flows, destructive migrations, incompatible config changes) → e.g. `1.0.0`
    - **Pre-release** — keep the same base version, increment suffix → e.g. `0.2.0-beta.1` → `0.2.0-beta.2`
@@ -135,7 +135,7 @@ reason, to the user **before** drafting:
 | Class | Test | Notes |
 |---|---|---|
 | Pre-release | version has `-alpha.N` / `-beta.N` / `-rc.N` | No roll-up. Notes cover what is new since the previous tag, exactly as before. Do not pass a summary file (the script refuses one). |
-| Bug-fix-only patch | stable `X.Y.Z`, `Z > 0`, every change since the previous stable is `### Fixed` / `### Security` | No roll-up. Normal notes, exactly as before. |
+| Bug-fix-only patch | stable `X.Y.Z`, `Z > 0`, every change since the previous stable is `### Fixed` / `### Security` (`### For contributors` entries are ignored) | No roll-up. Normal notes, exactly as before. |
 | Feature release | stable and anything else: any minor/major (`X.Y.0`), or a patch that shipped `### Added` / `### Changed` features | Roll-up summary required. |
 
 **Baseline** (feature release only): the most recent earlier *stable* release that was not
@@ -305,7 +305,7 @@ The script will automatically:
    Step 1c). The tag pipeline's `github-release` job reads the same dated CHANGELOG section, so
    the GitHub Release carries the identical body, unless it is over GitHub's 125,000-character
    limit: then `scripts/cap-release-notes.sh` keeps the summary and `### Security` whole, cuts
-   Added/Changed/Fixed at whole entries, and links the GitLab Release (#2537). When showing the
+   Added/Changed/Fixed at whole entries (`### For contributors` is cut first), and links the GitLab Release (#2537). When showing the
    notes in Step 1c, say whether the GitHub copy will be capped (`wc -c` over ~124,000)
 
 Do not interrupt the script. If it fails, read the error output before taking any action —

@@ -63,7 +63,8 @@ Wait for both agents to return. Then evaluate:
 - If there are uncommitted changes, **stop and tell the user**.
 - If no changelog fragment is present and the branch is **not** exempt, run the
   `changelog` gate to create one before proceeding (fragment format:
-  `changelog.d/<issue-or-slug>.<type>.md`, types `added`/`changed`/`fixed`/`security`
+  `changelog.d/<issue-or-slug>.<type>.md`, types `added`/`changed`/`fixed`/`security`;
+  contributor-tooling entries use a `tooling-` slug prefix, see `changelog.d/README.md`
   — never edit `CHANGELOG.md` directly).
 - If an existing MR exists, verify it belongs to the current work:
   - If the title matches the current commits, report the URL and stop.
