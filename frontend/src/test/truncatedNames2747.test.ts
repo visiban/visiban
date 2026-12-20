@@ -120,6 +120,8 @@ const WRAPPED: Record<string, string[]> = {
   ],
   'components/Board/flowMetrics/FlowRow.tsx': ['{column.name}'],
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
+  // The opened card's Pinned strip (#2905): a pinned item's name and source wrap inside the chip.
+  'components/Card/CardPinnedStrip.tsx': ['{itemTitle(item)}', '{metaSource(item)}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Board/PhoneBoard.tsx': ['{sub.name}'],
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],

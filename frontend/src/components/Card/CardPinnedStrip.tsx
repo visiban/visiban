@@ -38,8 +38,8 @@ export default function CardPinnedStrip({ pinned, onMore }: Props) {
         const href = hrefOf(item);
         const body = (
           <>
-            <span className="truncate max-w-[12rem] text-fg">{itemTitle(item)}</span>
-            <span className="truncate text-fg-tertiary">{metaSource(item)}</span>
+            <span className="min-w-0 max-w-[12rem] break-words text-fg">{itemTitle(item)}</span>
+            <span className="min-w-0 break-words text-fg-tertiary">{metaSource(item)}</span>
           </>
         );
         // Fails closed on a non-http(s) URL (#1087): the text stays, the link does not.
