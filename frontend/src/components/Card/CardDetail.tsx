@@ -13,7 +13,8 @@ import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersR
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection, { CardDimensionsEmpty } from "./CardDimensionsSection";
 import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
-import { buildKeyFacts } from "../../utils/cardKeyFacts";
+import { buildKeyFacts, suggestedWeight } from "../../utils/cardKeyFacts";
+import { hasActiveWeightLimit } from "../../utils/placementLimits";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -29,6 +30,9 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
+import CardPinnedStrip from "./CardPinnedStrip";
+import CardWeightPrompt from "./CardWeightPrompt";
+import type { LinkItem } from "./linksAndFilesItems";
 import type { LinksCommand } from "./LinksAndFiles";
 import { useCardUploads } from "./useCardUploads";
 import { dragFileCount, fieldName, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
@@ -399,6 +403,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
   // #3210: collapsed-heading summaries, reported by the panels that own the lists.
   const [linksSummary, setLinksSummary] = useState<string | null>(null);
+  // #2905: the pinned items LinksAndFiles reports (one read, no second fetch); null until its list has loaded.
+  const [pinnedItems, setPinnedItems] = useState<LinkItem[] | null>(null);
+  const [weightPromptOpen, setWeightPromptOpen] = useState(false);
   const [connectedSummary, setConnectedSummary] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
@@ -2025,7 +2032,25 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     canEdit && !!onMoveCard,
   );
   const moveRules = useMemo(() => columnRulesById(board), [board]);
-  const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column });
+  // #2905: the Weight fact and its Set weight button exist only while an enforced limit uses weight.
+  const weightLimitActive = hasActiveWeightLimit(
+    { enforce_wip_limits: board.enforce_wip_limits, enforce_wip_hard: board.enforce_wip_hard, enforce_weight_limits: board.enforce_weight_limits },
+    board.columns,
+    board.swimlanes,
+  );
+  const canAssignToMe = canEditContent && currentUser != null && board.members.some((m) => m.user.id === currentUser.id && isAssignableMember(m));
+  const keyFacts = buildKeyFacts({
+    card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column,
+    emptyFor: canEditContent ? "editor" : "viewer", canAssignToMe, weightLimitActive,
+  });
+  const handleEmptyFactAction = (action: "assign-me" | "add-due" | "set-weight") => {
+    if (action === "set-weight") { setWeightPromptOpen((o) => !o); return; }
+    if (action === "assign-me" && currentUser) save({ assignee_id: currentUser.id }).catch(() => {});
+  };
+  const weightPromptStage = column ?? null;
+  const weightPromptUsage = weightPromptStage?.weight_limit != null
+    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)} of ${weightPromptStage.weight_limit}`
+    : null;
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
@@ -2491,7 +2516,17 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
-        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {weightPromptOpen && !keyboardUp && (
+          <CardWeightPrompt
+            stageName={weightPromptStage?.name ?? null}
+            usage={weightPromptUsage}
+            suggested={suggestedWeight(board.cards)}
+            onAccept={(w) => { setLocalCard((c) => ({ ...c, weight: w })); setWeightPromptOpen(false); void weightRunSave(saveWeight(w)); }}
+            onChoose={() => { setWeightPromptOpen(false); jumpTo("weight"); }}
+            onClose={() => setWeightPromptOpen(false)}
+          />
+        )}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2601,6 +2636,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                   if (item) void handleToggleChecklistItem(item);
                 } : undefined}
               />
+
+              {/* Pinned (#2905): up to two pinned items from Links and files; nothing when none is pinned. */}
+              <CardPinnedStrip pinned={pinnedItems} onMore={() => jumpToSection("links")} />
 
               {/* Assignee + Due date */}
               <div className="grid grid-cols-2 gap-4">
@@ -2785,7 +2823,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               {/* Priority */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
               {cardSections.priority && (
-              <div>
+              <div data-fact-section="priority" tabIndex={-1} className="focus:outline-none">
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Priority</p>
                 <div className="flex gap-1.5">
                   {PRIORITY_OPTIONS.map((opt) => (
@@ -3010,7 +3048,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               {/* Weight */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
               {cardSections.weight && (
-              <div>
+              <div data-fact-section="weight" tabIndex={-1} className="focus:outline-none">
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Weight</p>
                 <div className="flex items-center gap-2">
                   <button type="button"
@@ -3320,6 +3358,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
                 onSummaryChange={setLinksSummary}
+                onPinnedChange={setPinnedItems}
                 onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden

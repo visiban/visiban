@@ -654,3 +654,29 @@ describe("LinksAndFiles — paste, keyboard and phone paths (#2895)", () => {
     expect(within(screen.getByTestId("card-add-sheet")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Link"]);
   });
 });
+
+describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
+  beforeEach(() => { vi.mocked(api.getCardReferences).mockReset(); });
+
+  it("reports null while loading, then the pinned items in list order from the one read", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([
+      ref({ id: 1, title: "Later pin", pinned_at: "2026-12-04T00:00:00Z" }),
+      ref({ id: 2, title: "Earlier pin", pinned_at: "2026-12-03T00:00:00Z" }),
+      ref({ id: 3, title: "Loose", pinned_at: null }),
+    ]);
+    const onPinnedChange = vi.fn();
+    setup({ onPinnedChange });
+    expect(onPinnedChange.mock.calls[0][0]).toBeNull();
+    await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(2));
+    expect(onPinnedChange.mock.calls.at(-1)![0].map((i: { key: string }) => i.key)).toEqual(["r2", "r1"]);
+    expect(api.getCardReferences).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports null after a failed read, never an empty list", async () => {
+    vi.mocked(api.getCardReferences).mockRejectedValue(new Error("boom"));
+    const onPinnedChange = vi.fn();
+    setup({ onPinnedChange });
+    await screen.findByText(/Could not load links/i);
+    expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
+  });
+});

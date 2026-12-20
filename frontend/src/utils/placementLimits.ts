@@ -265,7 +265,10 @@ export function pruneLaneLimitColumn(swimlanes: Swimlane[], columnId: number): S
 
 /** Whether any weight limit on the board is enforced: a column's under the
  * board flag, or a lane's under its own mode or the inherited flag. Cards
- * show weight only while this holds (#2887). */
+ * show weight only while this holds (#2887). Callers: BoardView (the
+ * `WeightLimitActiveContext` the card face reads) and CardDetail (the opened
+ * card's Weight fact and Set weight button, #2905), which has no provider
+ * above it and so reads the same function from the board it is given. */
 export function hasActiveWeightLimit(
   flags: LimitFlags,
   columns: Pick<Column, "weight_limit">[],

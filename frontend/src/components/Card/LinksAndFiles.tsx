@@ -125,6 +125,11 @@ interface Props {
   onCountChange?: (count: number | null) => void;
   /** #3210: the first item names, for the collapsed heading's summary (`namesSummary`); null while unknown or empty. */
   onSummaryChange?: (summary: string | null) => void;
+  /**
+   * #2905: the pinned items in list order once the list has loaded, null while loading or after a failed read, so the
+   * sheet's first-screen Pinned strip reads this list and never fetches a second one.
+   */
+  onPinnedChange?: (pinned: LinkItem[] | null) => void;
   /** Whether a failed read or a failed removal is on screen, so CardDetail holds the section open (#3175 Rule A). */
   onErrorChange?: (hasError: boolean) => void;
   formatDate: (iso: string) => string;
@@ -146,7 +151,7 @@ export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onErrorChange, headingHidden = false,
+    demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onPinnedChange, onErrorChange, headingHidden = false,
     uploads, command, onCommandHandled,
   } = props;
   const [initialUrl, setInitialUrl] = useState("");
@@ -202,6 +207,9 @@ export default function LinksAndFiles(props: Props) {
   const closeAddForm = () => { setAdding(false); setFocusTarget("add"); };
   const closeEditForm = (key: string) => { setEditingKey(null); setFocusTarget(`edit:${key}`); };
   const pinnedCount = items.filter((i) => pinnedAt(i)).length;
+  useEffect(() => {
+    onPinnedChange?.(referencesLoaded && !loadFailed ? items.filter((i) => pinnedAt(i)) : null);
+  }, [items, referencesLoaded, loadFailed, onPinnedChange]);
   const images = items.filter((i): i is Extract<LinkItem, { type: "attachment" }> => i.type === "attachment" && isImage(i.att));
 
   const ownsItem = (item: LinkItem): boolean => {
