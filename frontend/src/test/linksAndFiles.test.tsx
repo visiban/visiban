@@ -401,7 +401,7 @@ describe("LinksAndFiles", () => {
     expect(screen.queryByTestId("image-viewer")).toBeNull();
     expect(fireEvent.click(title)).toBe(false); // default prevented
     const viewer = screen.getByTestId("image-viewer");
-    expect(within(viewer).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
+    expect(within(viewer).getByRole("link", { name: /Open First in new tab/ })).toHaveAttribute("target", "_blank");
     expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
     fireEvent.click(within(viewer).getByRole("button", { name: "Close" }));
     // A non-image file keeps opening in a new tab.

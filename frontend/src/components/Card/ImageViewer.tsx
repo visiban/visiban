@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { CardAttachment } from "../../types";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -28,17 +29,18 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
   };
   // aria-disabled, not disabled: an end stop keeps focus, so the arrows and the trap still work.
   const nav = "min-h-11 min-w-11 rounded text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
-  return (
+  // Portaled: the viewer can be opened from inside rendered markdown (a <p>), where a <div> is invalid.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-backdrop/60 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}
         className="flex max-h-full w-full max-w-3xl flex-col gap-2 rounded-lg bg-surface p-3 shadow-xl" data-testid="image-viewer">
-        <div className="flex items-center gap-2">
-          <h2 id={titleId} className="flex-1 min-w-0 text-sm font-medium text-fg break-words">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id={titleId} className="basis-full sm:basis-0 sm:flex-1 min-w-0 text-sm font-medium text-fg break-words">
             {img.title || img.filename} <span className="font-normal text-fg-muted">{index + 1} of {images.length}</span>
           </h2>
           {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
           {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
-          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`}>Open in new tab</a>}
+          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`} aria-label={`Open ${img.title || img.filename} in new tab`}>Open in new tab</a>}
           <button autoFocus type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
         </div>
         <div className="flex items-center gap-2 min-h-0">
@@ -48,6 +50,7 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
         </div>
         {img.description && <p className="text-xs text-fg-secondary break-words">{img.description}</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

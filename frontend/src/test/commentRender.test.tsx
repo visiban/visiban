@@ -99,7 +99,7 @@ describe("CommentBody image viewer", () => {
     const viewer = screen.getByTestId("image-viewer");
     expect(viewer).toHaveTextContent("1 of 2");
     expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
-    expect(within(viewer).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
+    expect(within(viewer).getByRole("link", { name: /Open shot\.png in new tab/ })).toHaveAttribute("target", "_blank");
     fireEvent.click(within(viewer).getByRole("button", { name: "Next image" }));
     expect(viewer).toHaveTextContent("2 of 2");
     fireEvent.keyDown(document, { key: "Escape" });
