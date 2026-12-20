@@ -50,9 +50,12 @@ from boards.models import (
     Label,
     CardGateTransition,
     CardMovement,
+    CardDimensionPlan,
     CardParentLink,
+    ColumnEntryRequirement,
     SubColumn,
     Swimlane,
+    SwimlaneTrackException,
 )
 from boards.services.card_links import CHILDREN_PER_PARENT_LIMIT, link_allowed
 from groups.models import Group, GroupMembership
@@ -70,8 +73,16 @@ LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Chil
 #: reads with ``?placement=summary``. Each scenario reads one placement, as the web app does.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
 LOAD_TEST_SHARE_LINK_BOARD_NAME = "Visiban Load Test Share Link Board"
+#: #2745: the dimension matrix boards, 2,000 and 500 cards (the #2652 acceptance size) x 12 dimensions.
+LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME = "Visiban Load Test Dimension Matrix Board"
+LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME = "Visiban Load Test Dimension Matrix 500 Board"
 # #3054: the public share read of a 500-card board; every card sits in an open column and has movement history.
 SHARE_LINK_CARDS = 500
+DIMENSION_MATRIX_CARDS = 2000
+DIMENSION_MATRIX_SMALL_CARDS = 500
+DIMENSION_MATRIX_FIELDS = 12
+DIMENSION_MATRIX_LANES = 10
+DIMENSION_MATRIX_CHOICES = ("Pending", "In review", "Approved", "Skip")
 COMPUTED_VALUES_CARDS = 5000
 COMPUTED_VALUES_LANES = 10
 #: #2664: one widget per grouping (column/sum, swimlane/count, dropdown field/average).
@@ -635,3 +646,65 @@ def assign_extra_board_cards(owner, board_name_prefix):
             card.due_date = today + datetime.timedelta(days=i % MY_CARDS_DUE_SPREAD_DAYS)
     Card.objects.bulk_update(cards, ["assignee", "due_date"], batch_size=_BULK_BATCH)
     return len(cards)
+
+
+def seed_dimension_matrix_boards(owner, create_columns):
+    """Create the #2745 fixtures: two boards of 12 dimension fields, 2,000 and 500 cards.
+
+    ``GET boards/{id}/dimension-matrix/`` reads every live card's dimension values and plans and
+    orders, counts and groups them in Python, so page 1 costs cards x dimensions. Each board has
+    ``DIMENSION_MATRIX_FIELDS`` dropdown dimensions mapped to every resolution (Approved is done,
+    Skip is not applicable, the rest open); 11 of every 12 cells hold a value (the rest are not
+    set), dated 1 to 60 days back so ``sort=<id>:age`` and ``sitting`` have a spread; every third
+    cell has a plan, a third of those past their target date (needs attention). One swimlane has a
+    not-applicable exception on the first field, and the second column has an entry requirement on
+    it, so the not-ready tallies and ``blocks_column_id`` run. Owned by ``owner`` alone, like the
+    other fixtures. Returns ``[(board, card_count), ...]``.
+    """
+    out = []
+    for name, n_cards in ((LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME, DIMENSION_MATRIX_CARDS),
+                          (LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME, DIMENSION_MATRIX_SMALL_CARDS)):
+        board = Board.objects.create(
+            name=name, description="Dimension matrix load-test fixture (#2745). Not for demos.",
+            owner=owner, staleness_threshold_days=7,
+        )
+        BoardMembership.objects.create(board=board, user=owner, role=BoardMembership.Role.ADMIN)
+        columns = create_columns(board)
+        lanes = [Swimlane.objects.create(board=board, name=f"Lane {i + 1}", position=i)
+                 for i in range(DIMENSION_MATRIX_LANES)]
+        fields = [
+            CustomFieldDefinition.objects.create(
+                board=board, name=f"Check {i + 1}", field_type=CustomFieldDefinition.FieldType.DROPDOWN,
+                choices_json=list(DIMENSION_MATRIX_CHOICES), is_dimension=True, position=i,
+                choice_resolutions={"Approved": "satisfied", "Skip": "not_applicable"},
+            )
+            for i in range(DIMENSION_MATRIX_FIELDS)
+        ]
+        SwimlaneTrackException.objects.create(swimlane=lanes[-1], field_definition=fields[0])
+        ColumnEntryRequirement.objects.create(column=columns[1], field_definition=fields[0], operator="satisfied")
+        cards = Card.objects.bulk_create([
+            Card(board=board, column=columns[i % len(columns)], swimlane=lanes[i % len(lanes)],
+                 title=f"Matrix {i + 1}", position=i, created_by=owner)
+            for i in range(n_cards)
+        ], batch_size=1000)
+        now = timezone.now()
+        today = timezone.localdate()
+        n_choices = len(DIMENSION_MATRIX_CHOICES)
+        values, plans = [], []
+        for i, card in enumerate(cards):
+            for j, field in enumerate(fields):
+                cell = i * DIMENSION_MATRIX_FIELDS + j
+                if cell % 12 != 11:
+                    values.append(CustomFieldValue(
+                        card=card, field_definition=field, value=DIMENSION_MATRIX_CHOICES[(i + j) % n_choices],
+                        value_changed_at=now - datetime.timedelta(days=cell % 60 + 1, minutes=i),
+                    ))
+                if cell % 3 == 0:
+                    plans.append(CardDimensionPlan(
+                        card=card, field_definition=field, owner=owner,
+                        target_date=today + datetime.timedelta(days=(cell % 9) - 3),
+                    ))
+        CustomFieldValue.objects.bulk_create(values, batch_size=_BULK_BATCH)
+        CardDimensionPlan.objects.bulk_create(plans, batch_size=_BULK_BATCH)
+        out.append((board, len(cards)))
+    return out

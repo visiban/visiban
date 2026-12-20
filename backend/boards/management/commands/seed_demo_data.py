@@ -157,6 +157,8 @@ from ._load_test_fixtures import (
     LOAD_TEST_CHILDREN_VIEW_BOARD_NAME,
     LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
     LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
+    LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME,
+    LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME,
     LOAD_TEST_LINKED_BOARD_NAME,
     LOAD_TEST_MOVE_BOARD_PREFIX,
     LOAD_TEST_MOVE_GROUP_NAME,
@@ -169,6 +171,7 @@ from ._load_test_fixtures import (
     ensure_analytics_user,
     seed_children_view_boards,
     seed_computed_values_board,
+    seed_dimension_matrix_boards,
     seed_gate_rows,
     seed_linked_boards,
     seed_move_preview_group,
@@ -673,6 +676,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--dimension-matrix-boards",
+            action="store_true",
+            help=(
+                "Also seed the dimension matrix fixtures (#2745): a 2,000-card and a 500-card board, "
+                "each with 12 dimension fields, values on 11 of 12 cells and plans on a third, for the "
+                "dimension_matrix scenarios. Requires --scale > 1. Off by default."
+            ),
+        )
+        parser.add_argument(
             "--computed-values-board",
             action="store_true",
             help=(
@@ -872,10 +884,11 @@ class Command(BaseCommand):
         if aged_generations < 0:
             raise CommandError("--aged-generations must be >= 0.")
         if (aged_generations or options["linked_boards"] or options["computed_values_board"]
-                or options["share_link_board"] or options["move_preview_group"]) and scale == 1:
+                or options["share_link_board"] or options["move_preview_group"]
+                or options["dimension_matrix_boards"]) and scale == 1:
             raise CommandError(
-                "--aged-generations, --linked-boards, --computed-values-board, --share-link-board and "
-                "--move-preview-group require --scale > 1."
+                "--aged-generations, --linked-boards, --computed-values-board, --share-link-board, "
+                "--move-preview-group and --dimension-matrix-boards require --scale > 1."
             )
 
         if options["wipe"]:
@@ -890,6 +903,7 @@ class Command(BaseCommand):
                         LOAD_TEST_AGED_BOARD_NAME, LOAD_TEST_LINKED_BOARD_NAME,
                         LOAD_TEST_CHILDREN_VIEW_BOARD_NAME, LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
                         LOAD_TEST_COMPUTED_VALUES_BOARD_NAME, LOAD_TEST_SHARE_LINK_BOARD_NAME,
+                        LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME, LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME,
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
                     | Q(name__startswith=LOAD_TEST_MOVE_BOARD_PREFIX)
@@ -1012,6 +1026,10 @@ class Command(BaseCommand):
         if options["share_link_board"]:
             _, n_moves = seed_share_link_board(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the share-link fixture: {n_moves} movements.")
+        if options["dimension_matrix_boards"]:
+            seeded = seed_dimension_matrix_boards(ensure_analytics_user(), self._create_columns)
+            sizes = ", ".join(str(n) for _board, n in seeded)
+            self.stdout.write(f"Seeded the dimension matrix fixtures: boards of {sizes} cards.")
 
         self.stdout.write(
             self.style.SUCCESS(

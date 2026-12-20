@@ -772,6 +772,13 @@ BOARD_EVENT_RETENTION_DAYS = env.int("BOARD_EVENT_RETENTION_DAYS", default=30)
 # value at read time, so a settings override cannot fail a public request.
 SHARE_BOARD_CACHE_TTL_SECONDS = env.int("SHARE_BOARD_CACHE_TTL_SECONDS", default=15)
 
+# How long, in seconds, a dimension matrix cursor-page snapshot is kept (#2745):
+# "Show 50 more" pages slice the ordered result page 1 computed instead of
+# recomputing every card x dimension. Page 1 never reads it, and every board
+# write invalidates it. 0 turns the cache off (every page recomputes);
+# boards/services/dimension_matrix.py tolerates a bad value at read time.
+DIMENSION_MATRIX_CACHE_TTL_SECONDS = env.int("DIMENSION_MATRIX_CACHE_TTL_SECONDS", default=120)
+
 # Outbound webhooks (#863) — docs/administration/limits.md#webhooks.
 # Off by default. When on, board admins can register signed outbound POSTs for
 # their board's change feed; `manage.py dispatch_webhooks` delivers them.
