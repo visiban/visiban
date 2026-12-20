@@ -23,7 +23,7 @@ vi.mock('../api/auth', () => ({
 
 import React from 'react'
 import OnboardingTour from '../components/Board/OnboardingTour'
-import { buildTourSteps, placeTooltip, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH } from '../components/Board/onboardingTourSteps'
+import { buildTourSteps, hasEmptyAddableCell, placeTooltip, TOUR_VIEW_CHILDREN, TOUR_VIEW_DENSITY, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH, TOUR_STALE_MEANING } from '../components/Board/onboardingTourSteps'
 import { readSafeAreaInsets } from '../utils/safeAreaInsets'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
@@ -37,8 +37,8 @@ describe('OnboardingTour', () => {
     mockEscapeHandlers.length = 0
 
     // Set up DOM elements that the tour steps target
-    const viewTabs = document.createElement('div')
-    viewTabs.setAttribute('data-tour-step', 'view-tabs')
+    const viewTabs = document.createElement('nav')
+    viewTabs.setAttribute('data-tour-step', 'toolbar')
     viewTabs.getBoundingClientRect = () => ({
       top: 10, left: 10, bottom: 30, right: 200, width: 190, height: 20,
       x: 10, y: 10, toJSON: () => {},
@@ -58,13 +58,13 @@ describe('OnboardingTour', () => {
     })
     document.body.appendChild(swimlane)
 
-    const swimlaneCollapse = document.createElement('button')
-    swimlaneCollapse.setAttribute('data-tour-step', 'swimlane-collapse')
-    swimlaneCollapse.getBoundingClientRect = () => ({
-      top: 100, left: 200, bottom: 120, right: 220, width: 20, height: 20,
-      x: 200, y: 100, toJSON: () => {},
+    const columnMenu = document.createElement('div')
+    columnMenu.setAttribute('data-tour-step', 'column-menu')
+    columnMenu.getBoundingClientRect = () => ({
+      top: 60, left: 50, bottom: 80, right: 250, width: 200, height: 20,
+      x: 50, y: 60, toJSON: () => {},
     })
-    document.body.appendChild(swimlaneCollapse)
+    document.body.appendChild(columnMenu)
 
     const card = document.createElement('div')
     card.setAttribute('data-tour-step', 'card')
@@ -91,13 +91,6 @@ describe('OnboardingTour', () => {
     })
     document.body.appendChild(filter)
 
-    const liveIndicator = document.createElement('span')
-    liveIndicator.setAttribute('data-tour-step', 'live-indicator')
-    liveIndicator.getBoundingClientRect = () => ({
-      top: 10, left: 500, bottom: 25, right: 540, width: 40, height: 15,
-      x: 500, y: 10, toJSON: () => {},
-    })
-    document.body.appendChild(liveIndicator)
   })
 
   afterEach(() => {
@@ -109,23 +102,24 @@ describe('OnboardingTour', () => {
     expect(screen.getByTestId('onboarding-tour')).toBeTruthy()
   })
 
-  // #3183: without a way to comment (a viewer, the demo) there is no "Add a comment" step.
-  it('has 7 steps for someone who cannot comment', () => {
+  // #3183: without a way to comment (a viewer, the demo) there is no "Add a comment" step; #975: nor an
+  // "Add a card" step for someone who cannot add cards.
+  it('has 6 steps for a viewer', () => {
     render(<OnboardingTour onComplete={onComplete} />)
-    expect(screen.getByText('Step 1 of 7')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
   })
 
-  it('shows step 1 of 7 initially with view-tabs title', () => {
+  it('shows step 1 of 6 initially with the toolbar title', () => {
     render(<OnboardingTour onComplete={onComplete} />)
-    expect(screen.getByText('Step 1 of 7')).toBeTruthy()
-    expect(screen.getByText('Switch between views')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
+    expect(screen.getByText('Your toolbar')).toBeTruthy()
   })
 
   it('advances to next step on Next click', async () => {
     render(<OnboardingTour onComplete={onComplete} />)
     fireEvent.click(screen.getByText('Next'))
     await waitFor(() => {
-      expect(screen.getByText('Step 2 of 7')).toBeTruthy()
+      expect(screen.getByText('Step 2 of 6')).toBeTruthy()
       expect(screen.getByText('Swimlanes group your work')).toBeTruthy()
     })
   })
@@ -153,18 +147,17 @@ describe('OnboardingTour', () => {
     })
   })
 
-  it('calls completeTour API and onComplete on Got it (last fullScreen step)', async () => {
+  // #975: the last step is a spotlight step (no full-screen pan step); Done finishes, and completes the tour once.
+  it('Done on the last step calls completeTour once and onComplete', async () => {
     render(<OnboardingTour onComplete={onComplete} />)
-    // Advance through all 6 spotlight steps to reach the fullScreen step (step 7)
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(screen.getByText('Next'))
-    }
-    // Step 7 is the fullScreen step — button reads "Got it"
-    await waitFor(() => expect(screen.getByText('Got it')).toBeTruthy())
-    fireEvent.click(screen.getByText('Got it'))
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByText('Next'))
+    await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy())
+    expect(screen.getByText('Step 6 of 6')).toBeTruthy()
+    fireEvent.click(screen.getByText('Done'))
+    fireEvent.click(screen.queryByText('Done') ?? document.body)
     await waitFor(() => {
-      expect(mockCompleteTour).toHaveBeenCalled()
-      expect(onComplete).toHaveBeenCalled()
+      expect(mockCompleteTour).toHaveBeenCalledOnce()
+      expect(onComplete).toHaveBeenCalledOnce()
     })
   })
 
@@ -175,8 +168,8 @@ describe('OnboardingTour', () => {
   })
 
   it('does not render when target element is missing and skips to next step', async () => {
-    // Remove the view-tabs element so step 1 has no target; it should skip to step 2 (swimlane)
-    document.querySelector('[data-tour-step="view-tabs"]')?.remove()
+    // Remove the toolbar element so step 1 has no target; it should skip to step 2 (swimlane)
+    document.querySelector('[data-tour-step="toolbar"]')?.remove()
     render(<OnboardingTour onComplete={onComplete} />)
     // Should skip to step 2 (swimlane)
     await waitFor(() => {
@@ -186,37 +179,19 @@ describe('OnboardingTour', () => {
 
   it('skips a target hidden with display: none, as a missing one (#2348)', async () => {
     // The healthy connection dot is max-sm:hidden: still in the DOM, but it has no box to spotlight.
-    ;(document.querySelector('[data-tour-step="view-tabs"]') as HTMLElement).style.display = 'none'
+    ;(document.querySelector('[data-tour-step="toolbar"]') as HTMLElement).style.display = 'none'
     render(<OnboardingTour onComplete={onComplete} />)
     await waitFor(() => {
       expect(screen.getByText('Swimlanes group your work')).toBeTruthy()
     })
   })
 
-  it('renders the fullScreen centered card layout for the pan-board step', async () => {
+  it('has no full-screen pan step any more (#975, #3261)', async () => {
     render(<OnboardingTour onComplete={onComplete} />)
-    // Advance to step 7 (index 6) — the fullScreen step
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(screen.getByText('Next'))
-    }
-    await waitFor(() => {
-      expect(screen.getByText('Pan the board')).toBeTruthy()
-      expect(screen.getByText('Got it')).toBeTruthy()
-      // The fullScreen layout does not render the spotlight tooltip
-      expect(screen.queryByTestId('tour-tooltip')).toBeNull()
-    })
-  })
-
-  it('fullScreen step renders the Space + drag hint', async () => {
-    render(<OnboardingTour onComplete={onComplete} />)
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(screen.getByText('Next'))
-    }
-    await waitFor(() => {
-      expect(screen.getByText('Pan the board')).toBeTruthy()
-      // The Space kbd hint should be present
-      expect(screen.getByText('Space')).toBeTruthy()
-    })
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByText('Next'))
+    await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy())
+    expect(screen.queryByText('Pan the board')).toBeNull()
+    expect(screen.queryByTestId('tour-fullscreen-card')).toBeNull()
   })
 })
 
@@ -238,7 +213,7 @@ describe('OnboardingTour - click-only backdrop (#1376)', () => {
     const onComplete = vi.fn()
     mockEscapeHandlers.length = 0
     const el = document.createElement('div')
-    el.setAttribute('data-tour-step', 'view-tabs')
+    el.setAttribute('data-tour-step', 'toolbar')
     el.getBoundingClientRect = () => ({ top: 10, left: 10, bottom: 30, right: 200, width: 190, height: 20, x: 10, y: 10, toJSON: () => {} })
     document.body.appendChild(el)
     const lane = document.createElement('div')
@@ -254,7 +229,7 @@ describe('OnboardingTour - click-only backdrop (#1376)', () => {
       for (let i = 0; i < 4 && document.activeElement !== next; i++) await user.tab()
       expect(next).toHaveFocus()
       await user.keyboard('{Enter}')
-      await waitFor(() => expect(screen.getByText('Step 2 of 7')).toBeTruthy())
+      await waitFor(() => expect(screen.getByText('Step 2 of 6')).toBeTruthy())
       // Escape (modal-level stack entry, priority 40) dismisses the tour
       const escapeHandler = mockEscapeHandlers.filter(h => h.priority === 40).at(-1)!
       await act(async () => { escapeHandler.fn() })
@@ -284,7 +259,7 @@ describe('OnboardingTour — retargeted steps (#3122, #3123)', () => {
     try {
       render(<OnboardingTour onComplete={() => {}} />)
       await waitFor(() => expect(screen.getByText('Filter to focus')).toBeTruthy())
-      expect(screen.getByText(/^Overdue, Stale, and Due soon narrow the board in one click\. Next to them, the Filters button/)).toBeTruthy()
+      expect(screen.getByText(/^Overdue, Stale, and Due soon narrow the board in one click\. Stale marks cards that have sat in one column too long\. Next to them, Filters narrows/)).toBeTruthy()
       expect(spotlightTop()).toBe(`${300 - 8}px`)
     } finally {
       quick.remove()
@@ -303,21 +278,31 @@ describe('OnboardingTour — retargeted steps (#3122, #3123)', () => {
     }
   })
 
-  it('Switch between views and Real-time updates say where the tabs and Live now sit', async () => {
-    const tabs = add('view-tabs', 50)
-    const live = add('live-indicator', 20)
+  it('the toolbar step names the views, Board ▾ and View density; the history step folds in Live (#975)', async () => {
+    const bar = add('toolbar', 50)
+    const history = add('history', 20)
     try {
       render(<OnboardingTour onComplete={() => {}} />)
-      await waitFor(() => expect(screen.getByText('Switch between views')).toBeTruthy())
-      expect(screen.getByText(/at the start of the toolbar.*fold into Board ▾ in the same spot/)).toBeTruthy()
-      // #3125: Cards / Children / Matrix moved into View › Show as, with M.
-      expect(screen.getByText(/View › Show as switches between them, or press M\.$/)).toBeTruthy()
+      await waitFor(() => expect(screen.getByText('Your toolbar')).toBeTruthy())
+      expect(screen.getByText(/^Board, Summary, and Analytics start this row.*fold into Board ▾\. Further along, View sets how much each card shows: Comfortable, Standard, or Dense\.$/)).toBeTruthy()
       fireEvent.click(screen.getByText('Next'))
-      await waitFor(() => expect(screen.getByText('Real-time updates')).toBeTruthy())
-      expect(screen.getByText(/^Live, in the board header next to Activity, shows your connection/)).toBeTruthy()
+      await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy())
+      expect(screen.getByText(/Full history button opens every card move on this board\. While the board shows Live, changes from your teammates appear as they happen\.$/)).toBeTruthy()
+      expect(screen.getByText('Done')).toBeTruthy()
     } finally {
-      tabs.remove()
-      live.remove()
+      bar.remove()
+      history.remove()
+    }
+  })
+
+  it('leaves the Filters step out where the toolbar draws no filters (Children mode, #975)', async () => {
+    const bar = add('toolbar', 50)
+    try {
+      render(<OnboardingTour onComplete={() => {}} mode="children" />)
+      // A viewer in Children mode: the toolbar and the history, no grid steps and no Filters.
+      expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    } finally {
+      bar.remove()
     }
   })
 })
@@ -346,7 +331,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
   beforeEach(() => {
     mockCompleteTour.mockClear()
     mockEscapeHandlers.length = 0
-    add({ 'data-tour-step': 'view-tabs' }, box(10, 10, 190, 20) as () => DOMRect)
+    add({ 'data-tour-step': 'toolbar' }, box(10, 10, 190, 20) as () => DOMRect)
     add({ 'data-tour-step': 'swimlane' }, box(100, 50, 200, 40) as () => DOMRect)
     add({ 'data-tour-step': 'card', 'data-card-id': '42' }, box(200, 100, 200, 60) as () => DOMRect)
     add({ 'data-tour-step': 'history' }, box(10, 300, 70, 20) as () => DOMRect)
@@ -377,7 +362,9 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
   it('on a phone the move clause names Move to… only, with no drag (#3231)', async () => {
     phoneViewport.on = true
     member()
-    await toCardStep()
+    // A phone has no Swimlanes step, so one Next passes the toolbar (and the targetless column and add-card steps).
+    fireEvent.click(screen.getByText('Next'))
+    await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
     expect(document.body.textContent).toContain(`To change its status, ${TOUR_MOVE_PHONE}.`)
     expect(screen.queryByText(/drag/)).toBeNull()
   })
@@ -399,7 +386,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     member()
     fireEvent.click(screen.getByText('Next'))
     fireEvent.click(screen.getByText('Next'))
-    await waitFor(() => expect(screen.getByText('Step 5 of 8')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Step 8 of 8')).toBeTruthy())
     expect(screen.queryByText('Open a card')).toBeNull()
     expect(screen.queryByText('Add a comment')).toBeNull()
   })
@@ -415,19 +402,20 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     const props = member()
     expect(screen.getByText('Step 1 of 8')).toBeTruthy()
     await toCardStep()
-    expect(screen.getByText('Step 3 of 8')).toBeTruthy()
+    // Column menu (3) and Add a card (4) have no target in this harness, so they are passed over.
+    expect(screen.getByText('Step 5 of 8')).toBeTruthy()
     expect(screen.getByText(/Opening a card changes nothing\. To change its status, drag it to another column or choose Move to…/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Open card' }))
     expect(props.onOpenTourCard).toHaveBeenCalledWith(42)
     await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
-    expect(screen.getByText('Step 4 of 8')).toBeTruthy()
+    expect(screen.getByText('Step 6 of 8')).toBeTruthy()
     expect((document.querySelector('[data-testid="tour-spotlight"]') as HTMLElement).style.top).toBe(`${660 - 8}px`)
     // Next leaves the comment step: the card the tour opened closes.
     expect(props.onCloseTourCard).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(props.onCloseTourCard).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy())
-    expect(screen.getByText('Step 5 of 8')).toBeTruthy()
+    expect(screen.getByText('Step 8 of 8')).toBeTruthy()
   })
 
   it('a collaborator, who cannot move cards, is not told how to move one', async () => {
@@ -445,7 +433,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy())
     expect(onOpenTourCard).not.toHaveBeenCalled()
-    expect(screen.getByText('Step 4 of 7')).toBeTruthy()
+    expect(screen.getByText('Step 6 of 6')).toBeTruthy()
   })
 
   it('the spotlit card is inert: a click on it runs Open card, never the card itself', async () => {
@@ -495,7 +483,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     // Past SLOW_OPEN_MS the button says it is working, and cannot be pressed twice.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Opening…' })).toHaveAttribute('aria-disabled', 'true'))
     await waitFor(() => expect(screen.getByText('Every move is recorded')).toBeTruthy(), { timeout: 2500 })
-    expect(screen.getByText('Step 5 of 8')).toBeTruthy()
+    expect(screen.getByText('Step 8 of 8')).toBeTruthy()
     expect(props.onCloseTourCard).toHaveBeenCalled()
   })
 
@@ -558,7 +546,7 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
 describe('onboarding tour running signal (#3183)', () => {
   it('is set while the tour is on screen and cleared when it is dismissed', async () => {
     const el = document.createElement('div')
-    el.setAttribute('data-tour-step', 'view-tabs')
+    el.setAttribute('data-tour-step', 'toolbar')
     el.getBoundingClientRect = () => ({ top: 10, left: 10, bottom: 30, right: 200, width: 190, height: 20, x: 10, y: 10, toJSON: () => {} })
     document.body.appendChild(el)
     try {
@@ -683,7 +671,118 @@ describe('buildTourSteps copy (#3183)', () => {
   it('with a mouse keeps the C hint', () => {
     const steps = buildTourSteps({ canComment: true, canMoveCards: true })
     expect(steps.find((s) => s.id === 'swimlane')!.body).toMatch(/press C while hovering it\. Open Lanes in the toolbar/)
-    expect(steps.map((s) => s.id)).toEqual(['view-tabs', 'swimlane', 'open-card', 'comment-composer', 'history', 'filters', 'live-indicator', 'pan'])
+    expect(steps.map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'add-card', 'open-card', 'comment-composer', 'filters', 'history'])
+  })
+})
+
+// #975 / #3261: the refreshed list. At most 8 steps, role-shaped, and no keyboard hint on touch or a phone.
+describe('buildTourSteps refresh (#975, #3261)', () => {
+  const all = [
+    { canComment: true, canMoveCards: true, canManageColumns: true },
+    { canComment: true, canMoveCards: false },
+    { canComment: false, canMoveCards: false },
+  ]
+  // "press and hold" is the touch gesture for dragging a card, not a key.
+  const KEY_HINT = /\bpress (?!and hold)|\bHold Space\b|\bSpace\b|\bTab\b|\bEnter\b|keyboard/
+
+  it('never exceeds 8 steps, and the editor who comments gets exactly 8', () => {
+    for (const o of all) expect(buildTourSteps(o).length).toBeLessThanOrEqual(8)
+    expect(buildTourSteps(all[0])).toHaveLength(8)
+    expect(buildTourSteps(all[1]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'comment-composer', 'filters', 'history'])
+    expect(buildTourSteps(all[2]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'filters', 'history'])
+  })
+
+  it('names no key on a coarse pointer or a phone, for any role', () => {
+    for (const o of all) {
+      for (const device of [{ coarsePointer: true }, { phone: true }, { phone: true, coarsePointer: true }]) {
+        for (const step of buildTourSteps({ ...o, ...device })) expect(step.body, `${step.id} ${JSON.stringify(device)}`).not.toMatch(KEY_HINT)
+      }
+    }
+  })
+
+  it('keeps the keyboard hints for a mouse: C on lanes, Tab and Enter on cells, F on filters, Enter in the comment box', () => {
+    const steps = buildTourSteps(all[0])
+    const body = (id: string) => steps.find((s) => s.id === id)!.body
+    expect(body('swimlane')).toMatch(/press C while hovering it/)
+    expect(body('add-card')).toBe('After the tour, click any empty cell to add a card there. With the keyboard, Tab to the cell and press Enter to start typing.')
+    expect(body('filters')).toMatch(/; press F to show or hide the filter bar\.$/)
+    expect(body('comment-composer')).toMatch(/type here and press Enter/)
+  })
+
+  it('touch copy: Tap, the Comment button, and on a phone the lane\'s + Add card', () => {
+    const body = (o: Parameters<typeof buildTourSteps>[0], id: string) => buildTourSteps(o).find((s) => s.id === id)!.body
+    expect(body({ ...all[0], coarsePointer: true }, 'add-card')).toBe('After the tour, tap any empty cell to add a card there.')
+    expect(body({ ...all[0], phone: true }, 'add-card')).toBe('After the tour, tap + Add card under a lane to add a card there.')
+    expect(body({ ...all[0], coarsePointer: true }, 'comment-composer')).toMatch(/type here and tap Comment/)
+    expect(body({ ...all[0], coarsePointer: true }, 'filters')).toMatch(/narrow the board in one tap\./)
+  })
+
+  it('the column menu says what the admin menu does, and what a member\'s opens', () => {
+    const body = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'column-menu')!.body
+    expect(body({ ...all[0] })).toBe("After the tour, point at a column's name to show its ⋮ menu. It lets you rename the column, change its settings, or delete it.")
+    expect(body({ ...all[1] })).toBe("After the tour, point at a column's name to show its ⋮ menu. It opens the column's details.")
+    expect(body({ ...all[0], coarsePointer: true })).toBe("After the tour, tap the ⋮ next to a column's name. It lets you rename the column, change its settings, or delete it.")
+    expect(body({ ...all[0], phone: true })).toBe('After the tour, tap Column actions at the top of a column. It lets you rename the column, change its settings, or delete it.')
+    expect(body({ ...all[1], phone: true })).toBe("After the tour, tap Column details at the top of a column. It opens the column's details.")
+  })
+
+  it('explains Stale in plain words and uses none of the 1.3 jargon', () => {
+    for (const o of all) {
+      const text = buildTourSteps(o).map((s) => `${s.title} ${s.body}`).join(' ')
+      expect(text).toContain(TOUR_STALE_MEANING)
+      for (const mode of ['children', 'matrix'] as const) {
+        expect(buildTourSteps({ ...o, mode }).map((s) => `${s.title} ${s.body}`).join(' ')).not.toMatch(/entry requirement|sub-column|track|dimension|commitment point|Children|Matrix|Stale/i)
+      }
+      expect(text).not.toMatch(/entry requirement|sub-column|track|dimension|commitment point|Children|Matrix/i)
+    }
+  })
+
+  it('leaves Filters out when the toolbar draws none (Children mode)', () => {
+    expect(buildTourSteps({ ...all[0], mode: 'children' }).map((s) => s.id)).not.toContain('filters')
+  })
+
+  it('Children and Matrix mode keep only steps with a target (#975)', () => {
+    expect(buildTourSteps({ ...all[0], mode: 'matrix' }).map((s) => s.id)).toEqual(['toolbar', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[0], mode: 'children' }).map((s) => s.id)).toEqual(['toolbar', 'history'])
+  })
+
+  it('a phone has no Swimlanes step: it draws no lane header to spotlight (#975)', () => {
+    expect(buildTourSteps({ ...all[0], phone: true }).map((s) => s.id)).toEqual(['toolbar', 'column-menu', 'add-card', 'open-card', 'comment-composer', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[2], phone: true }).map((s) => s.id)).toEqual(['toolbar', 'column-menu', 'open-card', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[0], coarsePointer: true }).map((s) => s.id)).toContain('swimlane')
+  })
+
+  it('leaves Add a card out where the board draws no cell to add to (#975)', () => {
+    expect(buildTourSteps({ ...all[0], hasAddTarget: false }).map((s) => s.id)).not.toContain('add-card')
+    expect(buildTourSteps({ ...all[0], hasAddTarget: false, phone: true }).map((s) => s.id)).not.toContain('add-card')
+    expect(buildTourSteps({ ...all[0], hasAddTarget: true }).map((s) => s.id)).toContain('add-card')
+  })
+
+  it("Children mode's toolbar step names that mode's View options, not card density (#975)", () => {
+    const toolbar = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'toolbar')!.body
+    expect(toolbar({ ...all[0], mode: 'children' })).toBe('Board, Summary, and Analytics start this row: each is a different view of the same work. When you scroll down, they fold into Board ▾. Further along, View picks which lanes this board shows, and whether it shows done cards or only blocked ones.')
+    expect(toolbar({ ...all[0], mode: 'children' })).not.toMatch(/Comfortable|Dense/)
+    expect(toolbar({ ...all[0], mode: 'children', phone: true })).toBe(`Board, Summary, and Analytics start this row: each is a different view of the same work. ${TOUR_VIEW_CHILDREN}`)
+    expect(toolbar({ ...all[0], mode: 'matrix' })).toContain(TOUR_VIEW_DENSITY)
+    expect(toolbar(all[0])).toContain(TOUR_VIEW_DENSITY)
+  })
+
+  it("Matrix mode's Filters step names Filters only, since Matrix draws no quick filters (#975)", () => {
+    const filters = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'filters')!.body
+    expect(filters({ ...all[0], mode: 'matrix' })).toBe('Filters narrows the board by assignee, label, or due date; press F to show or hide the filter bar.')
+    expect(filters({ ...all[0], mode: 'matrix', coarsePointer: true })).toBe('Filters narrows the board by assignee, label, or due date.')
+    expect(filters(all[0])).toBe(`Overdue, Stale, and Due soon narrow the board in one click. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date; press F to show or hide the filter bar.`)
+  })
+
+  it('a phone never hears about Board ▾ or Live, which it does not draw; other devices still do', () => {
+    const phone = buildTourSteps({ ...all[0], phone: true })
+    const text = (steps: ReturnType<typeof buildTourSteps>, id: string) => steps.find((s) => s.id === id)!.body
+    expect(text(phone, 'toolbar')).not.toMatch(/Board ▾|scroll/)
+    expect(text(phone, 'toolbar')).toBe('Board, Summary, and Analytics start this row: each is a different view of the same work. Further along, View sets how much each card shows: Comfortable, Standard, or Dense.')
+    expect(text(phone, 'history')).not.toMatch(/Live/)
+    const desktop = buildTourSteps(all[0])
+    expect(text(desktop, 'toolbar')).toMatch(/fold into Board ▾/)
+    expect(text(desktop, 'history')).toMatch(/While the board shows Live/)
   })
 })
 
@@ -695,5 +794,127 @@ describe('buildTourSteps move clause (#3231)', () => {
     expect(body({ ...base, coarsePointer: true })).toContain(`To change its status, ${TOUR_MOVE_TOUCH}.`)
     expect(body(base)).toContain(`To change its status, ${TOUR_MOVE_MOUSE}.`)
     expect(body({ ...base, phone: true })).not.toMatch(/drag/)
+  })
+})
+
+describe('hasEmptyAddableCell (#975)', () => {
+  const col = (id: number, position: number, allow = true) => ({ id, position, allow_card_creation: allow })
+  const base = {
+    canEdit: true,
+    phone: false,
+    columns: [col(1, 0), col(2, 1)],
+    laneIds: [10, 11],
+    cards: [{ column: 1, swimlane: 10 }, { column: 2, swimlane: 10 }, { column: 1, swimlane: 11 }],
+    hiddenColumnIds: new Set<number>(),
+    collapsedColumnIds: new Set<number>(),
+    collapsedLaneIds: new Set<number>(),
+  }
+
+  it('is true while an expanded lane has an empty cell in a column that takes cards', () => {
+    expect(hasEmptyAddableCell(base)).toBe(true)
+  })
+  it('is false for someone who cannot add cards, or with no lanes drawn', () => {
+    expect(hasEmptyAddableCell({ ...base, canEdit: false })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, laneIds: [] })).toBe(false)
+  })
+  it('is false when every empty cell is in a column that turns card creation off', () => {
+    expect(hasEmptyAddableCell({ ...base, columns: [col(1, 0), col(2, 1, false)] })).toBe(false)
+  })
+  it('is false when every empty cell is in a collapsed lane, a collapsed column or a hidden column', () => {
+    expect(hasEmptyAddableCell({ ...base, collapsedLaneIds: new Set([11]) })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, collapsedColumnIds: new Set([2]) })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, hiddenColumnIds: new Set([2]) })).toBe(false)
+  })
+  it('is false when every cell has a card', () => {
+    expect(hasEmptyAddableCell({ ...base, cards: [...base.cards, { column: 2, swimlane: 11 }] })).toBe(false)
+  })
+  it('on a phone follows the column the phone opens on (the first shown by position): its + Add card needs no empty cell', () => {
+    const full = { ...base, phone: true, cards: [...base.cards, { column: 2, swimlane: 11 }] }
+    expect(hasEmptyAddableCell(full)).toBe(true)
+    expect(hasEmptyAddableCell({ ...full, columns: [col(1, 1), col(2, 0, false)] })).toBe(false)
+    expect(hasEmptyAddableCell({ ...full, columns: [col(1, 0, false), col(2, 1)], hiddenColumnIds: new Set([1]) })).toBe(true)
+  })
+})
+
+// #975: the counter the user reads, from the mounted tour, for each role, device and mode. A step the list counts but
+// the board does not draw would show as a gap here ("Step 1 of 8", then "Step 3 of 8").
+describe('OnboardingTour counter has no gaps (#975)', () => {
+  const els: HTMLElement[] = []
+  const add = (attrs: Record<string, string>, top: number) => {
+    const el = document.createElement('div')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.getBoundingClientRect = () => ({ top, left: 10, bottom: top + 20, right: 200, width: 190, height: 20, x: 10, y: top, toJSON: () => {} }) as DOMRect
+    document.body.appendChild(el)
+    els.push(el)
+    return el
+  }
+  /** What each board draws: the phone board has no lane header, Children no grid or filters, Matrix only Filters. */
+  const drawBoard = (board: 'desktop' | 'phone' | 'matrix' | 'children') => {
+    add({ 'data-tour-step': 'toolbar' }, 10)
+    if (board === 'desktop') add({ 'data-tour-step': 'swimlane' }, 100)
+    if (board === 'desktop' || board === 'phone') {
+      add({ 'data-tour-step': 'column-menu' }, 60)
+      add({ 'data-tour-step': 'add-card' }, 150)
+      add({ 'data-tour-step': 'card', 'data-card-id': '42' }, 200)
+      add({ 'data-tour-step': 'quick-filters' }, 40)
+    }
+    if (board === 'matrix') add({ 'data-tour-step': 'filter' }, 40)
+    add({ 'data-tour-step': 'history' }, 30)
+  }
+  const openComposer = () => {
+    const sheet = add({ 'data-testid': 'card-detail-dialog', 'data-sheet-mode': 'docked' }, 0)
+    const box = document.createElement('div')
+    box.setAttribute('data-tour-step', 'comment-composer')
+    box.getBoundingClientRect = () => ({ top: 660, left: 504, bottom: 750, right: 1004, width: 500, height: 90, x: 504, y: 660, toJSON: () => {} }) as DOMRect
+    sheet.appendChild(box)
+    return true
+  }
+  afterEach(() => {
+    phoneViewport.on = false
+    els.splice(0).forEach((el) => el.remove())
+  })
+
+  /** Walks the mounted tour with its primary button and returns every counter it showed, in order. */
+  const counters = async (props: Partial<React.ComponentProps<typeof OnboardingTour>>) => {
+    render(<OnboardingTour onComplete={() => {}} canMoveCards canComment onOpenTourCard={() => openComposer()} onCloseTourCard={() => {}} {...props} />)
+    const seen: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const text = await screen.findByText(/^Step \d+ of \d+$/)
+      seen.push(text.textContent!)
+      const primary = screen.getByRole('button', { name: /^(Next|Open card|Done)$/ })
+      const label = primary.textContent
+      fireEvent.click(primary)
+      if (label === 'Done') break
+      await waitFor(() => expect(screen.queryByText(seen[seen.length - 1])).toBeNull())
+    }
+    return seen
+  }
+  const gapless = (n: number) => Array.from({ length: n }, (_, i) => `Step ${i + 1} of ${n}`)
+
+  it('an editor on a desktop: 8 steps, 1 to 8', async () => {
+    drawBoard('desktop')
+    expect(await counters({ canManageColumns: true })).toEqual(gapless(8))
+  })
+  it('an editor on a phone: 7 steps, 1 to 7 (no Swimlanes step)', async () => {
+    phoneViewport.on = true
+    drawBoard('phone')
+    expect(await counters({})).toEqual(gapless(7))
+  })
+  it('a viewer on a phone: 5 steps, 1 to 5', async () => {
+    phoneViewport.on = true
+    drawBoard('phone')
+    expect(await counters({ canComment: false, canMoveCards: false })).toEqual(gapless(5))
+  })
+  it('Matrix mode: 3 steps, 1 to 3', async () => {
+    drawBoard('matrix')
+    expect(await counters({ mode: 'matrix' })).toEqual(gapless(3))
+  })
+  it('Children mode: 2 steps, 1 to 2', async () => {
+    drawBoard('children')
+    expect(await counters({ mode: 'children' })).toEqual(gapless(2))
+  })
+  it('an editor whose board has no empty cell to add to: 7 steps, 1 to 7', async () => {
+    drawBoard('desktop')
+    expect(await counters({ hasAddTarget: false })).toEqual(gapless(7))
   })
 })

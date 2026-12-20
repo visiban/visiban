@@ -1,0 +1,1 @@
+- The entry-requirements first-meet tip now reads in plain words, naming the column and its fields: "`Review` asks for `Design link` before a card can enter. If one is missing, you'll see it when you pick the card up."

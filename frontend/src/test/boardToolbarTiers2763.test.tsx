@@ -428,7 +428,7 @@ describe('the two tiers (#2763)', () => {
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(names.some((n) => n === 'Export' || n === 'Settings')).toBe(false)
-    const status = actions.querySelector('[data-tour-step="live-indicator"]')!
+    const status = actions.querySelector('[data-testid="connection-status"]')!
     expect(status).not.toBeNull()
     expect(status.compareDocumentPosition(screen.getByRole('button', { name: 'Activity' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId('board-controls').contains(actions)).toBe(true)
