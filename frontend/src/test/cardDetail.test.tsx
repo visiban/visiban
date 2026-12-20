@@ -75,6 +75,18 @@ vi.mock('../components/Card/MentionTextarea', () => ({
   ),
 }))
 
+// The rich comment editor (#3268) as the plain stand-in the composer tests were written against.
+vi.mock('../components/Card/RichCommentEditor', () => ({
+  default: ({ value, onChange, placeholder, ariaLabel }: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string }) => (
+    <textarea
+      data-testid="mention-textarea"
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+    />
+  ),
+}))
 vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value, onSave, placeholder, readOnly, showActions }: { value: string; onSave: (v: string) => void; placeholder?: string; readOnly?: boolean; showActions?: boolean }) => (
     <div>
@@ -2349,7 +2361,7 @@ describe('CardDetail', () => {
       await user.clear(box)
       await user.type(box, 'Hello world')
       await user.click(screen.getByRole('button', { name: 'Save' }))
-      expect(editComment).toHaveBeenCalledWith(defaultProps().board.id, defaultProps().card.id, 1, 'Hello world')
+      expect(editComment).toHaveBeenCalledWith(defaultProps().board.id, defaultProps().card.id, 1, 'Hello world', 'markdown')
       expect(await screen.findByText('Hello world')).toBeInTheDocument()
       expect(screen.getByText('edited')).toBeInTheDocument()
       expect(screen.queryByRole('textbox', { name: 'Edit comment' })).not.toBeInTheDocument()

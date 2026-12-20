@@ -35,7 +35,12 @@ import CardWeightPrompt from "./CardWeightPrompt";
 import type { LinkItem } from "./linksAndFilesItems";
 import type { LinksCommand } from "./LinksAndFiles";
 import { useCardUploads } from "./useCardUploads";
-import { dragFileCount, fieldName, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
+import { dragFileCount, fieldName, inlineUploadErrorCopy, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
+import type { PasteTarget } from "./cardPaste";
+import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
+
+// The rich editors that take pasted and dropped images themselves (#3268).
+const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
 import { useLinkRemoval } from "./useLinkRemoval";
@@ -1357,7 +1362,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     commentInFlight.current = true;
     setCommentError(null);
     try {
-      const c = await addCardComment(board.id, card.id, commentBody.trim());
+      const c = await addCardComment(board.id, card.id, commentBody.trim(), "markdown");
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
       finishCommentPost(commentKey, commentBody, true);
       setComments((prev) => [...prev, c]);
@@ -1803,7 +1808,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     !demoMode && c.author !== null && currentUser !== null && c.author.id === currentUser.id;
 
   const handleEditComment = async (commentId: number, body: string) => {
-    const updated = await editComment(board.id, card.id, commentId, body);
+    const updated = await editComment(board.id, card.id, commentId, body, "markdown");
     setComments((prev) => prev.map((x) => (x.id === commentId ? updated : x)));
     setEditingCommentId(null);
   };
@@ -2132,7 +2137,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     return !!owner && owner !== panelRef.current;
   };
   // Paste and drop (#2895): one handler for the whole sheet, routed by where focus is (cardPaste.ts).
-  const pasteContext = { canAdd: canComment && !demoMode, demoMode, uploadsOff: currentUser?.uploads_enabled === false };
+  const pasteContext = {
+    canAdd: canComment && !demoMode, demoMode, uploadsOff: currentUser?.uploads_enabled === false,
+    inlineTargets: INLINE_PASTE_TARGETS,
+  };
   const showLinks = () => {
     if (tab !== "details") selectTab("details");
     revealSection("links");
@@ -2143,6 +2151,35 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     setLinksCommand({ type, url, seq: linksSeq.current });
   };
   const pasteToastKey = `paste:${card.id}`;
+  // Inline images (#3268): a paste, drop or the Image button in the description or a comment
+  // uploads at once (owner ruling 2026-12-19, no confirm), and the toast's Undo deletes the row and
+  // the file at once, so it stops being served. The draft then shows "Removed image" there.
+  const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
+  const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
+    try {
+      const att = await uploadAttachment(file, { source });
+      const name = att.title || att.filename;
+      toast.notify({
+        key: pasteToastKey,
+        variant: "success",
+        title: `Added ${name} · also in Links and files`,
+        durationMs: REMOVE_UNDO_MS,
+        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).catch(() => toast.notify({ key: pasteToastKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
+        testId: "card-paste-toast",
+      });
+      return att;
+    } catch (err) {
+      toast.notify({ key: pasteToastKey, variant: "danger", title: inlineUploadErrorCopy(err, file.name), testId: "card-paste-toast" });
+      return null;
+    }
+  };
+  const uploadListed = (files: File[]) => {
+    showLinks();
+    cardUploads.start(files, { source: "paste" });
+  };
+  const discardInline = (ids: number[]) => {
+    for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
+  };
   // `source` records a paste on the stored file (#2890); a drop is an ordinary upload.
   const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }, source?: "paste") => {
     if (action.type === "default") return;
@@ -2191,16 +2228,19 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   };
   const handleSheetDrop = (e: React.DragEvent<HTMLDivElement>) => {
     if (!isFileDrag(e.dataTransfer)) return;
+    // A rich editor took the drop itself (#3268): images inline, other files listed.
+    const handledInline = e.defaultPrevented;
     e.preventDefault();
     e.stopPropagation();
     dragDepth.current = 0;
     setDropCount(null);
-    if (fromOtherDialog(e.target)) return;
+    if (handledInline || fromOtherDialog(e.target)) return;
     runPasteAction(routeDrop(Array.from(e.dataTransfer.files ?? []), pasteContext), e);
   };
   const dropCopy = dropCount === 1
     ? "Drop 1 file to add it to Links and files"
     : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
+  const dropSubCopy = "Drop on the description or a comment to put an image there instead";
 
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
@@ -2424,6 +2464,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             </svg>
             <p className="text-sm font-medium text-fg">{dropCopy}</p>
+            <p className="text-xs text-fg-muted" data-testid="card-drop-overlay-sub">{dropSubCopy}</p>
           </div>
         )}
         {/* Notch (#1946): a speech-bubble tail on the sheet's outer edge. A
@@ -3610,6 +3651,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                           {editingCommentId === c.id ? (
                             <CommentEditForm
                               initialBody={c.body}
+                              initialFormat={c.body_format}
+                              members={board.members}
+                              attachments={attachments}
+                              onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+                              onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+                              onDiscardImages={discardInline}
                               onSave={(body) => handleEditComment(c.id, body)}
                               onCancel={() => setEditingCommentId(null)}
                             />
@@ -3650,6 +3697,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                     onChange={setCommentBody}
                     onSubmit={handleComment}
                     members={board.members}
+                    attachments={attachments}
+                    onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+                    onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
                     error={commentError}
                     demoMode={demoMode}
                     demoReason={DEMO_COMMENT_REASON}
@@ -3702,6 +3752,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               onChange={setCommentBody}
               onSubmit={handleComment}
               members={board.members}
+              attachments={attachments}
+              onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+              onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
               error={commentError}
               demoMode={demoMode}
               demoReason={DEMO_COMMENT_REASON}

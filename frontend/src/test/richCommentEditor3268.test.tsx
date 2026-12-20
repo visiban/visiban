@@ -1,0 +1,181 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import RichCommentEditor, { isAllowedLink } from "../components/Card/RichCommentEditor";
+import CommentEditForm from "../components/Card/CommentEditForm";
+import { plainToMarkdown } from "../utils/richComment";
+import {
+  INLINE_IMAGE_REJECTED_COPY, STORAGE_FULL_COPY, inlineUploadErrorCopy, routePaste, UPLOADS_OFF_COPY,
+} from "../components/Card/cardPaste";
+import type { PasteContext } from "../components/Card/cardPaste";
+import { DEMO_LINK_REASON } from "../constants/demoCopy";
+import type { CardAttachment } from "../types";
+
+// #3268: the rich comment composer and edit form, the inline paste routing and the upload errors.
+const SHOT: CardAttachment = {
+  id: 42, filename: "shot.png", size: 10, url: "/media/attachments/shot.png",
+  uploaded_by: null, uploaded_at: "2026-12-01T00:00:00Z", source: "comment",
+};
+
+function Harness(props: Partial<React.ComponentProps<typeof RichCommentEditor>> & { initial?: string }) {
+  const onChange = props.onChange ?? vi.fn();
+  return <RichCommentEditor value={props.initial ?? ""} ariaLabel="Add a comment" {...props} onChange={onChange} />;
+}
+
+describe("RichCommentEditor", () => {
+  it("emits Markdown and keeps escaped characters literal through an edit", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness initial={"\\*x\\* @ana"} onChange={onChange} />);
+    const box = screen.getByRole("textbox", { name: "Add a comment" });
+    expect(box.querySelector("em")).toBeNull();
+    await user.click(box);
+    await user.type(box, "!");
+    expect(onChange).toHaveBeenLastCalledWith("\\*x\\* @ana!");
+  });
+
+  it("Enter submits, Shift+Enter does not", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSubmit={onSubmit} />);
+    const box = screen.getByRole("textbox", { name: "Add a comment" });
+    await user.type(box, "a{Shift>}{Enter}{/Shift}b");
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a stored attachment image and keeps it through the round trip", () => {
+    const onChange = vi.fn();
+    render(<Harness initial="See ![shot](attachment:42)" attachments={[SHOT]} onChange={onChange} />);
+    expect(screen.getByRole("img", { name: "shot" }).getAttribute("src")).toBe("/media/attachments/shot.png");
+  });
+
+  it("drops a remote image and an unsafe link from parsed content", () => {
+    render(<Harness initial={'![r](https://e.example/a.png) [x](javascript:alert(1)) [ok](https://x.example)'} />);
+    expect(document.querySelector("img")).toBeNull();
+    const links = document.querySelectorAll("a");
+    expect(Array.from(links).map((a) => a.getAttribute("href"))).toEqual(["https://x.example"]);
+  });
+
+  it("the Link button adds a link only for an allowed scheme", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "Link" }));
+    const input = screen.getByRole("textbox", { name: "Link address" });
+    await user.type(input, "javascript:alert(1)");
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    expect(screen.getByText("Links must start with http://, https:// or mailto:")).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "https://x.example{Enter}");
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("<https://x.example>"));
+  });
+
+  it("the Image button uploads and inserts an attachment reference", async () => {
+    const onChange = vi.fn();
+    const onUploadImage = vi.fn().mockResolvedValue(SHOT);
+    render(<Harness onChange={onChange} onUploadImage={onUploadImage} />);
+    expect(screen.getByRole("button", { name: "Image" })).toBeInTheDocument();
+    const file = new File(["x"], "shot.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files: [file] } });
+    });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("![shot.png](attachment:42)"));
+    expect(onUploadImage).toHaveBeenCalledWith(file);
+  });
+
+  it("pasting an image uploads it inline and other files to the list", async () => {
+    const onUploadImage = vi.fn().mockResolvedValue(null);
+    const onUploadFiles = vi.fn();
+    render(<Harness onUploadImage={onUploadImage} onUploadFiles={onUploadFiles} />);
+    const img = new File(["x"], "a.png", { type: "image/png" });
+    const pdf = new File(["x"], "b.pdf", { type: "application/pdf" });
+    const box = screen.getByRole("textbox", { name: "Add a comment" });
+    await act(async () => {
+      fireEvent.paste(box, { clipboardData: { files: [img, pdf], getData: () => "", types: ["Files"] } });
+    });
+    expect(onUploadImage).toHaveBeenCalledWith(img);
+    expect(onUploadFiles).toHaveBeenCalledWith([pdf]);
+  });
+
+  it("hides Link and Image in the demo and without an upload path", () => {
+    const { unmount } = render(<Harness demoMode onUploadImage={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Image" })).toBeNull();
+    unmount();
+    render(<Harness />);
+    expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Image" })).toBeNull();
+  });
+
+  it("isAllowedLink accepts http, https and mailto only", () => {
+    expect(["https://a", "http://a", "mailto:a@b.c"].every((u) => isAllowedLink(u))).toBe(true);
+    expect(["javascript:x", "attachment:4", "data:x", "ftp://a"].some((u) => isAllowedLink(u))).toBe(false);
+  });
+});
+
+describe("CommentEditForm with images", () => {
+  it("opens a plain comment as literal text", () => {
+    render(<CommentEditForm initialBody={"*x* # h\n1. y"} initialFormat="plain" onSave={vi.fn()} onCancel={vi.fn()} />);
+    const box = screen.getByRole("textbox", { name: "Edit comment" });
+    expect(box.querySelector("em, h1, ol")).toBeNull();
+    expect(box).toHaveTextContent("*x* # h1. y");
+  });
+
+  it("asks before discarding a draft that uploaded images, and removes them on Discard", async () => {
+    const onCancel = vi.fn();
+    const onDiscardImages = vi.fn();
+    const onUploadImage = vi.fn().mockResolvedValueOnce(SHOT).mockResolvedValueOnce({ ...SHOT, id: 43 });
+    const user = userEvent.setup();
+    render(<CommentEditForm initialBody="Old" onSave={vi.fn()} onCancel={onCancel} onUploadImage={onUploadImage} onDiscardImages={onDiscardImages} attachments={[SHOT]} />);
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("rich-comment-image-input"), {
+        target: { files: [new File(["x"], "a.png", { type: "image/png" }), new File(["x"], "b.png", { type: "image/png" })] },
+      });
+    });
+    await waitFor(() => expect(onUploadImage).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Discard the draft and its 2 images?")).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onDiscardImages).toHaveBeenCalledWith([42, 43]);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("plainToMarkdown", () => {
+  it("escapes Markdown and keeps each line", () => {
+    expect(plainToMarkdown("*a* [b](c)\n# d")).toBe("\\*a\\* \\[b\\]\\(c\\)\n\n\\# d");
+  });
+});
+
+describe("inline paste routing and errors", () => {
+  const ctx: PasteContext = { canAdd: true, demoMode: false, uploadsOff: false, inlineTargets: new Set(["description", "comment"]) };
+  const files = { files: [new File(["x"], "a.png", { type: "image/png" })], url: null, text: "", richWithImages: false };
+
+  it("lets an inline target's editor take files, and says when uploads are off", () => {
+    expect(routePaste(files, "comment", ctx)).toEqual({ type: "default" });
+    expect(routePaste(files, "description", { ...ctx, uploadsOff: true })).toEqual({ type: "notice", variant: "blocked", message: UPLOADS_OFF_COPY });
+    // Without the inline set, the old text-only behavior.
+    expect(routePaste(files, "description", { ...ctx, uploadsOff: true, inlineTargets: undefined })).toEqual({ type: "default" });
+  });
+
+  it("explains a link pasted into the description on the demo", () => {
+    const url = { files: [], url: "https://x.example", text: "https://x.example", richWithImages: false };
+    expect(routePaste(url, "description", { ...ctx, demoMode: true, canAdd: false })).toEqual({ type: "notice", variant: "blocked", message: DEMO_LINK_REASON });
+    expect(routePaste(url, "comment", ctx)).toEqual({ type: "default" });
+  });
+
+  it("maps inline upload refusals", () => {
+    const err = (code: string, detail?: string) => ({ response: { status: 400, data: { code, detail } } });
+    expect(inlineUploadErrorCopy(err("inline_image_rejected"), "a.png")).toBe(INLINE_IMAGE_REJECTED_COPY);
+    expect(inlineUploadErrorCopy(err("inline_image_rejected", "Images over 40 megapixels can't go inline."), "a.png")).toBe("a.png: Images over 40 megapixels can't go inline.");
+    expect(inlineUploadErrorCopy(err("instance_storage_quota_exceeded"), "a.png")).toBe(STORAGE_FULL_COPY);
+    expect(inlineUploadErrorCopy(new Error("x"), "a.png")).toBe("Couldn't upload a.png: connection lost.");
+    expect(inlineUploadErrorCopy(err("other", "Type not allowed."), "a.png")).toBe("Couldn't upload a.png: Type not allowed.");
+    expect(inlineUploadErrorCopy({ response: { status: 500, data: {} } }, "a.png")).toBe("Couldn't upload a.png.");
+  });
+});

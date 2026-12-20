@@ -96,9 +96,9 @@ export interface PasteContext {
   demoMode: boolean;
   uploadsOff: boolean;
   /**
-   * Inline targets that take images and links themselves. Empty until #2896
-   * (rich comments and inline images) lands: until then the description and
-   * the comment composer behave as they do today, text only.
+   * Inline targets that take images and links themselves (#3268): the rich
+   * editors upload pasted or dropped images inline and list other files. A
+   * target not in the set gets text only, as before.
    */
   inlineTargets?: ReadonlySet<PasteTarget>;
 }
@@ -128,12 +128,18 @@ export function routePaste(content: TransferContent, target: PasteTarget, ctx: P
     if (!ctx.canAdd) return { type: "notice", variant: "blocked", message: VIEW_ONLY_COPY };
     // Description and comment are #2896's (inline images, `inlineTargets`);
     // until then they behave as today: the browser's own paste, text only.
-    if (target === "description" || target === "comment") return { type: "default" };
+    if (target === "description" || target === "comment") {
+      // An inline target's editor uploads the files itself (images inline, others listed).
+      if (ctx.inlineTargets?.has(target) && ctx.uploadsOff) return { type: "notice", variant: "blocked", message: UPLOADS_OFF_COPY };
+      return { type: "default" };
+    }
     if (ctx.uploadsOff) return { type: "notice", variant: "blocked", message: UPLOADS_OFF_COPY };
     if (target === "field") return { type: "offer", files, field };
     const single = files.length === 1 && files[0].type.startsWith("image/");
     return { type: "upload", files, nameStep: single };
   }
+  // Demo (#2896): a link pasted into the description says why it stays text.
+  if (url && ctx.demoMode && target === "description") return { type: "notice", variant: "blocked", message: DEMO_LINK_REASON };
   if (target !== "sheet") return { type: "default" };
   if (url) {
     if (ctx.demoMode) return { type: "notice", variant: "blocked", message: DEMO_LINK_REASON };
@@ -169,6 +175,20 @@ export function limitFromRefusal(detail: string | null | undefined): string | nu
 export const STORAGE_FULL_COPY =
   "This workspace has used its file storage. Links still work. An admin can free space or raise the limit.";
 export const STORAGE_FULL_CODES = new Set(["board_storage_quota_exceeded", "instance_storage_quota_exceeded"]);
+/** The server's refusal of an inline image (#3268): over 40 megapixels, or metadata it could not remove. */
+export const INLINE_IMAGE_REJECTED_CODE = "inline_image_rejected";
+export const INLINE_IMAGE_REJECTED_COPY = "This image can't go inline. Try a smaller image, or add it to Links and files.";
+
+/** The toast line for an inline image upload (paste, drop or the Image button) that failed. */
+export function inlineUploadErrorCopy(err: unknown, name: string): string {
+  const resp = (err as { response?: { status?: number; data?: { detail?: unknown; code?: unknown } } } | null)?.response;
+  const code = typeof resp?.data?.code === "string" ? resp.data.code : null;
+  const detail = typeof resp?.data?.detail === "string" ? resp.data.detail : null;
+  if (code && STORAGE_FULL_CODES.has(code)) return STORAGE_FULL_COPY;
+  if (code === INLINE_IMAGE_REJECTED_CODE) return detail ? `${name}: ${detail}` : INLINE_IMAGE_REJECTED_COPY;
+  if (!resp) return `Couldn't upload ${name}: connection lost.`;
+  return detail ? `Couldn't upload ${name}: ${detail}` : `Couldn't upload ${name}.`;
+}
 
 /** The name step's default: "Screenshot Dec 5, 10:42" in the viewer's own date and time format. */
 export function screenshotName(formatted: string): string {

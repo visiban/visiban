@@ -1,11 +1,16 @@
-import type { ComponentProps } from "react";
-import MentionTextarea from "./MentionTextarea";
+import type { CardAttachment, EffectiveBoardMember } from "../../types";
+import RichCommentEditor from "./RichCommentEditor";
 
 interface Props {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
-  members: ComponentProps<typeof MentionTextarea>["members"];
+  members: EffectiveBoardMember[] | undefined;
+  /** The card's files, to show inline images in the draft (#3268). */
+  attachments?: CardAttachment[];
+  /** Uploads a pasted, dropped or chosen image inline; absent where uploads are off or not allowed. */
+  onUploadImage?: (file: File) => Promise<CardAttachment | null>;
+  onUploadFiles?: (files: File[]) => void;
   error: string | null;
   demoMode: boolean;
   demoReason: string;
@@ -24,7 +29,7 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
   const button = (
     <button
@@ -38,15 +43,19 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     </button>
   );
   const box = (
-    <MentionTextarea
+    // The rich editor (#2896, #3268): mentions, links and inline images; Markdown out.
+    <RichCommentEditor
       value={value}
       onChange={onChange}
       onSubmit={onSubmit}
       members={members}
+      attachments={attachments}
+      onUploadImage={demoMode ? undefined : onUploadImage}
+      onUploadFiles={onUploadFiles}
+      demoMode={demoMode}
       placeholder="Add a comment… (Enter to submit, @ to mention)"
       ariaLabel="Add a comment"
-      rows={compact ? 1 : 2}
-      className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
+      className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
     />
   );
   const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;

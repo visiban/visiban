@@ -18,6 +18,7 @@ import { ATTACHMENT_SRC, NOT_INCLUDED_COPY, REMOVED_IMAGE_COPY } from "../../uti
  * image on each re-render (a resize, a refetch), which closed an open viewer and dropped the link
  * focus returns to (#3279). The default resolves nothing: every image shows the placeholder.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
 export const InlineImageContext = createContext<{ attachments: CardAttachment[]; onOpen: (id: number) => void }>({
   attachments: [],
   onOpen: () => {},
@@ -91,6 +92,7 @@ export function RichLink({ href, children }: { href?: string; children?: ReactNo
  * refetch that reorders or drops images keeps the viewer on the same image (or closes it). Prev/next
  * step through every image on the card, in Links and files order.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
 export function useInlineImageViewer(attachments: CardAttachment[]) {
   const [viewerId, setViewerId] = useState<number | null>(null);
   const context = useMemo(() => ({ attachments, onOpen: setViewerId }), [attachments]);
