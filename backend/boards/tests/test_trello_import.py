@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardEvent, BoardMembership, Card, CardChecklist, CardComment, CardMovement,
+    Board, BoardEvent, BoardMembership, Card, CardChecklist, CardComment, CardMovement, CardReference,
     Column, Label, Notification,
 )
 from boards.services import trello_import
@@ -164,9 +164,13 @@ class TrelloImportConfirmTests(TrelloImportBase):
         # Single checklist → no prefix.
         other = board.cards.get(title="Fix checkout bug")
         self.assertEqual(list(other.checklist_items.values_list("text", flat=True)), ["Reproduce"])
-        # http(s) attachment links appended; javascript: links dropped.
-        self.assertIn("https://docs.example.com/spec", card.description)
-        self.assertNotIn("javascript:", card.description)
+        # http(s) attachment links become references (#2897); javascript:
+        # links are dropped, and nothing is appended to the description.
+        refs = list(CardReference.objects.filter(card=card).values_list("url", "created_by"))
+        self.assertIn(("https://docs.example.com/spec", self.user.pk), refs)
+        self.assertFalse(any("javascript:" in url for url, _ in refs))
+        self.assertNotIn("https://docs.example.com/spec", card.description)
+        self.assertNotIn("Attachments (imported from Trello)", card.description)
         # created_at restored from the Trello ObjectId timestamp.
         self.assertEqual(card.created_at.year, 2019)
 
@@ -500,7 +504,9 @@ class TrelloImportValidationTests(TrelloImportBase):
         self.assertNotIn("\n", comment.imported_from_username)
         self.assertNotIn("Eve", comment.body)
         card = board.cards.get(title="Write launch plan")
-        self.assertIn("https://docs.example.com/a", card.description)
+        urls = list(CardReference.objects.filter(card=card).values_list("url", flat=True))
+        self.assertIn("https://docs.example.com/a", urls)
+        self.assertFalse(any("evil.example" in u for u in urls))
         self.assertNotIn("evil.example", card.description)
 
     def test_disallowed_scheme_attachment_urls_are_dropped(self):
@@ -517,16 +523,11 @@ class TrelloImportValidationTests(TrelloImportBase):
         ]
         board = Board.objects.get(pk=self.post("confirm", data=data).data["board"]["id"])
         card = board.cards.get(title="Write launch plan")
-        self.assertIn("https://docs.example.com/a", card.description)
-        self.assertNotIn("data:text/html", card.description)
+        # Attachment links are references since #2897: exactly the safe one
+        # is kept, the three disallowed-scheme URLs are dropped entirely.
+        urls = list(CardReference.objects.filter(card=card).values_list("url", flat=True))
+        self.assertEqual(urls, ["https://docs.example.com/a"])
         self.assertNotIn("alert(1)", card.description)
-        self.assertNotIn(
-            "javascript", card.description.lower(),
-            "a disallowed-scheme attachment URL reached the persisted card description",
-        )
-        # Exactly one attachment line: the three disallowed-scheme URLs were
-        # dropped entirely, not merely stripped of their dangerous substring.
-        self.assertEqual(card.description.count("- ["), 1)
 
     def test_attachment_urls_with_markdown_breakout_characters_are_dropped(self):
         # _safe_url() allows the http(s) scheme itself but must still reject
@@ -542,13 +543,11 @@ class TrelloImportValidationTests(TrelloImportBase):
         ]
         board = Board.objects.get(pk=self.post("confirm", data=data).data["board"]["id"])
         card = board.cards.get(title="Write launch plan")
-        self.assertIn("https://docs.example.com/a", card.description)
+        # Exactly the safe link becomes a reference (#2897); the three
+        # breakout-character URLs are dropped entirely.
+        urls = list(CardReference.objects.filter(card=card).values_list("url", flat=True))
+        self.assertEqual(urls, ["https://docs.example.com/a"])
         self.assertNotIn("evil.example", card.description)
-        self.assertNotIn("<script>", card.description)
-        self.assertNotIn("onmouseover", card.description)
-        # Exactly one attachment line: the three breakout-character URLs
-        # were dropped entirely, not merely stripped of the bad character.
-        self.assertEqual(card.description.count("- ["), 1)
 
     def test_safe_url_unit(self):
         # Direct unit coverage of the predicate, alongside the end-to-end

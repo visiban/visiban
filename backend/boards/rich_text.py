@@ -275,20 +275,42 @@ def comment_body_errors(body: str, card) -> list[str]:
     return errors
 
 
+_ATTACHMENT_REF_ID_RE = re.compile(r"(!\[" + _TEXT + r"\]\(\s{0,20}<?)attachment:(?P<id>[1-9][0-9]{0,18})")
+
+
+def remap_attachment_refs(body: str, id_map) -> str:
+    """The one server-side resolver for imported ``attachment:<id>`` images (#2897).
+
+    Every import path (archive, JSON, Trello, CSV) runs text through this
+    (threat model on #2887, item 4). ``id_map`` maps the source file's
+    attachment ids *of the same card* to the ids the import just created; any
+    id not in it becomes ``attachment:missing``, so an id from the source
+    instance never comes to name some other file that happens to have that id
+    here. The renderer shows "File not included" for ``attachment:missing``.
+    ``None`` or an empty map unmaps every id.
+    """
+    id_map = id_map or {}
+
+    def _sub(match):
+        new_id = id_map.get(int(match.group("id")))
+        return f"{match.group(1)}attachment:{new_id if new_id else 'missing'}"
+
+    return _ATTACHMENT_REF_ID_RE.sub(_sub, body)
+
+
 def unmap_attachment_refs(body: str) -> str:
     """Point every ``attachment:<id>`` image at ``attachment:missing``.
 
-    For an import that brings no files (threat model on #2887, item 4): an id
-    from the source instance names nothing here, and must never come to name
-    some other file that happens to get that id. The renderer shows "File not
-    included" for ``attachment:missing``.
+    For an import that brings no files: ``remap_attachment_refs`` with no map.
     """
-    return _ATTACHMENT_REF_RE.sub(r"\1attachment:missing", body)
+    return remap_attachment_refs(body, None)
 
 
-def imported_comment(body: str, body_format: str | None) -> tuple[str, str]:
+def imported_comment(body: str, body_format: str | None, id_map=None) -> tuple[str, str]:
     """The ``(body, body_format)`` an imported comment is stored with (#2896).
 
+    ``id_map`` is the card's source-to-new attachment id map of an archive
+    import (#2897); without one every image shows "File not included".
     Absent or null is ``plain``. A ``markdown`` body that breaks the rich rules
     (an image that is not an attachment, a ``javascript:`` link) is kept word
     for word but stored as ``plain``, so it shows as text and nothing renders.
@@ -297,7 +319,7 @@ def imported_comment(body: str, body_format: str | None) -> tuple[str, str]:
     # never runs on an unbounded body (bound the attachment-reference scan).
     if body_format != "markdown" or len(body) > _MAX_SCAN:
         return body, "plain"
-    body = unmap_attachment_refs(body)
+    body = remap_attachment_refs(body, id_map)
     if markdown_body_errors(body):
         return body, "plain"
     return body, "markdown"

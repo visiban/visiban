@@ -2361,6 +2361,10 @@ export interface BoardExportLogEntry {
   export_format: string;
   row_count: number;
   created_at: string;
+  /** #2897: whether the export carried the card files (a .zip), how many and how many bytes. */
+  files_included: boolean;
+  file_count: number | null;
+  file_bytes: number | null;
 }
 
 export interface BoardFull {
@@ -3402,7 +3406,20 @@ export type ImportErrorCode =
   | 'invalid_name'
   | 'invalid_mode'
   | 'file_mismatch'
-  | 'invalid_import';
+  | 'invalid_import'
+  // Board archive import with files (#2897).
+  | 'archive_too_large'
+  | 'archive_too_many_entries'
+  | 'archive_file_too_large'
+  | 'archive_uncompressed_too_large'
+  | 'archive_compression_ratio'
+  | 'archive_board_json_too_large'
+  | 'archive_unsafe_entry'
+  | 'archive_checksum_mismatch'
+  | 'archive_invalid'
+  | 'archive_file_refused'
+  | 'import_busy'
+  | 'import_daily_limit';
 
 /** Every 4xx body from the two import endpoints. Branch on `code`; `detail` may be reworded. */
 export interface ImportErrorResponse {

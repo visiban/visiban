@@ -48,8 +48,8 @@ from ..services.entry_requirements import (
 )
 from ..models import (
     Board, BoardExportLog, BoardFavorite, BoardMembership as BoardMembershipModel, Card,
-    BlockCategory, CardActivity, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
-    CardMovement, CardRelation, Column, ColumnEntryRequirement, ComputedValueDefinition, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
+    BlockCategory, CardActivity, CardAttachment, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
+    CardMovement, CardReference, CardRelation, Column, ColumnEntryRequirement, ComputedValueDefinition, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
@@ -81,7 +81,8 @@ from ..import_schemas import (
     BoardImportResponseSerializer, ImportErrorSerializer, TrelloImportConfirmSerializer,
     TrelloImportPreviewSerializer,
 )
-from ..rich_text import imported_comment
+from ..rich_text import imported_comment, remap_attachment_refs
+from ..services import board_archive as _archive
 from ._helpers import annotate_board_counts, get_accessible_boards_queryset, get_board_for_user
 
 # #843: rank of each BoardMembership.Role for the export-threshold comparison.
@@ -191,6 +192,12 @@ class CsvExportRenderer(JSONRenderer):
     """
 
     format = "csv"
+
+
+class ZipExportRenderer(CsvExportRenderer):
+    """Claims ``?format=zip`` (export with files, #2897) the same way: errors stay JSON."""
+
+    format = "zip"
 
 
 class BoardImportThrottle(UserRateThrottle):
@@ -313,6 +320,75 @@ class BoardExportThrottle(UserRateThrottle):
     """
 
     scope = "board_export"
+
+    def allow_request(self, request, view):
+        # The export-with-files size estimate (#2897) reads one aggregate and
+        # no board data, so opening the export dialog spends no export.
+        if _is_files_estimate(request):
+            return True
+        return super().allow_request(request, view)
+
+
+def _is_files_estimate(request):
+    return request.query_params.get("format") == "zip" and _query_flag(request, "estimate")
+
+
+class BoardExportFilesThrottle(UserRateThrottle):
+    """Export with files (``?format=zip``, #2897) gets its own scope on top of ``board_export``.
+
+    Each download can read up to 1 GiB of files from storage (threat model on
+    #2887, item 7). Other formats are not counted here.
+    """
+
+    scope = "board_export_files"
+
+    def allow_request(self, request, view):
+        if request.query_params.get("format") != "zip" or _is_files_estimate(request):
+            return True
+        return super().allow_request(request, view)
+
+
+def _attachment_export_entry(att, with_files, files):
+    """One card file in the JSON export (#2897); records it for the archive.
+
+    ``id`` exists only so inline ``attachment:<id>`` images can be rewritten on
+    import. ``content_sha256`` names the archive member; a row from before
+    #2890 has none stored, so an export with files computes it.
+    """
+    sha = att.content_sha256
+    if with_files:
+        if not sha:
+            digest = hashlib.sha256()
+            with att.file.open("rb") as fh:
+                while chunk := fh.read(65536):
+                    digest.update(chunk)
+            sha = digest.hexdigest()
+        files.setdefault(sha, (att.size, att.file))
+    return {
+        "id": att.pk,
+        "filename": att.filename,
+        "title": att.title,
+        "description": att.description,
+        "pinned_at": att.pinned_at.isoformat() if att.pinned_at else None,
+        "source": att.source,
+        "size": att.size,
+        "content_sha256": sha,
+        "uploaded_by": att.uploaded_by.username if att.uploaded_by else None,
+        "imported_from_username": att.imported_from_username,
+    }
+
+
+def _reference_export_entry(ref):
+    """One card reference in the JSON export (#2897)."""
+    return {
+        "url": ref.url,
+        "title": ref.title,
+        "description": ref.description,
+        "pinned_at": ref.pinned_at.isoformat() if ref.pinned_at else None,
+        "created_by": ref.created_by.username if ref.created_by else None,
+        "imported_from_username": ref.imported_from_username,
+    }
+
 
 def _movement_export_entry(mv):
     """One movement in a JSON export. A name falls back to the ``*_name``
@@ -2452,6 +2528,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
                     return error
         if error := _block_reason_error(card, where):
             return error
+        if error := _card_files_error(card, where):
+            return error
         total_rows += _card_rows(card)
         if total_rows > _IMPORT_MAX_ROWS:
             return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
@@ -2690,6 +2768,9 @@ def _card_rows(card):
         + (1 if card.get("blocked_at") else 0)
         # Gate history (#1102).
         + len(card.get("gate_transitions", []))
+        # References and files (#2897).
+        + _list_len(card.get("references"))
+        + _list_len(card.get("attachments"))
         + 2
     )
 
@@ -3263,6 +3344,156 @@ def _resolve_import_users(usernames, importer, group=None):
     }
 
 
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+# Entries a card's ``references`` / ``attachments`` lists may hold in a file
+# (#2897). The per-card quotas then bound what is stored.
+_IMPORT_MAX_FILE_ENTRIES_PER_CARD = 1000
+
+
+def _nullable_text(max_length):
+    def check(value):
+        return None if value is None else _text_error(value, max_length)
+    return check
+
+
+def _nullable_str(value):
+    return None if value is None or isinstance(value, str) else "must be a string"
+
+
+def _sha256_error(value):
+    if value is None or (isinstance(value, str) and _SHA256_HEX.match(value)):
+        return None
+    return "must be a lowercase hex SHA-256"
+
+
+def _attachment_source_error(value):
+    from ..models import CardAttachment
+    if value is None or (isinstance(value, str) and value in CardAttachment.Source.values):
+        return None
+    return "is not a known source"
+
+
+def _card_files_error(card, where):
+    """Shape of a card's ``references`` and ``attachments`` (#2897); absent is none."""
+    from ..models import CardAttachment, CardReference
+    specs = {
+        "references": ("reference", (
+            ("url", _text(_field_max_length(CardReference, "url"))),
+            ("title", _text(_field_max_length(CardReference, "title"))),
+            ("description", _text(_field_max_length(CardReference, "description"))),
+            ("created_by", _nullable_str),
+            ("imported_from_username", _nullable_str),
+        )),
+        "attachments": ("attachment", (
+            ("id", _nullable_int_error),
+            ("filename", _text(_field_max_length(CardAttachment, "filename"))),
+            ("title", _nullable_text(_field_max_length(CardAttachment, "title"))),
+            ("description", _text(_field_max_length(CardAttachment, "description"))),
+            ("source", _attachment_source_error),
+            ("size", _nullable_int_error),
+            ("content_sha256", _sha256_error),
+            ("uploaded_by", _nullable_str),
+            ("imported_from_username", _nullable_str),
+        )),
+    }
+    from django.utils.dateparse import parse_datetime
+    for key, (label, key_specs) in specs.items():
+        items = card.get(key, [])
+        if not isinstance(items, list):
+            return f"{where}: '{key}' must be a list"
+        if len(items) > _IMPORT_MAX_FILE_ENTRIES_PER_CARD:
+            return _limit_error(
+                f"{where}: '{key}' has {len(items)} entries; the limit is {_IMPORT_MAX_FILE_ENTRIES_PER_CARD}"
+            )
+        for ji, entry in enumerate(items):
+            item_where = f"{where}, {label} at index {ji}"
+            if not isinstance(entry, dict):
+                return f"{item_where}: must be an object"
+            if error := _check_keys(entry, key_specs, item_where):
+                return error
+            if _timestamp_error(entry.get("pinned_at"), parse_datetime):
+                return f"{item_where}: 'pinned_at' must be an ISO 8601 timestamp"
+    return None
+
+
+def _plan_import_files(cards, archive):
+    """Which listed files an import stores, validated before anything is written (#2897).
+
+    Returns ``(plan, skipped, stored_bytes)``: ``plan`` maps ``id(card_data)``
+    to ``[(entry, sha, filename)]`` for each file the archive carries, and
+    ``skipped`` counts the listed files it does not (every file of a plain
+    JSON import). Each file passes the upload checks (type allowlist and
+    content signature, ``_validate_upload_mime``; a sanitized name) and the
+    per-card quotas; a failure raises ``ArchiveRefusal`` before any write.
+    ``stored_bytes`` counts each distinct file once: files with the same
+    SHA-256 in one archive share one stored copy.
+    """
+    import mimetypes
+    from .cards import _sanitize_attachment_filename, _validate_upload_mime
+
+    max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
+    max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
+    plan, skipped, checked, used = {}, 0, set(), set()
+    for ci, card in enumerate(cards):
+        rows, count, total = [], 0, 0
+        for entry in card.get("attachments") or ():
+            sha = entry.get("content_sha256")
+            if archive is None or sha not in archive.files:
+                skipped += 1
+                continue
+            filename = _sanitize_attachment_filename(entry.get("filename") or "file")
+            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            if (sha, content_type) not in checked:
+                if problem := _validate_upload_mime(archive.open_file(sha, content_type)):
+                    raise _archive.ArchiveRefusal(
+                        ImportErrorCode.ARCHIVE_FILE_REFUSED,
+                        f"Card at index {ci}: file {_bounded_repr(filename)} is refused: {problem}",
+                    )
+                checked.add((sha, content_type))
+            count += 1
+            total += archive.file_size(sha)
+            used.add(sha)
+            rows.append((entry, sha, filename))
+        if (max_count and count > max_count) or (max_bytes and total > max_bytes):
+            raise _archive.ArchiveRefusal(
+                ImportErrorCode.ARCHIVE_FILE_REFUSED,
+                f"Card at index {ci} has more files than a card may hold on this site.",
+            )
+        if rows:
+            plan[id(card)] = rows
+    return plan, skipped, sum(archive.file_size(sha) for sha in used) if archive else 0
+
+
+def _imported_references(card_pk, entries, importer):
+    """``CardReference`` rows for a card's ``references``, and how many were skipped (#2897).
+
+    A URL the reference rule refuses, or one over ``REFERENCE_MAX_PER_CARD``,
+    is skipped and counted, never stored: the same URL rule as the REST write.
+    """
+    from ..models import CardReference, validate_external_ref_url
+
+    cap = int(getattr(django_settings, "REFERENCE_MAX_PER_CARD", 0) or 0)
+    rows, skipped = [], 0
+    for entry in entries or ():
+        url = entry.get("url")
+        try:
+            validate_external_ref_url(url)
+        except (DjangoValidationError, TypeError, ValueError):
+            skipped += 1
+            continue
+        if cap and len(rows) >= cap:
+            skipped += 1
+            continue
+        rows.append(CardReference(
+            card_id=card_pk, url=url, title=(entry.get("title") or url)[:200],
+            description=entry.get("description") or "",
+            pinned_at=_aware_timestamp(entry.get("pinned_at")), position=len(rows),
+            # Invariant 5: the importer, with the file's name kept as text.
+            created_by=importer, imported_from_username=_imported_from_username(entry, "created_by"),
+        ))
+    return rows, skipped
+
+
 class BoardImportExportMixin:
     """Mixin providing import and export @action methods for BoardViewSet."""
 
@@ -3320,6 +3551,15 @@ class BoardImportExportMixin:
         if not file:
             return Response({"detail": "No file provided.", "code": ImportErrorCode.NO_FILE}, status=status.HTTP_400_BAD_REQUEST)
 
+        filename = file.name.lower() if file.name else ""
+        content_type = file.content_type or ""
+        if filename.endswith(".zip") or "zip" in content_type:
+            # Export with files (#2897): its own size limit, checked first.
+            options, error = _parse_import_options(request.data.get("options"), ImportOptionsSerializer)
+            if error:
+                return Response({"detail": error, "code": ImportErrorCode.INVALID_OPTIONS}, status=status.HTTP_400_BAD_REQUEST)
+            return self._import_archive(request, file, options)
+
         # The larger of MAX_UPLOAD_SIZE and VISIBAN_IMPORT_MAX_SIZE (#3166); the same
         # value /auth/site-config/ gives the import dialog for its pre-check.
         max_size = native_import_max_bytes()
@@ -3338,7 +3578,7 @@ class BoardImportExportMixin:
             importer, options_serializer = self._import_csv, CSVImportOptionsSerializer
         else:
             return Response(
-                {"detail": "Unsupported file format. Upload a .json or .csv file.", "code": ImportErrorCode.UNSUPPORTED_FORMAT},
+                {"detail": "Unsupported file format. Upload a .json, .csv or .zip file.", "code": ImportErrorCode.UNSUPPORTED_FORMAT},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         # Validated before the file is read so a bad ``options`` field fails
@@ -3347,6 +3587,36 @@ class BoardImportExportMixin:
         if error:
             return Response({"detail": error, "code": ImportErrorCode.INVALID_OPTIONS}, status=status.HTTP_400_BAD_REQUEST)
         return importer(request, file, options)
+
+    def _import_archive(self, request, file, options):
+        """Import a board export with files, a ``.zip`` archive (#2897).
+
+        The archive is validated in full (``board_archive.ImportArchive``)
+        before the JSON importer runs, and the importer validates the board
+        and every file before it writes one. Written files are removed here,
+        in ``finally``, unless the import committed: their paths are recorded
+        before each write, so no sweeper is needed.
+        """
+        archive = _archive.ImportArchive(file)
+        committed = False
+        try:
+            with _archive.archive_import_slot():
+                archive.validate()
+                from django.core.files.base import ContentFile
+                response = self._import_json(
+                    request, ContentFile(archive.board_json, name="board.json"), options, archive=archive,
+                )
+                committed = response.status_code == status.HTTP_201_CREATED
+                return response
+        except _archive.ArchiveRefusal as refusal:
+            response = Response({"detail": refusal.detail, "code": refusal.code}, status=refusal.status)
+            if refusal.status == status.HTTP_429_TOO_MANY_REQUESTS:
+                response["Retry-After"] = "60"
+            return response
+        finally:
+            if not committed:
+                archive.remove_written()
+            archive.close()
 
     def _resolve_import_group(self, request):
         """Return the Group instance if group_id is provided, else None."""
@@ -3385,7 +3655,7 @@ class BoardImportExportMixin:
 
         require_group_admin_reread(user, group)
 
-    def _import_json(self, request, file, options):
+    def _import_json(self, request, file, options, archive=None):
         """Create a new board from a Visiban JSON export file.
 
         Expected top-level shape::
@@ -3778,6 +4048,15 @@ class BoardImportExportMixin:
         # prefixed and de-duplicated (#1446).
         board_name = explicit_name or _imported_board_name(data["name"], request.user, group)
         skipped = _json_skip_counts(data, options)
+        # Files (#2897): planned and checked before the transaction, so a
+        # refused file never follows a write. A plain JSON import stores none
+        # and reports every listed file as skipped.
+        file_plan, files_skipped, stored_bytes = _plan_import_files(
+            data.get("cards", []) if options["cards"] else [], archive,
+        )
+        attachment_maps = {}
+        files_imported = 0
+        references_skipped = 0
 
         with _json_import_write_guard(), transaction.atomic():
             self._lock_import_group(group, request.user)
@@ -4145,6 +4424,44 @@ class BoardImportExportMixin:
             _assign_cell_positions(cards_to_create)
             Card.objects.bulk_create(cards_to_create)
 
+            # Files (#2897), before comments: their bodies name the new ids.
+            if file_plan:
+                from ..services.storage_budget import storage_budget_refusal
+                refusal = storage_budget_refusal(board.pk, stored_bytes)
+                if refusal is not None:
+                    raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
+                _archive.charge_daily_allowance(request.user, stored_bytes)
+                attachment_rows = []
+                for card_obj, card_data in zip(cards_to_create, cards_raw):
+                    for entry, sha, filename in file_plan.get(id(card_data), ()):
+                        attachment_rows.append((card_data, entry.get("id"), CardAttachment(
+                            card_id=card_obj.pk, file=archive.store(sha), filename=filename,
+                            size=archive.file_size(sha), content_sha256=sha,
+                            title=entry.get("title") or None, description=entry.get("description") or "",
+                            pinned_at=_aware_timestamp(entry.get("pinned_at")),
+                            source=entry.get("source") or CardAttachment.Source.UPLOAD,
+                            # Invariant 5: the importer, with the file's name kept as text.
+                            uploaded_by=request.user,
+                            imported_from_username=_imported_from_username(entry, "uploaded_by"),
+                        )))
+                CardAttachment.objects.bulk_create([row for _, _, row in attachment_rows])
+                files_imported = len(attachment_rows)
+                for card_data, old_id, row in attachment_rows:
+                    if isinstance(old_id, int) and not isinstance(old_id, bool):
+                        attachment_maps.setdefault(id(card_data), {})[old_id] = row.pk
+            # Every import path runs descriptions through the one resolver:
+            # ids this import mapped point at the new files, any other id
+            # becomes attachment:missing ("File not included").
+            remapped = []
+            for card_obj, card_data in zip(cards_to_create, cards_raw):
+                body = remap_attachment_refs(card_obj.description, attachment_maps.get(id(card_data)))
+                if body != card_obj.description:
+                    card_obj.description = body
+                    remapped.append(card_obj)
+            if remapped:
+                Card.objects.bulk_update(remapped, ["description"], batch_size=_IMPORT_BACKFILL_BATCH)
+            references_to_create = []
+
             # created_at is auto_now_add, which overwrites any value set before
             # the INSERT, so the file's date is written in a second pass
             # (#1906) — the same way history timestamps are below.
@@ -4302,6 +4619,9 @@ class BoardImportExportMixin:
 
             for card_obj, card_data in zip(cards_to_create, cards_raw):
                 card_pk = card_obj.pk
+                _refs, _refs_skipped = _imported_references(card_pk, card_data.get("references"), request.user)
+                references_to_create.extend(_refs)
+                references_skipped += _refs_skipped
 
                 changed_at_raw = card_data.get("custom_field_values_changed_at")
                 if not isinstance(changed_at_raw, dict):
@@ -4391,6 +4711,7 @@ class BoardImportExportMixin:
                     # file name nothing here (no files are imported).
                     _comment_body, _comment_format = imported_comment(
                         comment_data.get("body", ""), comment_data.get("body_format"),
+                        attachment_maps.get(id(card_data)),
                     )
                     comments_to_create.append((
                         CardComment(
@@ -4533,6 +4854,8 @@ class BoardImportExportMixin:
 
             if external_refs_to_create:
                 CardExternalRef.objects.bulk_create(external_refs_to_create)
+            if references_to_create:
+                CardReference.objects.bulk_create(references_to_create)
 
             if field_values_to_create:
                 CustomFieldValue.objects.bulk_create(field_values_to_create)
@@ -4650,6 +4973,14 @@ class BoardImportExportMixin:
             # Present only when something was skipped, so a clean import keeps
             # the exact summary shape it had before #1923.
             import_summary["warnings"] = _cap_warnings(import_warnings)
+        if archive is not None or files_skipped or references_skipped:
+            # Files (#2897). Present only for an archive or a file that lists
+            # files or references it could not keep, so other imports keep
+            # their summary shape. ``skipped`` files show "File not included".
+            import_summary["files"] = {
+                "imported": files_imported, "skipped": files_skipped, "bytes": stored_bytes,
+                "references_skipped": references_skipped,
+            }
         return Response(_import_envelope(board_data, import_summary), status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -5427,8 +5758,8 @@ class BoardImportExportMixin:
         },
     )
     @action(
-        detail=True, methods=["get"], throttle_classes=[BoardExportThrottle],
-        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer],
+        detail=True, methods=["get"], throttle_classes=[BoardExportThrottle, BoardExportFilesThrottle],
+        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer, ZipExportRenderer],
     )
     def export(self, request, pk=None):
         """Export board data as CSV or JSON.
@@ -5479,6 +5810,29 @@ class BoardImportExportMixin:
             "format",
             "csv",  # pragma: no mutate -- any format other than json takes the CSV branch
         )
+        # Export with files (#2897): the JSON export plus the card files, as a zip.
+        with_files = export_format == "zip"
+        if with_files:
+            if getattr(django_settings, "DEMO_MODE", False):
+                return Response(
+                    {"detail": "Export with files is not available in the demo.", "code": "export_files_demo"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if _query_flag(request, "estimate"):
+                # Size estimate for the export dialog (#2897): after the same
+                # gates as the export, never logged (no board data leaves).
+                from django.db.models import Count, Sum
+                totals = (
+                    CardAttachment.objects.filter(card__board=board)
+                    .aggregate(n=Count("pk"), b=Sum("size"))
+                )
+                return Response({
+                    "file_count": totals["n"] or 0,
+                    "file_bytes": totals["b"] or 0,
+                    "max_bytes": _archive.export_files_max_bytes(),
+                })
+            export_format = "json"
+        export_files = {}
         safe_name = slugify(board.name) or "board"
         stamp = _export_timestamp(request.user)
 
@@ -5665,6 +6019,8 @@ class BoardImportExportMixin:
                 "blocks__blocked_by", "blocks__unblocked_by",
                 # Gate history (#1102), JSON only like blocks.
                 "gate_transitions__actor",
+                # References and files (#2897).
+                "references__created_by", "attachments__uploaded_by",
             )
 
             cards_data = []
@@ -5763,6 +6119,17 @@ class BoardImportExportMixin:
                     "gate_transitions": [
                         _gate_transition_export_entry(gt, movement_index)
                         for gt in sorted(card.gate_transitions.all(), key=lambda g: (g.created_at, g.pk))
+                    ],
+                    # References and file details (#2897). Additive: schema_version
+                    # stays 2. The files themselves ride only in an export with
+                    # files; a plain import shows them as "File not included".
+                    "references": [
+                        _reference_export_entry(ref)
+                        for ref in sorted(card.references.all(), key=lambda r: (r.position, r.created_at, r.pk))
+                    ],
+                    "attachments": [
+                        _attachment_export_entry(att, with_files, export_files)
+                        for att in sorted(card.attachments.all(), key=lambda a: (a.uploaded_at, a.pk))
                     ],
                 })
 
@@ -6027,6 +6394,8 @@ class BoardImportExportMixin:
             row_count = len(cards_data)
 
             content = json.dumps(payload, indent=2, ensure_ascii=False)
+            if with_files:
+                return self._export_archive(request, board, role, content, export_files, safe_name, stamp, row_count)
             response = HttpResponse(content, content_type="application/json")
             response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.json"'
             response["Cache-Control"] = "no-store"
@@ -6195,6 +6564,51 @@ class BoardImportExportMixin:
         response = StreamingHttpResponse(body, content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.csv"'
         response["Cache-Control"] = "no-store"
+        return response
+
+    def _export_archive(self, request, board, role, content, export_files, safe_name, stamp, row_count):
+        """Stream the export with files (#2897), or refuse it before the first byte.
+
+        Over the cap it fails with a clear error and never truncates (owner
+        ruling, 2026-12-19): the cap is what this site's import accepts, so
+        every export can be imported again.
+        """
+        board_json = content.encode("utf-8")
+        file_bytes = sum(size for size, _ in export_files.values())
+        cap = _archive.export_files_max_bytes()
+        if file_bytes + len(board_json) > cap or len(export_files) + 2 > _archive.archive_max_entries():
+            return Response(
+                {
+                    "detail": (
+                        f"This board's files come to more than the {_archive.format_bytes(cap)} an export with "
+                        "files may hold. Export without files, or remove files from its cards."
+                    ),
+                    "code": "export_too_large",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        def opener(field):
+            return lambda: field.open("rb")
+
+        files = [(sha, size, opener(field)) for sha, (size, field) in export_files.items()]
+        response = StreamingHttpResponse(
+            _archive.iter_board_archive(board_json, files), content_type="application/zip",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.zip"'
+        response["Cache-Control"] = "no-store"
+        # Logged before the first byte, like the streamed CSV (#2585): data
+        # leaves the server from here on.
+        BoardExportLog.objects.create(
+            board=board,
+            actor=request.user,
+            role_at_export=_role_at_export(board, request.user, role),
+            export_format="zip",
+            row_count=row_count,
+            files_included=True,
+            file_count=len(export_files),
+            file_bytes=file_bytes,
+        )
         return response
 
     @extend_schema(

@@ -156,7 +156,7 @@ class ImportDispatchErrorTests(ImportBase):
     def test_unsupported_extension_and_type(self):
         f = SimpleUploadedFile("board.txt", b"{}", content_type="text/plain")
         resp = self.post(f)
-        self.assert_400(resp, "Unsupported file format. Upload a .json or .csv file.")
+        self.assert_400(resp, "Unsupported file format. Upload a .json, .csv or .zip file.")
 
     def test_json_chosen_from_content_type_when_extension_unknown(self):
         f = SimpleUploadedFile(
@@ -1935,6 +1935,8 @@ class ExportJsonShapeTests(ExportBase):
                 # #1102, additive.
                 "gates_passed",
                 "gate_transitions",
+                "references",
+                "attachments",
             ],
         )
         self.assertEqual(
@@ -2460,6 +2462,10 @@ class ExportHistoryEndpointTests(ExportBase):
                 "export_format",
                 "row_count",
                 "created_at",
+                # #2897: export with files.
+                "files_included",
+                "file_count",
+                "file_bytes",
             ],
         )
         self.assertEqual(

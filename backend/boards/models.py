@@ -2618,6 +2618,12 @@ class BoardExportLog(models.Model):
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # Export with files (#2897): whether the download carried the card files,
+    # how many and how many bytes. db_default so an older release's INSERT
+    # (which names none of them) still works during a rolling upgrade.
+    files_included = models.BooleanField(default=False, db_default=False)
+    file_count = models.PositiveIntegerField(null=True, blank=True)
+    file_bytes = models.PositiveBigIntegerField(null=True, blank=True)
 
     class Meta:
         db_table = "board_export_logs"
@@ -4526,3 +4532,28 @@ class ComputedValueDefinition(models.Model):
 
     def __str__(self):
         return f"{self.board_id} / {self.aggregate} / {self.label}"
+
+
+class ImportByteCharge(models.Model):
+    """Bytes of files one archive import stored, for the per-user allowance (#2897).
+
+    ``IMPORT_USER_DAILY_BYTES`` bounds what one user may import in a rolling
+    24 hours: a per-board budget cannot bound repeated imports into new
+    boards. Written in the import's transaction, so a failed import charges
+    nothing. Rows older than 24 hours are no longer read; they are small and
+    deleted with the user.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="+",  # pragma: no mutate -- schema constant (migration-check)
+        db_index=False,
+    )
+    bytes = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "import_byte_charges"
+        indexes = [
+            models.Index(fields=["user", "created_at"], name="importcharge_user_created_idx"),
+        ]

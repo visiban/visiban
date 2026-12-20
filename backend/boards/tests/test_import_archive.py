@@ -1,0 +1,423 @@
+"""Board export and import with files, the zip archive (#2897).
+
+Threat model on #2887 (2026-12-06) and the owner rulings of 2026-12-19: the
+archive is never extracted, every limit has its own refusal and ``code``,
+everything is validated before a file is written, written files are removed
+when the import does not commit, and every import path rewrites unmapped
+``attachment:<id>`` images to ``attachment:missing``.
+"""
+
+import hashlib
+import io
+import json
+import shutil
+import stat
+import tempfile
+import zipfile
+from unittest import mock
+
+from django.core.cache import cache
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from boards.import_errors import ImportErrorCode
+from boards.models import (
+    Board, BoardExportLog, BoardMembership, Card, CardAttachment, CardComment, CardReference, Column,
+    ImportByteCharge, Swimlane,
+)
+from boards.services import board_archive
+from boards.tests.import_error_asserts import assert_import_error
+
+IMPORT_URL = "/api/v1/boards/import/"
+PNG = b"\x89PNG\r\n\x1a\n" + b"pixels-2897" * 20
+PNG_SHA = hashlib.sha256(PNG).hexdigest()
+
+
+def _board_json(cards=None):
+    return {
+        "schema_version": 2,
+        "name": "Archive board",
+        "columns": [{"name": "To Do", "position": 0}],
+        "swimlanes": [{"name": "Default", "position": 0}],
+        "labels": [],
+        "cards": cards if cards is not None else [],
+    }
+
+
+def _card(**extra):
+    return {"title": "Card", "column": "To Do", "swimlane": "Default", **extra}
+
+
+def _zip(board=None, files=None, manifest=None, extra=None, compress=zipfile.ZIP_STORED):
+    """An archive in the export format; ``extra`` adds raw ``(ZipInfo or name, bytes)`` entries."""
+    files = {hashlib.sha256(b).hexdigest(): b for b in (files or [])}
+    if manifest is None:
+        manifest = {"format_version": 1, "files": [{"sha256": s, "size": len(b)} for s, b in files.items()]}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compress) as zf:
+        zf.writestr("board.json", json.dumps(board if board is not None else _board_json()))
+        zf.writestr("manifest.json", json.dumps(manifest))
+        for sha, data in files.items():
+            zf.writestr(f"files/{sha}", data)
+        for name, data in extra or ():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def _png_card(att_id=7, **extra):
+    return _card(
+        description=f"See ![shot](attachment:{att_id}) and ![gone](attachment:99)",
+        attachments=[{
+            "id": att_id, "filename": "shot.png", "title": "Screenshot", "description": "the bug",
+            "pinned_at": "2026-12-01T10:00:00+00:00", "source": "paste", "size": len(PNG),
+            "content_sha256": PNG_SHA, "uploaded_by": "alice",
+        }],
+        references=[{"url": "https://example.com/spec", "title": "Spec", "description": "d"}],
+        comments=[{"body": f"![x](attachment:{att_id})", "body_format": "markdown", "author": "alice"}],
+        **extra,
+    )
+
+
+class _Base(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.media = tempfile.mkdtemp(prefix="wt2897-")
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        media = override_settings(MEDIA_ROOT=self.media)
+        media.enable()
+        self.addCleanup(media.disable)
+        self.user = User.objects.create_user(username="importer", password="pass")
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def post_zip(self, data, name="board.zip"):
+        upload = SimpleUploadedFile(name, data, content_type="application/zip")
+        return self.client.post(IMPORT_URL, {"file": upload}, format="multipart")
+
+    def stored_files(self):
+        import os
+        return [f for _, _, fs in os.walk(self.media) for f in fs]
+
+    def refused(self, resp, code, status_code=400):
+        self.assertEqual(resp.status_code, status_code, resp.content)
+        self.assertEqual(resp.json()["code"], code, resp.json())
+        self.assertIn(code, ImportErrorCode.ALL)
+        self.assertFalse(Board.objects.exists())
+        self.assertEqual(self.stored_files(), [])
+
+
+class ArchiveImportTests(_Base):
+    def test_archive_import_keeps_files_references_and_inline_images(self):
+        resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        summary = resp.json()["import_summary"]
+        self.assertEqual(summary["files"], {"imported": 1, "skipped": 0, "bytes": len(PNG), "references_skipped": 0})
+        card = Card.objects.get()
+        att = CardAttachment.objects.get(card=card)
+        with att.file.open("rb") as fh:
+            self.assertEqual(fh.read(), PNG)
+        self.assertEqual((att.filename, att.title, att.description, att.source), ("shot.png", "Screenshot", "the bug", "paste"))
+        self.assertIsNotNone(att.pinned_at)
+        self.assertEqual(att.content_sha256, PNG_SHA)
+        # Invariant 5: the importer owns the row; the file's name is text only.
+        self.assertEqual(att.uploaded_by, self.user)
+        self.assertEqual(att.imported_from_username, "alice")
+        # Never a member name as a storage path.
+        self.assertNotIn(PNG_SHA, att.file.name)
+        self.assertEqual(card.description, f"See ![shot](attachment:{att.pk}) and ![gone](attachment:missing)")
+        self.assertEqual(CardComment.objects.get().body, f"![x](attachment:{att.pk})")
+        ref = CardReference.objects.get(card=card)
+        self.assertEqual((ref.url, ref.title, ref.created_by), ("https://example.com/spec", "Spec", self.user))
+        self.assertEqual(ImportByteCharge.objects.get().bytes, len(PNG))
+
+    def test_same_file_twice_is_stored_once(self):
+        cards = [_png_card(att_id=1), _png_card(att_id=2)]
+        resp = self.post_zip(_zip(_board_json(cards), files=[PNG]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        names = set(CardAttachment.objects.values_list("file", flat=True))
+        self.assertEqual(len(names), 1)
+        self.assertEqual(len(self.stored_files()), 1)
+
+    def test_file_missing_from_archive_is_skipped(self):
+        card = _png_card()
+        card["attachments"][0]["content_sha256"] = "a" * 64
+        resp = self.post_zip(_zip(_board_json([card]), files=[]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["import_summary"]["files"]["skipped"], 1)
+        self.assertIn("attachment:missing", Card.objects.get().description)
+
+    def test_round_trip_through_export(self):
+        board = Board.objects.create(name="Src", owner=self.user)
+        BoardMembership.objects.create(board=board, user=self.user, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=board, name="To Do", position=0)
+        lane = Swimlane.objects.create(board=board, name="Default", position=0)
+        card = Card.objects.create(board=board, column=col, swimlane=lane, title="C", created_by=self.user)
+        att = CardAttachment.objects.create(
+            card=card, file=ContentFile(PNG, name="a.png"), filename="a.png", size=len(PNG),
+            uploaded_by=self.user, title="T",
+        )
+        card.description = f"![i](attachment:{att.pk})"
+        card.save()
+        CardReference.objects.create(card=card, url="https://example.com/", title="Ex", created_by=self.user)
+        resp = self.client.get(f"/api/v1/boards/{board.pk}/export/?format=zip")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/zip")
+        data = b"".join(resp.streaming_content)
+        log = BoardExportLog.objects.get()
+        self.assertEqual((log.export_format, log.files_included, log.file_count, log.file_bytes), ("zip", True, 1, len(PNG)))
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            self.assertEqual(sorted(zf.namelist()), sorted(["board.json", "manifest.json", f"files/{PNG_SHA}"]))
+            exported = json.loads(zf.read("board.json"))
+        self.assertEqual(exported["schema_version"], 2)
+        self.assertEqual(exported["cards"][0]["attachments"][0]["content_sha256"], PNG_SHA)
+        resp = self.post_zip(data)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        new = Card.objects.exclude(board=board).get()
+        new_att = CardAttachment.objects.get(card=new)
+        self.assertEqual(new_att.title, "T")
+        self.assertEqual(new.description, f"![i](attachment:{new_att.pk})")
+        self.assertEqual(CardReference.objects.filter(card=new).count(), 1)
+
+    def test_plain_json_export_carries_details_and_json_import_skips_files(self):
+        card = _png_card()
+        upload = SimpleUploadedFile("b.json", json.dumps(_board_json([card])).encode(), content_type="application/json")
+        resp = self.client.post(IMPORT_URL, {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["import_summary"]["files"]["skipped"], 1)
+        imported = Card.objects.get()
+        self.assertEqual(imported.description, "See ![shot](attachment:missing) and ![gone](attachment:missing)")
+        self.assertEqual(CardComment.objects.get().body, "![x](attachment:missing)")
+        self.assertFalse(CardAttachment.objects.exists())
+        self.assertEqual(CardReference.objects.count(), 1)
+
+    def test_release_12_shape_without_new_keys_still_imports(self):
+        upload = SimpleUploadedFile("b.json", json.dumps(_board_json([_card()])).encode(), content_type="application/json")
+        resp = self.client.post(IMPORT_URL, {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertNotIn("files", resp.json()["import_summary"])
+
+    def test_bad_reference_url_is_skipped_not_stored(self):
+        card = _card(references=[{"url": "javascript:alert(1)", "title": "x"}])
+        upload = SimpleUploadedFile("b.json", json.dumps(_board_json([card])).encode(), content_type="application/json")
+        resp = self.client.post(IMPORT_URL, {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["import_summary"]["files"]["references_skipped"], 1)
+        self.assertFalse(CardReference.objects.exists())
+
+    def test_malformed_attachment_entry_is_refused(self):
+        card = _card(attachments=[{"content_sha256": "NOT-HEX"}])
+        upload = SimpleUploadedFile("b.json", json.dumps(_board_json([card])).encode(), content_type="application/json")
+        resp = self.client.post(IMPORT_URL, {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("content_sha256", resp.json()["detail"])
+
+
+class ArchiveLimitRefusalTests(_Base):
+    """One refusal test per ruled limit, each with its own code."""
+
+    @override_settings(IMPORT_ARCHIVE_MAX_BYTES=100)
+    def test_archive_size(self):
+        self.refused(self.post_zip(_zip(files=[PNG])), ImportErrorCode.ARCHIVE_TOO_LARGE)
+
+    @override_settings(IMPORT_ARCHIVE_MAX_BYTES=10 * 1024**3, IMPORT_ARCHIVE_MAX_ENTRIES=10**6)
+    def test_env_cannot_raise_the_ceilings(self):
+        self.assertEqual(board_archive.archive_max_bytes(), 256 * 1024 * 1024)
+        self.assertEqual(board_archive.archive_max_entries(), 5000)
+
+    def test_absent_setting_is_the_ceiling(self):
+        with override_settings():
+            from django.conf import settings
+            del settings.IMPORT_ARCHIVE_MAX_BYTES
+            self.assertEqual(board_archive.archive_max_bytes(), board_archive.ARCHIVE_MAX_BYTES_CEILING)
+
+    @override_settings(IMPORT_ARCHIVE_MAX_ENTRIES=3)
+    def test_entry_count(self):
+        self.refused(self.post_zip(_zip(files=[PNG, b"two"])), ImportErrorCode.ARCHIVE_TOO_MANY_ENTRIES)
+
+    @override_settings(MAX_UPLOAD_SIZE=50)
+    def test_per_file_size(self):
+        self.refused(self.post_zip(_zip(files=[PNG])), ImportErrorCode.ARCHIVE_FILE_TOO_LARGE)
+
+    def test_total_uncompressed(self):
+        with mock.patch.object(board_archive, "ARCHIVE_MAX_UNCOMPRESSED_BYTES", 300):
+            self.refused(self.post_zip(_zip(files=[PNG, PNG + b"x"])), ImportErrorCode.ARCHIVE_UNCOMPRESSED_TOO_LARGE)
+
+    def test_compression_ratio(self):
+        zeros = b"\0" * 200_000
+        self.refused(
+            self.post_zip(_zip(files=[zeros], compress=zipfile.ZIP_DEFLATED)), ImportErrorCode.ARCHIVE_COMPRESSION_RATIO,
+        )
+
+    def test_board_json_size(self):
+        with mock.patch.object(board_archive, "ARCHIVE_BOARD_JSON_MAX_BYTES", 20):
+            self.refused(self.post_zip(_zip()), ImportErrorCode.ARCHIVE_BOARD_JSON_TOO_LARGE)
+
+    def test_concurrent_imports(self):
+        with board_archive.archive_import_slot(), board_archive.archive_import_slot():
+            resp = self.post_zip(_zip())
+        self.refused(resp, ImportErrorCode.IMPORT_BUSY, status_code=429)
+        self.assertEqual(resp["Retry-After"], "60")
+        # Slots are released: the next import runs.
+        self.assertEqual(self.post_zip(_zip()).status_code, 201)
+
+    @override_settings(IMPORT_USER_DAILY_BYTES=len(PNG) + 10)
+    def test_daily_allowance(self):
+        self.assertEqual(self.post_zip(_zip(_board_json([_png_card()]), files=[PNG])).status_code, 201)
+        Board.objects.all().delete()
+        shutil.rmtree(self.media, ignore_errors=True)
+        resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
+        self.refused(resp, ImportErrorCode.IMPORT_DAILY_LIMIT)
+
+    @override_settings(IMPORT_USER_DAILY_BYTES=0)
+    def test_daily_allowance_off(self):
+        self.assertEqual(self.post_zip(_zip(_board_json([_png_card()]), files=[PNG])).status_code, 201)
+        self.assertFalse(ImportByteCharge.objects.exists())
+
+    def test_daily_allowance_refuses_absent_user(self):
+        with transaction.atomic(), self.assertRaises(ValueError):
+            board_archive.charge_daily_allowance(None, 1)
+
+
+class ArchiveEntryRefusalTests(_Base):
+    def test_not_a_zip(self):
+        self.refused(self.post_zip(b"not a zip"), ImportErrorCode.ARCHIVE_INVALID)
+
+    def test_missing_manifest(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("board.json", "{}")
+        self.refused(self.post_zip(buf.getvalue()), ImportErrorCode.ARCHIVE_INVALID)
+
+    def test_symlink(self):
+        link = zipfile.ZipInfo("files/" + "b" * 64)
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        self.refused(self.post_zip(_zip(extra=[(link, "/etc/passwd")])), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_encrypted(self):
+        data = bytearray(_zip(files=[PNG]))
+        # Set the "encrypted" flag bit on every local and central header.
+        for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+            i = data.find(sig)
+            while i != -1:
+                data[i + off] |= 0x1
+                i = data.find(sig, i + 4)
+        self.refused(self.post_zip(bytes(data)), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_duplicate_entry(self):
+        with self.assertWarns(UserWarning):  # zipfile warns on a duplicate name
+            data = _zip(extra=[("board.json", "{}")])
+        self.refused(self.post_zip(data), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_unexpected_entry(self):
+        self.refused(self.post_zip(_zip(extra=[("../evil.sh", "x")])), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_directory_entry(self):
+        self.refused(self.post_zip(_zip(extra=[("files/", "")])), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_file_not_in_manifest(self):
+        data = _zip(files=[PNG], manifest={"format_version": 1, "files": []})
+        self.refused(self.post_zip(data), ImportErrorCode.ARCHIVE_UNSAFE_ENTRY)
+
+    def test_manifest_lists_absent_file(self):
+        data = _zip(manifest={"format_version": 1, "files": [{"sha256": "c" * 64, "size": 1}]})
+        self.refused(self.post_zip(data), ImportErrorCode.ARCHIVE_INVALID)
+
+    def test_newer_format_version(self):
+        self.refused(self.post_zip(_zip(manifest={"format_version": 2, "files": []})), ImportErrorCode.ARCHIVE_INVALID)
+
+    def test_checksum_mismatch(self):
+        sha = "d" * 64
+        data = _zip(manifest={"format_version": 1, "files": [{"sha256": sha, "size": 3}]}, extra=[(f"files/{sha}", "abc")])
+        self.refused(self.post_zip(data), ImportErrorCode.ARCHIVE_CHECKSUM_MISMATCH)
+
+    def test_file_failing_the_upload_type_check(self):
+        fake = b"MZ-not-a-png-2897"
+        card = _png_card()
+        card["attachments"][0]["content_sha256"] = hashlib.sha256(fake).hexdigest()
+        self.refused(self.post_zip(_zip(_board_json([card]), files=[fake])), ImportErrorCode.ARCHIVE_FILE_REFUSED)
+
+    @override_settings(ATTACHMENT_MAX_PER_CARD=1)
+    def test_per_card_quota(self):
+        card = _png_card()
+        card["attachments"].append({**card["attachments"][0], "id": 8})
+        self.refused(self.post_zip(_zip(_board_json([card]), files=[PNG])), ImportErrorCode.ARCHIVE_FILE_REFUSED)
+
+    @override_settings(ATTACHMENT_MAX_BYTES_PER_INSTANCE=10)
+    def test_instance_storage_budget(self):
+        resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertFalse(Board.objects.exists())
+        self.assertEqual(self.stored_files(), [])
+
+    def test_written_files_removed_when_the_import_fails(self):
+        real = CardAttachment.objects.bulk_create
+
+        def fail(*args, **kwargs):
+            real(*args, **kwargs)
+            raise IntegrityError("boom")
+
+        with mock.patch.object(CardAttachment.objects, "bulk_create", side_effect=fail):
+            resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertFalse(Board.objects.exists())
+        self.assertEqual(self.stored_files(), [])
+
+
+class ExportWithFilesTests(_Base):
+    def setUp(self):
+        super().setUp()
+        self.board = Board.objects.create(name="Src", owner=self.user)
+        BoardMembership.objects.create(board=self.board, user=self.user, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=self.board, name="To Do", position=0)
+        lane = Swimlane.objects.create(board=self.board, name="Default", position=0)
+        card = Card.objects.create(board=self.board, column=col, swimlane=lane, title="C", created_by=self.user)
+        CardAttachment.objects.create(
+            card=card, file=ContentFile(PNG, name="a.png"), filename="a.png", size=len(PNG), uploaded_by=self.user,
+        )
+
+    def test_over_cap_fails_clearly_and_logs_nothing(self):
+        with mock.patch.object(board_archive, "export_files_max_bytes", return_value=10):
+            resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["code"], "export_too_large")
+        self.assertFalse(BoardExportLog.objects.exists())
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_refuses_export_with_files(self):
+        resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()["code"], "export_files_demo")
+
+    def test_json_export_logs_no_files(self):
+        resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=json")
+        self.assertEqual(resp.status_code, 200)
+        card = json.loads(resp.content)["cards"][0]
+        self.assertEqual(card["attachments"][0]["filename"], "a.png")
+        self.assertEqual(card["references"], [])
+        self.assertFalse(BoardExportLog.objects.get().files_included)
+
+    def test_export_with_files_has_its_own_throttle_scope(self):
+        from boards.views.import_export import BoardExportFilesThrottle
+        from django.conf import settings
+        self.assertEqual(BoardExportFilesThrottle.scope, "board_export_files")
+        self.assertIn("board_export_files", settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"])
+
+
+class ExportEstimateTests(ExportWithFilesTests):
+    def test_estimate_counts_files_and_logs_nothing(self):
+        resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip&estimate=true")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), {
+            "file_count": 1, "file_bytes": len(PNG), "max_bytes": board_archive.export_files_max_bytes(),
+        })
+        self.assertFalse(BoardExportLog.objects.exists())
+
+    def test_estimate_keeps_the_export_gate(self):
+        outsider = User.objects.create_user(username="outsider-2897", password="pass")
+        self.client.force_authenticate(outsider)
+        resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip&estimate=true")
+        self.assertIn(resp.status_code, (403, 404))
