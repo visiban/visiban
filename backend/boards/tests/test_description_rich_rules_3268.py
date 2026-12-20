@@ -23,8 +23,9 @@ from boards.tests.conftest import (
 from boards.tests.test_comment_body_format import BYPASS_BODIES
 
 
-def _attach(card):
-    return CardAttachment.objects.create(card=card, file="attachments/x3268.png", filename="x.png", size=1)
+def _attach(card, source="description"):
+    # An inline-image upload by default: only those resolve inline (#3268).
+    return CardAttachment.objects.create(card=card, file="attachments/x3268.png", filename="x.png", size=1, source=source)
 
 
 class DescriptionRulesApiTests(TestCase):
@@ -69,10 +70,26 @@ class DescriptionRulesApiTests(TestCase):
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn("description", resp.data)
 
+    def test_form_controls_and_parser_mode_tags_refused(self):
+        for tag in ("input", "button", "textarea", "select", "details", "dialog", "template", "xmp", "math", "noscript"):
+            with self.subTest(tag=tag):
+                resp = self._patch(f"x <{tag}>y</{tag}>")
+                self.assertEqual(resp.status_code, 400, resp.content)
+
     def test_other_cards_attachment_refused(self):
         resp = self._patch(f"![s](attachment:{self.foreign.id})")
         self.assertEqual(resp.status_code, 400, resp.content)
         self.assertEqual(resp.data["description"], ["Images can only show a file attached to this card."])
+
+    def test_links_and_files_upload_on_this_card_refused_inline(self):
+        # A file added under Links and files keeps its metadata and has no pixel cap,
+        # so it is never shown inline, even on its own card (#3268).
+        for source in ("upload", "paste"):
+            with self.subTest(source=source):
+                listed = _attach(self.card, source=source)
+                resp = self._patch(f"![s](attachment:{listed.id})")
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertEqual(resp.data["description"], ["Images can only show a file attached to this card."])
 
     def test_create_refuses_any_attachment_id(self):
         resp = self.client.post(

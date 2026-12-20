@@ -70,12 +70,37 @@ _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 _JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0x01}
 
 
+def _jpeg_scan_end(data: bytes, i: int) -> int:
+    """Index of the first marker after the entropy-coded data starting at ``i``.
+
+    Inside scan data a ``0xFF`` is followed by ``0x00`` (a stuffed byte), a
+    restart marker or more fill bytes; any other byte ends the scan. A
+    progressive JPEG has several scans with tables between them, so the walk
+    resumes at that marker rather than copying the rest of the file, which
+    would keep anything appended after the end of the image.
+    """
+    n = len(data)
+    while True:
+        j = data.find(b"\xff", i)
+        if j == -1 or j + 1 >= n:
+            raise InlineImageError(_UNREADABLE)
+        nxt = data[j + 1]
+        if nxt == 0x00 or 0xD0 <= nxt <= 0xD7:
+            i = j + 2
+            continue
+        if nxt == 0xFF:
+            i = j + 1
+            continue
+        return j
+
+
 def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
     if data[:2] != b"\xff\xd8":
         raise InlineImageError(_UNREADABLE)
     out = bytearray(b"\xff\xd8")
     i = 2
     size: tuple[int, int] | None = None
+    scanned = False
     n = len(data)
     while i < n:
         if data[i] != 0xFF:
@@ -90,8 +115,11 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         if marker in _JPEG_STANDALONE:
             out += bytes((0xFF, marker))
             continue
-        if marker == 0xD9:  # EOI before any scan: no image data.
-            break
+        if marker == 0xD9:  # End of image: anything after it is dropped (#3268).
+            if not scanned:
+                break  # EOI before any scan: no image data.
+            out += b"\xff\xd9"
+            return bytes(out), size[0], size[1]
         if i + 2 > n:
             raise InlineImageError(_UNREADABLE)
         (length,) = struct.unpack(">H", data[i:i + 2])
@@ -105,13 +133,20 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
                 raise InlineImageError(_UNREADABLE)
             height, width = struct.unpack(">HH", body[1:5])
             size = (width, height)
-        if marker == 0xDA:  # Start of scan: the rest is image data.
+        if marker == 0xDA:  # Start of scan: entropy-coded data up to the next marker.
             if size is None:
                 raise InlineImageError(_UNREADABLE)
             out += segment
-            out += data[i:]
-            return bytes(out), size[0], size[1]
+            start = i
+            i = _jpeg_scan_end(data, i)
+            out += data[start:i]
+            scanned = True
+            continue
         if marker == 0xFE or (0xE0 <= marker <= 0xEF and marker not in _JPEG_KEEP_APP):
+            continue
+        # APP2 is kept only for an ICC color profile; FlashPix and MPF (which can
+        # carry a second image with its own EXIF) are dropped.
+        if marker == 0xE2 and not body.startswith(b"ICC_PROFILE\x00"):
             continue
         out += segment
     raise InlineImageError(_UNREADABLE)
@@ -121,6 +156,9 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _PNG_DROP = frozenset({b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"tIME"})
+# A real image has a few dozen chunks; tens of thousands of empty ones only make
+# the walk slow (#3268).
+_PNG_MAX_CHUNKS = 10_000
 
 
 def _strip_png(data: bytes) -> tuple[bytes, int, int]:
@@ -130,7 +168,11 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
     i = len(_PNG_SIGNATURE)
     size: tuple[int, int] | None = None
     n = len(data)
+    chunks = 0
     while i + 8 <= n:
+        chunks += 1
+        if chunks > _PNG_MAX_CHUNKS:
+            raise InlineImageError(_UNREADABLE)
         (length,) = struct.unpack(">I", data[i:i + 4])
         ctype = data[i + 4:i + 8]
         end = i + 12 + length

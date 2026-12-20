@@ -34,7 +34,9 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
   const match = src ? ATTACHMENT_SRC.exec(src) : null;
   const id = match && match[1] !== "missing" ? Number(match[1]) : null;
   const att = id === null ? undefined : attachments.find((a) => a.id === id);
-  if (!att || !isImage(att)) {
+  // Only a file uploaded as an inline image resolves (#3268): those alone had their location and
+  // camera metadata removed and their size capped. The server refuses the reference on write too.
+  if (!att || !isImage(att) || !isInlineSource(att)) {
     return (
       <span
         className="inline-flex items-center rounded border border-dashed border-line-strong px-2 py-1 text-xs text-fg-muted"
@@ -74,6 +76,11 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
       <span className="block text-xs text-fg-muted mt-0.5 break-words">{name} · also in Links and files</span>
     </span>
   );
+}
+
+/** True for a file uploaded into the description or a comment (`source`), not under Links and files. */
+function isInlineSource(att: CardAttachment): boolean {
+  return att.source === "description" || att.source === "comment";
 }
 
 /** A Markdown link: opens in a new tab and says so to a screen reader; no `href` shows as text. */

@@ -94,6 +94,36 @@ class SanitizeInlineImageTests(TestCase):
         # Running it again changes nothing: the output is already clean.
         self.assertEqual(sanitize_inline_image(out, "image/jpeg"), out)
 
+    def test_jpeg_drops_bytes_after_eoi_and_non_icc_app2(self):
+        # An appended second image (MPF) or a FlashPix APP2 can carry its own EXIF (#3268).
+        src = _jpeg()
+        soi_end = 2
+        fpxr = b"\xff\xe2" + struct.pack(">H", len(b"FPXR\x00" + SECRET) + 2) + b"FPXR\x00" + SECRET
+        src = src[:soi_end] + fpxr + src[soi_end:] + b"\xff\xd8\xff\xe1\x00\x20Exif\x00\x00" + SECRET
+        out = sanitize_inline_image(src, "image/jpeg")
+        self.assertNotIn(SECRET, out)
+        self.assertIn(b"ICC_PROFILE", out)
+        self.assertTrue(out.endswith(b"\x12\x34\xff\x00\x56\xff\xd9"))
+
+    def test_progressive_jpeg_keeps_every_scan(self):
+        # Tables between scans are walked, not mistaken for the end of the image.
+        src = _jpeg(extra_app=False)
+        second = b"\xff\xc4\x00\x04\x00\xd9" + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00" + b"\x77\xff\xd0\x88"
+        src = src[:-2] + second + b"\xff\xd9"
+        out = sanitize_inline_image(src, "image/jpeg")
+        self.assertTrue(out.endswith(second + b"\xff\xd9"))
+
+    def test_jpeg_scan_without_end_refused(self):
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(_jpeg()[:-2], "image/jpeg")
+
+    def test_png_with_too_many_chunks_refused(self):
+        src = _png(text=False)
+        filler = _png_chunk(b"zzZz", b"") * 10_001
+        src = src[:33] + filler + src[33:]
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(src, "image/png")
+
     def test_png_drops_text_and_exif_chunks_and_trailing_bytes(self):
         out = sanitize_inline_image(_png(trailing=SECRET), "image/png")
         self.assertNotIn(SECRET, out)

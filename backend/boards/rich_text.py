@@ -81,10 +81,12 @@ _MAX_SCAN = 60_000
 
 _LINE_END_RE = re.compile(r"\r\n?")
 # Raw tags a description may not hold even though it may hold HTML (#3268): the
-# ones that load or link to something, and script. Read anywhere, code included,
+# ones that load or link to something, script, form controls and the parsing-mode
+# tags (template, xmp, math, noscript) a sanitizer bypass starts from. Read anywhere, code included,
 # so a refusal is conservative; the color spans the editor writes never match.
 _DESCRIPTION_TAG_RE = re.compile(
-    r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta)(?=[\s/>])",
+    r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta"
+    r"|input|button|textarea|select|details|dialog|template|xmp|math|noscript)(?=[\s/>])",
     re.IGNORECASE,
 )
 
@@ -254,7 +256,14 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     another card would let a writer show (or probe for) a file they cannot
     see. One query for all ids. A missing ``card`` has nothing to match against,
     so every id is foreign (fail closed). ``attachment:missing`` is not an id.
+
+    Only a file uploaded as an inline image (``source`` description or comment)
+    counts as this card's (#3268): the upload strips location and camera
+    metadata and caps the pixel count for those sources only, so a file added
+    under Links and files, which keeps its bytes as uploaded, is never shown
+    inline. A design call the issue did not settle; the owner may overrule it.
     """
+    from .inline_images import INLINE_SOURCES
     from .models import CardAttachment
 
     # Only inline image sources resolve a file; the same sources
@@ -271,7 +280,9 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     # ids beyond bigint can never exist; filtering on them would raise.
     candidates = {i for i in ids if i < 2**63}
     found = set(
-        CardAttachment.objects.filter(pk__in=candidates, card=card).values_list("pk", flat=True)
+        CardAttachment.objects.filter(pk__in=candidates, card=card, source__in=INLINE_SOURCES).values_list(
+            "pk", flat=True
+        )
     )
     return sorted(ids - found)
 
