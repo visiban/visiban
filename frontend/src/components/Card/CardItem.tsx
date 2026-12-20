@@ -629,7 +629,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
     const wrap = row?.parentElement;
     if (!row || !wrap) return;
-    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.testid !== "card-dense-field" && el.dataset.testid !== "card-dense-field-sr" && !el.classList.contains("sr-only"));
+    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.testid !== "card-dense-field" && el.dataset.testid !== "card-dense-field-more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
     const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
@@ -1614,8 +1614,15 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     {renderPinnedChip(denseField)}
                   </span>
                 ) : (
-                  // #2910: the value does not fit the slot whole, so the face drops it and speaks it.
-                  <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                  // #2910/#2924: the value does not fit the slot whole, so the face drops it and shows the same
+                  // `+N` as the other tiers (N is 1: the one Dense field), with the full `Name: value` in the title.
+                  // The visible `+1` is aria-hidden and the sr-only twin speaks `Name: value`, so a screen reader
+                  // hears the field once, in full, and never "plus one". The title is mouse-only; at coarse pointers
+                  // the summary carries the full text. Excluded from the width measurement like the slot itself.
+                  <span className="text-xs text-fg-tertiary shrink-0" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
+                    <span aria-hidden="true">+1</span>
+                    <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                  </span>
                 ))}
               </>
             )}
