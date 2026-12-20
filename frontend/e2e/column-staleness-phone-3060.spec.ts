@@ -22,7 +22,7 @@ for (const width of [390, 320]) {
         const r = (e: Element) => e.getBoundingClientRect()
         const hit = r(el.querySelector('[data-testid="column-stale-pill"]')!)
         const drawn = r(el.querySelector('[data-testid="column-stale-pill-drawn"]')!)
-        const others = [...el.querySelectorAll('button')]
+        const others = Array.from(el.querySelectorAll("button"))
           .filter((b) => b.getAttribute('data-testid') !== 'column-stale-pill')
           .map((b) => r(b))
           .filter((b) => Math.abs(b.top - hit.top) < 60) // same wrapped line

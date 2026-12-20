@@ -173,6 +173,13 @@ empty state. Rules:
   for below the scale. Everything else stays relative-to-max. **The value the slot steps is
   the value the badge shows:** an overlay on fixed bounds rounds before it returns, so
   `3.0d` can never sit in the "under 3" step.
+- **The dwell overlay's steps are 1/4, 1/2, 1x and 2x of each column's own stale threshold (decided #3060).**
+  The canvas (#2913, artboard 0 item l) says only that the overlay colors by each column's effective
+  threshold and names no step values, so the shipped steps in `gridOverlays/builtin/dwell.ts` (`RATIO_STEPS`,
+  !2358) stand: a cell is stepped by its median dwell as a share of its own column's limit, a column on
+  the board default uses the board number, and a never-stale or done column has no limit and is read
+  against nothing. The `scale.thresholds` in the overlay definition are unused for the level. Changing a
+  step is a design change: it moves every board's colors, so it needs the owner, not a drive-by edit.
 - **An overlay that leaves visible cards out says so in the legend.** `GridOverlay.note`
   returns one sentence with the count, or null. The per-cell reading is not enough, since
   only a screen reader hears it, and a badge has no room. A legend's unused-level dash is
