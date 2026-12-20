@@ -343,6 +343,12 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/MentionTextarea.tsx', 'font-medium text-fg break-all', 'font-medium text-fg truncate'],
   ['components/Group/InviteLinkPanel.tsx', 'text-xs font-medium text-fg min-w-[8ch] break-words flex-1', 'text-xs font-medium text-fg truncate flex-1'],
   ['components/Board/DimensionMatrixPeek.tsx', 'min-w-0 text-sm text-fg-secondary break-words">{description}', 'text-sm text-fg-secondary truncate">{description}'],
+  // Sixth pass (#2747): the scan cannot see a clip whose class sits in a variable (`className={cls}`), so each is pinned here.
+  ['components/Card/CardParentSection.tsx', 'block text-sm text-info hover:underline break-words rounded', 'block text-sm text-info hover:underline truncate rounded'],
+  ['components/Board/ColumnHeader.tsx', '<span className="min-w-0 break-words">{column.name}</span>', '<span className="truncate">{column.name}</span>'],
+  ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted min-w-0 break-all', 'text-xs text-fg-muted truncate'],
+  ['components/Layout/NavDrawer.tsx', 'text-xs text-fg-tertiary break-words">Signed in as', 'text-xs text-fg-tertiary truncate">Signed in as'],
+  ['components/Common/Chart.tsx', 'max-w-[14rem] break-words', 'max-w-[14rem] truncate'],
 ]
 
 
@@ -409,5 +415,15 @@ describe('truncated names with mixed text stay wrapped (#2883)', () => {
     const source = sources[`../${path}`]
     expect(source).toContain(wrapped)
     expect(source).not.toContain(clipped)
+  })
+})
+
+// The blind spot the scan above has: a class held in a variable and passed as `className={cls}`.
+describe('clip classes held in variables (#2747)', () => {
+  it('no `cls` constant that clips sits in a file that also offers a title', () => {
+    const offenders = Object.entries(sources)
+      .filter(([, text]) => /\b(?:const|let) (?:cls|classes|linkClass|linkCls) = [`"][^`"]*(?:\btruncate\b|line-clamp-)/.test(text) && text.includes('title='))
+      .map(([path]) => path)
+    expect(offenders).toEqual([])
   })
 })

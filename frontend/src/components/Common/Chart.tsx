@@ -313,7 +313,7 @@ export function ChartTable<Row>({ label, columns, rows, rowKey, emptyText = "No 
                 <td
                   key={column.key}
                   className={`py-1.5 pr-3 ${column.numeric ? "text-right font-mono text-fg-secondary" : "text-fg-secondary"} ${
-                    index === 0 ? "sticky left-0 z-10 bg-surface max-w-[14rem] truncate" : "whitespace-nowrap"
+                    index === 0 ? "sticky left-0 z-10 bg-surface max-w-[14rem] break-words" : "whitespace-nowrap"
                   }`}
                 >
                   {column.render(row)}
