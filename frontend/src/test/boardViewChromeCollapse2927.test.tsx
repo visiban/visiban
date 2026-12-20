@@ -332,8 +332,8 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     const controls = screen.getByTestId('board-controls')
     // Board ▾ is the row's first control, where the tabs were.
     expect(controls.firstElementChild).toBe(screen.getByTestId('board-toolbar-board-menu'))
-    // The tour's "Switch between views" step follows the tabs into Board ▾ (#3123).
-    expect(screen.getByTestId('board-toolbar-board-menu')).toHaveAttribute('data-tour-step', 'view-tabs')
+    // #975: the tour's first step spotlights the whole toolbar row, so Board ▾ carries no tour marker of its own.
+    expect(screen.getByRole('navigation', { name: 'Board toolbar' })).toHaveAttribute('data-tour-step', 'toolbar')
     expect(screen.getByRole('button', { name: 'Add column' })).toBeInTheDocument()
     const menu = await openMenu()
     // No Add column item: + Column stays in the row. (With no page header in this test the board-wide items stay

@@ -751,6 +751,24 @@ VISIBAN_IMPORT_MAX_SIZE = env.int(
     _env_alias_name("IMPORT_MAX_SIZE_BYTES", "VISIBAN_IMPORT_MAX_SIZE"), default=25 * 1024 * 1024
 )
 
+# Board import with files, a .zip archive (#2897; owner rulings on #2887,
+# 2026-12-19). Each value is clamped at read time by
+# boards.services.board_archive to a hard ceiling in code that the env cannot
+# raise: 256 MiB and 5,000 entries. The per-file cap is MAX_UPLOAD_SIZE; the
+# 1 GiB uncompressed total, the 100:1 compression ratio, the 64 MiB board.json
+# and the 2 concurrent archive imports per instance are fixed. Reverse
+# proxies must allow bodies this large on the import path (nginx/ and Helm).
+IMPORT_ARCHIVE_MAX_BYTES = env.int("IMPORT_ARCHIVE_MAX_BYTES", default=256 * 1024 * 1024)
+IMPORT_ARCHIVE_MAX_ENTRIES = env.int("IMPORT_ARCHIVE_MAX_ENTRIES", default=5000)
+# Per-user rolling 24-hour allowance of file bytes archive imports may store.
+# A per-board budget cannot bound repeated imports into new boards. 0 = off.
+IMPORT_USER_DAILY_BYTES = env.int("IMPORT_USER_DAILY_BYTES", default=1024 * 1024 * 1024)
+if IMPORT_ARCHIVE_MAX_BYTES <= 0 or IMPORT_ARCHIVE_MAX_ENTRIES <= 0 or IMPORT_USER_DAILY_BYTES < 0:
+    raise ImproperlyConfigured(
+        "IMPORT_ARCHIVE_MAX_BYTES and IMPORT_ARCHIVE_MAX_ENTRIES must be positive; "
+        "IMPORT_USER_DAILY_BYTES must be 0 (off) or positive."
+    )
+
 # X-Accel-Redirect (Nginx sendfile) for media downloads. Default: enabled in
 # production, disabled in development. Operators on platforms that don't mount
 # the media volume on Nginx (e.g. the Helm chart, where only the backend mounts
@@ -980,6 +998,9 @@ REST_FRAMEWORK = {
         "board_import_preview": "9999/hour" if DEBUG else "60/hour",
         # Board export: responses can be tens of MB; cap prevents programmatic hammering.
         "board_export": "9999/hour" if DEBUG else "20/hour",
+        # Export with files (#2897): its own, tighter scope on top of
+        # board_export, since each download can read up to 1 GiB of files.
+        "board_export_files": "9999/hour" if DEBUG else "5/hour",
         # Auto health "Recompute now" (#2245): reads every open card of a board.
         "board_health_recompute": "9999/hour" if DEBUG else "30/hour",
         # Dimension matrix read (#2652): reads every live card of a board per call.

@@ -139,7 +139,7 @@ describe('SampleGallery — layout (#1452)', () => {
   it('keeps the upload dropzone and its divider below the gallery', async () => {
     await renderModal()
     expect(screen.getByText('or upload your own file')).toBeInTheDocument()
-    expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
   })
 })
 
@@ -230,7 +230,7 @@ describe('SampleGallery — choosing a sample', () => {
     expect(screen.getByText(/~42 cards/, { selector: 'span.text-sm' })).toBeInTheDocument()
     // The gallery and the dropzone give way to the source row; the include step is shown.
     expect(screen.queryByRole('heading', { name: 'Start from a sample' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Click to select a .json or .csv file')).not.toBeInTheDocument()
+    expect(screen.queryByText('Click to select a .json, .csv or .zip file')).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Include' })).toBeInTheDocument()
     // Focus lands in the step, not on <body>.
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Cards' })).toHaveFocus())
@@ -296,7 +296,7 @@ describe('SampleGallery — choosing a sample', () => {
 
     await screen.findByRole('heading', { name: 'Start from a sample' })
     await waitFor(() => expect(card('Content Production')).toHaveFocus())
-    expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
     expect(screen.queryByText(/From sample:/)).not.toBeInTheDocument()
     // Back in step one: nothing is selected, so there is nothing to import.
     expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled()
@@ -315,7 +315,7 @@ describe('SampleGallery — loading and cancel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading the Sales Overlay sample.')
     expect(screen.getByText('Loading sample…')).toHaveAttribute('aria-hidden', 'true')
     expect(card('Simple Kanban')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: /Click to select a \.json or \.csv file/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
 
     // A blocked card does not start a second request.
     await user.click(card('Simple Kanban'))
@@ -417,7 +417,7 @@ describe('SampleGallery — errors', () => {
     await waitFor(() => expect(retry).toHaveFocus())
 
     // The upload path and the other samples are untouched.
-    expect(screen.getByRole('button', { name: /Click to select a \.json or \.csv file/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
     expect(card('Simple Kanban')).not.toHaveAttribute('aria-disabled')
 
     // Try again succeeds and opens the next step.
@@ -443,7 +443,7 @@ describe('SampleGallery — errors', () => {
     expect(screen.getByText('You can still upload your own file below.')).toBeInTheDocument()
     expect(screen.getByText('Upload your own file')).toBeInTheDocument() // no "or"
     expect(screen.queryByText('or upload your own file')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Click to select a \.json or \.csv file/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus())
 
     let answer: (list: SampleBoardSummary[]) => void = () => {}
@@ -467,7 +467,7 @@ describe('SampleGallery — errors', () => {
   it('does not steal focus from a control the user already reached', async () => {
     mockList.mockRejectedValueOnce(new Error('503'))
     render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
-    const zone = screen.getByRole('button', { name: /Click to select a \.json or \.csv file/ })
+    const zone = screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })
     zone.focus()
     await screen.findByText('Samples aren’t available right now.')
     expect(zone).toHaveFocus()

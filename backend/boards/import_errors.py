@@ -38,10 +38,45 @@ class ImportErrorCode:
     #: Any other problem with the file's contents (a missing field, a wrong type,
     #: a reference to an undefined column, ...). The fallback for a 400.
     INVALID_IMPORT = "invalid_import"
+    # Board archive import, ``.zip`` with files (#2897). One code per ruled
+    # limit so a client and the tests can tell them apart.
+    #: The archive is over ``IMPORT_ARCHIVE_MAX_BYTES`` (ceiling 256 MiB).
+    ARCHIVE_TOO_LARGE = "archive_too_large"
+    #: More entries than ``IMPORT_ARCHIVE_MAX_ENTRIES`` (ceiling 5,000).
+    ARCHIVE_TOO_MANY_ENTRIES = "archive_too_many_entries"
+    #: One file is over ``MAX_UPLOAD_SIZE_BYTES``.
+    ARCHIVE_FILE_TOO_LARGE = "archive_file_too_large"
+    #: The members add up to more than 1 GiB uncompressed (counted while reading).
+    ARCHIVE_UNCOMPRESSED_TOO_LARGE = "archive_uncompressed_too_large"
+    #: A member is compressed more than 100:1.
+    ARCHIVE_COMPRESSION_RATIO = "archive_compression_ratio"
+    #: ``board.json`` is over 64 MiB.
+    ARCHIVE_BOARD_JSON_TOO_LARGE = "archive_board_json_too_large"
+    #: A symlink, encrypted, duplicate, directory or unlisted entry.
+    ARCHIVE_UNSAFE_ENTRY = "archive_unsafe_entry"
+    #: A file's bytes do not match its SHA-256 name or its manifest size.
+    ARCHIVE_CHECKSUM_MISMATCH = "archive_checksum_mismatch"
+    #: Not a readable zip, or not a board archive (manifest or board.json missing or invalid).
+    ARCHIVE_INVALID = "archive_invalid"
+    #: A file the attachment upload would refuse (type, content, per-card quota).
+    ARCHIVE_FILE_REFUSED = "archive_file_refused"
+    #: The instance already runs its maximum of concurrent archive imports (429).
+    IMPORT_BUSY = "import_busy"
+    #: The importer's rolling 24-hour ``IMPORT_USER_DAILY_BYTES`` allowance is used up.
+    IMPORT_DAILY_LIMIT = "import_daily_limit"
+    #: The archive's files would take the board past ``ATTACHMENT_MAX_BYTES_PER_BOARD``
+    #: (the same code as the attachment upload, ``services/storage_budget.py``).
+    BOARD_STORAGE_QUOTA_EXCEEDED = "board_storage_quota_exceeded"
+    #: The archive's files would take the site past ``ATTACHMENT_MAX_BYTES_PER_INSTANCE``.
+    INSTANCE_STORAGE_QUOTA_EXCEEDED = "instance_storage_quota_exceeded"
 
     ALL = (
         NO_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, INVALID_FILE, LIMIT_EXCEEDED,
         INVALID_OPTIONS, INVALID_NAME, INVALID_MODE, FILE_MISMATCH, INVALID_IMPORT,
+        ARCHIVE_TOO_LARGE, ARCHIVE_TOO_MANY_ENTRIES, ARCHIVE_FILE_TOO_LARGE, ARCHIVE_UNCOMPRESSED_TOO_LARGE,
+        ARCHIVE_COMPRESSION_RATIO, ARCHIVE_BOARD_JSON_TOO_LARGE, ARCHIVE_UNSAFE_ENTRY, ARCHIVE_CHECKSUM_MISMATCH,
+        ARCHIVE_INVALID, ARCHIVE_FILE_REFUSED, IMPORT_BUSY, IMPORT_DAILY_LIMIT,
+        BOARD_STORAGE_QUOTA_EXCEEDED, INSTANCE_STORAGE_QUOTA_EXCEEDED,
     )
 
 

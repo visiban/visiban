@@ -105,7 +105,7 @@ describe("pickFirstMeetMessage (#3201)", () => {
     const opts = { showSubColumns: true, hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>() };
     expect(pickTip(board([review]), new Set(), opts)?.text).toBe("Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.");
     expect(pickTip(board([tracked]), new Set(), opts)?.text).toBe("Build has tracks: Design and Legal. Each one shows on the card as open or done.");
-    expect(pickTip(board([gated]), new Set(), { ...opts, columnRulesShown: true })?.text).toBe("A card needs Design link before it moves into Ship.");
+    expect(pickTip(board([gated]), new Set(), { ...opts, columnRulesShown: true })?.text).toBe("Ship asks for Design link before a card can enter. If one is missing, you'll see it when you pick the card up.");
     // Hidden, collapsed, or sub-columns switched off: the next header where the concept appears, or none.
     expect(pickTip(board([review]), new Set(), { ...opts, showSubColumns: false })).toBeNull();
     expect(pickTip(board([review, tracked]), new Set(), { ...opts, collapsedColumnIds: new Set([2]) })?.key).toBe("tip_tracks");

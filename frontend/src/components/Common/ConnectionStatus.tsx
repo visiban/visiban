@@ -17,7 +17,6 @@ interface Props {
   /** Custom reload implementation for test environments; defaults to window.location.reload. */
   onReloadPage?: () => void;
   className?: string;
-  tourStep?: string;
   /** Phone chrome (#2348): drop the healthy dot below 640px; a degraded state (stale, offline, failed) still shows. */
   hideWhenHealthyOnPhone?: boolean;
   /** #2907: below 640px a non-healthy status drops its word and keeps the dot, so the Board toolbar's view tab strip keeps its width. The accessible name (aria-label) is unchanged. */
@@ -50,7 +49,6 @@ export default function ConnectionStatus({
   onRefresh,
   onReloadPage,
   className = "",
-  tourStep,
   hideWhenHealthyOnPhone = false,
   iconOnlyOnPhone = false,
   keepHealthyOnPhone = false,
@@ -187,7 +185,7 @@ export default function ConnectionStatus({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={variant.aria}
-        data-tour-step={tourStep}
+        data-testid="connection-status"
         className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && !keepHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />

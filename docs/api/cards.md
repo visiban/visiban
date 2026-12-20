@@ -52,7 +52,10 @@ skip or repeat rows as cards are created/updated/archived between page fetches. 
 ```
 
 `next_cursor` is `null` on the last page. Pass it back as `?cursor=<value>` to fetch the next
-page; treat it as opaque.
+page; treat it as opaque. A page is not guaranteed to hold exactly the page size before the last
+page: a card archived, deleted, or moved off your boards, while the page is being read is left out of it, so
+a page can rarely hold fewer rows while `next_cursor` is still set. Keep following `next_cursor`
+until it is `null`; do not stop on a short page.
 
 **Query parameters**
 

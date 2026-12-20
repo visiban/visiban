@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
 import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
 import { boardHasColumnRules } from "../utils/columnRulesVisibility";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
+import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../utils/firstMeetCopy";
 
 /**
  * #3201 — first-meet tips and the one-time upgrade lines, one message per visit.
@@ -18,6 +19,12 @@ import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
  * - A visit is this tab's session (sessionStorage). The first message shown claims the visit; it stays until it
  *   is dismissed or used, and after that nothing else shows until the next visit. Tips never queue behind each
  *   other: the next one waits for a new visit, not for the first to close.
+ *
+ * A "Moved here" note shows on at most TWO visits per account (#3284): the first time, and once more as a reminder,
+ * whether or not Got it was clicked. A visit that claims the note counts as a showing (localStorage, per user and
+ * key, so a refresh in the same visit does not count). The second showing retires the note on the account at once
+ * so no third visit shows it, but not in this tab's `localDismissed` and without echoing it into `currentUser`:
+ * the reminder must stay on screen for the rest of its visit. Got it / Esc retires at once, as before.
  *
  * Eligibility fails closed: a server that sends no `dismissed_notices` (older than 1.3) shows nothing, and the
  * server already lists the upgrade keys (both upgrade lines and both "Moved here" notes) as dismissed for anyone who
@@ -53,15 +60,29 @@ function readVisit(userId: number): VisitState {
     return {};
   }
 }
+const MOVED_COUNT_KEY = (userId: number, key: string) => `visiban:moved-showings:${userId}:${key}`;
+/** #3284: how many visits have claimed a "Moved here" note; at this many it is retired on the account. */
+export const MOVED_MAX_SHOWINGS = 2;
+function readMovedShowings(userId: number, key: string): number {
+  try { return Number.parseInt(localStorage.getItem(MOVED_COUNT_KEY(userId, key)) ?? "0", 10) || 0; } catch { return 0; }
+}
+const MOVED_KEYS: MovedKey[] = ["moved_board_actions", "moved_view"];
+function bumpMovedShowings(userId: number, key: string): number {
+  try {
+    const k = MOVED_COUNT_KEY(userId, key);
+    const n = (Number.parseInt(localStorage.getItem(k) ?? "0", 10) || 0) + 1;
+    localStorage.setItem(k, String(n));
+    return n;
+  } catch {
+    return 1; // storage blocked: never auto-retire on a count we cannot keep; Got it / Esc still work
+  }
+}
 function writeVisit(userId: number, next: VisitState): void {
   try { sessionStorage.setItem(VISIT_KEY(userId), JSON.stringify(next)); } catch { /* best effort */ }
 }
 
-/** "A", "A and B", "A, B and C". */
-export function listNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
+/** "A", "A and B", "A, B and C" (#3200: its home is utils/firstMeetCopy, re-exported for existing callers). */
+export { listNames };
 
 /** A column with its own stale threshold (a column value or Never), as the threshold pill reads it. */
 const hasEntryRequirements = (c: Column) => (c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement != null;
@@ -95,22 +116,15 @@ export function changedTrackValue(
 
 type TipBoard = Pick<BoardFull, "columns" | "custom_field_definitions" | "custom_field_sets">;
 
+/** #3200: the words come from utils/firstMeetCopy, the one home for this copy. */
 function tipText(key: TipKey, column: Column, board: TipBoard): string {
-  if (key === "tip_sub_columns") {
-    const steps = (column.sub_columns ?? []).map((s) => s.name);
-    return `${column.name} has steps inside it: ${listNames(steps)}. Move a card between them the same way you move it between columns.`;
-  }
-  if (key === "tip_tracks") {
-    const tracks = (column.tracks ?? []).map((t) => t.name);
-    return `${column.name} has ${tracks.length === 1 ? "a track" : "tracks"}: ${listNames(tracks)}. Each one shows on the card as open or done.`;
-  }
+  if (key === "tip_sub_columns") return subColumnsTip(column.name, (column.sub_columns ?? []).map((s) => s.name));
+  if (key === "tip_tracks") return tracksTip(column.name, (column.tracks ?? []).map((t) => t.name));
   const names = (column.entry_requirements ?? []).map((r) =>
     board.custom_field_definitions?.find((d) => d.uid === r.field_uid)?.name
       ?? board.custom_field_sets?.find((s) => s.uid === r.field_set_uid)?.name,
   ).filter((n): n is string => !!n);
-  return names.length > 0
-    ? `A card needs ${listNames(names)} before it moves into ${column.name}.`
-    : `${column.name} has entry requirements: a card needs some fields filled in before it moves in.`;
+  return entryRequirementsTip(column.name, names);
 }
 
 /** The first header (left to right, shown and expanded) where each concept appears, in the tip order. */
@@ -238,18 +252,44 @@ export function useFirstMeetMessage(args: {
     setVisit(next);
   }, [tourRunning, userId, visit]);
 
+  // #3284: a note whose reminder already happened (count at the cap, claimed by an EARLIER visit) is not a
+  // candidate, even when the reminder's account write failed. The reminder visit itself keeps it (visit.shown).
+  const spentMoved = useMemo(() => {
+    if (userId === null || demoMode) return [] as MovedKey[];
+    return MOVED_KEYS.filter((k) => visit.shown !== k && readMovedShowings(userId, k) >= MOVED_MAX_SHOWINGS);
+  }, [userId, demoMode, visit]);
+  const hidden = useMemo(() => (spentMoved.length ? new Set<string>([...localDismissed, ...spentMoved]) : localDismissed), [localDismissed, spentMoved]);
+  // Retry the retire quietly: no localDismissed or onUserUpdated change beyond hiding it.
+  const retried = useRef<Set<string>>(new Set()); // once per key per mount, whatever the user object's identity
+  useEffect(() => {
+    for (const k of spentMoved) {
+      if (retried.current.has(k) || !currentUser || currentUser.dismissed_notices?.includes(k)) continue;
+      retried.current.add(k);
+      dismissNotice(k).catch(() => { /* retried next visit */ });
+    }
+  }, [spentMoved, currentUser]);
+
   const message = useMemo(() => pickFirstMeetMessage({
-    board, user: currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
+    board, user: currentUser, role, tourRunning, visit, localDismissed: hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
     boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn,
-  }), [board, currentUser, role, tourRunning, visit, localDismissed, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
+  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
 
   // The first message on screen claims the visit.
   useEffect(() => {
     if (!message || userId === null || visit.shown) return;
+    // Idempotent per visit (StrictMode runs effects twice from one closure): count only the claim that writes.
+    if (readVisit(userId).shown) return;
+    if (message.kind === "moved" && bumpMovedShowings(userId, message.key) >= MOVED_MAX_SHOWINGS && !demoMode) {
+      // The reminder visit. Write the account only: no localDismissed, no onUserUpdated, because either would make
+      // pickFirstMeetMessage hide the note now. It stays up until Got it / Esc or the visit ends; the next
+      // page load reads the retired key from the server. If this write fails, the next visit sees the count at
+      // the cap, does not show the note, and retries the write (`spentMoved`), so there is no third showing.
+      dismissNotice(message.key).catch(() => { /* the next visit retries (spentMoved) */ });
+    }
     const next = { ...visit, shown: message.key };
     writeVisit(userId, next);
     setVisit(next);
-  }, [message, userId, visit]);
+  }, [message, userId, visit, demoMode]);
 
   const retire = useCallback((key: NoticeKey) => {
     if (!currentUser || currentUser.dismissed_notices?.includes(key)) return;

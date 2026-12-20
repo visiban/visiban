@@ -375,7 +375,10 @@ class ExportHistoryEndpointTests(TestCase):
         entry = entries[0]
         self.assertEqual(
             set(entry.keys()),
-            {"id", "actor", "actor_role_label", "export_format", "row_count", "created_at"},
+            {
+                "id", "actor", "actor_role_label", "export_format", "row_count",
+                "created_at", "files_included", "file_count", "file_bytes",
+            },
         )
 
     def test_history_with_null_actor_reports_null(self):

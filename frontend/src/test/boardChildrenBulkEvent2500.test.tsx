@@ -291,7 +291,7 @@ function makeContext(overrides: Partial<BoardContextType> = {}): BoardContextTyp
 // ---------------------------------------------------------------------------
 
 // #3125: Show as lives in the View menu; these open it on demand.
-const viewTrigger = () => document.querySelector<HTMLButtonElement>('[data-tour-step="view-menu"]')!
+const viewTrigger = () => document.querySelector<HTMLButtonElement>('[data-testid="view-menu-trigger"]')!
 const showAs = () => {
   if (!screen.queryByTestId('show-mode')) fireEvent.click(viewTrigger())
   return screen.getByTestId('show-mode')

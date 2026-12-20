@@ -42,7 +42,7 @@ for (const children of [false, true]) {
     await routeBoard(page, board as typeof BOARD_FULL)
     await page.routeWebSocket(`**/ws/boards/${board.id}/`, (ws) => { ws.close({ code: 1006 }) })
     await page.goto(`/boards/${board.id}`)
-    const status = page.locator('[data-tour-step="live-indicator"]')
+    const status = page.getByTestId('connection-status')
     await expect(status).toBeVisible({ timeout: 10_000 })
     await expect(status).toContainText(/Offline|Connecting|failed/i)
 
@@ -74,7 +74,7 @@ for (const width of [390, 320]) {
       await routeBoard(page, BOARD_FULL)
       if (offline) await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => { ws.close({ code: 1006 }) })
       await page.goto(`/boards/${BOARD_FULL.id}`)
-      await expect(page.locator('[data-tour-step="live-indicator"]')).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByTestId('connection-status')).toBeVisible({ timeout: 10_000 })
       const stops = await toolbarStops(page, 'header[role="banner"]')
       const names = stops.map((s) => s.name)
       // Reading order: a later stop is on a lower line, or further right on the same line.
@@ -115,7 +115,7 @@ test.describe('view tab strip width at 320px (#2907)', () => {
         await page.goto(`/boards/${board.id}?view=${view}`)
         const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
         await expect(toolbar).toBeVisible()
-        if (offline && (view === 'board' || view === 'history')) await expect(page.locator('[data-tour-step="live-indicator"]')).toBeVisible({ timeout: 10_000 })
+        if (offline && (view === 'board' || view === 'history')) await expect(page.getByTestId('connection-status')).toBeVisible({ timeout: 10_000 })
         const strip = page.getByTestId('view-tab-strip')
         const m = await page.evaluate(() => {
           const s = document.querySelector('[data-testid="view-tab-strip"]') as HTMLElement
@@ -140,7 +140,7 @@ test.describe('view tab strip width at 320px (#2907)', () => {
     await page.routeWebSocket(`**/ws/boards/${board.id}/`, (ws) => { ws.close({ code: 1006 }) })
     await page.goto(`/boards/${board.id}`)
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
-    const status = page.locator('[data-tour-step="live-indicator"]')
+    const status = page.getByTestId('connection-status')
     await expect(status).toBeVisible({ timeout: 10_000 })
     await expect(status).toHaveAccessibleName(/^Offline/)
     expect((await status.boundingBox())!.width).toBeLessThanOrEqual(48)

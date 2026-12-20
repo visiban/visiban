@@ -58,7 +58,7 @@ async function setup(page: Page) {
 async function openShowAs(page: Page, _phone: boolean) {
   const show = page.getByTestId('show-mode')
   if (await show.isVisible()) return show
-  await page.locator('[data-tour-step="view-menu"]').click()
+  await page.getByTestId('view-menu-trigger').click()
   await expect(show).toBeVisible()
   return show
 }
