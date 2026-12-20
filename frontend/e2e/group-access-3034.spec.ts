@@ -38,12 +38,12 @@ const MEMBERS = (viewerRole: string) => [
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const REFUSAL = 'This person is an admin of Engineering, which this group inherits. A direct role here cannot be lower than admin.'
 
-async function mock(page: Page, viewerRole: string, theme: 'light' | 'dark') {
+async function mock(page: Page, viewerRole: string, theme: 'light' | 'dark', navigationOnly = false) {
   await routeAuth(page)
   await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
   await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: GROUPS.length, results: GROUPS })))
-  await page.route(/\/api\/v1\/groups\/11\/$/, (r) => r.fulfill(json({ ...GROUPS[2], current_user_role: viewerRole })))
+  await page.route(/\/api\/v1\/groups\/11\/$/, (r) => r.fulfill(json({ ...GROUPS[2], current_user_role: viewerRole, ...(navigationOnly ? { navigation_only: true, member_count: 0, board_count: 0, subgroup_count: 0 } : {}) })))
   await page.route(/\/api\/v1\/groups\/11\/members\/$/, (r) => r.fulfill(json(MEMBERS(viewerRole))))
   await page.route(/\/api\/v1\/groups\/11\/members\/paged\/(\?.*)?$/, (r) => {
     const rows = MEMBERS(viewerRole)
@@ -223,6 +223,34 @@ for (const width of [1440, 390, 320]) {
     expect(new Set(stripBoxes.map((v) => v.y)).size, `strip y per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
     expect(new Set(stripBoxes.map((v) => v.x)).size, `strip x per tab ${JSON.stringify(stripBoxes)}`).toBe(1)
     expect(new Set(contentX).size, `content x per tab ${JSON.stringify(contentX)}`).toBe(1)
+  })
+}
+
+for (const width of [1440, 390]) {
+  test(`a navigation-only group's strip (Overview, Settings) and content edge stay put at ${width}px (#3270)`, async ({ page }) => {
+    await mock(page, 'admin', 'light', true)
+    await page.setViewportSize({ width, height: 900 })
+    const strip = page.getByRole('navigation', { name: 'Group sections' })
+    const content = {
+      Overview: page.getByTestId('group-page-header'),
+      Settings: page.getByRole('navigation', { name: 'Group settings sections' }).or(page.getByRole('combobox', { name: 'Section', exact: true })),
+    }
+    await page.goto('/groups/11')
+    await expect(content.Overview).toBeVisible()
+    await expect(strip.getByRole('link')).toHaveText(['Overview', 'Settings'])
+    await expect(page.getByRole('button', { name: 'Back to group' })).toHaveCount(0)
+    const boxes: { y: number; x: number }[] = []
+    for (const tab of ['Settings', 'Overview', 'Settings', 'Overview'] as const) {
+      const link = strip.getByRole('link', { name: tab })
+      await link.click()
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      await expect(content[tab]).toBeVisible()
+      await expect(link, `${tab} keeps focus after its click`).toBeFocused()
+      const s = (await strip.boundingBox())!
+      boxes.push({ y: Math.round(s.y), x: Math.round(s.x) })
+    }
+    expect(new Set(boxes.map((v) => v.y)).size, `strip y ${JSON.stringify(boxes)}`).toBe(1)
+    expect(new Set(boxes.map((v) => v.x)).size, `strip x ${JSON.stringify(boxes)}`).toBe(1)
   })
 }
 

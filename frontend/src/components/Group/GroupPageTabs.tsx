@@ -13,9 +13,11 @@ const TABS: { id: GroupPageTab; label: string; search: string }[] = [
 /**
  * The group page's view links (#3034, #3032): Overview, Access, History and Settings, each a
  * `?tab=` URL so a view can be deep-linked. Shown to group admins only, since
- * Access, History and Settings are admin views; underline style, scrolls, never wraps.
+ * Access, History and Settings are admin views (`navigationOnly` limits it to Overview and Settings); underline style, scrolls, never wraps.
  */
-export default function GroupPageTabs({ active }: { active: GroupPageTab }) {
+export default function GroupPageTabs({ active, navigationOnly = false }: { active: GroupPageTab; navigationOnly?: boolean }) {
+  // A navigation-only group withholds Access and History, so its strip offers only the views that open (#3270).
+  const tabs = navigationOnly ? TABS.filter((t) => t.id === "overview" || t.id === "settings") : TABS;
   const navRef = useRef<HTMLElement>(null);
   // On a narrow phone the strip scrolls; keep the active tab whole inside it on load and on every
   // switch, including one made from outside the strip (Invite, Group settings, a deep link), #3229.
@@ -31,7 +33,7 @@ export default function GroupPageTabs({ active }: { active: GroupPageTab }) {
   }, [active]);
   return (
     <nav ref={navRef} data-page-tabs aria-label="Group sections" className="flex border-b border-line overflow-x-auto">
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <Link
           key={t.id}
           to={{ search: t.search }}
