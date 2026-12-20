@@ -47,6 +47,12 @@ When the board has a gated stage, the **Filter** panel gains, under its **Advanc
 
 ## First-meet tips
 
-The first time you open a board that has sub-columns, tracks or entry requirements, the first column header where one appears shows a short tip that names the real things on that board. Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not. The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
+The first time you open a board that has sub-columns, tracks or entry requirements, the first column header where one appears shows a short tip that names the real things on that board, for example:
+
+- *Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.*
+- *Build has tracks: Design and Legal. Each one shows on the card as open or done.*
+- <span class="vb-version" title="Changed in 1.3">1.3+</span> *Review asks for Design link before a card can enter. If one is missing, you'll see it when you pick the card up.*
+
+Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not. The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
 
 Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device. Using the concept retires its tip too: moving a card between a stage's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). In the public demo a dismissal lasts until the page reloads.

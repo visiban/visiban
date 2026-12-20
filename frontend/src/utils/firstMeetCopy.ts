@@ -1,0 +1,39 @@
+/**
+ * #3200: the plain-language copy a person meets the first time a board shows them sub-columns, tracks or entry
+ * requirements, from the owner's "Quiet defaults" canvas (Stale artboard, "Final copy for a person who cannot
+ * configure the board"). Every surface that shows one of these strings builds it here, so the wording has one home
+ * (the stale strings' sibling is utils/staleness.ts).
+ *
+ * Every string names the board's own columns, steps, tracks and fields. A rule is attributed to "a board admin" and
+ * never to a person (canvas decision 2026-12-16).
+ */
+
+/** "A", "A and B", "A, B and C". */
+export function listNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** First-meet tip, sub-columns: "Review has steps inside it: Ready and Doing. Move a card between them …". */
+export function subColumnsTip(columnName: string, stepNames: readonly string[]): string {
+  return `${columnName} has steps inside it: ${listNames(stepNames)}. Move a card between them the same way you move it between columns.`;
+}
+
+/**
+ * First-meet tip, tracks. Not the canvas sentence ("Rows on this board are tracks … Each card belongs to one of
+ * them"): a track here belongs to a column and every card in it carries each track as open or done, so the tip says
+ * that (#3200 report; the canvas row is left for the owner).
+ */
+export function tracksTip(columnName: string, trackNames: readonly string[]): string {
+  return `${columnName} has ${trackNames.length === 1 ? "a track" : "tracks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
+}
+
+/**
+ * First-meet tip, entry requirements: "Review asks for Design link before a card can enter. If one is missing,
+ * you'll see it when you pick the card up." Without a field name to show (a rule on a field this person cannot
+ * see), the sentence stays true without one.
+ */
+export function entryRequirementsTip(columnName: string, fieldNames: readonly string[]): string {
+  const what = fieldNames.length > 0 ? listNames(fieldNames) : "some fields";
+  return `${columnName} asks for ${what} before a card can enter. If one is missing, you'll see it when you pick the card up.`;
+}
