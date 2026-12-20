@@ -80,6 +80,13 @@ _BACKTICK_RUN_RE = re.compile(r"`+")
 _MAX_SCAN = 60_000
 
 _LINE_END_RE = re.compile(r"\r\n?")
+# Raw tags a description may not hold even though it may hold HTML (#3268): the
+# ones that load or link to something, and script. Read anywhere, code included,
+# so a refusal is conservative; the color spans the editor writes never match.
+_DESCRIPTION_TAG_RE = re.compile(
+    r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta)(?=[\s/>])",
+    re.IGNORECASE,
+)
 
 _ATTACHMENT_SRC_RE = re.compile(r"^attachment:(?:[1-9][0-9]{0,18}|missing)$")
 _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
@@ -182,8 +189,15 @@ def _links_and_images(body: str):
     return images, links, unread
 
 
-def markdown_body_errors(body: str) -> list[str]:
-    """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
+def markdown_body_errors(body: str, *, allow_raw_html: bool = False) -> list[str]:
+    """Return the reasons ``body`` is refused as rich Markdown, or ``[]``.
+
+    ``allow_raw_html`` is for card descriptions only (#3268): the description
+    editor stores text colors as ``<span style="color: ...">``, and the
+    description renderer keeps raw HTML through ``rehype-sanitize``, so refusing
+    HTML there would refuse every colored description. Links and images are
+    still held to the same rules as a comment.
+    """
     ambiguous = ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
     if len(body) > _MAX_SCAN:
         return ambiguous
@@ -205,7 +219,9 @@ def markdown_body_errors(body: str) -> list[str]:
         if match and match.group(1).lower() not in _LINK_SCHEMES:
             errors.append("Links must start with http://, https:// or mailto:.")
             break
-    if _has_raw_html(body):
+    if allow_raw_html and _DESCRIPTION_TAG_RE.search(body):
+        errors.append("HTML links and images are not allowed; use the editor's Link and Image buttons.")
+    elif not allow_raw_html and _has_raw_html(body):
         errors.append("HTML is not allowed; use the editor's Link and Image buttons.")
     return errors
 
@@ -296,6 +312,22 @@ def remap_attachment_refs(body: str, id_map) -> str:
         return f"{match.group(1)}attachment:{new_id if new_id else 'missing'}"
 
     return _ATTACHMENT_REF_ID_RE.sub(_sub, body)
+
+
+def description_body_errors(body: str, card) -> list[str]:
+    """Reasons a card ``description`` write is refused, or ``[]`` (#3268).
+
+    Every install, not just the demo: once the editor can insert links and
+    images, a description is held to the comment rules for those (link schemes,
+    ``attachment:`` image sources, the same-card id check), with raw HTML left
+    to the renderer's sanitizer (see ``markdown_body_errors``). ``card`` is
+    ``None`` on create, and then any attachment id is refused: a card with no
+    files yet has none to show.
+    """
+    errors = markdown_body_errors(body, allow_raw_html=True)
+    if not errors and foreign_attachment_ids(body, card):
+        errors = ["Images can only show a file attached to this card."]
+    return errors
 
 
 def unmap_attachment_refs(body: str) -> str:

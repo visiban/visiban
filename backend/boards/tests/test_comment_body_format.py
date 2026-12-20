@@ -492,8 +492,11 @@ class DemoDescriptionTests(_Base):
         resp = self._patch("Just **words** and https://not-a-link-yet")
         self.assertEqual(resp.status_code, 200, resp.content)
 
-    def test_normal_install_accepts_all(self):
-        for body in self.BODIES:
+    def test_normal_install_accepts_safe_links_and_html(self):
+        # Outside the demo a description takes safe links (#3268); the
+        # unsafe forms in BODIES are refused for every install now, see
+        # test_description_rich_rules_3268.py.
+        for body in self.BODIES[:2]:
             with self.subTest(body=body):
                 resp = self._patch(body)
                 self.assertEqual(resp.status_code, 200, resp.content)

@@ -1,0 +1,118 @@
+"""Description writes follow the rich Markdown rules on every install (#3268).
+
+Before #3268 the card serializer checked a description's links and images only
+under ``DEMO_MODE``. Now that the description editor inserts links and inline
+images, every description write is held to the comment rules for those: link
+schemes ``http``/``https``/``mailto``, image sources ``attachment:<id>`` or
+``attachment:missing``, and an id must name a file of the same card. Raw HTML
+stays allowed (text colors are stored as ``<span style>``), and an unchanged
+description is never re-checked, so a description stored earlier still saves.
+"""
+
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, TestCase
+from rest_framework.test import APIClient
+
+from boards.models import Card, CardAttachment
+from boards.rich_text import description_body_errors
+from boards.serializers import CardSerializer
+from boards.tests.conftest import (
+    _make_board, _make_card, _make_column, _make_swimlane, _make_user,
+)
+from boards.tests.test_comment_body_format import BYPASS_BODIES
+
+
+def _attach(card):
+    return CardAttachment.objects.create(card=card, file="attachments/x3268.png", filename="x.png", size=1)
+
+
+class DescriptionRulesApiTests(TestCase):
+    def setUp(self):
+        self.owner = _make_user("d3268_owner")
+        self.board = _make_board(self.owner)
+        self.col = _make_column(self.board)
+        self.col.allow_card_creation = True
+        self.col.save(update_fields=["allow_card_creation"])
+        self.lane = _make_swimlane(self.board)
+        self.card = _make_card(self.col, self.lane, title="Card A")
+        self.other = _make_card(self.col, self.lane, title="Card B")
+        self.mine = _attach(self.card)
+        self.foreign = _attach(self.other)
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        patcher = patch("boards.broadcast.broadcast_board_event")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _patch(self, description, card=None):
+        card = card or self.card
+        return self.client.patch(
+            f"/api/v1/boards/{self.board.id}/cards/{card.id}/", {"description": description}, format="json",
+        )
+
+    def test_plain_text_still_saves(self):
+        for body in ("Just words", "Use List<String> here", "- [ ] task\n- [x] done", "**bold** and https://x.example",
+                     '<span style="color: rgb(96, 165, 250);">blue</span>', ""):
+            with self.subTest(body=body):
+                self.assertEqual(self._patch(body).status_code, 200)
+
+    def test_safe_links_and_same_card_images_save(self):
+        resp = self._patch(f"[a](https://x.example) [m](mailto:a@b.c) ![s](attachment:{self.mine.id}) ![g](attachment:missing)")
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_unsafe_links_remote_images_and_bypasses_refused(self):
+        for body in ("[x](javascript:alert(1))", "![s](https://e.example/a.png)", "<javascript:alert(1)>",
+                     "[x][r]\n\n[r]: https://example.com", *BYPASS_BODIES):
+            with self.subTest(body=body[:40]):
+                resp = self._patch(body)
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("description", resp.data)
+
+    def test_other_cards_attachment_refused(self):
+        resp = self._patch(f"![s](attachment:{self.foreign.id})")
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(resp.data["description"], ["Images can only show a file attached to this card."])
+
+    def test_create_refuses_any_attachment_id(self):
+        resp = self.client.post(
+            f"/api/v1/boards/{self.board.id}/cards/",
+            {"title": "t", "column": self.col.id, "swimlane": self.lane.id,
+             "description": f"![s](attachment:{self.mine.id})"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400, resp.content)
+
+    def test_unchanged_legacy_description_still_saves_with_other_edits(self):
+        # A description stored before the rules (here: a remote image) is not
+        # re-checked when the request resends it unchanged.
+        Card.objects.filter(pk=self.card.pk).update(description="![s](https://e.example/a.png)")
+        resp = self.client.patch(
+            f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/",
+            {"description": "![s](https://e.example/a.png)", "title": "Renamed"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self._patch("![s](https://e.example/b.png)").status_code, 400)
+
+    def test_serializer_without_instance_refuses_any_id(self):
+        # Absent-input guard (#1075): with no card to match against, no id resolves.
+        serializer = CardSerializer(context={})
+        from rest_framework import serializers as drf
+
+        with self.assertRaises(drf.ValidationError):
+            serializer.validate_description(f"![s](attachment:{self.mine.id})")
+        self.assertEqual(serializer.validate_description("words"), "words")
+
+
+class DescriptionRulesUnitTests(SimpleTestCase):
+    def test_raw_html_allowed_but_links_checked(self):
+        self.assertEqual(description_body_errors('<span style="color: red">x</span> [a](https://x.example)', None), [])
+        self.assertTrue(description_body_errors("[a](javascript:x)", None))
+        self.assertTrue(description_body_errors("![a](attachment:5)", None))
+        self.assertEqual(description_body_errors("![a](attachment:missing)", None), [])
+
+    def test_raw_link_and_image_tags_refused(self):
+        for body in ('<a href="javascript:x">x</a>', "<img src=x onerror=alert(1)>", "<IMG\tsrc=x>", "<script>x</script>"):
+            with self.subTest(body=body):
+                self.assertTrue(description_body_errors(body, None))
+        self.assertEqual(description_body_errors("a <b and List<String> and <span>x</span>", None), [])
