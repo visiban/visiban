@@ -297,7 +297,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 15. The Matrix cell panel, while focus is inside it.
 16. The navigation drawer, connection status, and the bulk-delete confirmation.
 17. The activity drawer, then the History detail panel.
-18. A one-time "Moved here" note on Board actions or View (it is dismissed and nothing else happens).
+18. A "Moved here" note (shown on two visits, then gone) on Board actions or View (it is dismissed and nothing else happens).
 19. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
 20. Nothing open: go back.
 
