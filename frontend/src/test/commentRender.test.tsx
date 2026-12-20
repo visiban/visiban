@@ -1,0 +1,85 @@
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
+import CommentBody from "../components/Card/CommentBody";
+import { richUrlTransform, REMOVED_IMAGE_COPY, NOT_INCLUDED_COPY } from "../utils/richComment";
+import type { CardAttachment } from "../types";
+
+// #2896: plain comments render exactly as before; markdown comments render links and inline
+// images, and only this card's attachments resolve.
+const SHOT: CardAttachment = {
+  id: 42, filename: "shot.png", size: 10, url: "/media/attachments/shot.png",
+  uploaded_by: null, uploaded_at: "2026-12-01T00:00:00Z", source: "comment",
+};
+
+describe("CommentBody plain", () => {
+  it("keeps markdown characters, line breaks and mentions exactly as typed", () => {
+    const body = "*not italic* # not heading\n1. not a list\n@ana.lee thanks";
+    const { container } = render(<CommentBody comment={{ body, body_format: "plain" }} attachments={[]} />);
+    expect(container).toMatchSnapshot();
+    expect(container.textContent).toBe(body);
+    expect(container.querySelector("em, h1, ol, a")).toBeNull();
+    expect(screen.getByText("@ana.lee").className).toContain("text-info");
+  });
+
+  it("treats a missing format as plain", () => {
+    const { container } = render(
+      <CommentBody comment={{ body: "**x**", body_format: undefined as unknown as "plain" }} attachments={[]} />,
+    );
+    expect(container.textContent).toBe("**x**");
+  });
+});
+
+describe("CommentBody markdown", () => {
+  const md = (body: string, attachments: CardAttachment[] = [SHOT]) =>
+    render(<CommentBody comment={{ body, body_format: "markdown" }} attachments={attachments} />);
+
+  it("renders links with link text and mentions", () => {
+    md("See [the spec](https://example.com/spec) @maya");
+    const link = screen.getByRole("link", { name: "the spec" });
+    expect(link.getAttribute("href")).toBe("https://example.com/spec");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getByText("@maya").className).toContain("text-info");
+  });
+
+  it("strips unsafe link schemes and attachment links", () => {
+    md("[a](javascript:alert(1)) [b](data:text/html,x) [c](attachment:42)");
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(screen.getByText("a")).toBeTruthy();
+  });
+
+  it("resolves an inline image on the same card", () => {
+    md("![screenshot](attachment:42)");
+    const img = screen.getByRole("img", { name: "screenshot" });
+    expect(img.getAttribute("src")).toBe(SHOT.url);
+    expect(screen.getByText("shot.png · also in Links and files")).toBeTruthy();
+  });
+
+  it("never resolves another card's attachment id", () => {
+    md("![x](attachment:999)");
+    expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeTruthy();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows File not included for attachment:missing", () => {
+    md("![x](attachment:missing)");
+    expect(screen.getByText(NOT_INCLUDED_COPY)).toBeTruthy();
+  });
+
+  it("drops remote images and raw HTML", () => {
+    md('![x](https://evil.example/p.png) <img src="https://evil.example/q.png">');
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeTruthy();
+  });
+});
+
+describe("richUrlTransform", () => {
+  it("allows only attachment sources and http/https/mailto links", () => {
+    expect(richUrlTransform("attachment:5", "src")).toBe("attachment:5");
+    expect(richUrlTransform("attachment:missing", "src")).toBe("attachment:missing");
+    expect(richUrlTransform("https://x/y.png", "src")).toBe("");
+    expect(richUrlTransform("mailto:a@b.c", "href")).toBe("mailto:a@b.c");
+    expect(richUrlTransform("attachment:5", "href")).toBe("");
+    expect(richUrlTransform("JaVaScRiPt:alert(1)", "href")).toBe("");
+    expect(richUrlTransform("x", "cite")).toBe("");
+  });
+});

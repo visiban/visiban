@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CommentBody plain > keeps markdown characters, line breaks and mentions exactly as typed 1`] = `
+<div>
+  <div
+    class="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed"
+  >
+    *not italic* # not heading
+1. not a list
+
+    <span
+      class="font-semibold text-info"
+    >
+      @ana.lee
+    </span>
+     thanks
+  </div>
+</div>
+`;

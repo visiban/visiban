@@ -245,6 +245,13 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 - **Image viewer** uses `useFocusTrap`, at `z-[60]`. Its end stops are `aria-disabled`, not `disabled`, so focus and the arrow keys stay in the dialog. Download saves through an `<a download>`, never `window.open`.
 - **View only and demo:** the list without Add, Upload, Pin, Edit or ⋯; the demo adds the `DEMO_LINK_REASON` line.
 
+### Inline images and rich comments (#2896)
+
+- A comment renders through `components/Card/CommentBody.tsx`, never inline in `CardDetail.tsx`. `body_format: "plain"` (and a missing format) keeps the pre-1.3 path byte for byte: text plus `@mention` spans in `font-semibold text-info`, no Markdown parsed. Do not route plain bodies through `ReactMarkdown`; `*`, `#` and `1.` in old comments must stay as typed.
+- `body_format: "markdown"` renders with `ReactMarkdown`, **no `rehype-raw`**, `urlTransform={richUrlTransform}` (`utils/richComment.ts`) and a `rehype-sanitize` schema whose protocols are `href: http, https, mailto` and `src: attachment`. Links open in a new tab with `rel="noopener noreferrer"`. `attachment:` is never a link target.
+- An inline image is `![alt](attachment:<id>)`. The id resolves against **the open card's** attachments only: an unknown id, another card's id or a non-image file shows the dashed "Removed image" chip; `attachment:missing` (an import that brought no files) shows "File not included". A resolved image is at most 360 px wide, opens the file, and carries the caption "<name> · also in Links and files".
+- Keep the URL rules in `utils/richComment.ts` and `backend/boards/rich_text.py` in step: the server refuses on write what the renderer would strip.
+
 ## Paste and drop (#2895)
 
 - **One handler at the sheet, routed by focus.** `onPaste` and the drag events sit on the card sheet's root; `cardPaste.ts` (pure, unit-tested) reads the clipboard or drop (`readTransfer`) and decides from where focus is (`pasteTarget`: `sheet`, `description`, `comment` or another `field`). Never add a second paste or drop listener inside a section. Events from a dialog over the sheet (`aria-modal`/`role="dialog"` other than the sheet's own panel) are left alone.

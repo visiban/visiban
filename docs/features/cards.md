@@ -112,7 +112,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Weight | Numeric effort estimate (default 1). At Standard [density](#card-density) the card face shows it only when it is above 1 |
 | Checklist | Sub-tasks with checked/unchecked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. A line under the add-item field reads "Steps for this card only."; on a card that can have children it adds "For work with its own workflow on another board, use the Children tab." For work that needs its own workflow, or a check every card in the column needs, see [Breaking work down: which tool?](breaking-work-down.md) |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
-| Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones. *1.3+:* edit your own comment with **Edit** beside its delete button (Ctrl or Cmd+Enter saves, Escape cancels); an edited comment shows "edited". Only members newly @mentioned by the edit are notified, and the edit is recorded in the card's [history](card-history.md). *1.3+:* a comment you have not sent is kept for the card until you post it, empty the box or sign out, so closing the card or opening another loses nothing. It is kept in that browser tab only and never sent to the server |
+| Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones. *1.3+:* edit your own comment with **Edit** beside its delete button (Ctrl or Cmd+Enter saves, Escape cancels); an edited comment shows "edited". Only members newly @mentioned by the edit are notified, and the edit is recorded in the card's [history](card-history.md). *1.3+:* a comment you have not sent is kept for the card until you post it, empty the box or sign out, so closing the card or opening another loses nothing. It is kept in that browser tab only and never sent to the server. *1.3+:* see [Rich comments and inline images](#rich-comments-and-inline-images) |
 
 #### Next action
 
@@ -266,3 +266,16 @@ Right-click a card to act on it without opening it: open its editable summary (*
 - Use <kbd>↑</kbd> / <kbd>↓</kbd> to move, <kbd>→</kbd> to open a submenu, <kbd>←</kbd> to close it, and a letter to jump to the item that starts with it. <kbd>Esc</kbd> closes a submenu, then the menu, and returns you to the card; when you opened the menu with <kbd>V</kbd>, one <kbd>Esc</kbd> closes it.
 - The menu is not offered while a card detail panel is open; use the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette) to act on the open card.
 - When some cards in a multi-card action fail, a notification says how many failed and why and stays until you dismiss it, and the selection stays so you can retry, as in [bulk card operations](#bulk-card-operations).
+
+## Rich comments and inline images
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> A comment can hold links with link text, @mentions and images. Every comment written before 1.3 looks exactly as it did: its text is shown as typed, with @mentions highlighted, and characters like `*`, `#` or `1.` are not turned into formatting.
+
+- **Images** are files in the card's [Links and files](links-and-files.md). An image in a comment shows at most 360 px wide, with its name and "also in Links and files" under it; select it to open the file. An image only ever shows on its own card: copied to another card it shows **Removed image**. If the file is removed from Links and files, the comment shows **Removed image** in its place, and a comment imported from a board file shows **File not included**, because a JSON import brings no files.
+- **Links** open in a new tab. Only `http`, `https` and `mailto` links are links; anything else shows as plain text.
+- **Mentions** notify the same way as in a plain comment.
+
+**What other places show.** Email notifications, webhooks and share links carry no comment text, so nothing changes there. [MCP](mcp-server.md) comment tools return the text with `body_format` (`plain` or `markdown`); images there are `attachment:<id>` references, never file links. Extensions listening to the notification signal receive `comment_body_format` with the comment text ([API](../api/cards.md#rich-comments)).
+
+**Public demo.** On the shared demo, comments are read-only, and a card description cannot gain a link or an image: saving one shows "This is a shared demo — links and images can't be added here." Text already on the demo boards keeps showing.
+
