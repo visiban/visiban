@@ -22,6 +22,28 @@ Examples:
 fix-csv-header.fixed.md
 ```
 
+## Contributor-tooling entries
+
+An entry that is only about contributor tooling (`/wave`, `/batch`, `/fix-mr`,
+`/mr`, kaizen, the cost ledger, Sonar, CI gate and guard scripts, harness hooks,
+agent and skill files, pre-push guards) is noise for someone reading the release
+notes to upgrade. Start its slug with `tooling-`:
+
+```
+tooling-3273.changed.md
+```
+
+The assembler renders every `tooling-` fragment under **### For contributors**,
+after all the user-facing sections (Added, Changed, Fixed, Security), whatever its
+type; the type still has to be one of the four. An unmarked fragment renders under
+its type heading as before, and the section is absent when no fragment is marked.
+
+Why a slug prefix: it needs no new type or filename suffix, so the CI
+`changelog-check` pattern, `check-changelog-markup.sh` and `release.sh` (which
+reads the assembled `CHANGELOG.md`) work unchanged, and a dotted suffix cannot
+trip the dotted-slug parsing (`1.1.fixed.md`). When in doubt (a docs page users
+read, Helm, Docker image, upgrade, API), keep the entry user-facing.
+
 ## File contents
 
 One bullet point per file. Lead with user-visible impact, not implementation

@@ -27,6 +27,8 @@ If multiple types apply, create one fragment file per type.
 
 Format: `<issue-or-slug>.<type>.md`
 
+Contributor-tooling-only entries (/wave, /fix-mr, kaizen, gate or guard scripts, harness hooks) use `tooling-<issue-or-slug>.<type>.md`; they render under "### For contributors" after the user-facing sections (see `changelog.d/README.md`).
+
 - Use the GitLab issue number when one exists: `434.fixed.md`
 - Use a short kebab-case slug when there is no issue: `fix-csv-header.fixed.md`
 - For multiple types on the same issue, create separate files: `337.added.md` and `337.changed.md`

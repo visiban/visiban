@@ -18,6 +18,13 @@
 # Fragment files must be named: <slug>.<type>.md
 # where <type> is one of: added, changed, fixed, security
 #
+# Contributor-tooling entries (#3273): a slug starting with "tooling-" (for
+# example tooling-1354.changed.md) is rendered apart, under "### For
+# contributors" after every user-facing section, whatever its type. The marker
+# is a slug prefix so the filename pattern, the CI changelog-check regex and
+# release.sh (which reads the assembled CHANGELOG.md, not filenames) all keep
+# working unchanged; an unmarked fragment renders exactly as before.
+#
 # The script appends entries to the existing [Unreleased] section headings in
 # CHANGELOG.md (creating subsection headings as needed) and removes the
 # consumed fragment files.
@@ -151,6 +158,70 @@ EOF
   st_args 2 stderr --dry-run --dry-run
   echo "Case 4 OK: unknown or extra arguments exit 2 with usage and modify nothing."
 
+  # --- Case 5 (#3273): a tooling- fragment renders under "### For contributors"
+  # after every user-facing section; unmarked fragments are unchanged; and the
+  # section is absent when no fragment carries the marker.
+  rm -f "$st_root/changelog.d/"*.md
+  echo "- user fix" > "$st_root/changelog.d/10.fixed.md"
+  echo "- user feature" > "$st_root/changelog.d/11.added.md"
+  echo "- wave tooling change" > "$st_root/changelog.d/tooling-12.changed.md"
+  echo "- gate tooling fix" > "$st_root/changelog.d/tooling-13.fixed.md"
+  cat > "$st_root/CHANGELOG.md" <<'EOF'
+# Changelog
+
+## [Unreleased]
+
+## [1.0.0] - 2026-01-01
+- Initial release
+EOF
+  local ndry
+  ndry=$(CHANGELOG_OVERRIDE="$st_root/CHANGELOG.md" FRAG_DIR_OVERRIDE="$st_root/changelog.d" bash "$0" --dry-run 2>&1)
+  if ! grep -q "### For contributors" <<<"$ndry"; then
+    echo "SELF-TEST FAILED: --dry-run did not show the contributors section." >&2
+    echo "$ndry" >&2
+    exit 1
+  fi
+  CHANGELOG_OVERRIDE="$st_root/CHANGELOG.md" FRAG_DIR_OVERRIDE="$st_root/changelog.d" \
+    bash "$0" >/dev/null 2>&1 || { echo "SELF-TEST FAILED: tooling- fragments were rejected." >&2; exit 1; }
+  local unrel
+  unrel=$(sed -n '/^## \[Unreleased\]/,/^## \[1\.0\.0\]/p' "$st_root/CHANGELOG.md")
+  local l_added l_fixed l_contrib l_wave l_gate l_user
+  l_added=$(grep -n '^### Added' <<<"$unrel" | cut -d: -f1)
+  l_fixed=$(grep -n '^### Fixed' <<<"$unrel" | cut -d: -f1)
+  l_contrib=$(grep -n '^### For contributors' <<<"$unrel" | cut -d: -f1)
+  l_wave=$(grep -n 'wave tooling change' <<<"$unrel" | cut -d: -f1)
+  l_gate=$(grep -n 'gate tooling fix' <<<"$unrel" | cut -d: -f1)
+  l_user=$(grep -n 'user fix' <<<"$unrel" | cut -d: -f1)
+  if [ -z "$l_contrib" ] || [ -z "$l_added" ] || [ -z "$l_fixed" ] \
+    || [ "$l_contrib" -lt "$l_fixed" ] || [ "$l_contrib" -lt "$l_added" ] \
+    || [ -z "$l_wave" ] || [ -z "$l_gate" ] || [ -z "$l_user" ] \
+    || [ "$l_wave" -lt "$l_contrib" ] || [ "$l_gate" -lt "$l_contrib" ] \
+    || [ "$l_user" -gt "$l_contrib" ] || ! grep -q "user feature" <<<"$unrel"; then
+    echo "SELF-TEST FAILED: tooling- entries are not rendered under '### For contributors' after the user-facing sections." >&2
+    echo "$unrel" >&2
+    exit 1
+  fi
+  echo "Case 5 OK: tooling- fragments render under '### For contributors' after user-facing sections."
+
+  # Case 6: no tooling- fragment, no contributors section.
+  cat > "$st_root/CHANGELOG.md" <<'EOF'
+# Changelog
+
+## [Unreleased]
+
+## [1.0.0] - 2026-01-01
+- Initial release
+EOF
+  echo "- plain" > "$st_root/changelog.d/14.fixed.md"
+  CHANGELOG_OVERRIDE="$st_root/CHANGELOG.md" FRAG_DIR_OVERRIDE="$st_root/changelog.d" \
+    bash "$0" >/dev/null 2>&1 || { echo "SELF-TEST FAILED: plain fragment rejected." >&2; exit 1; }
+  if grep -q "For contributors" "$st_root/CHANGELOG.md" || ! grep -q "### Fixed" "$st_root/CHANGELOG.md"; then
+    echo "SELF-TEST FAILED: contributors section appeared without a tooling- fragment." >&2
+    cat "$st_root/CHANGELOG.md" >&2
+    exit 1
+  fi
+  echo "Case 6 OK: no contributors section without a tooling- fragment."
+
   echo "=== assemble-changelog.sh --self-test: PASSED ==="
 }
 
@@ -238,11 +309,14 @@ TMP_ADDED=$(mktemp)
 TMP_CHANGED=$(mktemp)
 TMP_FIXED=$(mktemp)
 TMP_SECURITY=$(mktemp)
-trap 'rm -f "$TMP_ADDED" "$TMP_CHANGED" "$TMP_FIXED" "$TMP_SECURITY"' EXIT
+TMP_TOOLING=$(mktemp)
+trap 'rm -f "$TMP_ADDED" "$TMP_CHANGED" "$TMP_FIXED" "$TMP_SECURITY" "$TMP_TOOLING"' EXIT
 
 for f in "${FRAGMENTS[@]}"; do
   base="$(basename "$f")"
   type="$(echo "$base" | sed 's/\.md$//' | rev | cut -d. -f1 | rev)"
+  # tooling- slug prefix: contributor-tooling entry, rendered apart (#3273).
+  [[ "$base" == tooling-* ]] && type="tooling"
 
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
@@ -259,7 +333,7 @@ done
 if $DRY_RUN; then
   echo "=== Dry run — entries that would be added ==="
   echo
-  for type in added changed fixed security; do
+  for type in added changed fixed security tooling; do
     tmpfile="$(eval echo "\$TMP_$(echo "$type" | tr '[:lower:]' '[:upper:]')")"
     if [[ -s "$tmpfile" ]]; then
       case "$type" in
@@ -267,6 +341,7 @@ if $DRY_RUN; then
         changed)  echo "### Changed" ;;
         fixed)    echo "### Fixed" ;;
         security) echo "### Security" ;;
+        tooling)  echo "### For contributors" ;;
         *)        echo "### ${type^}" ;;
       esac
       cat "$tmpfile"
@@ -283,7 +358,7 @@ fi
 # Python is available in CI (alpine + apk add python3) and on dev machines.
 # This avoids fragile awk/sed multi-line insertion bugs.
 
-python3 - "$CHANGELOG" "$TMP_ADDED" "$TMP_CHANGED" "$TMP_FIXED" "$TMP_SECURITY" << 'PYEOF'
+python3 - "$CHANGELOG" "$TMP_ADDED" "$TMP_CHANGED" "$TMP_FIXED" "$TMP_SECURITY" "$TMP_TOOLING" << 'PYEOF'
 import sys, os, re
 
 changelog_path = sys.argv[1]
@@ -292,10 +367,11 @@ tmp_files = {
     "### Changed":  sys.argv[3],
     "### Fixed":    sys.argv[4],
     "### Security": sys.argv[5],
+    "### For contributors": sys.argv[6],
 }
 
 # Canonical heading order
-HEADING_ORDER = ["### Added", "### Changed", "### Fixed", "### Security"]
+HEADING_ORDER = ["### Added", "### Changed", "### Fixed", "### Security", "### For contributors"]
 
 # Read new entries per type (skip empty)
 new_entries = {}
