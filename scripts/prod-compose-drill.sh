@@ -57,6 +57,10 @@
 #      the SPA and a deep-link fallback, login with the bootstrapped admin
 #      password, the forced password change and re-login, board create, and a
 #      WebSocket upgrade (101) on /ws/boards/<id>/.
+#   8b. VALKEY OUTAGE AND RECOVERY (#1468): stop the valkey service, assert
+#      readiness reports 200 "degraded" (not 503) and REST still serves, start
+#      it again, assert readiness is ok, a WebSocket upgrade returns 101 and
+#      the dimension matrix answers 200, all without restarting the backend.
 #   9. BACKUP AND RESTORE (#2626, #1464; TLS_MODE=none leg only — the
 #      restore path does not depend on the nginx template): seed boards, cards,
 #      movements and an attachment, back up with scripts/backup.sh, destroy
@@ -610,6 +614,93 @@ if [ "${ws_status}" != "101" ]; then
 fi
 rm -f "${ws_headers}" "${BODY:-}"
 log "the first-run user journey works through nginx: login, forced change, board create, WebSocket 101"
+
+# ---- 8b. Valkey outage and recovery (#1468) --------------------------------
+# Valkey backs the channel layer (realtime) and the cache. The code's contract
+# (boards/views/health.py ReadinessView, visiban/cache_outage.py): readiness
+# depends on the database only, so a Valkey outage reports 200 {"status":
+# "degraded"}, NOT 503, and the pod keeps receiving traffic; the two global
+# DRF throttles fail open and SiteSetting reads fall through to the database,
+# so ordinary REST keeps working; realtime stops. Nothing but a real stopped
+# container proves that wiring end to end. Reuses step 8's login session (the
+# default session engine is database-backed, so it survives the outage).
+# Every wait is a bounded loop. If a step fails while Valkey is stopped,
+# teardown's `down -v` removes it, so nothing leaks.
+readiness_status() { # prints the "status" value of GET /api/health/readiness/, or "unreachable"
+  local out
+  out="$("${CURL[@]}" -m 5 "${BASE_URL}/api/health/readiness/" 2>/dev/null)" || { echo unreachable; return 0; }
+  sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p' <<<"${out}" | head -1
+}
+wait_readiness() { # wait_readiness <want> <timeout-seconds> <label>
+  local want="$1" budget="$2" label="$3" deadline got=""
+  deadline=$(( $(date +%s) + budget ))
+  while true; do
+    got="$(readiness_status)"
+    [ "${got}" = "${want}" ] && break
+    [ "$(date +%s)" -lt "${deadline}" ] || fail "${label}: readiness did not report '${want}' within ${budget}s (last: '${got:-none}') (#1468)"
+    sleep 2
+  done
+}
+ws_upgrade_status() { # prints the HTTP status of a WebSocket handshake on /ws/boards/<id>/
+  local hdrs
+  hdrs="$(mktemp)"
+  "${CURL[@]}" --http1.1 -m 5 -o /dev/null -D "${hdrs}" -b "${JAR}" \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" -H "Origin: ${BASE_URL}" \
+    "${BASE_URL}/ws/boards/${board_id}/" >/dev/null 2>&1 || true
+  head -1 "${hdrs}" | tr -d '\r' | awk '{print $2}'
+  rm -f "${hdrs}"
+}
+
+log "VALKEY OUTAGE: stopping the valkey service"
+compose stop valkey >/dev/null
+valkey_state="$(compose ps --status running --services 2>/dev/null | grep -x valkey || true)"
+[ -z "${valkey_state}" ] || fail "valkey is still running after 'compose stop valkey'"
+
+# Readiness degrades to 200 "degraded" (NOT 503): the pod must stay in rotation.
+wait_readiness degraded 60 "valkey stopped"
+readyz_code="$("${CURL[@]}" -m 5 -o /dev/null -w '%{http_code}' "${BASE_URL}/api/health/readiness/" || true)"
+[ "${readyz_code}" = "200" ] || fail "readiness answered HTTP ${readyz_code} during a Valkey outage; the contract is 200 + degraded so the pod keeps traffic (#1465, #1468)"
+log "readiness reports 200 degraded while Valkey is down"
+
+# Ordinary REST keeps serving: anonymous (site-config reads SiteSetting through
+# the DB fallback; the anon throttle fails open) and authenticated with the
+# existing session (the user throttle fails open).
+http_status 200 "GET /api/v1/auth/site-config/ during a Valkey outage" "${BASE_URL}/api/v1/auth/site-config/"
+http_status 200 "GET /api/v1/boards/ during a Valkey outage" "${BASE_URL}/api/v1/boards/"
+http_status 200 "GET /api/v1/boards/${board_id}/ during a Valkey outage" "${BASE_URL}/api/v1/boards/${board_id}/"
+log "REST still serves 200 through nginx during the outage (anonymous and authenticated)"
+
+# The dimension matrix (#2745) reads and writes a per-viewer snapshot cache and
+# falls back to a full recompute on any cache exception. Its own
+# DimensionMatrixThrottle is a named-scope UserRateThrottle, which
+# visiban/cache_outage.py deliberately does NOT make fail-open, so the status
+# here is reported, not asserted: a 5xx is a finding to read in the drill log,
+# not a contract this drill invented.
+dm_code="$("${CURL[@]}" -m 15 -o /dev/null -w '%{http_code}' -b "${JAR}" "${BASE_URL}/api/v1/boards/${board_id}/dimension-matrix/" || true)"
+log "dimension-matrix during the outage: HTTP ${dm_code} (informational; 200 = cache fell back to recompute)"
+
+log "VALKEY OUTAGE: starting the valkey service again"
+compose start valkey >/dev/null
+wait_readiness ok "${READY_TIMEOUT}" "valkey restarted"
+log "readiness is ok again after Valkey returned"
+
+# Realtime recovers: the backend's channel layer must reconnect without a
+# backend restart. 101 proves nginx, the origin gate and the consumer accept
+# again; the board consumer joins its channel-layer group on connect.
+ws_after=""
+deadline=$(( $(date +%s) + 60 ))
+while true; do
+  ws_after="$(ws_upgrade_status)"
+  [ "${ws_after}" = "101" ] && break
+  [ "$(date +%s)" -lt "${deadline}" ] || fail "WebSocket upgrade did not return 101 within 60s after Valkey recovered (last: '${ws_after:-no response}') (#1468)"
+  sleep 2
+done
+http_status 200 "GET /api/v1/boards/ after Valkey recovered" "${BASE_URL}/api/v1/boards/"
+dm_after="$("${CURL[@]}" -m 15 -o /dev/null -w '%{http_code}' -b "${JAR}" "${BASE_URL}/api/v1/boards/${board_id}/dimension-matrix/" || true)"
+[ "${dm_after}" = "200" ] || fail "dimension-matrix returned HTTP ${dm_after} after Valkey recovered, expected 200 (#1468)"
+rm -f "${BODY:-}"
+log "Valkey outage drill passed: degraded readiness and REST up, then readiness ok, WebSocket 101 and dimension-matrix 200 after recovery"
 
 # ---- 9. backup, wipe, fresh install, restore (#2626, #1464) ---------------
 # The documented operator path end to end: scripts/backup.sh in host mode (it
