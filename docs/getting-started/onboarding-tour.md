@@ -2,7 +2,7 @@
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Every new user gets a guided tour the first time they open any board. It has at most 8 steps: all 8 for someone who can add cards and comment, 7 for someone who can comment but not add cards, and 6 for viewers. It runs once, until someone resets it.
+Every new user gets a guided tour the first time they open any board. It has at most 8 steps: all 8 for someone who can add cards and comment, 7 for someone who can comment but not add or move cards (a collaborator), and 6 for viewers. It runs once, until someone resets it.
 
 **Why it matters:** Occasional users learn what they came to do (add a card, open it, change its status, leave a comment) and the ideas that make Visiban different (swimlanes, the audit trail, filters, and live updates) without anyone training them.
 

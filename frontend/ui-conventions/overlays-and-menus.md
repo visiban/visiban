@@ -240,8 +240,10 @@ When a destructive admin action has preconditions requiring data collection (e.g
 
 - **A step spotlights; it never acts.** A spotlit control that would change data or open something (a card, the comment box) sits under an inert shield whose click runs the step's primary button. A click on the dimmed board never opens anything.
 - **Inert targets get "After the tour, …" copy**, never a bare "Click X", because the click is caught. Name controls with the UI's own word (**Add a comment**, not "note").
-- **Use the user's pointer.** Under `(pointer: coarse)` the copy says "Tap" and leaves out hover and keyboard hints.
-- **Tooltip and full-screen buttons are 44px** below `sm` and on coarse pointers (`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11`).
+- **Use the user's pointer.** Under `(pointer: coarse)` the copy says "Tap" and leaves out hover and keyboard hints; on a phone viewport (`useIsPhoneViewport`) no step names a key either (#3261).
+- **The spotlight contains the control the copy names, at every pointer type (#975).** A step's `data-tour-step` goes on an element whose box (plus the 8px cutout padding) holds the named control. Where that control sits outside its row (the coarse-pointer column ⋮ lives in the header's left padding), tag the container, not the row. When the copy branches on `phone` or `coarsePointer`, the target must exist and be visible in that mode, or the step is left out of the list (as Filters is in Children mode) so "Step N of M" stays true.
+- **At most 8 steps, and only what a new board shows with no setup (#975).** A concept a board admin has to turn on first is not toured; prefer rewording or folding a step over adding one.
+- **Tooltip buttons are 44px** below `sm` and on coarse pointers (`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11`).
 - **Each spotlight step's tooltip is its own dialog**, keyed by step, with its own `useFocusTrap`, so a card sheet opened by the tour does not take Tab. It takes focus once it is measured.
 - **The tour closes only what it opened**, synchronously on Escape and Skip, and carries `data-keeps-card-sheet-open` so a click on it is not a click outside the sheet.
 - **The tour is `z-50`, rendered after the card sheet**, and the toast region (`z-[55]`) stays above it.
