@@ -81,6 +81,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       onUploadImage={demoMode ? undefined : onUploadImage}
       onUploadFiles={onUploadFiles}
       demoMode={demoMode}
+      compact={compact}
       placeholder="Add a comment… (Enter to submit, @ to mention)"
       ariaLabel="Add a comment"
       className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"

@@ -5,6 +5,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "tiptap-markdown";
 import type { CardAttachment, EffectiveBoardMember } from "../../types";
 import { buildMentionExtension, mentionSuggestionKey } from "./RichTextEditor";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { ATTACHMENT_SRC } from "../../utils/richComment";
 import { isImeComposing } from "../../utils/imeComposition";
 
@@ -101,6 +102,12 @@ interface Props {
   removedIds?: ReadonlySet<number>;
   autoFocus?: boolean;
   className?: string;
+  /**
+   * The Card tab's pinned composer: Link and Image sit beside the editor instead of in a row under
+   * it, so on a short coarse-pointer sheet (844x390) the pinned box stays one row tall and does not
+   * cover the card body (a 44px toolbar row more than doubled it).
+   */
+  compact?: boolean;
 }
 
 const BUTTON =
@@ -108,7 +115,7 @@ const BUTTON =
 
 export default function RichCommentEditor({
   value, onChange, onSubmit, onEscape, members, ariaLabel, placeholder = "", attachments = [],
-  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds,
+  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds, compact = false,
 }: Props) {
   const membersRef = useRef(members);
   membersRef.current = members;
@@ -125,6 +132,12 @@ export default function RichCommentEditor({
   };
   const submitRef = useRef(onSubmit);
   submitRef.current = onSubmit;
+  // Escape that just closed the @-mention list is that list's alone: it must not also close the
+  // sheet (priority 43, the mention popup's tier in useEscapeStack; the editor's own keymap runs
+  // first, on the element, and sets the flag).
+  useEscapeStack(() => {
+    if (!mentionJustClosedRef.current) return false;
+  }, 43);
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
   const uploadRef = useRef({ onUploadImage, onUploadFiles });
@@ -253,10 +266,12 @@ export default function RichCommentEditor({
   };
 
   return (
-    <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${className}`} data-rich-comment-editor="">
-      <EditorContent editor={editor} />
+    <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${compact ? "flex flex-wrap items-center" : ""} ${className}`} data-rich-comment-editor="">
+      <div className={compact ? "min-w-0 flex-1 basis-32" : undefined}>
+        <EditorContent editor={editor} />
+      </div>
       {!demoMode && (
-        <div className="flex items-center gap-1 border-t border-line px-1 py-0.5">
+        <div className={compact ? "contents" : "flex items-center gap-1 border-t border-line px-1 py-0.5"}>
           <button type="button" aria-label="Insert link" title="Insert link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
             <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-.9.9M11.5 8.5a3 3 0 00-4.2 0L4.7 11.1a3 3 0 004.2 4.2l.9-.9" /></svg>
           </button>
@@ -278,7 +293,7 @@ export default function RichCommentEditor({
             }}
           />
           {linkOpen && (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-1 ${compact ? "order-last basis-full border-t border-line px-1 py-0.5" : ""}`}>
               <input
                 type="url"
                 autoFocus
