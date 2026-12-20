@@ -74,7 +74,7 @@ export function PreviewAsDialog({
           <li key={m.user.id}>
             <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => void start(m.user.id)}>
               <span className="min-w-[8ch] break-words">{previewName(m.user)}</span>
-              <span className="shrink-0 text-fg-secondary">{pending === m.user.id ? "Starting…" : (ROLE_LABEL[m.role] ?? m.role)}</span>
+              <span className="min-w-[7ch] shrink-0 text-right text-fg-secondary">{pending === m.user.id ? "Starting…" : (ROLE_LABEL[m.role] ?? m.role)}</span>
             </button>
           </li>
         ))}

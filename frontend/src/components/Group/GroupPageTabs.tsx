@@ -13,7 +13,8 @@ const TABS: { id: GroupPageTab; label: string; search: string }[] = [
 /**
  * The group page's view links (#3034, #3032): Overview, Access, History and Settings, each a
  * `?tab=` URL so a view can be deep-linked. Shown to group admins only, since
- * Access, History and Settings are admin views (`navigationOnly` limits it to Overview and Settings); underline style, scrolls, never wraps.
+ * Access, History and Settings are admin views. `navigationOnly` limits it to Overview and Settings.
+ * Underline style; it scrolls and never wraps.
  */
 export default function GroupPageTabs({ active, navigationOnly = false }: { active: GroupPageTab; navigationOnly?: boolean }) {
   // A navigation-only group withholds Access and History, so its strip offers only the views that open (#3270).
