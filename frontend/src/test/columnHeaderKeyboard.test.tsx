@@ -1,6 +1,6 @@
 import axe from 'axe-core'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateColumn } from '../api/boards'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -602,5 +602,18 @@ describe('ColumnHeader — first-meet tip order (#3201)', () => {
     fireEvent.keyDown(tipEl, { key: 'Escape' })
     expect(onDismiss).toHaveBeenCalled()
     expect(document.activeElement).toBe(name)
+  })
+})
+
+describe('ColumnHeader — long name in the column menu heading (#2747)', () => {
+  it('wraps the name in the menu heading instead of clipping it', async () => {
+    const user = userEvent.setup()
+    const long = 'Waiting on legal review '.repeat(8).trim()
+    renderHeader({ column: { ...column, name: long } })
+    await user.click(screen.getByRole('button', { name: `Actions for column "${long}"` }))
+    const heading = within(screen.getByRole('menu')).getByText(long)
+    expect(heading).toBeInTheDocument()
+    expect(heading).not.toHaveClass('truncate')
+    expect(heading).toHaveClass('break-words')
   })
 })

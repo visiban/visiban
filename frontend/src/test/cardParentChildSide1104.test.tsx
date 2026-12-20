@@ -119,6 +119,15 @@ describe("CardParentSection (#1104)", () => {
     expect(screen.getByRole("button", { name: "Unlink parent Initech: security review" })).toBeInTheDocument();
   });
 
+  it("wraps a long parent title instead of clipping it (#2747)", async () => {
+    const title = "Security review of the vendor onboarding questionnaire ".repeat(4).trim();
+    render(<CardParentSection board={childBoard} card={makeCard({ parent: { ...visibleParent, title } })} canEdit />);
+    const link = screen.getByRole("link", { name: title });
+    expect(link).toBeInTheDocument();
+    expect(link).not.toHaveClass("truncate");
+    expect(link).toHaveClass("break-words");
+  });
+
   it("the parent link is router navigation inside a router, not a full page load", async () => {
     function Where() { const l = useLocation(); return <p>at {l.pathname}{l.search}</p>; }
     render(

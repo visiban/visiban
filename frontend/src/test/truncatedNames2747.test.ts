@@ -182,11 +182,10 @@ function clippedWithoutTitle(): Record<string, number> {
 // drag text; a monospace token the user copies with its own button or `select-all`; a one-line preview of text
 // shown in full next to it.
 const UNTITLED_ALLOWED: Record<string, number> = {
-  'components/Admin/UsersBulkDialog.tsx': 1, // @username under the wrapped name; the Users table lists it
   'components/Board/BoardCell.tsx': 1, // aria-hidden hint
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
   'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
-  'components/Board/ColumnHeader.tsx': 6, // per-pointer header clips with the focus tooltip, and app copy
+  'components/Board/ColumnHeader.tsx': 5, // per-pointer header clips with the focus tooltip, and app copy
   'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
   'components/Board/ColumnStaleChip.tsx': 1, // the column header shows the full column name
   'components/Board/FilterChip.tsx': 1, // chip; the Filter panel lists each filter in full
@@ -208,7 +207,6 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Card/CustomFieldValueDisplay.tsx': 2, // card chip; Custom fields names it in full
   'components/Card/ParentCardPicker.tsx': 2, // same as ChildCardPicker
   'components/Card/TrackChips.tsx': 1, // dimension chip; the card's Custom fields name it
-  'components/Common/Chart.tsx': 1, // chart label
   'components/Common/DemoModeBar.tsx': 1, // demo banner, app copy
   'components/Common/HealthStatusPill.tsx': 1, // status label from a fixed set
   'components/Common/MultiSelectDropdown.tsx': 1, // trigger; opening lists the picked options
@@ -347,7 +345,6 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/CardParentSection.tsx', 'block text-sm text-info hover:underline break-words rounded', 'block text-sm text-info hover:underline truncate rounded'],
   ['components/Board/ColumnHeader.tsx', '<span className="min-w-0 break-words">{column.name}</span>', '<span className="truncate">{column.name}</span>'],
   ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted shrink-0 max-w-[50%] break-all', 'text-xs text-fg-muted truncate'],
-  ['components/Layout/NavDrawer.tsx', 'text-xs text-fg-tertiary break-words">Signed in as', 'text-xs text-fg-tertiary truncate">Signed in as'],
   ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
 ]
 
@@ -418,12 +415,57 @@ describe('truncated names with mixed text stay wrapped (#2883)', () => {
   })
 })
 
-// The blind spot the scan above has: a class held in a variable and passed as `className={cls}`.
-describe('clip classes held in variables (#2747)', () => {
-  it('no `cls` constant that clips sits in a file that also offers a title', () => {
-    const offenders = Object.entries(sources)
-      .filter(([, text]) => /\b(?:const|let) (?:cls|classes|linkClass|linkCls) = [`"][^`"]*(?:\btruncate\b|line-clamp-)/.test(text) && text.includes('title='))
-      .map(([path]) => path)
-    expect(offenders).toEqual([])
-  })
+/**
+ * A clip class outside a `className=` attribute: in a variable, a prop (`labelClassName`) or any other string,
+ * in a file that offers a `title`. The scans above read only `className=`, so `className={cls}` was invisible
+ * to them (#2747). Counted per file with the name it sits under (variable, property or attribute).
+ */
+function clipLiteralsOutsideClassName(): Record<string, string[]> {
+  const found: Record<string, string[]> = {}
+  for (const [path, text] of Object.entries(sources)) {
+    if (!CLIPS.test(text) || !text.includes('title')) continue
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const visit = (node: ts.Node) => {
+      const isText = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+        || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+      if (isText && CLIPS.test(node.text)) {
+        let owner: ts.Node | undefined = node.parent
+        let name = ''
+        let inClassName = false
+        while (owner && !ts.isSourceFile(owner)) {
+          if (ts.isJsxAttribute(owner)) {
+            name = owner.name.getText()
+            inClassName = name === 'className'
+            break
+          }
+          if (ts.isVariableDeclaration(owner) || ts.isPropertyAssignment(owner) || ts.isParameter(owner)) {
+            name = owner.name.getText()
+            break
+          }
+          owner = owner.parent
+        }
+        if (!inClassName) {
+          const key = path.replace('../', '')
+          ;(found[key] ??= []).push(name || '(expression)')
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  return found
+}
+
+// Clip classes held outside `className=` that may stay, each with the name they sit under and the reason.
+const CLIP_LITERALS_ALLOWED: Record<string, string[]> = {
+  'components/Board/LaneFilterPopover.tsx': ['labelClassName', 'labelClassName', 'labelClassName'], // single-select trigger label; opening the menu lists the full options
+  'components/Board/flowMetrics/AnalyticsFilterBar.tsx': ['labelClassName'], // same, analytics filter trigger
+  'components/Board/BoardView.tsx': ['labelClassName'], // same, board filter trigger
+  'components/Card/CustomFieldValueDisplay.tsx': ['clip'], // card chip clip; `wrapFull` swaps it for break-words and Custom fields names it in full
+}
+
+describe('clip classes held outside className (#2747)', () => {
+  it('a clip class in a variable or prop sits only where the text is reachable another way', () => {
+    expect(clipLiteralsOutsideClassName()).toEqual(CLIP_LITERALS_ALLOWED)
+  }, 120_000)
 })
