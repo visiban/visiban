@@ -68,7 +68,7 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
       {/* Reserved box: the height is known before the image loads, so nothing below shifts. */}
       <span className="block h-48 max-w-[360px]">
         {isSafeHttpUrl(fileHref(att)) ? (
-          <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block h-full focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+          <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block h-full cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
             {img}
           </a>
         ) : img}
@@ -100,10 +100,10 @@ export function RichLink({ href, children }: { href?: string; children?: ReactNo
  * step through every image on the card, in Links and files order.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
-export function useInlineImageViewer(attachments: CardAttachment[]) {
+export function useInlineImageViewer(attachments: CardAttachment[], hidden?: ReadonlySet<string>) {
   const [viewerId, setViewerId] = useState<number | null>(null);
   const context = useMemo(() => ({ attachments, onOpen: setViewerId }), [attachments]);
-  const images = viewerImages(attachments);
+  const images = viewerImages(attachments, hidden);
   const viewerIndex = viewerId === null ? -1 : images.findIndex((a) => a.id === viewerId);
   const viewer = viewerIndex >= 0 ? (
     <ImageViewer images={images} index={viewerIndex} onIndex={(i) => setViewerId(images[i].id)} onClose={() => setViewerId(null)} />

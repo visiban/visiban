@@ -436,6 +436,40 @@ describe("LinksAndFiles", () => {
     expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
 
+  it("Rename inside the viewer closes it and opens that image's edit form (#3280)", async () => {
+    setup({ canModifyOthers: true, attachments: [att({ id: 5, filename: "a.png", title: "First" }), att({ id: 6, filename: "b.png" })] });
+    fireEvent.click(await screen.findByRole("button", { name: "View First" }));
+    fireEvent.click(within(screen.getByTestId("image-viewer")).getByRole("button", { name: "Rename" }));
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(within(screen.getByTestId("edit-item-form")).getByLabelText("Title")).toHaveValue("First");
+  });
+
+  it("the image thumbnail shows a zoom-in cursor (#3280)", async () => {
+    setup({ attachments: [att({ id: 5, filename: "a.png", title: "First" })] });
+    expect(await screen.findByRole("button", { name: "View First" })).toHaveClass("cursor-zoom-in");
+  });
+
+  it("a dead image URL shows a message with Download and Open in new tab (#3280)", async () => {
+    setup({ attachments: [att({ id: 5, filename: "a.png", title: "First" })] });
+    fireEvent.click(await screen.findByRole("button", { name: "View First" }));
+    const viewer = screen.getByTestId("image-viewer");
+    fireEvent.error(within(viewer).getByRole("img"));
+    const broken = within(viewer).getByTestId("image-viewer-broken");
+    expect(broken).toHaveTextContent("This image can't be shown.");
+    expect(within(broken).getByRole("link", { name: "Download" })).toBeInTheDocument();
+    expect(within(broken).getByRole("link", { name: "Open in new tab" })).toHaveAttribute("target", "_blank");
+    expect(within(viewer).queryByRole("img")).toBeNull();
+  });
+
+  it("the viewer skips an image pending removal (#3280)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup({ canModifyOthers: true, attachments: [att({ id: 5, filename: "a.png", title: "First" }), att({ id: 6, filename: "b.png", title: "Second" }), att({ id: 7, filename: "c.png", title: "Third" })] });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Second" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "View First" }));
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 2");
+  });
+
   it("edits a file's details through PATCH", async () => {
     vi.mocked(api.updateCardAttachment).mockResolvedValue(att({ title: "Report" }));
     const { props } = setup({ attachments: [att()] });

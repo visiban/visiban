@@ -161,6 +161,16 @@ describe("CommentBody image viewer", () => {
     expect(viewer).toHaveTextContent("other.png 1 of 2");
   });
 
+  it("the inline image link shows a zoom-in cursor (#3280)", () => {
+    expect(open()).toHaveClass("cursor-zoom-in");
+  });
+
+  it("steps the same sequence as Links and files: rows pending removal are skipped (#3280)", () => {
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT, OTHER]} hidden={new Set(["a43"])} />);
+    fireEvent.click(screen.getByRole("link", { name: "shot" }));
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 1");
+  });
+
   it("an image whose url is not http(s) renders without a link and clicking it opens nothing", () => {
     const bad: CardAttachment = { ...SHOT, url: "javascript:alert(1)" };
     render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[bad]} />);

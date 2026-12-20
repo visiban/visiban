@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CardAttachment } from "../../types";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -20,6 +20,9 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const img = images[index];
+  // A dead URL shows a message and the two escape hatches instead of an empty frame (#3280).
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const broken = failedUrl === img.url;
   useEscapeStack(() => { onClose(); return true; }, IMAGE_VIEWER_ESCAPE_PRIORITY);
   // Traps Tab and returns focus to the thumbnail on close.
   useFocusTrap(dialogRef, true);
@@ -45,7 +48,19 @@ export default function ImageViewer({ images, index, onIndex, onClose, onRename 
         </div>
         <div className="flex items-center gap-2 min-h-0">
           <button type="button" className={nav} aria-label="Previous image" aria-disabled={index === 0} onClick={() => { if (index > 0) onIndex(index - 1); }}>‹</button>
-          <img src={img.url} alt={img.title || img.filename} className="min-w-0 flex-1 max-h-[70vh] object-contain" />
+          {broken ? (
+            <div role="alert" data-testid="image-viewer-broken" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 py-10 text-sm text-fg-secondary">
+              <p>This image can't be shown.</p>
+              {isSafeHttpUrl(fileHref(img)) && (
+                <div className="flex gap-2">
+                  <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>
+                  <a href={fileHref(img)} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} inline-flex items-center`}>Open in new tab</a>
+                </div>
+              )}
+            </div>
+          ) : (
+            <img src={img.url} alt={img.title || img.filename} onError={() => setFailedUrl(img.url)} className="min-w-0 flex-1 max-h-[70vh] object-contain" />
+          )}
           <button type="button" className={nav} aria-label="Next image" aria-disabled={index === images.length - 1} onClick={() => { if (index < images.length - 1) onIndex(index + 1); }}>›</button>
         </div>
         {img.description && <p className="text-xs text-fg-secondary break-words">{img.description}</p>}

@@ -3724,7 +3724,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                           ) : (
                           // Plain bodies render exactly as before; markdown ones resolve inline
                           // images against this card's attachments only (#2896).
-                          <CommentBody comment={c} attachments={attachments} />
+                          <CommentBody comment={c} attachments={attachments} hidden={linkRemoval.hidden} />
                           )}
                         </div>
                       </div>
