@@ -28,18 +28,18 @@ async function setUp(page: Page) {
   return completions
 }
 
-/** Walks the tour with its primary button and returns each step's title and body. */
-async function walk(page: Page): Promise<{ title: string; body: string }[]> {
+/** Walks the tour with its primary button and returns each step's counter text, title and body. */
+async function walk(page: Page): Promise<{ counter: string; title: string; body: string }[]> {
   const tooltip = page.getByTestId('tour-tooltip')
   await expect(tooltip).toBeVisible({ timeout: 10_000 })
-  const seen: { title: string; body: string }[] = []
+  const seen: { counter: string; title: string; body: string }[] = []
   for (let i = 0; i < 10; i++) {
     await expect(tooltip).toBeVisible()
     const counter = tooltip.getByText(/^Step \d+ of \d+$/)
     const before = (await counter.textContent()) ?? ''
     const title = (await tooltip.getByRole('heading').textContent()) ?? ''
     const body = (await tooltip.locator('p[id^="tour-body-"]').textContent()) ?? ''
-    seen.push({ title, body })
+    seen.push({ counter: before, title, body })
     const primary = tooltip.getByRole('button', { name: /^(Next|Open card|Done)$/ })
     const label = await primary.textContent()
     await primary.click()
@@ -51,6 +51,13 @@ async function walk(page: Page): Promise<{ title: string; body: string }[]> {
 
 const ORDER = ['Your toolbar', 'Swimlanes group your work', 'Column menu', 'Add a card', 'Open a card', 'Add a comment', 'Filter to focus', 'Every move is recorded']
 
+/** "Step i of n" for i = 1..n in order: a step the list counts but the board cannot show would leave a gap. */
+function expectGaplessCounter(seen: { counter: string }[]) {
+  const counters = seen.map((s) => s.counter)
+  console.log(`tour counters: ${counters.join(' | ')}`)
+  expect(counters).toEqual(seen.map((_, i) => `Step ${i + 1} of ${seen.length}`))
+}
+
 test.describe('onboarding tour refresh — desktop mouse (#975)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -59,10 +66,9 @@ test.describe('onboarding tour refresh — desktop mouse (#975)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const seen = await walk(page)
     const titles = seen.map((s) => s.title)
-    // A step whose target this fixture lacks is passed over; the rest keep their order.
-    expect(titles).toEqual(ORDER.filter((t) => titles.includes(t)))
-    expect(titles).toEqual(expect.arrayContaining(['Your toolbar', 'Swimlanes group your work', 'Column menu', 'Add a card', 'Open a card', 'Add a comment', 'Filter to focus', 'Every move is recorded']))
-    expect(titles.length).toBeLessThanOrEqual(8)
+    // An admin who can comment, with an empty cell and a card: every step, in order, numbered 1 to 8 with no gap.
+    expect(titles).toEqual(ORDER)
+    expectGaplessCounter(seen)
     const all = seen.map((s) => s.body).join(' ')
     expect(all).not.toMatch(/Pan the board|Hold Space/)
     expect(all).toContain('View sets how much each card shows: Comfortable, Standard, or Dense.')
@@ -81,8 +87,9 @@ test.describe('onboarding tour refresh — 390px touch phone (#975, #3261)', () 
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const seen = await walk(page)
     const titles = seen.map((s) => s.title)
-    expect(titles).toEqual(ORDER.filter((t) => titles.includes(t)))
-    expect(titles).toEqual(expect.arrayContaining(['Your toolbar', 'Column menu', 'Add a card', 'Open a card', 'Every move is recorded']))
+    // A phone draws no lane header to spotlight, so the Swimlanes step is not in its list and the count has no gap.
+    expect(titles).toEqual(ORDER.filter((t) => t !== 'Swimlanes group your work'))
+    expectGaplessCounter(seen)
     expect(seen.find((s) => s.title === 'Add a card')!.body).toBe('After the tour, tap + Add card under a lane to add a card there.')
     for (const s of seen) {
       // "press and hold" is a touch gesture, not a key.

@@ -5,7 +5,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
-import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourStep } from "./onboardingTourSteps";
+import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
 function visibleTarget(selector: string): HTMLElement | null {
@@ -81,10 +81,10 @@ interface Props {
   onCloseTourCard?: () => void;
   /** A board admin: the Column menu step says what the admin menu does (#975). */
   canManageColumns?: boolean;
-  /** The toolbar draws its filters; false in Children mode, which leaves the Filters step out (#975). */
-  showsFilters?: boolean;
-  /** The board draws lanes, columns and cards; false in Children and Matrix mode, which drops the grid-bound steps (#975). */
-  showsGrid?: boolean;
+  /** How the board is shown: Children and Matrix mode leave out the steps they draw no target for (#975). */
+  mode?: TourBoardMode;
+  /** The board draws a cell to add a card to (`hasEmptyAddableCell`); false leaves the Add a card step out (#975). */
+  hasAddTarget?: boolean;
 }
 
 /**
@@ -185,15 +185,15 @@ function TourTooltip({
   );
 }
 
-export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, showsFilters = true, showsGrid = true }: Props) {
+export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true }: Props) {
   const phone = useIsPhoneViewport();
   // Built once: the step list (and so "Step N of M") does not change under the user mid-tour.
   const [steps] = useState(() => buildTourSteps({
     canComment: canComment && onOpenTourCard !== undefined,
     canMoveCards,
     canManageColumns,
-    showsFilters,
-    showsGrid,
+    mode,
+    hasAddTarget,
     phone,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));

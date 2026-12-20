@@ -146,6 +146,7 @@ import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionFi
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
+import { hasEmptyAddableCell } from "./onboardingTourSteps";
 import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
 import LensView from "./Lens/LensView";
 import LensConnectionModal from "./LensConnectionModal";
@@ -5036,7 +5037,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         reconnectAttempt={socketReconnectAttempt}
         reconnectingLabel="Offline"
         onRefresh={silentReload}
-        tourStep="live-indicator"
         // The live region lives outside the tabs row, which is aria-hidden and inert while collapsed (#2927).
         liveRegionHost={liveRegionHost}
       />
@@ -6721,10 +6721,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
           canMoveCards={roleCanEditCards(board.current_user_role)}
-          // #975: the column menu's copy is role-specific, and Children mode draws no filters to tour.
+          // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
+          // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).
           canManageColumns={isAdmin}
-          showsFilters={!childrenMode}
-          showsGrid={!childrenMode && !matrixMode}
+          mode={childrenMode ? "children" : matrixMode ? "matrix" : "cards"}
+          hasAddTarget={hasEmptyAddableCell({
+            canEdit,
+            phone: isPhone,
+            columns: board.columns,
+            laneIds: board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id),
+            cards: board.cards,
+            hiddenColumnIds,
+            collapsedColumnIds,
+            collapsedLaneIds: collapsedSwimlaneIds,
+          })}
           // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
           canComment={roleCanComment(board.current_user_role) && !demoMode}
           hasOpenCard={selectedCard != null && selectedCard.id !== tourCardId}

@@ -3,6 +3,7 @@
  * tested and the component file only exports components (fast refresh).
  */
 
+import type { Card, Column } from "../../types";
 import { NO_SAFE_AREA_INSETS, type SafeAreaInsets } from "../../utils/safeAreaInsets";
 
 export interface TourStep {
@@ -36,6 +37,12 @@ export const TOUR_MOVE_PHONE = "choose Move to… from its ⋯ menu";
 /** #975: what "Stale" means, in the words a first-time user needs (the Stale quick filter is on by default). */
 export const TOUR_STALE_MEANING = "Stale marks cards that have sat in one column too long.";
 
+export type TourBoardMode = "cards" | "children" | "matrix";
+
+/** The toolbar step's View sentence: Cards and Matrix mode's View sets card density; Children mode's does not (#975). */
+export const TOUR_VIEW_DENSITY = "Further along, View sets how much each card shows: Comfortable, Standard, or Dense.";
+export const TOUR_VIEW_CHILDREN = "Further along, View picks which lanes this board shows, and whether it shows done cards or only blocked ones.";
+
 export interface TourStepOptions {
   canComment: boolean;
   canMoveCards: boolean;
@@ -44,21 +51,25 @@ export interface TourStepOptions {
   /** A board admin: the column menu renames, changes settings and deletes; anyone else's shows the details. */
   canManageColumns?: boolean;
   /**
-   * The toolbar draws its filters (#975). Children mode has no Filters button and no quick filters, so the Filters
-   * step is left out of the list there, and "Step N of M" counts only steps the board can show.
+   * How the board is shown (#975). Children and Matrix mode draw no lanes, columns or cards, so the lane, column menu,
+   * add-card, open-card and comment steps are left out there and "Step N of M" stays true. Children mode also has no
+   * Filters button and no quick filters, so its Filters step is left out; Matrix draws Filters but not the quick
+   * filters, so its Filters step names Filters only. Children mode's View holds only that mode's options, so its
+   * toolbar step does not name card density.
    */
-  showsFilters?: boolean;
+  mode?: TourBoardMode;
   /**
-   * The board draws its lanes, columns and cards. Children and Matrix mode draw none of them, so the lane, column
-   * menu, add-card, open-card and comment steps are left out and "Step N of M" stays true. Add-card is also left out
-   * only for these modes: whether an empty addable cell exists is not known where the list is built.
+   * The board draws a cell the user can add a card to (#975): on a desktop an empty cell that takes cards (BoardCell's
+   * `isEmptyAddable`, see `hasEmptyAddableCell`), on a phone a lane's + Add card in the column it opens on. False leaves
+   * the Add a card step out, so the tour never counts a step it cannot spotlight.
    */
-  showsGrid?: boolean;
+  hasAddTarget?: boolean;
 }
 
 /**
- * The steps a user sees (#3183, refreshed for 1.3 by #975). At most 8: an editor who can comment gets all of them;
- * someone who cannot add cards has no "Add a card" step, and someone who cannot comment (a viewer, the hosted demo)
+ * The steps a user sees (#3183, refreshed for 1.3 by #975). At most 8: an editor who can comment gets all of them on
+ * a desktop; someone who cannot add cards, or whose board draws no cell to add one to, has no "Add a card" step; a
+ * phone has no "Swimlanes" step, and someone who cannot comment (a viewer, the hosted demo)
  * has no "Add a comment" step and a copy-only card step. Collaborators comment but do not move cards, so their card
  * step leaves moving out.
  *
@@ -68,18 +79,21 @@ export interface TourStepOptions {
  *
  * #3261: on a touch screen or a phone there is no keyboard to press, so no step names a key there.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, showsFilters = true, showsGrid = true }: TourStepOptions): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, mode = "cards", hasAddTarget = true }: TourStepOptions): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
   const keys = !coarsePointer && !phone;
+  const showsGrid = mode === "cards";
   const steps: TourStep[] = [
     {
       // #975: the whole toolbar row (#2926), the tabs at its start (folded into Board ▾ on scroll, #2927) and View.
       id: "toolbar",
       selector: '[data-tour-step="toolbar"]',
       title: "Your toolbar",
-      body: `Board, Summary, and Analytics start this row: each is a different view of the same work. ${phone ? "" : "When you scroll down, they fold into Board ▾. "}Further along, View sets how much each card shows: Comfortable, Standard, or Dense.`,
+      // Children mode's View holds only its own options (lanes, planned, done and blocked cards), no density.
+      body: `Board, Summary, and Analytics start this row: each is a different view of the same work. ${phone ? "" : "When you scroll down, they fold into Board ▾. "}${mode === "children" ? TOUR_VIEW_CHILDREN : TOUR_VIEW_DENSITY}`,
     },
-    ...(showsGrid ? [{
+    // A phone draws one column with its lanes as bands and no lane header to spotlight, so the step is left out there.
+    ...(showsGrid && !phone ? [{
       // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label. #3124: Collapse
       // all, lane sort and Go to lane have one home, the toolbar's Lanes menu, so the step names it.
       id: "swimlane",
@@ -87,8 +101,8 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       title: "Swimlanes group your work",
       // A coarse pointer has no hover or keyboard (frontend/CLAUDE.md), so the C hint is for a mouse only.
       body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${keys ? ", or press C while hovering it" : ""}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
-    },
-    {
+    }] satisfies TourStep[] : []),
+    ...(showsGrid ? [{
       // #975 (#965): the column menu. On a desktop with a mouse its ⋮ shows on hover, so the step spotlights the header.
       id: "column-menu",
       selector: '[data-tour-step="column-menu"]',
@@ -96,7 +110,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       // The tour shield catches every pointer event, so the copy says what to do after the tour (#975).
       body: `${phone ? `After the tour, tap ${canManageColumns ? "Column actions" : "Column details"} at the top of a column. It` : coarsePointer ? "After the tour, tap the ⋮ next to a column's name. It" : "After the tour, point at a column's name to show its ⋮ menu. It"} ${canManageColumns ? "lets you rename the column, change its settings, or delete it." : "opens the column's details."}`,
     }] satisfies TourStep[] : []),
-    ...(showsGrid && canMoveCards
+    ...(showsGrid && canMoveCards && hasAddTarget
       ? [{
           // #975 (#962): the empty-cell affordance; on a phone, a lane's + Add card.
           id: "add-card",
@@ -136,16 +150,18 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           shield: true,
         } satisfies TourStep]
       : []),
-    ...(showsFilters
-      ? [{
+    ...(mode === "children"
+      ? []
+      : [{
           // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match
-          // in document order, so the quick filters win and Filters is the fallback where they are not drawn (Matrix).
+          // in document order, so the quick filters win; Matrix draws only Filters, and its copy names only that.
           id: "filters",
           selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
           title: "Filter to focus",
-          body: `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`,
-        } satisfies TourStep]
-      : []),
+          body: mode === "matrix"
+            ? `Filters narrows the board by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`
+            : `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`,
+        } satisfies TourStep]),
     {
       // #975: Live folded in here (it sits next to Activity in the header; on a phone, in the toolbar row).
       id: "history",
@@ -155,6 +171,35 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
     },
   ];
   return steps;
+}
+
+/**
+ * Whether the board draws a cell the tour's Add a card step can spotlight (#975), from the same predicate the cells use.
+ * On a desktop that is BoardCell's `isEmptyAddable`: a cell with no cards, in a column that takes new cards, in a lane
+ * drawn expanded and a column drawn neither hidden nor collapsed. On a phone it is PhoneBoard's `canAdd`: the column
+ * the phone opens on (the first by position) takes new cards and at least one lane is drawn, so its + Add card shows.
+ */
+export function hasEmptyAddableCell({ canEdit, phone, columns, laneIds, cards, hiddenColumnIds, collapsedColumnIds, collapsedLaneIds }: {
+  canEdit: boolean;
+  phone: boolean;
+  /** The board's columns; hidden ones are skipped here. */
+  columns: readonly Pick<Column, "id" | "position" | "allow_card_creation">[];
+  /** The lanes the board draws, in any order. */
+  laneIds: readonly number[];
+  cards: readonly Pick<Card, "column" | "swimlane">[];
+  hiddenColumnIds: ReadonlySet<number>;
+  collapsedColumnIds: ReadonlySet<number>;
+  collapsedLaneIds: ReadonlySet<number>;
+}): boolean {
+  if (!canEdit || laneIds.length === 0) return false;
+  const shown = columns.filter((c) => !hiddenColumnIds.has(c.id));
+  if (phone) {
+    const first = [...shown].sort((a, b) => a.position - b.position)[0];
+    return !!first?.allow_card_creation;
+  }
+  const filled = new Set(cards.map((c) => `${c.column}:${c.swimlane}`));
+  return shown.some((col) => col.allow_card_creation && !collapsedColumnIds.has(col.id)
+    && laneIds.some((lane) => !collapsedLaneIds.has(lane) && !filled.has(`${col.id}:${lane}`)));
 }
 
 const TOOLTIP_WIDTH = 320;

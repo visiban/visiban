@@ -21,8 +21,8 @@ export function subColumnsTip(columnName: string, stepNames: readonly string[]):
 
 /**
  * First-meet tip, tracks. Not the canvas sentence ("Rows on this board are tracks … Each card belongs to one of
- * them"): a track here belongs to a column and every card in it carries each track as open or done, so the tip says
- * that (#3200 report; the canvas row is left for the owner).
+ * them"): the canvas describes tracks as rows, while the code builds them per column and every card in that column
+ * carries each track as open or done, so the tip says that. Which wording is right is an open question on #3200.
  */
 export function tracksTip(columnName: string, trackNames: readonly string[]): string {
   return `${columnName} has ${trackNames.length === 1 ? "a track" : "tracks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
@@ -31,7 +31,8 @@ export function tracksTip(columnName: string, trackNames: readonly string[]): st
 /**
  * First-meet tip, entry requirements: "Review asks for Design link before a card can enter. If one is missing,
  * you'll see it when you pick the card up." Without a field name to show (a rule on a field this person cannot
- * see), the sentence stays true without one.
+ * see), the sentence stays true without one. The canvas puts an article before the field ("a Design link"); the tip
+ * leaves it out on purpose, because no article reads right before every field name ("a Notes", "a Estimate").
  */
 export function entryRequirementsTip(columnName: string, fieldNames: readonly string[]): string {
   const what = fieldNames.length > 0 ? listNames(fieldNames) : "some fields";

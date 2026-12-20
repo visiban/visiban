@@ -23,7 +23,7 @@ vi.mock('../api/auth', () => ({
 
 import React from 'react'
 import OnboardingTour from '../components/Board/OnboardingTour'
-import { buildTourSteps, placeTooltip, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH, TOUR_STALE_MEANING } from '../components/Board/onboardingTourSteps'
+import { buildTourSteps, hasEmptyAddableCell, placeTooltip, TOUR_VIEW_CHILDREN, TOUR_VIEW_DENSITY, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH, TOUR_STALE_MEANING } from '../components/Board/onboardingTourSteps'
 import { readSafeAreaInsets } from '../utils/safeAreaInsets'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
@@ -298,8 +298,9 @@ describe('OnboardingTour — retargeted steps (#3122, #3123)', () => {
   it('leaves the Filters step out where the toolbar draws no filters (Children mode, #975)', async () => {
     const bar = add('toolbar', 50)
     try {
-      render(<OnboardingTour onComplete={() => {}} showsFilters={false} />)
-      expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+      render(<OnboardingTour onComplete={() => {}} mode="children" />)
+      // A viewer in Children mode: the toolbar and the history, no grid steps and no Filters.
+      expect(screen.getByText('Step 1 of 2')).toBeTruthy()
     } finally {
       bar.remove()
     }
@@ -361,7 +362,9 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
   it('on a phone the move clause names Move to… only, with no drag (#3231)', async () => {
     phoneViewport.on = true
     member()
-    await toCardStep()
+    // A phone has no Swimlanes step, so one Next passes the toolbar (and the targetless column and add-card steps).
+    fireEvent.click(screen.getByText('Next'))
+    await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
     expect(document.body.textContent).toContain(`To change its status, ${TOUR_MOVE_PHONE}.`)
     expect(screen.queryByText(/drag/)).toBeNull()
   })
@@ -727,24 +730,48 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
     for (const o of all) {
       const text = buildTourSteps(o).map((s) => `${s.title} ${s.body}`).join(' ')
       expect(text).toContain(TOUR_STALE_MEANING)
+      for (const mode of ['children', 'matrix'] as const) {
+        expect(buildTourSteps({ ...o, mode }).map((s) => `${s.title} ${s.body}`).join(' ')).not.toMatch(/entry requirement|sub-column|track|dimension|commitment point|Children|Matrix|Stale/i)
+      }
       expect(text).not.toMatch(/entry requirement|sub-column|track|dimension|commitment point|Children|Matrix/i)
     }
   })
 
   it('leaves Filters out when the toolbar draws none (Children mode)', () => {
-    expect(buildTourSteps({ ...all[0], showsFilters: false }).map((s) => s.id)).not.toContain('filters')
+    expect(buildTourSteps({ ...all[0], mode: 'children' }).map((s) => s.id)).not.toContain('filters')
   })
 
-  it('Children and Matrix mode keep only steps with a target, and the numbering stays contiguous (#975)', () => {
-    const matrix = buildTourSteps({ ...all[0], showsGrid: false })
-    expect(matrix.map((s) => s.id)).toEqual(['toolbar', 'filters', 'history'])
-    const children = buildTourSteps({ ...all[0], showsGrid: false, showsFilters: false })
-    expect(children.map((s) => s.id)).toEqual(['toolbar', 'history'])
-    for (const steps of [matrix, children]) {
-      const ids = steps.map((s) => s.id)
-      for (const gone of ['swimlane', 'column-menu', 'add-card', 'open-card', 'comment-composer']) expect(ids).not.toContain(gone)
-      expect(steps.map((_, i) => `Step ${i + 1} of ${steps.length}`).at(-1)).toBe(`Step ${steps.length} of ${steps.length}`)
-    }
+  it('Children and Matrix mode keep only steps with a target (#975)', () => {
+    expect(buildTourSteps({ ...all[0], mode: 'matrix' }).map((s) => s.id)).toEqual(['toolbar', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[0], mode: 'children' }).map((s) => s.id)).toEqual(['toolbar', 'history'])
+  })
+
+  it('a phone has no Swimlanes step: it draws no lane header to spotlight (#975)', () => {
+    expect(buildTourSteps({ ...all[0], phone: true }).map((s) => s.id)).toEqual(['toolbar', 'column-menu', 'add-card', 'open-card', 'comment-composer', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[2], phone: true }).map((s) => s.id)).toEqual(['toolbar', 'column-menu', 'open-card', 'filters', 'history'])
+    expect(buildTourSteps({ ...all[0], coarsePointer: true }).map((s) => s.id)).toContain('swimlane')
+  })
+
+  it('leaves Add a card out where the board draws no cell to add to (#975)', () => {
+    expect(buildTourSteps({ ...all[0], hasAddTarget: false }).map((s) => s.id)).not.toContain('add-card')
+    expect(buildTourSteps({ ...all[0], hasAddTarget: false, phone: true }).map((s) => s.id)).not.toContain('add-card')
+    expect(buildTourSteps({ ...all[0], hasAddTarget: true }).map((s) => s.id)).toContain('add-card')
+  })
+
+  it("Children mode's toolbar step names that mode's View options, not card density (#975)", () => {
+    const toolbar = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'toolbar')!.body
+    expect(toolbar({ ...all[0], mode: 'children' })).toBe('Board, Summary, and Analytics start this row: each is a different view of the same work. When you scroll down, they fold into Board ▾. Further along, View picks which lanes this board shows, and whether it shows done cards or only blocked ones.')
+    expect(toolbar({ ...all[0], mode: 'children' })).not.toMatch(/Comfortable|Dense/)
+    expect(toolbar({ ...all[0], mode: 'children', phone: true })).toBe(`Board, Summary, and Analytics start this row: each is a different view of the same work. ${TOUR_VIEW_CHILDREN}`)
+    expect(toolbar({ ...all[0], mode: 'matrix' })).toContain(TOUR_VIEW_DENSITY)
+    expect(toolbar(all[0])).toContain(TOUR_VIEW_DENSITY)
+  })
+
+  it("Matrix mode's Filters step names Filters only, since Matrix draws no quick filters (#975)", () => {
+    const filters = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'filters')!.body
+    expect(filters({ ...all[0], mode: 'matrix' })).toBe('Filters narrows the board by assignee, label, or due date; press F to show or hide the filter bar.')
+    expect(filters({ ...all[0], mode: 'matrix', coarsePointer: true })).toBe('Filters narrows the board by assignee, label, or due date.')
+    expect(filters(all[0])).toBe(`Overdue, Stale, and Due soon narrow the board in one click. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date; press F to show or hide the filter bar.`)
   })
 
   it('a phone never hears about Board ▾ or Live, which it does not draw; other devices still do', () => {
@@ -767,5 +794,127 @@ describe('buildTourSteps move clause (#3231)', () => {
     expect(body({ ...base, coarsePointer: true })).toContain(`To change its status, ${TOUR_MOVE_TOUCH}.`)
     expect(body(base)).toContain(`To change its status, ${TOUR_MOVE_MOUSE}.`)
     expect(body({ ...base, phone: true })).not.toMatch(/drag/)
+  })
+})
+
+describe('hasEmptyAddableCell (#975)', () => {
+  const col = (id: number, position: number, allow = true) => ({ id, position, allow_card_creation: allow })
+  const base = {
+    canEdit: true,
+    phone: false,
+    columns: [col(1, 0), col(2, 1)],
+    laneIds: [10, 11],
+    cards: [{ column: 1, swimlane: 10 }, { column: 2, swimlane: 10 }, { column: 1, swimlane: 11 }],
+    hiddenColumnIds: new Set<number>(),
+    collapsedColumnIds: new Set<number>(),
+    collapsedLaneIds: new Set<number>(),
+  }
+
+  it('is true while an expanded lane has an empty cell in a column that takes cards', () => {
+    expect(hasEmptyAddableCell(base)).toBe(true)
+  })
+  it('is false for someone who cannot add cards, or with no lanes drawn', () => {
+    expect(hasEmptyAddableCell({ ...base, canEdit: false })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, laneIds: [] })).toBe(false)
+  })
+  it('is false when every empty cell is in a column that turns card creation off', () => {
+    expect(hasEmptyAddableCell({ ...base, columns: [col(1, 0), col(2, 1, false)] })).toBe(false)
+  })
+  it('is false when every empty cell is in a collapsed lane, a collapsed column or a hidden column', () => {
+    expect(hasEmptyAddableCell({ ...base, collapsedLaneIds: new Set([11]) })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, collapsedColumnIds: new Set([2]) })).toBe(false)
+    expect(hasEmptyAddableCell({ ...base, hiddenColumnIds: new Set([2]) })).toBe(false)
+  })
+  it('is false when every cell has a card', () => {
+    expect(hasEmptyAddableCell({ ...base, cards: [...base.cards, { column: 2, swimlane: 11 }] })).toBe(false)
+  })
+  it('on a phone follows the column the phone opens on (the first shown by position): its + Add card needs no empty cell', () => {
+    const full = { ...base, phone: true, cards: [...base.cards, { column: 2, swimlane: 11 }] }
+    expect(hasEmptyAddableCell(full)).toBe(true)
+    expect(hasEmptyAddableCell({ ...full, columns: [col(1, 1), col(2, 0, false)] })).toBe(false)
+    expect(hasEmptyAddableCell({ ...full, columns: [col(1, 0, false), col(2, 1)], hiddenColumnIds: new Set([1]) })).toBe(true)
+  })
+})
+
+// #975: the counter the user reads, from the mounted tour, for each role, device and mode. A step the list counts but
+// the board does not draw would show as a gap here ("Step 1 of 8", then "Step 3 of 8").
+describe('OnboardingTour counter has no gaps (#975)', () => {
+  const els: HTMLElement[] = []
+  const add = (attrs: Record<string, string>, top: number) => {
+    const el = document.createElement('div')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.getBoundingClientRect = () => ({ top, left: 10, bottom: top + 20, right: 200, width: 190, height: 20, x: 10, y: top, toJSON: () => {} }) as DOMRect
+    document.body.appendChild(el)
+    els.push(el)
+    return el
+  }
+  /** What each board draws: the phone board has no lane header, Children no grid or filters, Matrix only Filters. */
+  const drawBoard = (board: 'desktop' | 'phone' | 'matrix' | 'children') => {
+    add({ 'data-tour-step': 'toolbar' }, 10)
+    if (board === 'desktop') add({ 'data-tour-step': 'swimlane' }, 100)
+    if (board === 'desktop' || board === 'phone') {
+      add({ 'data-tour-step': 'column-menu' }, 60)
+      add({ 'data-tour-step': 'add-card' }, 150)
+      add({ 'data-tour-step': 'card', 'data-card-id': '42' }, 200)
+      add({ 'data-tour-step': 'quick-filters' }, 40)
+    }
+    if (board === 'matrix') add({ 'data-tour-step': 'filter' }, 40)
+    add({ 'data-tour-step': 'history' }, 30)
+  }
+  const openComposer = () => {
+    const sheet = add({ 'data-testid': 'card-detail-dialog', 'data-sheet-mode': 'docked' }, 0)
+    const box = document.createElement('div')
+    box.setAttribute('data-tour-step', 'comment-composer')
+    box.getBoundingClientRect = () => ({ top: 660, left: 504, bottom: 750, right: 1004, width: 500, height: 90, x: 504, y: 660, toJSON: () => {} }) as DOMRect
+    sheet.appendChild(box)
+    return true
+  }
+  afterEach(() => {
+    phoneViewport.on = false
+    els.splice(0).forEach((el) => el.remove())
+  })
+
+  /** Walks the mounted tour with its primary button and returns every counter it showed, in order. */
+  const counters = async (props: Partial<React.ComponentProps<typeof OnboardingTour>>) => {
+    render(<OnboardingTour onComplete={() => {}} canMoveCards canComment onOpenTourCard={() => openComposer()} onCloseTourCard={() => {}} {...props} />)
+    const seen: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const text = await screen.findByText(/^Step \d+ of \d+$/)
+      seen.push(text.textContent!)
+      const primary = screen.getByRole('button', { name: /^(Next|Open card|Done)$/ })
+      const label = primary.textContent
+      fireEvent.click(primary)
+      if (label === 'Done') break
+      await waitFor(() => expect(screen.queryByText(seen[seen.length - 1])).toBeNull())
+    }
+    return seen
+  }
+  const gapless = (n: number) => Array.from({ length: n }, (_, i) => `Step ${i + 1} of ${n}`)
+
+  it('an editor on a desktop: 8 steps, 1 to 8', async () => {
+    drawBoard('desktop')
+    expect(await counters({ canManageColumns: true })).toEqual(gapless(8))
+  })
+  it('an editor on a phone: 7 steps, 1 to 7 (no Swimlanes step)', async () => {
+    phoneViewport.on = true
+    drawBoard('phone')
+    expect(await counters({})).toEqual(gapless(7))
+  })
+  it('a viewer on a phone: 5 steps, 1 to 5', async () => {
+    phoneViewport.on = true
+    drawBoard('phone')
+    expect(await counters({ canComment: false, canMoveCards: false })).toEqual(gapless(5))
+  })
+  it('Matrix mode: 3 steps, 1 to 3', async () => {
+    drawBoard('matrix')
+    expect(await counters({ mode: 'matrix' })).toEqual(gapless(3))
+  })
+  it('Children mode: 2 steps, 1 to 2', async () => {
+    drawBoard('children')
+    expect(await counters({ mode: 'children' })).toEqual(gapless(2))
+  })
+  it('an editor whose board has no empty cell to add to: 7 steps, 1 to 7', async () => {
+    drawBoard('desktop')
+    expect(await counters({ hasAddTarget: false })).toEqual(gapless(7))
   })
 })
