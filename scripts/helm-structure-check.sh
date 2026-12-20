@@ -2790,6 +2790,15 @@ check_share_cache_and_rollout() {
     fail "shareBoardCacheTtlSeconds=-5 does not render SHARE_BOARD_CACHE_TTL_SECONDS=\"-5\": ${got:-<none>}"; bad=1
   fi
 
+  got="$(backend_env_value DIMENSION_MATRIX_CACHE_TTL_SECONDS)"
+  if [ -n "$got" ]; then
+    fail "DIMENSION_MATRIX_CACHE_TTL_SECONDS renders by default, expected absent: $got"; bad=1
+  fi
+  got="$(backend_env_value DIMENSION_MATRIX_CACHE_TTL_SECONDS --set backend.settings.dimensionMatrixCacheTtlSeconds=0)"
+  if ! grep -qE '^deployment/backend=0$' <<< "$got"; then
+    fail "dimensionMatrixCacheTtlSeconds=0 does not render DIMENSION_MATRIX_CACHE_TTL_SECONDS=\"0\": ${got:-<none>}"; bad=1
+  fi
+
   out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backendAutoscaling.enabled=true 2>&1)" || {
     fail "backendAutoscaling.enabled=true does not render: $out"; out=""; bad=1; }
   if [ -n "$out" ]; then

@@ -6,6 +6,7 @@ computes cells for its own rows only. These tests pin that a cached page is
 byte-identical to a full recompute, that a board write invalidates it, that
 one viewer's snapshot is never read by another, and that page 1 never reads it.
 """
+import pickle
 from datetime import timedelta
 from unittest import mock
 
@@ -237,6 +238,19 @@ class AbsentViewerAndOutageTests(_CacheBase):
         get.assert_not_called()
         set_.assert_not_called()
 
+    def test_viewer_without_user_or_with_unknown_role_means_no_cache(self):
+        """#1075: a viewer that does not name a user and a known role neither reads nor writes."""
+        for viewer in (None, (1, None), (1, "superuser"), (1, ""), (1,)):
+            with self.subTest(viewer=viewer), \
+                    mock.patch.object(dimension_matrix.cache, "get") as get, \
+                    mock.patch.object(dimension_matrix.cache, "set") as set_:
+                first = dimension_matrix.matrix_for_viewer(self.board, self._parsed(page_size="4"), viewer=viewer)
+                dimension_matrix.matrix_for_viewer(
+                    self.board, self._parsed(page_size="4", cursor=first["next_cursor"]), viewer=viewer,
+                )
+            get.assert_not_called()
+            set_.assert_not_called()
+
     def test_cache_outage_fails_open_to_a_recompute(self):
         params = self.params(PARAM_SETS[0])
         with override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS=0):
@@ -252,3 +266,89 @@ class AbsentViewerAndOutageTests(_CacheBase):
     @override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS="not a number")
     def test_bad_ttl_reads_as_the_default(self):
         self.assertEqual(dimension_matrix._cache_ttl(), dimension_matrix.DEFAULT_CACHE_TTL_SECONDS)
+
+
+class SnapshotStorageTests(_CacheBase):
+    def _stored(self, **params):
+        """The (key, snapshot) pairs ``cache.set`` received during a page-1 read."""
+        with mock.patch.object(dimension_matrix.cache, "set", wraps=dimension_matrix.cache.set) as set_:
+            self.get(**params)
+        return [(c.args[0], c.args[1]) for c in set_.call_args_list if c.args[0].startswith("dimension_matrix:")]
+
+    def test_a_one_page_result_stores_nothing(self):
+        self.assertEqual(self._stored(page_size=50), [])
+        # Exactly page_size matched rows is still one page.
+        self.assertEqual(self._stored(page_size=14), [])
+        self.assertEqual(len(self._stored(page_size=13)), 1)
+
+    def test_snapshot_holds_only_sort_keys_and_stays_small(self):
+        stored = self._stored(page_size=4, **self.params(PARAM_SETS[0]))
+        self.assertEqual(len(stored), 1)
+        snapshot = stored[0][1]
+        for key in snapshot["keys"]:
+            self.assertIsInstance(key, tuple)
+            self.assertTrue(all(isinstance(part, int) for part in key), key)
+        # Measured 641 bytes at 14 cards (2x bound); the bound leaves room for ids and sort keys, not for cell data.
+        self.assertLess(len(pickle.dumps(snapshot)), 1300)
+
+    def test_snapshot_size_is_per_card_not_per_cell(self):
+        now = timezone.now()
+        for i in range(300):
+            self.card(f"B{i}", sec=("Pending", now), fit=("Yes", now))
+        stored = self._stored(page_size=4)
+        size = len(pickle.dumps(stored[0][1]))
+        # Measured 4956 bytes at 314 cards (2x bound): ids and sort keys only.
+        self.assertLess(size, 10000)
+        self.assertNotIn(b"Pending", pickle.dumps(stored[0][1]))
+
+
+class CursorAuthorizationTests(_CacheBase):
+    def setUp(self):
+        super().setUp()
+        self.member = User.objects.create_user(username="member2745", password="pass")
+        self.membership = BoardMembership.objects.create(
+            board=self.board, user=self.member, role=BoardMembership.Role.MEMBER,
+        )
+        self.member_client = APIClient()
+        self.member_client.force_authenticate(self.member)
+        self.params_ = self.params(PARAM_SETS[0])
+
+    def test_a_removed_member_gets_404_on_a_cursor_page_with_a_warm_snapshot(self):
+        first = self.member_client.get(self.url, {"page_size": 4, **self.params_}).data
+        warm = self.member_client.get(self.url, {"page_size": 4, "cursor": first["next_cursor"], **self.params_})
+        self.assertEqual(warm.status_code, 200)
+        self.membership.delete()
+        gone = self.member_client.get(self.url, {"page_size": 4, "cursor": first["next_cursor"], **self.params_})
+        self.assertEqual(gone.status_code, 404)
+
+    def test_a_role_downgrade_does_not_read_the_old_snapshot(self):
+        first = self.member_client.get(self.url, {"page_size": 4, **self.params_}).data
+        CustomFieldValue.objects.filter(field_definition=self.sec).update(value="Approved")  # no broadcast
+        self.membership.role = BoardMembership.Role.VIEWER
+        self.membership.save(update_fields=["role"])
+        after = self.member_client.get(self.url, {"page_size": 4, "cursor": first["next_cursor"], **self.params_}).data
+        self.assertNotEqual(after["counts"], first["counts"])
+
+    def test_two_users_on_one_board_get_distinct_keys(self):
+        dims = dimension_matrix.board_dimensions(self.board)
+        p = dimension_matrix.parse_params(QueryDict(mutable=True), dims=dims)
+        clock = (timezone.now(), timezone.localdate(), timedelta(days=5))
+        a = dimension_matrix.snapshot_key(self.board, p, (self.admin.pk, "admin"), clock, 1)
+        b = dimension_matrix.snapshot_key(self.board, p, (self.member.pk, "admin"), clock, 1)
+        self.assertNotEqual(a, b)
+
+    def test_archiving_between_pages_makes_page_two_consistent(self):
+        first = self.get(page_size=4, **self.params_).data
+        # The page-2 ids as they stand before the archive (fresh, cache off).
+        with override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS=0):
+            before = self.get(page_size=4, cursor=first["next_cursor"], **self.params_).data
+        victim = before["rows"][0]["id"]
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(f"/api/v1/boards/{self.board.pk}/cards/{victim}/archive/")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        after = self.get(page_size=4, cursor=first["next_cursor"], **self.params_).data
+        with override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS=0):
+            fresh = self.get(page_size=4, cursor=first["next_cursor"], **self.params_).data
+        self.assertEqual(after, fresh)
+        self.assertEqual(after["total"], first["total"] - 1)
+        self.assertNotIn(victim, [r["id"] for r in after["rows"]])

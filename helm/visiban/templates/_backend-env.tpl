@@ -371,6 +371,15 @@ test for a missing key with kindIs "invalid", never truthiness.
   value: {{ $ctx.Values.backend.settings.shareBoardCacheTtlSeconds | int | toString | quote }}
 {{- end }}
 {{- /*
+Dimension matrix snapshot window (#2745). Same contract as the share cache above:
+unset (null) renders nothing (backend default 120), 0 or negative is a real
+setting that turns the cache off, so test with kindIs "invalid".
+*/}}
+{{- if not (kindIs "invalid" $ctx.Values.backend.settings.dimensionMatrixCacheTtlSeconds) }}
+- name: DIMENSION_MATRIX_CACHE_TTL_SECONDS
+  value: {{ $ctx.Values.backend.settings.dimensionMatrixCacheTtlSeconds | int | toString | quote }}
+{{- end }}
+{{- /*
 Extra outbound-TLS roots (#3001). Only with the mount (visiban.outboundCA.volume
 and .volumeMount, in every pod that includes this block): settings.py refuses
 to start when the named file is missing.

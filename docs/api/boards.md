@@ -4158,13 +4158,21 @@ list, a non-numeric id, or more than 100 ids is also a `400`, with
 `lane must be a list of ids.` (naming the parameter). These filters add no
 queries, so the query count stays flat.
 
-Since 1.3 (#2745), a request with a `cursor` is served from the order, `counts`,
-`groups` and `total` that the same user's first page (the request without a
-`cursor`, same other parameters) computed, kept for up to
-`DIMENSION_MATRIX_CACHE_TTL_SECONDS` (default 120): only the page's own rows
-are read. A request without a `cursor` always reads current data. Any change on
-the board (a card, a value, a plan, a field) discards the kept result, so the
-next page is computed from current data. The response is the same either way.
+**Cursor pages (*since 1.3*, #2745).** A request with a `cursor` reads the order,
+`counts`, `groups` and `total` that your own first page computed, plus fresh cells for
+its own rows. Page 1 (no `cursor`) always recomputes from current data.
+
+- **Scope:** the snapshot is per user and role, and keyed on every parameter except
+  `page_size` and `cursor`. Nobody else's request reads it.
+- **Freshness:** a write that broadcasts a board event discards it, so the next page
+  recomputes. A change that does not (a write outside the board's event stream) and
+  time-based filters such as `Stale` and the `due` presets can lag by up to
+  `DIMENSION_MATRIX_CACHE_TTL_SECONDS` (default `120`; `0` turns the cache off).
+- **Consistency:** pages can reflect the matched set as of page 1. A card archived or
+  deleted since then drops out of the page; `total` can then exceed the rows you
+  receive.
+- **Unchanged:** response shape and cursor semantics. A cache failure falls back to
+  a full recompute, never an error.
 
 **Response `200 OK`**
 
@@ -4240,13 +4248,15 @@ choice has no mapped resolution, or a choice since removed, is `open`.
 | `400 Bad Request` | `{"detail": "...", "code": "invalid_query_param"}` | A malformed or empty parameter, an unknown `sort`, `group` or resolution, the same field twice in `seg`, a field id that is not a dimension field of this board, `page_size` outside 1 to 200, a `search` with a NUL character, or a `cursor` this endpoint did not issue |
 | `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
 | `404 Not Found` | `{"detail": "..."}` | No such board, or no access |
+| `429 Too Many Requests` | `{"detail": "Request was throttled. ...", "code": "throttled"}`, `Retry-After` header | Throttle scope `dimension_matrix`: 60 requests per minute per user in production. Cursor pages count too. |
 
 **Cost.** A fixed number of queries whatever the page size or card count: the
 board and your role, the dimension fields, columns, lanes, lane exceptions,
 entry requirements, cards, dimension values and plans (plus one child count
 query on a board whose cards can have children). The whole filtered set is
 ordered and counted in memory, so the work grows with the board's live cards
-times its dimension fields.
+times its dimension fields. A cursor page served from a snapshot reads only its own
+rows' values and plans.
 
 ## Public share endpoint
 

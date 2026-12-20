@@ -47,7 +47,7 @@ from rest_framework.fields import DateTimeField
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 
 from ..models import (
-    Card, CardDimensionPlan, CardParentLink, Column, ColumnEntryRequirement, CustomFieldDefinition,
+    BoardMembership, Card, CardDimensionPlan, CardParentLink, Column, ColumnEntryRequirement, CustomFieldDefinition,
     CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
 from ..card_signals import blocked_q, overdue_signal_q, planned_link_exists, signal_today
@@ -750,10 +750,18 @@ def snapshot_key(board, p, viewer, clock, version):
     return f"dimension_matrix:{board.pk}:{version}:{digest}"
 
 
+def _cacheable_viewer(viewer):
+    """A viewer names a user and a known board role, else nothing is cached (#1075)."""
+    return (
+        viewer is not None and len(viewer) == 2 and viewer[0] is not None
+        and viewer[1] in BoardMembership.Role.values
+    )
+
+
 def _read_snapshot(board, p, viewer, clock):
     """``(key, snapshot)``: the cached snapshot or None, and the key to store a
     fresh one under (None: do not store)."""
-    if viewer is None or viewer[0] is None or _cache_ttl() <= 0:
+    if not _cacheable_viewer(viewer) or _cache_ttl() <= 0:
         return None, None
     try:
         key = snapshot_key(board, p, viewer, clock, share_cache.board_version(board.pk))
@@ -790,7 +798,9 @@ def matrix_for_viewer(board, request_params, *, viewer=None):
     key, snapshot = _read_snapshot(board, p, viewer, clock)
     if snapshot is None:
         snapshot, matched = _snapshot(p, ctx, _entries(board, p, ctx, clock))
-        _write_snapshot(board, key, snapshot)
+        # A result that fits on page 1 has no cursor page to serve: store nothing.
+        if len(snapshot["keys"]) > p["page_size"]:
+            _write_snapshot(board, key, snapshot)
         by_id = {e["id"]: e for e in matched}
     else:
         by_id = None
