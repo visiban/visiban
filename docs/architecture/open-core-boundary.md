@@ -67,8 +67,8 @@ A feature is an enterprise candidate only when a small team can work without it 
 | Service account tokens (not tied to a user) and org-level token policy | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17, enterprise #73 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
 | SCIM directory sync / JIT provisioning | Enterprise | Identity management at scale; invite links cover OSS onboarding | #714 |
-| Automation rules on one board (if/then triggers) | OSS (not built yet) | A small team sees simple rules as a missing basic. Reversed from Enterprise on 2026-12-20. See [Automation rules (split)](#automation-rules-split) | #3263, #463 |
-| Automation operations layer (cross-board rules, organization-wide policy, execution audit, guaranteed runs) | Enterprise | Control and reliability across many teams; single-board rules work without it. See [Automation rules (split)](#automation-rules-split) | #3263, enterprise #69 |
+| Automation rules at site, group and board level, with durable runs (if/then triggers) | OSS (not built yet) | A small team sees rules it can rely on as a missing basic. Reversed from Enterprise on 2026-12-20. See [Automation rules (split)](#automation-rules-split) | #3263, #463 |
+| Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards) | Enterprise | Control and proof across many teams; OSS automation works without it. See [Automation rules (split)](#automation-rules-split) | #3263, enterprise #69 |
 | IP allowlisting | Enterprise | Organization-scale access control | enterprise #7 |
 | Custom RBAC roles | Enterprise | Granular permissions beyond admin/member/viewer | enterprise #6 |
 | SLA tracking and aging alerts | Enterprise | Advanced time-tracking; small teams use cycle time data in OSS | enterprise #10 |
@@ -92,7 +92,7 @@ A feature is an enterprise candidate only when a small team can work without it 
 
 ### Everyday conveniences (OSS)
 
-**Decision (2026-12-20).** Recurring cards, Slack and Teams messages, Google Calendar sync, creating cards by email, and intake forms are OSS. So are automation rules on one board, which have [their own ruling](#automation-rules-split). All were listed as Enterprise before.
+**Decision (2026-12-20).** Recurring cards, Slack and Teams messages, Google Calendar sync, creating cards by email, and intake forms are OSS. So are automation rules at every level, which have [their own ruling](#automation-rules-split). All were listed as Enterprise before.
 
 **Why:** a small team can work without each of them, so the first question alone let them through as Enterprise. But a small team sees them as missing basics, and charging for them would be a hassle rather than a fair trade. Being a third-party integration is not by itself a reason for a feature to be Enterprise.
 
@@ -106,13 +106,23 @@ A feature is an enterprise candidate only when a small team can work without it 
 
 ### Automation rules (split)
 
-**Decision (#3263, 2026-12-20).** When automation is built, basic rules on one board are OSS. The operations layer around them is Enterprise: cross-board rules, organization-wide policy, execution audit and guaranteed runs. This is the same split as [outgoing webhooks](#outgoing-webhooks-oss-vs-webhook-operations-enterprise).
+**Decision (#3263, 2026-12-20).** When automation is built, it is OSS at every level: site, group and board, including people and access rules. Durable runs are part of the OSS engine, because rules that can silently fail are not something a team can rely on.
 
-**Where entry requirements end and automation begins:** [entry requirements](../features/entry-requirements.md) only allow, warn about or refuse the move in progress. A configured rule that changes a card without someone requesting that change is automation. So auto-assign, auto-fill and "move on when satisfied" do not belong in entry requirements, and notifications and outgoing webhooks are not automation, because they do not change cards.
+**What is Enterprise** is the layer around it:
 
-**Not decided here:** the exact triggers, conditions, actions and limits. Run `enterprise-check` again before building, because a rule format and API shipped in OSS become a public contract.
+- Cross-board actions: something on one board changes a card on another
+- Required or forbidden rules, and approval for new rules
+- Directory-driven automation (SCIM or identity-provider group sync as a trigger)
+- Long-term, exportable execution audit and SIEM export
+- Automation analytics across boards
 
-**Issue:** #3263. Single-board rules in #463; the Enterprise layer in enterprise #69.
+**What "durable" covers:** changes inside Visiban's own database. Messages to outside services are OSS with retries, so one can arrive twice. Guaranteed external delivery with replay stays Enterprise, as in the [webhook ruling](#outgoing-webhooks-oss-vs-webhook-operations-enterprise), which does not change.
+
+**Where entry requirements end and automation begins:** [entry requirements](../features/entry-requirements.md) only allow, warn about or refuse the move in progress. A configured rule that changes a card, or a person's access, without someone requesting that change is automation. So auto-assign, auto-fill and "move on when satisfied" do not belong in entry requirements, and notifications and outgoing webhooks are not automation, because they change neither.
+
+**Not decided here:** the exact triggers, conditions, actions and limits, which level ships in which release, and how durable runs are implemented. Run `enterprise-check` again before building, because a rule format and API shipped in OSS become a public contract.
+
+**Issue:** #3263. The OSS engine in #463; the Enterprise layer in enterprise #69.
 
 ---
 

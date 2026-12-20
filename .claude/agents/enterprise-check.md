@@ -39,7 +39,7 @@ Apply the guiding principle and check against known category examples:
 - Notifications
 - Import/export of board data
 - Public API for automation
-- Automation rules on one board, recurring cards (not built yet; see `docs/architecture/open-core-boundary.md#automation-rules-split`)
+- Automation rules at site, group and board level with durable runs, recurring cards (not built yet; see `docs/architecture/open-core-boundary.md#automation-rules-split`)
 - Slack/Teams messages, calendar sync, email-to-card, intake forms (not built yet), and basic outgoing webhooks
 - Single-board and single-card throughput forecasting (#1100)
 
@@ -48,7 +48,7 @@ Apply the guiding principle and check against known category examples:
 - Audit logs
 - Cross-period comparison, scheduled analytics reports, `ANALYTICS_EXTENSIONS` panels (the heatmap, bottleneck detection and the #448 flow charts are OSS; see `docs/architecture/open-core-boundary.md#analytics-split`)
 - Forecasts whose subject is a set of boards (#1100)
-- Automation operations layer (cross-board rules, organization-wide policy, execution audit, guaranteed runs)
+- Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards)
 - Webhook operations layer (guaranteed delivery, delivery log and replay, account-wide subscriptions)
 - Multi-tenancy / white-labeling
 - Compliance tooling
