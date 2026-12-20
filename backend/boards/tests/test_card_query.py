@@ -8,6 +8,7 @@ touched by this endpoint.
 """
 import datetime
 import re
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase
@@ -21,6 +22,8 @@ from boards.models import (
     Board, BoardMembership, Card, CardAttachment, CardChecklist, CardMovement,
     CardRelation, Column, Label, Swimlane,
 )
+
+from visiban.pagination import CardQueryCursorPagination
 
 URL = "/api/v1/cards/"
 
@@ -568,7 +571,10 @@ class CardQueryCountTests(TestCase):
     def _card_select_board_ids(self, ctx):
         """Return the board ids inlined into the card SELECT's IN list.
 
-        Asserts that the WHERE clause holds no boards or memberships subquery.
+        Since #3076 the access filter lives in the page's lean id read; the
+        full read that follows selects by primary key only (see
+        CardQueryPageReadTests). Asserts that the WHERE clause holds no boards
+        or memberships subquery.
         The regex relies on Django rendering the list as literals. psycopg 3
         (client-side binding, the default) and SQLite both do. If
         server_side_binding is ever turned on, this helper fails and prints
@@ -577,7 +583,7 @@ class CardQueryCountTests(TestCase):
         card_selects = [
             q["sql"] for q in ctx.captured_queries
             if q["sql"].lstrip().upper().startswith("SELECT")
-            and 'FROM "cards"' in q["sql"] and '"cards"."title"' in q["sql"]
+            and 'FROM "cards"' in q["sql"] and '"cards"."board_id" IN (' in q["sql"]
         ]
         self.assertEqual(len(card_selects), 1, card_selects)
         where = card_selects[0].split(" WHERE ", 1)[1]
@@ -586,6 +592,128 @@ class CardQueryCountTests(TestCase):
         in_list = re.search(r'"cards"\."board_id" IN \(([^)]*)\)', where)
         self.assertIsNotNone(in_list, where[:400])
         return {int(x) for x in in_list.group(1).replace("'", "").split(",")}
+
+
+class CardQueryPageReadTests(TestCase):
+    """#3076: the page is picked by a lean id read, then only its cards are read in full.
+
+    As one statement, the full card read had two PostgreSQL plans for a
+    one-board search with a broad term, 2ms and 20ms on the nightly fixture,
+    and which one ran depended on the last ANALYZE's sample. The lean read's
+    plans are both cheap. These tests pin the statement shape (a latency check
+    would be flaky) and the scope re-check on the full read.
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="u-3076", password="x")
+        self.board, self.col, self.swim = _make_board(self.user)
+        self.cards = [
+            _make_card(self.board, self.col, self.swim, self.user, title=f"the card {i}")
+            for i in range(5)
+        ]
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def _card_reads(self, ctx):
+        return [
+            q["sql"] for q in ctx.captured_queries
+            if q["sql"].lstrip().upper().startswith("SELECT") and 'FROM "cards"' in q["sql"]
+        ]
+
+    def test_search_page_is_a_lean_id_read_then_a_primary_key_read(self):
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(URL, {"search": "the"})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(r.data["results"]), 5)
+        reads = self._card_reads(ctx)
+        self.assertEqual(len(reads), 2, reads)
+        lean, full = reads
+        # The plan choice happens here: filters, cursor order and LIMIT, but no
+        # joins and no per-card subqueries.
+        self.assertIn('"cards"."board_id" IN (', lean)
+        self.assertIn("LIMIT 51", lean)
+        self.assertNotIn("JOIN", lean)
+        self.assertNotIn("card_movements", lean)
+        self.assertNotIn('"cards"."description"', lean.split(" WHERE ", 1)[0])
+        # The full read touches only the page's cards, by primary key, with
+        # no board filter or search predicate the planner could scan on.
+        where = full.split(' FROM "cards" ', 1)[1]
+        self.assertIn('WHERE "cards"."id" IN (', where)
+        self.assertNotIn('"cards"."board_id" IN (', where)
+        self.assertNotIn("LIKE", where)
+        self.assertNotIn("LIMIT 51", where)
+
+    def test_page_keeps_the_cursor_order_across_pages(self):
+        seen = []
+        params = {"search": "the", "page_size": 2}
+        while True:
+            r = self.client.get(URL, params)
+            self.assertEqual(r.status_code, status.HTTP_200_OK)
+            seen.extend(row["id"] for row in r.data["results"])
+            if not r.data["next_cursor"]:
+                break
+            params = {**params, "cursor": r.data["next_cursor"]}
+        expected = list(
+            Card.objects.filter(board=self.board)
+            .order_by("-updated_at", "-id").values_list("id", flat=True)
+        )
+        self.assertEqual(seen, expected)
+
+    def _get_with_change_between_reads(self, change, **params):
+        """Run ``change`` after the lean read has picked the page, before the full read."""
+        original = CardQueryCursorPagination.paginate_queryset
+
+        def paginate_then_change(paginator, queryset, request, view=None):
+            page = original(paginator, queryset, request, view)
+            change()
+            return page
+
+        with patch.object(CardQueryCursorPagination, "paginate_queryset", paginate_then_change):
+            return self.client.get(URL, {"search": "the", **params})
+
+    def test_card_moved_off_the_callers_boards_between_reads_is_dropped(self):
+        other = User.objects.create_user(username="other-3076", password="x")
+        other_board, other_col, other_swim = _make_board(other, name="Not mine")
+        moved = self.cards[0]
+
+        def move():
+            Card.objects.filter(pk=moved.pk).update(
+                board=other_board, column=other_col, swimlane=other_swim,
+            )
+
+        r = self._get_with_change_between_reads(move)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        ids = [row["id"] for row in r.data["results"]]
+        self.assertNotIn(moved.pk, ids)
+        self.assertEqual(len(ids), 4)
+
+    def test_card_archived_between_reads_is_dropped_unless_archived_were_asked_for(self):
+        archived = self.cards[1]
+
+        def archive():
+            Card.objects.filter(pk=archived.pk).update(archived_at=timezone.now())
+
+        r = self._get_with_change_between_reads(archive)
+        self.assertNotIn(archived.pk, [row["id"] for row in r.data["results"]])
+
+        Card.objects.filter(pk=archived.pk).update(archived_at=None)
+        r = self._get_with_change_between_reads(archive, include_archived="true")
+        self.assertIn(archived.pk, [row["id"] for row in r.data["results"]])
+
+    def test_empty_page_issues_no_full_read(self):
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(URL, {"search": "no-such-card-3076"})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data["results"], [])
+        self.assertEqual(len(self._card_reads(ctx)), 1)
+
+    def test_without_a_paginator_it_refuses_rather_than_serializing_lean_rows(self):
+        from boards.views.card_query import CardQueryViewSet
+
+        view = CardQueryViewSet()
+        view.pagination_class = None
+        with self.assertRaises(RuntimeError):
+            view.paginate_queryset(Card.objects.none())
 
 
 class CardQuerySerializerFieldParityTests(TestCase):

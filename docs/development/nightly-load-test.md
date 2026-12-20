@@ -353,6 +353,9 @@ Local run, PostgreSQL 17.11, the nightly fixture (3,987 cards on 200 boards, not
 - **`ILIKE` against `UPPER(col) LIKE UPPER('%term%')`, per row.** Forcing a sequential scan (`enable_indexscan` and `enable_bitmapscan` off) over all 3,987 cards for `the`: median execution 7.3ms for `ILIKE`, 6.7ms for the old form, 7 runs each, about 8% more per row. That does not reproduce the 184ms against 112ms #2063 saw on 60k rows (64% more). The fixture here is 15 times smaller, so a per-row cost that shows only at scale, or at 60k's cache behavior, is not ruled out by this run. The 60k-row broad-term question is still open in [#2063](https://gitlab.com/visiban/visiban/-/issues/2063).
 - **The `card_search` budget is unchanged at 105ms.** It was re-derived from NUC job 18170442650 (measured p95 73.2ms against 73.1ms before), so `ILIKE` and the trigram indexes did not move the one-board number.
 
+!!! note "Since #3076"
+    The plans above are those of the one-statement card read. The page is now picked by a lean id read and only the page's cards are read in full, so the per-card joins and subqueries never run for every match. See [the `card_search` plan flip](#the-card_search-plan-flip-3076).
+
 ## Pooled connections
 
 > **Added in 1.3** (#1958).
@@ -1067,7 +1070,7 @@ The other items are the price of a field the payload now carries. None is a repe
 
 ## The `card_search` plan flip — #3076
 
-**Verdict: no commit in `48aa419e1..49330cf96` moved `card_search`. The card read has two plans, about 13ms apart locally, and which one a nightly run gets depends on the random sample its one `VACUUM ANALYZE` takes after the seed. The 2026-12-13 "step" is attributed to a plan flip (not to a commit); a NUC EXPLAIN on a slow-state run is still needed to confirm. Nothing is fixed here, and no budget changed. The NUC run with the #3064 fix is not done.**
+**Verdict: no commit in `48aa419e1..49330cf96` moved `card_search`. The card read had two plans, about 13ms apart locally, and which one a nightly run got depended on the random sample its one `VACUUM ANALYZE` took after the seed. No statistic can fix the estimate that decides it (see [Which statistic decides](#which-statistic-decides)), so the fix is in the query shape: the page is now picked by a lean id read whose two plans are both cheap, and only the page's cards are read in full ([The fix](#the-fix-a-lean-id-read-then-the-page)). Locally the one-board read no longer flips, and the many-board read got faster. No budget changed. The gate is not yet shown green on the NUC: that needs a scheduled run on this build.**
 
 ### The step is not in the code
 
@@ -1119,9 +1122,50 @@ The other eight statements kept the same plan and time in every round. The plann
 
 The nightly runs `VACUUM ANALYZE` once, after the seed ([#2518](https://gitlab.com/visiban/visiban/-/issues/2518)), so one sample decides the plan for the whole run. `card_search_multi_board` filters on 200 board ids and isn't near the crossover, which is why it didn't move. Production runs its own `ANALYZE`s, so a one-board user there can get either plan too.
 
+### Which statistic decides
+
+Ten more rounds of `ANALYZE cards` and `EXPLAIN (ANALYZE, BUFFERS)` of the one-statement card read on the same fixture (PostgreSQL 17.11, migrated to `boards.0180`), `demo2`, `search=the`:
+
+| Planner's estimate of the matches | Plan of the card `SELECT` | Rounds | Execution |
+|---|---|---|---|
+| 436-459 rows | `cards_board_id_e67672f3`, hash joins, sort, keep 51 | 6 of 10 | 15.4-22.3ms |
+| 468-480 rows | `card_board_updated_idx` in cursor order, stop after 52 rows | 4 of 10 | 1.9-3.4ms |
+
+There are 2,388 matches. The two plans' total costs were within about 1% of each other (`Limit` cost 3,667-3,679 against 3,711-3,714), and the breakeven sits between estimates of 459 and 468 rows.
+
+- **The table statistics are right.** `description ILIKE '%the%'` matches 16,037 of the 72,562 cards (22%), and the planner estimates 16,164. The fixture's descriptions come from 13 templates, and every card on board 1 uses one that contains "the", so all of board 1's cards match. The planner multiplies board 1's open cards (estimated 2,125) by the table's 22%, which gives about 470, right at the breakeven. Each `ANALYZE` samples 30,000 of the 72,562 rows, which moves the estimate by about ±20 rows across it.
+- **A larger sample does not help.** A higher per-column statistics target makes the 22% more precise, which moves the estimate toward 470 and keeps it on the knife edge. On a production board the same thing happens to any term whose match rate on one board differs from the table's.
+- **Extended statistics are not used for `ILIKE`.** With `CREATE STATISTICS (mcv, dependencies) ON board_id, description FROM cards` and a fresh `ANALYZE`, the estimate for `board_id = 1 AND description = <one of board 1's descriptions>` went to 1,874 rows, but `board_id = 1 AND description ILIKE '%the%'` stayed at 516. PostgreSQL applies extended statistics only to equality and range operators, not to pattern matching. No index or statistics migration can supply the estimate.
+- **The cost model makes the gap small.** Both plans read the same heap pages, but the walk of `card_board_updated_idx` is costed at 2,934 against 190 for `cards_board_id_e67672f3`: PostgreSQL discounts a multi-column index's heap-order correlation (0.998 for `board_id` here) by 0.75. So the ordered walk only wins on cost when the planner already expects many matches.
+
+### The fix: a lean id read, then the page
+
+`CardQueryViewSet.paginate_queryset()` now runs the cursor pagination on `only("id", "updated_at", "created_at")` of the filtered cards, then reads those ids in full with `_card_queryset()` and returns them in page order. The plan choice is made on a statement with no joins and no per-card subqueries, so neither of its plans does per-match work. The full read selects by primary key, and the access scope and archived filter are re-checked on each loaded card in Python. With `board_id IN (...)` in the full read's `WHERE`, the planner read all of board 1 through `cards_board_id_e67672f3` to find the 51 ids (2.3-3.0ms against 1.6-1.7ms). A card moved off the caller's boards or archived between the two statements drops off the page. The response is unchanged. The endpoint issues one more query (11, from 10).
+
+`EXPLAIN ANALYZE` of each statement after six fresh `ANALYZE`s, same fixture (in all six, the one-statement read drew the slow plan):
+
+| Statement | `demo2` (1 board) | `demo3` (200 boards) |
+|---|---|---|
+| Before: one-statement card read | 15.4-21.9ms | 24.8-35.3ms |
+| After: lean id read | 4.9-6.5ms (sort plan in 6 of 6) | 8.1-10.7ms |
+| After: full read of the page by primary key | 1.6-1.7ms | 1.4-1.7ms |
+
+The lean read took the sort plan in all of the 6 rounds above and 6 more (5.2-6.2ms). When the planner expects more matches it can take the walk instead, which reads fewer rows; either way it computes nothing per card. For terms that match nothing (`zq`, `Q3 roadmap`), both the old read and the lean read scan board 1 through `cards_board_id_e67672f3` on this fixture, 5.4-6.8ms. The trigram plan from [Card search plans](#card-search-plans-2063) is not chosen on this fixture before or after, so nothing is lost there.
+
+Whole requests, `GET /api/v1/cards/?search=the`, Django test client in one process against the same database, `DEBUG=false`. Three interleaved cycles of 4 rounds per arm, each round a fresh `ANALYZE`, 5 warmups and 30 timed requests per user. The laptop's load average was 27-38, so wall times are noisy. Rounds are grouped by the plan the one-statement read would have taken on that round's sample:
+
+| Arm | Sample | `demo2` wall p50 | `demo3` wall p50 | CPU p50 (both users) |
+|---|---|---|---|---|
+| Before (`origin/main`) | fast plan (3 rounds) | 47.9-63.3ms | 75.2-97.8ms | 27.3-29.0ms |
+| Before | slow plan (9 rounds) | 65.5-81.8ms | 77.0-100.3ms | 26.7-29.0ms |
+| After | fast plan (3 rounds) | 52.4-65.3ms | 55.9-75.5ms | 27.2-29.0ms |
+| After | slow plan (9 rounds) | 53.3-70.8ms | 49.6-63.7ms | 25.8-30.1ms |
+
+Python CPU per request did not move. The one-board request now sits near the old fast-plan state whatever the sample. It pays about 5ms more SQL than a lucky sample did (the lean read reads all of the board's matches) and about 12ms less than an unlucky one. The many-board request no longer joins and sorts every match, and dropped by about 25ms.
+
 ### What this changes, and what it doesn't
 
-- **No code change.** A deferred-join page read (pick the page's ids with a lean `values()` read, then load those cards in full) was tried. It made the plan stable, but the lean read chose a sort over all 2,388 matches and took 4.8-6.6ms, and the request p50 settled at 36.1-44.0ms, no better than the slow plan's range. It wasn't shipped. A fix has to make the cheap plan hold for broad terms on one board without losing the trigram plan for selective terms ([Card search plans](#card-search-plans-2063)), and has to be measured on both. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open until the NUC verification and a decision on making the cheap plan hold are made, and it owns both.
-- **No budget changed.** The gate fails when a run lands the slow plan, so whether `card_search` passes depends on the sample, not the build. That is not a cost that has been shown to be inherent, so the derivation rule doesn't apply yet.
-- **Not done here:** the NUC run with the #3064 fix, plus a NUC EXPLAIN on a slow-state run to confirm the plan flip ([#3076](https://gitlab.com/visiban/visiban/-/issues/3076), task 2). A NUC p50 near 79ms means the fast plan, and near 95-108ms the slow one; a single run can't tell a code change from a different sample.
-- **Scripts not committed.** The bench scripts used for the A/B and the 10-round plan experiment (`bench3064b.py` and the new harness) are not committed to the repo.
+- **The plan flip is fixed in the product, not in the fixture.** Production databases run their own `ANALYZE`s and could land either plan for a one-board user. The lean id read makes that choice harmless there too. A fixture-only fix, such as a higher statistics target in the load-test job, would have hidden that, and per [Which statistic decides](#which-statistic-decides) it would not even have held in the fixture.
+- **No budget changed.** The slow plan's cost was not inherent, so the derivation rule doesn't apply. The `card_search_multi_board` budget is not tightened either: that needs a NUC run.
+- **Expected, not measured on the NUC:** a `card_search` p50 a few ms above the old fast state (77-79ms) on every run, rather than switching between that and 91-101ms, and a lower `card_search_multi_board`. Gate verification is the next scheduled run on a build with this change; record its p50 and p95 for both scenarios here. If it is still red, re-derive per [the rule](#budget-derivation-the-rule) from that run only, citing it.
+- **Scripts not committed.** The bench scripts are not in the repo. The A/B ran two Django processes per cycle, one per build, each doing `ANALYZE cards`, an `EXPLAIN` of the one-statement read to classify the sample, and the timed requests.

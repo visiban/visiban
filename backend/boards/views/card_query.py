@@ -418,7 +418,8 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         # the older DISTINCT-join form), against about 5ms for literal ids. With
         # the ids known, the planner can also walk card_board_updated_idx in
         # cursor order and stop at the page size instead of sorting every match
-        # (#1805). The rule is unchanged: the same
+        # (#1805); since #3076 that choice is made on the lean id read in
+        # paginate_queryset(), not on the full card read. The rule is unchanged: the same
         # get_accessible_boards_queryset() still decides which boards are in
         # the list, so the IDOR invariant in the class docstring holds. The list
         # grows with the user's accessible boards (every board for a
@@ -435,13 +436,67 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         # /boards/{id}/cards/ and /full/. Applied here (not as a FilterSet
         # field) because django-filter's method= filters only run when the
         # param is present, and this exclusion must apply even when it's not.
-        if self.request.query_params.get("include_archived", "").lower() != "true":
+        include_archived = self.request.query_params.get("include_archived", "").lower() == "true"
+        if not include_archived:
             qs = qs.filter(archived_at__isnull=True)
-        qs = _card_queryset(qs)
+        # The page's full read (paginate_queryset) re-checks this scope.
+        self._page_scope = (frozenset(accessible_board_ids), include_archived)
         search = query_text(self.request, "search").strip()
         if search:
             qs = qs.filter(Q(title__ci_contains=search) | Q(description__ci_contains=search))
+        # Lean on purpose: the cursor read picks the page's ids from this, and
+        # only the page's cards go through _card_queryset(). See
+        # paginate_queryset() for why (#3076).
         return qs
+
+    def paginate_queryset(self, queryset):
+        """Pick the page with a lean id read, then load only those cards in full (#3076).
+
+        The full card read carries six joins and a dozen per-card subqueries.
+        Run as one statement with the cursor's ``ORDER BY updated_at DESC, id
+        DESC LIMIT 51``, PostgreSQL has two plans for a one-board search with a
+        broad term: walk ``card_board_updated_idx`` in cursor order and stop
+        after the page, or read every match through ``cards_board_id_e67672f3``,
+        join and compute the subqueries for all of them, and sort. The two
+        cost within 1% of each other in the planner and 2ms against 20ms on
+        the nightly fixture, and which one a database gets depends on the
+        sample its last ``ANALYZE`` took: the planner estimates the matches
+        from the whole table's text statistics, and no statistic can tell it
+        that one board matches far more often than the table does. Extended
+        statistics are not used for ``ILIKE``.
+
+        Here the plan choice is made on a read that only returns ``id`` and
+        the cursor fields. Both of its plans are cheap, because neither joins
+        or computes anything per match, and the full read below touches only
+        the page's cards by primary key. See "The card_search plan flip" in
+        docs/development/nightly-load-test.md for the measurements.
+
+        DRF builds the cursor links from the lean rows (``self.paginator.page``),
+        so ``only()`` must keep every field ``get_ordering()`` can return.
+        The full read re-checks the access scope and archived filter from
+        get_queryset() on each loaded card, so a card archived or moved off
+        the caller's boards between the two statements drops off the page
+        rather than leaking: the same check-then-read window the board id
+        list already has. The check is in Python, not in the full read's
+        ``WHERE``: with ``board_id IN (...)`` there, the planner read every
+        card of the board through ``cards_board_id_e67672f3`` and filtered
+        for the page's ids (2-3ms) instead of 51 primary-key lookups.
+        """
+        page = super().paginate_queryset(queryset.only("id", "updated_at", "created_at"))
+        if page is None:
+            # pagination_class is fixed, so this never happens; never serialize
+            # the lean rows if it does.
+            raise RuntimeError("CardQueryViewSet requires its paginator")
+        ids = [card.pk for card in page]
+        if not ids:
+            return []
+        board_ids, include_archived = self._page_scope
+        full = {
+            card.pk: card
+            for card in _card_queryset(Card.objects.filter(pk__in=ids))
+            if card.board_id in board_ids and (include_archived or card.archived_at is None)
+        }
+        return [full[pk] for pk in ids if pk in full]
 
     @extend_schema(
         summary="List the open cards assigned to you, across every board you can open",
