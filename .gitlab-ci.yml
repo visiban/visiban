@@ -5344,6 +5344,17 @@ sonar:scan:
     # accurate (the default shallow clone makes Sonar warn and skip blame
     # attribution).
     GIT_DEPTH: "0"
+    # Fresh clone every run (#3278). The default `fetch` strategy reuses the
+    # runner's builds dir, and a leftover object store (a partial or
+    # interrupted earlier fetch, a pack or alternates state from another job
+    # sharing the dir) can pass `git checkout` yet hold a blob jgit cannot
+    # read. SonarScanner's blame uses jgit, not the git CLI, and died with
+    # MissingObjectException on a blob reachable from main (nightly of
+    # 2026-12-20). `clone` makes the job independent of that leftover state
+    # for the cost of one full clone per nightly, which is cheap next to the
+    # scan. Rejected: `sonar.scm.disabled=true`, which would also drop the
+    # blame data behind new-code detection.
+    GIT_STRATEGY: clone
     # Keep the analysis cache inside the workspace so it can be cached below.
     SONAR_USER_HOME: "$CI_PROJECT_DIR/.sonar"
   cache:
