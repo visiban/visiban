@@ -97,6 +97,8 @@ interface Props {
   onUploadFiles?: (files: File[]) => void;
   /** The public demo: no Link or Image buttons (links and images are refused there). */
   demoMode?: boolean;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
+  removedIds?: ReadonlySet<number>;
   autoFocus?: boolean;
   className?: string;
 }
@@ -106,7 +108,7 @@ const BUTTON =
 
 export default function RichCommentEditor({
   value, onChange, onSubmit, onEscape, members, ariaLabel, placeholder = "", attachments = [],
-  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "",
+  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds,
 }: Props) {
   const membersRef = useRef(members);
   membersRef.current = members;
@@ -118,6 +120,7 @@ export default function RichCommentEditor({
     const m = ATTACHMENT_SRC.exec(src);
     if (!m || m[1] === "missing") return undefined;
     const id = Number(m[1]);
+    if (removedIds?.has(id)) return undefined;
     return attachments.find((a) => a.id === id) ?? knownRef.current.get(id);
   };
   const submitRef = useRef(onSubmit);
@@ -212,6 +215,23 @@ export default function RichCommentEditor({
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
+
+  // Undo on an inline upload deletes the file (#3268): its image leaves the draft too, so the
+  // draft never shows a broken image and Post is not refused for a file that no longer exists.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !removedIds?.size) return;
+    for (const id of removedIds) knownRef.current.delete(id);
+    const ranges: Array<[number, number]> = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "image") return;
+      const m = ATTACHMENT_SRC.exec(String(node.attrs.src));
+      if (m && removedIds.has(Number(m[1]))) ranges.push([pos, pos + node.nodeSize]);
+    });
+    if (!ranges.length) return;
+    const tr = editor.state.tr;
+    for (const [from, to] of ranges.reverse()) tr.delete(from, to);
+    editor.view.dispatch(tr);
+  }, [editor, removedIds]);
 
   const applyLink = () => {
     const url = linkUrl.trim();

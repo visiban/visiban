@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -171,6 +172,53 @@ describe("CommentEditForm with images", () => {
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onDiscardImages).toHaveBeenCalledWith([42, 43]);
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Undo on an inline upload (#3268)", () => {
+  // The card's state, as CardDetail holds it: the draft, the posted bodies and the undone ids.
+  function Composer({ onPost }: { onPost: (body: string) => void }) {
+    const [draft, setDraft] = useState("Hi");
+    const [removed, setRemoved] = useState<ReadonlySet<number>>(() => new Set());
+    return (
+      <>
+        <RichCommentEditor value={draft} onChange={setDraft} ariaLabel="Add a comment" attachments={[]} removedIds={removed}
+          onUploadImage={vi.fn().mockResolvedValue(SHOT)} />
+        <button type="button" onClick={() => setRemoved(new Set([42]))}>Undo</button>
+        <button type="button" onClick={() => onPost(draft)}>Post</button>
+      </>
+    );
+  }
+
+  it("takes the image out of the draft, so Post sends no reference to the deleted file", async () => {
+    const onPost = vi.fn();
+    const user = userEvent.setup();
+    render(<Composer onPost={onPost} />);
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+    });
+    // Known from the upload before the card's list refetches: it shows the file.
+    await waitFor(() => expect(screen.getByRole("img", { name: "Image: shot.png" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByRole("img", { name: /^Image:/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Post" }));
+    expect(onPost).toHaveBeenCalledWith("Hi");
+  });
+
+  it("the edit form drops the image too, and shows the server's reason for a refused body", async () => {
+    const onSave = vi.fn().mockRejectedValue({ response: { status: 400, data: { body: ["Images can only show a file attached to this card."] } } });
+    const user = userEvent.setup();
+    const { rerender } = render(<CommentEditForm initialBody="Hi ![shot](attachment:42)" onSave={onSave} onCancel={vi.fn()} attachments={[SHOT]} />);
+    expect(screen.getByRole("img", { name: "Image: shot.png" })).toBeInTheDocument();
+    rerender(<CommentEditForm initialBody="Hi ![shot](attachment:42)" onSave={onSave} onCancel={vi.fn()} attachments={[SHOT]} removedImageIds={new Set([42])} />);
+    expect(screen.queryByRole("img", { name: /^Image:/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith("Hi ");
+    expect(await screen.findByText("Images can only show a file attached to this card.")).toBeInTheDocument();
+    // Any other failure keeps the generic retry message.
+    onSave.mockRejectedValueOnce(new Error("network"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Couldn't save your edit. Please try again.")).toBeInTheDocument();
   });
 });
 

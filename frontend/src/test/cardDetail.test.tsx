@@ -76,15 +76,25 @@ vi.mock('../components/Card/MentionTextarea', () => ({
 }))
 
 // The rich comment editor (#3268) as the plain stand-in the composer tests were written against.
+// It reports the ids an upload's Undo removed, and a button stands in for the Image button.
 vi.mock('../components/Card/RichCommentEditor', () => ({
-  default: ({ value, onChange, placeholder, ariaLabel }: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string }) => (
-    <textarea
-      data-testid="mention-textarea"
-      aria-label={ariaLabel}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-    />
+  default: ({ value, onChange, placeholder, ariaLabel, onUploadImage, removedIds }: {
+    value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string
+    onUploadImage?: (file: File) => Promise<unknown>; removedIds?: ReadonlySet<number>
+  }) => (
+    <>
+      <textarea
+        data-testid="mention-textarea"
+        data-removed={[...(removedIds ?? [])].join(',')}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+      {onUploadImage && (
+        <button type="button" hidden data-testid="mock-inline-upload" onClick={() => { void onUploadImage(new File(['x'], 'shot.png', { type: 'image/png' })) }} />
+      )}
+    </>
   ),
 }))
 vi.mock('../components/Card/RichTextEditor', () => ({
@@ -5541,6 +5551,23 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls[0][3]).toEqual({ title: 'a.png' })
     expect(screen.queryByTestId('paste-name-step')).not.toBeInTheDocument()
     expect(await screen.findByText('Added 3 files')).toBeInTheDocument()
+  })
+
+  it('Undo on an inline image deletes the file and drops the image from every draft (#3268)', async () => {
+    const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue({ ...stored, source: 'comment' })
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    const { toast } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.click(screen.getAllByTestId('mock-inline-upload')[0])
+    await waitFor(() => expect(toast.notify.mock.calls.some((c) => String(c[0].title).startsWith('Added Screenshot'))).toBe(true))
+    const call = toast.notify.mock.calls.find((c) => String(c[0].title).startsWith('Added Screenshot'))![0]
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+    act(() => { call.action.onAction() })
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalled())
+    await waitFor(() => {
+      for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '9')
+    })
   })
 
   it('drag leave hides the overlay; one file says "it"', async () => {

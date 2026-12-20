@@ -16,6 +16,15 @@ interface CommentEditFormProps {
   onUploadFiles?: (files: File[]) => void;
   /** Removes images uploaded by this edit when the draft is discarded. */
   onDiscardImages?: (ids: number[]) => void;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft (#3268). */
+  removedImageIds?: ReadonlySet<number>;
+}
+
+/** The server's reason for refusing the body (a 400 on `body`), else null. */
+function bodyRefusal(err: unknown): string | null {
+  const res = (err as { response?: { status?: number; data?: { body?: unknown } } } | null)?.response;
+  const reason = Array.isArray(res?.data?.body) ? res.data.body[0] : res?.data?.body;
+  return res?.status === 400 && typeof reason === "string" && reason ? reason : null;
 }
 
 /**
@@ -25,6 +34,7 @@ interface CommentEditFormProps {
  */
 export default function CommentEditForm({
   initialBody, initialFormat = "markdown", onSave, onCancel, members, attachments, onUploadImage, onUploadFiles, onDiscardImages,
+  removedImageIds,
 }: CommentEditFormProps) {
   const [draft, setDraft] = useState(() => (initialFormat === "markdown" ? initialBody : plainToMarkdown(initialBody)));
   const [saving, setSaving] = useState(false);
@@ -50,8 +60,9 @@ export default function CommentEditForm({
     setError(null);
     try {
       await onSave(draft);
-    } catch {
-      setError("Couldn't save your edit. Please try again.");
+    } catch (err) {
+      // A refused body says why (an image whose file was removed since): retrying would not help.
+      setError(bodyRefusal(err) ?? "Couldn't save your edit. Please try again.");
       setSaving(false);
     }
   };
@@ -94,6 +105,7 @@ export default function CommentEditForm({
         onChange={setDraft}
         members={members}
         attachments={attachments}
+        removedIds={removedImageIds}
         onUploadImage={onUploadImage ? async (file) => {
           const att = await onUploadImage(file);
           if (att) uploaded.current.push(att.id);

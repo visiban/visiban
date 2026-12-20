@@ -11,6 +11,8 @@ interface Props {
   /** Uploads a pasted, dropped or chosen image inline; absent where uploads are off or not allowed. */
   onUploadImage?: (file: File) => Promise<CardAttachment | null>;
   onUploadFiles?: (files: File[]) => void;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
+  removedImageIds?: ReadonlySet<number>;
   error: string | null;
   demoMode: boolean;
   demoReason: string;
@@ -29,7 +31,7 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
   const button = (
     <button
@@ -50,6 +52,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       onSubmit={onSubmit}
       members={members}
       attachments={attachments}
+      removedIds={removedImageIds}
       onUploadImage={demoMode ? undefined : onUploadImage}
       onUploadFiles={onUploadFiles}
       demoMode={demoMode}

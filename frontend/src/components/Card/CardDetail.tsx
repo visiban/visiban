@@ -2153,8 +2153,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const pasteToastKey = `paste:${card.id}`;
   // Inline images (#3268): a paste, drop or the Image button in the description or a comment
   // uploads at once (owner ruling 2026-12-19, no confirm), and the toast's Undo deletes the row and
-  // the file at once, so it stops being served. The draft then shows "Removed image" there.
+  // the file at once, so it stops being served. The image then leaves the draft it was put in.
   const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
+  // Ids whose inline upload was undone: the drafts drop those images (#3268).
+  const [removedInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
   const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
     try {
       const att = await uploadAttachment(file, { source });
@@ -2167,7 +2169,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
         variant: "success",
         title: `Added ${name} · also in Links and files`,
         durationMs: REMOVE_UNDO_MS,
-        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).catch(() => toast.notify({ key: undoKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
+        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).then(() => setRemovedInlineIds((prev) => new Set(prev).add(att.id))).catch(() => toast.notify({ key: undoKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
         testId: "card-paste-toast",
       });
       return att;
@@ -3666,6 +3668,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                               onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
                               onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
                               onDiscardImages={discardInline}
+                              removedImageIds={removedInlineIds}
                               onSave={(body) => handleEditComment(c.id, body)}
                               onCancel={() => setEditingCommentId(null)}
                             />
@@ -3709,6 +3712,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                     attachments={attachments}
                     onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
                     onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+                    removedImageIds={removedInlineIds}
                     error={commentError}
                     demoMode={demoMode}
                     demoReason={DEMO_COMMENT_REASON}
@@ -3764,6 +3768,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               attachments={attachments}
               onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
               onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+              removedImageIds={removedInlineIds}
               error={commentError}
               demoMode={demoMode}
               demoReason={DEMO_COMMENT_REASON}
