@@ -366,6 +366,26 @@ def unmap_attachment_refs(body: str) -> str:
     return remap_attachment_refs(body, None)
 
 
+# Any ``attachment:<id>``, image or not: the linear fallback for a body over the scan limit.
+_ANY_ATTACHMENT_ID_RE = re.compile(r"attachment:[1-9][0-9]{0,18}(?![0-9])")
+
+
+def imported_description(body):
+    """An imported card description with every ``attachment:<id>`` image unmapped (#3268).
+
+    The description renders images like a comment, so an import (JSON, CSV,
+    Trello) that brings no files must not carry an id that could come to name a
+    file uploaded here later (threat model on #2887, item 4). A body over the
+    scan limit is not parsed: every ``attachment:<id>`` in it is unmapped,
+    image or not. A non-string is returned as is for the caller to handle.
+    """
+    if not isinstance(body, str):
+        return body
+    if len(body) > _MAX_SCAN:
+        return _ANY_ATTACHMENT_ID_RE.sub("attachment:missing", body)
+    return unmap_attachment_refs(body)
+
+
 def imported_comment(body: str, body_format: str | None, id_map=None) -> tuple[str, str]:
     """The ``(body, body_format)`` an imported comment is stored with (#2896).
 

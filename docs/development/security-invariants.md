@@ -39,7 +39,7 @@ Entry points use file and function names, not line numbers, so the table survive
 **What it doesn't enumerate.**
 
 - Rule 3: the revocation table is a review checklist.
-- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25 and Rule 26: review checklists, pinned by the tests named under each.
+- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25, Rule 26 and Rule 27: review checklists, pinned by the tests named under each.
 - Locking: the concurrent tests for each consume-once path cover it.
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
@@ -1384,6 +1384,37 @@ caller (#1075).
 | MCP | `mcp_server/tools.py` | Not enforced by code today: no preview tool exists, and every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor`, add a test, and update this row |
 
 Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, absent input, no notification, activity or event written, history admin-only, the shared column-rules case table).
+
+## Rule 27: Rich-text link and image rules hold on every writer
+
+*Since 1.3 (#2896, #3268).* A comment stored as `markdown` and every card
+`description` render links and images, so every writer holds them to the same
+rules: a link target is `http`, `https` or `mailto`; an image source is
+`attachment:<id>` naming an inline upload (`source` `description` or `comment`)
+of the same card, or `attachment:missing`; reference-style links and
+definitions are refused; a comment holds no raw HTML outside code, and a
+description holds none of the tags that link to or load something. A writer
+that brings no files (an import) unmaps every `attachment:<id>` image to
+`attachment:missing`, so an id from another instance never comes to name a
+file uploaded here later. Why it is a rule: the renderer's sanitizer is the
+last line, and each new writer (an import format, an MCP tool) is a way around
+the serializer that the REST rules alone do not cover.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST comment create and edit | `boards/views/cards.py` `CardViewSet.comments`, `comment_detail` | `boards/rich_text.py` `comment_body_errors` (through `CardCommentSerializer.validate` and the edit path); `400` on `body` |
+| REST card create and update | `boards/views/cards.py` `CardViewSet` | `CardSerializer.validate_description` → `rich_text.description_body_errors`; an unchanged description is not re-checked |
+| MCP | `mcp_server/tools.py` `create_card`, `update_card` | The same `CardSerializer`; no MCP tool writes comments today |
+| JSON import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Comments: `rich_text.imported_comment` (unmaps ids; a body that breaks the rules is stored as `plain`). Descriptions: `rich_text.imported_description` (unmaps ids) |
+| CSV import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Descriptions: `rich_text.imported_description`; CSV carries no comments |
+| Trello import | `boards/services/trello_import.py` plan builder, `import_trello` | Descriptions: `rich_text.imported_description` before the length cut; attachment links are written as `http(s)` Markdown links only |
+| Card copy and duplicate | `boards/views/cards.py`, `boards/services/cards.py` | Copy the description verbatim: an id names a file of the source card, which the renderer and the same-card check do not resolve on the copy, and ids are never reused on one instance |
+
+Imported descriptions are unmapped but not otherwise checked: a link or raw tag
+the description rules refuse is kept as written and left to the renderer's
+sanitizer (`rehype-sanitize` and `richUrlTransform`), as before 1.3.
+
+Tests: `boards/tests/test_comment_body_format.py`, `boards/tests/test_description_rich_rules_3268.py`, `boards/tests/test_import_description_refs_3268.py`.
 
 ## How to add a rule
 

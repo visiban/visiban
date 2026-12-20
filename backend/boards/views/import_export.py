@@ -81,7 +81,7 @@ from ..import_schemas import (
     BoardImportResponseSerializer, ImportErrorSerializer, TrelloImportConfirmSerializer,
     TrelloImportPreviewSerializer,
 )
-from ..rich_text import imported_comment, remap_attachment_refs, unmap_attachment_refs
+from ..rich_text import imported_comment, imported_description, remap_attachment_refs
 from ..services import board_archive as _archive
 from ._helpers import annotate_board_counts, get_accessible_boards_queryset, get_board_for_user
 
@@ -5602,7 +5602,7 @@ class BoardImportExportMixin:
                     # A CSV carries no files, so every ``attachment:<id>``
                     # image becomes ``attachment:missing`` ("File not
                     # included"), like every other import path (#2897).
-                    description=unmap_attachment_refs(_cell(row, "Description")),
+                    description=imported_description(_cell(row, "Description")),
                     priority=priority,
                     assignee=assignee,
                     due_date=due_date,
