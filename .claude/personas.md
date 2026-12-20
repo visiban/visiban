@@ -20,7 +20,7 @@ persona copies of their own.
 | Tier | Meaning |
 |---|---|
 | T0 | Modeled. Reasoned from the product and domain knowledge; no real report. |
-| T1 | At least one real report, cited in this file. |
+| T1 | A report from a user in the persona's own role, cited here. |
 | T2 | A named real user, or measured behavior, confirms the persona's top-3 criteria. Cited. |
 
 A tier is raised only by citing the evidence here, in this file. Evidence grades: **A**
@@ -28,13 +28,15 @@ primary, dated, several independent voices; **B** a single primary source or rev
 summaries; **C** vendor or listicle marketing; **inferred** from the product's own design
 (circular: flag it, and do not treat it as evidence about users).
 
+Evidence from a competitor's users grades a criterion (see the evidence grades) but does not raise the tier; that is why the IT / Security Admin stays T0 despite grade-A evidence.
+
 Current state: every persona is T0 except the Overlay Specialist (T1).
 
 ## Product framing and scope ruling
 
 Visiban is a **workflow-management system whose Kanban view represents known gates**:
 entities (deals, onboardings, orders, requests, cases) move through stages with entry
-requirements, and the audit trail records what happened and why.
+requirements, and the audit trail records what happened and why. "Gate" is shorthand for an entry requirement or gated stage and is never used in UI copy (`frontend/ui-conventions/board-grid.md` records that 'Gate' is internal).
 
 **Standing scope ruling:** no Gantt, no sprints, no resource capacity planning, no
 exec/portfolio dashboards. Open-core test: "can a small team work together without it?" If
@@ -84,7 +86,7 @@ One specialist serving many accounts, working beside a locked-down CRM system of
 - **Card model:** the card is the overlay's **engagement** on an opportunity, not the opportunity. The CRM stays the system of record.
 - **Surfaces:** [card history](../docs/features/card-history.md), [blocked cards](../docs/features/blocked-cards.md), [filtering](../docs/features/filtering.md), [saved filters](../docs/features/saved-filters.md), [export and import](../docs/features/export-import.md).
 - **Known gaps:** #191 (cross-board search).
-- **Grounding:** **T1.** One first-hand practitioner report (2026-12-20); not yet corroborated by a second user. A single first-hand report carries the bias of any single source. The report is held outside the tracker; it should be recorded in a non-confidential tracker issue so it is checkable. T2 needs a second overlay user and confirmed top-3 criteria.
+- **Grounding:** **T1.** A first-hand report from a practitioner in this role (2026-12-20), held by the maintainers; not yet corroborated by a second user. A single first-hand report carries the bias of any single source. T2 needs a second overlay user and confirmed top-3 criteria.
 
 ### 5. Practitioner
 - **Handle:** `practitioner`
@@ -102,7 +104,7 @@ Touches an item at one gate a few times a week. Often on a phone.
 - **Top criteria:** no training; read track, dimension and gate chips unassisted; mobile use; see what changed since the last visit.
 - **Hard NOs:** vocabulary to learn first; a feature that assumes daily familiarity.
 - **Filter:** "Can I do my one thing without help?"
-- **Surfaces:** [onboarding tour](../docs/getting-started/onboarding-tour.md), [board](../docs/features/board.md), [cards](../docs/features/cards.md), [notifications](../docs/features/notifications.md).
+- **Surfaces:** [onboarding tour](../docs/getting-started/onboarding-tour.md), track chips ([sub-columns](../docs/features/sub-columns.md)), dimension chips ([dimension fields](../docs/features/dimension-fields.md)), [board](../docs/features/board.md), [cards](../docs/features/cards.md), [notifications](../docs/features/notifications.md).
 - **Known gaps:** #2976 (gate chips unassisted), #3272 (what changed since last visit).
 - **Grounding:** T0. Ease-of-use praise in review summaries is B at best.
 
@@ -122,8 +124,8 @@ Submits work by form or email without an account, and wants to see status. Inclu
 - **Top criteria:** submit without learning the tool; see status.
 - **Hard NOs:** account friction; no status visibility.
 - **Filter:** "Did my request land, and where is it?"
-- **Surfaces:** [cards](../docs/features/cards.md), [card links](../docs/features/card-links.md), [webhooks](../docs/features/webhooks.md) (for tools that file on a requester's behalf).
-- **Known gaps:** #3295 (intake forms), #3294 (email-to-card). Intake is not shipped; the form engine's OSS/enterprise classification in the [open-core boundary](../docs/architecture/open-core-boundary.md) should be reconciled before this persona is treated as an OSS persona.
+- **Surfaces:** [cards](../docs/features/cards.md), [card links](../docs/features/card-links.md), [personal access tokens](../docs/features/personal-access-tokens.md) and the [MCP server](../docs/features/mcp-server.md) (for tools that file on a requester's behalf through the REST API; webhooks are outbound only).
+- **Known gaps:** #3295 (intake forms), #3294 (email-to-card). Intake is not shipped; the [open-core boundary](../docs/architecture/open-core-boundary.md) still lists the form engine as Enterprise-borderline (line 80); the reclassification is tracked in #3263 and !2529.
 - **Grounding:** T0. B-grade review themes on portal models.
 
 ## Context-specific personas
@@ -150,9 +152,9 @@ Runs approval-gated queues with limited slots.
 
 ## Conditional panelists
 
-- **Integrator / agent operator:** uses [MCP](../docs/features/mcp-server.md), [personal access tokens](../docs/features/personal-access-tokens.md) and [webhooks](../docs/features/webhooks.md). Cares about API contract stability and token scopes.
-- **Group / team lead:** a non-site-admin who manages inherited [group](../docs/features/groups.md) settings.
-- **Anonymous share-link viewer:** read-only public surface; cares that nothing beyond the shared item leaks.
+- **Integrator / agent operator** (`Handle: integrator`): uses [MCP](../docs/features/mcp-server.md), [personal access tokens](../docs/features/personal-access-tokens.md) and [webhooks](../docs/features/webhooks.md). Cares about API contract stability and token scopes.
+- **Group / team lead** (`Handle: group-lead`): a non-site-admin who manages inherited [group](../docs/features/groups.md) settings.
+- **Anonymous share-link viewer** (`Handle: share-viewer`): read-only public surface (see [board settings](../docs/features/board-settings.md#enabling-a-share-link)); cares that nothing beyond the shared item leaks.
 
 ## Cross-cutting attribute: "sits beside a locked-down system of record"
 

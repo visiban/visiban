@@ -73,7 +73,7 @@ the ones you excluded and why.
 ## Step 3 — Run the panel
 
 Spawn one sub-agent per seated persona, in parallel. Hand each the persona's entry from `.claude/personas.md`
-entry and the Step 1 brief (never the design doc). Each returns:
+and the Step 1 brief (never the design doc). Each returns:
 
 ```
 ## <PERSONA>: N/10  [🔴 blocker | 🟡 friction | 🟢 fine]
