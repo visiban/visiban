@@ -25,7 +25,9 @@ What is removed, per format:
   bytes after ``IEND``.
 - WebP: ``EXIF`` and ``XMP `` chunks, with the matching ``VP8X`` flag bits
   cleared so the file stays valid.
-- GIF: carries no Exif, so it is not rewritten; only its size is checked.
+- GIF: only its size is checked. It is not rewritten, so its comment and
+  application extension blocks are kept, and an XMP application extension
+  can hold a location: GIF metadata is not stripped.
 """
 from __future__ import annotations
 
