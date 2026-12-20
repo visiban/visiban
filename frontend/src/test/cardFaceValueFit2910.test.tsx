@@ -110,6 +110,7 @@ describe('CardItem pinned chip value reservation (#2910)', () => {
       <CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />,
     )
     expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
     unmount()
     width.px = 117 // slot: 35 px
     expect(117 * DENSE_FIELD_SHARE).toBeLessThan(49 + CHIP_CHROME_PX)
@@ -118,6 +119,8 @@ describe('CardItem pinned chip value reservation (#2910)', () => {
     expect(screen.getByTestId('card-dense-field-sr')).toHaveTextContent(`Customer: ${SEVEN}`)
     expect(screen.getByTestId('card-dense-field-more')).toHaveAttribute('title', `Customer: ${SEVEN}`)
     expect(screen.getByTestId('card-dense-field-more')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-dense-field-more').querySelector('[aria-hidden="true"]')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-dense-field-sr').closest('[aria-hidden="true"]')).toBeNull()
   })
 
   // The reported case: a number's face text is the compact form ("$1.3M"), its width is what is reserved.
@@ -209,11 +212,14 @@ describe('Dense re-measure on context changes (#2910)', () => {
     )
     const { rerender } = render(tree(false))
     expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
     rerender(tree(true))
     expect(screen.queryByTestId('card-dense-field')).toBeNull()
     expect(screen.getByTestId('card-dense-field-sr')).toHaveTextContent(`Customer: ${SEVEN}`)
     expect(screen.getByTestId('card-dense-field-more')).toHaveAttribute('title', `Customer: ${SEVEN}`)
     expect(screen.getByTestId('card-dense-field-more')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-dense-field-more').querySelector('[aria-hidden="true"]')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-dense-field-sr').closest('[aria-hidden="true"]')).toBeNull()
     spy.mockRestore()
   })
 
