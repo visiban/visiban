@@ -1403,7 +1403,7 @@ Export the board. CSV is the default; append `?format=json` for a JSON dump. `?f
 
 | Parameter | Values | Default | Description |
 |---|---|---|---|
-| `format` | `csv`, `json` | `csv` | Response format. Omit it, or send `csv`, for CSV; send `json` for the JSON dump. Other values such as `xml` return `404 Not Found` from the API's format negotiation. `csv` is accepted since 1.2 (#1790); earlier versions returned `404` for it, so omit `format` to target older servers. |
+| `format` | `csv`, `json`, `zip` | `csv` | Response format. Omit it, or send `csv`, for CSV; send `json` for the JSON dump; send `zip` <span class="vb-version" title="Added in 1.3">1.3+</span> for the [export with files](#get-apiv1boardsidexportformatzip). Other values such as `xml` return `404 Not Found` from the API's format negotiation. `csv` is accepted since 1.2 (#1790); earlier versions returned `404` for it, so omit `format` to target older servers. |
 
 Both formats are file downloads (`Content-Disposition: attachment`): CSV as `text/csv`, JSON as `application/json`.
 
@@ -1413,9 +1413,11 @@ The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for examp
 
 Requires board membership; a caller with no access gets `404 Not Found`, as for a missing board. A member whose role is below the board's `export_min_role` gets `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
 
-**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column` last
+**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column`, then `References` last
 
 `Sub-column` <span class="vb-version" title="Added in 1.3">1.3+</span> is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it and creates no sub-columns, so a board imported from CSV has none; use the JSON export to keep sub-columns and each card's position in them.
+
+`References` <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and formula-sanitized as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`. Since 1.2, a record created by a board import with history has `<moved_by>` followed by ` (imported, originally <name>)`, or ` (imported)` when the import file named nobody. Any `|`, `;` or line break in that source name is written as a space, so the record keeps its four parts. Since 1.3, when a column has been deleted, `<from_column>` and `<to_column>` come from the movement's saved column-name snapshot instead of being empty.
 
@@ -1615,6 +1617,66 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
 }
 ```
 
+**Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897). Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
+
+```json
+"references": [
+  { "url": "https://example.com/spec", "title": "Spec", "description": "", "pinned_at": null, "created_by": "alice", "imported_from_username": null }
+],
+"attachments": [
+  { "id": 311, "filename": "diagram.png", "title": "Diagram", "description": "", "pinned_at": null, "source": "upload", "size": 48213, "content_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "uploaded_by": "alice", "imported_from_username": null }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `references[].url` | string | The link. |
+| `references[].title`, `description` | string | Display title and note; may be empty. |
+| `references[].pinned_at` | string or null | ISO 8601 timestamp when pinned, else `null`. |
+| `references[].created_by`, `imported_from_username` | string or null | Username of the creator, and the original name kept by an earlier import. |
+| `attachments[].id` | integer | Source id. It exists so inline `attachment:<id>` images in descriptions and comments can be rewritten on import. |
+| `attachments[].filename`, `title`, `description` | string | File name, display title and note. |
+| `attachments[].pinned_at` | string or null | ISO 8601 timestamp when pinned, else `null`. |
+| `attachments[].source` | string | `upload` or another attachment source. |
+| `attachments[].size` | integer | Bytes. |
+| `attachments[].content_sha256` | string | Lowercase SHA-256 of the bytes; names the archive member `files/<sha256>` in an export with files. |
+| `attachments[].uploaded_by`, `imported_from_username` | string or null | Username of the uploader, and the original name kept by an earlier import. |
+
+The JSON export lists files but does not carry their bytes; a plain import shows them as "File not included". Use the zip below to carry the bytes.
+
+### `GET /api/v1/boards/{id}/export/?format=zip`
+<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
+
+**Permission:** the same gate as the other formats: board membership and the `export_min_role` threshold (`403` with `code: "export_restricted"`; owners and site admins bypass; no access is `404`).
+
+**Rate limit:** 5 exports with files/hour per authenticated user (scope: `board_export_files`), in addition to `board_export` (20/hour). Exceeding either returns `429 Too Many Requests`. The size estimate below counts toward neither.
+
+**Errors**
+
+| Status | `code` | When |
+|---|---|---|
+| `401` | | Not authenticated. |
+| `403` | `export_restricted` | The caller's role is below `export_min_role`. |
+| `403` | `export_files_demo` | Demo mode: export with files is not available. |
+| `404` | | No access to the board. |
+| `400` | `export_too_large` | The files plus `board.json` exceed the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, or the archive would exceed `IMPORT_ARCHIVE_MAX_ENTRIES`. The export is refused whole, never truncated; export without files or remove files from cards. |
+| `429` | | `board_export_files` or `board_export` rate limit. |
+
+The export is recorded in [export history](#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`.
+
+#### `?format=zip&estimate=true`
+Returns the size of the board's files without building an archive, so a client can warn before a download. Same permission, demo and `export_min_role` gates as the export; not rate limited and not recorded in export history.
+
+```json
+{ "file_count": 12, "file_bytes": 48213907, "max_bytes": 1073741824 }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `file_count` | integer | Number of card files on the board. |
+| `file_bytes` | integer | Total bytes of those files (counted per attachment row; identical files are stored once in the archive). |
+| `max_bytes` | integer | The largest an export with files may be: the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`. |
+
 ### `GET /api/v1/boards/{id}/export-history/`
 Return recent successful board exports for audit (#842). Requires board `admin` or `site_admin`; the owner always resolves to `admin`. A `member`, `collaborator`, or `viewer` gets `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
 
@@ -1636,7 +1698,10 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
       "actor_role_label": "member",
       "export_format": "csv",
       "row_count": 128,
-      "created_at": "2026-04-22T14:31:02Z"
+      "created_at": "2026-04-22T14:31:02Z",
+      "files_included": false,
+      "file_count": 0,
+      "file_bytes": 0
     }
   ]
 }
@@ -1646,9 +1711,12 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 |---|---|
 | `actor` | The user who performed the export, or `null` if the user has since been deleted. |
 | `actor_role_label` | Role the actor held at the moment of export. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"`, `"owner"`, `"site_admin"` — captured at write time, not recomputed on read. Distinct from `Board.export_min_role`, which only accepts the lower four values. |
-| `export_format` | `"csv"` or `"json"` for board exports; `"movements_<format>"` (lowercased, at most 20 characters) for movement history exports. The web UI renders `movements_<format>` as `Movements (<FORMAT>)`. |
+| `export_format` | `"csv"`, `"json"` or (since 1.3) `"zip"` for board exports; `"movements_<format>"` (lowercased, at most 20 characters) for movement history exports. The web UI renders `movements_<format>` as `Movements (<FORMAT>)`. |
 | `row_count` | Number of rows exported: cards for a board export, movements for a movement-history export (`movements_<format>`). |
 | `created_at` | ISO 8601 timestamp. |
+| `files_included` | Boolean, since 1.3 (#2897). `true` for an export with files. |
+| `file_count` | Integer, since 1.3. Distinct files in the archive; `0` for every other export. |
+| `file_bytes` | Integer, since 1.3. Bytes of those files; `0` for every other export. |
 
 ### `POST /api/v1/boards/{id}/preview/`
 
@@ -1782,10 +1850,47 @@ Error messages quote only a short, truncated part of any file value. A value tha
 
 | Field | Required | Description |
 |---|---|---|
-| `file` | ✓ | The JSON or CSV export file. Treated as JSON if its name ends in `.json` **or** its content type contains `json`; otherwise as CSV if its name ends in `.csv` or its content type contains `csv`; anything else is rejected. JSON is checked first, so a `.csv` file sent with a JSON content type is parsed as JSON. |
+| `file` | ✓ | The JSON or CSV export file, or (since 1.3) a `.zip` [export with files](#import-with-files-since-13) (a name ending in `.zip` or a content type containing `zip`; checked first). Otherwise treated as JSON if its name ends in `.json` **or** its content type contains `json`; otherwise as CSV if its name ends in `.csv` or its content type contains `csv`; anything else is rejected. JSON is checked first, so a `.csv` file sent with a JSON content type is parsed as JSON. |
 | `name` | | Board name to use, exactly as given — no prefix and no duplicate suffix. When omitted, the board is named by the rule in [Default board name](#default-board-name). |
 | `group_id` | | Place the imported board into this group. Requires group admin. |
 | `options` | | A JSON object, sent as a string, choosing what to import. Omit it to import everything. See [Import options](#import-options). |
+
+#### Import with files (since 1.3)
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Send the `.zip` from [`?format=zip`](#get-apiv1boardsidexportformatzip) as `file`. `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`; card files are stored through the same checks as an attachment upload. Every byte is verified against the manifest and its SHA-256 name before anything is written. Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
+
+A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
+
+| `code` | When |
+|---|---|
+| `archive_too_large` | The archive is over `IMPORT_ARCHIVE_MAX_BYTES` (ceiling 256 MiB). |
+| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000). |
+| `archive_file_too_large` | One file is over `MAX_UPLOAD_SIZE_BYTES`. |
+| `archive_uncompressed_too_large` | The members add up to more than 1 GiB uncompressed. |
+| `archive_compression_ratio` | A member is compressed more than 100:1. |
+| `archive_board_json_too_large` | `board.json` is over 64 MiB. |
+| `archive_unsafe_entry` | A symlink, encrypted, duplicate, directory or unlisted entry. |
+| `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
+| `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
+| `archive_file_refused` | A file the attachment upload would refuse (type, content, per-card quota). |
+| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage quota](../administration/limits.md). |
+| `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance (default 1 GiB; `0` turns it off) is used up. Try again later or import without files. |
+| `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
+
+Errors in `board.json` itself return the JSON import errors above (`invalid_import`, `limit_exceeded`, ...). A refused import creates no board and keeps no files.
+
+The `201` response's `import_summary` gains a `files` object <span class="vb-version" title="Added in 1.3">1.3+</span>, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
+
+```json
+"files": { "imported": 11, "skipped": 1, "bytes": 48213907, "references_skipped": 0 }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `imported` | integer | Files stored on the new board. |
+| `skipped` | integer | Files listed in `board.json` that the archive does not carry (every listed file of a plain JSON import). Their places show "File not included". |
+| `bytes` | integer | Bytes stored. |
+| `references_skipped` | integer | Card references not imported (an entry that is invalid, or over the per-card caps). |
 
 #### Default board name
 
