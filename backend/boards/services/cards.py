@@ -2669,7 +2669,7 @@ def _move_card_attempt(
         # cell checks nothing. The target column row is already locked above,
         # so the helper does not lock it again; it locks the target swimlane
         # row itself, after the columns (card -> column -> swimlane).
-        outcome = None
+        outcome = None  # pragma: no mutate -- equivalent: "" and None both fail _warn_record/record_overrides isinstance checks (#3276)
         if column_changed or swimlane_changed:
             # ``card`` is the row _lock_move_cells locked, so the assignee
             # override reads assignee/assigned_by a concurrent PATCH cannot
@@ -2681,7 +2681,7 @@ def _move_card_attempt(
                 actor=actor, override_reason=override_reason,
                 # Forward entry only (#1923): a backward move, a lane-only
                 # move and a sub-column move inside the stage are exempt.
-                check_entry=column_changed and target_column.position > card.column.position,
+                check_entry=column_changed and target_column.position > card.column.position,  # pragma: no mutate -- equivalent: column positions are unique per board (UNIQUE board_id, position), so > and >= differ only at equal positions, which cannot occur (#3276)
             )
 
         movement = None
@@ -2782,7 +2782,7 @@ def _move_card_attempt(
         )
         # A parent's column and lane show on each of its children (#1104); a
         # reorder within one cell changes neither, so it pings nothing.
-        child_ids = None
+        child_ids = None  # pragma: no mutate -- equivalent: read only when column_changed, which assigns it first (#3276)
         if column_changed or swimlane_changed:
             from .card_links import announce_parent_changed
             child_ids = announce_parent_changed(card.pk, board, actor_id=actor.id)
