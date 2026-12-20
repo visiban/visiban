@@ -260,7 +260,7 @@ class ImportOpenApiTests(TestCase):
         self.assertEqual(props["file"], {
             "type": "string", "format": "binary",
             "description": (
-                "A .json or .csv Visiban export. The format is chosen from the file "
+                "A .json or .csv Visiban export, or a .zip export with files (1.3+). The format is chosen from the file "
                 "extension, falling back to the upload's content type."
             ),
         })

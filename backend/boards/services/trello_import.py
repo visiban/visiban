@@ -35,6 +35,8 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -49,8 +51,10 @@ from groups.models import GroupMembership
 from ..import_errors import ImportErrorCode
 from ..permissions import group_derived_board_role
 from ..models import (
-    Board, BoardMembership, Card, CardChecklist, CardComment, Column, Label, Notification, Swimlane,
+    Board, BoardMembership, Card, CardChecklist, CardComment, CardReference, Column, Label, Notification, Swimlane,
+    validate_external_ref_url,
 )
+from ..rich_text import unmap_attachment_refs
 
 # ---------------------------------------------------------------------------
 # Limits. Documented in docs/features/trello-import.md. Size alone is not a
@@ -681,6 +685,9 @@ class PlannedCard:
     due_date: datetime.date | None
     archived_at: datetime.datetime | None
     created_at: datetime.datetime | None
+    # Trello attachment links, ``(name, url)``, imported as card references
+    # (#2897); before 1.3 they were a Markdown block appended to the description.
+    references: list = field(default_factory=list)
 
 
 @dataclass
@@ -736,13 +743,6 @@ def _object_id_time(trello_id: str) -> datetime.datetime | None:
         return datetime.datetime.fromtimestamp(int(trello_id[:8], 16), tz=datetime.timezone.utc)
     except (ValueError, OverflowError, OSError):
         return None
-
-
-def _md_escape(text: str) -> str:
-    # Escape markdown/HTML metacharacters and collapse line breaks so an
-    # uploaded name cannot start new blocks, links, images, or raw HTML.
-    text = re.sub(r"[\r\n\t]+", " ", text)
-    return re.sub(r"([\[\]()\\*_`<>!#~|])", r"\\\1", text)
 
 
 def _safe_url(url: str) -> bool:
@@ -895,14 +895,13 @@ def build_plan(export: TrelloExport, options: ImportOptions, matched: dict[str, 
                     assignee_id = matched[mid]
                     break
 
-        description = c.desc
-        links = [a for a in c.attachments if _safe_url(a.url)]
-        if links:
-            # Only http(s) URLs are written, so a crafted ``javascript:`` link
-            # in the export cannot reach the rendered description.
-            lines = [f"- [{_md_escape(a.name or a.url)}](<{a.url.replace('>', '%3E')}>)" for a in links]
-            block = "**Attachments (imported from Trello)**\n" + "\n".join(lines)
-            description = f"{description}\n\n{block}" if description else block
+        # The one resolver every import path uses (#2897): no attachment id
+        # from elsewhere may come to name a file here.
+        description = unmap_attachment_refs(c.desc)
+        # Attachment links become card references (#2897), not a Markdown
+        # block in the description. Only http(s) URLs pass _safe_url, then the
+        # reference URL rule when the rows are written.
+        links = [(a.name, a.url) for a in c.attachments if _safe_url(a.url)]
         if len(description) > _MAX_CARD_DESCRIPTION:
             description = description[:_MAX_CARD_DESCRIPTION]
             long_descriptions += 1
@@ -922,6 +921,7 @@ def build_plan(export: TrelloExport, options: ImportOptions, matched: dict[str, 
             due_date=due_date,
             archived_at=archived_at,
             created_at=_object_id_time(c.id),
+            references=links,
         ))
 
     if used_default or not swimlanes:
@@ -1227,6 +1227,26 @@ def execute_plan(plan: ImportPlan, user, *, group=None, board_name: str | None =
             card_objs.append(obj)
         Card.objects.bulk_create(card_objs, batch_size=_BATCH)
         card_by_trello = {pc.trello_id: obj for pc, obj in zip(plan.cards, card_objs)}
+
+        # Attachment links as references (#2897): the importer creates them,
+        # and a URL the reference rule refuses is dropped, as before.
+        ref_cap = int(getattr(settings, "REFERENCE_MAX_PER_CARD", 0) or 0)
+        ref_objs = []
+        for pc, obj in zip(plan.cards, card_objs):
+            kept = 0
+            for name, url in pc.references:
+                if ref_cap and kept >= ref_cap:
+                    break
+                try:
+                    validate_external_ref_url(url)
+                except DjangoValidationError:
+                    continue
+                ref_objs.append(CardReference(
+                    card=obj, url=url, title=(name or url)[:200], position=kept, created_by=user,
+                ))
+                kept += 1
+        if ref_objs:
+            CardReference.objects.bulk_create(ref_objs, batch_size=_BATCH)
 
         # created_at is auto_now_add, so the original Trello creation time can
         # only be written by a follow-up UPDATE.

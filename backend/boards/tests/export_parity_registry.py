@@ -55,6 +55,7 @@ EXEMPT_MODELS = {
     "Notification": (INSTANCE, "per-user inbox of this server"),
     "SavedFilter": (INSTANCE, "a user's own saved view"),
     "BoardExportLog": (INSTANCE, "audit of this server's exports"),
+    "ImportByteCharge": (INSTANCE, "per-user archive import allowance of this server (#2897)"),
     "BoardPreviewLog": (INSTANCE, "Preview as… history of this server's admins, pruned by an opt-in scheduled job (#3202)"),
     "BoardEvent": (INSTANCE, "this server's change feed, pruned on a schedule"),
     "BoardEventPruneMark": (INSTANCE, "change-feed pruning bookkeeping"),

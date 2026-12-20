@@ -349,6 +349,23 @@ export const exportBoardJson = (boardId: number) => {
   window.open(`${client.defaults.baseURL}/api/v1/boards/${boardId}/export/?format=json`, '_blank');
 };
 
+// #2897: export with files, a .zip of the JSON export plus the card files.
+export const exportBoardZip = (boardId: number) => {
+  window.open(`${client.defaults.baseURL}/api/v1/boards/${boardId}/export/?format=zip`, '_blank');
+};
+
+/** Size of an export with files, shown before the download (#2897). */
+export interface BoardExportFilesEstimate {
+  file_count: number;
+  file_bytes: number;
+  max_bytes: number;
+}
+
+export const getBoardExportFilesEstimate = (boardId: number) =>
+  client
+    .get<BoardExportFilesEstimate>(`/api/v1/boards/${boardId}/export/`, { params: { format: 'zip', estimate: 'true' } })
+    .then((r) => r.data);
+
 // #842 — admin-only export audit history. Paginated by the viewset's default paginator.
 export const getBoardExportHistory = (
   boardId: number,

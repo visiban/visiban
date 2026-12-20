@@ -743,6 +743,20 @@ class EarlierVersionsImportTests(_Client):
         self.assertEqual(board.card_density, "comfortable")
         self.assertIsNone(board.time_zone)
 
+    def test_v2_file_from_120_imports_without_file_keys_and_reports_no_files(self):
+        # #2897 adds per-card ``references`` and ``attachments`` to schema 2
+        # additively; a 1.2.0 file has neither and its summary keeps its shape.
+        data = json.loads((FIXTURES / "board_export_v2.json").read_text())
+        for card in data["cards"]:
+            self.assertNotIn("references", card)
+            self.assertNotIn("attachments", card)
+        cache.clear()
+        upload = io.BytesIO(json.dumps(data).encode())
+        upload.name = "board.json"
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertNotIn("files", resp.data["import_summary"])
+
 
 class ImportNoticeTests(_Client):
     """A restore says the export restriction was reset (#2973)."""

@@ -48,12 +48,15 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function detectFormat(file: File): "JSON" | "CSV" | "Unknown" {
+function detectFormat(file: File): "JSON" | "CSV" | "ZIP" | "Unknown" {
   const name = file.name.toLowerCase();
   if (name.endsWith(".json")) return "JSON";
   if (name.endsWith(".csv")) return "CSV";
+  // An export with files (#2897): the server routes it the same way.
+  if (name.endsWith(".zip")) return "ZIP";
   if (file.type.includes("json")) return "JSON";
   if (file.type.includes("csv")) return "CSV";
+  if (file.type.includes("zip")) return "ZIP";
   return "Unknown";
 }
 
@@ -351,14 +354,17 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
       return;
     }
 
-    if (file.size > maxBytes) {
+    const format = detectFormat(file);
+    // A .zip has its own, larger server limit (IMPORT_ARCHIVE_MAX_BYTES, #2897)
+    // that the server checks and names (`archive_too_large`); the native
+    // JSON/CSV limit read from site-config does not apply to it.
+    if (format !== "ZIP" && file.size > maxBytes) {
       setError(`File is too large. Maximum size is ${formatImportLimit(maxBytes)}.`);
       return;
     }
 
-    const format = detectFormat(file);
     if (format === "Unknown") {
-      setError("Unsupported file format. Please upload a .json or .csv file.");
+      setError("Unsupported file format. Please upload a .json, .csv or .zip file.");
       return;
     }
 
@@ -386,7 +392,8 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   };
 
   const format = file ? detectFormat(file) : null;
-  const showInclude = format === "JSON" || format === "CSV";
+  // A .zip carries a JSON export, so it takes the JSON options (#2897).
+  const showInclude = format === "JSON" || format === "CSV" || format === "ZIP";
   const isCsv = format === "CSV";
   // The Dates controls appear only when the import would shift: a sample, or a
   // JSON file that carries its own date_anchor.
@@ -513,7 +520,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
                 </span>
               ) : (
                 <span className="block text-fg-muted text-sm">
-                  Click to select a .json or .csv file
+                  Click to select a .json, .csv or .zip file
                 </span>
               )}
             </button>
@@ -521,7 +528,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
             <input
               ref={fileRef}
               type="file"
-              accept=".json,.csv"
+              accept=".json,.csv,.zip"
               onChange={handleFileChange}
               className="hidden"
             />

@@ -736,7 +736,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Snowflake DPA — data processing agreement",
@@ -970,7 +972,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "AWS Enterprise Discount Program — annual renewal",
@@ -1189,7 +1193,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "New SaaS vendor contract — project management tool",
@@ -1367,7 +1373,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Independent contractor agreement — new design consultant",
@@ -1625,7 +1633,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Non-compete clause review — departing VP Engineering",
@@ -1867,7 +1877,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Stripe payment processing agreement renewal",
@@ -2033,7 +2045,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Accounting software DPA — new bookkeeping vendor",
@@ -2141,7 +2155,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Consulting services MSA — design agency retainer",
@@ -2277,7 +2293,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee handbook annual update — Q2 2026",
@@ -2445,7 +2463,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Equity refresh grant — board approval package",
@@ -2622,7 +2642,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BUSL license review — HashiCorp Terraform",
@@ -2782,7 +2804,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cloud hosting MSA — GCP commitment terms",
@@ -2894,7 +2918,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Office supplies procurement — annual contract renewal",
@@ -3063,7 +3089,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Remote work policy update — international contractors",
@@ -3167,7 +3195,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Workplace harassment policy — annual training compliance",
@@ -3295,7 +3325,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "OSS license compliance scan — quarterly CI report",
@@ -3433,7 +3465,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Accessibility compliance — VPAT documentation update",
@@ -3669,7 +3703,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "IT hardware vendor agreement — laptop fleet refresh",
@@ -3884,7 +3920,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Equity plan amendment — RSU vesting cliff change",
@@ -4121,7 +4159,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contractor classification audit — IRS 20-factor test",
@@ -4276,7 +4316,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Return-to-office policy — hybrid work agreement template",
@@ -4449,7 +4491,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data subject access request — user 4821",
@@ -4639,7 +4683,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Subsidiary formation — EU operating entity",
@@ -4922,7 +4968,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Software license audit — annual true-up review",
@@ -5061,7 +5109,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apache 2.0 compatibility review — new OSS dependencies",
@@ -5197,7 +5247,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Trademark application — Visiban wordmark in EU",
@@ -5461,7 +5513,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Patent prior art search — board analytics algorithm",
@@ -5719,7 +5773,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "PCI-DSS self-assessment questionnaire — annual filing",
@@ -5971,7 +6027,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Stock option pool expansion — board approval",
@@ -6220,7 +6278,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Immigration sponsorship — H-1B petition for engineer",
@@ -6363,7 +6423,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Open-source contribution policy update",
@@ -6509,7 +6571,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Copyright takedown response — DMCA notice received",
@@ -6697,7 +6761,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Domain name portfolio review — renewal decisions",
@@ -6852,7 +6918,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Anti-money laundering review — payment flow assessment",
@@ -7036,7 +7104,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Breach of contract claim — vendor non-performance",
@@ -7293,7 +7363,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "IP assignment agreement — new hire onboarding",
@@ -7443,7 +7515,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Logo trademark opposition — similar mark in Class 9",
@@ -7552,7 +7626,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR data mapping audit — Q2",
@@ -7765,7 +7841,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Related party transaction disclosure — annual review",
@@ -7937,7 +8015,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "E&O policy review — professional services coverage",
@@ -8128,7 +8208,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Office build-out approval — landlord consent request",
@@ -8283,7 +8365,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Trade secret audit — classify internal documentation",
@@ -8507,7 +8591,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Privacy impact assessment — analytics dashboard feature",
@@ -8620,7 +8706,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Standard contractual clauses update — Schrems II",
@@ -8746,7 +8834,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Expert witness engagement — damages calculation",
@@ -8942,7 +9032,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Workers compensation audit — annual premium review",
@@ -9162,7 +9254,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "ADA compliance audit — office accessibility review",
@@ -9321,7 +9415,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Invention disclosure review — card AI features",
@@ -9419,7 +9515,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data breach notification procedure — annual drill",
@@ -9657,7 +9755,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Industry-specific compliance — healthcare customer review",
@@ -9805,7 +9905,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Risk assessment matrix — quarterly update",
@@ -10070,7 +10172,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Key person insurance evaluation — CEO and CTO",
@@ -10259,7 +10363,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "R&D tax credit filing — federal and California",
@@ -10480,7 +10586,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Privacy policy update — AI feature disclosures",
@@ -10635,7 +10743,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "ISO 27001 gap analysis — certification roadmap",
@@ -10742,7 +10852,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Board meeting preparation — Q2 2026 materials",
@@ -10858,7 +10970,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Property tax assessment appeal — SF office",
@@ -11138,7 +11252,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Remote office stipend policy — home office reimbursement",
@@ -11327,7 +11443,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Third-party data sharing agreement — analytics partner",
@@ -11486,7 +11604,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate annual report filing — state of Delaware",
@@ -11627,7 +11747,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Board resolution — approve Series B term sheet",
@@ -11850,7 +11972,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Lease abstract preparation — portfolio summary",
@@ -12083,7 +12207,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax impact analysis — equity compensation plans",
@@ -12350,7 +12476,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Children's data assessment — COPPA compliance check",
@@ -12476,7 +12604,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Capitalization table update — post-funding round",
@@ -12648,7 +12778,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Annual meeting minutes — shareholder vote documentation",
@@ -12782,7 +12914,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax provision review — ASC 740 compliance",
@@ -13089,7 +13223,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 01",
@@ -13240,7 +13376,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cross-border data transfer review — new APAC region",
@@ -13378,7 +13516,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insider trading policy — quarterly blackout reminder",
@@ -13503,7 +13643,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation hold notice — preserve relevant documents",
@@ -13673,7 +13815,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Withholding tax review — international contractor payments",
@@ -13900,7 +14044,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 02",
@@ -14051,7 +14197,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "HIPAA BAA — BlueSky Health business associate agreement",
@@ -14294,7 +14442,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Demand letter response — former contractor IP claim",
@@ -14420,7 +14570,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Court filing deadline — motion to dismiss brief",
@@ -14586,7 +14738,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 03",
@@ -14703,7 +14857,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SOC 2 bridge letter for enterprise prospect",
@@ -14952,7 +15108,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Arbitration preparation — licensing fee dispute",
@@ -15086,7 +15244,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance claim submission — D&O coverage trigger",
@@ -15217,7 +15377,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 04",
@@ -15334,7 +15496,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CCPA consumer request process audit",
@@ -15490,7 +15654,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cyber liability policy renewal — annual review",
@@ -15662,7 +15828,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "General liability certificate — landlord requirement",
@@ -15815,7 +15983,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 05",
@@ -15966,7 +16136,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Export control screening — new customer onboarding",
@@ -16174,7 +16346,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Business interruption coverage — pandemic clause review",
@@ -16258,7 +16432,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Umbrella policy renewal — excess liability limits",
@@ -16431,7 +16607,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 06",
@@ -16582,7 +16760,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Shareholder agreement amendment — new investor round",
@@ -16731,7 +16911,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor insurance certificate verification — top 10",
@@ -16958,7 +17140,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cyber insurance claim — credential stuffing incident",
@@ -17144,7 +17328,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 07",
@@ -17261,7 +17447,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Board observer rights agreement — investor request",
@@ -17491,7 +17679,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Travel insurance policy — international employee coverage",
@@ -17696,7 +17886,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Lease amendment — SF office expansion (floor 3)",
@@ -17800,7 +17992,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 08",
@@ -17951,7 +18145,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate bylaws amendment — committee structure",
@@ -18231,7 +18427,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Co-working space agreement — NYC satellite office",
@@ -18389,7 +18587,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Quarterly estimated tax payment — Q2 2026",
@@ -18507,7 +18707,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 09",
@@ -18658,7 +18860,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Settlement negotiation — customer data dispute",
@@ -18925,7 +19129,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Sublease review — vacating unused office space",
@@ -19092,7 +19298,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "International tax structure — EU subsidiary setup",
@@ -19281,7 +19489,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 10",
@@ -19398,7 +19608,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Patent infringement claim — defensive analysis",
@@ -19552,7 +19764,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Maintenance responsibility matrix — landlord vs tenant",
@@ -19685,7 +19899,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 11",
@@ -19836,7 +20052,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "D&O insurance — coverage increase for Series B",
@@ -20058,7 +20276,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security deposit return — closed Portland office",
@@ -20272,7 +20492,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 12",
@@ -20389,7 +20611,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SF office lease renewal — December 2027 expiry planning",
@@ -20560,7 +20784,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Transfer documentation — intercompany transactions",
@@ -20764,7 +20990,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 13",
@@ -20915,7 +21143,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Parking agreement amendment — additional spaces",
@@ -21060,7 +21290,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "State income tax filing — multi-state apportionment",
@@ -21182,7 +21414,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 14",
@@ -21299,7 +21533,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Sales tax nexus analysis — new state registrations",
@@ -21442,7 +21678,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Property tax filing — business personal property",
@@ -21692,7 +21930,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 15",
@@ -21809,7 +22049,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Audit defense preparation — IRS notice received",
@@ -22001,7 +22243,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 16",
@@ -22152,7 +22396,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Revenue recognition review — ASC 606 compliance",
@@ -22409,7 +22655,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 17",
@@ -22526,7 +22774,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 18",
@@ -22677,7 +22927,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 19",
@@ -22828,7 +23080,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contracts & Procurement -- finished item 20",
@@ -22979,7 +23233,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 01",
@@ -23096,7 +23352,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 02",
@@ -23213,7 +23471,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 03",
@@ -23330,7 +23590,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 04",
@@ -23447,7 +23709,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 05",
@@ -23564,7 +23828,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 06",
@@ -23681,7 +23947,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 07",
@@ -23798,7 +24066,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 08",
@@ -23915,7 +24185,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 09",
@@ -24032,7 +24304,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 10",
@@ -24149,7 +24423,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 11",
@@ -24266,7 +24542,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 12",
@@ -24383,7 +24661,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 13",
@@ -24500,7 +24780,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 14",
@@ -24617,7 +24899,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 15",
@@ -24734,7 +25018,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 16",
@@ -24851,7 +25137,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 17",
@@ -24968,7 +25256,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 18",
@@ -25085,7 +25375,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 19",
@@ -25202,7 +25494,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employment Law -- finished item 20",
@@ -25319,7 +25613,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 01",
@@ -25436,7 +25732,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 02",
@@ -25587,7 +25885,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 03",
@@ -25738,7 +26038,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 04",
@@ -25889,7 +26191,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 05",
@@ -26006,7 +26310,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 06",
@@ -26123,7 +26429,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 07",
@@ -26274,7 +26582,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 08",
@@ -26391,7 +26701,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 09",
@@ -26542,7 +26854,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 10",
@@ -26693,7 +27007,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 11",
@@ -26844,7 +27160,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 12",
@@ -26995,7 +27313,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 13",
@@ -27146,7 +27466,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 14",
@@ -27297,7 +27619,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 15",
@@ -27448,7 +27772,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 16",
@@ -27565,7 +27891,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 17",
@@ -27682,7 +28010,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 18",
@@ -27833,7 +28163,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 19",
@@ -27984,7 +28316,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Intellectual Property -- finished item 20",
@@ -28101,7 +28435,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 01",
@@ -28252,7 +28588,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 02",
@@ -28369,7 +28707,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 03",
@@ -28486,7 +28826,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 04",
@@ -28603,7 +28945,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 05",
@@ -28754,7 +29098,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 06",
@@ -28871,7 +29217,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 07",
@@ -28988,7 +29336,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 08",
@@ -29139,7 +29489,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 09",
@@ -29290,7 +29642,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 10",
@@ -29441,7 +29795,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 11",
@@ -29592,7 +29948,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 12",
@@ -29743,7 +30101,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 13",
@@ -29894,7 +30254,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 14",
@@ -30045,7 +30407,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 15",
@@ -30162,7 +30526,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 16",
@@ -30279,7 +30645,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 17",
@@ -30430,7 +30798,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 18",
@@ -30581,7 +30951,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 19",
@@ -30698,7 +31070,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Privacy (GDPR) -- finished item 20",
@@ -30849,7 +31223,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 01",
@@ -30966,7 +31342,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 02",
@@ -31083,7 +31461,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 03",
@@ -31200,7 +31580,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 04",
@@ -31317,7 +31699,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 05",
@@ -31468,7 +31852,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 06",
@@ -31619,7 +32005,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 07",
@@ -31736,7 +32124,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 08",
@@ -31853,7 +32243,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 09",
@@ -31970,7 +32362,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 10",
@@ -32121,7 +32515,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 11",
@@ -32272,7 +32668,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 12",
@@ -32389,7 +32787,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 13",
@@ -32506,7 +32906,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 14",
@@ -32657,7 +33059,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 15",
@@ -32774,7 +33178,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 16",
@@ -32891,7 +33297,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 17",
@@ -33008,7 +33416,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 18",
@@ -33159,7 +33569,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 19",
@@ -33310,7 +33722,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Regulatory Compliance -- finished item 20",
@@ -33427,7 +33841,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 01",
@@ -33544,7 +33960,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 02",
@@ -33695,7 +34113,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 03",
@@ -33812,7 +34232,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 04",
@@ -33929,7 +34351,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 05",
@@ -34046,7 +34470,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 06",
@@ -34197,7 +34623,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 07",
@@ -34314,7 +34742,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 08",
@@ -34431,7 +34861,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 09",
@@ -34548,7 +34980,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 10",
@@ -34699,7 +35133,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 11",
@@ -34850,7 +35286,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 12",
@@ -34967,7 +35405,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 13",
@@ -35118,7 +35558,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 14",
@@ -35269,7 +35711,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 15",
@@ -35420,7 +35864,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 16",
@@ -35537,7 +35983,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 17",
@@ -35688,7 +36136,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 18",
@@ -35805,7 +36255,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 19",
@@ -35922,7 +36374,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Corporate Governance -- finished item 20",
@@ -36073,7 +36527,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 01",
@@ -36224,7 +36680,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 02",
@@ -36375,7 +36833,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 03",
@@ -36492,7 +36952,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 04",
@@ -36643,7 +37105,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 05",
@@ -36794,7 +37258,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 06",
@@ -36945,7 +37411,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 07",
@@ -37096,7 +37564,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Litigation Management -- finished item 08",
@@ -37247,7 +37717,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 01",
@@ -37364,7 +37836,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 02",
@@ -37481,7 +37955,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 03",
@@ -37598,7 +38074,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 04",
@@ -37715,7 +38193,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 05",
@@ -37832,7 +38312,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 06",
@@ -37949,7 +38431,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 07",
@@ -38066,7 +38550,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Insurance & Risk -- finished item 08",
@@ -38183,7 +38669,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 01",
@@ -38300,7 +38788,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 02",
@@ -38451,7 +38941,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 03",
@@ -38568,7 +39060,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 04",
@@ -38685,7 +39179,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 05",
@@ -38802,7 +39298,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 06",
@@ -38953,7 +39451,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 07",
@@ -39070,7 +39570,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real Estate & Leases -- finished item 08",
@@ -39187,7 +39689,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 01",
@@ -39304,7 +39808,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 02",
@@ -39455,7 +39961,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 03",
@@ -39572,7 +40080,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 04",
@@ -39689,7 +40199,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 05",
@@ -39806,7 +40318,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 06",
@@ -39957,7 +40471,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 07",
@@ -40074,7 +40590,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Tax & Finance -- finished item 08",
@@ -40191,7 +40709,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     }
   ],
   "deleted_card_history": [],

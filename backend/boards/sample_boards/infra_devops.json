@@ -750,7 +750,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ingress controller upgrade — NGINX to 1.10",
@@ -972,7 +974,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "OOMKilled worker pods — analytics aggregation memory leak",
@@ -1170,7 +1174,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Reduce test suite runtime — parallelize Vitest workers",
@@ -1471,7 +1477,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Namespace resource quotas — enforce per-team limits",
@@ -1649,7 +1657,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cluster autoscaler tuning — reduce scale-down aggression",
@@ -1852,7 +1862,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CoreDNS memory spike investigation",
@@ -2053,7 +2065,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Horizontal pod autoscaler tuning — API deployment",
@@ -2252,7 +2266,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pod topology spread constraints — better AZ distribution",
@@ -2355,7 +2371,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pipeline flakiness — Docker layer cache misses",
@@ -2565,7 +2583,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Node group instance type migration — Graviton3",
@@ -2719,7 +2739,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pipeline status Slack notifications — per-team channels",
@@ -2918,7 +2940,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Add SAST scanning job (Semgrep) to MR pipelines",
@@ -3126,7 +3150,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Dependency scanning job — automate CVE alerting",
@@ -3427,7 +3453,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Secret scanning — prevent credential leaks in commits",
@@ -3621,7 +3649,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Backfill pipeline — historical card movement data",
@@ -3861,7 +3891,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Upgrade Kubernetes to 1.30 — deprecation review",
@@ -3966,7 +3998,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Artifact retention policy — reduce S3 storage costs",
@@ -4074,7 +4108,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Slow query audit — queries over 500ms",
@@ -4350,7 +4386,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Runner fleet scaling — add 4 spot instances",
@@ -4562,7 +4600,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Build caching strategy overhaul — Kaniko layers",
@@ -4841,7 +4881,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Evaluate pg_partman for card_movements partitioning",
@@ -5076,7 +5118,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Synthetic monitoring — uptime checks for critical endpoints",
@@ -5391,7 +5435,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 01",
@@ -5602,7 +5648,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pod security standards enforcement — restricted profile",
@@ -5726,7 +5774,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Point-in-time recovery drill — Q2 exercise",
@@ -5879,7 +5929,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CloudFront cache invalidation automation for deploys",
@@ -6054,7 +6106,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Container image size reduction — multi-stage builds",
@@ -6295,7 +6349,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "MR pipeline timeout — increase from 30 to 45 minutes",
@@ -6490,7 +6546,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "pg_stat_statements analysis — top 20 queries",
@@ -6674,7 +6732,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Alertmanager routing rules — per-team notification channels",
@@ -6958,7 +7018,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 02",
@@ -7135,7 +7197,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Service mesh evaluation — Istio vs Linkerd",
@@ -7217,7 +7281,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database parameter group review — shared_buffers tuning",
@@ -7431,7 +7497,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Custom error page — branded 502 and 503 pages",
@@ -7661,7 +7729,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pipeline analytics dashboard — build time trends",
@@ -7819,7 +7889,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Automated vacuum tuning — large tables",
@@ -8041,7 +8113,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Real user monitoring (RUM) integration at edge",
@@ -8257,7 +8331,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging DNS — wildcard certificate setup",
@@ -8451,7 +8527,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 03",
@@ -8662,7 +8740,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Index bloat cleanup — card_movements table",
@@ -8808,7 +8888,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "WAF rule update — block SQL injection patterns",
@@ -9011,7 +9093,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Origin failover configuration — multi-region",
@@ -9196,7 +9280,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Replica lag spike — 45s during analytics export job",
@@ -9351,7 +9437,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Read replica auto-scaling based on connection count",
@@ -9607,7 +9695,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SSL/TLS certificate auto-renewal validation",
@@ -9825,7 +9915,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cost allocation tags — Snowflake credit tracking per team",
@@ -10042,7 +10134,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 04",
@@ -10253,7 +10347,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Rotate TLS certificates — production database",
@@ -10396,7 +10492,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN access logging — ship to S3 for analysis",
@@ -10511,7 +10609,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Geographic restriction policy for sanctioned regions",
@@ -10674,7 +10774,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Upgrade PostgreSQL 16.1 to 16.4 (minor patch)",
@@ -10955,7 +11057,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cache-Control header audit — static assets",
@@ -11124,7 +11228,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SLO dashboard — error budget burn rate",
@@ -11347,7 +11453,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS TTL audit — reduce for critical services",
@@ -11615,7 +11723,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 05",
@@ -11826,7 +11936,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Alert fatigue audit — suppress low-signal alerts",
@@ -12028,7 +12140,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Grafana dashboard standardization — golden signals",
@@ -12272,7 +12386,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Prometheus cardinality explosion — label cleanup",
@@ -12413,7 +12529,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Connection pooler upgrade — PgBouncer 1.22",
@@ -12544,7 +12662,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brotli compression enablement — reduce payload sizes",
@@ -12747,7 +12867,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Dependency vulnerability triage — critical CVEs",
@@ -12966,7 +13088,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DR runbook update — new services added since Q1",
@@ -13173,7 +13297,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 06",
@@ -13384,7 +13510,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Grafana Terraform provider — dashboards as code",
@@ -13564,7 +13692,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Custom Prometheus exporter for board creation metrics",
@@ -13672,7 +13802,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Log aggregation — Loki deployment and configuration",
@@ -13819,7 +13951,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Edge function for A/B testing header injection",
@@ -14022,7 +14156,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Edge function — bot detection and rate limiting",
@@ -14305,7 +14441,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Feature flag service deployment — staging environment",
@@ -14494,7 +14632,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 07",
@@ -14671,7 +14811,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Network policy enforcement — deny-all default",
@@ -14861,7 +15003,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Falco runtime detection rules — update for EKS 1.29",
@@ -14978,7 +15122,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "OIDC federation for CI/CD — eliminate long-lived keys",
@@ -15195,7 +15341,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "PagerDuty escalation policy review — update on-call rotation",
@@ -15383,7 +15531,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Jaeger trace sampling rate adjustment",
@@ -15529,7 +15679,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging to production drift detection — Terraform plan",
@@ -15762,7 +15914,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 08",
@@ -15973,7 +16127,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging environment access control — RBAC review",
@@ -16129,7 +16285,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Encryption key rotation — KMS annual rotation",
@@ -16274,7 +16432,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Container runtime security — Seccomp profile enforcement",
@@ -16532,7 +16692,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Trivy image scanning — add to nightly job",
@@ -16737,7 +16899,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Distributed tracing — add span for WebSocket connections",
@@ -16988,7 +17152,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Airflow DAG failure — Snowflake ingestion timeout",
@@ -17163,7 +17329,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 09",
@@ -17374,7 +17542,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging monitoring — separate Grafana workspace",
@@ -17577,7 +17747,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Scale staging to 1/2 production for load testing",
@@ -17697,7 +17869,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Audit log shipping to SIEM — CloudTrail to Splunk",
@@ -17868,7 +18042,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SSH bastion host hardening — jump server audit",
@@ -18037,7 +18213,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vault secret rotation — database credentials",
@@ -18219,7 +18397,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Reverse ETL — Salesforce account sync pipeline",
@@ -18432,7 +18612,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 10",
@@ -18643,7 +18825,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "dbt model performance — optimize card_movements mart",
@@ -18758,7 +18942,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mirror production traffic to staging — shadow mode",
@@ -18959,7 +19145,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data quality checks — Great Expectations integration",
@@ -19184,7 +19372,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging seed data refresh — automate nightly reset",
@@ -19335,7 +19525,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "IAM role audit — remove stale service accounts",
@@ -19586,7 +19778,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Transit Gateway route table cleanup — stale entries",
@@ -19874,7 +20068,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 11",
@@ -20051,7 +20247,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pipeline idempotency audit — prevent duplicate processing",
@@ -20166,7 +20364,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Airflow 2.8 upgrade — new scheduler architecture",
@@ -20307,7 +20507,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS record audit — remove orphaned entries",
@@ -20443,7 +20645,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging SSL certificate expired — auto-renewal fix",
@@ -20642,7 +20846,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security group audit — close unused ports",
@@ -20826,7 +21032,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Communication plan update — incident notification tree",
@@ -21120,7 +21328,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 12",
@@ -21297,7 +21507,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "IPv6 enablement — dual-stack VPC configuration",
@@ -21379,7 +21591,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pipeline observability — Airflow metrics to Prometheus",
@@ -21497,7 +21711,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Internal DNS resolution — CoreDNS caching optimization",
@@ -21620,7 +21836,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Direct Connect monitoring — latency and packet loss",
@@ -21866,7 +22084,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Automated smoke tests — post-deploy verification",
@@ -22054,7 +22274,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 13",
@@ -22265,7 +22487,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DR documentation — architecture diagrams refresh",
@@ -22389,7 +22613,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Route 53 health check — failover to secondary region",
@@ -22593,7 +22819,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cross-region failover drill — Q2 exercise",
@@ -22757,7 +22985,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Network flow logs — enable and ship to S3",
@@ -22932,7 +23162,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data freshness SLO — alert on stale tables",
@@ -23165,7 +23397,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 14",
@@ -23376,7 +23610,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Private hosted zone — internal service discovery",
@@ -23606,7 +23842,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "S3 cross-region replication lag monitoring",
@@ -23774,7 +24012,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Automated failover trigger — Route 53 health checks",
@@ -23922,7 +24162,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "S3 event notification — trigger pipeline on upload",
@@ -24102,7 +24344,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 15",
@@ -24313,7 +24557,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "RDS cross-region replica promotion test",
@@ -24430,7 +24676,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "RPO validation — measure actual replication lag",
@@ -24566,7 +24814,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data retention policy — archive tables older than 2 years",
@@ -24764,7 +25014,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 16",
@@ -24941,7 +25193,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DR environment cost audit — optimize standby resources",
@@ -25095,7 +25349,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Business impact analysis — updated service criticality tiers",
@@ -25218,7 +25474,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "VPC peering — new analytics account connection",
@@ -25520,7 +25778,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 17",
@@ -25697,7 +25957,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Network ACL review — remove permissive rules",
@@ -25852,7 +26114,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 18",
@@ -26063,7 +26327,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Subnet CIDR planning — allocate for new services",
@@ -26290,7 +26556,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 19",
@@ -26467,7 +26735,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Chaos engineering — random pod termination drill",
@@ -26712,7 +26982,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Production Kubernetes -- finished item 20",
@@ -26923,7 +27195,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 01",
@@ -27100,7 +27374,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 02",
@@ -27277,7 +27553,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 03",
@@ -27454,7 +27732,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 04",
@@ -27631,7 +27911,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 05",
@@ -27808,7 +28090,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 06",
@@ -27985,7 +28269,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 07",
@@ -28162,7 +28448,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 08",
@@ -28339,7 +28627,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 09",
@@ -28516,7 +28806,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 10",
@@ -28693,7 +28985,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 11",
@@ -28870,7 +29164,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 12",
@@ -29047,7 +29343,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 13",
@@ -29224,7 +29522,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 14",
@@ -29401,7 +29701,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 15",
@@ -29578,7 +29880,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 16",
@@ -29755,7 +30059,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 17",
@@ -29932,7 +30238,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 18",
@@ -30109,7 +30417,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 19",
@@ -30286,7 +30596,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD Pipeline -- finished item 20",
@@ -30463,7 +30775,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 01",
@@ -30640,7 +30954,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 02",
@@ -30817,7 +31133,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 03",
@@ -30994,7 +31312,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 04",
@@ -31205,7 +31525,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 05",
@@ -31382,7 +31704,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 06",
@@ -31593,7 +31917,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 07",
@@ -31770,7 +32096,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 08",
@@ -31947,7 +32275,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 09",
@@ -32158,7 +32488,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 10",
@@ -32335,7 +32667,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 11",
@@ -32512,7 +32846,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 12",
@@ -32689,7 +33025,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 13",
@@ -32900,7 +33238,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 14",
@@ -33111,7 +33451,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 15",
@@ -33322,7 +33664,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 16",
@@ -33499,7 +33843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 17",
@@ -33710,7 +34056,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 18",
@@ -33887,7 +34235,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 19",
@@ -34064,7 +34414,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database Cluster -- finished item 20",
@@ -34275,7 +34627,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 01",
@@ -34486,7 +34840,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 02",
@@ -34663,7 +35019,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 03",
@@ -34840,7 +35198,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 04",
@@ -35017,7 +35377,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 05",
@@ -35228,7 +35590,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 06",
@@ -35405,7 +35769,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 07",
@@ -35582,7 +35948,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 08",
@@ -35793,7 +36161,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 09",
@@ -35970,7 +36340,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 10",
@@ -36147,7 +36519,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 11",
@@ -36358,7 +36732,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 12",
@@ -36535,7 +36911,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 13",
@@ -36746,7 +37124,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 14",
@@ -36957,7 +37337,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 15",
@@ -37168,7 +37550,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 16",
@@ -37379,7 +37763,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 17",
@@ -37556,7 +37942,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 18",
@@ -37767,7 +38155,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 19",
@@ -37978,7 +38368,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CDN & Edge -- finished item 20",
@@ -38155,7 +38547,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 01",
@@ -38366,7 +38760,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 02",
@@ -38543,7 +38939,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 03",
@@ -38754,7 +39152,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 04",
@@ -38965,7 +39365,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 05",
@@ -39142,7 +39544,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 06",
@@ -39319,7 +39723,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 07",
@@ -39530,7 +39936,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 08",
@@ -39741,7 +40149,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 09",
@@ -39918,7 +40328,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 10",
@@ -40129,7 +40541,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 11",
@@ -40340,7 +40754,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 12",
@@ -40551,7 +40967,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 13",
@@ -40762,7 +41180,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 14",
@@ -40973,7 +41393,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 15",
@@ -41150,7 +41572,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 16",
@@ -41361,7 +41785,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 17",
@@ -41538,7 +41964,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 18",
@@ -41749,7 +42177,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 19",
@@ -41926,7 +42356,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring Stack -- finished item 20",
@@ -42137,7 +42569,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 01",
@@ -42348,7 +42782,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 02",
@@ -42559,7 +42995,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 03",
@@ -42736,7 +43174,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 04",
@@ -42947,7 +43387,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 05",
@@ -43124,7 +43566,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 06",
@@ -43335,7 +43779,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 07",
@@ -43512,7 +43958,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 08",
@@ -43723,7 +44171,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 09",
@@ -43934,7 +44384,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 10",
@@ -44111,7 +44563,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 11",
@@ -44288,7 +44742,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 12",
@@ -44465,7 +44921,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 13",
@@ -44676,7 +45134,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 14",
@@ -44853,7 +45313,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 15",
@@ -45064,7 +45526,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 16",
@@ -45241,7 +45705,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 17",
@@ -45452,7 +45918,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 18",
@@ -45663,7 +46131,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 19",
@@ -45840,7 +46310,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Infrastructure -- finished item 20",
@@ -46051,7 +46523,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 01",
@@ -46228,7 +46702,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 02",
@@ -46439,7 +46915,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 03",
@@ -46616,7 +47094,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 04",
@@ -46793,7 +47273,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 05",
@@ -46970,7 +47452,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 06",
@@ -47147,7 +47631,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 07",
@@ -47358,7 +47844,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Staging Environment -- finished item 08",
@@ -47535,7 +48023,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 01",
@@ -47712,7 +48202,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 02",
@@ -47889,7 +48381,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 03",
@@ -48066,7 +48560,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 04",
@@ -48243,7 +48739,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 05",
@@ -48420,7 +48918,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 06",
@@ -48597,7 +49097,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 07",
@@ -48774,7 +49276,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Pipeline -- finished item 08",
@@ -48951,7 +49455,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 01",
@@ -49162,7 +49668,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 02",
@@ -49373,7 +49881,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 03",
@@ -49550,7 +50060,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 04",
@@ -49761,7 +50273,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 05",
@@ -49938,7 +50452,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 06",
@@ -50115,7 +50631,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 07",
@@ -50292,7 +50810,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS & Networking -- finished item 08",
@@ -50503,7 +51023,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 01",
@@ -50680,7 +51202,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 02",
@@ -50857,7 +51381,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 03",
@@ -51034,7 +51560,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 04",
@@ -51211,7 +51739,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 05",
@@ -51388,7 +51918,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 06",
@@ -51599,7 +52131,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 07",
@@ -51810,7 +52344,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Disaster Recovery -- finished item 08",
@@ -52021,7 +52557,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     }
   ],
   "deleted_card_history": [],

@@ -819,7 +819,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1028: Webhook not firing on card archive",
@@ -1041,7 +1043,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1015: SSO login loop on Safari 17.4",
@@ -1259,7 +1263,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1009: Export CSV missing swimlane column",
@@ -1494,7 +1500,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1063: Due date reminder email sent twice",
@@ -1626,7 +1634,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2019: Request -- bulk card move between swimlanes",
@@ -1837,7 +1847,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3065: Card movement audit trail missing timezone info",
@@ -2021,7 +2033,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1052: Board duplication fails silently for boards with 50+ cards",
@@ -2171,7 +2185,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1071: Card description markdown preview not rendering tables",
@@ -2363,7 +2379,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1074: Swimlane reorder drag handle unresponsive on touch devices",
@@ -2607,7 +2625,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2033: Cards not syncing across browser tabs",
@@ -2773,7 +2793,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2041: Card filter by label returns stale results",
@@ -2892,7 +2914,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3044: Audit log export missing movement events",
@@ -3062,7 +3086,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7021: Board settings save button disabled after label delete",
@@ -3325,7 +3351,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1058: Card weight not included in webhook payload",
@@ -3494,7 +3522,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2027: Swimlane collapse state not persisting",
@@ -3661,7 +3691,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2011: Board permissions not applying to new members",
@@ -3823,7 +3855,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2046: Mobile web board view cuts off last swimlane",
@@ -4039,7 +4073,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2049: CSV import maps columns incorrectly on retry",
@@ -4191,7 +4227,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4021: Board export failing for HIPAA tenant",
@@ -4357,7 +4395,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10013: Card search results do not highlight match text",
@@ -4606,7 +4646,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-1067: Board settings modal blank on Firefox 124",
@@ -4801,7 +4843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2053: Email notification for card comment mentions wrong board name",
@@ -4974,7 +5018,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2058: Request -- custom card fields for store number",
@@ -5099,7 +5145,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-2062: Board archive button missing for admin users on mobile",
@@ -5319,7 +5367,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3038: 2FA enforcement not applying to SSO users",
@@ -5451,7 +5501,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4047: Checklist completion percentage rounds incorrectly",
@@ -5791,7 +5843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10021: Request -- board-level custom fields",
@@ -5992,7 +6046,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3025: API rate limit headers missing from responses",
@@ -6139,7 +6195,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3014: Webhook HMAC signature docs incorrect",
@@ -6351,7 +6409,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3051: Board export includes archived cards despite filter",
@@ -6532,7 +6592,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3069: Request -- scheduled board export to SFTP",
@@ -6804,7 +6866,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4051: Card due date reminder goes to wrong timezone",
@@ -6972,7 +7036,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6017: CSV export encoding issue with non-Latin characters in card titles",
@@ -7237,7 +7303,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3056: Activity feed not loading for boards with 1000+ activities",
@@ -7443,7 +7511,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3061: API token scope too broad for read-only integrations",
@@ -7637,7 +7707,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4018: Email notification delays in HIPAA tenant",
@@ -7783,7 +7855,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4055: Request -- HIPAA audit log retention policy setting",
@@ -7924,7 +7998,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5018: Colors not saving on card labels",
@@ -8134,7 +8210,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 01",
@@ -8315,7 +8393,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-3073: Column WIP limit enforcement off by one",
@@ -8493,7 +8573,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4035: Card comment @mention autocomplete not filtering HIPAA users",
@@ -8660,7 +8742,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4039: Board template creation fails with 500 for HIPAA tenant",
@@ -8775,7 +8859,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5003: Due date filter returning no results",
@@ -8917,7 +9003,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6025: Card search does not match checklist item text",
@@ -9165,7 +9253,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 02",
@@ -9346,7 +9436,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4029: Card attachments not uploading for HIPAA users",
@@ -9593,7 +9685,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4043: Request -- PHI redaction on board export",
@@ -9749,7 +9843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5009: Import CSV failing on special characters",
@@ -10038,7 +10134,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5031: Request -- card cover images from attachments",
@@ -10293,7 +10391,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6037: Notification email subject line truncated at 80 characters",
@@ -10514,7 +10614,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 03",
@@ -10695,7 +10797,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-4005: Board member cannot see swimlane after invite",
@@ -10850,7 +10954,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5023: Card drag ghost image too small on 4K displays",
@@ -11023,7 +11129,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5035: Swimlane color picker doesn't show current color",
@@ -11302,7 +11410,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5039: Request -- recurring card due dates",
@@ -11472,7 +11582,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7033: Card description character limit not documented in API docs",
@@ -11619,7 +11731,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 04",
@@ -11800,7 +11914,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5014: Request -- keyboard shortcut to archive card",
@@ -11956,7 +12072,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5043: Board member list not sorted alphabetically",
@@ -12220,7 +12338,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6029: Request -- API endpoint for bulk card creation",
@@ -12335,7 +12455,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7017: Webhook payload missing card weight field",
@@ -12597,7 +12719,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9033: CSV import timeout on files over 5 MB",
@@ -12747,7 +12871,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 05",
@@ -12894,7 +13020,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-5027: Board background color resets after page reload",
@@ -13199,7 +13327,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6001: Board load timeout on boards with 15+ swimlanes",
@@ -13342,7 +13472,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6033: Board duplication loses label colors",
@@ -13565,7 +13697,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7037: Request -- two-person approval for card movement to final column",
@@ -13706,7 +13840,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10037: Board calendar view does not respect swimlane filter",
@@ -13853,7 +13989,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 06",
@@ -14000,7 +14138,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6005: Card movement history truncated at 100 entries",
@@ -14216,7 +14356,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6021: Board member role change not reflected until re-login",
@@ -14337,7 +14479,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7001: Compliance export PDF formatting broken on A3 paper size",
@@ -14428,7 +14572,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8017: Label delete confirmation dialog missing",
@@ -14658,7 +14804,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11029: Swimlane collapse all button not working",
@@ -14859,7 +15007,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 07",
@@ -15040,7 +15190,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6009: Webhook delivery retries not respecting exponential backoff",
@@ -15235,7 +15387,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7005: SSO session timeout too aggressive for long review sessions",
@@ -15421,7 +15575,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7009: Card comment edit history not available via API",
@@ -15567,7 +15723,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8021: Board export JSON schema undocumented",
@@ -15697,7 +15855,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 08",
@@ -15878,7 +16038,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-6013: Request -- swimlane-level WIP limits",
@@ -16203,7 +16365,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7025: Request -- mandatory card fields per column",
@@ -16371,7 +16535,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8001: Board sharing link expiry not configurable",
@@ -16464,7 +16630,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9001: Board load slow during EU business hours peak",
@@ -16619,7 +16787,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 09",
@@ -16766,7 +16936,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7013: Request -- board-level audit log filtering by date range",
@@ -17049,7 +17221,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-7029: Activity export CSV date format inconsistent with ISO 8601",
@@ -17185,7 +17359,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8005: Card due date not showing in board calendar view",
@@ -17317,7 +17493,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9005: GDPR data export missing card comment attachments",
@@ -17550,7 +17728,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 10",
@@ -17731,7 +17911,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8009: Swimlane notes field truncated in board settings modal",
@@ -17948,7 +18130,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8025: Card comment notification arrives 10 minutes late",
@@ -18104,7 +18288,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8029: Request -- board templates marketplace",
@@ -18368,7 +18554,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9009: Swimlane position reset after board duplicate",
@@ -18487,7 +18675,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 11",
@@ -18668,7 +18858,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8013: Request -- card time tracking integration",
@@ -18880,7 +19072,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9013: Request -- multi-language card title support validation",
@@ -19031,7 +19225,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9025: Column color not visible in high-contrast mode",
@@ -19135,7 +19331,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10001: Board activity feed missing card label change events",
@@ -19277,7 +19475,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 12",
@@ -19424,7 +19624,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8033: Mobile web: card detail modal does not scroll on iOS",
@@ -19719,7 +19921,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9017: Card movement via API not triggering webhook",
@@ -19856,7 +20060,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10025: Notification preferences reset after password change",
@@ -20011,7 +20217,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10029: Card weight field accepts negative values via API",
@@ -20128,7 +20336,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 13",
@@ -20275,7 +20485,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-8037: Request -- Slack notification for card due date",
@@ -20440,7 +20652,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9021: Board member invite email landing in spam (DKIM issue)",
@@ -20662,7 +20876,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11013: Column header wraps incorrectly on narrow tablet screens",
@@ -20822,7 +21038,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11017: Card due date notification not sent for unassigned cards",
@@ -20927,7 +21145,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 14",
@@ -21074,7 +21294,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-9029: Request -- board access audit report for GDPR compliance",
@@ -21247,7 +21469,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10033: Request -- card aging visualization by column dwell time",
@@ -21458,7 +21682,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11021: Board invitation QR code too small to scan",
@@ -21538,7 +21764,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11033: Card attachment upload fails on files with spaces in name",
@@ -21794,7 +22022,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 15",
@@ -21975,7 +22205,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10005: Request -- card dependencies and blocking visualization",
@@ -22218,7 +22450,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11009: Request -- barcode scan to open card on mobile",
@@ -22350,7 +22584,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 16",
@@ -22531,7 +22767,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10009: Swimlane contact email field validation too strict",
@@ -22717,7 +22955,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11025: Request -- simplified card view for non-technical users",
@@ -22859,7 +23099,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 17",
@@ -23006,7 +23248,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-10017: Board settings changes not synced via WebSocket",
@@ -23173,7 +23417,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11037: Request -- read-only board view for TV dashboards",
@@ -23305,7 +23551,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 18",
@@ -23452,7 +23700,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11001: Card title font too small on shop floor tablets",
@@ -23738,7 +23988,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 19",
@@ -23885,7 +24137,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TKT-11005: Board does not work offline on factory floor WiFi dead zones",
@@ -24091,7 +24345,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "TechNova Inc -- finished item 20",
@@ -24272,7 +24528,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 01",
@@ -24419,7 +24677,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 02",
@@ -24566,7 +24826,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 03",
@@ -24713,7 +24975,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 04",
@@ -24860,7 +25124,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 05",
@@ -25007,7 +25273,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 06",
@@ -25154,7 +25422,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 07",
@@ -25301,7 +25571,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 08",
@@ -25448,7 +25720,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 09",
@@ -25595,7 +25869,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 10",
@@ -25742,7 +26018,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 11",
@@ -25889,7 +26167,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 12",
@@ -26036,7 +26316,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 13",
@@ -26183,7 +26465,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 14",
@@ -26330,7 +26614,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 15",
@@ -26477,7 +26763,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 16",
@@ -26624,7 +26912,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 17",
@@ -26771,7 +27061,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 18",
@@ -26918,7 +27210,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 19",
@@ -27065,7 +27359,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Apex Retail Group -- finished item 20",
@@ -27212,7 +27508,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 01",
@@ -27393,7 +27691,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 02",
@@ -27540,7 +27840,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 03",
@@ -27687,7 +27989,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 04",
@@ -27834,7 +28138,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 05",
@@ -27981,7 +28287,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 06",
@@ -28162,7 +28470,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 07",
@@ -28309,7 +28619,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 08",
@@ -28490,7 +28802,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 09",
@@ -28671,7 +28985,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 10",
@@ -28852,7 +29168,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 11",
@@ -29033,7 +29351,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 12",
@@ -29214,7 +29534,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 13",
@@ -29395,7 +29717,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 14",
@@ -29542,7 +29866,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 15",
@@ -29689,7 +30015,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 16",
@@ -29870,7 +30198,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 17",
@@ -30051,7 +30381,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 18",
@@ -30232,7 +30564,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 19",
@@ -30413,7 +30747,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "FinEdge Ltd -- finished item 20",
@@ -30594,7 +30930,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 01",
@@ -30741,7 +31079,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 02",
@@ -30922,7 +31262,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 03",
@@ -31103,7 +31445,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 04",
@@ -31284,7 +31628,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 05",
@@ -31465,7 +31811,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 06",
@@ -31612,7 +31960,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 07",
@@ -31759,7 +32109,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 08",
@@ -31940,7 +32292,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 09",
@@ -32087,7 +32441,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 10",
@@ -32268,7 +32624,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 11",
@@ -32415,7 +32773,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 12",
@@ -32596,7 +32956,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 13",
@@ -32743,7 +33105,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 14",
@@ -32890,7 +33254,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 15",
@@ -33037,7 +33403,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 16",
@@ -33218,7 +33586,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 17",
@@ -33365,7 +33735,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 18",
@@ -33546,7 +33918,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 19",
@@ -33727,7 +34101,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "BlueSky Health -- finished item 20",
@@ -33908,7 +34284,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 01",
@@ -34055,7 +34433,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 02",
@@ -34202,7 +34582,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 03",
@@ -34383,7 +34765,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 04",
@@ -34564,7 +34948,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 05",
@@ -34745,7 +35131,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 06",
@@ -34892,7 +35280,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 07",
@@ -35039,7 +35429,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 08",
@@ -35220,7 +35612,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 09",
@@ -35401,7 +35795,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 10",
@@ -35582,7 +35978,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 11",
@@ -35763,7 +36161,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 12",
@@ -35910,7 +36310,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 13",
@@ -36091,7 +36493,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 14",
@@ -36272,7 +36676,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 15",
@@ -36453,7 +36859,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 16",
@@ -36600,7 +37008,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 17",
@@ -36781,7 +37191,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 18",
@@ -36962,7 +37374,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 19",
@@ -37143,7 +37557,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mosaic Creative -- finished item 20",
@@ -37290,7 +37706,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 01",
@@ -37471,7 +37889,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 02",
@@ -37618,7 +38038,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 03",
@@ -37799,7 +38221,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 04",
@@ -37980,7 +38404,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 05",
@@ -38161,7 +38587,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 06",
@@ -38342,7 +38770,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 07",
@@ -38523,7 +38953,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 08",
@@ -38704,7 +39136,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 09",
@@ -38851,7 +39285,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 10",
@@ -39032,7 +39468,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 11",
@@ -39213,7 +39651,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 12",
@@ -39360,7 +39800,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 13",
@@ -39507,7 +39949,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 14",
@@ -39688,7 +40132,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 15",
@@ -39835,7 +40281,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 16",
@@ -39982,7 +40430,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 17",
@@ -40163,7 +40613,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 18",
@@ -40344,7 +40796,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 19",
@@ -40525,7 +40979,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Global Freight Co -- finished item 20",
@@ -40672,7 +41128,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 01",
@@ -40853,7 +41311,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 02",
@@ -41034,7 +41494,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 03",
@@ -41215,7 +41677,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 04",
@@ -41362,7 +41826,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 05",
@@ -41543,7 +42009,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 06",
@@ -41724,7 +42192,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 07",
@@ -41905,7 +42375,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Pinnacle Finance -- finished item 08",
@@ -42052,7 +42524,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 01",
@@ -42199,7 +42673,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 02",
@@ -42346,7 +42822,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 03",
@@ -42493,7 +42971,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 04",
@@ -42640,7 +43120,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 05",
@@ -42787,7 +43269,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 06",
@@ -42934,7 +43418,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 07",
@@ -43081,7 +43567,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Redwood Agency -- finished item 08",
@@ -43228,7 +43716,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 01",
@@ -43409,7 +43899,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 02",
@@ -43556,7 +44048,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 03",
@@ -43703,7 +44197,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 04",
@@ -43850,7 +44346,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 05",
@@ -44031,7 +44529,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 06",
@@ -44212,7 +44712,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 07",
@@ -44359,7 +44861,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Atlas Logistics BV -- finished item 08",
@@ -44506,7 +45010,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 01",
@@ -44687,7 +45193,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 02",
@@ -44834,7 +45342,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 03",
@@ -45015,7 +45525,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 04",
@@ -45196,7 +45708,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 05",
@@ -45377,7 +45891,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 06",
@@ -45524,7 +46040,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 07",
@@ -45705,7 +46223,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vertex Media -- finished item 08",
@@ -45886,7 +46406,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 01",
@@ -46067,7 +46589,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 02",
@@ -46214,7 +46738,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 03",
@@ -46395,7 +46921,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 04",
@@ -46576,7 +47104,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 05",
@@ -46723,7 +47253,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 06",
@@ -46904,7 +47436,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 07",
@@ -47085,7 +47619,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Ironside Manufacturing -- finished item 08",
@@ -47266,7 +47802,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     }
   ],
   "deleted_card_history": [],

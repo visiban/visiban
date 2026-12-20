@@ -137,6 +137,14 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
   {{- /* int64 before quote for the same float64-coercion reason as above. */}}
   {{- /* default: `helm upgrade --reuse-values` from a pre-1.2 release has no importMaxSizeBytes key, which would otherwise render "0". */}}
   value: {{ $ctx.Values.backend.settings.importMaxSizeBytes | default 26214400 | int64 | quote }}
+- name: IMPORT_ARCHIVE_MAX_BYTES
+  {{- /* #2897. The backend clamps it to 256 MiB; default covers --reuse-values from a release without the key. */}}
+  value: {{ $ctx.Values.backend.settings.importArchiveMaxBytes | default 268435456 | int64 | quote }}
+- name: IMPORT_ARCHIVE_MAX_ENTRIES
+  value: {{ $ctx.Values.backend.settings.importArchiveMaxEntries | default 5000 | int64 | quote }}
+- name: IMPORT_USER_DAILY_BYTES
+  {{- /* hasKey, not default: 0 (off) is a real value. */}}
+  value: {{ (hasKey $ctx.Values.backend.settings "importUserDailyBytes" | ternary $ctx.Values.backend.settings.importUserDailyBytes 1073741824) | int64 | quote }}
 - name: ATTACHMENT_MAX_PER_CARD
   {{- /* #2007. int64 before quote as above. hasKey, not `default`: 0 (no limit) is a real value, and `default` would replace it; the fallback covers `--reuse-values` from a release without the key. */}}
   value: {{ (hasKey $ctx.Values.backend.settings "attachmentMaxPerCard" | ternary $ctx.Values.backend.settings.attachmentMaxPerCard 100) | int64 | quote }}

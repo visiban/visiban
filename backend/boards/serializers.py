@@ -441,7 +441,12 @@ class BoardExportLogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BoardExportLog
-        fields = ["id", "actor", "actor_role_label", "export_format", "row_count", "created_at"]
+        # files_included / file_count / file_bytes (#2897): additive; whether
+        # the export carried the card files, how many and how many bytes.
+        fields = [
+            "id", "actor", "actor_role_label", "export_format", "row_count", "created_at",
+            "files_included", "file_count", "file_bytes",
+        ]
         read_only_fields = fields
 
 
