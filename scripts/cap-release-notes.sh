@@ -10,11 +10,12 @@
 # CHANGELOG.md keep the full text; only the GitHub copy is capped.
 #
 # Under the cap the input passes through unchanged. Over it:
-#   - everything except the fragment entries under `### Added`, `### Changed`
-#     and `### Fixed` is kept whole: the roll-up summary (its own `###`
+#   - everything except the fragment entries under `### Added`, `### Changed`,
+#     `### Fixed` and `### For contributors` (#3273; filled last, so cut
+#     first) is kept whole: the roll-up summary (its own `###`
 #     headings included), every heading, and all of `### Security`, which an
 #     upgrader must never lose to a length limit;
-#   - those three categories are filled in order with whole entries (an entry
+#   - those categories are filled in order with whole entries (an entry
 #     is a `- ` line plus its continuation lines) until the next one does not
 #     fit; nothing after that point is kept, so what is shown is a prefix;
 #   - every category that lost entries ends with a line saying how many and
@@ -107,6 +108,14 @@ if [ "${1:-}" = "--self-test" ]; then
   awk '/^### Highlights$/{h=NR} /more Added entries/{n++; if(!first) first=NR}
        END{exit !(n==2 && first<h)}' "$t/dup-out.md" || fail "a repeated category heading must get its own note"
 
+  # 3c. (#3273) "### For contributors" is trimmable and comes after Security, so it
+  # is the first thing cut; Security stays whole.
+  { printf '### Fixed\n- f1\n\n### Security\n- sec %s\n\n### For contributors\n- c1 %s\n- c2 %s\n' "$big" "$big" "$big"; } > "$t/ct.md"
+  sh "$self" 800 "$url" < "$t/ct.md" > "$t/ct-out.md"
+  grep -q 'more For contributors entries' "$t/ct-out.md" || fail "For contributors must get a trim note"
+  grep -q -- '- sec ' "$t/ct-out.md" || fail "Security must stay whole"
+  grep -q -- '- f1' "$t/ct-out.md" || fail "user-facing entries must be kept before contributor entries"
+
   # 4. Kept-whole part over the cap: a pointer, under the cap.
   sh "$self" 500 "$url" < "$t/in.md" > "$t/ptr.md"
   [ "$(wc -c < "$t/ptr.md" | tr -d ' ')" -le 500 ] || fail "pointer output over the cap"
@@ -135,7 +144,7 @@ LC_ALL=C awk -v max="$max" -v url="$url" '
       # with its own "### Added" heading is a separate category whose note lands in
       # it, not at the real Added section.
       insec = 0
-      if ($0 == "### Added" || $0 == "### Changed" || $0 == "### Fixed") {
+      if ($0 == "### Added" || $0 == "### Changed" || $0 == "### Fixed" || $0 == "### For contributors") {
         insec = ++nsec; secname[nsec] = substr($0, 5)
       }
       cur = 0; ent[NR] = 0
