@@ -141,9 +141,8 @@ test.describe('Show as offers Matrix only with a dimension field (#3285)', () =>
     await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [] } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)
     await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible()
-    // The View menu may not even be on screen (Cards is the only mode); if it is, it has no Show as.
-    const view = page.locator('[data-tour-step="view-menu"]')
-    if (await view.count()) await view.first().click()
+    // The View menu exists at this width; it just has no Show as.
+    await page.locator('[data-tour-step="view-menu"]').first().click()
     await expect(page.getByTestId('show-mode')).toHaveCount(0)
     await expect(page.getByTestId('dimension-matrix')).toHaveCount(0)
   })

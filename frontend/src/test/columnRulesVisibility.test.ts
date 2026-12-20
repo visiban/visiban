@@ -30,9 +30,9 @@ describe("boardHasColumnRules (#3289)", () => {
     expect(boardHasColumnRules([{ staleness_threshold_days: 7 }])).toBe(true);
     expect(boardHasColumnRules([{ never_stale: true }])).toBe(true);
     expect(boardHasColumnRules([{ entry_requirements: [{}], entry_enforcement: "warn" }])).toBe(true);
-    expect(boardHasColumnRules([{ entry_requirements: [{}] }])).toBe(true);
   });
-  it("ignores entry requirement rows kept while enforcement is off", () => {
+  it("ignores entry requirement rows kept while enforcement is off or unset", () => {
+    expect(boardHasColumnRules([{ entry_requirements: [{}] }])).toBe(false);
     expect(boardHasColumnRules([{ entry_requirements: [{}], entry_enforcement: null }])).toBe(false);
   });
 });

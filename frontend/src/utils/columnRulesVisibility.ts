@@ -40,5 +40,5 @@ export function boardHasColumnRules(columns: ReadonlyArray<{
   return columns.some((c) =>
     (c.staleness_threshold_days !== null && c.staleness_threshold_days !== undefined)
     || c.never_stale === true
-    || ((c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement !== null));
+    || ((c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement != null));
 }

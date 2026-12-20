@@ -171,11 +171,21 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
 })
 
 describe('KeyboardShortcutsOverlay — M (#3125, #3100 qualifier rule)', () => {
-  it('lists M only when Show as is available', () => {
-    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs />)
+  it('lists M only when Show as is available, naming the modes offered (#3285)', () => {
+    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs hasChildrenMode hasMatrix />)
     expect(screen.getByText('Switch Show as (Cards, Children, Matrix)')).toBeInTheDocument()
     unmount()
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.queryByText('Switch Show as (Cards, Children, Matrix)')).toBeNull()
+    const r2 = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs hasChildrenMode />)
+    expect(screen.getByText('Switch Show as (Cards, Children)')).toBeInTheDocument()
+    r2.unmount()
+    const r3 = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs hasMatrix />)
+    expect(screen.getByText('Switch Show as (Cards, Matrix)')).toBeInTheDocument()
+    r3.unmount()
+    // A fresh board offers neither: M does nothing, so no row.
+    const r4 = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs />)
+    expect(screen.queryByText(/Switch Show as/)).toBeNull()
+    r4.unmount()
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
+    expect(screen.queryByText(/Switch Show as/)).toBeNull()
   })
 })

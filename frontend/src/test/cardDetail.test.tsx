@@ -369,6 +369,12 @@ describe('CardDetail', () => {
       expect(screen.getByRole('tab', { name: /Children/ })).toBeInTheDocument()
     })
 
+    it('a card that already has children keeps the full with-children rule on a board with the switch off (#3287)', () => {
+      const rollup = { visible: true as const, total: 2, done: 0, doing: 1, todo: 1, blocked: 0, last_moved_at: null }
+      render(<CardDetail {...defaultProps()} card={makeCard({ children_rollup: rollup })} board={makeBoard({ cards_can_have_children: false })} />)
+      expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'true')
+    })
+
     it('the Parent chip opens the Children tab (#2455)', async () => {
       const card = makeCard({ children_rollup: { visible: true, total: 2, done: 0, doing: 0, todo: 2, blocked: 0, last_moved_at: null } })
       render(<CardDetail {...defaultProps()} card={card} board={makeBoard({ cards_can_have_children: true })} />)

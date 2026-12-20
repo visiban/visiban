@@ -76,7 +76,8 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "H", description: "Open full history" },
         { key: "A", description: "Switch to Analytics view" },
         ...(showLens ? [{ key: "L", description: "Switch to Lens view" }] : []),
-        ...(canSwitchShowAs ? [{ key: "M", description: "Switch Show as (Cards, Children, Matrix)" }] : []),
+        // M does nothing on a board that offers only Cards (#3285), so the row is hidden then.
+        ...(canSwitchShowAs && (hasChildrenMode || hasMatrix) ? [{ key: "M", description: `Switch Show as (${["Cards", ...(hasChildrenMode ? ["Children"] : []), ...(hasMatrix ? ["Matrix"] : [])].join(", ")})` }] : []),
       ],
     },
     {
