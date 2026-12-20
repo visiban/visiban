@@ -466,8 +466,8 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         statistics are not used for ``ILIKE``.
 
         Here the plan choice is made on a read that only returns ``id`` and
-        the cursor fields. Both of its plans are cheap, because neither joins
-        or computes anything per match, and the full read below touches only
+        the cursor fields. Whichever plan it gets, it joins nothing and
+        computes nothing per match (5-6.5ms locally), and the full read below touches only
         the page's cards by primary key. See "The card_search plan flip" in
         docs/development/nightly-load-test.md for the measurements.
 
@@ -482,6 +482,11 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         card of the board through ``cards_board_id_e67672f3`` and filtered
         for the page's ids (2-3ms) instead of 51 primary-key lookups.
         """
+        # The scope comes from get_queryset(). Without it the full read below
+        # could not re-check access, so refuse rather than skip the check (#1075).
+        scope = getattr(self, "_page_scope", None)
+        if scope is None:
+            raise RuntimeError("CardQueryViewSet.paginate_queryset needs get_queryset()'s scope")
         page = super().paginate_queryset(queryset.only("id", "updated_at", "created_at"))
         if page is None:
             # pagination_class is fixed, so this never happens; never serialize
@@ -490,7 +495,7 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         ids = [card.pk for card in page]
         if not ids:
             return []
-        board_ids, include_archived = self._page_scope
+        board_ids, include_archived = scope
         full = {
             card.pk: card
             for card in _card_queryset(Card.objects.filter(pk__in=ids))

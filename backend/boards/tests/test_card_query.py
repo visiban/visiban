@@ -599,8 +599,8 @@ class CardQueryPageReadTests(TestCase):
 
     As one statement, the full card read had two PostgreSQL plans for a
     one-board search with a broad term, 2ms and 20ms on the nightly fixture,
-    and which one ran depended on the last ANALYZE's sample. The lean read's
-    plans are both cheap. These tests pin the statement shape (a latency check
+    and which one ran depended on the last ANALYZE's sample. The lean read
+    joins nothing and computes nothing per card, whatever its plan. These tests pin the statement shape (a latency check
     would be flaky) and the scope re-check on the full read.
     """
 
@@ -712,8 +712,17 @@ class CardQueryPageReadTests(TestCase):
 
         view = CardQueryViewSet()
         view.pagination_class = None
-        with self.assertRaises(RuntimeError):
+        view._page_scope = (frozenset({self.board.pk}), False)
+        with self.assertRaisesMessage(RuntimeError, "requires its paginator"):
             view.paginate_queryset(Card.objects.none())
+
+    def test_without_get_querysets_scope_it_refuses_rather_than_skip_the_access_check(self):
+        """#1075: the full read's access re-check has no scope to check against."""
+        from boards.views.card_query import CardQueryViewSet
+
+        view = CardQueryViewSet()
+        with self.assertRaisesMessage(RuntimeError, "needs get_queryset()'s scope"):
+            view.paginate_queryset(Card.objects.filter(board=self.board))
 
 
 class CardQuerySerializerFieldParityTests(TestCase):
