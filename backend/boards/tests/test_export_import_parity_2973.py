@@ -51,6 +51,7 @@ ENTRY_PATH = {
     "ComputedValueDefinition": "computed_values[]", "Card": "cards[]", "CustomFieldValue": "cards[]",
     "CardDimensionPlan": "cards[].dimension_plans.*", "CardExternalRef": "cards[].external_ref",
     "CardChecklist": "cards[].checklist[]", "CardComment": "cards[].comments[]", "CardRelation": "relations[]",
+    "CardReference": "cards[].references[]",
     "CardMovement": "cards[].movements[]", "CardActivity": "cards[].activities[]",
     "CardBlock": "cards[].blocks[]", "CardGateTransition": "cards[].gate_transitions[]",
 }
@@ -195,6 +196,10 @@ BASE_PAYLOAD = {
                 "Design review": {"owner": _ME, "next_action": "Book the review", "target_date": "2026-12-15"},
             },
             "external_ref": {"provider": "gitlab", "ref": "!12", "url": "https://gitlab.example.com/a/b/-/merge_requests/12"},
+            "references": [{
+                "url": "https://example.com/spec", "title": "Spec", "description": "The written spec",
+                "pinned_at": "2026-11-03T09:00:00+00:00", "created_by": _ME, "imported_from_username": _SRC,
+            }],
             "checklist": [{"text": "Spec", "is_checked": True, "assignee": _ME, "due_date": "2026-11-20"}],
             "comments": [
                 {"author": _ME, "body": "Looks fine", "created_at": "2026-11-02T10:00:00+00:00",

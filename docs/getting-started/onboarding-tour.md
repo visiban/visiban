@@ -40,7 +40,7 @@ The tour names no keyboard keys on a touch screen or a phone: the C, F, Tab and 
 - **Moving through it:** **Next** advances a step. **Done** on the last step completes the tour. Clicking the highlighted card or comment box does the same as the step's button, and a click on the dimmed board does not open a card, so nothing on the board changes and no comment is sent during the tour.
 - **Dismissing it:** **Skip tour** at any step, or one press of **Escape**, dismisses the tour immediately, including while the tour has a card open.
 - **The card it opens:** the tour closes the card it opened when you leave the **Add a comment** step, skip, or press Escape. If you already had a card open (for example from a link), the tour switches that card to **Comments and history** instead and leaves it open. Either way, the card tab Visiban remembers for your next card is unchanged, and anything you typed in the comment box is kept as a draft.
-- **Tips wait for it:** one-time tips on the board (such as the "Moved here" notes) do not show while the tour is on screen; they show once it is gone.
+- **Tips wait for it:** short-lived tips on the board (such as the "Moved here" notes, shown on two visits and then gone) do not show while the tour is on screen; they show once it is gone.
 - **It never comes back on its own.** Any dismissal (skip, complete, or Escape) sends `PATCH /api/v1/auth/me/` with `has_completed_tour: true`.
 
 <a id="resetting-the-tour"></a>
