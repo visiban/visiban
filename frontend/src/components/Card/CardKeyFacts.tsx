@@ -15,6 +15,10 @@ interface Props {
   maxLines?: number;
   /** #3198: the Review ▾ button, first in the row and never collapsed into +N. */
   leading?: ReactNode;
+  /** #2905: an editor's empty-fact button that does more than jump (Assign to me, Set weight). */
+  onEmptyAction?: (action: NonNullable<KeyFact["empty"]>, opener: HTMLElement) => void;
+  /** #2905: the Set weight hint is open, for `aria-expanded` on that button. */
+  weightPromptOpen?: boolean;
 }
 
 const LINE_GAP = 8;
@@ -41,7 +45,7 @@ function lineIndexes(els: HTMLElement[]): number[] {
  * measured, not guessed: all facts render once, the first two lines' worth stay
  * visible, and the +N button is checked to sit on line two or earlier.
  */
-export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2, leading }: Props) {
+export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2, leading, onEmptyAction, weightPromptOpen = false }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   // null = unconstrained (measuring); a number = how many facts stay visible.
@@ -126,7 +130,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
             <span className={`truncate ${fact.threshold ? "font-semibold text-fg" : ""}`}>{fact.text}</span>
           </>
         );
-        const chip = `inline-flex items-center gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line rounded px-1.5 py-0.5 text-xs ${toneClass}`;
+        const chip = `inline-flex items-center gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line rounded px-1.5 py-0.5 text-xs ${toneClass} ${fact.empty ? "border-dashed" : ""}`;
         return (
           <li key={fact.key} data-fact-index={i} data-fact-key={fact.key} hidden={hidden}>
             {inert ? (
@@ -134,7 +138,12 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
             ) : (
               <button
                 type="button"
-                onClick={(e) => onJump(fact.target, e.currentTarget)}
+                onClick={(e) => {
+                  if (fact.empty === "assign-me" || fact.empty === "set-weight") onEmptyAction?.(fact.empty, e.currentTarget);
+                  else onJump(fact.target, e.currentTarget);
+                }}
+                aria-expanded={fact.empty === "set-weight" ? weightPromptOpen : undefined}
+                aria-controls={fact.empty === "set-weight" && weightPromptOpen ? "card-weight-prompt" : undefined}
                 aria-label={fact.label}
                 title={fact.title}
                 className={`${chip} hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
