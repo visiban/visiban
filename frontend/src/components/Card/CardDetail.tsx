@@ -2858,6 +2858,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
                 <RichTextEditor
                   value={localCard.description ?? ""}
+                  attachments={attachments}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));
                     // void: runSave awaits the passed promise in its own

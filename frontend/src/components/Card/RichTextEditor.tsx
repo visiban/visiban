@@ -15,9 +15,11 @@ import { Markdown } from "tiptap-markdown";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import type { BoardUser, EffectiveBoardMember } from "../../types";
+import type { BoardUser, CardAttachment, EffectiveBoardMember } from "../../types";
 import { userDisplayName } from "../../types";
 import MentionList from "./MentionList";
+import { InlineImage, InlineImageContext, RichLink, useInlineImageViewer } from "./RichInline";
+import { richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import { InlineConfirm } from "../Page";
@@ -118,6 +120,11 @@ interface Props {
    * sessionStorage under this key and restored the next time the editor opens.
    */
   draftKey?: string;
+  /**
+   * The card's attachments (#3268). View mode resolves an `attachment:<id>` image against these
+   * only; without them every image shows the "Removed image" placeholder.
+   */
+  attachments?: CardAttachment[];
 }
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
@@ -426,6 +433,9 @@ const MentionWithMarkdown = MentionExtension.extend({
 // specific color: style value the Color extension emits.
 const SANITIZE_SCHEMA = {
   ...defaultSchema,
+  // Same link and image allowlist as a comment (#3268, threat model on #2887 item 3): a link is
+  // http, https or mailto, and an image source only ever `attachment:` (raw `<img>` included).
+  protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["attachment"] },
   attributes: {
     ...defaultSchema.attributes,
     span: [
@@ -435,7 +445,12 @@ const SANITIZE_SCHEMA = {
   },
 };
 
-const VIEW_COMPONENTS = { span: ColorSpan };
+const VIEW_COMPONENTS = {
+  span: ColorSpan,
+  img: ({ src, alt }: { src?: string; alt?: string }) => <InlineImage src={typeof src === "string" ? src : undefined} alt={alt} />,
+  a: ({ href, children }: { href?: string; children?: ReactNode }) => <RichLink href={href}>{children}</RichLink>,
+};
+const NO_ATTACHMENTS: CardAttachment[] = [];
 // Public demo (#2896, decided 2026-12-05): a description's links show as plain text, so the
 // shared demo never serves a clickable link someone typed there (a stored `[text](url)` rendered
 // as a link before this). Images are dropped the same way. Seeded text keeps showing.
@@ -454,8 +469,10 @@ export default function RichTextEditor({
   minHeight = "min-h-32",
   showActions = false,
   draftKey,
+  attachments = NO_ATTACHMENTS,
 }: Props) {
   const demoMode = useInstanceFlags().demo_mode;
+  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments);
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -921,7 +938,10 @@ export default function RichTextEditor({
               "[&_blockquote]:border-l-4 [&_blockquote]:border-line-strong [&_blockquote]:pl-4 [&_blockquote]:text-fg-tertiary",
               "[&_hr]:border-line",
             ].join(" ")}>
-              <ReactMarkdown rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={demoMode ? DEMO_VIEW_COMPONENTS : VIEW_COMPONENTS}>{value}</ReactMarkdown>
+              <InlineImageContext.Provider value={imageContext}>
+                <ReactMarkdown urlTransform={richUrlTransform} rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={demoMode ? DEMO_VIEW_COMPONENTS : VIEW_COMPONENTS}>{value}</ReactMarkdown>
+              </InlineImageContext.Provider>
+              {imageViewer}
             </div>
           ) : (
             !readOnly && (

@@ -25,6 +25,6 @@ describe("RichTextEditor view in demo mode", () => {
 
   it("keeps links on a normal install", () => {
     renderView(false);
-    expect(screen.getByRole("link", { name: "the spec" }).getAttribute("href")).toBe("https://example.com/spec");
+    expect(screen.getByRole("link", { name: "the spec (opens in new tab)" }).getAttribute("href")).toBe("https://example.com/spec");
   });
 });
