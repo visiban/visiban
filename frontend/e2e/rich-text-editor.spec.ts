@@ -121,7 +121,8 @@ async function openDescriptionEditor(page: Page) {
   // in the Tiptap editor.
   await dialog.getByText(CARD.description).click()
 
-  const editor = dialog.locator('div[contenteditable="true"]')
+  // The comment composer is a rich editor too since #3268: take the description's.
+  const editor = dialog.getByRole('region', { name: 'About' }).locator('div[contenteditable="true"]')
   await expect(editor).toBeVisible({ timeout: 5_000 })
   return { dialog, editor }
 }
@@ -333,7 +334,7 @@ test.describe('rich text editor', () => {
     await routeBoard(page, { ...BOARD_FULL, members: members as unknown as typeof BOARD_FULL.members })
     await routeCardWithPatchCapture(page, {})
     const { editor } = await openDescriptionEditor(page)
-    const pm = page.locator('.ProseMirror')
+    const pm = editor
     await expect(pm).toHaveAttribute('role', 'textbox')
 
     await editor.click()
