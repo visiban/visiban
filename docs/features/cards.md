@@ -273,7 +273,8 @@ Right-click a card to act on it without opening it: open its editable summary (*
 
 - **Images** are files in the card's [Links and files](links-and-files.md). An image in a comment shows at most 360 px wide, with its name and "also in Links and files" under it; select it to open the file. An image only ever shows on its own card: copied to another card it shows **Removed image**. If the file is removed from Links and files, the comment shows **Removed image** in its place, and a comment imported from a board file shows **File not included**, because a JSON import brings no files.
 - **Links** open in a new tab. Only `http`, `https` and `mailto` links are links; anything else shows as plain text.
-- **Mentions** notify the same way as in a plain comment.
+- **Mentions** notify the same way as in a plain comment. A username is read whole, so `@ana.lee` notifies `ana.lee` ([mention rules](notifications.md#mention-notifications)).
+- **Writing one.** In 1.3 a comment with links and images is posted through the [API](../api/cards.md#rich-comments); the comment box in the web app posts plain text.
 
 **What other places show.** Email notifications, webhooks and share links carry no comment text, so nothing changes there. [MCP](mcp-server.md) comment tools return the text with `body_format` (`plain` or `markdown`); images there are `attachment:<id>` references, never file links. Extensions listening to the notification signal receive `comment_body_format` with the comment text ([API](../api/cards.md#rich-comments)).
 

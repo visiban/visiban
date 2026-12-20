@@ -78,6 +78,7 @@ Typing `@username` in a card comment **or description** notifies the mentioned u
 - Type `@` in the comment box or description field to open an inline autocomplete dropdown filtered by username and display name.
 - Keyboard navigation: ↑↓ to move through suggestions, Enter or Tab to select, Escape to dismiss.
 - Mentions are rendered as **bold blue** text in saved comments and descriptions.
+- *1.3+:* A username is read whole: a `.`, `-` or `+` between letters or digits is part of it, so `@ana.lee` notifies `ana.lee` (before 1.3 it notified `ana`). A full stop or hyphen that ends the sentence, as in "thanks @ana.", is not part of the name.
 - The author is never notified for their own mention.
 - Only users who are members of the board (directly, via group inheritance, or site admins) can be mentioned.
 - The autocomplete suggests the board's members. Users who can open every board without being a member (all-content access) are suggested only to site admins; anyone else can still mention them by typing their full `@username`.

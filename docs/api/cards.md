@@ -1045,7 +1045,7 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 | `id` | integer | |
 | `author` | object \| `null` | User who posted the comment — `{ id, username, display_name, avatar_url }` — or `null` if that user has since been deleted. For an imported comment, the user who ran the import |
 | `body` | string | At most 10,000 characters, rendered as `body_format` says |
-| `body_format` | string | *Since 1.3* (#2896). `"plain"` (text with @mentions, every comment written before 1.3 and any comment posted without a format) or `"markdown"` (written by the web composer: links, inline images and @mentions). See [Rich comments](#rich-comments) |
+| `body_format` | string | *Since 1.3* (#2896). `"plain"` (text with @mentions, every comment written before 1.3 and any comment posted without a format) or `"markdown"` (formatting, links, inline images and @mentions; the web app shows these comments, and its comment box posts `"plain"`). See [Rich comments](#rich-comments) |
 | `created_at` | string | ISO 8601 timestamp |
 | `updated_at` | string | ISO 8601 timestamp |
 | `edited_at` | string \| `null` | *Since 1.3* (#3136). Read-only. ISO 8601 timestamp of the last [edit](#patch-apiv1boardsboard_idcardsidcommentscomment_id); `null` if the body was never edited |
@@ -1065,9 +1065,9 @@ A `"markdown"` body is checked on write (*since 1.3*, #2896) and refused with a 
 - an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); a write whose id is not a file of this same card is refused with `400` on `body`, and the web app resolves it only against the same card's files, so a file removed later shows a "Removed image" placeholder;
 - a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target). This covers inline links, including link text that spans lines or holds escaped brackets, and `<scheme:...>` autolinks: `<https://example.com>` is accepted, `<javascript:alert(1)>` is refused;
 - a raw HTML tag, comment or declaration outside code. `<script>` or `<div>` in the text is refused; ``List<String>`` in a code span or a fenced code block is code, and a `<` that starts no tag (`a <b`, `x < y`) is text;
-- a form the check cannot read with certainty: a reference definition or reference-style link (`[r]: https://...`, also inside a blockquote or list), nested brackets before a destination, link text over 1,000 characters, or a `](` that belongs to no link or image it can read.
+- a form the check cannot read with certainty: a reference definition or reference-style link (`[r]: https://...`, at any depth of blockquote or list nesting and after any line ending, a bare carriage return included), nested brackets before a destination, link text over 1,000 characters, or a `](` that belongs to no link or image it can read.
 
-A `"plain"` body is never checked this way: it is shown as text. Mentions are `@username` in either format; in a `"markdown"` body, Markdown's backslash escapes are undone first (`@ana\_lee` mentions `ana_lee`). Webhooks, email notifications and share links carry no comment body, so nothing in them changes. MCP comment tools return `body_format` next to `body`, and inline images there are `attachment:<id>` references, never file URLs.
+A `"plain"` body is never checked this way: it is shown as text. Mentions are `@username` in either format. *(Changed in 1.3)* A `.`, `-` or `+` between word characters is part of the username, in comments of either format and in card descriptions: `@ana.lee` mentions `ana.lee`, where before 1.3 it mentioned `ana`; punctuation that ends the sentence (`thanks @ana.`) is not part of the name. In a `"markdown"` body, Markdown's backslash escapes are undone first (`@ana\_lee` mentions `ana_lee`). Webhooks, email notifications and share links carry no comment body, so nothing in them changes. MCP comment tools return `body_format` next to `body`, and inline images there are `attachment:<id>` references, never file URLs.
 
 **Error response (card comment cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `COMMENT_MAX_PER_CARD` comments (default 1000, operator-configurable; see [Comment and checklist limits](../administration/limits.md#comment-and-checklist-limits)). The comment that would go past it is refused and nothing is stored; comments already on the card are kept.
 
@@ -1081,7 +1081,7 @@ A `"plain"` body is never checked this way: it is shown as text. Mentions are `@
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `body` | string | yes | The new text, at most 10,000 characters, not blank |
-| `body_format` | string | no | *Since 1.3* (#2896). `"plain"` or `"markdown"`. Omit it to keep the comment's stored format, so a client that does not know the field never changes how a comment renders. A `"markdown"` result is checked as in [Rich comments](#rich-comments) |
+| `body_format` | string | no | *Since 1.3* (#2896). `"plain"` or `"markdown"`. Omit it to keep the comment's stored format, so a client that does not know the field never changes how a comment renders. A `"markdown"` result is checked as in [Rich comments](#rich-comments), against the format the comment is stored with when the edit is applied |
 
 ```json
 { "body": "Looking into this now. cc @maya" }

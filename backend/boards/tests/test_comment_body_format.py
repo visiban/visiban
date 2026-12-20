@@ -21,6 +21,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from boards.models import Board, CardAttachment, CardComment, Notification
+from boards import rich_text
 from boards.rich_text import foreign_attachment_ids, has_link_or_image, imported_comment, markdown_body_errors
 from boards.signals import post_notification_created
 from boards.tests.conftest import (
@@ -57,7 +58,26 @@ class _Base(TestCase):
         return f"{self.list_url}{comment.id}/"
 
 
-# Each passed both checks before the #2896 fix round.
+# A reference definition under more container markers than the first rule
+# read (it stopped at 12 characters of them). The web client's parser reads
+# each as a definition plus a link or image reference to that target.
+REFERENCE_BODIES = (
+    ">" * 13 + "[r]: javascript:alert(1)\n\n[r]",
+    "- - - - - - - [r]: javascript:x\n\n[r]",
+    "\n".join("  " * depth + "- a" for depth in range(7)) + "\n\n" + " " * 14 + "[r]: javascript:x\n\n[r]",
+    ">\t" * 7 + "[r]: javascript:x\n\n[r]",
+    ">" * 13 + "[r]: attachment:999\n\n![r]",
+    "1. 2. 3. 4. 5. 6. [r]: javascript:x\n\n[r]",
+)
+# A bare carriage return ends a line for the renderer: a definition after one,
+# and HTML after a fence that one closes.
+CARRIAGE_RETURN_BODIES = (
+    "x\r\r[r]: javascript:x\r\r[r]",
+    "```\ncode\r```\r<script>alert(1)</script>",
+    "~~~\nx\r~~~\r\r<img src=x onerror=alert(1)>",
+)
+
+# Each passed both checks before its #2896 fix round.
 BYPASS_BODIES = (
     "[click\nme](javascript:alert(1))",
     "![a\nb](attachment:999)",
@@ -65,6 +85,8 @@ BYPASS_BODIES = (
     "- [r]: javascript:x\n\n[r]",
     "[" + "a" * 600 + "](javascript:alert(1))",
     "[a\\]b](javascript:alert(1))",
+    *REFERENCE_BODIES,
+    *CARRIAGE_RETURN_BODIES,
 )
 
 
@@ -175,6 +197,53 @@ class BodyFormatApiTests(_Base):
         comment.refresh_from_db()
         self.assertEqual(comment.body, "ok")
 
+    def _patch_while_another_edit_makes_it_markdown(self, comment, body):
+        """PATCH ``body`` (no ``body_format``) while the comment turns markdown.
+
+        The flip runs as the view takes the card lock: after the serializer
+        validated the body against the plain format it read first, before the
+        view re-reads the row. That is the author's own second edit winning
+        the lock.
+        """
+        from boards.services import cards as card_services
+
+        real_lock = card_services.lock_card_for_annotation_write
+
+        def lock_then_flip(card_id):
+            result = real_lock(card_id)
+            CardComment.objects.filter(pk=comment.pk).update(body_format="markdown")
+            return result
+
+        with patch.object(card_services, "lock_card_for_annotation_write", side_effect=lock_then_flip) as lock:
+            resp = self.client.patch(self._detail_url(comment), {"body": body}, format="json")
+        lock.assert_called_once()
+        return resp
+
+    def test_edit_rechecks_the_body_when_the_format_became_markdown_under_the_lock(self):
+        other_card = _make_card(self.col, self.lane, title="Card B")
+        foreign = _attach(other_card)
+        for body in (
+            "![x](https://e.example/p.png)",
+            "[click](javascript:alert(1))",
+            ">" * 13 + "[r]: javascript:alert(1)\n\n[r]",
+            f"![a](attachment:{foreign.id})",
+        ):
+            with self.subTest(body=body):
+                comment = CardComment.objects.create(card=self.card, author=self.author, body="ok")
+                resp = self._patch_while_another_edit_makes_it_markdown(comment, body)
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("body", resp.data)
+                comment.refresh_from_db()
+                self.assertEqual(comment.body, "ok")
+                self.assertIsNone(comment.edited_at)
+
+    def test_edit_under_the_lock_still_stores_a_body_the_markdown_rules_accept(self):
+        comment = CardComment.objects.create(card=self.card, author=self.author, body="ok")
+        resp = self._patch_while_another_edit_makes_it_markdown(comment, "[docs](https://example.com)")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        comment.refresh_from_db()
+        self.assertEqual((comment.body, comment.body_format), ("[docs](https://example.com)", "markdown"))
+
     def test_non_author_cannot_change_format(self):
         comment = CardComment.objects.create(card=self.card, author=self.owner, body="mine")
         resp = self.client.patch(self._detail_url(comment), {"body": "mine", "body_format": "markdown"}, format="json")
@@ -241,6 +310,24 @@ class AttachmentSameCardTests(_Base):
         resp = self._post(f"![a](attachment:{self.mine.id}) ![b](attachment:{self.foreign.id})")
         self.assertEqual(resp.status_code, 400)
         self.assertIn("body", resp.data)
+        self.assertEqual(CardComment.objects.count(), 0)
+
+    def test_reference_style_image_cannot_name_another_cards_file(self):
+        # ``foreign_attachment_ids`` reads inline images only, so a
+        # reference-style image must never get that far: the definition is
+        # refused by the form rules, at any nesting depth.
+        for body in (
+            f"[r]: attachment:{self.foreign.id}\n\n![r]",
+            ">" * 13 + f"[r]: attachment:{self.foreign.id}\n\n![r]",
+            "- - - - - - - " + f"[r]: attachment:{self.foreign.id}\n\n![r][]",
+            f"x\r\r[r]: attachment:{self.foreign.id}\r\r![r]",
+        ):
+            with self.subTest(body=body):
+                self.assertTrue(markdown_body_errors(body))
+                self.assertTrue(rich_text.comment_body_errors(body, self.card))
+                resp = self._post(body)
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("body", resp.data)
         self.assertEqual(CardComment.objects.count(), 0)
 
     def test_nonexistent_id_rejected(self):
@@ -468,6 +555,43 @@ class RichTextUnitTests(SimpleTestCase):
                 has_link_or_image(body)
                 imported_comment(body, "markdown")
                 self.assertLess(time.monotonic() - start, 1.0)
+
+    def test_reference_definition_rule_stays_fast_on_long_marker_runs(self):
+        # The run of container markers before a definition has no length
+        # bound. Measured on the pattern itself, since the public checks stop
+        # reading a body at 60,000 characters.
+        import time
+
+        for body in (
+            ">" * 300_000,
+            "> " * 150_000,
+            "- " * 150_000 + "[",
+            "1. " * 100_000 + "[r]",
+            "\n>" * 150_000,
+            "\n[" * 150_000,
+            ">\t" * 150_000 + "[r] :",
+            (">" * 500 + "[" + "a" * 990 + "\n") * 200,
+            (" " * 20 + "[" + "\\]" * 480 + "\n") * 300,
+        ):
+            with self.subTest(body=body[:6], length=len(body)):
+                start = time.monotonic()
+                self.assertIsNone(rich_text._AMBIGUOUS_RE.search(body))
+                self.assertLess(time.monotonic() - start, 1.0)
+        self.assertIsNotNone(rich_text._AMBIGUOUS_RE.search(">" * 300_000 + "[r]: x"))
+
+    def test_reference_bodies_are_refused_and_import_as_plain(self):
+        crlf = "x\r\n\r\n[r]: javascript:x\r\n\r\n[r]"
+        for body in (*REFERENCE_BODIES, *CARRIAGE_RETURN_BODIES, crlf):
+            with self.subTest(body=body[:40]):
+                self.assertTrue(markdown_body_errors(body))
+                self.assertTrue(has_link_or_image(body))
+                self.assertEqual(imported_comment(body, "markdown")[1], "plain")
+
+    def test_line_endings_alone_refuse_nothing(self):
+        for body in ("one\r\ntwo\r\n\r\n- a\r\n- b", "one\rtwo", "```\r\nList<String>\r\n```\r\nafter"):
+            with self.subTest(body=body):
+                self.assertEqual(markdown_body_errors(body), [])
+                self.assertFalse(has_link_or_image(body))
 
     def test_imported_comment_over_scan_limit_is_plain_and_fast(self):
         import time

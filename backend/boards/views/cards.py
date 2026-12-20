@@ -45,6 +45,7 @@ from ..services.notifications import (
 )
 from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
+from ..rich_text import comment_body_errors
 from ..utils import extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
 from ..models import (
     BoardMembership, Card, CardActivity, CardAttachment, CardReference,
@@ -2541,6 +2542,9 @@ class CardViewSet(viewsets.ModelViewSet):
         new_body = serializer.validated_data["body"]
         # #2896: omitted keeps the stored format (an older client's edit).
         new_format = serializer.validated_data.get("body_format")
+        # The format the serializer just checked the body against: the
+        # request's, else the one stored when the comment was read above.
+        validated_format = new_format or comment.body_format
         with transaction.atomic():
             card_services.lock_card_for_annotation_write(card.pk)
             # Re-read under the card lock: a concurrent delete or edit that
@@ -2557,6 +2561,16 @@ class CardViewSet(viewsets.ModelViewSet):
             old_body = comment.body
             old_format = comment.body_format
             new_format = new_format or old_format
+            # The stored format can change between the serializer's check and
+            # this locked read: the author's own concurrent edit made the
+            # comment Markdown. The body was then checked as plain text, which
+            # checks nothing, and would be stored as Markdown. Check it here
+            # against the format it is stored with. Raising rolls the
+            # transaction back; nothing has been written yet.
+            if new_format == CardComment.BodyFormat.MARKDOWN and validated_format != new_format:
+                errors = comment_body_errors(new_body, card)
+                if errors:
+                    raise serializers.ValidationError({"body": errors})
             if new_body == old_body and new_format == old_format:
                 return Response(CardCommentSerializer(comment).data)
             comment.body = new_body

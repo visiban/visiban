@@ -18,8 +18,10 @@ model on #2887, item 3; owner rulings 2026-12-19).
 These are regex checks over the Markdown source, not a parse. Where a regex
 cannot tell what the renderer will make of a form, the body is refused rather
 than guessed at: every ``](`` must belong to a link or image the checks read,
-and reference definitions and reference-style uses are refused outright. The
-renderer stays the control for anything the checks do not see.
+and reference definitions and reference-style uses are refused outright, at
+any depth of blockquote or list nesting. Lines are read as CommonMark ends
+them: at a line feed, a carriage return, or the pair. The renderer stays the
+control for anything the checks do not see.
 """
 import re
 
@@ -40,12 +42,19 @@ _CLOSE_PAREN_RE = re.compile(r"\]\(")
 # stops at whitespace or ``<``, so the scan stays linear without a length cap.
 _AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*)>")
 # Forms a regex cannot judge, refused outright rather than parsed: a reference
-# definition (``[r]: javascript:...``, also after a blockquote or list marker),
-# a reference-style use (``][``), nested brackets before a destination
-# (``[[x]](...)``), and an entity or backslash opening a destination
-# (``](&#106;avascript:``).
+# definition (``[r]: javascript:...``), a reference-style use (``][``), nested
+# brackets before a destination (``[[x]](...)``), and an entity or backslash
+# opening a destination (``](&#106;avascript:``).
+#
+# A definition opens a line after any run of container markers: indentation,
+# ``>``, a bullet, or an ordered-list number with its ``.`` or ``)``. The run
+# has no length bound, because nesting has none: ``>`` thirteen times, or a
+# seven-deep list, still holds a definition the renderer reads. It is
+# possessive and cannot hold a ``[``, so each line is read once. With every
+# definition refused, a shortcut (``[r]``) or reference-style (``![r]``) use
+# has nothing to resolve to, which is why no other check reads those forms.
 _AMBIGUOUS_RE = re.compile(
-    r"(?m)^[ \t>*+\-\d.)]{0,12}\[(?:\\[\s\S]|[^\[\]\\]){1,1000}+\]:"
+    r"(?m)^[ \t>*+\-\d.)]*+\[(?:\\[\s\S]|[^\[\]\\]){1,1000}+\]:"
     r"|\]\s{0,20}\["
     r"|\]\]\("
     r"|\]\(\s{0,20}<?[&\\]"
@@ -70,9 +79,22 @@ _BACKTICK_RUN_RE = re.compile(r"`+")
 # description at 50,000 by their serializers); refused as ambiguous instead.
 _MAX_SCAN = 60_000
 
+_LINE_END_RE = re.compile(r"\r\n?")
+
 _ATTACHMENT_SRC_RE = re.compile(r"^attachment:(?:[1-9][0-9]{0,18}|missing)$")
 _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _LINK_SCHEMES = frozenset({"http", "https", "mailto"})
+
+
+def _unix_lines(body: str) -> str:
+    """``body`` with every CommonMark line ending written as ``\\n``.
+
+    The renderer ends a line at ``\\r\\n`` and at a bare ``\\r`` too. The checks
+    below find line starts and fences by ``\\n``, so without this a definition
+    or a closing fence after a bare ``\\r`` would be read as the middle of a
+    line. Only the scanned copy changes; the stored body keeps its bytes.
+    """
+    return _LINE_END_RE.sub("\n", body)
 
 
 def _code_span_end(line: str, start: int, ticks: int) -> int:
@@ -163,7 +185,10 @@ def _links_and_images(body: str):
 def markdown_body_errors(body: str) -> list[str]:
     """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
     ambiguous = ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
-    if len(body) > _MAX_SCAN or _AMBIGUOUS_RE.search(body):
+    if len(body) > _MAX_SCAN:
+        return ambiguous
+    body = _unix_lines(body)
+    if _AMBIGUOUS_RE.search(body):
         return ambiguous
     images, links, unread = _links_and_images(body)
     if unread:
@@ -193,6 +218,7 @@ def has_link_or_image(text: str) -> bool:
     """
     if len(text) > _MAX_SCAN:
         return True
+    text = _unix_lines(text)
     return bool(
         _AMBIGUOUS_RE.search(text)
         or _CLOSE_PAREN_RE.search(text)
@@ -215,7 +241,11 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     """
     from .models import CardAttachment
 
-    # Only image sources resolve a file; the same sources markdown_body_errors vets.
+    # Only inline image sources resolve a file; the same sources
+    # markdown_body_errors vets. A reference-style image (``![r]`` with
+    # ``[r]: attachment:<id>``) is not read here because no body with a
+    # definition passes markdown_body_errors: call that first, as
+    # comment_body_errors does.
     srcs = (m.group(2) for m in _IMAGE_RE.finditer(body))
     ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, srcs) if m}
     if not ids:
@@ -228,6 +258,21 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
         CardAttachment.objects.filter(pk__in=candidates, card=card).values_list("pk", flat=True)
     )
     return sorted(ids - found)
+
+
+def comment_body_errors(body: str, card) -> list[str]:
+    """Reasons a Markdown comment ``body`` on ``card`` is refused, or ``[]``.
+
+    The form rules first, then the same-card rule for attachment ids, in that
+    order: ``foreign_attachment_ids`` reads inline images only and relies on
+    the form rules having refused every other way to name a source. One
+    function so the serializer and the edit view's re-check under the card lock
+    cannot drift apart.
+    """
+    errors = markdown_body_errors(body)
+    if not errors and foreign_attachment_ids(body, card):
+        errors = ["Images can only show a file attached to this card."]
+    return errors
 
 
 def unmap_attachment_refs(body: str) -> str:
