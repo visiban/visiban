@@ -2243,7 +2243,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const dropCopy = dropCount === 1
     ? "Drop 1 file to add it to Links and files"
     : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
-  const dropSubCopy = "Drop on the description or a comment to put an image there instead";
+  // Only a comment editor takes a dropped image inline; the description has no drop target, so a
+  // file dropped there goes to Links and files like any other (#3268).
+  const dropSubCopy = "Drop on a comment to put an image there instead";
 
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
@@ -2461,8 +2463,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
         style={panelStyle}
         className={`fixed z-50 bg-surface outline-none ${panelModeClass}`}
       >
-        {/* Drop overlay (#2895). The sub-line about dropping on the description or a
-            comment comes with #2896, which adds those inline targets. */}
+        {/* Drop overlay (#2895). The sub-line about dropping on a comment, the one
+            inline drop target, came with #3268. */}
         {dropCount !== null && (
           <div aria-hidden="true" data-testid="card-drop-overlay"
             className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center">

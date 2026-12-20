@@ -5548,6 +5548,8 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [] }
     fireEvent.dragEnter(dialog, { dataTransfer: dt })
     expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 1 file to add it to Links and files')
+    // Only a comment takes a dropped image inline; the description has no drop target (#3268).
+    expect(screen.getByTestId('card-drop-overlay-sub')).toHaveTextContent(/^Drop on a comment to put an image there instead$/)
     fireEvent.dragLeave(dialog, { dataTransfer: dt })
     expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
   })
