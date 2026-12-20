@@ -121,6 +121,7 @@ const WRAPPED: Record<string, string[]> = {
   'components/Board/flowMetrics/FlowRow.tsx': ['{column.name}'],
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
+  'components/Board/PhoneBoard.tsx': ['{sub.name}'],
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],
   // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
   'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
@@ -185,14 +186,13 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
   'components/Board/ColumnHeader.tsx': 6, // per-pointer header clips with the focus tooltip, and app copy
   'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
-  'components/Board/ColumnStaleChip.tsx': 1, // aria-label carries the full column name
+  'components/Board/ColumnStaleChip.tsx': 1, // the column header shows the full column name
   'components/Board/FilterChip.tsx': 1, // chip; the Filter panel lists each filter in full
   'components/Board/FilterResultCount.tsx': 1, // result-count preset name; the panel lists it
   'components/Board/LaneOrderControl.tsx': 2, // toolbar trigger summary; the popover lists each lane
   'components/Board/LanesMenu.tsx': 1, // toolbar trigger label, app copy
   'components/Board/Lens/LensIssueCard.tsx': 1, // external issue title, not a name to act on by its tail
   'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
-  'components/Board/PhoneBoard.tsx': 1, // four-way switcher chip; aria-label carries name and count (#2531)
   'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
   'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
   'components/Card/CardDetail.tsx': 4, // move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)

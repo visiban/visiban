@@ -232,7 +232,8 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const strip = page.getByRole('navigation', { name: 'Group sections' })
     const content = {
-      Overview: page.getByTestId('group-page-header'),
+      // Only the overview view renders the Subgroups heading (a navigation-only group has no Boards); the page header shows on every view.
+      Overview: page.getByRole('heading', { name: 'Subgroups' }),
       Settings: page.getByRole('navigation', { name: 'Group settings sections' }).or(page.getByRole('combobox', { name: 'Section', exact: true })),
     }
     await page.goto('/groups/11')
@@ -240,6 +241,7 @@ for (const width of [1440, 390]) {
     await expect(strip.getByRole('link')).toHaveText(['Overview', 'Settings'])
     await expect(page.getByRole('button', { name: 'Back to group' })).toHaveCount(0)
     const boxes: { y: number; x: number }[] = []
+    const contentX: number[] = []
     for (const tab of ['Settings', 'Overview', 'Settings', 'Overview'] as const) {
       const link = strip.getByRole('link', { name: tab })
       await link.click()
@@ -248,9 +250,11 @@ for (const width of [1440, 390]) {
       await expect(link, `${tab} keeps focus after its click`).toBeFocused()
       const s = (await strip.boundingBox())!
       boxes.push({ y: Math.round(s.y), x: Math.round(s.x) })
+      contentX.push(Math.round((await content[tab].boundingBox())!.x))
     }
     expect(new Set(boxes.map((v) => v.y)).size, `strip y ${JSON.stringify(boxes)}`).toBe(1)
     expect(new Set(boxes.map((v) => v.x)).size, `strip x ${JSON.stringify(boxes)}`).toBe(1)
+    expect(new Set(contentX).size, `content x per tab ${JSON.stringify(contentX)}`).toBe(1)
   })
 }
 

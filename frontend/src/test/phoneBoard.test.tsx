@@ -913,7 +913,7 @@ describe('PhoneBoard sub-column opened on (#3086)', () => {
 })
 
 describe('PhoneBoard four-way switcher (#2531)', () => {
-  it('keeps the count and the full name accessible when long names truncate', () => {
+  it('keeps the count and the full name accessible when long names wrap', () => {
     const names = ['Triage and intake', 'Technical review', 'Doing the work', 'Checked and ready']
     const subs4 = names.map((name, i) => ({ id: 41 + i, uid: `s4${i}`, position: i, name }))
     setup({ columns: [col(1, 'Build', { sub_columns: subs4 })], cards: [card(1, 1, 1, { gates_passed: 0 })] })
@@ -925,8 +925,9 @@ describe('PhoneBoard four-way switcher (#2531)', () => {
       expect(b.getAttribute('aria-label')).toContain(names[i])
       expect(b.className).toContain('min-w-0')
       const [nameEl, countEl] = Array.from(b.querySelectorAll('span')).filter((s) => !s.hasAttribute('data-testid') && s.textContent !== '')
-      expect(nameEl.className).toContain('truncate')
-      expect(nameEl.className).toContain('min-w-0')
+      expect(nameEl.className).toContain('break-words')
+      expect(nameEl.className).not.toContain('truncate')
+      expect(nameEl.className).toContain('min-w-[3ch]')
       expect(countEl.className).toContain('shrink-0')
     })
   })
