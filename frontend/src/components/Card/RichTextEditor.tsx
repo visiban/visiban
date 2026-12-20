@@ -418,10 +418,19 @@ const MentionWithMarkdown = MentionExtension.extend({
     const parent = this.parent?.() as MentionOptions;
     return {
       ...parent,
+    };
+  },
+  // tiptap-markdown reads a node's serializer from its storage, never its options (#3268): without
+  // this, the comment editor (html: false) wrote a picked mention as "[mention]" and nobody was
+  // notified. `_` is escaped as plainToMarkdown does; the server undoes Markdown escapes before it
+  // looks a mention up.
+  addStorage() {
+    return {
+      ...this.parent?.(),
       markdown: {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Tiptap doesn't export markdown serializer state/node types
         serialize(state: any, node: any) {
-          state.write(`@${node.attrs.id}`);
+          state.write(`@${String(node.attrs.id).replace(/_/g, "\\_")}`);
         },
       },
     };

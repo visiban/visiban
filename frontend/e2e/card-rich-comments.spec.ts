@@ -116,8 +116,12 @@ test.describe('rich comments (#3268)', () => {
     const dialog = await openCard(page)
     const box = dialog.getByRole('textbox', { name: 'Add a comment' })
     await box.click()
-    // Typed through: a space ends the mention query (Escape would close the sheet when no list is open).
-    await box.pressSequentially(`**Heads up** @${BOARD_USER.username} please check`)
+    await box.pressSequentially(`**Heads up** @${BOARD_USER.username.slice(0, 3)}`)
+    // Picked from the autocomplete, as a person would: the editor writes the mention node's Markdown.
+    const list = page.getByRole('listbox', { name: 'Mention suggestions' })
+    await list.getByRole('option', { name: new RegExp(BOARD_USER.username) }).click()
+    await expect(list).toBeHidden()
+    await box.pressSequentially('please check')
     await dialog.getByRole('button', { name: 'Post' }).click()
     await expect.poll(() => posts.length).toBe(1)
     // The server finds mentions in a Markdown body by `@username`, so this is what notifies.
