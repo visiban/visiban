@@ -209,6 +209,24 @@ scripts/helm-structure-check.sh asserts both rendered limits clear the app cap.
 {{- end }}
 
 {{/*
+Transport body limit in MB for the board import path (#2897): the archive cap
+(backend.settings.importArchiveMaxBytes, IMPORT_ARCHIVE_MAX_BYTES, clamped to
+its 256 MiB ceiling as the backend clamps it) plus 10 MB of framing headroom,
+and never below visiban.transportBodyLimitMB. Consumed by the frontend nginx
+`location = /api/v1/boards/import/` and by the ingress proxy-body-size, which
+is per Ingress; the frontend nginx still holds every other path to the smaller
+limit.
+*/}}
+{{- define "visiban.archiveBodyLimitMB" -}}
+{{- $bytes := min (.Values.backend.settings.importArchiveMaxBytes | default 268435456 | int) 268435456 | int -}}
+{{- $mb := div $bytes 1048576 -}}
+{{- if gt (mod $bytes 1048576) 0 -}}
+{{- $mb = add1 $mb -}}
+{{- end -}}
+{{- max (add $mb 10) (include "visiban.transportBodyLimitMB" . | int) -}}
+{{- end }}
+
+{{/*
 Frontend selector as a kubectl `-l` argument: comma-joined key=value pairs.
 
 visiban.frontend.selectorLabels emits YAML (`key: value`, one per line), which

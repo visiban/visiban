@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import ImportSkippedToast from '../components/Board/ImportSkippedToast'
 import { ToastProvider } from '../contexts/ToastContext'
-import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
+import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, skippedFiles, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
 import { getSiteConfig } from '../api/auth'
 import type { ImportOptions, ImportSkippedCounts, ImportSummary, SiteConfig } from '../types'
 
@@ -38,7 +38,7 @@ describe('ImportBoardModal', () => {
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
     expect(screen.getByText('Import Board')).toBeInTheDocument()
-    expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
     expect(screen.getByText(/Imports are limited to/).closest('div')?.parentElement?.querySelector('[data-status-icon="info"]')).not.toBeNull()
     expect(screen.getByText('Import')).toBeInTheDocument()
     expect(screen.getByText('Cancel')).toBeInTheDocument()
@@ -82,6 +82,30 @@ describe('ImportBoardModal', () => {
       // Over the old 10 MB and the 25 MB default, under the server's 50 MB: uploaded.
       await submit(30 * MB)
       await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+    })
+
+    it('leaves a .zip export with files to the server limit (#2897)', async () => {
+      vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 25 * MB } as SiteConfig)
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      await waitFor(() => expect(screen.getByText('25 MB')).toBeInTheDocument())
+      const user = userEvent.setup()
+      const zip = Object.defineProperty(new File(['PK'], 'board.zip', { type: 'application/zip' }), 'size', { value: 200 * MB })
+      await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, zip)
+      expect(screen.getByText(/ZIP/)).toBeInTheDocument()
+      await user.click(screen.getByText('Import'))
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+      expect(vi.mocked(onImport).mock.calls[0][0]).toBe(zip)
+      expect(screen.queryByText(/File is too large/)).toBeNull()
+    })
+
+    it('detects a .zip by its type when the name has no extension (#2897)', async () => {
+      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      const user = userEvent.setup({ applyAccept: false })
+      await user.upload(
+        document.querySelector('input[type="file"]') as HTMLInputElement,
+        new File(['PK'], 'export', { type: 'application/x-zip-compressed' }),
+      )
+      expect(screen.getByText(/ZIP/)).toBeInTheDocument()
     })
 
     it('refuses a file over a raised limit and names that limit', async () => {
@@ -147,12 +171,12 @@ describe('ImportBoardModal', () => {
     expect(onSwitch).toHaveBeenCalledTimes(1)
   })
 
-  it('has a hidden file input that accepts .json and .csv', () => {
+  it('has a hidden file input that accepts .json, .csv and .zip', () => {
     render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     expect(fileInput).toBeTruthy()
-    expect(fileInput.accept).toBe('.json,.csv')
+    expect(fileInput.accept).toBe('.json,.csv,.zip')
   })
 
   it('Import button is disabled when no file is selected', () => {
@@ -191,7 +215,7 @@ describe('ImportBoardModal', () => {
     await user.click(importBtn)
 
     await waitFor(() => {
-      expect(screen.getByText('Unsupported file format. Please upload a .json or .csv file.')).toBeInTheDocument()
+      expect(screen.getByText('Unsupported file format. Please upload a .json, .csv or .zip file.')).toBeInTheDocument()
     })
 
     expect(onImport).not.toHaveBeenCalled()
@@ -202,7 +226,7 @@ describe('ImportBoardModal', () => {
 
     const picker = screen.getByLabelText('File', { exact: false, selector: 'button' })
     expect(picker.tagName).toBe('BUTTON')
-    expect(picker).toHaveAccessibleName(/^File\s+Click to select a \.json or \.csv file$/)
+    expect(picker).toHaveAccessibleName(/^File\s+Click to select a \.json, \.csv or \.zip file$/)
 
     const nameInput = screen.getByLabelText(/Board name/)
     expect(nameInput.tagName).toBe('INPUT')
@@ -373,7 +397,7 @@ describe('ImportBoardModal — keyboard (#1376)', () => {
   it('the file dropzone is a real button that opens the file chooser on Enter and Space', async () => {
     const user = userEvent.setup()
     render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
-    const zone = screen.getByRole('button', { name: /click to select a \.json or \.csv file/i })
+    const zone = screen.getByRole('button', { name: /click to select a \.json, \.csv or \.zip file/i })
     expect(zone).toHaveAttribute('type', 'button')
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click')
     zone.focus()
@@ -643,6 +667,45 @@ describe('formatImportSkipped (#119)', () => {
     )
   })
 
+  it('reports files and links an import could not keep in their own sentences (#2897)', () => {
+    const files = (skipped: number, references_skipped: number): ImportSummary => ({
+      ...summaryOf({ cards: 2 }),
+      files: { imported: 0, skipped, bytes: 0, references_skipped },
+    })
+    expect(formatImportSkipped(files(1, 0))).toBe(
+      'Board imported. 1 file was not in this export; its place shows \u201cFile not included\u201d. Skipped: 2 cards.',
+    )
+    expect(formatImportSkipped(files(3, 2))).toBe(
+      'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d. '
+        + '2 links were left out. Skipped: 2 cards.',
+    )
+    expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 0, skipped: 0, bytes: 0, references_skipped: 1 } })).toBe(
+      'Board imported. 1 link was left out.',
+    )
+    expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 5, skipped: 0, bytes: 9, references_skipped: 0 } })).toBeNull()
+    expect(hasImportSkips({ ...summaryOf({}), files: { imported: 0, skipped: 2, bytes: 0, references_skipped: 0 } })).toBe(true)
+  })
+
+  it('reports files of a type that cannot be imported in a sentence of their own (#2897)', () => {
+    const files = (skipped: number, unsupported: number): ImportSummary => ({
+      ...summaryOf({}),
+      files: { imported: 1, skipped, unsupported, bytes: 9, references_skipped: 0 },
+    })
+    expect(formatImportSkipped(files(0, 1))).toBe(
+      'Board imported. 1 file had a type that cannot be imported; its place shows \u201cFile not included\u201d.',
+    )
+    // Never folded into the not-in-this-export sentence: the fix for each differs.
+    expect(formatImportSkipped(files(3, 2))).toBe(
+      'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d. '
+        + '2 files had a type that cannot be imported; their places show \u201cFile not included\u201d.',
+    )
+    expect(hasImportSkips(files(0, 2))).toBe(true)
+    expect(skippedFiles(files(4, 2))).toEqual({ files: 4, unsupported: 2, references: 0 })
+    // Servers from before the count was added send no `unsupported`.
+    expect(skippedFiles({ ...summaryOf({}), files: { imported: 0, skipped: 1, bytes: 0, references_skipped: 0 } }))
+      .toEqual({ files: 1, unsupported: 0, references: 0 })
+  })
+
   it('reports unmatched assignees in their own sentence, ahead of the skipped list (#2198)', () => {
     expect(formatImportSkipped(summaryOf({ assignees: 1 }))).toBe(
       "Board imported. 1 assignee didn't match a user and was left unassigned.",
@@ -746,6 +809,92 @@ describe('ImportSkippedToast (#119)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('reports files the export did not carry, and stays until dismissed (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 0, skipped: 3, bytes: 0, references_skipped: 0 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(0) })
+      const text = 'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d.'
+      expect(screen.getByRole('status')).toHaveTextContent(text)
+      expect(screen.getByTestId('import-notice')).toHaveTextContent(text)
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a file of a type that cannot be imported alone also keeps the notice up (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 1, skipped: 0, unsupported: 1, bytes: 9, references_skipped: 0 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(0) })
+      expect(screen.getByTestId('import-notice')).toHaveTextContent(
+        'Board imported. 1 file had a type that cannot be imported; its place shows \u201cFile not included\u201d.',
+      )
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a skipped link alone also keeps the notice up (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 2, skipped: 0, bytes: 10, references_skipped: 1 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+      expect(screen.getByTestId('import-notice')).toHaveTextContent('1 link was left out')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an archive that kept every file raises nothing', () => {
+    renderNotice(
+      <ImportSkippedToast
+        summary={{
+          ...summary,
+          skipped: { ...summary.skipped, label_refs: 0 },
+          files: { imported: 4, skipped: 0, bytes: 100, references_skipped: 0 },
+        }}
+        onDismiss={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('import-notice')).toBeNull()
   })
 
   it('raises nothing when nothing was skipped', () => {

@@ -175,3 +175,81 @@ class ImportUserScopeTests(TestCase):
 
         self.assertEqual(count_user_selects(1), count_user_selects(8))
         self.assertEqual(count_user_selects(8), 1)
+
+
+class ImportFileRowsUserScope2897Tests(TestCase):
+    """#2897: attachment and reference rows an import creates belong to the importer.
+
+    Invariant 5 (docs/development/security-invariants.md): ``uploaded_by`` and
+    ``created_by`` are the importer, even when the file names a user who exists
+    here and is visible; the file's username is kept only as text in
+    ``imported_from_username``.
+    """
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+
+        cache.clear()
+        media = tempfile.mkdtemp(prefix="wt2897-scope-")
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        override = override_settings(MEDIA_ROOT=media)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.importer = User.objects.create_user(username="importer", password="x")
+        self.seen = User.objects.create_user(username="seen", password="x")
+        board = Board.objects.create(name="Shared", owner=self.importer)
+        for u in (self.importer, self.seen):
+            BoardMembership.objects.create(board=board, user=u, role=BoardMembership.Role.MEMBER)
+        self.client = APIClient()
+        self.client.force_authenticate(self.importer)
+
+    def _card(self, with_file):
+        from boards.tests.test_import_archive import PNG, PNG_SHA
+
+        card = {
+            "title": "Files", "column": "To Do", "swimlane": "General",
+            "references": [
+                {"url": "https://example.com/a", "title": "A", "created_by": "seen"},
+                {"url": "https://example.com/b", "title": "B", "created_by": "hidden-elsewhere"},
+            ],
+        }
+        if with_file:
+            card["attachments"] = [{
+                "id": 3, "filename": "shot.png", "size": len(PNG), "content_sha256": PNG_SHA,
+                "uploaded_by": "seen",
+            }]
+        data = _payload(card_count=0)
+        data["schema_version"] = 2
+        data["cards"] = [card]
+        return data
+
+    def test_archive_import_rows_belong_to_the_importer(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from boards.models import CardAttachment, CardReference
+        from boards.tests.test_import_archive import PNG, _zip
+
+        upload = SimpleUploadedFile("b.zip", _zip(self._card(with_file=True), files=[PNG]), content_type="application/zip")
+        resp = self.client.post(URL, {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        att = CardAttachment.objects.get()
+        self.assertEqual(att.uploaded_by, self.importer)
+        self.assertEqual(att.imported_from_username, "seen")
+        refs = list(CardReference.objects.order_by("position"))
+        self.assertEqual([r.created_by for r in refs], [self.importer, self.importer])
+        self.assertEqual([r.imported_from_username for r in refs], ["seen", "hidden-elsewhere"])
+
+    def test_json_import_references_belong_to_the_importer_and_files_are_skipped(self):
+        from boards.models import CardAttachment, CardReference
+
+        resp = self.client.post(URL, {"file": _file(self._card(with_file=True))}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(CardAttachment.objects.exists())
+        self.assertEqual(resp.data["import_summary"]["files"]["skipped"], 1)
+        self.assertEqual(
+            list(CardReference.objects.values_list("created_by", "imported_from_username").order_by("position")),
+            [(self.importer.pk, "seen"), (self.importer.pk, "hidden-elsewhere")],
+        )
