@@ -363,7 +363,9 @@ class ImportItemCountCeilingTests(TestCase):
             format="multipart",
         )
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("5001", r.data["detail"])
+        # The message reports the bound, not the exact count: the reader stops
+        # at CAP + 1 rows so a huge file is never fully parsed to count it.
+        self.assertIn("more than 5000 rows", r.data["detail"])
 
     def test_csv_rejects_over_50_columns(self):
         rows = [{"Title": f"Card {i}", "Column": f"Col{i}", "Swimlane": "General"} for i in range(51)]
