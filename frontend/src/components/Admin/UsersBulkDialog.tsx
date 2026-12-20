@@ -97,7 +97,7 @@ export default function UsersBulkDialog({
               {eligible.map((u) => (
                 <li key={u.id} className="px-3 py-1.5 flex items-baseline gap-2 min-w-0">
                   <span className="text-fg truncate" title={nameOf(u)}>{nameOf(u)}</span>
-                  <span className="text-xs text-fg-muted min-w-0 break-all">@{u.username}</span>
+                  <span className="text-xs text-fg-muted shrink-0 max-w-[50%] break-all">@{u.username}</span>
                 </li>
               ))}
             </ul>

@@ -346,7 +346,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   // Sixth pass (#2747): the scan cannot see a clip whose class sits in a variable (`className={cls}`), so each is pinned here.
   ['components/Card/CardParentSection.tsx', 'block text-sm text-info hover:underline break-words rounded', 'block text-sm text-info hover:underline truncate rounded'],
   ['components/Board/ColumnHeader.tsx', '<span className="min-w-0 break-words">{column.name}</span>', '<span className="truncate">{column.name}</span>'],
-  ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted min-w-0 break-all', 'text-xs text-fg-muted truncate'],
+  ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted shrink-0 max-w-[50%] break-all', 'text-xs text-fg-muted truncate'],
   ['components/Layout/NavDrawer.tsx', 'text-xs text-fg-tertiary break-words">Signed in as', 'text-xs text-fg-tertiary truncate">Signed in as'],
   ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
 ]
