@@ -40,6 +40,37 @@ INLINE_SOURCES = frozenset({"description", "comment"})
 
 INLINE_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 
+# The extensions an inline image may carry, with the declared type each must
+# match (#3268). The web client shows a file inline by its extension
+# (``isImage`` in ``linksAndFilesItems.ts``, which also reads ``.avif``) and the
+# media view serves one inline by its extension, while the stripper above runs
+# by the declared type. A file whose two disagree would be shown inline with
+# its metadata kept, so an inline upload is refused when they do.
+_INLINE_IMAGE_EXTENSIONS = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+                            ".webp": "image/webp", ".gif": "image/gif"}
+_IMAGE_EXTENSIONS = frozenset({*_INLINE_IMAGE_EXTENSIONS, ".avif"})
+
+_TYPE_MISMATCH = (
+    "This image's file name and type do not match, so it was not uploaded. "
+    "Save it again as PNG or JPEG and try again."
+)
+
+
+def inline_type_error(filename: str, declared_type: str) -> str | None:
+    """Why an inline upload's name and declared type are refused, or ``None``.
+
+    Refused when the name has an image extension and the declared type is not
+    the inline image type for it (``photo.jpg`` declared ``text/plain`` or
+    ``image/png``, or any ``.avif``), since a reader that goes by the extension
+    would show it inline unstripped. A non-image name keeps its old path: a
+    declared image type is stripped, anything else is stored as uploaded.
+    """
+    dot = filename.rfind(".")
+    ext = filename[dot:].lower() if dot != -1 else ""
+    if ext in _IMAGE_EXTENSIONS and _INLINE_IMAGE_EXTENSIONS.get(ext) != declared_type:
+        return _TYPE_MISMATCH
+    return None
+
 
 class InlineImageError(ValueError):
     """The image cannot be accepted as an inline image; the message is user-facing."""

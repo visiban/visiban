@@ -273,6 +273,47 @@ class InlineImageUploadViewTests(TestCase):
         self.assertEqual(res.data["code"], "inline_image_rejected")
         self.assertFalse(CardAttachment.objects.exists())
 
+    def test_image_name_with_another_declared_type_is_refused(self):
+        # The stripper goes by the declared type, the renderer and media view by
+        # the extension: a JPEG named photo.jpg declared text/plain would be shown
+        # inline with its EXIF kept (#3268 completeness audit).
+        # Text types carry no signature, so the allowlist check lets these through.
+        cases = (
+            (_jpeg(), "text/plain", "photo.jpg"),
+            (_jpeg(), "text/csv", "photo.JPEG"),
+            (_png(), "text/plain", "shot.png"),
+            (_webp(), "text/plain", "a.webp"),
+            (_gif(), "text/plain", "a.gif"),
+            (_jpeg(), "text/plain", "pic.avif"),
+        )
+        for source in ("description", "comment"):
+            for data, ctype, name in cases:
+                with self.subTest(source=source, name=name, ctype=ctype):
+                    res = self._upload(data, ctype, source, name=name)
+                    self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+                    self.assertEqual(res.data["code"], "inline_image_rejected")
+        # A binary image type that disagrees with the bytes is refused earlier,
+        # by the signature check, so it cannot reach the stripper either.
+        for data, ctype, name in ((_png(), "image/jpeg", "shot.png"), (_jpeg(), "image/png", "photo.jpg")):
+            with self.subTest(name=name, ctype=ctype):
+                self.assertEqual(self._upload(data, ctype, "comment", name=name).status_code, 400)
+        self.assertFalse(CardAttachment.objects.exists())
+
+    def test_matching_name_and_type_still_stripped_and_listed_sources_unchanged(self):
+        for data, ctype, name in ((_jpeg(), "image/jpeg", "a.jpg"), (_jpeg(), "image/jpeg", "a.JPEG"),
+                                  (_png(), "image/png", "a.png"), (_webp(), "image/webp", "a.webp"),
+                                  (_gif(), "image/gif", "a.gif")):
+            with self.subTest(name=name):
+                res = self._upload(data, ctype, "comment", name=name)
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+                if ctype != "image/gif":
+                    self.assertNotIn(SECRET, self._stored(res.data["id"])[1])
+        # The type check is for inline sources only: Links and files is unchanged.
+        res = self._upload(b"plain words", "text/plain", "upload", name="notes.txt")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        res = self._upload(b"plain words", "text/plain", "comment", name="notes.txt")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
     def test_oversized_plain_upload_is_still_accepted(self):
         res = self._upload(_png(8000, 5001, text=False), "image/png", "upload")
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)

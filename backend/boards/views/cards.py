@@ -2752,6 +2752,20 @@ class CardViewSet(viewsets.ModelViewSet):
         # refused, never stored with its metadata.
         source = meta.validated_data.get("source", CardAttachment.Source.UPLOAD)
         declared_type = (file.content_type or "").split(";")[0].strip().lower()
+        # The stripper goes by the declared type, but the web client and the
+        # media view show a file inline by its stored name's extension (#3268):
+        # an image name declared as another type would be shown unstripped.
+        if source in inline_images.INLINE_SOURCES:
+            type_error = inline_images.inline_type_error(_sanitize_attachment_filename(file.name), declared_type)
+            if type_error:
+                logger.warning(
+                    "Inline image upload rejected: declared_type=%s board=%s card=%s user=%s reason=type_mismatch",
+                    declared_type, board.id, card.id, request.user.id,
+                )
+                return Response(
+                    {"code": "inline_image_rejected", "detail": type_error},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         if source in inline_images.INLINE_SOURCES and declared_type in inline_images.INLINE_IMAGE_TYPES:
             file.seek(0)
             try:
