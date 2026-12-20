@@ -106,6 +106,9 @@ export function metaSource(item: LinkItem): string {
       const ext = att.filename.split(".").pop()?.toUpperCase() ?? "";
       return `Screenshot · ${ext} ${formatSize(att.size)}`;
     }
+    // A file put inline says where it is shown (#2896, #3268).
+    if (att.source === "description") return `In description · ${formatSize(att.size)}`;
+    if (att.source === "comment") return `From a comment · ${formatSize(att.size)}`;
     return `File · ${formatSize(att.size)}`;
   }
   const rec = recognizeLink(item.ref.url);
