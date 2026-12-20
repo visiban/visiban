@@ -63,7 +63,7 @@ Defines the gates and the evidence they produce.
 - **Hard NOs:** silent breakage of in-flight work; an override with no recorded reason; history that omits changes.
 - **Filter:** "If I change this rule, what happens to work already in flight, and can I prove who cleared what?"
 - **Surfaces:** [entry requirements](../docs/features/entry-requirements.md), [field enforcement](../docs/architecture/field-enforcement.md), [card history](../docs/features/card-history.md), [swimlane fields](../docs/features/swimlane-fields.md), [dimension fields](../docs/features/dimension-fields.md), [sub-columns](../docs/features/sub-columns.md).
-- **Known gaps:** #1909 (custom-field changes write no history), #2980.
+- **Known gaps:** #2980 (no override report or export). Custom-field and attachment changes now write history (#1921, #2890); #1909 stays open only for any field kinds still unaudited.
 - **Grounding:** T0. Inferred; compliance-guidance themes are B/C at most.
 
 ### 3. IT / Security Admin (buyer and operator)
@@ -95,7 +95,7 @@ Works items through gates and sometimes overrides them. Lives in the board.
 - **Hard NOs:** a gate that blocks with no reason shown or no override path; history that hides changes.
 - **Filter:** "Does this interrupt my flow or hide something?"
 - **Surfaces:** [keyboard shortcuts](../docs/features/keyboard-shortcuts.md), [card history](../docs/features/card-history.md), [cards](../docs/features/cards.md), [board](../docs/features/board.md), [filtering](../docs/features/filtering.md).
-- **Known gaps:** #1909.
+- **Known gaps:** no undo (#681), no cross-board card search (#191, #224). Custom-field and attachment history is written since #1921 and #2890.
 - **Grounding:** T0. Keyboard and history needs have no external evidence.
 
 ### 6. Occasional Participant
