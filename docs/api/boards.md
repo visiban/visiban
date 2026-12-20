@@ -4171,8 +4171,10 @@ its own rows. Page 1 (no `cursor`) always recomputes from current data.
 - **Consistency:** pages can reflect the matched set as of page 1. A card archived or
   deleted since then drops out of the page; `total` can then exceed the rows you
   receive.
-- **Unchanged:** response shape and cursor semantics. A cache failure falls back to
-  a full recompute, never an error.
+- **Unchanged:** response shape and cursor semantics. A failure reading or writing
+  the snapshot falls back to a full recompute. A full Valkey outage still fails the
+  endpoint's own rate limit closed with a `500`; see
+  [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down).
 
 **Response `200 OK`**
 

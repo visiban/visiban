@@ -134,15 +134,33 @@ class InvalidationTests(_CacheBase):
 
     def test_a_dimension_plan_write_through_the_api_invalidates(self):
         params = self.params({"sort": "attention"})
+        # A card inside page 2's window (positions 5-7), with Fit cleared so an overdue plan on it needs attention.
+        with override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS=0):
+            target = [r["id"] for page in self.walk(page_size=4, **params) for r in page["rows"]][5]
+            CustomFieldValue.objects.filter(card_id=target, field_definition=self.fit).delete()
+            natural = [r["id"] for page in self.walk(page_size=4, **params) for r in page["rows"]]
+        self.assertIn(target, natural[4:7])
+        plan_url = f"/api/v1/boards/{self.board.pk}/cards/{target}/dimension-plans/{self.fit.pk}/"
+        # Overdue: the target rises to the top of page 1 and pushes page 2's window down by one. The
+        # broadcast discards any snapshot, so this is the state the cursor page below is cached under.
+        CardDimensionPlan.objects.create(
+            card_id=target, field_definition=self.fit, target_date=timezone.localdate() - timedelta(days=3),
+        )
+        broadcast_board_event(self.board.pk, "card.updated", {})
         first = self.get(page_size=4, **params).data
-        target = self.cards[0]  # no plan yet: not in need of attention
+        self.assertEqual(first["rows"][0]["id"], target)
+        before = self._second_page(params, first["next_cursor"])
+        self.assertNotIn(target, [r["id"] for r in before["rows"]])
+        # Through the API, a future date: the target drops back onto page 2. A snapshot that survived this
+        # write would keep serving `before`, so only the write path's own invalidation can make the pages differ.
         with self.captureOnCommitCallbacks(execute=True):
             resp = self.client.put(
-                f"/api/v1/boards/{self.board.pk}/cards/{target.pk}/dimension-plans/{self.sec.pk}/",
-                {"target_date": (timezone.localdate() - timedelta(days=3)).isoformat()}, format="json",
+                plan_url, {"target_date": (timezone.localdate() + timedelta(days=3)).isoformat()}, format="json",
             )
         self.assertEqual(resp.status_code, 200, resp.data)
         after = self._second_page(params, first["next_cursor"])
+        self.assertNotEqual(after, before)
+        self.assertIn(target, [r["id"] for r in after["rows"]])
         with override_settings(DIMENSION_MATRIX_CACHE_TTL_SECONDS=0):
             self.assertEqual(after, self._second_page(params, first["next_cursor"]))
 

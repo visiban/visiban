@@ -672,13 +672,13 @@ http_status 200 "GET /api/v1/boards/${board_id}/ during a Valkey outage" "${BASE
 log "REST still serves 200 through nginx during the outage (anonymous and authenticated)"
 
 # The dimension matrix (#2745) reads and writes a per-viewer snapshot cache and
-# falls back to a full recompute on any cache exception. Its own
-# DimensionMatrixThrottle is a named-scope UserRateThrottle, which
-# visiban/cache_outage.py deliberately does NOT make fail-open, so the status
-# here is reported, not asserted: a 5xx is a finding to read in the drill log,
-# not a contract this drill invented.
+# falls back to a full recompute on any snapshot read or write exception. Its
+# own DimensionMatrixThrottle is a named-scope UserRateThrottle, which
+# visiban/cache_outage.py deliberately does NOT make fail-open, so a 5xx here is
+# documented behavior (docs/administration/sizing.md, "If Valkey goes down").
+# The status is reported, not asserted.
 dm_code="$("${CURL[@]}" -m 15 -o /dev/null -w '%{http_code}' -b "${JAR}" "${BASE_URL}/api/v1/boards/${board_id}/dimension-matrix/" || true)"
-log "dimension-matrix during the outage: HTTP ${dm_code} (informational; 200 = cache fell back to recompute)"
+log "dimension-matrix during the outage: HTTP ${dm_code} (informational; a 5xx is the documented fail-closed named throttle, see docs/administration/sizing.md)"
 
 log "VALKEY OUTAGE: starting the valkey service again"
 compose start valkey >/dev/null

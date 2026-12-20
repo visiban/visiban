@@ -703,7 +703,10 @@ def _snapshot(p, ctx, entries):
 #   ``now``-based filters (Stale) within a snapshot's life.
 # * **Without a viewer there is no cache** (#1075): a caller that does not say
 #   whose read this is gets the full recompute, never a shared snapshot.
-# * **A cache outage fails open** to the full recompute, never an error.
+# * **A snapshot read or write failure fails open** to the full recompute. A full
+#   Valkey outage still fails the endpoint's own named rate limit
+#   (``DimensionMatrixThrottle``) closed with a 500, documented in
+#   ``docs/administration/sizing.md`` under "If Valkey goes down".
 
 DEFAULT_CACHE_TTL_SECONDS = 120
 
