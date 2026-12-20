@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SHOW_CHIP_LABEL, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
 
 /** #2913 AC-12: the label and count are unchanged; the meaning is per column. In a Tooltip, not `title`, so keyboard and touch focus reach it. */
-const STALE_CHIP_TOOLTIP = "Past the stale threshold of the card's column";
+const STALE_CHIP_TOOLTIP = "Past their own column's threshold. Columns that never go stale, and done columns, never count.";
 
 const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
