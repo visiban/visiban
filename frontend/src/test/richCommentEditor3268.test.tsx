@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import RichCommentEditor, { isAllowedLink } from "../components/Card/RichCommentEditor";
 import CommentEditForm from "../components/Card/CommentEditForm";
 import CardCommentComposer from "../components/Card/CardCommentComposer";
+import { useEscapeStack } from "../hooks/useEscapeStack";
 import { plainToMarkdown } from "../utils/richComment";
 import {
   INLINE_IMAGE_REJECTED_COPY, STORAGE_FULL_COPY, inlineUploadErrorCopy, routePaste, UPLOADS_OFF_COPY,
@@ -119,6 +120,34 @@ describe("RichCommentEditor", () => {
     render(<Harness />);
     expect(screen.getByRole("button", { name: "Insert link" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
+  });
+
+  it("Escape that closes the @-mention list does not reach the sheet's Escape handler; a bare Escape does", async () => {
+    const sheetEscape = vi.fn();
+    function WithSheet() {
+      useEscapeStack(() => { sheetEscape(); }, 40);
+      return <Harness members={[{ id: 1, user: { id: 1, username: "ana", display_name: "Ana" } } as never]} />;
+    }
+    const user = userEvent.setup();
+    render(<WithSheet />);
+    const box = screen.getByRole("textbox", { name: "Add a comment" });
+    await user.click(box);
+    await user.keyboard("@");
+    await waitFor(() => expect(document.querySelector('[data-testid="mention-popup"]')).not.toBeNull());
+    await user.keyboard("{Escape}");
+    expect(sheetEscape).not.toHaveBeenCalled();
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    await user.keyboard("{Escape}");
+    expect(sheetEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it("compact puts Link beside the editor, not in a row under it", () => {
+    const { rerender } = render(<Harness compact onUploadImage={vi.fn()} />);
+    const root = document.querySelector("[data-rich-comment-editor]")!;
+    expect(root.className).toContain("flex-wrap");
+    expect(screen.getByRole("button", { name: "Insert link" }).parentElement?.className).toBe("contents");
+    rerender(<Harness onUploadImage={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Insert link" }).parentElement?.className).toContain("border-t");
   });
 
   it("isAllowedLink accepts http, https and mailto only", () => {
