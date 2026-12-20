@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import RichTextEditor from "../components/Card/RichTextEditor";
 import CommentBody from "../components/Card/CommentBody";
 import { DEFAULT_INSTANCE_FLAGS, InstanceFlagsContext } from "../contexts/InstanceFlagsContext";
@@ -69,5 +70,22 @@ describe("comment mentions inside emphasis", () => {
   it("highlights a mention in bold, italic and list text", () => {
     render(<CommentBody comment={{ body: "**ping @ana.lee** _and @bo_\n\n- @cy", body_format: "markdown" }} attachments={[]} />);
     for (const name of ["@ana.lee", "@bo", "@cy"]) expect(screen.getByText(name).className).toContain("text-info");
+  });
+});
+
+describe("description editor, images and links", () => {
+  it("keeps an image and a link through an edit and save", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: false }}>
+        <RichTextEditor value="See ![shot](attachment:42) and [site](https://x.example)" onSave={onSave} showActions attachments={[SHOT]} />
+      </InstanceFlagsContext.Provider>,
+    );
+    await user.click(screen.getByTitle("Edit description"));
+    // The editor shows the card's file, not a placeholder.
+    expect(screen.getByRole("img", { name: "Image: shot.png" }).querySelector("img")?.getAttribute("src")).toBe("/media/attachments/shot.png");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith("See ![shot](attachment:42) and [site](https://x.example)");
   });
 });

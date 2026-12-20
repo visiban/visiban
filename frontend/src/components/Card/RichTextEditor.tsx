@@ -19,7 +19,8 @@ import type { BoardUser, CardAttachment, EffectiveBoardMember } from "../../type
 import { userDisplayName } from "../../types";
 import MentionList from "./MentionList";
 import { InlineImage, InlineImageContext, RichLink, useInlineImageViewer } from "./RichInline";
-import { richUrlTransform } from "../../utils/richComment";
+import { AttachmentImage, isAllowedLink, type ResolveAttachment } from "./RichCommentEditor";
+import { ATTACHMENT_SRC, richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import { InlineConfirm } from "../Page";
@@ -674,15 +675,29 @@ export default function RichTextEditor({
     membersRef.current = members;
   }, [members]);
 
+  // The image node resolves `attachment:<id>` against the card's files, like the comment editor.
+  const resolveRef = useRef<ResolveAttachment>(() => undefined);
+  resolveRef.current = (src) => {
+    const m = ATTACHMENT_SRC.exec(src);
+    if (!m || m[1] === "missing") return undefined;
+    return attachments.find((a) => a.id === Number(m[1]));
+  };
+
   const editor = useEditor({
     extensions: [
-      // Tiptap 3's StarterKit bundles Link (with autolink: true) and Underline;
-      // Tiptap 2's did not. Leaving them on would silently change what gets
-      // stored: a bare URL typed into a description would become a link mark and
-      // serialize as a markdown link, and Ctrl+U would start emitting <u> HTML.
-      // Both are content changes, not rendering changes, so they are disabled
-      // here to keep this upgrade behavior-neutral.
-      StarterKit.configure({ link: false, underline: false }),
+      // Tiptap 3's StarterKit bundles Link (with autolink: true) and Underline.
+      // Autolink would turn a bare URL typed into a description into a link mark,
+      // and Ctrl+U would start emitting <u> HTML, so autolink and Underline stay
+      // off. The link mark itself is on (#3268): without it, an edit silently
+      // dropped every stored link. It keeps the comment editor's rules: no
+      // autolink, http, https and mailto only. The demo keeps it off, since it
+      // refuses description links.
+      StarterKit.configure({
+        underline: false,
+        link: demoMode ? false : { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
+      }),
+      // An `attachment:` image survives an edit (#3268); no toolbar button inserts one here.
+      AttachmentImage.configure({ resolveRef }),
       TextStyle,
       // Editing view shows each stored color through the same per-theme adjustment as
       // view mode, as a decoration only; the stored hex is untouched (#2099).
