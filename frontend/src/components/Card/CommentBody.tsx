@@ -25,7 +25,6 @@ const COMMENT_SANITIZE_SCHEMA = {
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["attachment"] },
 };
 
-
 function isImage(att: CardAttachment): boolean {
   return /\.(png|jpe?g|gif|webp|avif)$/i.test(att.filename);
 }
@@ -37,8 +36,6 @@ function InlineImage({ src, alt, attachments }: { src?: string; alt?: string; at
   if (!att || !isImage(att)) {
     return (
       <span
-        role="img"
-        aria-label={alt ? `${alt}: ${match?.[1] === "missing" ? NOT_INCLUDED_COPY : REMOVED_IMAGE_COPY}` : undefined}
         className="inline-flex items-center rounded border border-dashed border-line-strong px-2 py-1 text-xs text-fg-muted"
       >
         {match?.[1] === "missing" ? NOT_INCLUDED_COPY : REMOVED_IMAGE_COPY}
@@ -76,7 +73,7 @@ export default function CommentBody({ comment, attachments }: { comment: Pick<Ca
     img: ({ src, alt }) => <InlineImage src={typeof src === "string" ? src : undefined} alt={alt} attachments={attachments} />,
     a: ({ href, children }) =>
       href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline">{children}</a>
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline underline-offset-2 rounded-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis">{children}</a>
       ) : (
         <span>{children}</span>
       ),
@@ -89,7 +86,7 @@ export default function CommentBody({ comment, attachments }: { comment: Pick<Ca
     ),
   };
   return (
-    <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed prose-comment" data-body-format="markdown">
+    <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed break-words [&_pre]:overflow-x-auto" data-body-format="markdown">
       <ReactMarkdown urlTransform={richUrlTransform} rehypePlugins={[[rehypeSanitize, COMMENT_SANITIZE_SCHEMA]]} components={components}>
         {comment.body}
       </ReactMarkdown>

@@ -81,6 +81,17 @@ class BodyFormatApiTests(_Base):
             "[file](attachment:5)",
             "<javascript:alert(1)>",
             '<img src="x" onerror="alert(1)">',
+            # security-review bypasses: reference forms, nested brackets,
+            # entity/backslash destinations, other raw HTML.
+            "![a][r]\n\n[r]: javascript:alert(1)",
+            "[x][r]\n[r]: https://x.example",
+            "[x]: data:text/html,1",
+            "![a [b]](https://evil.example/x.png)",
+            "[[x]](javascript:alert(1))",
+            "[x](&#106;avascript:alert(1))",
+            "[x](\\javascript:1)",
+            "<svg onload=alert(1)>",
+            "<script>x</script>",
         ):
             with self.subTest(body=body):
                 resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
@@ -118,6 +129,20 @@ class BodyFormatApiTests(_Base):
         self.assertEqual(resp.status_code, 400, resp.content)
         comment.refresh_from_db()
         self.assertEqual(comment.body, "ok")
+
+    def test_non_author_cannot_change_format(self):
+        comment = CardComment.objects.create(card=self.card, author=self.owner, body="mine")
+        resp = self.client.patch(self._detail_url(comment), {"body": "mine", "body_format": "markdown"}, format="json")
+        self.assertEqual(resp.status_code, 403)
+        comment.refresh_from_db()
+        self.assertEqual(comment.body_format, "plain")
+
+    def test_viewer_cannot_post_markdown(self):
+        viewer = _make_user("c2896_viewer")
+        _make_membership(self.board, viewer, "viewer")
+        self.client.force_authenticate(viewer)
+        resp = self.client.post(self.list_url, {"body": "x", "body_format": "markdown"}, format="json")
+        self.assertEqual(resp.status_code, 403)
 
     def test_edit_rejects_unknown_format(self):
         comment = CardComment.objects.create(card=self.card, author=self.author, body="x")
@@ -171,6 +196,8 @@ class DemoDescriptionTests(_Base):
         "![shot](https://example.com/a.png)",
         "![shot](attachment:3)",
         '<a href="https://example.com">x</a>',
+        "[x][r]\n\n[r]: https://example.com",
+        "![a [b]](https://example.com/a.png)",
     )
 
     def _patch(self, description):
@@ -245,6 +272,14 @@ class ImportTests(_Base):
 class RichTextUnitTests(SimpleTestCase):
     def test_allowed_markdown(self):
         self.assertEqual(markdown_body_errors("[a](https://x.example) [m](mailto:a@b.c) [h](#top) ![i](attachment:9)"), [])
+
+    def test_long_bracket_runs_stay_fast(self):
+        import time
+
+        start = time.monotonic()
+        markdown_body_errors("[" * 50_000)
+        has_link_or_image("[" * 50_000)
+        self.assertLess(time.monotonic() - start, 1.0)
 
     def test_link_and_image_detection(self):
         self.assertFalse(has_link_or_image("plain https://x.example and - [ ] task"))

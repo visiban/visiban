@@ -18,16 +18,30 @@ control for anything they do not see.
 """
 import re
 
-# ``![alt](src "title")`` and ``![alt](<src>)``. ``[^\]]*`` keeps the alt on
-# one bracket pair; the source is the first token after the paren.
-_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*<?([^\s)>]*)")
+# ``![alt](src "title")`` and ``![alt](<src>)``. Every class is bounded and
+# excludes newlines so a body of ``[`` characters stays linear (security-review
+# on #2896); the source is the first token after the paren.
+_IMAGE_RE = re.compile(r"!\[[^\]\n]{0,500}\]\(\s{0,20}<?([^\s)>]{0,2048})")
 # ``[text](href)`` not preceded by ``!`` (that is an image, checked above).
-_LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(\s*<?([^\s)>]*)")
+_LINK_RE = re.compile(r"(?<!!)\[[^\]\n]{0,500}\]\(\s{0,20}<?([^\s)>]{0,2048})")
 # ``<scheme:...>`` autolinks.
-_AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]*:[^\s>]*)>")
-# Raw HTML images and anchors: the comment renderer does not render raw HTML,
-# but a refused write keeps them out of storage and out of every other reader.
-_RAW_HTML_RE = re.compile(r"<\s*(img|a|iframe|object|embed)\b", re.IGNORECASE)
+_AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]{0,31}:[^\s>]{0,2048})>")
+# Forms a regex cannot judge, refused outright rather than parsed: a reference
+# definition (``[r]: javascript:...``), a reference-style use (``][``), nested
+# brackets before a destination (``[[x]](...)``), and an entity or backslash
+# opening a destination (``](&#106;avascript:``).
+_AMBIGUOUS_RE = re.compile(
+    r"(?m)^ {0,3}\[[^\]\n]{1,500}\]:"
+    r"|\]\s{0,20}\["
+    r"|\]\]\("
+    r"|\]\(\s{0,20}<?[&\\]"
+)
+# Any raw HTML tag: comments are text with Markdown, never HTML, and other
+# readers of the body (email, extensions) may not sanitize it.
+_RAW_HTML_RE = re.compile(r"<\s{0,5}/?[A-Za-z]")
+# Longer bodies are not scanned (a comment is capped at 10,000 characters and a
+# description at 50,000 by their serializers); refused as ambiguous instead.
+_MAX_SCAN = 60_000
 
 _ATTACHMENT_SRC_RE = re.compile(r"^attachment:(?:[1-9][0-9]{0,18}|missing)$")
 _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
@@ -36,6 +50,8 @@ _LINK_SCHEMES = frozenset({"http", "https", "mailto"})
 
 def markdown_body_errors(body: str) -> list[str]:
     """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
+    if len(body) > _MAX_SCAN or _AMBIGUOUS_RE.search(body):
+        return ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
     errors = []
     for src in _IMAGE_RE.findall(body):
         if not _ATTACHMENT_SRC_RE.match(src):
@@ -49,7 +65,7 @@ def markdown_body_errors(body: str) -> list[str]:
             errors.append("Links must start with http://, https:// or mailto:.")
             break
     if _RAW_HTML_RE.search(body):
-        errors.append("HTML images and links are not allowed; use the editor's Link and Image buttons.")
+        errors.append("HTML is not allowed; use the editor's Link and Image buttons.")
     return errors
 
 
@@ -59,8 +75,11 @@ def has_link_or_image(text: str) -> bool:
     The demo refuses these in a card description (#2896, decided 2026-12-05):
     anyone on the internet can write there.
     """
+    if len(text) > _MAX_SCAN:
+        return True
     return bool(
-        _IMAGE_RE.search(text)
+        _AMBIGUOUS_RE.search(text)
+        or _IMAGE_RE.search(text)
         or _LINK_RE.search(text)
         or _AUTOLINK_RE.search(text)
         or _RAW_HTML_RE.search(text)

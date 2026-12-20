@@ -442,7 +442,7 @@ const VIEW_COMPONENTS = { span: ColorSpan };
 const DEMO_VIEW_COMPONENTS = {
   span: ColorSpan,
   a: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+  img: ({ alt }: { alt?: string }) => <span>{alt || "Image"}</span>,
 };
 
 export default function RichTextEditor({
