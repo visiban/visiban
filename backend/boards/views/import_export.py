@@ -3509,7 +3509,7 @@ class BoardImportExportMixin:
         summary="Import a board from a Visiban JSON or CSV export",
         request={"multipart/form-data": {"type": "object", "properties": {
             "file": {"type": "string", "format": "binary",
-                     "description": "A .json or .csv Visiban export. The format is chosen from the "
+                     "description": "A .json or .csv Visiban export, or a .zip export with files (1.3+). The format is chosen from the "
                                     "file extension, falling back to the upload's content type."},
             "name": {"type": "string", "description": (
                 "Board name, used exactly as given. When omitted, the board is named "

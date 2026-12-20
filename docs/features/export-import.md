@@ -87,7 +87,7 @@ The file's `schema_version` changes only when a key is removed, renamed, becomes
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
 
 **JSON import** restores full card history:
 

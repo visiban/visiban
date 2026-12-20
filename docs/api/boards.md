@@ -1700,8 +1700,8 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
       "row_count": 128,
       "created_at": "2026-04-22T14:31:02Z",
       "files_included": false,
-      "file_count": 0,
-      "file_bytes": 0
+      "file_count": null,
+      "file_bytes": null
     }
   ]
 }
@@ -1715,8 +1715,8 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 | `row_count` | Number of rows exported: cards for a board export, movements for a movement-history export (`movements_<format>`). |
 | `created_at` | ISO 8601 timestamp. |
 | `files_included` | Boolean, since 1.3 (#2897). `true` for an export with files. |
-| `file_count` | Integer, since 1.3. Distinct files in the archive; `0` for every other export. |
-| `file_bytes` | Integer, since 1.3. Bytes of those files; `0` for every other export. |
+| `file_count` | Integer or `null`, since 1.3. Distinct files in the archive; `null` for every other export. |
+| `file_bytes` | Integer or `null`, since 1.3. Bytes of those files; `null` for every other export. |
 
 ### `POST /api/v1/boards/{id}/preview/`
 
