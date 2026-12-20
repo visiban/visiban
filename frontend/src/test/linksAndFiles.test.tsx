@@ -391,6 +391,29 @@ describe("LinksAndFiles", () => {
     expect(await screen.findByText("Failed to remove Evidence. Please try again.")).toBeInTheDocument();
   });
 
+  it("a plain click on an image title opens the viewer; a modifier click keeps the new-tab link (#3279)", async () => {
+    setup({ attachments: [att({ id: 5, filename: "a.png", title: "First" }), att({ id: 7, filename: "doc.pdf", title: "Spec" })] });
+    const title = await screen.findByRole("link", { name: "First" });
+    expect(title).toHaveAttribute("target", "_blank");
+    expect(fireEvent.click(title, { ctrlKey: true })).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(fireEvent.click(title, { metaKey: true })).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(fireEvent.click(title)).toBe(false); // default prevented
+    const viewer = screen.getByTestId("image-viewer");
+    expect(within(viewer).getByRole("link", { name: /Open in new tab: First/ })).toHaveAttribute("target", "_blank");
+    expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
+    fireEvent.click(within(viewer).getByRole("button", { name: "Close" }));
+    // A non-image file keeps opening in a new tab.
+    expect(fireEvent.click(screen.getByRole("link", { name: "Spec" }))).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  it("an avif attachment is an image with a View thumbnail (#3279)", async () => {
+    setup({ attachments: [att({ id: 8, filename: "a.avif", title: "Modern" })] });
+    expect(await screen.findByRole("button", { name: "View Modern" })).toBeInTheDocument();
+  });
+
   it("opens the image viewer with n of N and closes on Close", async () => {
     setup({
       attachments: [

@@ -45,6 +45,9 @@ cursor page, as a one-board user (#1805).
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
   - my_cards                GET  /api/v1/cards/mine/  (#3192, as demo3: about 1,600 open assigned cards over 199 boards)
   - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
+  - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
+  - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
+  - dimension_matrix_500    the page-1 read on the 500-card board (the #2652 acceptance size)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -529,6 +532,12 @@ COMPUTED_VALUES_SUMMARY_WIDGETS = 3
 # #3148: the group move preview, on its own group subtree. The group names and card floor mirror
 # backend/boards/management/commands/_load_test_fixtures.py.
 _MOVE_PREVIEW_SCENARIOS = ("move_preview",)
+# #2745: the dimension matrix read, page 1 and a cursor page on 2,000 cards and page 1 on 500,
+# each x 12 dimension fields (backend/boards/management/commands/_load_test_fixtures.py).
+_DIMENSION_MATRIX_SCENARIOS = ("dimension_matrix", "dimension_matrix_next_page", "dimension_matrix_500")
+DIMENSION_MATRIX_FIELDS = 12
+DIMENSION_MATRIX_CARDS = 2000
+DIMENSION_MATRIX_SMALL_CARDS = 500
 MOVE_PREVIEW_GROUP_NAME = "Visiban Load Test Move Group"
 MOVE_PREVIEW_TARGET_GROUP_NAME = "Visiban Load Test Move Target"
 MOVE_PREVIEW_BOARDS = 4
@@ -592,7 +601,7 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
-    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS + _MOVE_PREVIEW_SCENARIOS
+    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS + _MOVE_PREVIEW_SCENARIOS + _DIMENSION_MATRIX_SCENARIOS
 )
 
 
@@ -851,6 +860,33 @@ def _check_computed_values_fixture(definitions):
             f"The computed-values board has {found}, not {COMPUTED_VALUES_DEFINITIONS} and "
             f"{COMPUTED_VALUES_SUMMARY_WIDGETS}. Seed with "
             "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
+        )
+
+
+def _dimension_matrix_endpoints(base_url, board_id, small_board_id, sort_field_id, small_sort_field_id, cursor):
+    """The scenarios measured on the dimension matrix boards (#2745), name -> URL.
+
+    The issue's shape: grouped by column, sorted by the first field's age in state, the default
+    page size. ``cursor`` is page 1's ``next_cursor``, read once untimed: each timed page-1 request
+    stores a fresh snapshot, so the cursor page times what "Show 50 more" costs, a snapshot hit.
+    """
+    def url(board, field):
+        return f"{base_url}/api/v1/boards/{board}/dimension-matrix/?group=column&sort={field}:age"
+    return {"dimension_matrix": url(board_id, sort_field_id),
+            "dimension_matrix_next_page": f"{url(board_id, sort_field_id)}&cursor={cursor}",
+            "dimension_matrix_500": url(small_board_id, small_sort_field_id)}
+
+
+def _check_dimension_matrix_fixture(body, min_cards):
+    """Raise unless a page-1 matrix read covers the fixture: 12 dimensions, ``min_cards`` cards, a next page."""
+    dims = body.get("dims") if isinstance(body, dict) else None
+    total = body.get("total") if isinstance(body, dict) else None
+    if (not isinstance(dims, list) or len(dims) < DIMENSION_MATRIX_FIELDS or not isinstance(total, int)
+            or total < min_cards or not body.get("next_cursor")):
+        raise RuntimeError(
+            f"The dimension matrix board reads {len(dims) if isinstance(dims, list) else dims} dimension fields "
+            f"and {total} cards, not {DIMENSION_MATRIX_FIELDS} and >= {min_cards} over several pages. Seed with "
+            "`manage.py seed_demo_data --force --scale N --dimension-matrix-boards` (#2745)."
         )
 
 
@@ -1506,6 +1542,23 @@ def _self_test():
                  {**_mp, "cards_assigned_to_losers": None}, {**_mp, "unassign_max": None}):
         if not _raises(_check_move_preview_fixture, _bad):
             failures.append(f"_check_move_preview_fixture passed {_bad} (#3148)")
+    # #2745: the dimension matrix reads, page 1 and the cursor page on the big board, page 1 on the small one.
+    _dm = _dimension_matrix_endpoints("https://x", 4, 5, 11, 12, "abc")
+    if _dm != {
+        "dimension_matrix": "https://x/api/v1/boards/4/dimension-matrix/?group=column&sort=11:age",
+        "dimension_matrix_next_page": "https://x/api/v1/boards/4/dimension-matrix/?group=column&sort=11:age&cursor=abc",
+        "dimension_matrix_500": "https://x/api/v1/boards/5/dimension-matrix/?group=column&sort=12:age",
+    } or set(_dm) != set(_DIMENSION_MATRIX_SCENARIOS):
+        failures.append("_dimension_matrix_endpoints must name page 1, its cursor page and the 500-card page 1 (#2745)")
+    if not set(_DIMENSION_MATRIX_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the dimension matrix scenarios must be measured as the analytics user (#2745)")
+    _dm_ok = {"dims": list(range(DIMENSION_MATRIX_FIELDS)), "total": DIMENSION_MATRIX_CARDS, "next_cursor": "c"}
+    if _raises(_check_dimension_matrix_fixture, _dm_ok, DIMENSION_MATRIX_CARDS):
+        failures.append("_check_dimension_matrix_fixture refused the fixture's own shape (#2745)")
+    for _bad in ({**_dm_ok, "dims": _dm_ok["dims"][1:]}, {**_dm_ok, "total": DIMENSION_MATRIX_CARDS - 1},
+                 {**_dm_ok, "next_cursor": None}, {"detail": "x"}, []):
+        if not _raises(_check_dimension_matrix_fixture, _bad, DIMENSION_MATRIX_CARDS):
+            failures.append(f"_check_dimension_matrix_fixture passed {_bad} (#2745)")
     # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
     # refuses anything but the maximum number of definitions.
     if _computed_values_endpoints("https://x", 9) != {
@@ -1640,7 +1693,7 @@ def _self_test():
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
                  + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
-                 + _MOVE_PREVIEW_SCENARIOS):
+                 + _MOVE_PREVIEW_SCENARIOS + _DIMENSION_MATRIX_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -4247,6 +4300,31 @@ def _run_measurements(args, cleanups):
         for name, url in _computed_values_endpoints(base_url, values_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
+        # #2745: one untimed page-1 read per board checks the fixture and gives the sort field
+        # (the first dimension in field order) and page 1's cursor.
+        matrix_reads = {}
+        for key, board_name, min_cards in (
+            ("big", args.dimension_matrix_board_name, DIMENSION_MATRIX_CARDS),
+            ("small", args.dimension_matrix_small_board_name, DIMENSION_MATRIX_SMALL_CARDS),
+        ):
+            matrix_board = _find_board(analytics_session, base_url, board_name)
+            probe = analytics_session.get(
+                f"{base_url}/api/v1/boards/{matrix_board['id']}/dimension-matrix/", timeout=60)
+            probe.raise_for_status()
+            _check_dimension_matrix_fixture(probe.json(), min_cards)
+            sort_field = probe.json()["dims"][0]
+            page1 = analytics_session.get(
+                f"{base_url}/api/v1/boards/{matrix_board['id']}/dimension-matrix/?group=column&sort={sort_field}:age",
+                timeout=60)
+            page1.raise_for_status()
+            matrix_reads[key] = (matrix_board["id"], sort_field, page1.json()["next_cursor"])
+            fixture[f"dimension_matrix_{key}_board_id"] = matrix_board["id"]
+            fixture[f"dimension_matrix_{key}_cards"] = probe.json()["total"]
+        (big_id, big_field, big_cursor), (small_id, small_field, _c) = matrix_reads["big"], matrix_reads["small"]
+        for name, url in _dimension_matrix_endpoints(base_url, big_id, small_id, big_field, small_field,
+                                                     big_cursor).items():
+            measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
         # Each request is a full recompute of 500 parents x ~100 children: the aged iteration
         # count, not the default 40.
         for name, url in _children_view_endpoints(base_url, cv_board["id"]).items():
@@ -4406,6 +4484,8 @@ def main():
     parser.add_argument("--children-view-board-name", default="Visiban Load Test Children View Board")
     parser.add_argument("--share-link-board-name", default="Visiban Load Test Share Link Board")
     parser.add_argument("--computed-values-board-name", default="Visiban Load Test Computed Values Board")
+    parser.add_argument("--dimension-matrix-board-name", default="Visiban Load Test Dimension Matrix Board")
+    parser.add_argument("--dimension-matrix-small-board-name", default="Visiban Load Test Dimension Matrix 500 Board")
     parser.add_argument(
         "--min-aged-archived", type=int, default=1000,
         help="Fail if the aged board has fewer archived cards than this (default: 1000).",

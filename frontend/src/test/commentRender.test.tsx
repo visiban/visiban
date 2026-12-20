@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import CommentBody from "../components/Card/CommentBody";
 import { richUrlTransform, REMOVED_IMAGE_COPY, NOT_INCLUDED_COPY } from "../utils/richComment";
 import type { CardAttachment } from "../types";
@@ -81,5 +81,93 @@ describe("richUrlTransform", () => {
     expect(richUrlTransform("attachment:5", "href")).toBe("");
     expect(richUrlTransform("JaVaScRiPt:alert(1)", "href")).toBe("");
     expect(richUrlTransform("x", "cite")).toBe("");
+  });
+});
+
+// #3279: a comment image opens the shared lightbox instead of a new tab.
+describe("CommentBody image viewer", () => {
+  const OTHER: CardAttachment = { ...SHOT, id: 43, filename: "other.png", url: "/media/attachments/other.png" };
+  const open = () => {
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT, OTHER]} />);
+    return screen.getByRole("link", { name: "shot" });
+  };
+
+  it("plain click opens the viewer, Escape closes it and focus returns to the image link", () => {
+    const link = open(); // not focused first: Safari and Firefox on macOS do not focus a clicked link
+    expect(fireEvent.click(link)).toBe(false);
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer).toHaveTextContent("1 of 2");
+    expect(within(viewer).getByRole("link", { name: "Download" })).toBeInTheDocument();
+    expect(within(viewer).getByRole("link", { name: /Open in new tab: shot\.png/ })).toHaveAttribute("target", "_blank");
+    const dl = within(viewer).getByRole("link", { name: "Download" });
+    expect(dl.getAttribute("href")).toContain("/media/attachments/shot.png");
+    expect(dl).toHaveAttribute("download", "shot.png");
+    const nt = within(viewer).getByRole("link", { name: /Open in new tab/ });
+    expect(nt.getAttribute("aria-label")).toContain(nt.textContent);
+    fireEvent.keyDown(viewer, { key: "ArrowRight" });
+    expect(viewer).toHaveTextContent("2 of 2");
+    fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+    expect(viewer).toHaveTextContent("1 of 2");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(link).toHaveFocus();
+  });
+
+  it("modifier and middle clicks keep the new-tab link", () => {
+    const link = open();
+    expect(link).toHaveAttribute("href", "/media/attachments/shot.png");
+    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
+    expect(fireEvent.click(link, { button: 1 })).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  it("a non-image attachment never gets a viewer link: it shows the placeholder", () => {
+    const svg: CardAttachment = { ...SHOT, id: 9, filename: "scan.svg", url: "/media/attachments/scan.svg" };
+    render(<CommentBody comment={{ body: "![x](attachment:9)", body_format: "markdown" }} attachments={[svg]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeInTheDocument();
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  // A resize, a refreshSignal refetch or a new comment re-renders the comment; the open viewer and
+  // the link focus returns to must survive it (a new `components` object per render remounted both).
+  it.each([
+    ["identical props", (atts: CardAttachment[]) => atts],
+    ["a refetched (equal, new) attachments array", (atts: CardAttachment[]) => atts.map((a) => ({ ...a }))],
+  ])("the viewer stays open and focus returns to the same link across a re-render with %s", (_label, next) => {
+    const atts = [SHOT, OTHER];
+    const comment = { body: "![shot](attachment:42)", body_format: "markdown" as const };
+    const { rerender } = render(<CommentBody comment={comment} attachments={atts} />);
+    const link = screen.getByRole("link", { name: "shot" });
+    fireEvent.click(link); // not focused first
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 2");
+    rerender(<CommentBody comment={{ ...comment }} attachments={next(atts)} />);
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 2");
+    expect(link.isConnected).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(link).toHaveFocus();
+  });
+
+  it("steps through images in Links and files order: a pinned image later in the list comes first", () => {
+    const pinned: CardAttachment = { ...OTHER, pinned_at: "2026-12-02T00:00:00Z" };
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT, pinned]} />);
+    fireEvent.click(screen.getByRole("link", { name: "shot" }));
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer).toHaveTextContent("shot.png 2 of 2");
+    fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+    expect(viewer).toHaveTextContent("other.png 1 of 2");
+  });
+
+  it("an image whose url is not http(s) renders without a link and clicking it opens nothing", () => {
+    const bad: CardAttachment = { ...SHOT, url: "javascript:alert(1)" };
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[bad]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    const img = screen.getByRole("img", { name: "shot" });
+    expect(img.closest("a")).toBeNull();
+    expect(fireEvent.click(img)).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
 });

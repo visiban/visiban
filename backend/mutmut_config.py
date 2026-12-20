@@ -69,6 +69,8 @@ _RBAC_TESTS = (
     "test_permissions_mutation_gaps_2517.py",
     # #2772: sibling-frame predicate, audience gate, group-derived role.
     "test_permissions_mutation_gaps_2772.py",
+    # #3276: group_derived_board_roles (the bulk lookup the member import uses).
+    "test_mutation_gaps_3276.py",
 )
 # The movement-record suites: the six files the CardMovement re-measure used (2026-10-08).
 _MOVEMENT_TESTS = (
@@ -124,6 +126,12 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     "test_dimension_plans_1922.py",
     "test_dimension_plan_history_2703.py",
     "test_position_collisions_2562_2563.py",
+    # #3276: the 1.3 block-category (#3020) and blocked-peer fan-out (#2234)
+    # suites exercise set_block_category and _broadcast_blocked_peers but were
+    # never listed, plus the gap file for what they leave.
+    "test_block_category_3020.py",
+    "test_blocked_peer_fanout_2234.py",
+    "test_mutation_gaps_3276.py",
 )
 # The union of the head (#1502) and remainder (#1484) re-measures, plus the
 # custom-field CSV suite for the code #1449 added after them (#1546).

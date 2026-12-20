@@ -259,6 +259,11 @@ backend:
     # its own default of 15. A whole number; 0 or a negative value turns the
     # cache off.
     shareBoardCacheTtlSeconds: null
+    # DIMENSION_MATRIX_CACHE_TTL_SECONDS (#2745): seconds the dimension matrix
+    # keeps a first page's ordered result for its cursor pages. null (default)
+    # renders nothing, so the backend keeps its own default of 120. A whole
+    # number; 0 or a negative value turns the cache off.
+    dimensionMatrixCacheTtlSeconds: null
 
   # SMTP / email backend.  Required to send password reset and email
   # verification messages.  When backend == "console" emails are written to

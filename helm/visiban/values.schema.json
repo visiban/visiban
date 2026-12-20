@@ -273,6 +273,10 @@
             "shareBoardCacheTtlSeconds": {
               "description": "SHARE_BOARD_CACHE_TTL_SECONDS (#2380): seconds the anonymous share-link board view is cached. null (default) renders nothing, so the backend keeps its own default of 15. 0 or a negative value turns the cache off.",
               "type": ["integer", "null"]
+            },
+            "dimensionMatrixCacheTtlSeconds": {
+              "description": "DIMENSION_MATRIX_CACHE_TTL_SECONDS (#2745): seconds the dimension matrix keeps a first page's ordered result for its cursor pages. null (default) renders nothing, so the backend keeps its own default of 120. 0 or a negative value turns the cache off.",
+              "type": ["integer", "null"]
             }
           }
         },

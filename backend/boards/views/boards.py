@@ -1896,12 +1896,13 @@ class BoardViewSet(
     @action(detail=True, methods=["get"], url_path="dimension-matrix", throttle_classes=[DimensionMatrixThrottle])
     def dimension_matrix(self, request, pk=None):
         """The dimension matrix read (#2652)."""
-        board, _role = get_board_for_user(pk, request.user, slim=True)
+        board, role = get_board_for_user(pk, request.user, slim=True)
         dims = _dimension_matrix.board_dimensions(board)
         parsed = _dimension_matrix.parse_params(
             request.query_params, dims=dims, search=query_text(request, "search").strip(),
         )
-        return Response(_dimension_matrix.matrix_for_viewer(board, parsed))
+        # The viewer scopes the cursor-page snapshot cache (#2745): never shared across users or roles.
+        return Response(_dimension_matrix.matrix_for_viewer(board, parsed, viewer=(request.user.pk, role)))
 
     @extend_schema(
         operation_id="api_v1_boards_events_list",

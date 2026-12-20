@@ -541,7 +541,25 @@
       "measured_p99_ms": null,
       "budget_p95_ms": null,
       "pending_budget": "#2745",
-      "note": "The dimension matrix read (#2652, #1924). No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one in the next whole-file re-derivation. The nightly script has no scenario for it yet, which #2745 also owns."
+      "note": "The dimension matrix read (#2652, #1924), page 1: GET .../dimension-matrix/?group=column&sort=<first field>:age as the analytics user on the 2,000-card x 12-dimension board (--dimension-matrix-boards, #2745: values on 11 of 12 cells, plans on a third, a lane exception and an entry requirement). Page 1 always reads every live card's values and plans and orders, counts and groups them in Python, then stores the cursor-page snapshot. Not memory-gated. No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one from the first scheduled nightly-load-test run after the scenario merges."
+    },
+    "dimension_matrix_next_page": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/dimension-matrix/?group=column&sort={field}:age&cursor={page 1 next_cursor}",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2745",
+      "note": "\"Show 50 more\" on the 2,000-card dimension matrix board (#2745): the cursor is page 1's next_cursor, read once untimed, and every timed request is served from the snapshot the dimension_matrix scenario's requests stored (same user, params and board version), so it times a snapshot hit: one bisect plus cells for the page's 50 cards. A p95 near dimension_matrix's means the snapshot is missing. Not memory-gated. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
+    },
+    "dimension_matrix_500": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/dimension-matrix/?group=column&sort={field}:age",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2745",
+      "note": "The dimension matrix page 1 on the 500-card x 12-dimension board (#2745), the #2652 acceptance size, same parameters and fixture shape as dimension_matrix. Not memory-gated. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
     },
     "home_attention_counts": {
       "method": "GET",
