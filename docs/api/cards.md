@@ -1216,7 +1216,7 @@ The byte quota uses the same `code` with a different `detail`:
 { "code": "attachment_quota_exceeded", "detail": "This upload would take the card's attachments over its 1 GB limit. Delete an attachment to make room." }
 ```
 
-**Inline images** *(since 1.3)*. An image (`image/jpeg`, `image/png`, `image/webp` or `image/gif`) uploaded with `source` `description` or `comment` is shown inline in the card, so the server removes its location and camera metadata before storing it: Exif, XMP, IPTC and comment segments from JPEG; `eXIf`, `tEXt`, `iTXt`, `zTXt` and `tIME` chunks from PNG; `EXIF` and `XMP ` chunks from WebP. The image data itself is not re-encoded. The stored file, its `size` and its checksum are those of the cleaned image. Uploads with any other `source`, and non-image files, are stored unchanged.
+**Inline images** *(since 1.3)*. An image (`image/jpeg`, `image/png`, `image/webp` or `image/gif`) uploaded with `source` `description` or `comment` is shown inline in the card, so the server removes its location and camera metadata before storing it: Exif, XMP, IPTC and comment segments from JPEG; `eXIf`, `tEXt`, `iTXt`, `zTXt` and `tIME` chunks from PNG; `EXIF` and `XMP ` chunks from WebP; a GIF carries no such metadata, so it is only size-checked. The image data itself is not re-encoded. The stored file, its `size` and its checksum are those of the cleaned image. Uploads with any other `source`, and non-image files, are stored unchanged.
 
 **Error response (inline image refused)** — `400 Bad Request` *(since 1.3)*. An inline image over 40 megapixels (width times height), or one the server cannot read to remove its metadata, is refused and nothing is stored. The same file uploaded with `source` `upload` is accepted.
 
