@@ -317,6 +317,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const commentKey = commentDraftKey(currentUser?.id, card.id);
   const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
   useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
+  // #3268: inline images uploaded into the new-comment draft and not posted yet. Closing the sheet,
+  // or emptying the box, with any of them asks "Discard the draft and its N images?" as a comment
+  // edit does, and Discard deletes them, so no unposted "From a comment" file is left behind.
+  const composerUploads = useRef<number[]>([]);
+  const [composerDiscard, setComposerDiscard] = useState<{ proceed: () => void; keep: () => void } | null>(null);
+  // Read by the close paths, which are bound once: true when the close is held for the question.
+  const composerDraftBlocksRef = useRef<(proceed: () => void) => boolean>(() => false);
+  const composerDraftHeldRef = useRef<() => boolean>(() => false);
   useEffect(() => setJustPosted(null), [card.id]);
   useEffect(() => onCommentPosted((key, posted) => {
     if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
@@ -523,6 +531,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   // description holds a changed draft, and closes only on Discard (#3128). Escape asks in the editor.
   const requestClose = useCallback(() => {
     if (descriptionDraftBlocks(() => onCloseRef.current())) return;
+    if (composerDraftBlocksRef.current(() => onCloseRef.current())) return;
     onCloseRef.current();
   }, []);
   useEffect(() => {
@@ -579,7 +588,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
       };
       // #3128: a changed description holds the close for its Discard prompt, and the press is
       // consumed so an outside control (a nav link) does not act either.
-      const held = p.closes && descriptionDraftBlocks(close);
+      const held = p.closes && (descriptionDraftBlocks(close) || composerDraftBlocksRef.current(close));
       if (p.consume || held) {
         e.preventDefault();
         e.stopPropagation();
@@ -592,7 +601,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     // action), or focus would not return to the card on close.
     // #3153: so is one the unsaved description will hold, outside controls included.
     const onMouseDown = (e: MouseEvent) => {
-      if (pending?.consume || keepFocus || (pending?.closes && descriptionDraftUnsaved())) e.preventDefault();
+      if (pending?.consume || keepFocus || (pending?.closes && (descriptionDraftUnsaved() || composerDraftHeldRef.current()))) e.preventDefault();
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("mousedown", onMouseDown);
@@ -1060,7 +1069,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current })));
     focusEnclosingDialog(input);
   }, 43);
-  useEscapeStack(onClose, 30);
+  // A new-comment draft with uploaded images holds Escape's close for its question too (#3268).
+  useEscapeStack(() => {
+    if (composerDraftBlocksRef.current(() => onCloseRef.current())) return;
+    onClose();
+  }, 30);
 
   // The title the field was last in sync with: seeded from the card, then the
   // server's title after this component's own saves. The blur check compares
@@ -1365,6 +1378,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
       const c = await addCardComment(board.id, card.id, commentBody.trim(), "markdown");
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
       finishCommentPost(commentKey, commentBody, true);
+      // The posted comment shows its images now: none is left to discard.
+      composerUploads.current = [];
       setComments((prev) => [...prev, c]);
       setJustPosted(c);
       // Text typed while the post was in flight is a new draft and stays (#3135).
@@ -2185,6 +2200,47 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const discardInline = (ids: number[]) => {
     for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
   };
+  // The new-comment draft's own uploads (#3268), minus any whose Undo already deleted them.
+  const composerImageIds = () => composerUploads.current.filter((id) => !removedInlineIds.has(id));
+  const composerHeld = () => composerImageIds().length > 0 && commentBody.trim() !== "";
+  composerDraftHeldRef.current = composerHeld;
+  composerDraftBlocksRef.current = (proceed) => {
+    if (!composerHeld()) return false;
+    // The question shows in the composer: on a tab without one, go to the Card tab's.
+    if (tab !== "details" && tab !== "comments") setTab("details");
+    setComposerDiscard({ proceed, keep: () => {} });
+    return true;
+  };
+  const uploadComposerImage = async (file: File): Promise<CardAttachment | null> => {
+    const att = await uploadInline("comment")(file);
+    if (att) composerUploads.current.push(att.id);
+    return att;
+  };
+  // Emptying a draft that uploaded images asks too; Keep editing puts the text back.
+  const changeComposer = (next: string) => {
+    const previous = commentBody;
+    setCommentBody(next);
+    if (next.trim() === "" && previous.trim() !== "" && composerImageIds().length) {
+      setComposerDiscard({ proceed: () => {}, keep: () => setCommentBody(previous) });
+    }
+  };
+  const discardComposerDraft = () => {
+    const ask = composerDiscard;
+    discardInline(composerImageIds());
+    composerUploads.current = [];
+    setComposerDiscard(null);
+    setCommentBody("");
+    // Written now: a close right after unmounts the sheet before the effect would store it.
+    writeCommentDraft(commentKey, "");
+    ask?.proceed();
+  };
+  const keepComposerDraft = () => {
+    composerDiscard?.keep();
+    setComposerDiscard(null);
+  };
+  const composerDiscardProps = composerDiscard
+    ? { discardImageCount: composerImageIds().length, onDiscardDraft: discardComposerDraft, onKeepEditing: keepComposerDraft }
+    : {};
   // `source` records a paste on the stored file (#2890); a drop is an ordinary upload.
   const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }, source?: "paste") => {
     if (action.type === "default") return;
@@ -3706,11 +3762,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                     tourStep="comment-composer"
                     className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
                     value={commentBody}
-                    onChange={setCommentBody}
+                    onChange={changeComposer}
                     onSubmit={handleComment}
                     members={board.members}
                     attachments={attachments}
-                    onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+                    onUploadImage={inlineUploadsOn ? uploadComposerImage : undefined}
+                    {...composerDiscardProps}
                     onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
                     removedImageIds={removedInlineIds}
                     error={commentError}
@@ -3762,11 +3819,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               idSuffix="pinned"
               compact
               value={commentBody}
-              onChange={setCommentBody}
+              onChange={changeComposer}
               onSubmit={handleComment}
               members={board.members}
               attachments={attachments}
-              onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+              onUploadImage={inlineUploadsOn ? uploadComposerImage : undefined}
+              {...composerDiscardProps}
               onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
               removedImageIds={removedInlineIds}
               error={commentError}

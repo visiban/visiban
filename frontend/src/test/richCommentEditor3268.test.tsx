@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import RichCommentEditor, { isAllowedLink } from "../components/Card/RichCommentEditor";
 import CommentEditForm from "../components/Card/CommentEditForm";
+import CardCommentComposer from "../components/Card/CardCommentComposer";
 import { plainToMarkdown } from "../utils/richComment";
 import {
   INLINE_IMAGE_REJECTED_COPY, STORAGE_FULL_COPY, inlineUploadErrorCopy, routePaste, UPLOADS_OFF_COPY,
@@ -253,5 +254,29 @@ describe("inline paste routing and errors", () => {
     expect(inlineUploadErrorCopy(new Error("x"), "a.png")).toBe("Couldn't upload a.png: connection lost.");
     expect(inlineUploadErrorCopy(err("other", "Type not allowed."), "a.png")).toBe("Couldn't upload a.png: Type not allowed.");
     expect(inlineUploadErrorCopy({ response: { status: 500, data: {} } }, "a.png")).toBe("Couldn't upload a.png.");
+  });
+});
+
+describe("CardCommentComposer discard question", () => {
+  function Asking({ onDiscard }: { onDiscard: () => void }) {
+    const [asking, setAsking] = useState(true);
+    return (
+      <CardCommentComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} members={[]} error={null} demoMode={false}
+        demoReason="" idSuffix="t" discardImageCount={asking ? 2 : undefined} onDiscardDraft={onDiscard}
+        onKeepEditing={() => setAsking(false)} />
+    );
+  }
+
+  it("defaults to Keep editing, and Keep editing or Escape returns focus to the editor (#3268)", async () => {
+    const onDiscard = vi.fn();
+    const user = userEvent.setup();
+    render(<Asking onDiscard={onDiscard} />);
+    expect(screen.getByRole("alertdialog", { name: "Discard draft" })).toHaveTextContent("Discard the draft and its 2 images?");
+    expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Add a comment" })).toHaveFocus());
+    expect(onDiscard).not.toHaveBeenCalled();
   });
 });
