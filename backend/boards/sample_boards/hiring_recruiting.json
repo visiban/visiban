@@ -651,7 +651,8 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -850,14 +851,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1130,14 +1133,16 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1318,7 +1323,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1491,7 +1497,8 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-15T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1792,7 +1799,8 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2559,14 +2567,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2833,14 +2843,16 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-02-25T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-02-26T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3006,7 +3018,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -3308,14 +3321,16 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -3593,7 +3608,8 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3972,7 +3988,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4302,14 +4319,16 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4449,14 +4468,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4956,14 +4977,16 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -5332,14 +5355,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5519,7 +5544,8 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5750,7 +5776,8 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6013,7 +6040,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6261,7 +6289,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -6834,7 +6863,8 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -6938,7 +6968,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7079,7 +7110,8 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7224,14 +7256,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7419,7 +7453,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7964,14 +7999,16 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8105,14 +8142,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8529,14 +8568,16 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8767,14 +8808,16 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9044,14 +9087,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9578,14 +9623,16 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -9711,7 +9758,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9873,14 +9921,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10302,14 +10352,16 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10667,14 +10719,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10821,7 +10875,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -11251,14 +11306,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -11528,7 +11585,8 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -12053,7 +12111,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -12271,7 +12330,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -12413,14 +12473,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13048,7 +13110,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -13257,7 +13320,8 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13513,14 +13577,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14127,14 +14193,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -14356,7 +14424,8 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-02-25T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14494,7 +14563,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14634,7 +14704,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15178,14 +15249,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15349,7 +15422,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -15909,14 +15983,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16052,7 +16128,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16194,7 +16271,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16549,7 +16627,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17074,14 +17153,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17503,14 +17584,16 @@
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -17752,14 +17835,16 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -18246,7 +18331,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18491,7 +18577,8 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18940,14 +19027,16 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20478,14 +20567,16 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20632,14 +20723,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20862,14 +20955,16 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21247,7 +21342,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21503,14 +21599,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -22002,7 +22100,8 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -22643,14 +22742,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -23597,14 +23698,16 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Offer accepted. Start date confirmed.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -23999,14 +24102,16 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -24456,14 +24561,16 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -25167,14 +25274,16 @@
           "body": "References came back positive. Preparing offer.",
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -26720,7 +26829,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -27040,7 +27150,8 @@
           "body": "Strong resume. Moving to phone screen.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -28191,14 +28302,16 @@
           "body": "Panel was unanimous. Moving to references.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -28906,7 +29019,8 @@
           "body": "Phone screen went well -- scheduling technical round.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -29249,7 +29363,8 @@
           "body": "Take-home submission is solid. Panel interview next.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],

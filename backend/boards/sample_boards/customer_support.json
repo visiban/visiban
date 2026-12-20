@@ -687,14 +687,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1080,14 +1082,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1297,14 +1301,16 @@
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1529,14 +1535,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1662,7 +1670,8 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -3096,7 +3105,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -3359,14 +3369,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3690,14 +3702,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3848,14 +3862,16 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4066,7 +4082,8 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4825,7 +4842,8 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -5125,14 +5143,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5475,14 +5495,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5811,14 +5833,16 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -6550,7 +6574,8 @@
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6991,7 +7016,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7255,14 +7281,16 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-02-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-02-15T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7458,7 +7486,8 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7936,14 +7965,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8788,7 +8819,8 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8929,14 +8961,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9353,7 +9387,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9601,14 +9636,16 @@
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10043,14 +10080,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -10852,14 +10891,16 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11025,14 +11066,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -11470,7 +11513,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -12334,14 +12378,16 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -12889,14 +12935,16 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13192,7 +13240,8 @@
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -13334,14 +13383,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13557,7 +13608,8 @@
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -13991,14 +14043,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-02-15T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14203,7 +14257,8 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14646,14 +14701,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15024,7 +15081,8 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15220,14 +15278,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15405,14 +15465,16 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15548,7 +15610,8 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15856,7 +15919,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -16183,7 +16247,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16443,7 +16508,8 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17160,14 +17226,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -17293,7 +17361,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17706,14 +17775,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -17920,7 +17991,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -18075,14 +18147,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18848,7 +18922,8 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -19100,7 +19175,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -19392,7 +19468,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -19681,7 +19758,8 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -19820,7 +19898,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -19969,14 +20048,16 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20401,14 +20482,16 @@
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20618,14 +20701,16 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-26T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-02-27T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21030,7 +21115,8 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21203,14 +21289,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -21494,14 +21582,16 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -21928,7 +22018,8 @@
           "body": "Root cause identified -- fix in progress.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -22483,7 +22574,8 @@
           "body": "Escalated to engineering -- this affects the core API.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -22669,7 +22761,8 @@
           "body": "Workaround shared with customer while fix is in progress.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -23403,14 +23496,16 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Customer confirmed resolution. Closing ticket.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -23834,14 +23929,16 @@
           "body": "Customer confirmed the repro steps. Investigating now.",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Deployed to staging. Waiting for customer to verify.",
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],

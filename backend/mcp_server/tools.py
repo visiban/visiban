@@ -761,6 +761,9 @@ def _serialize_comment(comment):
     return {
         "id": comment.id,
         "body": comment.body,
+        # Additive (#2896): "plain" or "markdown"; inline images in a markdown
+        # body are ``attachment:<id>`` references, never file URLs.
+        "body_format": comment.body_format,
         "author": _serialize_user(comment.author) if comment.author_id else None,
         "created_at": comment.created_at.isoformat(),
         "updated_at": comment.updated_at.isoformat(),

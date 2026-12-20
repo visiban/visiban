@@ -703,14 +703,16 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1324,14 +1326,16 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1446,14 +1450,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1850,7 +1856,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2068,14 +2075,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2292,7 +2301,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2460,14 +2470,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2835,7 +2847,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2978,7 +2991,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3104,14 +3118,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-17T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3306,7 +3322,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3524,14 +3541,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3744,7 +3763,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4049,7 +4069,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4311,7 +4332,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4425,7 +4447,8 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4881,14 +4904,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5358,14 +5383,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6356,7 +6383,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -6811,7 +6839,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7107,7 +7136,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7370,7 +7400,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7906,14 +7937,16 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8038,14 +8071,16 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8194,14 +8229,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8525,14 +8562,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9066,14 +9105,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -9369,14 +9410,16 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -9850,14 +9893,16 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -10371,14 +10416,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10578,14 +10625,16 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11359,14 +11408,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11518,14 +11569,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11894,7 +11947,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -12078,14 +12132,16 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -12567,7 +12623,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -12801,7 +12858,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13103,7 +13161,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13566,7 +13625,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14046,7 +14106,8 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14352,7 +14413,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -15195,14 +15257,16 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15370,7 +15434,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15522,7 +15587,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15699,14 +15765,16 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -15964,7 +16032,8 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16491,7 +16560,8 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16660,7 +16730,8 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16858,7 +16929,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17063,14 +17135,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17319,7 +17393,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -17478,14 +17553,16 @@
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-02-15T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18033,14 +18110,16 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -18186,14 +18265,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18557,7 +18638,8 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -18859,7 +18941,8 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-02-27T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -19357,14 +19440,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20140,14 +20225,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20548,7 +20635,8 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20706,14 +20794,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Pipeline meeting update: deal progressing on schedule.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20922,7 +21012,8 @@
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21247,14 +21338,16 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Procurement process slower than expected -- adjusting timeline.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21572,7 +21665,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -21948,14 +22042,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -22682,14 +22778,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -23122,7 +23220,8 @@
           "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -23483,14 +23582,16 @@
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -23778,7 +23879,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -23984,7 +24086,8 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -24501,14 +24604,16 @@
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Champion is engaged and pushing internally.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -25253,14 +25358,16 @@
           "body": "Legal review flagged one clause -- minor, will resolve this week.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Competitor mentioned in conversation -- sent comparison deck.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],

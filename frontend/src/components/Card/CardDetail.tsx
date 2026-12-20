@@ -47,6 +47,7 @@ import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 import ActivityTabPanel from "./ActivityTabPanel";
 import CommentEditForm from "./CommentEditForm";
+import CommentBody from "./CommentBody";
 import { NextActionPanel } from "./NextActionPanel";
 import { resolveNextAction } from "./nextAction";
 import { CARD_DETAIL_TAB_LABELS, HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
@@ -3517,13 +3518,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                               onCancel={() => setEditingCommentId(null)}
                             />
                           ) : (
-                          <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed">
-                            {c.body.split(/(@[\w.+-]+)/g).map((part, i) => // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
-                              /^@[\w.+-]+$/.test(part) // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
-                                ? <span key={i} className="font-semibold text-info">{part}</span>
-                                : part
-                            )}
-                          </div>
+                          // Plain bodies render exactly as before; markdown ones resolve inline
+                          // images against this card's attachments only (#2896).
+                          <CommentBody comment={c} attachments={attachments} />
                           )}
                         </div>
                       </div>

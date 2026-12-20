@@ -604,7 +604,8 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -1006,14 +1007,16 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1223,14 +1226,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1403,14 +1408,16 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2179,14 +2186,16 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2312,7 +2321,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2476,14 +2486,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2656,14 +2668,16 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3190,7 +3204,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3697,7 +3712,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4301,14 +4317,16 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4474,14 +4492,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -4664,14 +4684,16 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4941,7 +4963,8 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -5217,14 +5240,16 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5736,14 +5761,16 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5983,14 +6010,16 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6228,14 +6257,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -6376,7 +6407,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7047,7 +7079,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7301,7 +7334,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -7775,7 +7809,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8134,14 +8169,16 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -8290,14 +8327,16 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8751,7 +8790,8 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9164,7 +9204,8 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -9421,14 +9462,16 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9660,14 +9703,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10067,14 +10112,16 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10253,7 +10300,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -10474,7 +10522,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-02-26T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10737,7 +10786,8 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -10848,7 +10898,8 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -11129,14 +11180,16 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11476,7 +11529,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -11616,7 +11670,8 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -12464,7 +12519,8 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -12771,7 +12827,8 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -13363,7 +13420,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -13487,14 +13545,16 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14277,7 +14337,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14397,14 +14458,16 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -14929,7 +14992,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15313,7 +15377,8 @@
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -15468,7 +15533,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -15640,7 +15706,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16234,14 +16301,16 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -16552,14 +16621,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -16705,14 +16776,16 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -16927,7 +17000,8 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17228,14 +17302,16 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -17915,14 +17991,16 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -18194,14 +18272,16 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -18624,7 +18704,8 @@
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -19358,7 +19439,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -20018,7 +20100,8 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20520,7 +20603,8 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -20874,7 +20958,8 @@
           "body": "Document received and assigned for review.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21255,7 +21340,8 @@
           "body": "All parties have signed. Filing in contract system.",
           "created_at": "2026-02-27T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -21398,14 +21484,16 @@
           "body": "External counsel agrees with our interpretation.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Compliance deadline met. No further action needed.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -22104,14 +22192,16 @@
           "body": "Initial review complete. Two clauses need clarification.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Revised version received. Reviewing changes.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [

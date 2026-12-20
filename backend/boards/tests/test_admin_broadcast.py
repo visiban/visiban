@@ -820,7 +820,12 @@ class CardChildParentFixedOnChangeTests(TestCase):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
                 resp = self.client.post(
-                    url, {"card": self.other.pk, "author": self.admin_user.pk, "body": "New"}
+                    url, {
+                        "card": self.other.pk,
+                        "author": self.admin_user.pk,
+                        "body": "New",
+                        "body_format": "plain",
+                    }
                 )
         self.assertEqual(resp.status_code, 302)
         comment.refresh_from_db()

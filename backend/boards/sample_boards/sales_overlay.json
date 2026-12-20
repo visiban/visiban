@@ -1127,14 +1127,16 @@
           "body": "OSA walked their architects through the event-streaming design; no blockers on our side.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Deputy CIO wants a reference call with another tier-one bank before the board meeting.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1476,7 +1478,8 @@
           "body": "Their data science team built a prototype in-house; overlay AE is positioning time-to-value.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -1730,7 +1733,8 @@
           "body": "Procurement has the order form; signature expected this week.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2047,7 +2051,8 @@
           "body": "Signed on unchanged terms for two more years.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -2368,7 +2373,8 @@
           "body": "Early days. Their API team is still writing requirements.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -2529,14 +2535,16 @@
           "body": "Overlay AE is coordinating the multi-region commercial terms with their infrastructure team.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Legal returned redlines on data residency; counsel is turning them now.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -3134,7 +3142,8 @@
           "body": "Closed lost: the incumbent bundled analytics into their renewal at no extra cost.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -3364,21 +3373,24 @@
           "body": "Proof of value is live on two of three NOCs. The third is blocked on a firewall change.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Escalated the firewall change through their CTO's office.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Firewall change landed; all three NOCs reporting.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4526,7 +4538,8 @@
           "body": "Purchase runs through the state cooperative; overlay AE is checking our listing.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -4883,14 +4896,16 @@
           "body": "Procurement asked for a three-year ramp. Deal desk approved the structure.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Services scoping done; Dana has the plan.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -5208,7 +5223,8 @@
           "body": "Closed lost to the reseller bundle. No overlay team was engaged on this one.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [],
@@ -5838,7 +5854,8 @@
           "body": "Retrospective validation shows strong recall; clinicians want more on false positives.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -6659,7 +6676,8 @@
           "body": "Underwriting leadership wants a reference before expanding. Escalated to our VP.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -7248,7 +7266,8 @@
           "body": "OSA is running the architecture workshop next Tuesday.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8278,7 +8297,8 @@
           "body": "Champion is asking what the overlay engagement costs and nobody is driving it.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -8563,14 +8583,16 @@
           "body": "OSA is carrying this alone; nobody is running the commercial side of the overlay motion.",
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo2",
           "body": "Requesting an OAE from the overlay manager.",
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9611,14 +9633,16 @@
           "body": "Compliance flagged a data residency question; OSA is drafting the response.",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo1",
           "body": "Residency response accepted. QA sign-off scheduled.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -9925,14 +9949,16 @@
           "body": "No overlay AE or SA on this account to position against the competitor.",
           "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         },
         {
           "author": "demo3",
           "body": "Flagged the gap to the overlay director. Still no owner.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -10168,7 +10194,8 @@
           "body": "Asked our CRO to call their VP Operations directly.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [
@@ -10667,7 +10694,8 @@
           "body": "Load test scheduled after the holiday freeze.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
-          "edited_at": null
+          "edited_at": null,
+          "body_format": "plain"
         }
       ],
       "checklist": [

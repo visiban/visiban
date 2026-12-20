@@ -6,6 +6,7 @@ import math
 import re
 import zoneinfo
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models as _db_models
 from django.db.models import Count, F, IntegerField, Manager, OuterRef, Prefetch, Q, Subquery
@@ -3394,11 +3395,17 @@ class CardCommentSerializer(serializers.ModelSerializer):
     # Schema-only: read_only, so nothing about request validation changes.
     author = BoardUserSerializer(read_only=True, allow_null=True)
     body = serializers.CharField(max_length=10_000)
+    # Additive (#2896): optional on write. Omitted on create means ``plain``
+    # (every API client written before 1.3); omitted on edit keeps the stored
+    # format, so an older client fixing a typo never reformats a rich comment.
+    body_format = serializers.ChoiceField(
+        choices=CardComment.BodyFormat.choices, required=False,
+    )
 
     class Meta:
         model = CardComment
         fields = [
-            "id", "author", "body", "created_at", "updated_at",
+            "id", "author", "body", "body_format", "created_at", "updated_at",
             # Additive (#1702): the source's author name on a comment created
             # by an import (``author`` is then the importer), null otherwise.
             "imported_from_username",
@@ -3407,6 +3414,24 @@ class CardCommentSerializer(serializers.ModelSerializer):
             "edited_at",
         ]
         read_only_fields = ["imported_from_username", "edited_at"]
+
+    def validate(self, attrs):
+        # The format the body will be stored with: the request's, else the
+        # stored one on an edit, else plain.
+        body_format = attrs.get("body_format") or (
+            self.instance.body_format if self.instance is not None else CardComment.BodyFormat.PLAIN
+        )
+        body = attrs.get("body")
+        if body is not None and body_format == CardComment.BodyFormat.MARKDOWN:
+            from .rich_text import comment_body_errors
+
+            # The form rules, then: an image may only name a file attached to
+            # THIS card. The view passes the card; a serializer built without
+            # one refuses any id.
+            errors = comment_body_errors(body, self.context.get("card"))
+            if errors:
+                raise serializers.ValidationError({"body": errors})
+        return attrs
 
 
 class CardActivitySerializer(serializers.ModelSerializer):
@@ -5751,6 +5776,20 @@ class CardSerializer(serializers.ModelSerializer):
                         + "."
                     ]
                 })
+
+    def validate_description(self, value):
+        # Demo (#2896, decided 2026-12-05): anyone on the internet can edit a
+        # description on the public demo, so a write may not add a link or an
+        # image there. Checked on writes only: seeded descriptions keep
+        # rendering. Same code as every other demo refusal, so the SPA shows it
+        # as a demo reason, not a field error.
+        if value and settings.DEMO_MODE:
+            from visiban.demo import DEMO_DESCRIPTION_LINKS_DETAIL, DEMO_READ_ONLY_CODE
+            from .rich_text import has_link_or_image
+
+            if has_link_or_image(value):
+                raise CodedValidationError(DEMO_READ_ONLY_CODE, DEMO_DESCRIPTION_LINKS_DETAIL)
+        return value
 
     def validate_notify_assignee(self, value):
         # For form-encoded input DRF fills an absent BooleanField with False

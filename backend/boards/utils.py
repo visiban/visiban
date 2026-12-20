@@ -146,13 +146,29 @@ def _create_template_stages(board, columns_json, columns):
             board.save(update_fields=["card_sections"])
 
 
-def extract_mentions(text: str) -> set:
+# Markdown's backslash escapes. The rich editor (#2896) writes a mention node as
+# a bare ``@username``, but a username typed as text rather than picked from the
+# list is escaped by the Markdown serializer (``@ana\_lee``).
+_MARKDOWN_ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!~|<>])")
+# The username charset (Django's ``[\w.@+-]`` minus ``@``), as the client's
+# ``@[\w.+-]+`` split renders it. A mention starts and ends on a word character,
+# so the full stop or hyphen that ends a sentence (``thanks @ana.``) is not part
+# of the name, which is how every mention parsed before #2896. The lookbehind
+# keeps ``user@example.com`` from matching.
+_MENTION_RE = re.compile(r"(?<![\w.+-])@(\w(?:[\w.+-]*\w)?)")
+
+
+def extract_mentions(text: str, body_format: str = "plain") -> set:
     """Return the set of @usernames found in text.
 
-    The negative lookbehind (?<!\\w) ensures that email-style patterns like
-    user@example.com are not matched — only standalone @username tokens.
+    ``body_format="markdown"`` (#2896) first undoes Markdown's backslash
+    escapes, so a mention typed into the rich editor notifies the same person it
+    would in a plain comment. Mentions come only from the ``@username`` syntax;
+    a name inside a link's text or target is not special-cased.
     """
-    return set(re.findall(r"(?<!\w)@(\w+)", text))
+    if body_format == "markdown":
+        text = _MARKDOWN_ESCAPE_RE.sub(r"\1", text)
+    return set(_MENTION_RE.findall(text))
 
 
 def _explicit_membership_roles(board):
@@ -289,7 +305,9 @@ def notify_new_mentions(card, actor, old_text: str, new_text: str) -> None:
     from .models import Card, Notification
     from .services.notifications import create_notifications, quoted_card_verb
 
-    added_usernames = extract_mentions(new_text) - extract_mentions(old_text)
+    # Descriptions are Markdown from the rich editor (#2896): undo its
+    # backslash escapes, or ``@ana\_lee`` would notify ``ana``.
+    added_usernames = extract_mentions(new_text, "markdown") - extract_mentions(old_text, "markdown")
     if not added_usernames:
         return
 

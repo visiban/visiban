@@ -237,6 +237,19 @@ class CardUpdateDescriptionMentionTests(TestCase):
             1,
         )
 
+    def test_escaped_username_in_markdown_description_notifies(self):
+        # Descriptions are Markdown from the rich editor, which escapes ``_``
+        # (#2896): ``@ana\_lee`` mentions ana_lee, not a user named "ana".
+        ana_lee = User.objects.create_user(username="ana_lee", password="pass")
+        ana = User.objects.create_user(username="ana", password="pass")
+        BoardMembership.objects.create(board=self.board, user=ana_lee, role=BoardMembership.Role.MEMBER)
+        BoardMembership.objects.create(board=self.board, user=ana, role=BoardMembership.Role.MEMBER)
+        resp = self._patch({"description": "@ana\\_lee please review"})
+        self.assertEqual(resp.status_code, 200)
+        mentioned = Notification.objects.filter(action_type=Notification.ActionType.MENTIONED)
+        self.assertTrue(mentioned.filter(recipient=ana_lee).exists())
+        self.assertFalse(mentioned.filter(recipient=ana).exists())
+
     def test_re_notification_guard_via_api(self):
         """Updating description twice with same mention only fires one notification."""
         self._patch({"description": "@alice first"})

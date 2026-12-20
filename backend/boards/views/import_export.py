@@ -80,6 +80,7 @@ from ..import_schemas import (
     BoardImportResponseSerializer, ImportErrorSerializer, TrelloImportConfirmSerializer,
     TrelloImportPreviewSerializer,
 )
+from ..rich_text import imported_comment
 from ._helpers import annotate_board_counts, get_accessible_boards_queryset, get_board_for_user
 
 # #843: rank of each BoardMembership.Role for the export-threshold comparison.
@@ -1905,6 +1906,13 @@ def _optional_name_error(value, max_length):
     return None if not value else _text_error(value, max_length)
 
 
+def _comment_body_format_error(value):
+    """A comment's ``body_format`` (#2896): absent or null is plain."""
+    if value is None or value in CardComment.BodyFormat.values:
+        return None
+    return f"must be one of {', '.join(CardComment.BodyFormat.values)}"
+
+
 def _bool_error(value):
     return None if isinstance(value, bool) else "must be true or false"
 
@@ -2339,6 +2347,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     child_specs = {
         "comments": ("comment", (
             ("body", _text()),
+            # #2896: absent (files from before 1.3) imports as plain.
+            ("body_format", _comment_body_format_error),
             # A comment's kept source name (#1702), same column length.
             ("imported_from_username", imported_name),
         )),
@@ -4344,11 +4354,17 @@ class BoardImportExportMixin:
 
                 # Comments
                 for comment_data in (card_data.get("comments", []) if options["comments"] else []):
+                    # #2896: format validated above; attachment ids from the
+                    # file name nothing here (no files are imported).
+                    _comment_body, _comment_format = imported_comment(
+                        comment_data.get("body", ""), comment_data.get("body_format"),
+                    )
                     comments_to_create.append((
                         CardComment(
                             card_id=card_pk,
                             author=request.user,
-                            body=comment_data.get("body", ""),
+                            body=_comment_body,
+                            body_format=_comment_format,
                             # The file's author is kept as text, never matched
                             # to an account, as for history rows (#1675, #1702).
                             imported_from_username=_imported_from_username(comment_data, "author"),
@@ -5645,6 +5661,8 @@ class BoardImportExportMixin:
                             "imported_from_username": c.imported_from_username,
                             # Additive (#3136); null unless the author edited it.
                             "edited_at": c.edited_at.isoformat() if c.edited_at else None,
+                            # Additive (#2896): how the body renders.
+                            "body_format": c.body_format,
                         }
                         for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
                     ],

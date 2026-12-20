@@ -38,6 +38,10 @@ DEMO_READ_ONLY_DETAIL = (
     "You can create, edit and move cards; everything else is read-only."
 )
 
+#: A card description write that adds a link or an image (#2896). Same fixed
+#: lead as the SPA's ``demoReason("links and images can't be added here")``.
+DEMO_DESCRIPTION_LINKS_DETAIL = "This is a shared demo — links and images can't be added here."
+
 #: Methods that cannot change server state by HTTP's own contract. Everything
 #: NOT in this set is a write — including TRACE (which the maintenance fence
 #: treats as safe) and any made-up verb — so an unrecognized method is refused
