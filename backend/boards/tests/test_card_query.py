@@ -659,6 +659,38 @@ class CardQueryPageReadTests(TestCase):
         )
         self.assertEqual(seen, expected)
 
+    def test_page_with_a_next_page_reads_cards_twice_for_every_ordering(self):
+        """The lean read keeps every cursor field, so DRF never lazy-loads one per row.
+
+        ``only()`` must carry whatever ``get_ordering()`` can return: a cursor
+        field left out is fetched one row at a time when DRF builds the next
+        link, a per-row query that a last-page request never shows. Cards share
+        timestamps so the id tie-break is in play too.
+        """
+        tied = timezone.now() - datetime.timedelta(hours=1)
+        Card.objects.filter(pk__in=[c.pk for c in self.cards[:3]]).update(created_at=tied, updated_at=tied)
+        for ordering in CardQueryCursorPagination._ALLOWED_ORDERINGS:
+            with self.subTest(ordering=ordering):
+                with CaptureQueriesContext(connection) as ctx:
+                    r = self.client.get(URL, {"search": "the", "page_size": 2, "ordering": ordering})
+                self.assertEqual(r.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(r.data["results"]), 2)
+                self.assertTrue(r.data["next_cursor"], "needs a page that has a next page")
+                reads = self._card_reads(ctx)
+                self.assertEqual(len(reads), 2, reads)
+                # Same statement count as a page with no next page (all 5 cards).
+                with CaptureQueriesContext(connection) as last:
+                    self.client.get(URL, {"search": "the", "page_size": 5, "ordering": ordering})
+                self.assertEqual(len(ctx), len(last))
+                # And the next page, reached by the cursor, keeps the shape.
+                with CaptureQueriesContext(connection) as nxt:
+                    r2 = self.client.get(URL, {
+                        "search": "the", "page_size": 2, "ordering": ordering,
+                        "cursor": r.data["next_cursor"],
+                    })
+                self.assertEqual(r2.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(self._card_reads(nxt)), 2, self._card_reads(nxt))
+
     def _get_with_change_between_reads(self, change, **params):
         """Run ``change`` after the lean read has picked the page, before the full read."""
         original = CardQueryCursorPagination.paginate_queryset
