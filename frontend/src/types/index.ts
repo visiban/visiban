@@ -3396,8 +3396,11 @@ export interface ImportFilesSummary {
   /** Files stored from the archive. */
   imported: number;
   /** Files the file listed but did not carry (a plain JSON export, or a file missing from the
-   *  archive); each inline place shows "File not included". */
+   *  archive); each inline place in a comment shows "File not included". */
   skipped: number;
+  /** Files the archive carried whose type cannot be imported (the filename maps to no allowed
+   *  type); left out and shown like `skipped`. Absent from servers before it was added. */
+  unsupported?: number;
   /** Bytes stored, counted against the importer's daily allowance. */
   bytes: number;
   /** References left out: a URL that is not http or https, or over the per-card limit. */
@@ -3435,7 +3438,11 @@ export type ImportErrorCode =
   | 'archive_invalid'
   | 'archive_file_refused'
   | 'import_busy'
-  | 'import_daily_limit';
+  | 'import_daily_limit'
+  // The archive's files would pass the board's or the site's storage budget
+  // (the same codes as the attachment upload).
+  | 'board_storage_quota_exceeded'
+  | 'instance_storage_quota_exceeded';
 
 /** Every 4xx body from the two import endpoints. Branch on `code`; `detail` may be reworded. */
 export interface ImportErrorResponse {

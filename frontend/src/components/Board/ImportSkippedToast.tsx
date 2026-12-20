@@ -76,7 +76,8 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
       // timed out: a loss the user did not opt into persists.
       // Files the export did not carry (#2897) persist for the same reason.
       durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0
-        || skippedFiles(summary).files > 0 || skippedFiles(summary).references > 0
+        || skippedFiles(summary).files > 0 || skippedFiles(summary).unsupported > 0
+        || skippedFiles(summary).references > 0
         ? null
         : IMPORT_SKIPPED_TOAST_MS,
       announceText: [

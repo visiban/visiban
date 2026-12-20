@@ -64,23 +64,36 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
  * The files and references an import could not keep (#2897), from
  * `import_summary.files`; 0 from servers and imports without the block.
  */
-export function skippedFiles(summary: ImportSummary | null | undefined): { files: number; references: number } {
+export function skippedFiles(
+  summary: ImportSummary | null | undefined,
+): { files: number; unsupported: number; references: number } {
   const files = summary?.files;
-  return { files: files?.skipped ?? 0, references: files?.references_skipped ?? 0 };
+  return {
+    files: files?.skipped ?? 0,
+    unsupported: files?.unsupported ?? 0,
+    references: files?.references_skipped ?? 0,
+  };
 }
 
 /**
- * "3 files were not in this export; their places show “File not included”." and
- * "1 link was left out.", only for
- * non-zero counts.
+ * "3 files were not in this export; their places show “File not included”.",
+ * "2 files had a type that cannot be imported; their places show “File not
+ * included”." and "1 link was left out.", only for non-zero counts. Files not
+ * in the export and files of a type that cannot be imported are separate
+ * sentences: the fix for each differs.
  */
 function skippedFilesSentences(summary: ImportSummary | null | undefined): string[] {
-  const { files, references } = skippedFiles(summary);
+  const { files, unsupported, references } = skippedFiles(summary);
   const out: string[] = [];
   if (files > 0) {
     out.push(files === 1
       ? `1 file was not in this export; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
       : `${files} files were not in this export; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);
+  }
+  if (unsupported > 0) {
+    out.push(unsupported === 1
+      ? `1 file had a type that cannot be imported; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
+      : `${unsupported} files had a type that cannot be imported; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);
   }
   if (references > 0) {
     out.push(references === 1

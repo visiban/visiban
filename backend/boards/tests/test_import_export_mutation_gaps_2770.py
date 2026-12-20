@@ -357,6 +357,10 @@ class StreamUnderAsgiTests(SimpleTestCase):
         self.assertEqual(self.collect(iter(["a", "é€"])), [b"a", "é€".encode("utf-8")])
         self.assertEqual(self.collect(iter([])), [])
 
+    def test_bytes_pass_through_unencoded(self):
+        # The export with files (#2897) streams zip bytes through the same wrapper.
+        self.assertEqual(self.collect(iter([b"PK\x03\x04", b"\xff"])), [b"PK\x03\x04", b"\xff"])
+
     def test_a_failure_logs_and_cancels_instead_of_ending_cleanly(self):
         def broken():
             yield "ok"

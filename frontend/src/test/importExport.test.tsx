@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import ImportSkippedToast from '../components/Board/ImportSkippedToast'
 import { ToastProvider } from '../contexts/ToastContext'
-import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
+import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, skippedFiles, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
 import { getSiteConfig } from '../api/auth'
 import type { ImportOptions, ImportSkippedCounts, ImportSummary, SiteConfig } from '../types'
 
@@ -686,6 +686,26 @@ describe('formatImportSkipped (#119)', () => {
     expect(hasImportSkips({ ...summaryOf({}), files: { imported: 0, skipped: 2, bytes: 0, references_skipped: 0 } })).toBe(true)
   })
 
+  it('reports files of a type that cannot be imported in a sentence of their own (#2897)', () => {
+    const files = (skipped: number, unsupported: number): ImportSummary => ({
+      ...summaryOf({}),
+      files: { imported: 1, skipped, unsupported, bytes: 9, references_skipped: 0 },
+    })
+    expect(formatImportSkipped(files(0, 1))).toBe(
+      'Board imported. 1 file had a type that cannot be imported; its place shows \u201cFile not included\u201d.',
+    )
+    // Never folded into the not-in-this-export sentence: the fix for each differs.
+    expect(formatImportSkipped(files(3, 2))).toBe(
+      'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d. '
+        + '2 files had a type that cannot be imported; their places show \u201cFile not included\u201d.',
+    )
+    expect(hasImportSkips(files(0, 2))).toBe(true)
+    expect(skippedFiles(files(4, 2))).toEqual({ files: 4, unsupported: 2, references: 0 })
+    // Servers from before the count was added send no `unsupported`.
+    expect(skippedFiles({ ...summaryOf({}), files: { imported: 0, skipped: 1, bytes: 0, references_skipped: 0 } }))
+      .toEqual({ files: 1, unsupported: 0, references: 0 })
+  })
+
   it('reports unmatched assignees in their own sentence, ahead of the skipped list (#2198)', () => {
     expect(formatImportSkipped(summaryOf({ assignees: 1 }))).toBe(
       "Board imported. 1 assignee didn't match a user and was left unassigned.",
@@ -809,6 +829,31 @@ describe('ImportSkippedToast (#119)', () => {
       const text = 'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d.'
       expect(screen.getByRole('status')).toHaveTextContent(text)
       expect(screen.getByTestId('import-notice')).toHaveTextContent(text)
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a file of a type that cannot be imported alone also keeps the notice up (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 1, skipped: 0, unsupported: 1, bytes: 9, references_skipped: 0 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(0) })
+      expect(screen.getByTestId('import-notice')).toHaveTextContent(
+        'Board imported. 1 file had a type that cannot be imported; its place shows \u201cFile not included\u201d.',
+      )
       act(() => { vi.advanceTimersByTime(60000) })
       expect(onDismiss).not.toHaveBeenCalled()
     } finally {

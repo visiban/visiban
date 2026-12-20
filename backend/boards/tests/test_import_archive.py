@@ -116,7 +116,10 @@ class ArchiveImportTests(_Base):
         resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
         self.assertEqual(resp.status_code, 201, resp.content)
         summary = resp.json()["import_summary"]
-        self.assertEqual(summary["files"], {"imported": 1, "skipped": 0, "bytes": len(PNG), "references_skipped": 0})
+        self.assertEqual(
+            summary["files"],
+            {"imported": 1, "skipped": 0, "unsupported": 0, "bytes": len(PNG), "references_skipped": 0},
+        )
         card = Card.objects.get()
         att = CardAttachment.objects.get(card=card)
         with att.file.open("rb") as fh:
@@ -196,7 +199,10 @@ class ArchiveImportTests(_Base):
         )
         resp = self.post_zip(_zip(_board_json([card]), files=[odd1, odd2, PNG]))
         self.assertEqual(resp.status_code, 201, resp.content)
-        self.assertEqual(resp.json()["import_summary"]["files"]["skipped"], 2)
+        files = resp.json()["import_summary"]["files"]
+        # Counted apart from files the export did not carry: the notice says
+        # which, because the fix for each differs.
+        self.assertEqual((files["skipped"], files["unsupported"], files["imported"]), (0, 2, 1))
         imported = Card.objects.get()
         stored = CardAttachment.objects.get(card=imported)
         self.assertEqual(CardAttachment.objects.count(), 1)
@@ -376,9 +382,12 @@ class ArchiveEntryRefusalTests(_Base):
     @override_settings(ATTACHMENT_MAX_BYTES_PER_INSTANCE=10)
     def test_instance_storage_budget(self):
         resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
-        self.assertEqual(resp.status_code, 400, resp.content)
-        self.assertFalse(Board.objects.exists())
-        self.assertEqual(self.stored_files(), [])
+        self.refused(resp, ImportErrorCode.INSTANCE_STORAGE_QUOTA_EXCEEDED)
+
+    @override_settings(ATTACHMENT_MAX_BYTES_PER_BOARD=10)
+    def test_board_storage_budget(self):
+        resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
+        self.refused(resp, ImportErrorCode.BOARD_STORAGE_QUOTA_EXCEEDED)
 
     def test_written_files_removed_when_the_import_fails(self):
         real = CardAttachment.objects.bulk_create
@@ -470,3 +479,152 @@ class ExportEstimateTests(ExportWithFilesTests):
         self.client.force_authenticate(outsider)
         resp = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip&estimate=true")
         self.assertIn(resp.status_code, (403, 404))
+
+
+class SpoolMemoryBudgetTests(TestCase):
+    """GAP from the #2897 audit: one import's verified files share one in-memory budget."""
+
+    def test_files_past_the_total_budget_roll_to_disk(self):
+        blobs = [bytes([i]) * 40 + b"-2897" for i in range(6)]
+        upload = SimpleUploadedFile("b.zip", _zip(_board_json([]), files=blobs), content_type="application/zip")
+        archive = board_archive.ImportArchive(upload)
+        self.addCleanup(archive.close)
+        with mock.patch.object(board_archive, "_SPOOL_MEMORY_BYTES", 64), \
+                mock.patch.object(board_archive, "_SPOOL_MEMORY_TOTAL_BYTES", 100):
+            archive.validate()
+        self.assertEqual(len(archive.files), 6)
+        in_memory = [size for size, spool in archive.files.values() if not spool._rolled]
+        on_disk = [size for size, spool in archive.files.values() if spool._rolled]
+        # 45-byte files: two fit in 100 bytes; the third would pass it.
+        self.assertEqual(len(in_memory), 2)
+        self.assertLessEqual(sum(in_memory), 100)
+        self.assertEqual(len(on_disk), 4)
+        # Rolled spools still hold the verified bytes.
+        for size, spool in archive.files.values():
+            self.assertEqual(len(spool.read()), size)
+            spool.seek(0)
+        self.assertLessEqual(archive._in_memory, 100)
+
+
+class ExportMissingStoredFileTests(_Base):
+    """GAP from the #2897 audit: a stored file that is gone never breaks the export."""
+
+    def setUp(self):
+        super().setUp()
+        self.board = Board.objects.create(name="Src", owner=self.user)
+        BoardMembership.objects.create(board=self.board, user=self.user, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=self.board, name="To Do", position=0)
+        lane = Swimlane.objects.create(board=self.board, name="Default", position=0)
+        self.card = Card.objects.create(board=self.board, column=col, swimlane=lane, title="C", created_by=self.user)
+        self.url = f"/api/v1/boards/{self.board.pk}/export/?format=zip"
+
+    def _attach(self, name, data, sha):
+        return CardAttachment.objects.create(
+            card=self.card, file=ContentFile(data, name=name), filename=name, size=len(data),
+            uploaded_by=self.user, content_sha256=sha,
+        )
+
+    def _export(self):
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        return zipfile.ZipFile(io.BytesIO(b"".join(resp.streaming_content)))
+
+    def _assert_only_png_carried(self, zf):
+        self.assertEqual(sorted(zf.namelist()), ["board.json", "files/" + PNG_SHA, "manifest.json"])
+        log = BoardExportLog.objects.get()
+        self.assertEqual((log.file_count, log.file_bytes), (1, len(PNG)))
+        listed = json.loads(zf.read("board.json"))["cards"][0]["attachments"]
+        self.assertEqual(len(listed), 2)  # the missing one is listed, not carried
+
+    def test_missing_file_with_a_hash_is_listed_not_carried(self):
+        self._attach("a.png", PNG, PNG_SHA)
+        gone = self._attach("b.png", b"gone-2897", hashlib.sha256(b"gone-2897").hexdigest())
+        gone.file.storage.delete(gone.file.name)
+        self._assert_only_png_carried(self._export())
+
+    def test_missing_file_of_an_old_row_without_a_hash_is_not_a_500(self):
+        self._attach("a.png", PNG, PNG_SHA)
+        old = self._attach("b.png", b"old-2897", "")
+        old.file.storage.delete(old.file.name)
+        zf = self._export()
+        self._assert_only_png_carried(zf)
+        listed = json.loads(zf.read("board.json"))["cards"][0]["attachments"]
+        # No hash could be computed, so the import counts it as not carried.
+        self.assertEqual(sorted(a["content_sha256"] for a in listed), ["", PNG_SHA])
+
+    def test_estimate_counts_a_file_attached_twice_once(self):
+        self._attach("a.png", PNG, PNG_SHA)
+        self._attach("copy.png", PNG, PNG_SHA)
+        from boards.views.import_export import _zip_overhead
+        est = self.client.get(self.url + "&estimate=true").json()
+        self.assertEqual((est["file_count"], est["file_bytes"]), (1, len(PNG) + _zip_overhead(1)))
+        self.assertEqual(len(self._export().namelist()), 3)
+
+
+class ExportWithFilesAsgiTests(_Base):
+    """BLOCKER from the #2897 audit: under ASGI (daphne in production) the zip is streamed."""
+
+    def setUp(self):
+        super().setUp()
+        from django.test import AsyncClient
+        self.board = Board.objects.create(name="Src", owner=self.user)
+        BoardMembership.objects.create(board=self.board, user=self.user, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=self.board, name="To Do", position=0)
+        lane = Swimlane.objects.create(board=self.board, name="Default", position=0)
+        card = Card.objects.create(board=self.board, column=col, swimlane=lane, title="C", created_by=self.user)
+        CardAttachment.objects.create(
+            card=card, file=ContentFile(PNG, name="a.png"), filename="a.png", size=len(PNG), uploaded_by=self.user,
+        )
+        self.url = f"/api/v1/boards/{self.board.pk}/export/?format=zip"
+        self.async_client = AsyncClient()
+        self.async_client.force_login(self.user)
+
+    def _read(self):
+        import asyncio
+        from asgiref.sync import async_to_sync
+
+        async def read():
+            response = await self.async_client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.is_async)
+            parts = []
+            try:
+                async for part in response.streaming_content:
+                    parts.append(part)
+            except asyncio.CancelledError:
+                return parts, True
+            return parts, False
+
+        cache.clear()
+        return async_to_sync(read)()
+
+    def test_asgi_response_is_pulled_a_piece_at_a_time(self):
+        pulled = []
+        real = board_archive.iter_board_archive
+
+        def counting(board_json, files):
+            for piece in real(board_json, files):
+                pulled.append(len(piece))
+                yield piece
+
+        with mock.patch.object(board_archive, "iter_board_archive", counting):
+            parts, cancelled = self._read()
+        self.assertFalse(cancelled)
+        self.assertGreater(len(parts), 1)
+        self.assertEqual([len(p) for p in parts], pulled)
+        self.assertTrue(all(isinstance(p, bytes) for p in parts))
+        zf = zipfile.ZipFile(io.BytesIO(b"".join(parts)))
+        self.assertEqual(zf.read("files/" + PNG_SHA), PNG)
+
+    def test_failure_after_the_first_piece_cancels_instead_of_finishing(self):
+        def failing(board_json, files):
+            yield b"PK-2897"
+            raise OSError("storage gone")
+
+        with mock.patch.object(board_archive, "iter_board_archive", failing), \
+                self.assertLogs("boards.views.import_export", "ERROR") as logs:
+            parts, cancelled = self._read()
+        self.assertTrue(cancelled, "a truncated archive must not end normally")
+        self.assertEqual(parts, [b"PK-2897"])
+        self.assertIn(f"Export with files of board {self.board.pk} failed", logs.output[0])
+        self.assertEqual(BoardExportLog.objects.get().export_format, "zip")

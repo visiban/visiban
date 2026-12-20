@@ -80,6 +80,11 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _CHUNK = 64 * 1024
 # Spooled in memory up to this size, then in an anonymous temp file.
 _SPOOL_MEMORY_BYTES = 8 * MiB
+# What all of one import's verified files may hold in memory together. Every
+# file stays spooled until the import stores it, so without a total a 256 MiB
+# archive of files just under the per-file threshold would sit in RAM whole
+# (per import slot). Past it, each new file goes straight to a temp file.
+_SPOOL_MEMORY_TOTAL_BYTES = 32 * MiB
 # A PostgreSQL advisory-lock namespace of its own (two-int form): the slots
 # 0..MAX_CONCURRENT_ARCHIVE_IMPORTS-1 under it are the import slots.
 _IMPORT_SLOT_NAMESPACE = 28970
@@ -167,6 +172,8 @@ class ImportArchive:
         self.written: list[str] = []
         self._zip = None
         self._total = 0
+        # Bytes of verified files still held in memory (``_SPOOL_MEMORY_TOTAL_BYTES``).
+        self._in_memory = 0
 
     # -- validation -------------------------------------------------------
 
@@ -309,7 +316,13 @@ class ImportArchive:
         if info.file_size > cap or listed_size > cap:
             raise ArchiveRefusal(code, f"A file in the archive is larger than the {format_bytes(cap)} file limit.")
         digest = hashlib.sha256()
-        spool = tempfile.SpooledTemporaryFile(max_size=_SPOOL_MEMORY_BYTES)
+        # The spool may stay in memory only up to what the import's total
+        # in-memory budget has left; it rolls to disk past that.
+        room = min(_SPOOL_MEMORY_BYTES, _SPOOL_MEMORY_TOTAL_BYTES - self._in_memory)
+        spool = tempfile.SpooledTemporaryFile(max_size=max(room, 1))
+        if room <= 0:
+            # max_size=0 would mean "never roll over": go to disk now.
+            spool.rollover()
         # Registered before the read so close() releases it on any refusal.
         self.files[sha] = (0, spool)
         size = 0
@@ -323,6 +336,8 @@ class ImportArchive:
                 "A file in the archive does not match its checksum or size in the manifest.",
             )
         spool.seek(0)
+        if not spool._rolled:  # the stdlib's only record of where it lives
+            self._in_memory += size
         self.files[sha] = (size, spool)
 
     # -- access to verified files -----------------------------------------

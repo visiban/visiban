@@ -354,16 +354,27 @@ def _attachment_export_entry(att, with_files, files):
     ``id`` exists only so inline ``attachment:<id>`` images can be rewritten on
     import. ``content_sha256`` names the archive member; a row from before
     #2890 has none stored, so an export with files computes it.
+
+    A row whose stored file is gone (or cannot be read) is listed but not
+    carried, like a plain JSON export's files, so the import shows "File not
+    included" for it. It is checked here, before the export is logged, so
+    the archive stream never starts with a file it cannot send.
     """
     sha = att.content_sha256
     if with_files:
-        if not sha:
-            digest = hashlib.sha256()
-            with att.file.open("rb") as fh:
-                while chunk := fh.read(65536):
-                    digest.update(chunk)
-            sha = digest.hexdigest()
-        files.setdefault(sha, (att.size, att.file))
+        try:
+            if not att.file.name or not att.file.storage.exists(att.file.name):
+                raise FileNotFoundError(att.file.name)
+            if not sha:
+                digest = hashlib.sha256()
+                with att.file.open("rb") as fh:
+                    while chunk := fh.read(65536):
+                        digest.update(chunk)
+                sha = digest.hexdigest()
+        except OSError:
+            logger.warning("Export with files: attachment %s has no readable stored file; not carried", att.pk)
+        else:
+            files.setdefault(sha, (att.size, att.file))
     return {
         "id": att.pk,
         "filename": att.filename,
@@ -682,8 +693,11 @@ def _csv_export_chunks(header, rows, emitted):
         yield buf.getvalue()
 
 
-async def _stream_under_asgi(chunks, board_id):
+async def _stream_under_asgi(chunks, board_id, what="CSV export"):
     """Hand a sync chunk generator to an ASGI server one chunk at a time (#2585).
+
+    ``chunks`` yields ``str`` (the CSV, encoded here as UTF-8) or ``bytes``
+    (the export with files, #2897, passed through as they are).
 
     Django consumes a synchronous iterator whole before sending it under ASGI,
     which would put the body back in memory. Each ``next`` runs on the
@@ -705,10 +719,10 @@ async def _stream_under_asgi(chunks, board_id):
         try:
             chunk = await pull(chunks, done)
             # Encoded here so that an encoding error is caught too.
-            if chunk is not done:
+            if chunk is not done and not isinstance(chunk, bytes):
                 chunk = chunk.encode("utf-8")
         except Exception:
-            logger.exception("CSV export of board %s failed after the response started", board_id)
+            logger.exception("%s of board %s failed after the response started", what, board_id)
             raise asyncio.CancelledError
         if chunk is done:
             return
@@ -3429,10 +3443,12 @@ def _zip_overhead(file_count):
 def _plan_import_files(cards, archive):
     """Which listed files an import stores, validated before anything is written (#2897).
 
-    Returns ``(plan, skipped, stored_bytes)``: ``plan`` maps ``id(card_data)``
-    to ``[(entry, sha, filename)]`` for each file the archive carries, and
-    ``skipped`` counts the listed files it does not (every file of a plain
-    JSON import). Each file passes the upload checks (type allowlist and
+    Returns ``(plan, skipped, unsupported, stored_bytes)``: ``plan`` maps
+    ``id(card_data)`` to ``[(entry, sha, filename)]`` for each file the
+    archive carries, ``skipped`` counts the listed files it does not (every
+    file of a plain JSON import), and ``unsupported`` the carried files whose
+    filename maps to no allowed type. The two are reported apart because the
+    user's fix differs: export again with files, or re-attach the file. Each file passes the upload checks (type allowlist and
     content signature, ``_validate_upload_mime``; a sanitized name) and the
     per-card quotas; a failure raises ``ArchiveRefusal`` before any write.
     ``stored_bytes`` counts each distinct file once: files with the same
@@ -3443,7 +3459,7 @@ def _plan_import_files(cards, archive):
 
     max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
     max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
-    plan, skipped, checked, used = {}, 0, set(), set()
+    plan, skipped, unsupported, checked, used = {}, 0, 0, set(), set()
     for ci, card in enumerate(cards):
         rows, count, total = [], 0, 0
         for entry in card.get("attachments") or ():
@@ -3457,7 +3473,7 @@ def _plan_import_files(cards, archive):
                 # The upload trusted the client's declared type, which the
                 # filename cannot reproduce (extensionless, .jfif): skip this
                 # one file rather than refuse the user's own export (#2897).
-                skipped += 1
+                unsupported += 1
                 continue
             if (sha, content_type) not in checked:
                 if problem := _validate_upload_mime(archive.open_file(sha, content_type)):
@@ -3477,7 +3493,7 @@ def _plan_import_files(cards, archive):
             )
         if rows:
             plan[id(card)] = rows
-    return plan, skipped, sum(archive.file_size(sha) for sha in used) if archive else 0
+    return plan, skipped, unsupported, sum(archive.file_size(sha) for sha in used) if archive else 0
 
 
 def _imported_references(card_pk, entries, importer):
@@ -4067,7 +4083,7 @@ class BoardImportExportMixin:
         # Files (#2897): planned and checked before the transaction, so a
         # refused file never follows a write. A plain JSON import stores none
         # and reports every listed file as skipped.
-        file_plan, files_skipped, stored_bytes = _plan_import_files(
+        file_plan, files_skipped, files_unsupported, stored_bytes = _plan_import_files(
             data.get("cards", []) if options["cards"] else [], archive,
         )
         attachment_maps = {}
@@ -4992,9 +5008,12 @@ class BoardImportExportMixin:
         if archive is not None or files_skipped or references_skipped:
             # Files (#2897). Present only for an archive or a file that lists
             # files or references it could not keep, so other imports keep
-            # their summary shape. ``skipped`` files show "File not included".
+            # their summary shape. ``skipped`` (not in the export) and
+            # ``unsupported`` (a type that cannot be imported) files both
+            # show "File not included"; only an archive has unsupported ones.
             import_summary["files"] = {
-                "imported": files_imported, "skipped": files_skipped, "bytes": stored_bytes,
+                "imported": files_imported, "skipped": files_skipped,
+                "unsupported": files_unsupported, "bytes": stored_bytes,
                 "references_skipped": references_skipped,
             }
         return Response(_import_envelope(board_data, import_summary), status=status.HTTP_201_CREATED)
@@ -5170,7 +5189,7 @@ class BoardImportExportMixin:
             reader = csv.DictReader(io.StringIO(raw))
             # Reads only the header line: the header may have at most
             # _IMPORT_MAX_CSV_COLUMNS columns (a board's own export has at
-            # most 76); a wider file is refused before any row is read.
+            # most 77); a wider file is refused before any row is read.
             width = len(reader.fieldnames or ())
             if width > _IMPORT_MAX_CSV_COLUMNS:
                 return Response(
@@ -5840,17 +5859,21 @@ class BoardImportExportMixin:
             if _query_flag(request, "estimate"):
                 # Size estimate for the export dialog (#2897): after the same
                 # gates as the export, never logged (no board data leaves).
-                from django.db.models import Count, Sum
-                totals = (
+                # Counted like the export: files with the same SHA-256 once.
+                # A row from before #2890 has no stored hash and counts on
+                # its own, so the figure is an upper bound for those; it
+                # leaves out board.json, which the export's cap check adds.
+                sizes = {}
+                for pk, sha, size in (
                     CardAttachment.objects.filter(card__board=board)
-                    .aggregate(n=Count("pk"), b=Sum("size"))
-                )
-                n_files = totals["n"] or 0
+                    .values_list("pk", "content_sha256", "size").iterator()
+                ):
+                    sizes[sha or ("row", pk)] = size
+                n_files = len(sizes)
                 return Response({
                     "file_count": n_files,
-                    # Includes the zip's per-entry overhead, so the dialog
-                    # and the server's cap check agree (#2897).
-                    "file_bytes": (totals["b"] or 0) + _zip_overhead(n_files),
+                    # Includes the zip's per-entry overhead (#2897).
+                    "file_bytes": sum(sizes.values()) + _zip_overhead(n_files),
                     "max_bytes": _archive.export_files_max_bytes(),
                 })
             export_format = "json"
@@ -6630,9 +6653,13 @@ class BoardImportExportMixin:
             return lambda: field.open("rb")
 
         files = [(sha, size, opener(field)) for sha, (size, field) in export_files.items()]
-        response = StreamingHttpResponse(
-            _archive.iter_board_archive(board_json, files), content_type="application/zip",
-        )
+        body = _archive.iter_board_archive(board_json, files)
+        if isinstance(request._request, ASGIRequest):
+            # Under daphne (production) Django would read a sync iterator
+            # whole before the first byte: up to the cap in memory per export,
+            # and a failure after the response started would escape (#2585).
+            body = _stream_under_asgi(body, board.pk, "Export with files")
+        response = StreamingHttpResponse(body, content_type="application/zip")
         response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.zip"'
         response["Cache-Control"] = "no-store"
         # Logged before the first byte, like the streamed CSV (#2585): data

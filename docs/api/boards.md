@@ -1642,7 +1642,7 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
 | `attachments[].content_sha256` | string | Lowercase SHA-256 of the bytes; names the archive member `files/<sha256>` in an export with files. |
 | `attachments[].uploaded_by`, `imported_from_username` | string or null | Username of the uploader, and the original name kept by an earlier import. |
 
-The JSON export lists files but does not carry their bytes; a plain import shows them as "File not included". Use the zip below to carry the bytes.
+The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
 
 ### `GET /api/v1/boards/{id}/export/?format=zip`
 <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
@@ -1662,7 +1662,7 @@ The JSON export lists files but does not carry their bytes; a plain import shows
 | `400` | `export_too_large` | The files plus `board.json` plus the zip's per-entry overhead (256 bytes an entry) exceed the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, or the archive would exceed `IMPORT_ARCHIVE_MAX_ENTRIES`. The export is refused whole, never truncated; export without files or remove files from cards. |
 | `429` | | `board_export_files` or `board_export` rate limit. |
 
-The export is recorded in [export history](#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`.
+The export is recorded in [export history](#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`. A file whose stored copy is missing or unreadable is listed in `board.json` but not carried, and is not counted in the log's `file_count` or `file_bytes`; the import shows it as "File not included". If reading a file fails after the download started, the response is never ended as if it were complete: the client sees a failed download.
 
 #### `?format=zip&estimate=true`
 Returns the size of the board's files without building an archive, so a client can warn before a download. Same permission, demo and `export_min_role` gates as the export; not rate limited and not recorded in export history.
@@ -1673,8 +1673,8 @@ Returns the size of the board's files without building an archive, so a client c
 
 | Field | Type | Description |
 |---|---|---|
-| `file_count` | integer | Number of card files on the board. |
-| `file_bytes` | integer | Total bytes of those files (counted per attachment row; identical files are stored once in the archive), plus the zip's per-entry overhead (256 bytes per file, 512 and 22 more for the archive itself), so it is the figure the `max_bytes` check uses. |
+| `file_count` | integer | Number of distinct card files on the board: files with the same content are counted once, as the archive stores them once. |
+| `file_bytes` | integer | Total bytes of those files plus the zip's per-entry overhead (256 bytes per file, 512 and 22 more for the archive itself). It is approximate: the export's `max_bytes` check also adds `board.json`, and leaves out a file whose stored copy is missing. A file uploaded before 1.3 that is attached more than once may be counted once per card, so for those the figure is an upper bound. |
 | `max_bytes` | integer | The largest an export with files may be: the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`. |
 
 ### `GET /api/v1/boards/{id}/export-history/`
@@ -1813,7 +1813,7 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 **Import limits:** up to 5,000 cards (500 before 1.3, #3164; the same as the [Trello importer](#post-apiv1boardsimporttrello)), 50 columns, and 100 swimlanes per import, JSON or CSV (for CSV, 5,000 data rows). Payloads exceeding these limits return `400 Bad Request` with code `limit_exceeded` and a `detail` that names the limit, for example `Import contains 5001 cards, which exceeds the limit of 5000.` The file itself is capped at the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, 25 MB by default (before 1.3, `MAX_UPLOAD_SIZE_BYTES` alone, 10 MB; #3166). The current value is `board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](authentication.md#get-apiv1authsite-config). A board with a long history reaches the row limit below before either: a JSON export with typical history (a few movements, activity entries, comments and checklist items per card, about 5.5 KB and 17.5 rows per card) writes 50,000 rows at about 2,850 cards and fills 25 MB at about 4,700, while a card with no history exports to about 750 bytes, so 5,000 of them fit easily.
 
-Since 1.3 (#3164) a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`). Its header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read; a board's own CSV export has at most 76. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again. A file with more than 5,000 rows is refused without the rest being read, so the message says "more than 5000 rows" rather than the exact count. Since 1.3 the `Assignee` cells may name at most 1,000 distinct usernames (capitalization ignored; `400` `limit_exceeded` over it), as in a JSON import; an `Assignee` longer than 150 characters cannot match an account and imports the card unassigned. A CSV import's row count is 3 for the board, one per column, swimlane, distinct label name and custom field definition, one per non-empty swimlane custom value per lane, and per row 1 for the card, 2 for the generated weight and label activity entries, one per label reference in the `Labels` cell (repeats included) and one per non-empty `Custom: ` cell.
+Since 1.3 (#3164) a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`). Its header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read; a board's own CSV export has at most 77. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again. A file with more than 5,000 rows is refused without the rest being read, so the message says "more than 5000 rows" rather than the exact count. Since 1.3 the `Assignee` cells may name at most 1,000 distinct usernames (capitalization ignored; `400` `limit_exceeded` over it), as in a JSON import; an `Assignee` longer than 150 characters cannot match an account and imports the card unassigned. A CSV import's row count is 3 for the board, one per column, swimlane, distinct label name and custom field definition, one per non-empty swimlane custom value per lane, and per row 1 for the card, 2 for the generated weight and label activity entries, one per label reference in the `Labels` cell (repeats included) and one per non-empty `Custom: ` cell.
 
 A JSON import also caps its child collections (#1507). The caps sit well above a real board, but are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
 
@@ -1872,7 +1872,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `archive_unsafe_entry` | A symlink, encrypted, duplicate, directory or unlisted entry. |
 | `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
 | `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
-| `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota). A file whose name does not map to an allowed type (no extension, an unknown one) is skipped, not refused, and counted in `files.skipped`. |
+| `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota). A file whose name does not map to an allowed type (no extension, an unknown one) is left out, not refused, and counted in `files.unsupported`. |
 | `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage quota](../administration/limits.md). |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance (default 1 GiB; `0` turns it off) is used up. Try again later or import without files. |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
@@ -1882,13 +1882,14 @@ Errors in `board.json` itself return the JSON import errors above (`invalid_impo
 The `201` response's `import_summary` gains a `files` object <span class="vb-version" title="Added in 1.3">1.3+</span>, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
 
 ```json
-"files": { "imported": 11, "skipped": 1, "bytes": 48213907, "references_skipped": 0 }
+"files": { "imported": 11, "skipped": 1, "unsupported": 0, "bytes": 48213907, "references_skipped": 0 }
 ```
 
 | Field | Type | Description |
 |---|---|---|
 | `imported` | integer | Files stored on the new board. |
-| `skipped` | integer | Files listed in `board.json` that the archive does not carry (every listed file of a plain JSON import). Their places show "File not included". |
+| `skipped` | integer | Files listed in `board.json` that the archive does not carry (every listed file of a plain JSON import). Their inline places in comments show "File not included". |
+| `unsupported` | integer | Files the archive carries whose filename maps to no allowed type (no extension, an unknown one). They are left out and shown like `skipped`. Always `0` for a plain JSON import. |
 | `bytes` | integer | Bytes stored. |
 | `references_skipped` | integer | Card references not imported (an entry that is invalid, or over the per-card caps). |
 

@@ -64,6 +64,11 @@ class ImportErrorCode:
     IMPORT_BUSY = "import_busy"
     #: The importer's rolling 24-hour ``IMPORT_USER_DAILY_BYTES`` allowance is used up.
     IMPORT_DAILY_LIMIT = "import_daily_limit"
+    #: The archive's files would take the board past ``ATTACHMENT_MAX_BYTES_PER_BOARD``
+    #: (the same code as the attachment upload, ``services/storage_budget.py``).
+    BOARD_STORAGE_QUOTA_EXCEEDED = "board_storage_quota_exceeded"
+    #: The archive's files would take the site past ``ATTACHMENT_MAX_BYTES_PER_INSTANCE``.
+    INSTANCE_STORAGE_QUOTA_EXCEEDED = "instance_storage_quota_exceeded"
 
     ALL = (
         NO_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, INVALID_FILE, LIMIT_EXCEEDED,
@@ -71,6 +76,7 @@ class ImportErrorCode:
         ARCHIVE_TOO_LARGE, ARCHIVE_TOO_MANY_ENTRIES, ARCHIVE_FILE_TOO_LARGE, ARCHIVE_UNCOMPRESSED_TOO_LARGE,
         ARCHIVE_COMPRESSION_RATIO, ARCHIVE_BOARD_JSON_TOO_LARGE, ARCHIVE_UNSAFE_ENTRY, ARCHIVE_CHECKSUM_MISMATCH,
         ARCHIVE_INVALID, ARCHIVE_FILE_REFUSED, IMPORT_BUSY, IMPORT_DAILY_LIMIT,
+        BOARD_STORAGE_QUOTA_EXCEEDED, INSTANCE_STORAGE_QUOTA_EXCEEDED,
     )
 
 
