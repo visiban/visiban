@@ -25,3 +25,20 @@ export function resolveColumnRules(input: {
   }
   return { show: false, decidingLayer: "site_default" };
 }
+
+/**
+ * Whether any column carries a rule the Show column rules switch would reveal (#3289): its own stale threshold,
+ * "never stale", or entry requirements that are on. Without one the switch has nothing to show, so a member's View
+ * menu leaves it out; their stored choice is kept and applies the moment a rule exists.
+ */
+export function boardHasColumnRules(columns: ReadonlyArray<{
+  staleness_threshold_days?: number | null;
+  never_stale?: boolean;
+  entry_requirements?: ReadonlyArray<unknown>;
+  entry_enforcement?: string | null;
+}>): boolean {
+  return columns.some((c) =>
+    (c.staleness_threshold_days !== null && c.staleness_threshold_days !== undefined)
+    || c.never_stale === true
+    || ((c.entry_requirements?.length ?? 0) > 0 && c.entry_enforcement !== null));
+}

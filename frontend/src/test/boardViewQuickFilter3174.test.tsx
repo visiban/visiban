@@ -266,7 +266,8 @@ const col = (id: number, position: number, extra: Partial<Column> = {}): Column 
   id, uid: `coluid0000${id}`, name: `Col ${id}`, position, color: '#3B82F6', wip_limit: null, weight_limit: null,
   allow_card_creation: true, is_done: false, policy: null, ...extra,
 })
-const COLUMNS: Column[] = [col(10, 0), col(11, 1)]
+// #3289: the Show column rules switch needs a column with a rule of its own.
+const COLUMNS: Column[] = [col(10, 0, { staleness_threshold_days: 14 }), col(11, 1)]
 const card = (id: number, column: number, stale: boolean) => ({
   id, title: `C${id}`, column, swimlane: 20, position: id, labels: [], custom_field_values: [], weight: 1, priority: 'medium',
   due_date: null, is_stale: stale, last_moved_at: '2026-01-01T00:00:00Z', column_entered_at: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z',

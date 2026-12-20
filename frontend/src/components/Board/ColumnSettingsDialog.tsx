@@ -138,7 +138,11 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     });
     return line ? entryRequirementsSummary(line) : null;
   }, [requirementsProp, column, swimlanes, customFieldDefinitions, boardCtx]);
-  const [section, setSection] = useState<ColumnSettingsSection>(initialSection ?? "general");
+  // #3289: a member's Stage section has nothing to read on a column with no sub-columns and no tracks, so the nav
+  // leaves it out. Admins always keep it (it is where they set stages up). Checked on the saved column, like the rest.
+  const hideStage = readOnly && stageSubColumns(column).length === 0 && (column.tracks ?? []).length === 0;
+  const sections = hideStage ? SECTIONS.filter((s) => s.id !== "stage") : SECTIONS;
+  const [section, setSection] = useState<ColumnSettingsSection>(initialSection === "stage" && hideStage ? "general" : initialSection ?? "general");
   // Phones show the section list first, then one section at a time; a deep link opens straight on its section.
   const [phoneView, setPhoneView] = useState<"list" | "section">(initialSection ? "section" : "list");
   const showRail = !isPhone || phoneView === "list";
@@ -269,15 +273,15 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   };
   // The rail: arrows, Home and End move focus; Enter or Space (the button's click) opens the section.
   const onRailKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const current = SECTIONS.findIndex((s) => tabRefs.current.get(s.id) === e.currentTarget);
+    const current = sections.findIndex((s) => tabRefs.current.get(s.id) === e.currentTarget);
     let next: number | null = null;
-    if (e.key === "ArrowDown") next = (current + 1) % SECTIONS.length;
-    else if (e.key === "ArrowUp") next = (current - 1 + SECTIONS.length) % SECTIONS.length;
+    if (e.key === "ArrowDown") next = (current + 1) % sections.length;
+    else if (e.key === "ArrowUp") next = (current - 1 + sections.length) % sections.length;
     else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = SECTIONS.length - 1;
+    else if (e.key === "End") next = sections.length - 1;
     if (next === null) return;
     e.preventDefault();
-    tabRefs.current.get(SECTIONS[next].id)?.focus();
+    tabRefs.current.get(sections[next].id)?.focus();
   };
 
   // A remount (after a save, or a re-seed from a change elsewhere) clears the stage's changed-elsewhere warning.
@@ -447,7 +451,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const rail = (
     <div className={`${isPhone ? "flex-1" : "w-56 shrink-0 border-r border-line"} overflow-y-auto py-3 px-3`}>
       <div role="tablist" aria-orientation="vertical" aria-label="Column settings sections" className="flex flex-col gap-0.5">
-        {SECTIONS.map((s) => {
+        {sections.map((s) => {
           const selected = !isPhone && section === s.id;
           return (
             <button
@@ -462,7 +466,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               // "Edited", current value.
               aria-labelledby={`${uid}-label-${s.id}${edited(s.id) ? ` ${uid}-edited-${s.id}` : ""} ${uid}-value-${s.id}`}
               aria-controls={isPhone ? undefined : `${uid}-panel`}
-              tabIndex={(isPhone ? s.id === SECTIONS[0].id : section === s.id) ? 0 : -1}
+              tabIndex={(isPhone ? s.id === sections[0].id : section === s.id) ? 0 : -1}
               onClick={() => choose(s.id)}
               onKeyDown={onRailKeyDown}
               // `group`: the value line lifts to fg-secondary on the selected and hovered fills, where fg-tertiary

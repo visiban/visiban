@@ -139,6 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
+import { boardHasColumnRules } from "../../utils/columnRulesVisibility";
 import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
@@ -797,7 +798,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
-  const columnRules = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
+  const boardHasRules = useMemo(() => boardHasColumnRules(board.columns), [board.columns]);
+  const columnRules = useMemo(() => ({ ...columnRulesAll, switchProps: boardHasRules ? columnRulesAll.switchProps : undefined }), [columnRulesAll, boardHasRules]);
   const needsReassignmentRef = useRef(needsReassignment);
   needsReassignmentRef.current = needsReassignment;
   // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.

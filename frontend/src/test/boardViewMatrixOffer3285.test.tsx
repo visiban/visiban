@@ -353,3 +353,35 @@ describe('BoardView offers Matrix only with a dimension field (#3285)', () => {
     expect(localStorage.getItem('board:1:show-mode')).toBe('matrix')
   })
 })
+
+describe('View > Show column rules appears only once a column has a rule (#3289)', () => {
+  const member = { current_user_role: 'member' as const, members: [{ id: 1, user: fakeUser, role: 'member' as const, is_moderator: false, joined_at: '' }] }
+  const ruled = (extra: Record<string, unknown>) => ({ ...makeBoard().columns[0], ...extra }) as unknown as BoardFull['columns'][number]
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    env.status = 'connected'
+    env.stale = false
+    env.phone = false
+  })
+
+  it('is hidden from a member on a board whose columns have no rule, and the stored choice is untouched', async () => {
+    setBoard(member)
+    render(<BoardView currentUser={{ ...fakeUser, show_column_rules: true } as User} />)
+    await openView()
+    expect(screen.queryByTestId('view-menu-show-column-rules')).toBeNull()
+  })
+
+  it.each([
+    ['a stale threshold', { staleness_threshold_days: 10 }],
+    ['never stale', { never_stale: true }],
+    ['entry requirements', { entry_enforcement: 'warn', entry_requirements: [{ id: 1 }] }],
+  ])('is offered to a member once a column has %s', async (_n, extra) => {
+    setBoard({ ...member, columns: [ruled(extra)] })
+    render(<BoardView currentUser={fakeUser} />)
+    await openView()
+    expect(screen.getByTestId('view-menu-show-column-rules')).toBeInTheDocument()
+  })
+})
