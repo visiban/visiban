@@ -105,12 +105,18 @@ class CardCiContainsTests(TestCase):
         with CaptureQueriesContext(connection) as ctx:
             r = client.get(url, {"search": "login"})
         self.assertEqual(r.status_code, 200)
+        # Match the rendered pattern, not the bare word: "login" is also a
+        # substring of the column name "last_login" in the users join. Since
+        # #3076 the cross-board read splits in two: the lean id read carries
+        # the search predicate and the full read that follows selects by
+        # primary key only, so only the lean read can (and must) hold the
+        # pattern.
         card_sql = [
             q["sql"]
             for q in ctx.captured_queries
-            if 'FROM "cards"' in q["sql"] and "login" in q["sql"]
+            if 'FROM "cards"' in q["sql"] and "%login%" in q["sql"].lower()
         ]
-        self.assertTrue(card_sql, "no card query carried the search term")
+        self.assertTrue(card_sql, "no card query carried the search pattern")
         for sql in card_sql:
             self.assertIn("ILIKE", sql)
             self.assertNotIn("UPPER(", sql)
