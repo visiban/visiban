@@ -10,6 +10,7 @@ toward the distinct-username cap like every other name the resolver reads,
 
 import itertools
 import json
+import types
 from unittest import mock
 
 from django.core.cache import cache
@@ -28,6 +29,16 @@ IMPORT_URL = "/api/v1/boards/import/"
 WIDTH = import_export._IMPORT_MAX_CSV_COLUMNS
 CAP = import_export._IMPORT_MAX_CARDS
 NAMES = import_export._IMPORT_MAX_USERNAMES
+
+
+def _module_islice(replacement):
+    """Swap ``islice`` for the import module only, leaving the shared
+    ``itertools`` module untouched for every other caller in the request."""
+    namespace = types.SimpleNamespace(
+        **{n: getattr(itertools, n) for n in dir(itertools) if not n.startswith("_")}
+    )
+    namespace.islice = replacement
+    return mock.patch.object(import_export, "itertools", namespace)
 PLANS = CustomFieldDefinition.MAX_PER_BOARD
 USERNAME_LEN = User._meta.get_field("username").max_length
 
@@ -81,7 +92,7 @@ class CsvHeaderWidthTests(_Base):
 
     def test_wide_header_is_refused_before_any_row_is_read(self):
         body = _header(WIDTH * 20) + "t\n" * (CAP * 2)
-        with mock.patch.object(import_export.itertools, "islice", side_effect=AssertionError("rows read")):
+        with _module_islice(mock.Mock(side_effect=AssertionError("rows read"))):
             resp = self.post_csv(body)
         self.assert_refused(
             resp, f"CSV header has {WIDTH * 20} columns, which exceeds the limit of {WIDTH}.",
@@ -105,7 +116,7 @@ class CsvRowReadTests(_Base):
             return real(iterable, stop)
 
         body = "Title,Column,Swimlane\n" + "t,A,B\n" * (CAP + 50)
-        with mock.patch.object(import_export.itertools, "islice", side_effect=spy):
+        with _module_islice(spy):
             resp = self.post_csv(body)
         self.assertEqual(calls, [CAP + 1])
         self.assert_refused(
