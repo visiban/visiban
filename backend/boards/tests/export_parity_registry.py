@@ -69,9 +69,10 @@ EXEMPT_MODELS = {
         "BoardSettingChange; the override log is not carried (docs/features/export-import.md)",
     ),
     "CardAttachment": (
-        PENDING, "files are not in a JSON backup; titles, descriptions and pins: SUPPRESSED-UNTIL(#2897)",
+        EXCLUDED,
+        "carried by the ?format=zip archive, not the JSON this parity test imports; the archive round trip is "
+        "tested in test_import_archive.py (design: docs/features/export-import.md)",
     ),
-    "CardReference": (PENDING, "card links: SUPPRESSED-UNTIL(#2897)"),
     "CardParentLink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
     "CardParentUnlink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
 }
@@ -181,6 +182,10 @@ EXPORTED = {
         "edited_at": "edited_at",
         # #2896: "plain" or "markdown"; absent imports as plain.
         "body_format": "body_format",
+    },
+    "CardReference": {
+        "url": "url", "title": "title", "description": "description", "pinned_at": "pinned_at",
+        "created_by": "created_by", "imported_from_username": "imported_from_username",
     },
     "CardRelation": {"from_card": "from", "to_card": "to", "relation_type": "kind"},
     "CardMovement": {
@@ -311,6 +316,10 @@ EXEMPT = {
     ("CardChecklist", "card"): _CARD_FK,
     ("CardChecklist", "position"): _ORDER,
     ("CardChecklist", "created_by"): (INSTANCE, "a user of this server; the importer creates the items"),
+    ("CardReference", "card"): _CARD_FK,
+    ("CardReference", "position"): _ORDER,
+    ("CardReference", "created_at"): _CREATED,
+    ("CardReference", "updated_at"): _CREATED,
     ("CardComment", "card"): _CARD_FK,
     ("CardComment", "updated_at"): _CREATED,
     ("CardRelation", "created_by"): (INSTANCE, "a user of this server"),
