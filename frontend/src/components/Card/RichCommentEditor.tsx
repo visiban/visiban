@@ -73,7 +73,7 @@ export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttac
         img.setAttribute("aria-hidden", "true");
         dom.appendChild(img);
       } else {
-        dom.className += " rounded border border-dashed border-line-strong px-2 text-xs text-fg-muted";
+        dom.className += " rounded border border-dashed border-line-strong px-2 text-xs text-fg-muted break-words overflow-hidden";
         dom.textContent = node.attrs.alt || "Image";
       }
       return { dom };
@@ -275,7 +275,7 @@ export default function RichCommentEditor({
                 className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
               <button type="button" onClick={applyLink} disabled={linkUrl.trim() === ""} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:bg-surface-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Apply</button>
-              {linkError && <span id={linkErrorId} className="text-xs text-danger">Links must start with http://, https:// or mailto:</span>}
+              {linkError && <span id={linkErrorId} role="alert" className="text-xs text-danger">Links must start with http://, https:// or mailto:</span>}
             </div>
           )}
         </div>

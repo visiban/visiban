@@ -160,6 +160,13 @@ describe("CommentEditForm with images", () => {
     expect(screen.queryByText("Discard the draft and its 2 images?")).toBeNull();
     expect(onCancel).not.toHaveBeenCalled();
     expect(onDiscardImages).not.toHaveBeenCalled();
+    // An Escape a child already used (the mention list closing) neither cancels nor asks.
+    const box = screen.getByRole("textbox", { name: "Edit comment" });
+    const used = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    used.preventDefault();
+    box.dispatchEvent(used);
+    expect(screen.queryByText("Discard the draft and its 2 images?")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onDiscardImages).toHaveBeenCalledWith([42, 43]);

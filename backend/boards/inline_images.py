@@ -101,8 +101,12 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
     i = 2
     size: tuple[int, int] | None = None
     scanned = False
+    segments = 0
     n = len(data)
     while i < n:
+        segments += 1
+        if segments > _MAX_SEGMENTS:
+            raise InlineImageError(_UNREADABLE)
         if data[i] != 0xFF:
             raise InlineImageError(_UNREADABLE)
         # Any number of 0xFF fill bytes may precede a marker.
@@ -132,7 +136,8 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             if len(body) < 5:
                 raise InlineImageError(_UNREADABLE)
             height, width = struct.unpack(">HH", body[1:5])
-            size = (width, height)
+            # A second frame header must not shrink the size the cap reads (security-review on #3268).
+            size = (width, height) if size is None else (max(size[0], width), max(size[1], height))
         if marker == 0xDA:  # Start of scan: entropy-coded data up to the next marker.
             if size is None:
                 raise InlineImageError(_UNREADABLE)
@@ -148,6 +153,9 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         # carry a second image with its own EXIF) are dropped.
         if marker == 0xE2 and not body.startswith(b"ICC_PROFILE\x00"):
             continue
+        # APP0 only as JFIF: a JFXX extension can embed a thumbnail with its own EXIF.
+        if marker == 0xE0 and not body.startswith(b"JFIF\x00"):
+            continue
         out += segment
     raise InlineImageError(_UNREADABLE)
 
@@ -159,6 +167,9 @@ _PNG_DROP = frozenset({b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"tIME"})
 # A real image has a few dozen chunks; tens of thousands of empty ones only make
 # the walk slow (#3268).
 _PNG_MAX_CHUNKS = 10_000
+# The same bound for JPEG segments and WebP chunks: a file of tiny segments
+# would otherwise cost millions of loop turns per upload (perf-check on #3268).
+_MAX_SEGMENTS = _PNG_MAX_CHUNKS
 
 
 def _strip_png(data: bytes) -> tuple[bytes, int, int]:
@@ -224,7 +235,11 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
     has_image = False
     size: tuple[int, int] | None = None
     i = 12
+    walked = 0
     while i + 8 <= n:
+        walked += 1
+        if walked > _MAX_SEGMENTS:
+            raise InlineImageError(_UNREADABLE)
         fourcc = data[i:i + 4]
         (length,) = struct.unpack("<I", data[i + 4:i + 8])
         end = i + 8 + length + (length & 1)

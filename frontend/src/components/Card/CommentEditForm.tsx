@@ -75,6 +75,9 @@ export default function CommentEditForm({
       className="flex flex-col gap-1.5"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          // A child already used this Escape (the mention list closing, the link field): not ours.
+          // Nor while saving, when Cancel is disabled too.
+          if (e.defaultPrevented || saving) return;
           e.preventDefault();
           e.stopPropagation();
           // Escape in the discard question means "Keep editing": it never discards.

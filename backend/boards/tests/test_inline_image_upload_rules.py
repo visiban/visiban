@@ -105,6 +105,17 @@ class SanitizeInlineImageTests(TestCase):
         self.assertIn(b"ICC_PROFILE", out)
         self.assertTrue(out.endswith(b"\x12\x34\xff\x00\x56\xff\xd9"))
 
+    def test_jpeg_drops_jfxx_and_a_second_frame_header_cannot_dodge_the_cap(self):
+        jfxx = b"JFXX\x00\x10" + SECRET
+        src = _jpeg(extra_app=False)
+        src = src[:2] + b"\xff\xe0" + struct.pack(">H", len(jfxx) + 2) + jfxx + src[2:]
+        self.assertNotIn(SECRET, sanitize_inline_image(src, "image/jpeg"))
+        big = _jpeg(width=8000, height=6000, extra_app=False)
+        tiny_sof = b"\xff\xc0" + struct.pack(">H", 11) + b"\x08" + struct.pack(">HH", 1, 1) + b"\x01\x01\x11\x00"
+        sos = big.index(b"\xff\xda")
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(big[:sos] + tiny_sof + big[sos:], "image/jpeg")
+
     def test_progressive_jpeg_keeps_every_scan(self):
         # Tables between scans are walked, not mistaken for the end of the image.
         src = _jpeg(extra_app=False)
@@ -123,6 +134,18 @@ class SanitizeInlineImageTests(TestCase):
         src = src[:33] + filler + src[33:]
         with self.assertRaises(InlineImageError):
             sanitize_inline_image(src, "image/png")
+
+    def test_jpeg_and_webp_with_too_many_segments_refused(self):
+        jpeg = _jpeg(extra_app=False)
+        jpeg = jpeg[:2] + b"\xff\xfe\x00\x02" * 10_001 + jpeg[2:]
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(jpeg, "image/jpeg")
+        webp = _webp(meta=False)
+        filler = _webp_chunk(b"ZZZZ", b"") * 10_001
+        webp = webp[:12] + webp[12:] + filler
+        webp = webp[:4] + struct.pack("<I", len(webp) - 8) + webp[8:]
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(webp, "image/webp")
 
     def test_png_drops_text_and_exif_chunks_and_trailing_bytes(self):
         out = sanitize_inline_image(_png(trailing=SECRET), "image/png")
