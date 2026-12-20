@@ -201,6 +201,8 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 
 ## Card Children tab
 
+The in-app overlay lists this section, **Children mode** and **Matrix** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [dimension field](dimension-fields.md). Its note on the arrow keys names only the modes the board offers.
+
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 | Shortcut | Action |

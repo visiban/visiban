@@ -227,7 +227,8 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     is_starred: false,
     created_at: '', updated_at: '',
     current_user_role: 'admin',
-    custom_field_definitions: [],
+    // #3285: Show as (so the View note) needs a mode beyond Cards; Matrix is offered once the board has a dimension.
+    custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as unknown as BoardFull['custom_field_definitions'],
     swimlane_custom_field_definitions: [],
     owner: fakeUser,
     capabilities: { movement_export: false },

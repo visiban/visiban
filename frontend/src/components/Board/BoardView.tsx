@@ -3377,10 +3377,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (childrenMode && view === "board") scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
   }, [board.id, childrenMode, view, scheduleChildrenRecheck]);
-  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
-  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
-  // phone for a board with no dimensions: there is nothing to show in it.
-  const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
+  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered only when the board has a
+  // dimension field, for every role and width (#3285): a board with none has nothing to show in it, and an admin
+  // finds the setup under Board settings > Card fields. A remembered or URL Matrix choice on such a board falls back
+  // to Cards without erasing the stored value.
+  const matrixAvailable = board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
   // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
@@ -5159,6 +5160,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         canOpenSettings={isAdmin}
         canExport={canExport}
         canSwitchShowAs={!isPhone && boardLayouts.length > 1}
+        hasChildrenMode={childrenModeAvailable}
+        hasMatrix={matrixAvailable}
       />
     )}
   

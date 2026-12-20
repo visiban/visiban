@@ -354,7 +354,7 @@ describe('BoardView — column stale quick filter (#3174)', () => {
     ['Children', 'show=children', 'children-mode-stub'],
   ])('switching to %s drops the quick filter', async (_name, search, stub) => {
     const user = userEvent.setup()
-    renderBoard({ cards_can_have_children: true })
+    renderBoard({ cards_can_have_children: true, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
     await user.click(countButton('Col 10'))
     expect(screen.getByTestId('column-stale-chip')).toBeInTheDocument()
     act(() => navigateTo(search))

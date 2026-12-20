@@ -2599,7 +2599,7 @@ describe('BoardView', () => {
 
     it('Matrix mode draws no button', async () => {
       mockSearchParams = new URLSearchParams('layout=matrix')
-      await render3026()
+      await render3026({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] as never })
       expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
     })
 
@@ -2645,7 +2645,7 @@ describe('BoardView', () => {
     })
 
     it('the toolbar button is hidden in Matrix mode', async () => {
-      setup()
+      setup({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] })
       mockSearchParams = new URLSearchParams('layout=matrix')
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})

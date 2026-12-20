@@ -13,7 +13,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('groups the shortcuts by surface (#2710)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
       "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette', 'Groups page',
@@ -21,7 +21,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('documents the toolbar give-way order under Board, and not off a board (#3179)', () => {
-    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText(/gives way in this order/)).toHaveTextContent('1. the count shortens to N cards; 2. View')
     expect(screen.getByText(/gives way in this order/)).toHaveTextContent('except the count, which keeps its full text in its tooltip until the last step and is hidden there (only the unfiltered total stays, in the Lanes menu\'s summary line; the filtered count is not shown at that step)')
     unmount()
@@ -30,7 +30,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('lists the lane reorder keys (#2701)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const section = screen.getByRole('heading', { name: "Reorder lanes (on a lane's handle)" }).parentElement!
     const rows = Array.from(section.querySelectorAll('tr')).map((tr) => Array.from(tr.querySelectorAll('th, td')).map((td) => td.textContent).join(' | '))
     expect(rows).toEqual(expect.arrayContaining([
@@ -42,7 +42,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('lists every 1.3 key under its surface (#2710)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const rows = (heading: string) => Array.from(
       screen.getByRole('heading', { name: heading }).parentElement!.querySelectorAll('tr'),
     ).map((tr) => Array.from(tr.querySelectorAll('th, td')).map((td) => td.textContent).join(' | '))
@@ -109,7 +109,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('scrolls only the list, as a focusable named region (#1455)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const region = screen.getByRole('region', { name: 'Shortcut list' })
     expect(region).toHaveClass('overflow-y-auto', 'scroll-pb-8')
     expect(region).toHaveAttribute('tabindex', '0')
@@ -119,14 +119,14 @@ describe('KeyboardShortcutsOverlay', () => {
 
   it('focuses an overflowing list and shows the fade (#1455)', () => {
     const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900)
-    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByRole('region', { name: 'Shortcut list' })).toHaveFocus()
     expect(container.querySelector('.bg-gradient-to-t')).not.toBeNull()
     height.mockRestore()
   })
 
   it('lists the board view bindings (B / S / H / A) in the Board view section', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('Switch to Board view')).toBeInTheDocument()
     expect(screen.getByText('Switch to Summary view')).toBeInTheDocument()
     expect(screen.getByText('Open full history')).toBeInTheDocument()
@@ -134,7 +134,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('renders the G U chord as separate kbd chips joined by "then", not one combo chip', () => {
-    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('Open the account menu')).toBeInTheDocument()
     const keys = Array.from(container.querySelectorAll('kbd')).map((el) => el.textContent)
     // Two distinct <kbd> chips — G and U — never a single "G U" chip, so the
@@ -146,7 +146,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('leads with the Everywhere section and lists the board sections on a board (#2473)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings[0]).toBe('Everywhere')
     for (const copy of ['Search boards and groups', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
@@ -170,26 +170,26 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('hides the L shortcut for Lens view when no lens is configured', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.queryByText('Switch to Lens view')).not.toBeInTheDocument()
   })
 
   it('lists the Collapse/expand (E), Archived (Y), and Layout (⌘⇧L) actions', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('Collapse or expand everything')).toBeInTheDocument()
     expect(screen.getByText('Toggle the Archived tab of the Activity drawer')).toBeInTheDocument()
     expect(screen.getByText('Switch card layout (compact / expanded)')).toBeInTheDocument()
   })
 
   it('surfaces the search shortcut with imperative copy', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('Focus the search box')).toBeInTheDocument()
     expect(screen.getByText('Show this help')).toBeInTheDocument()
     expect(screen.getByText('Close the topmost menu, panel or dialog; go back when nothing is open')).toBeInTheDocument()
   })
 
   it('renders platform-aware chord glyphs on Mac (⌘K, ⌘⇧L)', () => {
-    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const keys = Array.from(container.querySelectorAll('kbd')).map((el) => el.textContent)
     expect(keys).toContain('⌘K')
     expect(keys).toContain('⌘⇧L')
@@ -200,7 +200,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('keeps the overflow-menu shortcut documented (#853)', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('Open the Board actions menu (Rename board, Board settings, Export board, Full history, Keyboard shortcuts, as your role allows)')).toBeInTheDocument()
   })
 
@@ -235,7 +235,7 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('widens the key column to w-24 to fit multi-glyph chords', () => {
-    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const firstKeyCell = container.querySelector('th.w-24')
     expect(firstKeyCell).not.toBeNull()
     // The old w-12 width would truncate ⌘⇧L / Ctrl+Shift+L — the audit
@@ -244,21 +244,21 @@ describe('KeyboardShortcutsOverlay', () => {
   })
 
   it('renders in a fixed overlay container', () => {
-    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const root = container.firstChild as HTMLElement
     expect(root.className).toContain('fixed')
     expect(root.className).toContain('inset-0')
   })
 
   it('contains a heading for screen readers', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     const heading = screen.getByText('Keyboard shortcuts')
     expect(heading.tagName.toLowerCase()).toBe('h2')
   })
   // #2059 — the card context menu keys and the palette drill-in are platform /
   // non-letter keys; the registry lists them, and no bare letter was added.
   it('lists Menu / Shift+F10 and the palette → / ← drill-in', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText("Open the focused card's action menu")).toBeInTheDocument()
     expect(screen.getByText('Menu / ⇧F10')).toBeInTheDocument()
     expect(screen.getByText("Show a card result's actions / go back")).toBeInTheDocument()
@@ -268,7 +268,7 @@ describe('KeyboardShortcutsOverlay', () => {
 
 describe('KeyboardShortcutsOverlay docs link (#2593)', () => {
   it('links the keyboard shortcuts docs page, on and off a board', () => {
-    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByRole('link', { name: /Learn more about keyboard shortcuts, opens docs/ })).toHaveAttribute('href', docsUrl('shortcuts'))
     unmount()
     render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
@@ -278,7 +278,7 @@ describe('KeyboardShortcutsOverlay docs link (#2593)', () => {
 
 describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
   it('hides the role-gated keys when the permission inputs are absent', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.queryByText('Open board settings')).not.toBeInTheDocument()
     expect(screen.queryByText('Export the board')).not.toBeInTheDocument()
   })
@@ -288,14 +288,51 @@ describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
     expect(screen.getByText('Open board settings')).toBeInTheDocument()
     expect(screen.queryByText('Export the board')).not.toBeInTheDocument()
     unmount()
-    render(<KeyboardShortcutsOverlay onClose={() => {}} canExport />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} canExport hasChildrenMode hasMatrix />)
     expect(screen.getByText('Export the board')).toBeInTheDocument()
     expect(screen.queryByText('Open board settings')).not.toBeInTheDocument()
   })
 
   it('states the Children mode limitation and that C toggles', () => {
-    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getByText('E, C, F, /, J and K do nothing in Children mode.')).toBeInTheDocument()
     expect(screen.getByText('Collapse or expand the hovered swimlane')).toBeInTheDocument()
+  })
+
+  describe('Children and Matrix sections follow what the board offers (#3288)', () => {
+    const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    const cardsNote = () => screen.getByText(/^Arrows, Home, End and V act on a focused card/).textContent
+
+    it('a fresh board lists neither and names neither in the Cards note', () => {
+      render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+      expect(headings()).not.toContain('Card Children tab')
+      expect(headings()).not.toContain('Children mode')
+      expect(headings()).not.toContain('Matrix')
+      expect(cardsNote()).toMatch(/not on phones\. While/)
+    })
+
+    it('a board with both lists both and names both', () => {
+      render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
+      expect(headings()).toEqual(expect.arrayContaining(['Card Children tab', 'Children mode', 'Matrix']))
+      expect(cardsNote()).toMatch(/not on phones, in Children mode or the Matrix\./)
+    })
+
+    it('a board with only one mode lists and names only that one', () => {
+      const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode />)
+      expect(headings()).toContain('Children mode')
+      expect(headings()).not.toContain('Matrix')
+      expect(cardsNote()).toMatch(/not on phones or in Children mode\. While/)
+      unmount()
+      render(<KeyboardShortcutsOverlay onClose={() => {}} hasMatrix />)
+      expect(headings()).toContain('Matrix')
+      expect(headings()).not.toContain('Children mode')
+      expect(cardsNote()).toMatch(/not on phones or in the Matrix\. While/)
+    })
+
+    it('off a board lists none of the board sections', () => {
+      render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
+      expect(headings()).not.toContain('Matrix')
+      expect(headings()).not.toContain('Children mode')
+    })
   })
 })
