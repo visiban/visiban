@@ -75,9 +75,10 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           <span data-testid="column-stale-pill-drawn" className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-line-strong"><ClockGlyph never={never} /></span>
         ) : <ClockGlyph never={never} />}
         {!phone && isAdmin && <span aria-hidden="true" data-testid="column-stale-pill-text" className="hidden [@container(min-width:300px)]:inline tabular-nums">{staleHeaderPill(days, staleCount)}</span>}
-        {!phone && !isAdmin && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>}
-        {!phone && !isAdmin && !never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
-        {!phone && !isAdmin && never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
+        {/* Non-admin thresholds are the content box (header minus ~22px padding and border): 238/178px = a 260/200px header, the canvas widths (#3060). */}
+        {!phone && !isAdmin && <span aria-hidden="true" className="hidden [@container(min-width:238px)]:inline">{never ? "Never" : "Stale"}</span>}
+        {!phone && !isAdmin && !never && <span aria-hidden="true" className="hidden [@container(min-width:178px)]:inline tabular-nums">{days}d</span>}
+        {!phone && !isAdmin && never && <span aria-hidden="true" className="hidden [@container(min-width:238px)]:inline">stale</span>}
       </button>
   );
   return (
