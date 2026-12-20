@@ -450,3 +450,30 @@ class SetBlockCategoryDenialTests(_BlockTestBase):
                 role=BoardMembership.Role.MEMBER,
             )
         self.assertEqual(str(ctx.exception.detail), "You can only change blocks on cards you created.")
+
+
+# ---------------------------------------------------------------------------
+# move_card: the entry check runs on a forward column move only
+# ---------------------------------------------------------------------------
+from boards.tests.test_entry_requirements_1923 import _Fixture  # noqa: E402
+
+
+class MoveCardEntryCheckDirectionTests(_Fixture):
+    def _check_entry_flags(self, **move_kw):
+        with patch.object(
+            svc, "enforce_column_limits", wraps=svc.enforce_column_limits
+        ) as spy:
+            resp = self._move(self.member, **move_kw)
+        self.assertEqual(resp.status_code, 200)
+        return [call.kwargs["check_entry"] for call in spy.call_args_list]
+
+    def test_forward_move_checks_entry(self):
+        self.assertEqual(self._check_entry_flags(), [True])
+
+    def test_backward_move_does_not_check_entry(self):
+        self.card.column = self.dst
+        self.card.save(update_fields=["column"])
+        self.assertEqual(self._check_entry_flags(column=self.src), [False])
+
+    def test_lane_only_move_does_not_check_entry(self):
+        self.assertEqual(self._check_entry_flags(column=self.src, lane=self.other_lane), [False])

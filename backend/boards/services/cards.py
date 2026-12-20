@@ -2669,6 +2669,13 @@ def _move_card_attempt(
         # cell checks nothing. The target column row is already locked above,
         # so the helper does not lock it again; it locks the target swimlane
         # row itself, after the columns (card -> column -> swimlane).
+        # Short-circuits like the inline form: the positions are read only
+        # when the column changed. The pragma sits on the ``>`` line alone, so
+        # the ``and`` (a backward move must not be entry-checked) stays mutated.
+        moves_forward = column_changed and (
+            target_column.position
+            > card.column.position  # pragma: no mutate -- equivalent: column positions are unique per board (UNIQUE board_id, position), so > and >= differ only at equal positions, which cannot occur (#3276)
+        )
         outcome = None  # pragma: no mutate -- equivalent: "" and None both fail _warn_record/record_overrides isinstance checks (#3276)
         if column_changed or swimlane_changed:
             # ``card`` is the row _lock_move_cells locked, so the assignee
@@ -2681,7 +2688,7 @@ def _move_card_attempt(
                 actor=actor, override_reason=override_reason,
                 # Forward entry only (#1923): a backward move, a lane-only
                 # move and a sub-column move inside the stage are exempt.
-                check_entry=column_changed and target_column.position > card.column.position,  # pragma: no mutate -- equivalent: column positions are unique per board (UNIQUE board_id, position), so > and >= differ only at equal positions, which cannot occur (#3276)
+                check_entry=moves_forward,
             )
 
         movement = None
