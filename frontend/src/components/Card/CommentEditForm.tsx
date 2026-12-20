@@ -106,7 +106,7 @@ export default function CommentEditForm({
       {confirmDiscard ? (
         <div role="alertdialog" aria-label="Discard draft" className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-fg-secondary">{`Discard the draft and its ${count} ${count === 1 ? "image" : "images"}?`}</span>
-          <button type="button" autoFocus onClick={discard} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-button-danger text-on-primary font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
+          <button type="button" autoFocus onClick={discard} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-danger-bg hover:bg-danger-bg-hover text-on-danger font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
           <button type="button" onClick={() => setConfirmDiscard(false)} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
         </div>
       ) : (
