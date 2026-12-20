@@ -33,7 +33,7 @@ test('the @-mention list is fixed, in the viewport, topmost, and focus stays in 
 
   // #967: the comment composer lives on the Comments tab, not the default one.
   await page.getByRole('tab', { name: /^Comments/ }).click()
-  const box = page.getByPlaceholder(/add a comment/i)
+  const box = page.getByLabel('Add a comment')
   await box.scrollIntoViewIfNeeded()
   await box.click()
   await box.pressSequentially('@')
