@@ -38,7 +38,6 @@ The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`),
 
 ## Snapshots
 
-None yet. The first one is written by the next `/pre-release` or `/kaizen` run.
-
 | Date | Kind | Scope |
 |---|---|---|
+| 2026-10-29 | prerelease | [1.2.0, reconstructed from issue history](2026-10-29-prerelease-1-2-0.md) |
