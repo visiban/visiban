@@ -76,10 +76,10 @@ from unittest.mock import MagicMock, patch  # noqa: E402
 
 from django.test import SimpleTestCase  # noqa: E402
 
-from boards.models import CardActivity, CardOverride  # noqa: E402
+from boards.models import BoardMembership, CardActivity, CardOverride  # noqa: E402
 from boards.services import cards as svc  # noqa: E402
 from boards.services.errors import EntryRequirementsUnmet  # noqa: E402
-from boards.tests.conftest import _make_card, _make_column, _make_swimlane  # noqa: E402
+from boards.tests.conftest import _make_card, _make_column, _make_membership, _make_swimlane  # noqa: E402
 from boards.tests.test_card_service_mutation_gaps_2772 import _Base, _render  # noqa: E402
 
 CARD_LINKS = "boards.services.card_links"
@@ -426,3 +426,27 @@ class MoveCardPingTests(_Base):
         card = _make_card(self.col, self.lane)
         with self.assertRaises(EntryRequirementsUnmet):
             self.move(card, later)
+
+
+# ---------------------------------------------------------------------------
+# set_block_category denial text
+# ---------------------------------------------------------------------------
+from boards.services.errors import NotPermitted  # noqa: E402
+from boards.tests.test_card_blocked_state import _BlockTestBase  # noqa: E402
+
+
+class SetBlockCategoryDenialTests(_BlockTestBase):
+    def test_a_member_on_a_card_they_did_not_create_gets_the_exact_denial(self):
+        self._block()
+        member = _make_user("cat_denied_member")
+        _make_membership(self.board, member, role=BoardMembership.Role.MEMBER)
+        with self.assertRaises(NotPermitted) as ctx:
+            svc.set_block_category(
+                actor=member,
+                board=self.board,
+                card_id=self.card.id,
+                category=None,
+                render=_render,
+                role=BoardMembership.Role.MEMBER,
+            )
+        self.assertEqual(str(ctx.exception.detail), "You can only change blocks on cards you created.")
