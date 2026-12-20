@@ -44,3 +44,47 @@ for (const width of [390, 320]) {
     })
   })
 }
+
+// The pill FIRST on its line (a never-stale column has no stale-count button before it): -mx-1 must not clip its hit
+// area or 2px focus ring against the row, and it stays on the midline of whatever follows.
+const never = { ...COLUMN_TODO, staleness_threshold_days: null, never_stale: true, staleness_source: 'never', effective_staleness_threshold_days: null }
+const boardFirst = { ...BOARD_FULL, columns: [never, BOARD_FULL.columns[1]], cards: [{ ...CARD, column_entered_at: old, last_moved_at: old, is_stale: false }] }
+
+for (const width of [390, 320]) {
+  test.describe(`phone ${width}px, pill first`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('the pill first on its line stays inside the row with its focus ring (#3060)', async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, boardFirst as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${boardFirst.id}`)
+      const row = page.getByTestId('phone-column-actions-row')
+      const pill = row.getByTestId('column-stale-pill')
+      await expect(pill).toBeVisible({ timeout: 10_000 })
+      await expect(row.getByTestId('column-stale-count-button')).toHaveCount(0)
+      await pill.focus()
+      const m = await row.evaluate((el) => {
+        const r = (e: Element) => e.getBoundingClientRect()
+        const pillEl = el.querySelector('[data-testid="column-stale-pill"]')!
+        const hit = r(pillEl)
+        const drawn = r(el.querySelector('[data-testid="column-stale-pill-drawn"]')!)
+        const rowBox = r(el)
+        const first = el.firstElementChild === pillEl
+        const others = Array.from(el.querySelectorAll('button')).filter((b) => b !== pillEl).map((b) => r(b)).filter((b) => Math.abs(b.top - hit.top) < 60)
+        return { hit, drawn, row: rowBox, first, others, ring: getComputedStyle(pillEl).boxShadow, clip: getComputedStyle(el).overflow }
+      })
+      expect(m.first, 'pill is the first item in the row').toBe(true)
+      expect(Math.abs((m.drawn.top + m.drawn.height / 2) - (m.hit.top + m.hit.height / 2))).toBeLessThan(1)
+      // The 2px ring is drawn just outside the 44px hit box: it must stay on screen and inside the row (not clipped).
+      expect(m.clip, 'row does not clip').toBe('visible')
+      expect(m.hit.left - 2, 'ring on screen (left)').toBeGreaterThanOrEqual(0)
+      expect(m.hit.right + 2, 'ring on screen (right)').toBeLessThanOrEqual(width)
+      expect(m.hit.top - 2).toBeGreaterThanOrEqual(m.row.top - 2)
+      expect(m.hit.bottom + 2).toBeLessThanOrEqual(m.row.bottom + 2)
+      for (const o of m.others) {
+        expect(Math.abs((o.top + o.bottom) / 2 - (m.hit.top + m.hit.height / 2)), 'midline').toBeLessThan(1)
+        expect(Math.min(o.right, m.hit.right) - Math.max(o.left, m.hit.left), 'overlap').toBeLessThanOrEqual(0)
+      }
+    })
+  })
+}
