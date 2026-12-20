@@ -178,7 +178,6 @@ _IMPORT_EXPORT_TESTS = (
     # weekly run counted every mutant they kill as a survivor.
     "test_computed_values_export_import_2856.py",
     "test_dimension_plans_templates_csv_2715.py",
-    "test_enterprise_import_guards_1753.py",
     "test_entry_requirements_export_import_1923.py",
     "test_export_deleted_history_2581.py",
     "test_export_filename_timestamp_2440.py",
@@ -186,7 +185,6 @@ _IMPORT_EXPORT_TESTS = (
     "test_export_ordering_2774.py",
     "test_export_relations_history_2413.py",
     "test_import_board_counts.py",
-    "test_import_bounded_work_2629.py",
     "test_import_card_cap_3164.py",
     "test_import_card_created_at.py",
     "test_import_card_positions_2577.py",
@@ -203,6 +201,17 @@ _IMPORT_EXPORT_TESTS = (
     "test_import_skipped_assignees_2198.py",
     "test_member_export_import_1441.py",
     "test_setting_audit_import_and_column_2967.py",
+    # #3277: suites outside the import/export names whose tests run lines of import_export.py
+    # that no file above runs (a coverage run with per-test contexts over every test file
+    # that names the import or export endpoints or the module; the table in
+    # docs/development/mutation-testing.md lists what was left out and why).
+    "test_import_input_limits.py",
+    "test_comment_edit_history_3136.py",
+    "test_computed_value_widgets_2664.py",
+    "test_card_sections.py",
+    "test_column_staleness_2916.py",
+    "test_weight_off_conversion.py",
+    "test_comment_body_format.py",
     # #3277: size-message and allowed-priorities survivors of the 1.3 import code; no database.
     "test_import_export_mutation_gaps_3277.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
@@ -219,23 +228,26 @@ _IMPORT_EXPORT_TESTS = (
 # `self-test --ci-file` fails the MR until both agree.
 # GitLab lets one job `needs:` at most 50 jobs, and backend-mutation-report needs every shard.
 # The cap is fully used (50/50): adding a target or shards means re-balancing existing counts.
+# #3277 moved 5 shards to import_export (29 -> 34) from the targets that finished far inside
+# the 125-minute run budget in pipeline 3224438932: permissions 3 -> 1 (jobs of 12-17 min),
+# card_movement 2 -> 1 (9 min each), cards 16 -> 14 (jobs of 42-74 min, about 84 min at 14).
 MAX_SHARDS = 50
 
 TARGETS: tuple[Target, ...] = (
-    Target("permissions", "boards/permissions.py", _RBAC_TESTS, shards=3),
-    Target("cards", "boards/services/cards.py", _CARD_SERVICE_TESTS, shards=16),
+    Target("permissions", "boards/permissions.py", _RBAC_TESTS, shards=1),
+    Target("cards", "boards/services/cards.py", _CARD_SERVICE_TESTS, shards=14),
     Target(
         "card_movement",
         "boards/models.py",
         _MOVEMENT_TESTS,
-        shards=2,
+        shards=1,
         scope="CardMovement",
     ),
     Target(
         "import_export",
         "boards/views/import_export.py",
         _IMPORT_EXPORT_TESTS,
-        shards=29,
+        shards=34,
     ),
 )
 
@@ -292,10 +304,15 @@ def runner_command(target: Target) -> str:
     a shell. ``--reuse-db`` keeps pytest-django from recreating the PostgreSQL
     test database and replaying every migration for each mutant: the schema comes
     from the migration files, which no mutant touches, so reusing it changes no
-    verdict.
+    verdict. ``-p mutation_order`` runs the tests that need no database first: pytest-django
+    otherwise runs them after every database test, so a mutant only a pure-helper gap test
+    kills paid for the whole database part of the list (#3277, ``mutation_order.py``).
     """
     files = " ".join(TESTS_DIR + name for name in target.tests)
-    return f"{sys.executable} -m pytest -x -q -p no:cacheprovider --reuse-db {files}"
+    return (
+        f"{sys.executable} -m pytest -x -q -p no:cacheprovider -p mutation_order "
+        f"--reuse-db {files}"
+    )
 
 
 # ── mutmut hook ──────────────────────────────────────────────────────────────
@@ -734,12 +751,16 @@ def _supervisor_problems() -> list[str]:
         bak.write_text("a = 1\nb =")
         _restore_backup(src)
         if src.read_text() != "a = 1\nb = 9\n" or bak.exists():
-            problems.append("supervisor: a .bak that is a prefix of the source was not dropped")
+            problems.append(
+                "supervisor: a .bak that is a prefix of the source was not dropped"
+            )
         src.write_text("a = 1\nb = 10\n")
         bak.write_text("a = 1\nb = 9\n")
         _restore_backup(src)
         if src.read_text() != "a = 1\nb = 9\n" or bak.exists():
-            problems.append("supervisor: an end-of-file mutant's .bak was treated as a truncation")
+            problems.append(
+                "supervisor: an end-of-file mutant's .bak was treated as a truncation"
+            )
         src.write_text("a = 1\n")
         bak.write_text("a = 1\n")
         _restore_backup(src)
@@ -776,7 +797,10 @@ def _supervisor_problems() -> list[str]:
                 tracked.write_text("mutated\n")
                 Path("t.py.bak").write_text("orig")
                 _restore_backup("t.py")
-                if tracked.read_text() != "original content\n" or Path("t.py.bak").exists():
+                if (
+                    tracked.read_text() != "original content\n"
+                    or Path("t.py.bak").exists()
+                ):
                     problems.append(
                         "supervisor: a truncated .bak was not replaced by the git copy"
                     )
