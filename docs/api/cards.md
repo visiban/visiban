@@ -1042,7 +1042,8 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 |---|---|---|
 | `id` | integer | |
 | `author` | object \| `null` | User who posted the comment — `{ id, username, display_name, avatar_url }` — or `null` if that user has since been deleted. For an imported comment, the user who ran the import |
-| `body` | string | Plain text, at most 10,000 characters |
+| `body` | string | At most 10,000 characters, rendered as `body_format` says |
+| `body_format` | string | *Since 1.3* (#2896). `"plain"` (text with @mentions, every comment written before 1.3 and any comment posted without a format) or `"markdown"` (written by the web composer: links, inline images and @mentions). See [Rich comments](#rich-comments) |
 | `created_at` | string | ISO 8601 timestamp |
 | `updated_at` | string | ISO 8601 timestamp |
 | `edited_at` | string \| `null` | *Since 1.3* (#3136). Read-only. ISO 8601 timestamp of the last [edit](#patch-apiv1boardsboard_idcardsidcommentscomment_id); `null` if the body was never edited |
@@ -1052,6 +1053,18 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
 **Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
+
+`body_format` is optional (*since 1.3*): omit it and the comment is `"plain"`, exactly as before. Any other value than `"plain"` or `"markdown"` is a `400` on `body_format`.
+
+#### Rich comments
+
+A `"markdown"` body is checked on write (*since 1.3*, #2896) and refused with a `400` on `body` when it holds:
+
+- an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); the web app resolves it only against the same card's files, so an id from another card, or a removed file, shows a "Removed image" placeholder;
+- a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target);
+- a raw HTML `<img>`, `<a>`, `<iframe>`, `<object>` or `<embed>` tag.
+
+A `"plain"` body is never checked this way: it is shown as text. Mentions are `@username` in either format; in a `"markdown"` body, Markdown's backslash escapes are undone first (`@ana\_lee` mentions `ana_lee`). Webhooks, email notifications and share links carry no comment body, so nothing in them changes. MCP comment tools return `body_format` next to `body`, and inline images there are `attachment:<id>` references, never file URLs.
 
 **Error response (card comment cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `COMMENT_MAX_PER_CARD` comments (default 1000, operator-configurable; see [Comment and checklist limits](../administration/limits.md#comment-and-checklist-limits)). The comment that would go past it is refused and nothing is stored; comments already on the card are kept.
 
@@ -1065,16 +1078,17 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `body` | string | yes | The new text, at most 10,000 characters, not blank |
+| `body_format` | string | no | *Since 1.3* (#2896). `"plain"` or `"markdown"`. Omit it to keep the comment's stored format, so a client that does not know the field never changes how a comment renders. A `"markdown"` result is checked as in [Rich comments](#rich-comments) |
 
 ```json
 { "body": "Looking into this now. cc @maya" }
 ```
 
-**Response** `200 OK`, the comment as in the [list](#get-apiv1boardsboard_idcardsidcomments) with `body` replaced and `edited_at` set (for example `"edited_at": "2026-07-02T14:05:11Z"`). A `body` identical to the stored one is a no-op: the comment is returned as stored, with no history entry, broadcast or notification.
+**Response** `200 OK`, the comment as in the [list](#get-apiv1boardsboard_idcardsidcomments) with `body` replaced and `edited_at` set (for example `"edited_at": "2026-07-02T14:05:11Z"`). A `body` and `body_format` identical to the stored ones are a no-op: the comment is returned as stored, with no history entry, broadcast or notification.
 
 | Status | When |
 |---|---|
-| `400` | `body` missing, blank or over 10,000 characters |
+| `400` | `body` missing, blank or over 10,000 characters; `body_format` not `"plain"` or `"markdown"`; a `"markdown"` body that breaks the [Rich comments](#rich-comments) rules |
 | `401` | Not authenticated |
 | `403` | A viewer, or not the author: `{"detail": "You can only edit your own comments."}` |
 | `404` | No such comment on this card |

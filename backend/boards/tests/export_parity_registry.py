@@ -178,6 +178,8 @@ EXPORTED = {
         "imported_from_username": "imported_from_username",
         # #3136: when the author last edited it; null if never.
         "edited_at": "edited_at",
+        # #2896: "plain" or "markdown"; absent imports as plain.
+        "body_format": "body_format",
     },
     "CardRelation": {"from_card": "from", "to_card": "to", "relation_type": "kind"},
     "CardMovement": {

@@ -198,7 +198,8 @@ BASE_PAYLOAD = {
             "checklist": [{"text": "Spec", "is_checked": True, "assignee": _ME, "due_date": "2026-11-20"}],
             "comments": [
                 {"author": _ME, "body": "Looks fine", "created_at": "2026-11-02T10:00:00+00:00",
-                 "edited_at": "2026-11-02T10:05:00+00:00"},
+                 "edited_at": "2026-11-02T10:05:00+00:00",
+                 "body_format": "markdown"},
                 {"author": None, "body": "Earlier", "created_at": "2026-11-01T10:00:00+00:00",
                  "imported_from_username": _SRC},
             ],

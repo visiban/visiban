@@ -2383,7 +2383,7 @@ class CardViewSet(viewsets.ModelViewSet):
             # Parse @username mentions and notify each mentioned board member.
             # Comments don't need a re-notification guard — each comment is a new event.
             member_ids = self._board_context()["member_ids"]
-            mentioned_usernames = extract_mentions(comment.body)
+            mentioned_usernames = extract_mentions(comment.body, comment.body_format)
             mentioned_ids = set()
             if mentioned_usernames:
                 # Materialized: the ids feed the watcher exclusion below.
@@ -2416,6 +2416,9 @@ class CardViewSet(viewsets.ModelViewSet):
                         "source": "comment",
                         "comment_id": comment.pk,
                         "comment_body": comment.body,
+                        # #2896: "plain" or "markdown", so a backend can
+                        # render the body the way the board does.
+                        "comment_body_format": comment.body_format,
                     },
                 )
             # Notify the card's implicit watchers (creator + assignee, #1277).
@@ -2448,7 +2451,10 @@ class CardViewSet(viewsets.ModelViewSet):
                         )
                         for u in watchers
                     ],
-                    context={"comment_id": comment.pk, "comment_body": comment.body},
+                    context={
+                        "comment_id": comment.pk, "comment_body": comment.body,
+                        "comment_body_format": comment.body_format,  # #2896
+                    },
                 )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -2533,6 +2539,8 @@ class CardViewSet(viewsets.ModelViewSet):
         serializer = CardCommentSerializer(comment, data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         new_body = serializer.validated_data["body"]
+        # #2896: omitted keeps the stored format (an older client's edit).
+        new_format = serializer.validated_data.get("body_format")
         with transaction.atomic():
             card_services.lock_card_for_annotation_write(card.pk)
             # Re-read under the card lock: a concurrent delete or edit that
@@ -2547,11 +2555,14 @@ class CardViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_403_FORBIDDEN,
                 )
             old_body = comment.body
-            if new_body == old_body:
+            old_format = comment.body_format
+            new_format = new_format or old_format
+            if new_body == old_body and new_format == old_format:
                 return Response(CardCommentSerializer(comment).data)
             comment.body = new_body
+            comment.body_format = new_format
             comment.edited_at = timezone.now()
-            comment.save(update_fields=["body", "edited_at", "updated_at"])
+            comment.save(update_fields=["body", "body_format", "edited_at", "updated_at"])
             CardActivity.objects.create(
                 card=card, event_type=CardActivity.EventType.COMMENT_EDITED,
                 from_value="", to_value="", actor=request.user,
@@ -2560,7 +2571,7 @@ class CardViewSet(viewsets.ModelViewSet):
             _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
             # Only users the edit newly mentions: fixing a typo must not
             # re-notify anyone the original comment already reached (#3136).
-            added_mentions = set(extract_mentions(new_body)) - set(extract_mentions(old_body))
+            added_mentions = set(extract_mentions(new_body, new_format)) - set(extract_mentions(old_body, old_format))
             if added_mentions:
                 member_ids = self._board_context()["member_ids"]
                 member_users = list(
@@ -2587,6 +2598,9 @@ class CardViewSet(viewsets.ModelViewSet):
                         "source": "comment",
                         "comment_id": comment.pk,
                         "comment_body": comment.body,
+                        # #2896: "plain" or "markdown", so a backend can
+                        # render the body the way the board does.
+                        "comment_body_format": comment.body_format,
                     },
                 )
         return Response(CardCommentSerializer(comment).data)

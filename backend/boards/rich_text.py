@@ -1,0 +1,96 @@
+"""Server-side rules for Markdown written by the rich editor (#2896).
+
+The web client renders Markdown with its own allowlist (``urlTransform`` and
+``rehype-sanitize`` in ``frontend/src/components/Card/RichMarkdown.tsx``). These
+checks are the boundary half of the same rule: a body that the renderer would
+have to strip is refused on write, so no stored comment depends on the renderer
+alone (threat model on #2887, item 3; owner rulings 2026-12-19).
+
+- An image source is exactly ``attachment:<id>`` or ``attachment:missing``. The
+  id is resolved by the renderer against the same card's attachments only; an
+  id that names another card's file renders the "Removed image" placeholder.
+- A link target is ``http:``, ``https:`` or ``mailto:``. ``attachment:`` is not
+  allowed in a link (ruling 5), and neither is any other scheme.
+
+These are regex checks over the Markdown source, not a parse: they are a
+refusal of the forms the editor never writes, and the renderer stays the
+control for anything they do not see.
+"""
+import re
+
+# ``![alt](src "title")`` and ``![alt](<src>)``. ``[^\]]*`` keeps the alt on
+# one bracket pair; the source is the first token after the paren.
+_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*<?([^\s)>]*)")
+# ``[text](href)`` not preceded by ``!`` (that is an image, checked above).
+_LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(\s*<?([^\s)>]*)")
+# ``<scheme:...>`` autolinks.
+_AUTOLINK_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9+.-]*:[^\s>]*)>")
+# Raw HTML images and anchors: the comment renderer does not render raw HTML,
+# but a refused write keeps them out of storage and out of every other reader.
+_RAW_HTML_RE = re.compile(r"<\s*(img|a|iframe|object|embed)\b", re.IGNORECASE)
+
+_ATTACHMENT_SRC_RE = re.compile(r"^attachment:(?:[1-9][0-9]{0,18}|missing)$")
+_SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
+_LINK_SCHEMES = frozenset({"http", "https", "mailto"})
+
+
+def markdown_body_errors(body: str) -> list[str]:
+    """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
+    errors = []
+    for src in _IMAGE_RE.findall(body):
+        if not _ATTACHMENT_SRC_RE.match(src):
+            errors.append("Images can only show a file attached to this card.")
+            break
+    for href in _LINK_RE.findall(body) + _AUTOLINK_RE.findall(body):
+        match = _SCHEME_RE.match(href)
+        # A scheme-less target (``#top``, ``page``) is not a link anywhere the
+        # renderer can follow; only a named scheme outside the list is refused.
+        if match and match.group(1).lower() not in _LINK_SCHEMES:
+            errors.append("Links must start with http://, https:// or mailto:.")
+            break
+    if _RAW_HTML_RE.search(body):
+        errors.append("HTML images and links are not allowed; use the editor's Link and Image buttons.")
+    return errors
+
+
+def has_link_or_image(text: str) -> bool:
+    """True when ``text`` holds a Markdown link, autolink or image, or raw HTML one.
+
+    The demo refuses these in a card description (#2896, decided 2026-12-05):
+    anyone on the internet can write there.
+    """
+    return bool(
+        _IMAGE_RE.search(text)
+        or _LINK_RE.search(text)
+        or _AUTOLINK_RE.search(text)
+        or _RAW_HTML_RE.search(text)
+    )
+
+
+_ATTACHMENT_REF_RE = re.compile(r"(!\[[^\]]*\]\(\s*<?)attachment:[1-9][0-9]{0,18}")
+
+
+def unmap_attachment_refs(body: str) -> str:
+    """Point every ``attachment:<id>`` image at ``attachment:missing``.
+
+    For an import that brings no files (threat model on #2887, item 4): an id
+    from the source instance names nothing here, and must never come to name
+    some other file that happens to get that id. The renderer shows "File not
+    included" for ``attachment:missing``.
+    """
+    return _ATTACHMENT_REF_RE.sub(r"\1attachment:missing", body)
+
+
+def imported_comment(body: str, body_format: str | None) -> tuple[str, str]:
+    """The ``(body, body_format)`` an imported comment is stored with (#2896).
+
+    Absent or null is ``plain``. A ``markdown`` body that breaks the rich rules
+    (an image that is not an attachment, a ``javascript:`` link) is kept word
+    for word but stored as ``plain``, so it shows as text and nothing renders.
+    """
+    if body_format != "markdown":
+        return body, "plain"
+    body = unmap_attachment_refs(body)
+    if markdown_body_errors(body):
+        return body, "plain"
+    return body, "markdown"

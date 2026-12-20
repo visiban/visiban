@@ -1,0 +1,255 @@
+"""Rich comments and inline images by attachment id (#2896).
+
+* ``BodyFormatApiTests`` — ``body_format`` optional on create (default plain),
+  kept on an edit that omits it, validated on both; Markdown image and link
+  rules; MCP output carries it.
+* ``SignalContextTests`` — ``comment_body_format`` in the
+  ``post_notification_created`` context (pinned key, open-core-boundary.md).
+* ``DemoDescriptionTests`` — under ``DEMO_MODE`` a description write with a
+  link, autolink or image is refused; a normal install accepts all of them.
+* ``ImportTests`` — ``body_format`` validated on import, absent is plain, and
+  attachment ids from the file are unmapped.
+* ``RichTextUnitTests`` — the helpers in ``boards/rich_text.py``.
+"""
+
+import io
+import json
+from unittest.mock import patch
+
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework.test import APIClient
+
+from boards.models import Board, CardComment, Notification
+from boards.rich_text import has_link_or_image, imported_comment, markdown_body_errors
+from boards.signals import post_notification_created
+from boards.tests.conftest import (
+    _make_board, _make_card, _make_column, _make_membership, _make_swimlane, _make_user,
+)
+
+
+class _Base(TestCase):
+    def setUp(self):
+        self.owner = _make_user("c2896_owner")
+        self.board = _make_board(self.owner)
+        self.col = _make_column(self.board)
+        self.lane = _make_swimlane(self.board)
+        self.card = _make_card(self.col, self.lane, title="Card A")
+        self.author = _make_user("c2896_author")
+        _make_membership(self.board, self.author, "member")
+        self.mentioned = _make_user("ana.lee_2896")
+        _make_membership(self.board, self.mentioned, "member")
+        self.client = APIClient()
+        self.client.force_authenticate(self.author)
+        patcher = patch("boards.broadcast.broadcast_board_event")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @property
+    def list_url(self):
+        return f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/comments/"
+
+    def _detail_url(self, comment):
+        return f"{self.list_url}{comment.id}/"
+
+
+class BodyFormatApiTests(_Base):
+    def test_create_without_format_is_plain(self):
+        resp = self.client.post(self.list_url, {"body": "**not bold** 1. x"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.data["body_format"], "plain")
+        self.assertEqual(CardComment.objects.get().body_format, "plain")
+
+    def test_create_markdown(self):
+        body = "See [docs](https://example.com) ![shot](attachment:12) ![gone](attachment:missing)"
+        resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.data["body_format"], "markdown")
+        self.assertEqual(resp.data["body"], body)
+
+    def test_unknown_format_is_a_400(self):
+        resp = self.client.post(self.list_url, {"body": "x", "body_format": "html"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("body_format", resp.data)
+
+    def test_markdown_refuses_remote_image_and_unsafe_links(self):
+        for body in (
+            "![x](https://evil.example/p.png)",
+            "![x](attachment:abc)",
+            "![x](attachment:0)",
+            "[click](javascript:alert(1))",
+            "[file](attachment:5)",
+            "<javascript:alert(1)>",
+            '<img src="x" onerror="alert(1)">',
+        ):
+            with self.subTest(body=body):
+                resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("body", resp.data)
+        self.assertFalse(CardComment.objects.exists())
+
+    def test_plain_comment_may_hold_the_same_text(self):
+        # Plain bodies render as text, so nothing in them is refused.
+        resp = self.client.post(self.list_url, {"body": "[click](javascript:alert(1))"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+    def test_edit_without_format_keeps_stored_format(self):
+        comment = CardComment.objects.create(
+            card=self.card, author=self.author, body="**a**", body_format="markdown",
+        )
+        resp = self.client.patch(self._detail_url(comment), {"body": "**b**"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        comment.refresh_from_db()
+        self.assertEqual((comment.body, comment.body_format), ("**b**", "markdown"))
+
+    def test_edit_can_change_format_only(self):
+        comment = CardComment.objects.create(card=self.card, author=self.author, body="same")
+        resp = self.client.patch(self._detail_url(comment), {"body": "same", "body_format": "markdown"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        comment.refresh_from_db()
+        self.assertEqual(comment.body_format, "markdown")
+        self.assertIsNotNone(comment.edited_at)
+
+    def test_edit_validates_against_the_stored_markdown_format(self):
+        comment = CardComment.objects.create(
+            card=self.card, author=self.author, body="ok", body_format="markdown",
+        )
+        resp = self.client.patch(self._detail_url(comment), {"body": "![x](https://e.example/a.png)"}, format="json")
+        self.assertEqual(resp.status_code, 400, resp.content)
+        comment.refresh_from_db()
+        self.assertEqual(comment.body, "ok")
+
+    def test_edit_rejects_unknown_format(self):
+        comment = CardComment.objects.create(card=self.card, author=self.author, body="x")
+        resp = self.client.patch(self._detail_url(comment), {"body": "y", "body_format": "rtf"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_markdown_mention_notifies(self):
+        # An escaped underscore is how the Markdown serializer writes a typed name.
+        resp = self.client.post(
+            self.list_url, {"body": "Thanks @ana.lee\\_2896.", "body_format": "markdown"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(Notification.objects.filter(recipient=self.mentioned).exists())
+
+    def test_mcp_output_carries_format(self):
+        from mcp_server.tools import _serialize_comment
+
+        comment = CardComment.objects.create(card=self.card, author=self.author, body="x", body_format="markdown")
+        self.assertEqual(_serialize_comment(comment)["body_format"], "markdown")
+
+
+class SignalContextTests(_Base):
+    """``comment_body_format`` is a documented key of the extension signal.
+
+    Pinned: docs/architecture/open-core-boundary.md lists it for enterprise
+    delivery backends, so removing or renaming it is a breaking change.
+    """
+
+    def test_mention_context_has_comment_body_format(self):
+        received = []
+
+        def _receiver(sender, notification, context, **kwargs):
+            received.append(context)
+
+        post_notification_created.connect(_receiver, dispatch_uid="t2896", weak=False)
+        self.addCleanup(post_notification_created.disconnect, dispatch_uid="t2896")
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(
+                self.list_url, {"body": "hi @ana.lee_2896", "body_format": "markdown"}, format="json",
+            )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(received)
+        self.assertEqual(received[0]["comment_body_format"], "markdown")
+        self.assertEqual(received[0]["source"], "comment")
+
+
+class DemoDescriptionTests(_Base):
+    BODIES = (
+        "[text](https://example.com)",
+        "<https://example.com>",
+        "![shot](https://example.com/a.png)",
+        "![shot](attachment:3)",
+        '<a href="https://example.com">x</a>',
+    )
+
+    def _patch(self, description):
+        self.client.force_authenticate(self.owner)
+        return self.client.patch(
+            f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/",
+            {"description": description}, format="json",
+        )
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_refuses_links_and_images(self):
+        for body in self.BODIES:
+            with self.subTest(body=body):
+                resp = self._patch(body)
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertEqual(resp.data["code"], "demo_read_only")
+                self.assertEqual(resp.data["detail"], "This is a shared demo — links and images can't be added here.")
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_allows_plain_text(self):
+        resp = self._patch("Just **words** and https://not-a-link-yet")
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_normal_install_accepts_all(self):
+        for body in self.BODIES:
+            with self.subTest(body=body):
+                resp = self._patch(body)
+                self.assertEqual(resp.status_code, 200, resp.content)
+
+
+class ImportTests(_Base):
+    def _import(self, comments):
+        cache.clear()
+        self.client.force_authenticate(self.owner)
+        exported = json.loads(self.client.get(f"/api/v1/boards/{self.board.id}/export/?format=json").content)
+        exported["cards"][0]["comments"] = comments
+        cache.clear()
+        upload = io.BytesIO(json.dumps(exported).encode())
+        upload.name = "board.json"
+        return self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+
+    def test_export_includes_format_and_round_trips(self):
+        CardComment.objects.create(card=self.card, author=self.author, body="**x**", body_format="markdown")
+        cache.clear()
+        self.client.force_authenticate(self.owner)
+        exported = json.loads(self.client.get(f"/api/v1/boards/{self.board.id}/export/?format=json").content)
+        self.assertEqual(exported["cards"][0]["comments"][0]["body_format"], "markdown")
+
+    def test_absent_format_imports_as_plain(self):
+        resp = self._import([{"author": "x", "body": "b"}])
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(CardComment.objects.get(card__board_id=resp.data["id"]).body_format, "plain")
+
+    def test_unknown_format_is_a_400(self):
+        resp = self._import([{"author": "x", "body": "b", "body_format": "html"}])
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertIn("body_format", resp.content.decode())
+
+    def test_markdown_attachment_ids_are_unmapped(self):
+        resp = self._import([{"author": "x", "body": "![s](attachment:4)", "body_format": "markdown"}])
+        self.assertEqual(resp.status_code, 201, resp.content)
+        comment = CardComment.objects.get(card__board=Board.objects.get(pk=resp.data["id"]))
+        self.assertEqual((comment.body, comment.body_format), ("![s](attachment:missing)", "markdown"))
+
+    def test_markdown_breaking_the_rules_imports_as_plain_text(self):
+        resp = self._import([{"author": "x", "body": "![s](https://e.example/a.png)", "body_format": "markdown"}])
+        self.assertEqual(resp.status_code, 201, resp.content)
+        comment = CardComment.objects.get(card__board_id=resp.data["id"])
+        self.assertEqual((comment.body, comment.body_format), ("![s](https://e.example/a.png)", "plain"))
+
+
+class RichTextUnitTests(SimpleTestCase):
+    def test_allowed_markdown(self):
+        self.assertEqual(markdown_body_errors("[a](https://x.example) [m](mailto:a@b.c) [h](#top) ![i](attachment:9)"), [])
+
+    def test_link_and_image_detection(self):
+        self.assertFalse(has_link_or_image("plain https://x.example and - [ ] task"))
+        self.assertTrue(has_link_or_image("[a](b)"))
+
+    def test_imported_comment_defaults(self):
+        self.assertEqual(imported_comment("x", None), ("x", "plain"))
+        self.assertEqual(imported_comment("x", "plain"), ("x", "plain"))

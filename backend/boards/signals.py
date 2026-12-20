@@ -87,13 +87,18 @@ swimlane_custom_field_value_changed = Signal()
 #               event, so without this a delivery backend would have to parse
 #               English out of ``verb``. Keys currently populated:
 #                 mentioned  → source ("comment"|"description"),
-#                              comment_id, comment_body (comment source only)
+#                              comment_id, comment_body, comment_body_format
+#                              (comment source only)
 #                 assigned   → previous_assignee_name; a checklist-item
 #                              assignment (#2196) adds checklist_item_id and
 #                              checklist_item_text
 #                 card_moved → from_column_name, to_column_name
 #                 due_soon   → due_date (ISO date string)
-#                 comment_added → comment_id, comment_body
+#                 comment_added → comment_id, comment_body, comment_body_format
+#               comment_body_format (#2896) is "plain" or "markdown": a markdown
+#               body may hold ``![alt](attachment:<id>)`` references, which are
+#               card attachment ids, never file URLs, so a backend that cannot
+#               resolve them shows the alt text.
 #                 webhook_disabled → subscription_id, reason (#863; never the
 #                              URL or any response from the receiver)
 #                 needs_reassignment → source ("needs_reassignment"; #3033,

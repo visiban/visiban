@@ -2037,6 +2037,12 @@ export interface CardComment {
   id: number;
   author: BoardUser | null;
   body: string;
+  /**
+   * How `body` renders (#2896). `"plain"`: text with @mentions, every comment from before 1.3 and
+   * any API client that names no format. `"markdown"`: written by the rich composer. Optional on
+   * write; an edit that omits it keeps the stored format.
+   */
+  body_format: "plain" | "markdown";
   created_at: string;
   updated_at: string;
   /**

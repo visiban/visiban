@@ -1672,6 +1672,26 @@ class CardComment(models.Model):
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
 
+    class BodyFormat(models.TextChoices):
+        """How ``body`` is rendered (#2896).
+
+        ``plain`` is every comment written before 1.3 and anything an API client
+        posts without naming a format: rendered as text with @mentions, exactly
+        as before. ``markdown`` is what the web composer writes: links, inline
+        images by ``attachment:<id>`` and mentions.
+        """
+        PLAIN = "plain", "Plain"
+        MARKDOWN = "markdown", "Markdown"
+
+    # db_default so an older release's INSERT (which names no format) still
+    # works during a rolling upgrade, and every existing row reads as plain.
+    body_format = models.CharField(
+        max_length=16,  # pragma: no mutate -- schema constant (migration-check)
+        choices=BodyFormat.choices,
+        default=BodyFormat.PLAIN,
+        db_default=BodyFormat.PLAIN,
+    )
+
     class Meta:
         db_table = "card_comments"
         ordering = ["created_at"]
