@@ -131,3 +131,28 @@ test.describe('dimension matrix shared filter (#2746)', () => {
     await context.close()
   })
 })
+
+// #3285: Matrix (so Show as, with Cards the only other mode) is offered only once the board has a dimension field.
+test.describe('Show as offers Matrix only with a dimension field (#3285)', () => {
+  test.use({ viewport: { width: 1600, height: 900 } })
+
+  test('a board with no dimension field has no Show as in View, and a ?layout=matrix link opens on Cards', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [] } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)
+    await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible()
+    // The View menu may not even be on screen (Cards is the only mode); if it is, it has no Show as.
+    const view = page.locator('[data-tour-step="view-menu"]')
+    if (await view.count()) await view.first().click()
+    await expect(page.getByTestId('show-mode')).toHaveCount(0)
+    await expect(page.getByTestId('dimension-matrix')).toHaveCount(0)
+  })
+
+  test('a board with a dimension field offers Matrix in Show as', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page, board)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.locator('[data-tour-step="view-menu"]').click()
+    await expect(page.getByTestId('show-mode')).toContainText('Matrix')
+  })
+})
