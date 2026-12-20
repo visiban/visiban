@@ -1062,7 +1062,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 
 A `"markdown"` body is checked on write (*since 1.3*, #2896) and refused with a `400` on `body` when it holds:
 
-- an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); the web app resolves it only against the same card's files, so an id from another card, or a removed file, shows a "Removed image" placeholder;
+- an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); a write whose id is not a file of this same card is refused with `400` on `body`, and the web app resolves it only against the same card's files, so a file removed later shows a "Removed image" placeholder;
 - a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target);
 - a raw HTML `<img>`, `<a>`, `<iframe>`, `<object>` or `<embed>` tag.
 

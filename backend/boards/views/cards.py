@@ -2358,7 +2358,7 @@ class CardViewSet(viewsets.ModelViewSet):
         denied = _annotation_denied(role)
         if denied is not None:
             return denied
-        serializer = CardCommentSerializer(data=request.data, context={"request": request})
+        serializer = CardCommentSerializer(data=request.data, context={"request": request, "card": card})
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             # Hold the card row for the whole write (#1587): a delete that
@@ -2536,7 +2536,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 {"detail": "You can only edit your own comments."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        serializer = CardCommentSerializer(comment, data=request.data, context={"request": request})
+        serializer = CardCommentSerializer(comment, data=request.data, context={"request": request, "card": card})
         serializer.is_valid(raise_exception=True)
         new_body = serializer.validated_data["body"]
         # #2896: omitted keeps the stored format (an older client's edit).

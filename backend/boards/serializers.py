@@ -3423,11 +3423,17 @@ class CardCommentSerializer(serializers.ModelSerializer):
         )
         body = attrs.get("body")
         if body is not None and body_format == CardComment.BodyFormat.MARKDOWN:
-            from .rich_text import markdown_body_errors
+            from .rich_text import foreign_attachment_ids, markdown_body_errors
 
             errors = markdown_body_errors(body)
             if errors:
                 raise serializers.ValidationError({"body": errors})
+            # An image may only name a file attached to THIS card. The view
+            # passes the card; a serializer built without one refuses any id.
+            if foreign_attachment_ids(body, self.context.get("card")):
+                raise serializers.ValidationError(
+                    {"body": ["Images can only show a file attached to this card."]}
+                )
         return attrs
 
 

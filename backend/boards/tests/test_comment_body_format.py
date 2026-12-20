@@ -20,12 +20,16 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
-from boards.models import Board, CardComment, Notification
-from boards.rich_text import has_link_or_image, imported_comment, markdown_body_errors
+from boards.models import Board, CardAttachment, CardComment, Notification
+from boards.rich_text import foreign_attachment_ids, has_link_or_image, imported_comment, markdown_body_errors
 from boards.signals import post_notification_created
 from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane, _make_user,
 )
+
+
+def _attach(card):
+    return CardAttachment.objects.create(card=card, file="attachments/x.png", filename="x.png", size=1)
 
 
 class _Base(TestCase):
@@ -61,7 +65,8 @@ class BodyFormatApiTests(_Base):
         self.assertEqual(CardComment.objects.get().body_format, "plain")
 
     def test_create_markdown(self):
-        body = "See [docs](https://example.com) ![shot](attachment:12) ![gone](attachment:missing)"
+        att = _attach(self.card)
+        body = f"See [docs](https://example.com) ![shot](attachment:{att.id}) ![gone](attachment:missing)"
         resp = self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertEqual(resp.data["body_format"], "markdown")
@@ -162,6 +167,71 @@ class BodyFormatApiTests(_Base):
 
         comment = CardComment.objects.create(card=self.card, author=self.author, body="x", body_format="markdown")
         self.assertEqual(_serialize_comment(comment)["body_format"], "markdown")
+
+
+class AttachmentSameCardTests(_Base):
+    """``attachment:<id>`` must name a file of the SAME card (threat model, #2887)."""
+
+    def setUp(self):
+        super().setUp()
+        other_card = _make_card(self.col, self.lane, title="Card B")
+        self.mine = _attach(self.card)
+        self.foreign = _attach(other_card)
+
+    def _post(self, body):
+        return self.client.post(self.list_url, {"body": body, "body_format": "markdown"}, format="json")
+
+    def test_same_card_and_missing_accepted(self):
+        resp = self._post(f"![a](attachment:{self.mine.id}) ![b](attachment:missing)")
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+    def test_other_cards_attachment_rejected_on_create(self):
+        resp = self._post(f"![a](attachment:{self.mine.id}) ![b](attachment:{self.foreign.id})")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("body", resp.data)
+        self.assertEqual(CardComment.objects.count(), 0)
+
+    def test_nonexistent_id_rejected(self):
+        self.assertEqual(self._post("![a](attachment:999999999)").status_code, 400)
+        self.assertEqual(self._post("![a](attachment:9223372036854775808)").status_code, 400)
+
+    def test_other_cards_attachment_rejected_on_patch(self):
+        comment = CardComment.objects.create(
+            card=self.card, author=self.author, body="ok", body_format="markdown",
+        )
+        resp = self.client.patch(
+            self._detail_url(comment), {"body": f"![a](attachment:{self.foreign.id})"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("body", resp.data)
+        resp = self.client.patch(
+            self._detail_url(comment), {"body": f"![a](attachment:{self.mine.id})"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_one_query_for_many_ids(self):
+        body = " ".join(f"![a](attachment:{self.mine.id + i})" for i in range(5))
+        with self.assertNumQueries(1):
+            foreign = foreign_attachment_ids(body, self.card)
+        self.assertEqual(foreign, [self.mine.id + i for i in range(1, 5)])
+
+    def test_serializer_without_card_refuses_any_id(self):
+        from boards.serializers import CardCommentSerializer
+
+        ser = CardCommentSerializer(data={"body": f"![a](attachment:{self.mine.id})", "body_format": "markdown"})
+        self.assertFalse(ser.is_valid())
+        ser = CardCommentSerializer(data={"body": "![a](attachment:missing)", "body_format": "markdown"})
+        self.assertTrue(ser.is_valid())
+
+    def test_viewer_still_forbidden(self):
+        viewer = _make_user("c2896_viewer")
+        _make_membership(self.board, viewer, "viewer")
+        self.client.force_authenticate(viewer)
+        self.assertEqual(self._post(f"![a](attachment:{self.foreign.id})").status_code, 403)
+
+    def test_non_member_still_404(self):
+        self.client.force_authenticate(_make_user("c2896_outsider"))
+        self.assertIn(self._post(f"![a](attachment:{self.mine.id})").status_code, (403, 404))
 
 
 class SignalContextTests(_Base):

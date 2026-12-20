@@ -87,6 +87,31 @@ def has_link_or_image(text: str) -> bool:
 
 
 _ATTACHMENT_REF_RE = re.compile(r"(!\[[^\]]*\]\(\s*<?)attachment:[1-9][0-9]{0,18}")
+_ATTACHMENT_ID_RE = re.compile(r"^attachment:([1-9][0-9]{0,18})$")
+
+
+def foreign_attachment_ids(body: str, card) -> list[int]:
+    """Ids in ``body`` that name no attachment of ``card`` (threat model on #2887).
+
+    ``attachment:<id>`` resolves to a file by id alone, so accepting an id from
+    another card would let a writer show (or probe for) a file they cannot
+    see. One query for all ids. A missing ``card`` has nothing to match against,
+    so every id is foreign (fail closed). ``attachment:missing`` is not an id.
+    """
+    from .models import CardAttachment
+
+    # Only image sources resolve a file; the same sources markdown_body_errors vets.
+    ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, _IMAGE_RE.findall(body)) if m}
+    if not ids:
+        return []
+    if card is None:
+        return sorted(ids)
+    # ids beyond bigint can never exist; filtering on them would raise.
+    candidates = {i for i in ids if i < 2**63}
+    found = set(
+        CardAttachment.objects.filter(pk__in=candidates, card=card).values_list("pk", flat=True)
+    )
+    return sorted(ids - found)
 
 
 def unmap_attachment_refs(body: str) -> str:
