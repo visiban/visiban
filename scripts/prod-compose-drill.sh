@@ -629,7 +629,7 @@ log "the first-run user journey works through nginx: login, forced change, board
 readiness_status() { # prints the "status" value of GET /api/health/readiness/, or "unreachable"
   local out
   out="$("${CURL[@]}" -m 5 "${BASE_URL}/api/health/readiness/" 2>/dev/null)" || { echo unreachable; return 0; }
-  sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p' <<<"${out}" | head -1
+  sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p;q' <<<"${out}"
 }
 wait_readiness() { # wait_readiness <want> <timeout-seconds> <label>
   local want="$1" budget="$2" label="$3" deadline got=""
