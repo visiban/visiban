@@ -171,6 +171,14 @@ describe("CommentBody image viewer", () => {
     expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 1");
   });
 
+  it("an image pending removal has no zoom cursor and its click falls through to the link (#3280)", () => {
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT]} hidden={new Set(["a42"])} />);
+    const link = screen.getByRole("link", { name: "shot" });
+    expect(link).not.toHaveClass("cursor-zoom-in");
+    expect(fireEvent.click(link)).toBe(true); // not default-prevented: opens in a new tab
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
   it("an image whose url is not http(s) renders without a link and clicking it opens nothing", () => {
     const bad: CardAttachment = { ...SHOT, url: "javascript:alert(1)" };
     render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[bad]} />);

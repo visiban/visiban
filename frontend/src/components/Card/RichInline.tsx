@@ -19,7 +19,7 @@ import { ATTACHMENT_SRC, NOT_INCLUDED_COPY, REMOVED_IMAGE_COPY } from "../../uti
  * focus returns to (#3279). The default resolves nothing: every image shows the placeholder.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
-export const InlineImageContext = createContext<{ attachments: CardAttachment[]; onOpen: (id: number) => void }>({
+export const InlineImageContext = createContext<{ attachments: CardAttachment[]; onOpen: (id: number) => void; hidden?: ReadonlySet<string> }>({
   attachments: [],
   onOpen: () => {},
 });
@@ -30,7 +30,7 @@ export const InlineImageContext = createContext<{ attachments: CardAttachment[];
  * included". The image box has a fixed height so the text below does not jump as it loads (#3268).
  */
 export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
-  const { attachments, onOpen } = useContext(InlineImageContext);
+  const { attachments, onOpen, hidden } = useContext(InlineImageContext);
   const match = src ? ATTACHMENT_SRC.exec(src) : null;
   const id = match && match[1] !== "missing" ? Number(match[1]) : null;
   const att = id === null ? undefined : attachments.find((a) => a.id === id);
@@ -47,7 +47,10 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
     );
   }
   const name = att.title || att.filename;
+  // A row pending removal is not in the viewer sequence: no zoom cursor, and the link falls through to a new tab.
+  const viewable = !hidden?.has(`a${att.id}`);
   const open = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!viewable) return;
     // Keep the real href so Ctrl/Cmd-click and middle-click open a tab; only a plain click opens the viewer.
     if (!isPlainLeftClick(e)) return;
     e.preventDefault();
@@ -68,7 +71,7 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
       {/* Reserved box: the height is known before the image loads, so nothing below shifts. */}
       <span className="block h-48 max-w-[360px]">
         {isSafeHttpUrl(fileHref(att)) ? (
-          <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block h-full cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+          <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className={`inline-block h-full ${viewable ? "cursor-zoom-in " : ""}focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>
             {img}
           </a>
         ) : img}
@@ -102,7 +105,7 @@ export function RichLink({ href, children }: { href?: string; children?: ReactNo
 // eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
 export function useInlineImageViewer(attachments: CardAttachment[], hidden?: ReadonlySet<string>) {
   const [viewerId, setViewerId] = useState<number | null>(null);
-  const context = useMemo(() => ({ attachments, onOpen: setViewerId }), [attachments]);
+  const context = useMemo(() => ({ attachments, onOpen: setViewerId, hidden }), [attachments, hidden]);
   const images = viewerImages(attachments, hidden);
   const viewerIndex = viewerId === null ? -1 : images.findIndex((a) => a.id === viewerId);
   const viewer = viewerIndex >= 0 ? (

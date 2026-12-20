@@ -456,7 +456,7 @@ export default function LinksAndFiles(props: Props) {
                         rel="noreferrer noopener"
                         {...(item.type === "attachment" ? { download: item.att.filename } : {})}
                         onClick={openImage ? (e) => { if (isPlainLeftClick(e)) { e.preventDefault(); e.currentTarget.focus(); openImage(); } } : undefined}
-                        className="text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                        className={`text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis${openImage ? " cursor-zoom-in" : ""}`}
                       >{itemTitle(item)}</a>
                     ) : itemTitle(item)}
                   </p>
