@@ -6724,6 +6724,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           // #975: the column menu's copy is role-specific, and Children mode draws no filters to tour.
           canManageColumns={isAdmin}
           showsFilters={!childrenMode}
+          showsGrid={!childrenMode && !matrixMode}
           // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
           canComment={roleCanComment(board.current_user_role) && !demoMode}
           hasOpenCard={selectedCard != null && selectedCard.id !== tourCardId}

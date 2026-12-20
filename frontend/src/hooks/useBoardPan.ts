@@ -28,8 +28,7 @@ const INTERACTIVE_CONTROL = [
  *   - It is also ignored when it comes from a card sheet/peek, any modal dialog
  *     or a `data-shortcut-scope` surface, so it presses the focused control.
  *   - It is ignored on a focused button or other control (INTERACTIVE_CONTROL),
- *     so Space presses it as Enter does (#2966), except on the onboarding
- *     tour's pan step, whose copy says to hold Space.
+ *     so Space presses it as Enter does (#2966).
  *   - mousedown suppresses dnd-kit via preventDefault + stopPropagation only
  *     while pan mode is active, so normal card drag-and-drop is unaffected.
  *   - Hit-area guard: elements with [data-no-pan] (column headers, swimlane

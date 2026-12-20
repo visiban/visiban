@@ -66,7 +66,7 @@ test.describe('onboarding tour refresh — desktop mouse (#975)', () => {
     const all = seen.map((s) => s.body).join(' ')
     expect(all).not.toMatch(/Pan the board|Hold Space/)
     expect(all).toContain('View sets how much each card shows: Comfortable, Standard, or Dense.')
-    expect(seen.find((s) => s.title === 'Column menu')!.body).toBe("Point at a column's name to show its ⋮ menu. It lets you rename the column, change its settings, or delete it.")
+    expect(seen.find((s) => s.title === 'Column menu')!.body).toBe("After the tour, point at a column's name to show its ⋮ menu. It lets you rename the column, change its settings, or delete it.")
     if (titles.includes('Filter to focus')) expect(all).toContain('Stale marks cards that have sat in one column too long.')
     await expect(page.getByTestId('onboarding-tour')).toBeHidden()
     await expect.poll(() => completions).toEqual([{ has_completed_tour: true }])
@@ -83,7 +83,7 @@ test.describe('onboarding tour refresh — 390px touch phone (#975, #3261)', () 
     const titles = seen.map((s) => s.title)
     expect(titles).toEqual(ORDER.filter((t) => titles.includes(t)))
     expect(titles).toEqual(expect.arrayContaining(['Your toolbar', 'Column menu', 'Add a card', 'Open a card', 'Every move is recorded']))
-    expect(seen.find((s) => s.title === 'Add a card')!.body).toBe('Tap + Add card under a lane to add a card there.')
+    expect(seen.find((s) => s.title === 'Add a card')!.body).toBe('After the tour, tap + Add card under a lane to add a card there.')
     for (const s of seen) {
       // "press and hold" is a touch gesture, not a key.
       expect(s.body, s.title).not.toMatch(/\bpress (?!and hold)|\bSpace\b|\bTab\b|\bEnter\b|keyboard/)

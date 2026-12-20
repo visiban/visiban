@@ -83,6 +83,8 @@ interface Props {
   canManageColumns?: boolean;
   /** The toolbar draws its filters; false in Children mode, which leaves the Filters step out (#975). */
   showsFilters?: boolean;
+  /** The board draws lanes, columns and cards; false in Children and Matrix mode, which drops the grid-bound steps (#975). */
+  showsGrid?: boolean;
 }
 
 /**
@@ -183,7 +185,7 @@ function TourTooltip({
   );
 }
 
-export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, showsFilters = true }: Props) {
+export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, showsFilters = true, showsGrid = true }: Props) {
   const phone = useIsPhoneViewport();
   // Built once: the step list (and so "Step N of M") does not change under the user mid-tour.
   const [steps] = useState(() => buildTourSteps({
@@ -191,6 +193,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
     canMoveCards,
     canManageColumns,
     showsFilters,
+    showsGrid,
     phone,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));

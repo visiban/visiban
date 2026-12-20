@@ -48,6 +48,12 @@ export interface TourStepOptions {
    * step is left out of the list there, and "Step N of M" counts only steps the board can show.
    */
   showsFilters?: boolean;
+  /**
+   * The board draws its lanes, columns and cards. Children and Matrix mode draw none of them, so the lane, column
+   * menu, add-card, open-card and comment steps are left out and "Step N of M" stays true. Add-card is also left out
+   * only for these modes: whether an empty addable cell exists is not known where the list is built.
+   */
+  showsGrid?: boolean;
 }
 
 /**
@@ -62,7 +68,7 @@ export interface TourStepOptions {
  *
  * #3261: on a touch screen or a phone there is no keyboard to press, so no step names a key there.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, showsFilters = true }: TourStepOptions): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, showsFilters = true, showsGrid = true }: TourStepOptions): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
   const keys = !coarsePointer && !phone;
   const steps: TourStep[] = [
@@ -71,9 +77,9 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "toolbar",
       selector: '[data-tour-step="toolbar"]',
       title: "Your toolbar",
-      body: "Board, Summary, and Analytics start this row: each is a different view of the same work. When you scroll down, they fold into Board ▾. Further along, View sets how much each card shows: Comfortable, Standard, or Dense.",
+      body: `Board, Summary, and Analytics start this row: each is a different view of the same work. ${phone ? "" : "When you scroll down, they fold into Board ▾. "}Further along, View sets how much each card shows: Comfortable, Standard, or Dense.`,
     },
-    {
+    ...(showsGrid ? [{
       // #3183: the former "Collapse lanes" step folded in here; the chevron sits inside the lane label. #3124: Collapse
       // all, lane sort and Go to lane have one home, the toolbar's Lanes menu, so the step names it.
       id: "swimlane",
@@ -87,20 +93,21 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "column-menu",
       selector: '[data-tour-step="column-menu"]',
       title: "Column menu",
-      body: `${phone ? `${canManageColumns ? "Column actions" : "Column details"}, at the top of each column,` : coarsePointer ? "The ⋮ next to a column's name" : "Point at a column's name to show its ⋮ menu. It"} ${canManageColumns ? "lets you rename the column, change its settings, or delete it." : "opens the column's details."}`,
-    },
-    ...(canMoveCards
+      // The tour shield catches every pointer event, so the copy says what to do after the tour (#975).
+      body: `${phone ? `After the tour, tap ${canManageColumns ? "Column actions" : "Column details"} at the top of a column. It` : coarsePointer ? "After the tour, tap the ⋮ next to a column's name. It" : "After the tour, point at a column's name to show its ⋮ menu. It"} ${canManageColumns ? "lets you rename the column, change its settings, or delete it." : "opens the column's details."}`,
+    }] satisfies TourStep[] : []),
+    ...(showsGrid && canMoveCards
       ? [{
           // #975 (#962): the empty-cell affordance; on a phone, a lane's + Add card.
           id: "add-card",
           selector: '[data-tour-step="add-card"]',
           title: "Add a card",
           body: phone
-            ? "Tap + Add card under a lane to add a card there."
-            : `${click} any empty cell to add a card there.${keys ? " With the keyboard, Tab to the cell and press Enter to start typing." : ""}`,
+            ? "After the tour, tap + Add card under a lane to add a card there."
+            : `After the tour, ${click.toLowerCase()} any empty cell to add a card there.${keys ? " With the keyboard, Tab to the cell and press Enter to start typing." : ""}`,
         } satisfies TourStep]
       : []),
-    canComment
+    ...(!showsGrid ? [] : [canComment
       ? {
           id: "open-card",
           selector: CARD_SELECTOR,
@@ -108,7 +115,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           body: `Open a card to see its details, comments, and history. Opening a card changes nothing.${canMoveCards ? ` To change its status, ${phone ? TOUR_MOVE_PHONE : coarsePointer ? TOUR_MOVE_TOUCH : TOUR_MOVE_MOUSE}.` : ""}`,
           opensCard: true,
           shield: true,
-        }
+        } satisfies TourStep
       : {
           id: "open-card",
           selector: CARD_SELECTOR,
@@ -116,8 +123,8 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           // The spotlit card is inert during the tour, so the copy says what to do after it, not a bare "Click".
           body: `After the tour, ${click.toLowerCase()} any card to see its details, comments, and history. Opening a card changes nothing, so look around freely.`,
           shield: true,
-        },
-    ...(canComment
+        } satisfies TourStep]),
+    ...(showsGrid && canComment
       ? [{
           id: "comment-composer",
           selector: COMPOSER_SELECTOR,
@@ -144,7 +151,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       id: "history",
       selector: '[data-tour-step="history"]',
       title: "Every move is recorded",
-      body: "Activity shows the latest moves, and its Full history button opens every card move on this board. While the board shows Live, changes from your teammates appear as they happen.",
+      body: `Activity shows the latest moves, and its Full history button opens every card move on this board.${phone ? "" : " While the board shows Live, changes from your teammates appear as they happen."}`,
     },
   ];
   return steps;

@@ -701,26 +701,26 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
     const steps = buildTourSteps(all[0])
     const body = (id: string) => steps.find((s) => s.id === id)!.body
     expect(body('swimlane')).toMatch(/press C while hovering it/)
-    expect(body('add-card')).toBe('Click any empty cell to add a card there. With the keyboard, Tab to the cell and press Enter to start typing.')
+    expect(body('add-card')).toBe('After the tour, click any empty cell to add a card there. With the keyboard, Tab to the cell and press Enter to start typing.')
     expect(body('filters')).toMatch(/; press F to show or hide the filter bar\.$/)
     expect(body('comment-composer')).toMatch(/type here and press Enter/)
   })
 
   it('touch copy: Tap, the Comment button, and on a phone the lane\'s + Add card', () => {
     const body = (o: Parameters<typeof buildTourSteps>[0], id: string) => buildTourSteps(o).find((s) => s.id === id)!.body
-    expect(body({ ...all[0], coarsePointer: true }, 'add-card')).toBe('Tap any empty cell to add a card there.')
-    expect(body({ ...all[0], phone: true }, 'add-card')).toBe('Tap + Add card under a lane to add a card there.')
+    expect(body({ ...all[0], coarsePointer: true }, 'add-card')).toBe('After the tour, tap any empty cell to add a card there.')
+    expect(body({ ...all[0], phone: true }, 'add-card')).toBe('After the tour, tap + Add card under a lane to add a card there.')
     expect(body({ ...all[0], coarsePointer: true }, 'comment-composer')).toMatch(/type here and tap Comment/)
     expect(body({ ...all[0], coarsePointer: true }, 'filters')).toMatch(/narrow the board in one tap\./)
   })
 
   it('the column menu says what the admin menu does, and what a member\'s opens', () => {
     const body = (o: Parameters<typeof buildTourSteps>[0]) => buildTourSteps(o).find((s) => s.id === 'column-menu')!.body
-    expect(body({ ...all[0] })).toBe("Point at a column's name to show its ⋮ menu. It lets you rename the column, change its settings, or delete it.")
-    expect(body({ ...all[1] })).toBe("Point at a column's name to show its ⋮ menu. It opens the column's details.")
-    expect(body({ ...all[0], coarsePointer: true })).toBe("The ⋮ next to a column's name lets you rename the column, change its settings, or delete it.")
-    expect(body({ ...all[0], phone: true })).toBe('Column actions, at the top of each column, lets you rename the column, change its settings, or delete it.')
-    expect(body({ ...all[1], phone: true })).toBe("Column details, at the top of each column, opens the column's details.")
+    expect(body({ ...all[0] })).toBe("After the tour, point at a column's name to show its ⋮ menu. It lets you rename the column, change its settings, or delete it.")
+    expect(body({ ...all[1] })).toBe("After the tour, point at a column's name to show its ⋮ menu. It opens the column's details.")
+    expect(body({ ...all[0], coarsePointer: true })).toBe("After the tour, tap the ⋮ next to a column's name. It lets you rename the column, change its settings, or delete it.")
+    expect(body({ ...all[0], phone: true })).toBe('After the tour, tap Column actions at the top of a column. It lets you rename the column, change its settings, or delete it.')
+    expect(body({ ...all[1], phone: true })).toBe("After the tour, tap Column details at the top of a column. It opens the column's details.")
   })
 
   it('explains Stale in plain words and uses none of the 1.3 jargon', () => {
@@ -733,6 +733,29 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
 
   it('leaves Filters out when the toolbar draws none (Children mode)', () => {
     expect(buildTourSteps({ ...all[0], showsFilters: false }).map((s) => s.id)).not.toContain('filters')
+  })
+
+  it('Children and Matrix mode keep only steps with a target, and the numbering stays contiguous (#975)', () => {
+    const matrix = buildTourSteps({ ...all[0], showsGrid: false })
+    expect(matrix.map((s) => s.id)).toEqual(['toolbar', 'filters', 'history'])
+    const children = buildTourSteps({ ...all[0], showsGrid: false, showsFilters: false })
+    expect(children.map((s) => s.id)).toEqual(['toolbar', 'history'])
+    for (const steps of [matrix, children]) {
+      const ids = steps.map((s) => s.id)
+      for (const gone of ['swimlane', 'column-menu', 'add-card', 'open-card', 'comment-composer']) expect(ids).not.toContain(gone)
+      expect(steps.map((_, i) => `Step ${i + 1} of ${steps.length}`).at(-1)).toBe(`Step ${steps.length} of ${steps.length}`)
+    }
+  })
+
+  it('a phone never hears about Board ▾ or Live, which it does not draw; other devices still do', () => {
+    const phone = buildTourSteps({ ...all[0], phone: true })
+    const text = (steps: ReturnType<typeof buildTourSteps>, id: string) => steps.find((s) => s.id === id)!.body
+    expect(text(phone, 'toolbar')).not.toMatch(/Board ▾|scroll/)
+    expect(text(phone, 'toolbar')).toBe('Board, Summary, and Analytics start this row: each is a different view of the same work. Further along, View sets how much each card shows: Comfortable, Standard, or Dense.')
+    expect(text(phone, 'history')).not.toMatch(/Live/)
+    const desktop = buildTourSteps(all[0])
+    expect(text(desktop, 'toolbar')).toMatch(/fold into Board ▾/)
+    expect(text(desktop, 'history')).toMatch(/While the board shows Live/)
   })
 })
 
