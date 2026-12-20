@@ -172,6 +172,39 @@ _IMPORT_EXPORT_TESTS = (
     "test_import_export_mutation_gaps_2770.py",
     # #2770: kills the ASGI export path mutant (`body = None`, 3034); fast.
     "test_export_csv_stream_2585.py",
+    # #3277: the 1.3 import/export suites the list above predates (members #1441, card cap #3164,
+    # size limit #3166, computed values #2856, parity registry #2973, board settings #2761,
+    # CSV type inference #1527, ...). Their code was measured against none of them, so the
+    # weekly run counted every mutant they kill as a survivor.
+    "test_computed_values_export_import_2856.py",
+    "test_dimension_plans_templates_csv_2715.py",
+    "test_enterprise_import_guards_1753.py",
+    "test_entry_requirements_export_import_1923.py",
+    "test_export_deleted_history_2581.py",
+    "test_export_filename_timestamp_2440.py",
+    "test_export_import_parity_2973.py",
+    "test_export_ordering_2774.py",
+    "test_export_relations_history_2413.py",
+    "test_import_board_counts.py",
+    "test_import_bounded_work_2629.py",
+    "test_import_card_cap_3164.py",
+    "test_import_card_created_at.py",
+    "test_import_card_positions_2577.py",
+    "test_import_comment_attribution.py",
+    "test_import_csv_field_type_inference_1527.py",
+    "test_import_envelope_1903.py",
+    "test_import_export_board_settings_2761.py",
+    "test_import_export_parent_settings_2454.py",
+    "test_import_export_stages_1921.py",
+    "test_import_response_schemas_1870.py",
+    "test_import_schema_1792.py",
+    "test_import_shift_deleted_history_2580.py",
+    "test_import_size_limit_3166.py",
+    "test_import_skipped_assignees_2198.py",
+    "test_member_export_import_1441.py",
+    "test_setting_audit_import_and_column_2967.py",
+    # #3277: size-message and allowed-priorities survivors of the 1.3 import code; no database.
+    "test_import_export_mutation_gaps_3277.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
