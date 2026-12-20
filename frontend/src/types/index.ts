@@ -3386,6 +3386,22 @@ export interface ImportSummary {
   inferred_field_types?: ImportInferredFieldType[];
   /** JSON import with `import_members: true` only (#1441). Absent otherwise. */
   members?: ImportMemberCounts;
+  /** Files and references (#2897). Present only for an archive import or a file that
+   *  lists files or references it could not keep; absent otherwise and on older servers. */
+  files?: ImportFilesSummary;
+}
+
+/** `import_summary.files` (#2897): what an import did with the file's attachments and references. */
+export interface ImportFilesSummary {
+  /** Files stored from the archive. */
+  imported: number;
+  /** Files the file listed but did not carry (a plain JSON export, or a file missing from the
+   *  archive); each inline place shows "File not included". */
+  skipped: number;
+  /** Bytes stored, counted against the importer's daily allowance. */
+  bytes: number;
+  /** References left out because their URL was not http, https or mailto. */
+  references_skipped: number;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.

@@ -643,6 +643,25 @@ describe('formatImportSkipped (#119)', () => {
     )
   })
 
+  it('reports files and links an import could not keep in their own sentences (#2897)', () => {
+    const files = (skipped: number, references_skipped: number): ImportSummary => ({
+      ...summaryOf({ cards: 2 }),
+      files: { imported: 0, skipped, bytes: 0, references_skipped },
+    })
+    expect(formatImportSkipped(files(1, 0))).toBe(
+      'Board imported. 1 file was not in this export; its place shows \u201cFile not included\u201d. Skipped: 2 cards.',
+    )
+    expect(formatImportSkipped(files(3, 2))).toBe(
+      'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d. '
+        + '2 links were left out: their addresses were not web or email links. Skipped: 2 cards.',
+    )
+    expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 0, skipped: 0, bytes: 0, references_skipped: 1 } })).toBe(
+      'Board imported. 1 link was left out: its address was not a web or email link.',
+    )
+    expect(formatImportSkipped({ ...summaryOf({}), files: { imported: 5, skipped: 0, bytes: 9, references_skipped: 0 } })).toBeNull()
+    expect(hasImportSkips({ ...summaryOf({}), files: { imported: 0, skipped: 2, bytes: 0, references_skipped: 0 } })).toBe(true)
+  })
+
   it('reports unmatched assignees in their own sentence, ahead of the skipped list (#2198)', () => {
     expect(formatImportSkipped(summaryOf({ assignees: 1 }))).toBe(
       "Board imported. 1 assignee didn't match a user and was left unassigned.",
@@ -746,6 +765,67 @@ describe('ImportSkippedToast (#119)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('reports files the export did not carry, and stays until dismissed (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 0, skipped: 3, bytes: 0, references_skipped: 0 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(0) })
+      const text = 'Board imported. 3 files were not in this export; their places show \u201cFile not included\u201d.'
+      expect(screen.getByRole('status')).toHaveTextContent(text)
+      expect(screen.getByTestId('import-notice')).toHaveTextContent(text)
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a skipped link alone also keeps the notice up (#2897)', () => {
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(
+        <ImportSkippedToast
+          summary={{
+            ...summary,
+            skipped: { ...summary.skipped, label_refs: 0 },
+            files: { imported: 2, skipped: 0, bytes: 10, references_skipped: 1 },
+          }}
+          onDismiss={onDismiss}
+        />,
+      )
+      act(() => { vi.advanceTimersByTime(60000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+      expect(screen.getByTestId('import-notice')).toHaveTextContent('1 link was left out')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an archive that kept every file raises nothing', () => {
+    renderNotice(
+      <ImportSkippedToast
+        summary={{
+          ...summary,
+          skipped: { ...summary.skipped, label_refs: 0 },
+          files: { imported: 4, skipped: 0, bytes: 100, references_skipped: 0 },
+        }}
+        onDismiss={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('import-notice')).toBeNull()
   })
 
   it('raises nothing when nothing was skipped', () => {
