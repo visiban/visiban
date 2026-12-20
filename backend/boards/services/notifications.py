@@ -4,9 +4,9 @@ Why a funnel exists at all
 --------------------------
 Before #356 notification rows were created at six independent call sites, three
 of them with ``bulk_create``. ``bulk_create`` does not send ``post_save``, so
-there was no single point a delivery backend could hook — and the enterprise
-repo needs exactly that (enterprise #34 attaches Slack/Teams/webhook delivery
-to ``post_notification_created`` without editing an OSS file). Routing every
+there was no single point a delivery backend could hook — and an additional
+channel needs exactly that (it attaches to ``post_notification_created``
+without editing an OSS file). Routing every
 site through this module is what makes that extension point complete rather
 than complete-for-four-of-six-events, which is the kind of hole that gets filed
 as a bug against a contract this repo cannot grep.
