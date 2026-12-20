@@ -2,10 +2,7 @@
 
 ## Personas
 
-- **Maya** (Project Manager, mid-size team): plans sprints, monitors progress, needs at-a-glance status across multiple simultaneous workstreams. Values: speed and overview. Pain: too many context switches, can't see the whole picture in one place.
-- **Jordan** (Senior Engineer, power user): lives in the board all day, uses keyboard shortcuts, relies on the audit trail for incident retrospectives. Values: accuracy, keyboard nav, full history. Pain: anything that interrupts flow or hides information.
-- **Sam** (Designer, occasional user): checks in a few times a week to update card status and add notes. Values: intuitive UI that requires no training. Pain: features that assume daily familiarity.
-- **Alex** (IT Admin): provisions users, manages SSO, monitors usage, handles onboarding. Values: control, visibility, low maintenance. Pain: anything requiring manual intervention at scale.
+The persona roster, grounding tiers, tensions and scope guards live in [`.claude/personas.md`](.claude/personas.md). Core roles: Operations / Pipeline Manager, Process and Compliance Owner, IT / Security Admin, Overlay Specialist, Practitioner, Occasional Participant, Approver, Requester. Legacy names (Maya, Jordan, Sam, Alex) resolve through its alias table.
 
 ---
 

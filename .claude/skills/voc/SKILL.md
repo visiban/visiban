@@ -10,14 +10,11 @@ You are running a structured Voice of Customer (VoC) review. Your job is to eval
 
 ## Arguments
 
-`$ARGUMENTS` — a description of the feature or change to evaluate. If `all` is the first word, evaluate from all four personas. Otherwise, evaluate only from the personas named (e.g. `jordan sam`).
+`$ARGUMENTS` — a description of the feature or change to evaluate. If `all` is the first word, evaluate from the 8 core personas. Otherwise, evaluate only from the personas named by handle (e.g. `practitioner approver`); retired names (Maya, Jordan, Sam, Alex) are accepted through the alias table in `.claude/personas.md`. With no names, choose the personas the feature touches (typically 4-6) and say which were chosen and why.
 
-## Personas (from CLAUDE.md)
+## Personas
 
-- **Maya** (Project Manager, mid-size team): plans sprints, monitors progress, needs at-a-glance status across multiple simultaneous workstreams. Values: speed and overview. Pain: too many context switches, can't see the whole picture in one place.
-- **Jordan** (Senior Engineer, power user): lives in the board all day, uses keyboard shortcuts, relies on the audit trail for incident retrospectives. Values: accuracy, keyboard nav, full history. Pain: anything that interrupts flow or hides information.
-- **Sam** (Designer, occasional user): checks in a few times a week to update card status and add notes. Values: intuitive UI that requires no training. Pain: features that assume daily familiarity.
-- **Alex** (IT Admin): provisions users, manages SSO, monitors usage, handles onboarding. Values: control, visibility, low maintenance. Pain: anything requiring manual intervention at scale.
+Read `.claude/personas.md` before running the panel: it holds the roster, each persona's criteria, hard NOs, grounding tier, the cross-persona tensions and the scope guards. Do not restate or invent personas here. Respect the scope guards (no Gantt, sprints, resource capacity planning or exec/portfolio dashboards) and do not soften findings for the anti-personas.
 
 ## What to do
 
@@ -51,5 +48,7 @@ After all personas, produce a summary section:
 
 - Score 1–10: 1 = actively harmful, 5 = neutral/acceptable, 10 = delightful
 - A 🔴 blocker means the feature as described would frustrate or fail this persona in a significant way
-- Be honest — do not inflate scores. A feature that benefits Maya but confuses Sam should show that split
+- Be honest — do not inflate scores. A feature that benefits one persona but confuses another should show that split
+- Every 🔴 blocker carries a falsification line (what observation would show it wrong)
+- Scores and the average are modeled estimates, never user research and never a decision
 - Keep each section concise — this report feeds directly into the architect review prompt

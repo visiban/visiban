@@ -17,7 +17,7 @@ argument-hint: "<feature, page, endpoint, or flow>"
 Answer the question "should this still exist?" about a surface that already ships.
 
 Ported from Blueprint (`macrodream/blueprint`, `.claude/skills/sunset-check/`) and adapted
-to Visiban: personas come from the root `CLAUDE.md`, decisions live in
+to Visiban: personas come from `.claude/personas.md`, decisions live in
 `docs/adr/`, and the reversibility check is the *Backward
 compatibility* section of `CLAUDE.md`. This skill decides **whether** a surface should go;
 it does not scan for deprecations whose removal window has already closed.
@@ -129,7 +129,7 @@ either.** On a young product you have neither. Record E0 honestly.
 
 ## Step 2 — Convene the panel with the question inverted
 
-One sub-agent per relevant persona from the root `CLAUDE.md` (Maya, Jordan, Sam, Alex), run
+One sub-agent per relevant persona from `.claude/personas.md` (8 core roles; choose the ones the surface touches), run
 in parallel, each handed its persona entry and the Step 0 findings as fact. The question is
 **not** "would you use this?" It is:
 
@@ -137,7 +137,7 @@ in parallel, each handed its persona entry and the Step 0 findings as fact. The 
 
 Every persona whose workflow could plausibly touch the surface participates, plus any
 persona who carries the **trust cost** of an oversold claim — they feel a removal as an
-upgrade surprise. Alex usually carries that cost for anything an admin configured.
+upgrade surprise. The IT / Security Admin usually carries that cost for anything an admin configured.
 
 Each returns exactly this shape:
 
@@ -208,7 +208,7 @@ should have concluded at Step 0 that there was no question here.
 
 ```
 > **Simulated panel — not user research.** Every persona verdict below is a language model
-> reasoning from the composite personas in the root CLAUDE.md. No user was interviewed,
+> reasoning from the composite personas in .claude/personas.md. No user was interviewed,
 > surveyed, or observed. Scores are predicted removal cost, not measured sentiment.
 > **A simulated panel does not authorize a removal.** This is a recommendation to a human.
 > **Evidence tier:** <E0 | E1 | E2 | E3> — <what each Step 1 source returned>

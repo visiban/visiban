@@ -17,8 +17,8 @@ argument-hint: "<merged MR, page, or feature name> [--calibrate]"
 # VoC Audit — Persona Review of Shipped Surfaces
 
 Ported from Blueprint (`macrodream/blueprint`, `.claude/skills/voc-audit/`) and adapted to
-Visiban: personas come from the *Personas* section of the root `CLAUDE.md` (Maya, Jordan,
-Sam, Alex — `.claude/personas.md` does not exist here), and Visiban's `/voc` does not post
+Visiban: personas come from `.claude/personas.md` (the 8 core roles plus context-specific
+personas; the root `CLAUDE.md` points there), and Visiban's `/voc` does not post
 its panels to the tracker, so `--calibrate` finds predictions where they were written down.
 
 ## What this produces, and what it is not
@@ -63,7 +63,7 @@ Record what you actually read, file by file.
 ## Step 2 — Choose the personas that can reach this surface
 
 **Seat personas by reachability, not by role plausibility.** The failure mode: seating all
-four because the surface is "user-facing", when Alex never opens a board and Sam visits
+of them because the surface is "user-facing", when the IT / Security Admin never opens a board and the Occasional Participant visits
 twice a week. Those personas then mark their criteria N/A *and* drag the average down —
 the panel reports a low number that means "wrong audience", not "bad surface".
 
@@ -269,7 +269,7 @@ append-only. The change goes through a branch and MR like any other file. Entry 
 
 | Persona | Prediction | Falsification line | Outcome | Evidence |
 |---|---|---|---|---|
-| Maya | ... | ... | confirmed | #NNNN |
+| Practitioner | ... | ... | confirmed | #NNNN |
 
 Hit rate (confirmed ÷ (confirmed + refuted)): <x/y, or "n/a — no scored rows">
 Notes: <a persona that mispredicted this class of question, so later panels weight it down>
