@@ -299,9 +299,14 @@ Imported history rows (JSON movement `moved_by`, activity `actor`) and imported
 comments (JSON comment `author`, Trello comment authors) aren't resolved at
 all, inside the pool or out of it: each row is recorded under the importer and
 keeps the source's name as text in `imported_from_username` (#1675, #1702),
-which the timeline, comment list, History view and exports display. A new import
-path that writes history rows or comments applies the same rule rather than
-linking them to accounts.
+which the timeline, comment list, History view and exports display. Since 1.3
+(#2897) the same holds for the file rows an import writes: a `CardAttachment`
+from an archive import (`uploaded_by`) and a `CardReference` from a JSON,
+archive or Trello import (`created_by`) are the importer's, with the file's name
+in `imported_from_username`, even when that name matches a visible user (pinned
+by `boards/tests/test_import_user_scope.py` `ImportFileRowsUserScope2897Tests`).
+A new import path that writes history rows, comments, attachments or references
+applies the same rule rather than linking them to accounts.
 
 Card assignees follow a separate scope (#1716). The assignable set for a board is its owner, users with `can_access_all_content`, and members whose resolved role isn't viewer. The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row alone (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member), and a group-inherited role (nearest ancestor group, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable. The effective member set used for notification recipients follows the same ladder, so an out-of-enum row grants no recipient status either. REST card create and update and the MCP `create_card` and `update_card` username lookup all use this set (`_get_assignable_member_ids`); so does Add child's server-chosen assignee (a swimlane's default team, #2211), through `boards/services/swimlane_team.py` `assignable_boards_by_member`, which applies the same ladder per member and re-checks that the member is active and a member of the board. The team is first filtered to people still listed as non-viewers on the parent (lane) board (`listed_team_ids`, the team write's own rule), because a stored team is not rewritten when a member is demoted or loses access without a removal, and because the JSON import (#2761) stores default-team rows for people it matched in the visible-user pool who are not (yet) on the new board; and a request's `expected_assignee_id` that no longer matches the pick creates the child unassigned, never assigned to someone else.
 
@@ -1211,7 +1216,8 @@ comments, import with files) each add a new surface.
 | Surface | Entry point | Enforcement |
 |---|---|---|
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `storage_budget.storage_budget_refusal(board.id, file.size)` after `lock_card_for_write` and `_attachment_quota_error`; a refusal is `400` with `StorageBudgetRefusal.as_body()` |
-| Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Stores no files today: imports create no `CardAttachment` rows. An import that stores files must call the helper per file |
+| Board import with files (archive) | `boards/views/import_export.py` `BoardImportExportMixin._import_archive` / `_import_json`, `boards/services/board_archive.py` | Since #2897: after the per-card quotas, `storage_budget_refusal(board.pk, stored_bytes)` once for the whole archive inside the import's `transaction.atomic()`, then `board_archive.charge_daily_allowance` (per-user rolling 24 h, its own advisory lock); a refusal stores nothing and the files already written are removed in `finally` |
+| Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Store no files: a JSON file's attachment entries without an archive are skipped, CSV and Trello create no `CardAttachment` rows |
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Exempt: site admins only (staff-only, loopback-by-default surface), like the per-card caps (#2007, #2376) |
 | Management commands | `boards/management/commands/seed_demo_data.py`, `benchmark.py` | Exempt: operator-run, no user-supplied bytes |

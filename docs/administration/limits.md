@@ -38,6 +38,34 @@ A native CSV import also caps distinct label names at 1,000, distinct `Assignee`
 - **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, plus 10 MB.
 - The application server (daphne) and the web client set no request timeout of their own.
 
+### Import with files
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+An [import with files](../features/export-import.md#export-with-files) (a `.zip`) is checked while it is read, before anything is stored, and runs inside the request. Each limit is refused with its own `code` (`400` unless noted), and the import creates nothing.
+
+| Variable | Description | Default | Hard ceiling | Refused with |
+|---|---|---|---|---|
+| **`IMPORT_ARCHIVE_MAX_BYTES`** | Largest `.zip`, in bytes | `268435456` (256 MiB) | 256 MiB | `archive_too_large` |
+| **`IMPORT_ARCHIVE_MAX_ENTRIES`** | Most entries in the zip | `5000` | 5,000 | `archive_too_many_entries` |
+| **`IMPORT_USER_DAILY_BYTES`** | File bytes one user may import in a rolling 24 hours; `0` turns it off | `1073741824` (1 GiB) | — | `import_daily_limit` |
+
+The hard ceiling is in code: a larger value is read as the ceiling. Fixed in code, not settings:
+
+| Limit | Value | Refused with |
+|---|---|---|
+| One file | `MAX_UPLOAD_SIZE_BYTES` (10 MB by default) | `archive_file_too_large` |
+| All files, uncompressed, counted while reading | 1 GiB | `archive_uncompressed_too_large` |
+| Compression ratio of any entry | 100:1 | `archive_compression_ratio` |
+| `board.json` | 64 MiB | `archive_board_json_too_large` |
+| Archive imports running at once, per site | 2 | `429 import_busy`, with `Retry-After: 60` |
+
+Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsafe_entry`), a file whose SHA-256 does not match the manifest (`archive_checksum_mismatch`), a missing or unreadable `board.json` or `manifest.json`, or a newer `format_version` (`archive_invalid`), and a file the upload type check refuses (`archive_file_refused`). The [attachment limits](#attachment-limits) per card, per board and per site apply to the whole archive, with their own codes, before any file is written. Files written by an import that then fails are removed in the same request.
+
+- Helm: `backend.settings.importArchiveMaxBytes`, `importArchiveMaxEntries`, `importUserDailyBytes`.
+- **Proxies:** the bundled nginx (Compose) allows `266M` on `/api/v1/boards/import/` only; every other path keeps `35M`. Helm derives the import path's limit (frontend nginx and the ingress `proxy-body-size`) from `importArchiveMaxBytes` plus 10 MB. Your own proxy must allow `IMPORT_ARCHIVE_MAX_BYTES` plus 10 MB on that path, and wait long enough: the bundled nginx allows 300 seconds there.
+- **Export with files** is capped at the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, so it can always be imported again; over the cap it is refused with `export_too_large`, never truncated. It has its own rate limit (`board_export_files`, 5 per hour per user).
+
 ## Attachment limits
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

@@ -1,6 +1,6 @@
 # Export and import boards
 
-Download a board as CSV or JSON, or create a board from a file.
+Download a board as CSV, JSON or a zip with its files, or create a board from a file.
 
 **Why it matters:** it is how you back up a board, analyze it elsewhere, or move it to another instance.
 
@@ -11,7 +11,8 @@ Download a board as CSV or JSON, or create a board from a file.
 Choose **Export board** in the **Board actions ⋮** menu in the board header (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
 
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
-- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the last column, **Sub-column**, names the [sub-column](sub-columns.md) a card is in (empty for a column without any); CSV import ignores it. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
+- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the column **Sub-column** names the [sub-column](sub-columns.md) a card is in (empty for a column without any), and the last column, **References**, lists the card's references as `title <url>`, separated by `; `. CSV import ignores both: it creates no references.
+- **Include files (zip)** <span class="vb-version" title="Added in 1.3">1.3+</span> — the JSON export plus every attachment file, as one `.zip`. Tick **Include files (zip)** in the export dialog, which shows how many files and how much data that is. Use it to move a board with its screenshots and documents to another instance. See [Export with files](#export-with-files). Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
 
 !!! note "Parent/child links are not exported"
     JSON export carries the board's parent and child names and the **Cards on this board can have children** setting, but not the links between cards. It also leaves out planned children (their needed-at column and planned release date), the record of removed links and the board's default child board. See [Import](#import) for what a restored board looks like. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are exported.
@@ -24,12 +25,25 @@ Below the threshold, **Export board** is not in the menu and direct API calls re
 
 - `GET /api/v1/boards/{id}/export/` — CSV
 - `GET /api/v1/boards/{id}/export/?format=json` — JSON
+- `GET /api/v1/boards/{id}/export/?format=zip` — JSON with files (1.3+); `&estimate=true` returns the file count and size instead
 
 #### Export audit history
 
-Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json`, or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
+Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json` / `zip`, or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), whether files were included and, if so, how many and how many bytes (1.3+), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
 
 This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** in Visiban Enterprise, which records administrative activity across the whole instance.
+
+#### Export with files
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+An export with files is a `.zip` holding `board.json` (the same JSON export, with each card's references and file details), `manifest.json` (`format_version`, and the size and SHA-256 of each file) and one `files/<sha256>` entry per distinct file. It is streamed as it is built.
+
+- **Who:** anyone who may export the board (the same **Export permission**). It has its own rate limit, 5 exports with files per hour per user, on top of the board export limit.
+- **Size cap:** at most 1 GiB of files, or the site's import limit for archives (`IMPORT_ARCHIVE_MAX_BYTES`, 256 MiB by default) if that is smaller, so every export can be imported again. A larger board is refused with `400 export_too_large` and a message naming the cap; the file is never cut short. Export the JSON without files instead, or remove large attachments.
+- **Demo:** the public demo refuses an export with files (`403 export_files_demo`).
+
+**Archive format stability:** `format_version` 1 is the format Visiban 1.3 writes. It changes only additively: a later release may add entries or keys that 1.3 ignores, and every later release imports a version 1 archive. A file with a newer `format_version` than the server knows is refused (`archive_invalid`) rather than half imported. `board.json` inside follows the [JSON schema versions](#schema-versions).
 
 #### Computed values in a JSON export
 
@@ -57,7 +71,9 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
-**Not carried yet:** card links and attachments (files, titles, descriptions, pins), and parent/child links and the default child board, which name cards and boards on another board. A single-board file will not carry them; the accepted design carries them only in a bundle of connected boards (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)).
+**Carried since 1.3:** each card's references (URL, title, description, pin) and its file details (name, title, description, pin, source, size, checksum). The files themselves are only in an [export with files](#export-with-files); a JSON import of a file that lists them shows "File not included" in their place.
+
+**Not carried yet:** parent/child links and the default child board, which name cards and boards on another board. A single-board file will not carry them; the accepted design carries them only in a bundle of connected boards (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)).
 
 #### Schema versions
 
@@ -91,7 +107,11 @@ Click **Import** on Home to create a new board from a previously exported Visiba
 
     The original boards are untouched, because import always creates a new board. To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/boards.md#export-import).
 
-**CSV import** creates cards with their current field values only. Movement history and activity log are not restored.
+**Import with files** <span class="vb-version" title="Added in 1.3">1.3+</span>: choose the `.zip` of an [export with files](#export-with-files). Each file is checked like an upload (type, size, the card's and site's storage limits) before anything is stored, gets a new name on this server, and is recorded under your name with the original uploader kept as text ("imported, originally alice"), like comments. Inline images and file links in descriptions and comments point at the new files. A file the archive lists but does not carry is skipped, and its place shows "File not included". The notice after the import says how many: "3 files were not in this export; their places show “File not included”."
+
+A JSON import (no files) keeps references and shows "File not included" for every inline image. A reference whose address is not an `http`, `https` or `mailto` link is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits.md#import-with-files).
+
+**CSV import** creates cards with their current field values only. Movement history and activity log are not restored. A CSV carries no files, so an inline image in a description shows "File not included"
 
 Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields. Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/boards.md#custom-fields-in-a-csv-import). A [dimension](dimension-fields.md) comes back as an ordinary field, and dimension plans are not carried in either direction (decided); use a JSON file to keep them.
 
