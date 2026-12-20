@@ -258,6 +258,23 @@ test.describe('card detail', () => {
     })
   }
 
+  test('first screen: opening the Set weight hint does not shrink the body at 320x568 (#2905)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const board = { ...BOARD_FULL, enforce_weight_limits: true, columns: BOARD_FULL.columns.map((c) => ({ ...c, weight_limit: 20 })) } as unknown as typeof BOARD_FULL
+    await routeBoard(page, board)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.locator('[role="dialog"]')
+    await expect(dialog).toBeVisible({ timeout: 5_000 })
+    const panel = dialog.getByRole('tabpanel')
+    const before = (await panel.boundingBox())!
+    await dialog.getByRole('list', { name: 'Key facts' }).getByRole('button', { name: 'Set weight' }).click()
+    // The hint lives inside the scrolling body, so the fixed header (and the body's height) is unchanged.
+    await expect(panel.getByTestId('card-weight-prompt')).toBeVisible()
+    const after = (await panel.boundingBox())!
+    expect(after.height).toBeGreaterThanOrEqual(before.height - 1)
+  })
+
   test.describe('key facts row on a short window (#1916)', () => {
     // A short window is one whose anchored sheet is about 440px tall. The sheet starts below the board
     // chrome, which grew by tier 2's 49px row with the two-tier toolbar (#2763), so the window that gives

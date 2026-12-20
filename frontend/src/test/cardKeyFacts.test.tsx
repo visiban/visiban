@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import CardDetail from '../components/Card/CardDetail'
 import CardKeyFacts from '../components/Card/CardKeyFacts'
 import CardPinnedStrip from '../components/Card/CardPinnedStrip'
+import { fileHref } from '../components/Card/linksAndFilesItems'
 import type { LinkItem } from '../components/Card/linksAndFilesItems'
 import { buildKeyFacts, suggestedWeight, weightIsUnset } from '../utils/cardKeyFacts'
 import { dimensionsNeedingAttention } from '../utils/dimensionChips'
@@ -919,6 +920,44 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       await userEvent.click(within(prompt).getByRole('button', { name: /Suggested 3/ }))
       await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, expect.objectContaining({ weight: 3 })))
       expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('a refused Suggested save keeps the hint open and shows the limit reason in it', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce({ response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'Review', current_weight: 18, weight_limit: 20, card_weight: 3 } } })
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 }), makeCard({ id: 4, weight: 8 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other }))} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: /Suggested 3/ }))
+      const err = await screen.findByTestId('card-weight-prompt-error')
+      expect(err).toHaveTextContent(/Weight limit reached/)
+      expect(screen.getByTestId('card-weight-prompt')).toBeInTheDocument()
+    })
+
+    it('Escape closes only the weight hint, not the sheet', async () => {
+      const p = props(makeCard(), limited())
+      render(<CardDetail {...p} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      expect(p.onClose).not.toHaveBeenCalled()
+    })
+
+    it('Assign to me and Suggested hand focus to the fact that replaces the button', async () => {
+      vi.mocked(updateCard).mockResolvedValueOnce(makeCard({ assignee: alex, version: 2 }))
+      render(<CardDetail {...props(makeCard(), limited())} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' }))
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="assignee"]')).not.toBeNull())
+    })
+
+    it('the Priority and Weight facts jump to their sections', async () => {
+      const card = makeCard({ weight: 5, priority: 'high' })
+      render(<CardDetail {...props(card, limited())} />)
+      const list = screen.getByRole('list', { name: 'Key facts' })
+      await userEvent.click(within(list).getByRole('button', { name: /Go to Priority/ }))
+      await waitFor(() => expect((document.querySelector('[data-fact-section="priority"]') as HTMLElement).contains(document.activeElement)).toBe(true))
+      await userEvent.click(within(list).getByRole('button', { name: /Go to Weight/ }))
+      await waitFor(() => expect((document.querySelector('[data-fact-section="weight"]') as HTMLElement).contains(document.activeElement)).toBe(true))
     })
 
     it('Choose weight closes the hint and jumps to the Weight field; Close just closes it', async () => {
@@ -955,6 +994,8 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       expect(within(strip).queryByText('Loose')).toBeNull()
       expect(getCardReferences).toHaveBeenCalledTimes(1)
       await userEvent.click(within(strip).getByRole('button', { name: '+1 more in Links and files' }))
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.some((el) => (el as HTMLElement).matches?.('[data-card-section="links"]'))).toBe(true)
     })
 
     it('renders no Pinned strip when nothing is pinned', async () => {
@@ -983,6 +1024,17 @@ describe('CardPinnedStrip (#2905)', () => {
     render(<CardPinnedStrip pinned={[refItem('r1', 'javascript:alert(1)')]} onMore={vi.fn()} />)
     expect(screen.getByText('T-r1')).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('links an attachment by its file URL and a pull request by its URL', () => {
+    const attFile = { id: 9, filename: 'spec.pdf', title: 'Spec PDF', content_type: 'application/pdf', pinned_at: '2026-12-01T00:00:00Z' }
+    const att = { key: 'a1', type: 'attachment', att: attFile } as never as LinkItem
+    const ext = { key: 'e1', type: 'pull_request', ext: { id: 3, url: 'https://git.test/pr/3', title: 'PR three', pinned_at: '2026-12-01T00:00:00Z' } } as never as LinkItem
+    render(<CardPinnedStrip pinned={[att, ext]} onMore={vi.fn()} />)
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0].getAttribute('href')).toBe(fileHref(attFile as never))
+    expect(links[1]).toHaveAttribute('href', 'https://git.test/pr/3')
   })
 
   it('shows two items and no "more" button when exactly two are pinned', () => {

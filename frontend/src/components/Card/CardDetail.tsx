@@ -370,6 +370,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   // not also as "Couldn't save", even after the reason is cleared by the next
   // +/- click during the debounce.
   const [weightLimitReason, setWeightLimitReason] = useState<string | null>(null);
+  const [weightPromptError, setWeightPromptError] = useState<string | null>(null);
   const [weightLimitRefused, setWeightLimitRefused] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"delete" | "archive" | null>(null);
   // In-flight + error state for the card delete/archive confirm modal (#1437).
@@ -2522,16 +2523,6 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
         {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
-        {weightPromptOpen && !keyboardUp && (
-          <CardWeightPrompt
-            stageName={weightPromptStage?.name ?? null}
-            usage={weightPromptUsage}
-            suggested={suggestedWeight(board.cards)}
-            onAccept={(w) => { setLocalCard((c) => ({ ...c, weight: w })); setWeightPromptOpen(false); void weightRunSave(saveWeight(w)).then(() => focusFact("weight")); }}
-            onChoose={() => { setWeightPromptOpen(false); jumpTo("weight"); }}
-            onClose={() => { setWeightPromptOpen(false); focusFact("weight"); }}
-          />
-        )}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2583,6 +2574,28 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
 
+              {/* The hint sits at the top of the scrolling body, not the fixed header, so it never squeezes the body on a phone (#2905). */}
+              {weightPromptOpen && (
+                <CardWeightPrompt
+                  stageName={weightPromptStage?.name ?? null}
+                  usage={weightPromptUsage}
+                  suggested={suggestedWeight(board.cards)}
+                  error={weightPromptError}
+                  onAccept={(w) => {
+                    setLocalCard((c) => ({ ...c, weight: w }));
+                    setWeightPromptError(null);
+                    const saved = saveWeight(w);
+                    void weightRunSave(saved);
+                    // Closes only on success; on failure save() has rolled the weight back and the hint stays, showing why.
+                    saved.then(
+                      () => { setWeightPromptOpen(false); focusFact("weight"); },
+                      (err: unknown) => setWeightPromptError(limitBlockedMessage(err, board.custom_field_definitions, false) ?? "Couldn't save weight."),
+                    );
+                  }}
+                  onChoose={() => { setWeightPromptOpen(false); setWeightPromptError(null); jumpTo("weight"); }}
+                  onClose={() => { setWeightPromptOpen(false); setWeightPromptError(null); focusFact("weight"); }}
+                />
+              )}
               {demoMode && (
                 // Shared demo (frame 7): one note at the top of the body; each
                 // section that is off here still carries its own reason.
