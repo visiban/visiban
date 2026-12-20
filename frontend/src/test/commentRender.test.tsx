@@ -130,4 +130,44 @@ describe("CommentBody image viewer", () => {
     expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeInTheDocument();
     expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
+
+  // A resize, a refreshSignal refetch or a new comment re-renders the comment; the open viewer and
+  // the link focus returns to must survive it (a new `components` object per render remounted both).
+  it.each([
+    ["identical props", (atts: CardAttachment[]) => atts],
+    ["a refetched (equal, new) attachments array", (atts: CardAttachment[]) => atts.map((a) => ({ ...a }))],
+  ])("the viewer stays open and focus returns to the same link across a re-render with %s", (_label, next) => {
+    const atts = [SHOT, OTHER];
+    const comment = { body: "![shot](attachment:42)", body_format: "markdown" as const };
+    const { rerender } = render(<CommentBody comment={comment} attachments={atts} />);
+    const link = screen.getByRole("link", { name: "shot" });
+    fireEvent.click(link); // not focused first
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 2");
+    rerender(<CommentBody comment={{ ...comment }} attachments={next(atts)} />);
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 2");
+    expect(link.isConnected).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(link).toHaveFocus();
+  });
+
+  it("steps through images in Links and files order: a pinned image later in the list comes first", () => {
+    const pinned: CardAttachment = { ...OTHER, pinned_at: "2026-12-02T00:00:00Z" };
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[SHOT, pinned]} />);
+    fireEvent.click(screen.getByRole("link", { name: "shot" }));
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer).toHaveTextContent("shot.png 2 of 2");
+    fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+    expect(viewer).toHaveTextContent("other.png 1 of 2");
+  });
+
+  it("an image whose url is not http(s) renders without a link and clicking it opens nothing", () => {
+    const bad: CardAttachment = { ...SHOT, url: "javascript:alert(1)" };
+    render(<CommentBody comment={{ body: "![shot](attachment:42)", body_format: "markdown" }} attachments={[bad]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    const img = screen.getByRole("img", { name: "shot" });
+    expect(img.closest("a")).toBeNull();
+    expect(fireEvent.click(img)).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
 });

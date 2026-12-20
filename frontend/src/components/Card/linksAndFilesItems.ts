@@ -83,6 +83,15 @@ export function sortItems(items: LinkItem[]): LinkItem[] {
   });
 }
 
+/**
+ * The images the viewer steps through, in Links and files order (pinned first, then list order),
+ * so a comment image and the Links and files row step through the same sequence (#3279).
+ */
+export function viewerImages(attachments: CardAttachment[]): CardAttachment[] {
+  const items = attachments.filter((a) => isImage(a)).map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att }));
+  return (sortItems(items) as typeof items).map((i) => i.att);
+}
+
 export function kindOf(item: LinkItem): Kind {
   if (item.type === "pull_request") return "pull_request";
   if (item.type === "attachment") return isImage(item.att) ? "image" : "file";
