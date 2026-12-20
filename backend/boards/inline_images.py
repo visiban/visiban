@@ -1,0 +1,238 @@
+"""Upload rules for inline images: metadata strip and pixel cap (#2896).
+
+An image pasted or dropped into a card description or a comment (an
+attachment uploaded with ``source=description`` or ``source=comment``) is
+shown inline to everyone on the board. A camera photo carries GPS position,
+camera serial and capture time in its metadata, and the person pasting it
+rarely knows. Owner ruling 7 on the #2887 threat model: strip that metadata
+on upload, and refuse the upload when stripping fails on a format that can
+carry it. Ruling 8: refuse inline images over 40 megapixels, which a browser
+must decode in full to show inline.
+
+Why header-level parsing and no imaging library: Pillow is not a dependency,
+and re-encoding an image is not needed to drop metadata. Each supported format
+stores metadata in separable segments or chunks, so the image data is copied
+byte for byte and only those segments are left out. A file the parser cannot
+walk from start to end is refused, never passed through unchanged, because a
+pass-through is exactly the case where metadata would leak.
+
+What is removed, per format:
+
+- JPEG: every APPn segment except APP0 (JFIF), APP2 (ICC color profile) and
+  APP14 (Adobe color transform), so APP1 (Exif and XMP) and APP13 (IPTC) go;
+  and COM comment segments. Data from the first scan on is copied unchanged.
+- PNG: ``eXIf``, ``tEXt``, ``iTXt``, ``zTXt`` and ``tIME`` chunks, and any
+  bytes after ``IEND``.
+- WebP: ``EXIF`` and ``XMP `` chunks, with the matching ``VP8X`` flag bits
+  cleared so the file stays valid.
+- GIF: carries no Exif, so it is not rewritten; only its size is checked.
+"""
+from __future__ import annotations
+
+import struct
+
+MAX_INLINE_IMAGE_PIXELS = 40_000_000
+
+# Attachment sources whose image is rendered inline (#2896).
+INLINE_SOURCES = frozenset({"description", "comment"})
+
+INLINE_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
+
+
+class InlineImageError(ValueError):
+    """The image cannot be accepted as an inline image; the message is user-facing."""
+
+
+_UNREADABLE = (
+    "This image could not be read to remove its location and camera details, "
+    "so it was not uploaded. Try saving it again as PNG or JPEG."
+)
+
+
+def _check_pixels(width: int, height: int) -> None:
+    if width <= 0 or height <= 0:
+        raise InlineImageError(_UNREADABLE)
+    if width * height > MAX_INLINE_IMAGE_PIXELS:
+        megapixels = width * height / 1_000_000
+        raise InlineImageError(
+            f"This image is {width} x {height} pixels ({megapixels:.0f} megapixels). "
+            "Images shown inline can be at most 40 megapixels; resize it, "
+            "or add it under Links and files instead."
+        )
+
+
+# --- JPEG -----------------------------------------------------------------
+
+_JPEG_KEEP_APP = frozenset({0xE0, 0xE2, 0xEE})
+# Start-of-frame markers carry the dimensions; C4 (DHT), C8 (JPG) and
+# CC (DAC) share the range but are not frames.
+_JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+_JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0x01}
+
+
+def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
+    if data[:2] != b"\xff\xd8":
+        raise InlineImageError(_UNREADABLE)
+    out = bytearray(b"\xff\xd8")
+    i = 2
+    size: tuple[int, int] | None = None
+    n = len(data)
+    while i < n:
+        if data[i] != 0xFF:
+            raise InlineImageError(_UNREADABLE)
+        # Any number of 0xFF fill bytes may precede a marker.
+        while i < n and data[i] == 0xFF:
+            i += 1
+        if i >= n:
+            break
+        marker = data[i]
+        i += 1
+        if marker in _JPEG_STANDALONE:
+            out += bytes((0xFF, marker))
+            continue
+        if marker == 0xD9:  # EOI before any scan: no image data.
+            break
+        if i + 2 > n:
+            raise InlineImageError(_UNREADABLE)
+        (length,) = struct.unpack(">H", data[i:i + 2])
+        if length < 2 or i + length > n:
+            raise InlineImageError(_UNREADABLE)
+        segment = data[i - 2:i + length]
+        body = data[i + 2:i + length]
+        i += length
+        if marker in _JPEG_SOF:
+            if len(body) < 5:
+                raise InlineImageError(_UNREADABLE)
+            height, width = struct.unpack(">HH", body[1:5])
+            size = (width, height)
+        if marker == 0xDA:  # Start of scan: the rest is image data.
+            if size is None:
+                raise InlineImageError(_UNREADABLE)
+            out += segment
+            out += data[i:]
+            return bytes(out), size[0], size[1]
+        if marker == 0xFE or (0xE0 <= marker <= 0xEF and marker not in _JPEG_KEEP_APP):
+            continue
+        out += segment
+    raise InlineImageError(_UNREADABLE)
+
+
+# --- PNG ------------------------------------------------------------------
+
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_PNG_DROP = frozenset({b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"tIME"})
+
+
+def _strip_png(data: bytes) -> tuple[bytes, int, int]:
+    if not data.startswith(_PNG_SIGNATURE):
+        raise InlineImageError(_UNREADABLE)
+    out = bytearray(_PNG_SIGNATURE)
+    i = len(_PNG_SIGNATURE)
+    size: tuple[int, int] | None = None
+    n = len(data)
+    while i + 8 <= n:
+        (length,) = struct.unpack(">I", data[i:i + 4])
+        ctype = data[i + 4:i + 8]
+        end = i + 12 + length
+        if end > n:
+            raise InlineImageError(_UNREADABLE)
+        if size is None:
+            if ctype != b"IHDR" or length < 8:
+                raise InlineImageError(_UNREADABLE)
+            size = struct.unpack(">II", data[i + 8:i + 16])
+        if ctype not in _PNG_DROP:
+            out += data[i:end]
+        i = end
+        if ctype == b"IEND":
+            return bytes(out), size[0], size[1]
+    raise InlineImageError(_UNREADABLE)
+
+
+# --- WebP -----------------------------------------------------------------
+
+_WEBP_DROP = frozenset({b"EXIF", b"XMP "})
+_VP8X_EXIF_FLAG = 0x08
+_VP8X_XMP_FLAG = 0x04
+
+
+def _webp_size(fourcc: bytes, body: bytes) -> tuple[int, int] | None:
+    if fourcc == b"VP8X" and len(body) >= 10:
+        width = int.from_bytes(body[4:7], "little") + 1
+        height = int.from_bytes(body[7:10], "little") + 1
+        return width, height
+    if fourcc == b"VP8 " and len(body) >= 10 and body[3:6] == b"\x9d\x01\x2a":
+        width, height = struct.unpack("<HH", body[6:10])
+        return width & 0x3FFF, height & 0x3FFF
+    if fourcc == b"VP8L" and len(body) >= 5 and body[0] == 0x2F:
+        bits = int.from_bytes(body[1:5], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    return None
+
+
+def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise InlineImageError(_UNREADABLE)
+    (riff_size,) = struct.unpack("<I", data[4:8])
+    # A file shorter than its RIFF header says is truncated; trailing bytes
+    # past the RIFF size are not part of the image and are left out.
+    if len(data) < 8 + riff_size:
+        raise InlineImageError(_UNREADABLE)
+    n = 8 + riff_size
+    chunks = bytearray()
+    has_image = False
+    size: tuple[int, int] | None = None
+    i = 12
+    while i + 8 <= n:
+        fourcc = data[i:i + 4]
+        (length,) = struct.unpack("<I", data[i + 4:i + 8])
+        end = i + 8 + length + (length & 1)
+        if i + 8 + length > n:
+            raise InlineImageError(_UNREADABLE)
+        body = data[i + 8:i + 8 + length]
+        if size is None:
+            size = _webp_size(fourcc, body)
+        has_image = has_image or fourcc in (b"VP8 ", b"VP8L", b"ANMF")
+        if fourcc == b"VP8X" and len(body) >= 1:
+            flags = body[0] & ~(_VP8X_EXIF_FLAG | _VP8X_XMP_FLAG) & 0xFF
+            chunks += data[i:i + 8] + bytes((flags,)) + data[i + 9:i + 8 + length]
+        elif fourcc not in _WEBP_DROP:
+            chunks += data[i:i + 8 + length]
+        if fourcc not in _WEBP_DROP and length & 1:
+            chunks += b"\x00"  # RIFF pads odd-length chunks; keep the pad even if the file omitted it
+        i = end
+    if size is None or not has_image or i < n:
+        raise InlineImageError(_UNREADABLE)
+    out = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WEBP" + bytes(chunks)
+    return out, size[0], size[1]
+
+
+# --- GIF ------------------------------------------------------------------
+
+def _gif_size(data: bytes) -> tuple[bytes, int, int]:
+    if len(data) < 10 or data[:6] not in (b"GIF87a", b"GIF89a"):
+        raise InlineImageError(_UNREADABLE)
+    width, height = struct.unpack("<HH", data[6:10])
+    return data, width, height
+
+
+_HANDLERS = {
+    "image/jpeg": _strip_jpeg,
+    "image/png": _strip_png,
+    "image/webp": _strip_webp,
+    "image/gif": _gif_size,
+}
+
+
+def sanitize_inline_image(data: bytes, content_type: str) -> bytes:
+    """Return ``data`` with metadata removed, or raise ``InlineImageError``.
+
+    ``content_type`` must already have passed the upload signature check.
+    Raises for a type this module does not handle, rather than passing it
+    through (absent-input guard, #1075).
+    """
+    handler = _HANDLERS.get((content_type or "").split(";")[0].strip().lower())
+    if handler is None:
+        raise InlineImageError(_UNREADABLE)
+    stripped, width, height = handler(data)
+    _check_pixels(width, height)
+    return stripped

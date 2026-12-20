@@ -1214,6 +1214,14 @@ The byte quota uses the same `code` with a different `detail`:
 { "code": "attachment_quota_exceeded", "detail": "This upload would take the card's attachments over its 1 GB limit. Delete an attachment to make room." }
 ```
 
+**Inline images** *(since 1.3)*. An image (`image/jpeg`, `image/png`, `image/webp` or `image/gif`) uploaded with `source` `description` or `comment` is shown inline in the card, so the server removes its location and camera metadata before storing it: Exif, XMP, IPTC and comment segments from JPEG; `eXIf`, `tEXt`, `iTXt`, `zTXt` and `tIME` chunks from PNG; `EXIF` and `XMP ` chunks from WebP. The image data itself is not re-encoded. The stored file, its `size` and its checksum are those of the cleaned image. Uploads with any other `source`, and non-image files, are stored unchanged.
+
+**Error response (inline image refused)** — `400 Bad Request` *(since 1.3)*. An inline image over 40 megapixels (width times height), or one the server cannot read to remove its metadata, is refused and nothing is stored. The same file uploaded with `source` `upload` is accepted.
+
+```json
+{ "code": "inline_image_rejected", "detail": "This image is 8000 x 5001 pixels (40 megapixels). Images shown inline can be at most 40 megapixels; resize it, or add it under Links and files instead." }
+```
+
 **Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits.md#storage-budgets)). The upload that would go over either is refused and nothing is stored. The per-card quota is checked first, then the board budget, then the site budget. The `detail` names the limit, never the current usage.
 
 ```json

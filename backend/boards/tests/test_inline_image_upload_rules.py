@@ -1,0 +1,229 @@
+"""Inline-image upload rules: metadata strip and 40-megapixel cap (#2896).
+
+Owner rulings 7 and 8 on the #2887 threat model. An image uploaded with
+``source=description`` or ``source=comment`` loses its Exif/XMP/text metadata
+before it is stored, and is refused when the stripper cannot read it or when
+it is over 40 megapixels. Other sources and non-image files are unchanged.
+"""
+import struct
+import zlib
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from boards import inline_images
+from boards.inline_images import InlineImageError, sanitize_inline_image
+from boards.models import Board, BoardMembership, Card, CardAttachment, Column, Swimlane
+
+PATCH_BROADCAST = "boards.broadcast.broadcast_board_event"
+
+# Leak-check sentinel: letters and a decimal point, never pure digits (#2866).
+SECRET = b"GPS-7319.58-camera-serial"
+
+
+# --- builders ---------------------------------------------------------------
+
+def _jpeg(width=4, height=3, *, extra_app=True):
+    def seg(marker, body):
+        return bytes((0xFF, marker)) + struct.pack(">H", len(body) + 2) + body
+
+    out = b"\xff\xd8"
+    out += seg(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
+    if extra_app:
+        out += seg(0xE1, b"Exif\x00\x00" + SECRET)
+        out += seg(0xE1, b"http://ns.adobe.com/xap/1.0/\x00" + SECRET)
+        out += seg(0xED, b"Photoshop 3.0\x00" + SECRET)
+        out += seg(0xFE, SECRET)
+    out += seg(0xE2, b"ICC_PROFILE\x00\x01\x01profile")
+    out += seg(0xDB, b"\x00" + bytes(64))
+    out += seg(0xC0, b"\x08" + struct.pack(">HH", height, width) + b"\x01\x01\x11\x00")
+    out += seg(0xDA, b"\x01\x01\x00\x00\x3f\x00")
+    out += b"\x12\x34\xff\x00\x56" + b"\xff\xd9"
+    return out
+
+
+def _png_chunk(ctype, body):
+    return struct.pack(">I", len(body)) + ctype + body + struct.pack(">I", zlib.crc32(ctype + body) & 0xFFFFFFFF)
+
+
+def _png(width=4, height=3, *, text=True, trailing=b""):
+    out = b"\x89PNG\r\n\x1a\n"
+    out += _png_chunk(b"IHDR", struct.pack(">II", width, height) + b"\x08\x02\x00\x00\x00")
+    if text:
+        out += _png_chunk(b"tEXt", b"Comment\x00" + SECRET)
+        out += _png_chunk(b"iTXt", b"XML:com.adobe.xmp\x00\x00\x00\x00\x00" + SECRET)
+        out += _png_chunk(b"zTXt", b"Raw\x00\x00" + zlib.compress(SECRET))
+        out += _png_chunk(b"eXIf", b"MM\x00*" + SECRET)
+    out += _png_chunk(b"IDAT", zlib.compress(bytes(width * height * 3 + height)))
+    out += _png_chunk(b"IEND", b"")
+    return out + trailing
+
+
+def _webp_chunk(fourcc, body):
+    return fourcc + struct.pack("<I", len(body)) + body + (b"\x00" if len(body) & 1 else b"")
+
+
+def _webp(width=4, height=3, *, meta=True):
+    flags = 0x0C if meta else 0x00
+    vp8x = bytes((flags, 0, 0, 0)) + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    bits = (width - 1) | ((height - 1) << 14)
+    vp8l = b"\x2f" + bits.to_bytes(4, "little") + b"\x00\x00\x00"
+    chunks = _webp_chunk(b"VP8X", vp8x) + _webp_chunk(b"VP8L", vp8l)
+    if meta:
+        chunks += _webp_chunk(b"EXIF", b"MM\x00*" + SECRET) + _webp_chunk(b"XMP ", SECRET)
+    return b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WEBP" + chunks
+
+
+def _gif(width=4, height=3):
+    return b"GIF89a" + struct.pack("<HH", width, height) + b"\x00\x00\x00" + b"\x3b"
+
+
+# --- unit: the stripper -----------------------------------------------------
+
+class SanitizeInlineImageTests(TestCase):
+    def test_jpeg_drops_exif_xmp_iptc_and_comments_keeps_icc_and_scan(self):
+        out = sanitize_inline_image(_jpeg(), "image/jpeg")
+        self.assertNotIn(SECRET, out)
+        self.assertIn(b"ICC_PROFILE", out)
+        self.assertIn(b"JFIF", out)
+        self.assertTrue(out.endswith(b"\x12\x34\xff\x00\x56\xff\xd9"))
+        # Running it again changes nothing: the output is already clean.
+        self.assertEqual(sanitize_inline_image(out, "image/jpeg"), out)
+
+    def test_png_drops_text_and_exif_chunks_and_trailing_bytes(self):
+        out = sanitize_inline_image(_png(trailing=SECRET), "image/png")
+        self.assertNotIn(SECRET, out)
+        self.assertNotIn(b"tEXt", out)
+        self.assertNotIn(b"eXIf", out)
+        self.assertIn(b"IDAT", out)
+        self.assertTrue(out.endswith(_png_chunk(b"IEND", b"")))
+
+    def test_webp_drops_exif_xmp_and_clears_vp8x_flags(self):
+        out = sanitize_inline_image(_webp(), "image/webp")
+        self.assertNotIn(SECRET, out)
+        self.assertEqual(out[:4], b"RIFF")
+        self.assertEqual(struct.unpack("<I", out[4:8])[0], len(out) - 8)
+        self.assertEqual(out[20] & 0x0C, 0)  # VP8X flags byte
+        self.assertIn(b"VP8L", out)
+
+    def test_gif_is_unchanged(self):
+        data = _gif()
+        self.assertEqual(sanitize_inline_image(data, "image/gif"), data)
+
+    def test_clean_images_pass(self):
+        for data, ctype in ((_jpeg(extra_app=False), "image/jpeg"), (_png(text=False), "image/png"),
+                            (_webp(meta=False), "image/webp")):
+            with self.subTest(ctype=ctype):
+                self.assertEqual(sanitize_inline_image(data, ctype), data)
+
+    def test_over_40_megapixels_rejected_for_every_format(self):
+        # 8000 x 5001 = 40.008 MP: just over the cap.
+        for data, ctype in ((_jpeg(8000, 5001), "image/jpeg"), (_png(8000, 5001, text=False), "image/png"),
+                            (_webp(8000, 5001), "image/webp"), (_gif(8000, 5001), "image/gif")):
+            with self.subTest(ctype=ctype), self.assertRaisesRegex(InlineImageError, "40 megapixels"):
+                sanitize_inline_image(data, ctype)
+
+    def test_exactly_40_megapixels_accepted(self):
+        sanitize_inline_image(_png(8000, 5000, text=False), "image/png")
+
+    def test_unreadable_files_are_refused_not_passed_through(self):
+        cases = [
+            (_jpeg()[:40], "image/jpeg"),                        # truncated mid-segment
+            (b"\xff\xd8" + b"\x00" * 20, "image/jpeg"),          # no marker
+            (b"\xff\xd8\xff\xda\x00\x08" + bytes(6), "image/jpeg"),  # scan before any frame
+            (_png()[:-12], "image/png"),                         # no IEND
+            (b"\x89PNG\r\n\x1a\n" + _png_chunk(b"tEXt", SECRET), "image/png"),  # IHDR not first
+            (_webp()[:30], "image/webp"),                        # truncated chunk
+            (b"RIFF\x04\x00\x00\x00WEBP", "image/webp"),         # no image chunk
+            (b"GIF8", "image/gif"),
+            (_png(0, 3, text=False), "image/png"),               # zero width
+        ]
+        for data, ctype in cases:
+            with self.subTest(ctype=ctype, size=len(data)), self.assertRaises(InlineImageError):
+                sanitize_inline_image(data, ctype)
+
+    def test_absent_or_unknown_type_is_refused(self):
+        # Absent-input guard (#1075): no type means no pass-through.
+        for ctype in ("", None, "application/pdf"):
+            with self.subTest(ctype=ctype), self.assertRaises(InlineImageError):
+                sanitize_inline_image(_png(), ctype)
+
+
+# --- view: the upload endpoint -----------------------------------------------
+
+class InlineImageUploadViewTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner3268", password="pass")
+        self.board = Board.objects.create(name="Inline", owner=self.owner)
+        BoardMembership.objects.create(board=self.board, user=self.owner, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=self.board, name="Backlog", position=0, allow_card_creation=True)
+        lane = Swimlane.objects.create(board=self.board, name="General", position=0)
+        self.card = Card.objects.create(
+            board=self.board, column=col, swimlane=lane, title="Card", created_by=self.owner, position=0,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.url = f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/attachments/"
+
+    def _upload(self, data, ctype, source=None, name="shot.png"):
+        payload = {"file": SimpleUploadedFile(name, data, content_type=ctype)}
+        if source:
+            payload["source"] = source
+        with patch(PATCH_BROADCAST):
+            return self.client.post(self.url, payload, format="multipart")
+
+    def _stored(self, pk):
+        att = CardAttachment.objects.get(pk=pk)
+        with att.file.open("rb") as fh:
+            return att, fh.read()
+
+    def test_description_and_comment_images_are_stored_without_metadata(self):
+        for source in ("description", "comment"):
+            with self.subTest(source=source):
+                res = self._upload(_png(), "image/png", source)
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+                att, stored = self._stored(res.data["id"])
+                self.assertNotIn(SECRET, stored)
+                self.assertEqual(att.size, len(stored))
+                import hashlib
+                self.assertEqual(att.content_sha256, hashlib.sha256(stored).hexdigest())
+
+    def test_plain_upload_and_paste_sources_are_unchanged(self):
+        for source in (None, "upload", "paste"):
+            with self.subTest(source=source):
+                res = self._upload(_png(), "image/png", source)
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+                _, stored = self._stored(res.data["id"])
+                self.assertIn(SECRET, stored)
+
+    def test_non_image_file_on_inline_source_is_unchanged(self):
+        pdf = b"%PDF-1.4\n" + SECRET
+        res = self._upload(pdf, "application/pdf", "description", name="notes.pdf")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        _, stored = self._stored(res.data["id"])
+        self.assertEqual(stored, pdf)
+
+    def test_oversized_inline_image_is_refused_and_nothing_stored(self):
+        res = self._upload(_png(8000, 5001, text=False), "image/png", "comment")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(res.data["code"], "inline_image_rejected")
+        self.assertIn("40 megapixels", res.data["detail"])
+        self.assertFalse(CardAttachment.objects.exists())
+
+    def test_unreadable_inline_image_is_refused_and_nothing_stored(self):
+        res = self._upload(_png()[:-12], "image/png", "description")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(res.data["code"], "inline_image_rejected")
+        self.assertFalse(CardAttachment.objects.exists())
+
+    def test_oversized_plain_upload_is_still_accepted(self):
+        res = self._upload(_png(8000, 5001, text=False), "image/png", "upload")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+    def test_inline_constants(self):
+        self.assertEqual(inline_images.MAX_INLINE_IMAGE_PIXELS, 40_000_000)
+        self.assertEqual(inline_images.INLINE_SOURCES, frozenset({"description", "comment"}))
