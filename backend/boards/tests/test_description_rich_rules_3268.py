@@ -76,6 +76,12 @@ class DescriptionRulesApiTests(TestCase):
                 resp = self._patch(f"x <{tag}>y</{tag}>")
                 self.assertEqual(resp.status_code, 400, resp.content)
 
+    def test_fenced_and_inline_tag_samples_save(self):
+        for body in ('```\n<a href="x">y</a>\n```', "Use `<button>` here"):
+            with self.subTest(body=body):
+                self.assertEqual(self._patch(body).status_code, 200)
+        self.assertEqual(self._patch('<a href="x">y</a>').status_code, 400)
+
     def test_other_cards_attachment_refused(self):
         resp = self._patch(f"![s](attachment:{self.foreign.id})")
         self.assertEqual(resp.status_code, 400, resp.content)
@@ -133,3 +139,29 @@ class DescriptionRulesUnitTests(SimpleTestCase):
             with self.subTest(body=body):
                 self.assertTrue(description_body_errors(body, None))
         self.assertEqual(description_body_errors("a <b and List<String> and <span>x</span>", None), [])
+
+
+class DescriptionCodeSamplesTests(SimpleTestCase):
+    """An HTML sample in code is code, not a tag (#3268 completeness audit)."""
+
+    def test_tag_samples_in_code_save(self):
+        for body in ('```html\n<a href="x">link</a>\n<img src=x>\n```', "Press `<button>` to send",
+                     '~~~\n<form action="/x"><input></form>\n~~~\nafter', "``<a href=`x`>``"):
+            with self.subTest(body=body):
+                self.assertEqual(description_body_errors(body, None), [])
+
+    def test_raw_tags_outside_code_still_refused(self):
+        for body in (
+            '<a href="x">y</a>',
+            '```\ncode\n```\n<a href="x">y</a>',          # after a closed fence
+            '`code` <button>x</button>',
+            '> ```\n<a href="x">y</a>',                    # a fence in a quote opens nothing here
+            '- item\n  ```\n<a href="x">y</a>',            # nor an indented one
+            '<div>\n```\n<a href="x">y</a>\n```\n</div>',  # an HTML block: the fence is HTML
+            '<pre>\n\n```\n<a href="x">y</a>\n```\n</pre>',
+            '<span title="`">`<a href="x">y</a>`',         # a backtick in an attribute opens no span
+            '<span style="color: red">c</span>\n```\n<a href="x">\n```',
+        ):
+            with self.subTest(body=body):
+                self.assertTrue(description_body_errors(body, None))
+

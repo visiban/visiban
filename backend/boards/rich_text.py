@@ -82,8 +82,9 @@ _MAX_SCAN = 60_000
 _LINE_END_RE = re.compile(r"\r\n?")
 # Raw tags a description may not hold even though it may hold HTML (#3268): the
 # ones that load or link to something, script, form controls and the parsing-mode
-# tags (template, xmp, math, noscript) a sanitizer bypass starts from. Read anywhere, code included,
-# so a refusal is conservative; the color spans the editor writes never match.
+# tags (template, xmp, math, noscript) a sanitizer bypass starts from. The color
+# spans the editor writes never match. Code is skipped only in a description
+# with no raw HTML outside code (see ``_description_has_tag``).
 _DESCRIPTION_TAG_RE = re.compile(
     r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta"
     r"|input|button|textarea|select|details|dialog|template|xmp|math|noscript)(?=[\s/>])",
@@ -173,6 +174,22 @@ def _has_raw_html(body: str) -> bool:
     return False
 
 
+def _description_has_tag(body: str) -> bool:
+    """True when a description holds a tag ``_DESCRIPTION_TAG_RE`` refuses.
+
+    A sample such as ``<button>`` in a code span or a fenced block is code, so
+    it is skipped, with the same scan comments use (``_has_raw_html``). That
+    holds only while there is no raw HTML outside code: an HTML block (a
+    ``<div>`` or ``<pre>`` line) makes a later fence plain HTML, and a backtick
+    inside a tag's attribute is no code span. So a description with any raw
+    HTML outside code (a text color's ``<span>``) is read whole, code included,
+    and a refusal there is conservative.
+    """
+    if _has_raw_html(body):
+        return _DESCRIPTION_TAG_RE.search(body) is not None
+    return False
+
+
 def _links_and_images(body: str):
     """``(images, links, unread)``: sources, targets, and whether a ``](`` went unread.
 
@@ -221,7 +238,7 @@ def markdown_body_errors(body: str, *, allow_raw_html: bool = False) -> list[str
         if match and match.group(1).lower() not in _LINK_SCHEMES:
             errors.append("Links must start with http://, https:// or mailto:.")
             break
-    if allow_raw_html and _DESCRIPTION_TAG_RE.search(body):
+    if allow_raw_html and _description_has_tag(body):
         errors.append("HTML links and images are not allowed; use the editor's Link and Image buttons.")
     elif not allow_raw_html and _has_raw_html(body):
         errors.append("HTML is not allowed; use the editor's Link and Image buttons.")
