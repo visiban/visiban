@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useEditor, EditorContent, Extension, Node, mergeAttributes } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
@@ -34,6 +34,9 @@ export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttac
   name: "image",
   inline: true,
   group: "inline",
+  // One unit: arrow keys select it whole (a visible ring), Backspace or Delete removes it (#3268).
+  atom: true,
+  selectable: true,
   draggable: true,
   addOptions() {
     return { resolveRef: { current: () => undefined } };
@@ -54,14 +57,20 @@ export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttac
   addNodeView() {
     return ({ node }) => {
       const dom = document.createElement("span");
-      dom.className = "inline-block align-middle h-24 max-w-[200px] mx-0.5";
+      // ProseMirror adds `ProseMirror-selectednode` when the image is selected: a ring shows it.
+      dom.className =
+        "inline-block align-middle h-24 max-w-[200px] mx-0.5 rounded [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-primary-emphasis";
       dom.dataset.inlineImageEditor = String(node.attrs.src);
       const att = this.options.resolveRef.current(String(node.attrs.src));
+      // A name for screen readers, which read the selected node by it.
+      dom.setAttribute("role", "img");
+      dom.setAttribute("aria-label", `Image: ${att ? att.title || att.filename : node.attrs.alt || "not found"}`);
       if (att) {
         const img = document.createElement("img");
         img.src = att.url;
         img.alt = node.attrs.alt || att.title || att.filename;
         img.className = "h-full w-auto rounded border border-line object-contain";
+        img.setAttribute("aria-hidden", "true");
         dom.appendChild(img);
       } else {
         dom.className += " rounded border border-dashed border-line-strong px-2 text-xs text-fg-muted";
@@ -122,6 +131,9 @@ export default function RichCommentEditor({
   const emittedRef = useRef(value);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  // Shown after Apply, not while the address is still being typed (#3268 ux-review).
+  const [linkError, setLinkError] = useState(false);
+  const linkErrorId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const insertFiles = (files: File[]): boolean => {
@@ -203,7 +215,11 @@ export default function RichCommentEditor({
 
   const applyLink = () => {
     const url = linkUrl.trim();
-    if (editor && isAllowedLink(url)) {
+    if (!isAllowedLink(url)) {
+      setLinkError(true);
+      return;
+    }
+    if (editor) {
       const chain = editor.chain().focus();
       if (editor.state.selection.empty) {
         chain.insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
@@ -213,19 +229,19 @@ export default function RichCommentEditor({
     }
     setLinkOpen(false);
     setLinkUrl("");
+    setLinkError(false);
   };
-  const linkInvalid = linkUrl.trim() !== "" && !isAllowedLink(linkUrl);
 
   return (
     <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${className}`} data-rich-comment-editor="">
       <EditorContent editor={editor} />
       {!demoMode && (
         <div className="flex items-center gap-1 border-t border-line px-1 py-0.5">
-          <button type="button" aria-label="Link" title="Link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
+          <button type="button" aria-label="Insert link" title="Insert link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
             <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-.9.9M11.5 8.5a3 3 0 00-4.2 0L4.7 11.1a3 3 0 004.2 4.2l.9-.9" /></svg>
           </button>
           {onUploadImage && (
-            <button type="button" aria-label="Image" title="Image" className={BUTTON} onClick={() => fileInputRef.current?.click()}>
+            <button type="button" aria-label="Insert image" title="Insert image" className={BUTTON} onClick={() => fileInputRef.current?.click()}>
               <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="3" y="4" width="14" height="12" rx="1.5" /><circle cx="7.5" cy="8.5" r="1.3" /><path d="M3.5 14l4-4 3 3 2-2 4 4" /></svg>
             </button>
           )}
@@ -247,18 +263,19 @@ export default function RichCommentEditor({
                 type="url"
                 autoFocus
                 aria-label="Link address"
-                aria-invalid={linkInvalid || undefined}
+                aria-invalid={linkError || undefined}
+                aria-describedby={linkError ? linkErrorId : undefined}
                 placeholder="https://"
                 value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
+                onChange={(e) => { setLinkUrl(e.target.value); setLinkError(false); }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { e.preventDefault(); applyLink(); }
                   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setLinkOpen(false); editor?.commands.focus(); }
                 }}
-                className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
-              <button type="button" onClick={applyLink} disabled={!isAllowedLink(linkUrl)} className="text-xs px-2 py-1 max-sm:min-h-11 rounded text-fg-secondary hover:bg-surface-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Apply</button>
-              {linkInvalid && <span className="text-xs text-danger">Links must start with http://, https:// or mailto:</span>}
+              <button type="button" onClick={applyLink} disabled={linkUrl.trim() === ""} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:bg-surface-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Apply</button>
+              {linkError && <span id={linkErrorId} className="text-xs text-danger">Links must start with http://, https:// or mailto:</span>}
             </div>
           )}
         </div>

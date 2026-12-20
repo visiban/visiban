@@ -42,6 +42,16 @@ describe("description view, inline images", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  it("shows the placeholder for a Links and files upload, even on the same card", () => {
+    // Only description and comment uploads had their metadata removed (#3268).
+    for (const source of ["upload", "paste", undefined] as const) {
+      const { unmount } = renderView("![s](attachment:42)", [{ ...SHOT, source }]);
+      expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeInTheDocument();
+      expect(document.querySelector("img")).toBeNull();
+      unmount();
+    }
+  });
+
   it("never loads a remote or raw-HTML image and strips unsafe links", () => {
     renderView('![r](https://e.example/a.png) <img src="https://e.example/b.png"> [x](javascript:alert(1)) [ok](https://x.example)', [SHOT]);
     expect(document.querySelector("img")).toBeNull();

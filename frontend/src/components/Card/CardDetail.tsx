@@ -2159,12 +2159,15 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     try {
       const att = await uploadAttachment(file, { source });
       const name = att.title || att.filename;
+      // One toast per image, keyed by its id: a paste of several images keeps an Undo for each,
+      // where a shared key would leave only the last one undoable.
+      const undoKey = `${pasteToastKey}:inline:${att.id}`;
       toast.notify({
-        key: pasteToastKey,
+        key: undoKey,
         variant: "success",
         title: `Added ${name} · also in Links and files`,
         durationMs: REMOVE_UNDO_MS,
-        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).catch(() => toast.notify({ key: pasteToastKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
+        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).catch(() => toast.notify({ key: undoKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
         testId: "card-paste-toast",
       });
       return att;
@@ -2259,7 +2262,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
         return (!owner || owner === panelRef.current) && !e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [data-move-popover]');
       })();
       if (key === "r" && inOwnPanel && tab === "details" && canComment) {
-        const box = panelRef.current?.querySelector<HTMLTextAreaElement>('[data-testid="comment-composer-pinned"] textarea');
+        // The rich composer is a contenteditable (#3268); a textarea stands in for it in unit tests.
+        const box = panelRef.current?.querySelector<HTMLElement>(
+          '[data-testid="comment-composer-pinned"] [contenteditable="true"], [data-testid="comment-composer-pinned"] textarea',
+        );
         if (box) {
           e.preventDefault();
           box.focus();
@@ -2464,7 +2470,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             </svg>
             <p className="text-sm font-medium text-fg">{dropCopy}</p>
-            <p className="text-xs text-fg-muted" data-testid="card-drop-overlay-sub">{dropSubCopy}</p>
+            {/* Only when a drop there would put the image inline (#3268 ux-review). */}
+            {inlineUploadsOn && <p className="text-xs text-fg-muted" data-testid="card-drop-overlay-sub">{dropSubCopy}</p>}
           </div>
         )}
         {/* Notch (#1946): a speech-bubble tail on the sheet's outer edge. A

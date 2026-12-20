@@ -49,3 +49,14 @@ if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
   }
   Object.defineProperty(window, 'PointerEvent', { value: PointerEvent, writable: true })
 }
+
+// jsdom has no layout: ProseMirror (Tiptap) asks for client rects and the element at a point when
+// it scrolls the selection into view or handles a click. Empty rects and no element are enough for
+// an editor under test; without them every rich editor logs uncaught TypeErrors (#3268).
+if (typeof window !== 'undefined') {
+  const emptyRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList
+  const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
+  if (!Range.prototype.getClientRects) Range.prototype.getClientRects = emptyRects
+  if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = emptyRect
+  if (!document.elementFromPoint) document.elementFromPoint = () => null
+}

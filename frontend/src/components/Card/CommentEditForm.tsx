@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CardAttachment, CardComment, EffectiveBoardMember } from "../../types";
 import RichCommentEditor from "./RichCommentEditor";
 import { plainToMarkdown } from "../../utils/richComment";
@@ -31,6 +31,15 @@ export default function CommentEditForm({
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const uploaded = useRef<number[]>([]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const wasConfirming = useRef(false);
+  // "Keep editing" (button or Escape) returns focus to the editor, where the person was typing.
+  useEffect(() => {
+    if (wasConfirming.current && !confirmDiscard) {
+      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+    }
+    wasConfirming.current = confirmDiscard;
+  }, [confirmDiscard]);
 
   const blank = draft.trim() === "";
 
@@ -62,12 +71,15 @@ export default function CommentEditForm({
 
   return (
     <div
+      ref={rootRef}
       className="flex flex-col gap-1.5"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
-          cancel();
+          // Escape in the discard question means "Keep editing": it never discards.
+          if (confirmDiscard) setConfirmDiscard(false);
+          else cancel();
         } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           void save();
@@ -91,8 +103,8 @@ export default function CommentEditForm({
       {confirmDiscard ? (
         <div role="alertdialog" aria-label="Discard draft" className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-fg-secondary">{`Discard the draft and its ${count} ${count === 1 ? "image" : "images"}?`}</span>
-          <button type="button" autoFocus onClick={discard} className="max-sm:min-h-11 px-2.5 py-1 rounded bg-button-danger text-on-primary font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Discard</button>
-          <button type="button" onClick={() => setConfirmDiscard(false)} className="max-sm:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
+          <button type="button" autoFocus onClick={discard} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-button-danger text-on-primary font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
+          <button type="button" onClick={() => setConfirmDiscard(false)} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-xs">
@@ -100,7 +112,7 @@ export default function CommentEditForm({
             type="button"
             onClick={() => void save()}
             disabled={saving || blank}
-            className="max-sm:min-h-11 max-sm:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -108,7 +120,7 @@ export default function CommentEditForm({
             type="button"
             onClick={cancel}
             disabled={saving}
-            className="max-sm:min-h-11 max-sm:min-w-11 px-2 py-1 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2 py-1 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Cancel
           </button>

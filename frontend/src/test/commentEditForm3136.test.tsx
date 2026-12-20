@@ -19,7 +19,8 @@ describe('CommentEditForm (#3136)', () => {
     const box = screen.getByRole('textbox', { name: 'Edit comment' })
     await user.clear(box)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    await user.type(box, 'New')
+    // A paste, not typed keys: ProseMirror in jsdom can drop a typed character under load.
+    await user.paste('New')
     await user.keyboard('{Control>}{Enter}{/Control}')
     await user.keyboard('{Control>}{Enter}{/Control}')
     expect(onSave).toHaveBeenCalledTimes(1)

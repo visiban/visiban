@@ -48,7 +48,10 @@ describe("RichCommentEditor", () => {
   it("renders a stored attachment image and keeps it through the round trip", () => {
     const onChange = vi.fn();
     render(<Harness initial="See ![shot](attachment:42)" attachments={[SHOT]} onChange={onChange} />);
-    expect(screen.getByRole("img", { name: "shot" }).getAttribute("src")).toBe("/media/attachments/shot.png");
+    // The node is named for screen readers and shows a ring when selected (#3268 ux-review).
+    const node = screen.getByRole("img", { name: "Image: shot.png" });
+    expect(node.querySelector("img")?.getAttribute("src")).toBe("/media/attachments/shot.png");
+    expect(node.className).toContain("[&.ProseMirror-selectednode]:ring-2");
   });
 
   it("drops a remote image and an unsafe link from parsed content", () => {
@@ -62,12 +65,19 @@ describe("RichCommentEditor", () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(<Harness onChange={onChange} />);
-    await user.click(screen.getByRole("button", { name: "Link" }));
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
     const input = screen.getByRole("textbox", { name: "Link address" });
     await user.type(input, "javascript:alert(1)");
-    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
-    expect(screen.getByText("Links must start with http://, https:// or mailto:")).toBeInTheDocument();
+    // No error while typing; Apply shows it and ties it to the field.
+    expect(screen.queryByText("Links must start with http://, https:// or mailto:")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    const error = screen.getByText("Links must start with http://, https:// or mailto:");
+    expect(input).toHaveAttribute("aria-describedby", error.id);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(onChange).not.toHaveBeenCalledWith(expect.stringContaining("javascript"));
     await user.clear(input);
+    expect(screen.queryByText("Links must start with http://, https:// or mailto:")).toBeNull();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
     await user.type(input, "https://x.example{Enter}");
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("<https://x.example>"));
   });
@@ -76,7 +86,7 @@ describe("RichCommentEditor", () => {
     const onChange = vi.fn();
     const onUploadImage = vi.fn().mockResolvedValue(SHOT);
     render(<Harness onChange={onChange} onUploadImage={onUploadImage} />);
-    expect(screen.getByRole("button", { name: "Image" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Insert image" })).toBeInTheDocument();
     const file = new File(["x"], "shot.png", { type: "image/png" });
     await act(async () => {
       fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files: [file] } });
@@ -101,12 +111,12 @@ describe("RichCommentEditor", () => {
 
   it("hides Link and Image in the demo and without an upload path", () => {
     const { unmount } = render(<Harness demoMode onUploadImage={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Image" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Insert link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
     unmount();
     render(<Harness />);
-    expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Image" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Insert link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
   });
 
   it("isAllowedLink accepts http, https and mailto only", () => {
@@ -138,7 +148,18 @@ describe("CommentEditForm with images", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByText("Discard the draft and its 2 images?")).toBeInTheDocument();
     expect(onCancel).not.toHaveBeenCalled();
+    // A destructive button keeps the danger focus ring; both targets grow on a coarse pointer.
+    expect(screen.getByRole("button", { name: "Discard" }).className).toContain("focus:ring-danger-emphasis");
+    expect(screen.getByRole("button", { name: "Keep editing" }).className).toContain("[@media(pointer:coarse)]:min-h-11");
     await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    // Focus goes back to the editor.
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Edit comment" })).toHaveFocus());
+    // Escape in the question means "Keep editing": it never discards.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Discard the draft and its 2 images?")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onDiscardImages).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onDiscardImages).toHaveBeenCalledWith([42, 43]);

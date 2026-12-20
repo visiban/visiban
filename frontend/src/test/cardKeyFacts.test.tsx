@@ -52,6 +52,20 @@ vi.mock('../components/Card/MentionTextarea', () => ({
     <textarea data-testid="mention-textarea" className={className} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }))
+// The rich comment editor (#3268) as the plain stand-in the composer tests were written against;
+// unmocked it imports named exports this file's RichTextEditor mock does not define.
+vi.mock('../components/Card/RichCommentEditor', () => ({
+  default: ({ value, onChange, placeholder, ariaLabel, className }: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string; className?: string }) => (
+    <textarea
+      data-testid="mention-textarea"
+      aria-label={ariaLabel}
+      className={className}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+    />
+  ),
+}))
 vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
 }))
