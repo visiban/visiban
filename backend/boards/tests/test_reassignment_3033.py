@@ -27,6 +27,7 @@ from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
 from boards.services.reassignment import (
     REASON_NO_ACCESS,
     REASON_VIEW_ONLY,
+    ALL_READERS_UNREDACTED,
     AccessSnapshot,
     cards_needing_reassignment,
 )
@@ -136,7 +137,7 @@ class ReassignmentRuleTests(TestCase):
               archived_at=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
         flagged = {
             Card.objects.get(pk=f.card_id).title: f.reason
-            for f in cards_needing_reassignment(_loaded(self.board))
+            for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED)
         }
         self.assertEqual(flagged, {
             "card explicit_viewer": REASON_VIEW_ONLY,
@@ -165,11 +166,11 @@ class ReassignmentRuleTests(TestCase):
         # Reactivating clears the flag: it is derived, never stored.
         card = _card(self.board, "c", assignee=parent_admin)
         self.assertEqual(
-            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board), card_ids=[card.pk])],
+            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED, card_ids=[card.pk])],
             [(card.pk, REASON_NO_ACCESS)],
         )
         User.objects.filter(pk=parent_admin.pk).update(is_active=True)
-        self.assertEqual(cards_needing_reassignment(_loaded(self.board), card_ids=[card.pk]), [])
+        self.assertEqual(cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED, card_ids=[card.pk]), [])
 
     def test_absent_input_is_denied_not_skipped(self):
         # AC5 / #1075: no resolvable access resolves to a reason, never to "assignable".
@@ -178,13 +179,13 @@ class ReassignmentRuleTests(TestCase):
         self.assertEqual(snap.reason(999999, self.owner.pk), REASON_NO_ACCESS)
         self.assertEqual(snap.reason(self.board.pk, self.people["nobody"].pk), REASON_NO_ACCESS)
         self.assertEqual(administered_boards(None), [])
-        self.assertEqual(cards_needing_reassignment([]), [])
+        self.assertEqual(cards_needing_reassignment([], reader_roles=ALL_READERS_UNREDACTED), [])
 
     def test_flag_clears_when_access_is_restored(self):
         card = _card(self.board, "c", assignee=self.people["nobody"])
-        self.assertEqual([f.card_id for f in cards_needing_reassignment(_loaded(self.board))], [card.pk])
+        self.assertEqual([f.card_id for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED)], [card.pk])
         GroupMembership.objects.create(group=self.parent, user=self.people["nobody"], role=G.MEMBER)
-        self.assertEqual(cards_needing_reassignment(_loaded(self.board)), [])
+        self.assertEqual(cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED), [])
 
     def test_query_count_is_fixed_over_the_board_set(self):
         def count(n):
@@ -196,7 +197,7 @@ class ReassignmentRuleTests(TestCase):
                 boards.append(b)
             loaded = _loaded(*boards)
             with CaptureQueriesContext(connection) as ctx:
-                self.assertEqual(len(cards_needing_reassignment(loaded)), 2 * n)
+                self.assertEqual(len(cards_needing_reassignment(loaded, reader_roles=ALL_READERS_UNREDACTED)), 2 * n)
             return len(ctx.captured_queries)
 
         self.assertEqual(count(2), count(6))
@@ -561,7 +562,7 @@ class ExAssigneeNoticeMatrixTests(TestCase):
         BoardMembership.objects.create(board=self.board, user=self.member, role=R.MEMBER)
         Card.objects.filter(pk=self.card.pk).update(created_by=self.member)
         self.assertEqual(
-            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board))],
+            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board), reader_roles=ALL_READERS_UNREDACTED)],
             [(self.card.pk, REASON_NO_ACCESS)],
         )
 

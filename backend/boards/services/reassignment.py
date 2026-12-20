@@ -29,6 +29,14 @@ Two reasons are reported (owner decision on architect review B):
   ``can_access_all_content`` included.
 * ``view_only`` -- the assignee is a viewer. They can still read the card but a
   viewer may not own work, so the card still needs a new assignee.
+
+Who may read a reason: ``reason()`` is the full rule, and it depends on account
+state (``is_active``, ``can_access_all_content``) that only board admins and
+site admins are entitled to (owner ruling, 2026-12-16). Anything that serves a
+reason to a reader goes through ``reason_for_reader()`` (or passes
+``reader_roles`` to ``cards_needing_reassignment``), which gives every other
+reader, and a reader whose role is unknown, only what the board's member list
+already shows them.
 """
 
 from __future__ import annotations
@@ -38,6 +46,12 @@ from dataclasses import dataclass
 REASON_NO_ACCESS = "no_access"
 REASON_VIEW_ONLY = "view_only"
 REASONS = (REASON_NO_ACCESS, REASON_VIEW_ONLY)
+# Reader roles that see the full rule: the board's admins and site admins.
+ACCOUNT_STATE_READER_ROLES = frozenset({"admin", "site_admin"})
+# Explicit marker for callers that act on the full rule without showing a
+# reason to a reader (the digest's recipients are board admins; bulk assign and
+# group moves only test assignability). Never inferred from a missing value.
+ALL_READERS_UNREDACTED = object()
 
 
 @dataclass(frozen=True)
@@ -165,6 +179,34 @@ class AccessSnapshot:
             return REASON_NO_ACCESS
         return REASON_VIEW_ONLY if role == self._viewer else None
 
+    def reason_for_reader(self, board_id, user_id, reader_role):
+        """``reason()`` as a reader with *reader_role* on the board may see it.
+
+        Board admins and site admins get ``reason()`` unchanged. Every other
+        reader, and an absent or unknown *reader_role* (#1075: fail closed),
+        gets the reason the board's member list already implies for them: the
+        assignee's listed role decides, and nothing about the account itself
+        (deactivated, or holding instance-wide access) changes the answer.
+        """
+        if reader_role in ACCOUNT_STATE_READER_ROLES:
+            return self.reason(board_id, user_id)
+        return self._listed_role_reason(board_id, user_id)
+
+    def _listed_role_reason(self, board_id, user_id):
+        # The role a non-site-admin reader sees for the assignee in ``/full/``
+        # members (#1714): owner, explicit row, nearest group role; instance-wide
+        # accounts with none of these are not listed, so they read as no access.
+        board = self.boards.get(board_id)
+        if board is None or user_id is None:
+            return REASON_NO_ACCESS
+        if user_id == board.owner_id:
+            return None
+        explicit = self.explicit.get(board_id, {})
+        role = explicit[user_id] if user_id in explicit else self._inherited_role(board_id, user_id)
+        if role is None or (user_id in explicit and role not in self._board_roles):
+            return REASON_NO_ACCESS
+        return REASON_VIEW_ONLY if role == self._viewer else None
+
     def admin_ids(self, board_id):
         """Accounts whose own role on the board is admin (owner, explicit, inherited).
 
@@ -195,8 +237,14 @@ class AccessSnapshot:
         return ids
 
 
-def cards_needing_reassignment(boards, *, card_ids=None):
+def cards_needing_reassignment(boards, *, reader_roles, card_ids=None):
     """Return ``[FlaggedCard]`` for open cards on *boards* whose assignee is not assignable.
+
+    *reader_roles* (required; there is no default): a ``{board_id: role}`` map of the reader's role per board
+    when the result is served to a reader; each card is then judged by
+    ``reason_for_reader`` (a board missing from the map is judged as for an
+    unknown reader). ``ALL_READERS_UNREDACTED`` applies the full rule and must be
+    passed explicitly, for callers that serve no reason to a reader outside the admin audience.
 
     Fixed query count over the whole board set: one card scan plus the four
     ``AccessSnapshot`` reads, however many boards, cards or distinct assignees.
@@ -222,7 +270,10 @@ def cards_needing_reassignment(boards, *, card_ids=None):
     snapshot = AccessSnapshot(boards, user_ids={a for _, _, a in rows})
     flagged = []
     for card_id, board_id, assignee_id in rows:
-        reason = snapshot.reason(board_id, assignee_id)
+        if reader_roles is ALL_READERS_UNREDACTED:
+            reason = snapshot.reason(board_id, assignee_id)
+        else:
+            reason = snapshot.reason_for_reader(board_id, assignee_id, (reader_roles or {}).get(board_id))
         if reason is not None:
             flagged.append(FlaggedCard(card_id, board_id, assignee_id, reason))
     return flagged
