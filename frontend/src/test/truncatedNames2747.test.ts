@@ -124,7 +124,9 @@ const WRAPPED: Record<string, string[]> = {
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],
   // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
   'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
-  'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}'],
+  'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}', '{userDisplayName(user) || user.username}'],
+  // Sixth pass (#2747): the phone drawer's signed-in name, and the preview-as member list.
+  'components/Board/PreviewAsDialog.tsx': ['{previewName(m.user)}'],
   'pages/Dashboard.tsx': ['{b.name}', '{group.name}', '{a.name}', '{group}'],
   'components/Board/FilterPanel.tsx': ['{hl(h.name, nameNeedle)}', '{t.value}'],
   'components/Board/DimensionMatrixView.tsx': ['{def.name}', '{entry}', '{row.title}'],
@@ -148,6 +150,73 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}', '{swimlane?.name}', '{column?.name}'],
   // Fifth #2883 pass (#3209): the card sheet breadcrumb wraps, the phone group drill-down names wrap, the lane Details panel no longer clamps.
   'components/Group/Browser/GroupsPhoneDrillDown.tsx': ['{level?.name ?? "Groups"}', '{level ? level.name : "Groups"}', '{`+ New subgroup in ${level.name}`}'],
+}
+
+/** Elements that clip their text and carry no `title` of their own, per file (#2883). */
+function clippedWithoutTitle(): Record<string, number> {
+  const found: Record<string, number> = {}
+  for (const [path, text] of Object.entries(sources)) {
+    if (!CLIPS.test(text)) continue
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const attrs = node.attributes.properties.filter((p): p is ts.JsxAttribute => ts.isJsxAttribute(p))
+        const cls = attrs.find((a) => a.name.getText() === 'className')?.getText() ?? ''
+        if (CLIPS.test(cls) && !attrs.some((a) => a.name.getText() === 'title')) {
+          const key = path.replace('../', '')
+          found[key] = (found[key] ?? 0) + 1
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  return found
+}
+
+// Untitled clips that stay (#2883). Each count is exact. Reasons: app copy or a number; the accessible name
+// (`aria-label`) carries the full text; another control or the surface it opens lists it in full; transient
+// drag text; a monospace token the user copies with its own button or `select-all`; a one-line preview of text
+// shown in full next to it.
+const UNTITLED_ALLOWED: Record<string, number> = {
+  'components/Admin/UsersBulkDialog.tsx': 1, // @username under the wrapped name; the Users table lists it
+  'components/Board/BoardCell.tsx': 1, // aria-hidden hint
+  'components/Board/BoardView.tsx': 1, // drag overlay text, transient
+  'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
+  'components/Board/ColumnHeader.tsx': 6, // per-pointer header clips with the focus tooltip, and app copy
+  'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
+  'components/Board/ColumnStaleChip.tsx': 1, // aria-label carries the full column name
+  'components/Board/FilterChip.tsx': 1, // chip; the Filter panel lists each filter in full
+  'components/Board/FilterResultCount.tsx': 1, // result-count preset name; the panel lists it
+  'components/Board/LaneOrderControl.tsx': 2, // toolbar trigger summary; the popover lists each lane
+  'components/Board/LanesMenu.tsx': 1, // toolbar trigger label, app copy
+  'components/Board/Lens/LensIssueCard.tsx': 1, // external issue title, not a name to act on by its tail
+  'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
+  'components/Board/PhoneBoard.tsx': 1, // four-way switcher chip; aria-label carries name and count (#2531)
+  'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
+  'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
+  'components/Card/CardDetail.tsx': 4, // move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
+  'components/Card/CardItem.tsx': 4, // card face (#2906, #2910)
+  'components/Card/CardKeyFacts.tsx': 1, // key-fact chip text, app copy
+  'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
+  'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
+  'components/Card/ChildCardPicker.tsx': 2, // heading is app copy; link button (aria-label carries the card title, the picked row is highlighted in the list)
+  'components/Card/CustomFieldLink.tsx': 2, // host text; the link opens the URL
+  'components/Card/CustomFieldQuickEditPopover.tsx': 1, // "No value" option, app copy
+  'components/Card/CustomFieldValueDisplay.tsx': 2, // card chip; Custom fields names it in full
+  'components/Card/ParentCardPicker.tsx': 2, // same as ChildCardPicker
+  'components/Card/TrackChips.tsx': 1, // dimension chip; the card's Custom fields name it
+  'components/Common/Chart.tsx': 1, // chart label
+  'components/Common/DemoModeBar.tsx': 1, // demo banner, app copy
+  'components/Common/HealthStatusPill.tsx': 1, // status label from a fixed set
+  'components/Common/MultiSelectDropdown.tsx': 1, // trigger; opening lists the picked options
+  'components/Common/SelectDropdown.tsx': 1, // enabled trigger; opening lists the options (a disabled one wraps)
+  'components/Dashboard/StageBar.tsx': 2, // aria-hidden end labels; the stage list names them
+  'components/Group/InviteLinkPanel.tsx': 1, // monospace link tokens with their copy buttons
+  'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; aria-label carries the name and the panel lists it
+  'components/Layout/Navbar.tsx': 1, // fixed 56px header, the open exception
+  'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
+  'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */
@@ -190,6 +259,13 @@ describe('truncated names are not title-only (#2747)', () => {
     expect(classesRendering(path, '{new Date(entry.created_at).toLocaleString()}').join()).toContain('shrink-0')
   })
 
+  // The scan above cannot see a clip with no `title`, so a name that wraps today and is clipped again later
+  // would pass it. This one counts every untitled clip per file: a new one fails until it wraps or is listed
+  // here with the reason its text is reachable another way (#2883).
+  it('clips with no title only where the text is app copy or another control gives it', () => {
+    expect(clippedWithoutTitle()).toEqual(UNTITLED_ALLOWED)
+  }, 120_000)
+
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
   // Parses most of the component tree, which outruns the default timeout on a loaded CI runner.
@@ -208,6 +284,7 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   // #3199: the collapsed Advanced summary is user-authored text (labels, parent, field values); it wraps, with no title.
   ['components/Board/FilterPanel.tsx', '{advSummary}', 1, 'break-words'],
   ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-0 break-words'],
+  ['components/Board/PreviewAsDialog.tsx', '{previewName(m.user)}', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
   ['components/Board/MovementHistoryView.tsx', '{movement.card_title}', 1, 'min-w-[8ch]'],
@@ -239,6 +316,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],
   // Fourth #2883 pass: the focus banner wraps and keeps Exit focus right-aligned; the card sheet's back link grows with its wrapped title.
+  ['components/Board/FilterPanel.tsx', 'text-fg-secondary break-words">{activeRows.length} active:', 'text-fg-secondary truncate">{activeRows.length} active:'],
   ['components/Board/BoardView.tsx', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex flex-wrap items-center', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center'],
   ['components/Board/BoardView.tsx', '<button onClick={exitFocus} className="ml-auto ', '<button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11'],
   ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0"', 'fullscreen ? "h-11 -my-2 -ml-2"'],

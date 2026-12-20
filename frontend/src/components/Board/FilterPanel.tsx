@@ -1168,7 +1168,7 @@ export default function FilterPanel({
                 )}
               </div>
               {foldedActive
-                ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary truncate">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
+                ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary break-words">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
                 : <ul aria-label="Active filters" className="space-y-0.5">{activeRows.map((row) => renderRow(row, "active"))}</ul>}
             </div>
           )}
