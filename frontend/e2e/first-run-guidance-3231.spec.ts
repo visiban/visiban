@@ -26,7 +26,7 @@ async function setUp(page: Page, board: Record<string, unknown> = {}, tour = tru
 async function toCardStep(page: Page) {
   const tooltip = page.getByTestId('tour-tooltip')
   const counter = tooltip.getByText(/^Step \d+ of \d+$/)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     await expect(counter).toBeVisible()
     if (await page.getByRole('heading', { name: 'Open a card' }).isVisible()) return
     const before = await counter.textContent()

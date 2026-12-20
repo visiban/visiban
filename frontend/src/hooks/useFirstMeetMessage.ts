@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
 import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
+import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../utils/firstMeetCopy";
 
 /**
  * #3201 — first-meet tips and the one-time upgrade lines, one message per visit.
@@ -56,11 +57,8 @@ function writeVisit(userId: number, next: VisitState): void {
   try { sessionStorage.setItem(VISIT_KEY(userId), JSON.stringify(next)); } catch { /* best effort */ }
 }
 
-/** "A", "A and B", "A, B and C". */
-export function listNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
+/** "A", "A and B", "A, B and C" (#3200: its home is utils/firstMeetCopy, re-exported for existing callers). */
+export { listNames };
 
 /** A column with its own stale threshold (a column value or Never), as the threshold pill reads it. */
 const ownStaleThreshold = (c: Column) => c.staleness_source === "column" || c.staleness_source === "never";
@@ -100,22 +98,15 @@ export function boardHasColumnRules(board: Pick<BoardFull, "columns">): boolean 
 
 type TipBoard = Pick<BoardFull, "columns" | "custom_field_definitions" | "custom_field_sets">;
 
+/** #3200: the words come from utils/firstMeetCopy, the one home for this copy. */
 function tipText(key: TipKey, column: Column, board: TipBoard): string {
-  if (key === "tip_sub_columns") {
-    const steps = (column.sub_columns ?? []).map((s) => s.name);
-    return `${column.name} has steps inside it: ${listNames(steps)}. Move a card between them the same way you move it between columns.`;
-  }
-  if (key === "tip_tracks") {
-    const tracks = (column.tracks ?? []).map((t) => t.name);
-    return `${column.name} has ${tracks.length === 1 ? "a track" : "tracks"}: ${listNames(tracks)}. Each one shows on the card as open or done.`;
-  }
+  if (key === "tip_sub_columns") return subColumnsTip(column.name, (column.sub_columns ?? []).map((s) => s.name));
+  if (key === "tip_tracks") return tracksTip(column.name, (column.tracks ?? []).map((t) => t.name));
   const names = (column.entry_requirements ?? []).map((r) =>
     board.custom_field_definitions?.find((d) => d.uid === r.field_uid)?.name
       ?? board.custom_field_sets?.find((s) => s.uid === r.field_set_uid)?.name,
   ).filter((n): n is string => !!n);
-  return names.length > 0
-    ? `A card needs ${listNames(names)} before it moves into ${column.name}.`
-    : `${column.name} has entry requirements: a card needs some fields filled in before it moves in.`;
+  return entryRequirementsTip(column.name, names);
 }
 
 /** The first header (left to right, shown and expanded) where each concept appears, in the tip order. */

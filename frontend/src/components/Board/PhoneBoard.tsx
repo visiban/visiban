@@ -568,6 +568,7 @@ export default function PhoneBoard({
             <button
               type="button"
               data-testid="phone-column-actions-toggle"
+              data-tour-step="column-menu"
               aria-label={`Column actions for ${column.name}`}
               aria-expanded={columnActionsOpen}
               aria-controls={columnActionsOpen ? `${uid}-column-actions` : undefined}
@@ -579,7 +580,7 @@ export default function PhoneBoard({
           )}
           {/* #2913 AC-14: members read the column settings where admins edit them. */}
           {!isAdmin && (
-            <button type="button" data-testid="phone-column-details" aria-label={`Column details for ${column.name}`} aria-haspopup="dialog" onClick={() => setDetailsOpen(true)} className={ACTION_BTN}>
+            <button type="button" data-testid="phone-column-details" data-tour-step="column-menu" aria-label={`Column details for ${column.name}`} aria-haspopup="dialog" onClick={() => setDetailsOpen(true)} className={ACTION_BTN}>
               Column details
             </button>
           )}
@@ -742,7 +743,8 @@ export default function PhoneBoard({
                   <div className="flex flex-wrap gap-2" data-testid="phone-lane-actions">
                     <PhoneLaneHealth lane={lane} boardId={boardId} isAdmin={isAdmin} autoEnabled={healthAutoEnabled} onSwimlaneUpdated={onSwimlaneUpdated} />
                     {canAdd && (
-                      <button type="button" className={ACTION_BTN} onClick={() => { setAddingLane(lane.id); setDraft(""); setAddError(null); if (collapsed) onToggleSwimlane(lane.id); }}>
+                      // #975: the tour's Add a card step (first match in document order: the first lane's).
+                      <button type="button" data-tour-step="add-card" className={ACTION_BTN} onClick={() => { setAddingLane(lane.id); setDraft(""); setAddError(null); if (collapsed) onToggleSwimlane(lane.id); }}>
                         <span aria-hidden="true" className="mr-1">+</span>Add card<span className="sr-only"> to {column.name} in {lane.name}</span>
                       </button>
                     )}

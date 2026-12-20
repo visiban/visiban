@@ -262,21 +262,21 @@ describe('useBoardPan inside dialogs and popovers (#2710)', () => {
     scope.remove()
   })
 
-  it('arms pan from the onboarding tour pan step, whose copy says to hold Space', () => {
+  // #975: the tour no longer has a pan step, so its dialog gets no exception: Space presses the tour's own button.
+  it('does not arm pan from an onboarding tour step (no tour step says to hold Space)', () => {
     const el = makeScrollEl()
     renderPan(el)
     const scope = document.createElement('div')
     scope.setAttribute('aria-modal', 'true')
-    scope.setAttribute('data-tour-pan', '')
+    scope.setAttribute('data-testid', 'onboarding-tour')
     const button = document.createElement('button')
     scope.appendChild(button)
     document.body.appendChild(scope)
     button.focus()
     let notCanceled = true
     act(() => { notCanceled = fireEvent.keyDown(button, { code: 'Space' }) })
-    expect(notCanceled).toBe(false)
-    expect(el.style.cursor).toBe('grab')
-    act(() => { fireEvent.keyUp(button, { code: 'Space' }) })
+    expect(notCanceled).toBe(true)
+    expect(el.style.cursor).toBe('')
     scope.remove()
   })
 })

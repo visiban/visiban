@@ -433,7 +433,13 @@ def group_derived_board_roles(users, board):
     """
     result = {user.pk: None for user in users}
     ancestor_ids = _group_ancestor_ids(board)
-    if not ancestor_ids or not result:
+    # Two guards and not `a or b`: `or` -> `and` is an equivalent mutant (an
+    # empty `__in=[]` raises EmptyResultSet inside Django, so the lookup below
+    # issues no query and returns no rows), and one guard per input keeps every
+    # remaining mutant observable.
+    if not ancestor_ids:
+        return result
+    if not result:
         return result
     from groups.models import GroupMembership
 
