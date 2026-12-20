@@ -4158,6 +4158,14 @@ list, a non-numeric id, or more than 100 ids is also a `400`, with
 `lane must be a list of ids.` (naming the parameter). These filters add no
 queries, so the query count stays flat.
 
+Since 1.3 (#2745), a request with a `cursor` is served from the order, `counts`,
+`groups` and `total` that the same user's first page (the request without a
+`cursor`, same other parameters) computed, kept for up to
+`DIMENSION_MATRIX_CACHE_TTL_SECONDS` (default 120): only the page's own rows
+are read. A request without a `cursor` always reads current data. Any change on
+the board (a card, a value, a plan, a field) discards the kept result, so the
+next page is computed from current data. The response is the same either way.
+
 **Response `200 OK`**
 
 ```json

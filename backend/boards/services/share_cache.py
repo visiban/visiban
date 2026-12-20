@@ -18,6 +18,9 @@ view depends on:
   still bounded by the TTL.
 
 The key holds the token's hash, never the token (#1880).
+
+The per-board version is not share-specific: :func:`board_version` exposes it
+to other caches of board content (the dimension matrix's cursor pages, #2745).
 """
 
 import logging
@@ -65,6 +68,17 @@ def _current_version(board_id: int):
         cache.add(key, time.time_ns(), timeout=None)
         version = cache.get(key)
     return version
+
+
+def board_version(board_id: int):
+    """The board's current content version, for any cache keyed on board content.
+
+    Bumped by every ``broadcast_board_event`` (see the module docstring), so a
+    key that includes it misses after the next write. The dimension matrix's
+    cursor-page snapshots key on it too (#2745). Raises on a cache outage; the
+    caller decides how to fail open.
+    """
+    return _current_version(board_id)
 
 
 def get_or_build(board, token_hash: str, build):
