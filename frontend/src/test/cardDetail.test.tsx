@@ -5965,7 +5965,7 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
 
   it('Related card shows Connected with its picker open', async () => {
     render(<CardDetail {...defaultProps()} />)
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Related card' }))
     expect(connectedSection()).not.toHaveAttribute('hidden')
     expect(screen.getByTestId('card-section-toggle-connected')).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(screen.queryByRole('button', { name: '+ Add relation' })).toBeNull())
