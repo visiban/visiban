@@ -1166,7 +1166,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=group.pk)
         if (target.pk if target else None) == fresh.parent_id:
             raise ValidationError({"parent": [MOVE_SAME_PARENT_MESSAGE]}, code=MOVE_SAME_PARENT_CODE)
-        return fresh, target, compute_access_diff(fresh, target, people_only=people_only)
+        return fresh, target, compute_access_diff(fresh, target, reader=request.user, people_only=people_only)
 
     @extend_schema(
         summary="Preview the access impact of moving a group",
@@ -1206,7 +1206,8 @@ class GroupViewSet(viewsets.ModelViewSet):
                 "lost": len(diff.lost_user_ids), "gained": len(diff.gained_user_ids),
                 "role_changed": len(diff.role_changed_user_ids), "unchanged": diff.unchanged_count,
             },
-            "cards_assigned_to_losers": diff.unassign_card_count,
+            # The caller's own view of each assignee (#3271).
+            "cards_assigned_to_losers": diff.reader_card_count,
             "unassign_max": UNASSIGN_MAX_CARDS,
             "subgroups_at_max_depth": diff.subgroups_at_max_depth,
             "links_revoked": {"invite": diff.invite_links_revoked, "share": diff.share_links_revoked},

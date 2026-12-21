@@ -219,7 +219,7 @@ An update that arrives while the group is being deleted waits for the delete to 
 | `new_path` | array | Groups from the root down to the new parent, each `{id, name}`. Empty for top level. |
 | `moves` | object | `groups` (the moved group plus its subgroups), `boards`, and `direct_members` carried along. |
 | `access` | object | Counts of people whose role on the moved group changes: `lost`, `gained`, `role_changed` and `unchanged`. People with access to all content are not counted. |
-| `cards_assigned_to_losers` | integer | Cards assigned to people who would lose access. |
+| `cards_assigned_to_losers` | integer | Cards assigned to people who would lose access. On boards where the caller is a board admin or site admin, this is what `card_assignment: "unassign"` would unassign. On other boards each assignee is judged from the board's member list (owner, board role, group role), like other reader-facing reasons, so the number can differ from what the move unassigns. |
 | `unassign_max` | integer | The most cards `card_assignment: "unassign"` accepts; above it the move answers `400 unassign_over_cap`. |
 | `subgroups_at_max_depth` | integer | Subgroups that would sit at the deepest allowed level (6). |
 | `links_revoked` | object | `invite` and `share` links the move would revoke. |
@@ -275,7 +275,7 @@ Each row has the public user fields `id`, `username`, `display_name` and `avatar
 | Status | When |
 |---|---|
 | `400 Bad Request` | `parent` missing; `parent` names an unknown or not-administered group, the group itself or a subgroup, or would exceed 6 levels (same body as `PATCH parent`); `{"parent": ["This group is already there."]}`; invalid `card_assignment`. |
-| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. Nothing is saved. |
+| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. `count` follows the caller's view, as in `cards_assigned_to_losers` on the preview. Nothing is saved. |
 | `401 Unauthorized` | Unauthenticated. |
 | `403 Forbidden` | Not a group admin, or no authority over the group's place in the tree. |
 | `403 Forbidden` | `{"detail": "<reason>", "code": "group_move_refused"}` — an installed extension refused the move; nothing is saved. |
@@ -355,7 +355,7 @@ A row whose `from_status` equals `to_status` is a reconfirm. A `null` status mea
 | `from_role`, `to_role` | string / null | Role before and after (`group.role_changed`); otherwise `null`. |
 | `groups_moved`, `boards_moved` | integer / null | Counts carried along by a move. |
 | `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move. *(1.3+, #3031)* Filled for moves made through `POST /groups/{id}/move/`; `null` for a move made through `PATCH parent`. |
-| `cards_affected` | integer / null | *(1.3+, #3031)* Filled for moves made through `POST /groups/{id}/move/`, `null` for `PATCH parent`. Cards affected by a move, or, on a row created by an undo (`undoes` set), cards the undo restored to their previous assignee. |
+| `cards_affected` | integer / null | *(1.3+, #3031)* Filled for moves made through `POST /groups/{id}/move/`, `null` for `PATCH parent`. Cards affected by a move (for `keep_flag`, judged from board member lists, since every group admin reads the same row), or, on a row created by an undo (`undoes` set), cards the undo restored to their previous assignee. |
 | `card_assignment` | string / null | How card assignments were handled for a move: `keep_flag` or `unassign` (from `POST move/`); `null` for `PATCH parent`. |
 | `undoes` | integer / null | For a row created by an undo, the id of the move it reverted; otherwise `null`. |
 | `undone_at` | string / null | When this move was undone, or `null`. |
