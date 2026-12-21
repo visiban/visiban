@@ -392,7 +392,7 @@ export default function DimensionMatrixView({
           {keyVisible ? "Hide key" : "Show key"}
         </button>
         {viewCustom && (
-          <button type="button" className={QUIET} aria-label="Reset matrix view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
+          <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
         )}
         {segChips.map((c) => (
           <button
@@ -589,6 +589,9 @@ function DimensionHeader({ def, entry, counts, busy, active, locked, sortBy, onS
 }) {
   const sum = counts ? counts.open + counts.done + counts.na + counts.unset : 0;
   const sortWord = sortBy === "age" ? "Oldest in state" : sortBy === "state" ? "State" : "off";
+  const sortLabel = sortBy === "age" ? "Age ↓" : sortBy === "state" ? "State ↓" : "Sort";
+  // #3308: the name leads with the visible text (WCAG 2.5.3 Label in Name; axe ignores the arrow), then names the column.
+  const sortName = sortBy ? `${sortLabel}, sort by ${def.name}: ${sortWord}` : `Sort by ${def.name}: ${sortWord}`;
   return (
     <div role="columnheader" aria-label={`${def.name}. ${entry}${counts ? `. ${countsLine(counts)}` : ""}`} className="px-3 py-2 border-r border-line-subtle text-sm" data-testid={`matrix-header-${def.id}`}>
       <div className="flex items-start gap-1">
@@ -599,11 +602,11 @@ function DimensionHeader({ def, entry, counts, busy, active, locked, sortBy, onS
         <button
           type="button"
           onClick={onSort}
-          aria-label={`Sort by ${def.name}: ${sortWord}`}
+          aria-label={sortName}
           title={`Sort: ${sortWord}`}
           className={`shrink-0 px-1 rounded text-xs focus:outline-none focus:ring-2 focus:ring-primary-emphasis hover:bg-surface-hover ${sortBy ? "text-info font-semibold" : "text-fg-secondary"}`}
         >
-          {sortBy === "age" ? "Age ↓" : sortBy === "state" ? "State ↓" : "Sort"}
+          {sortLabel}
         </button>
       </div>
       {counts && sum > 0 && (
