@@ -40,7 +40,8 @@ requirements, and the audit trail records what happened and why. "Gate" is short
 
 **Standing scope ruling:** no Gantt, no sprints, no resource capacity planning, no
 exec/portfolio dashboards. Open-core test: "can a small team work together without it?" If
-no, it belongs in OSS (see [open-core boundary](../docs/architecture/open-core-boundary.md)).
+no, it belongs in OSS; so does anything easy to duplicate (likely) or that nobody would pay for instead of building
+(see [open-core boundary](../docs/architecture/open-core-boundary.md)).
 
 ## Core personas
 
@@ -125,7 +126,7 @@ Submits work by form or email without an account, and wants to see status. Inclu
 - **Hard NOs:** account friction; no status visibility.
 - **Filter:** "Did my request land, and where is it?"
 - **Surfaces:** [cards](../docs/features/cards.md), [card links](../docs/features/card-links.md), [personal access tokens](../docs/features/personal-access-tokens.md) and the [MCP server](../docs/features/mcp-server.md) (for tools that file on a requester's behalf through the REST API; webhooks are outbound only).
-- **Known gaps:** #3295 (intake forms), #3294 (email-to-card). Intake is not shipped; the [open-core boundary](../docs/architecture/open-core-boundary.md) still lists the form engine as Enterprise-borderline (line 80); the reclassification is tracked in #3263 and !2529.
+- **Known gaps:** #3295 (intake forms), #3294 (email-to-card). Intake is not shipped; the [open-core boundary](../docs/architecture/open-core-boundary.md#everyday-conveniences-oss) classifies the form engine as OSS.
 - **Grounding:** T0. B-grade review themes on portal models.
 
 ## Context-specific personas

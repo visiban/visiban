@@ -1,0 +1,1 @@
+The open-core boundary now also asks whether a feature is easy to duplicate and whether people would pay for it rather than build and maintain it. OIDC just-in-time provisioning, per-swimlane SLA limits, IP allowlisting, automatic archive or delete, logo and color branding, and basic movement CSV export are now classified as open source. None of these is newly built.

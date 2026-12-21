@@ -31,7 +31,7 @@ Below the threshold, **Export board** is not in the menu and direct API calls re
 
 Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json` / `zip`, or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), whether files were included and, if so, how many and how many bytes (1.3+), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
 
-This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** in Visiban Enterprise, which records administrative activity across the whole instance.
+This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** planned for Visiban Enterprise, which is not available yet and would record administrative activity across the whole instance.
 
 #### Export with files
 

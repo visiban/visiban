@@ -4,12 +4,14 @@
 
 The OSS vs enterprise classification for every feature area where the boundary has been formally decided. This is the canonical reference — when a feature appears here, the ruling supersedes any informal discussion in issue comments.
 
-**Guiding principle:** two questions, in order.
+**Guiding principle:** four questions, in order.
 
 1. **"Can a small team work together effectively without this?"** If no → OSS core.
 2. **"Would a small team see this as a missing basic?"** If yes → OSS core, even though the team could get by without it.
+3. **"Is it easy to duplicate?"** If yes → likely OSS core.
+4. **"Would people pay for it rather than build and maintain it themselves?"** If no → OSS core.
 
-A feature is an enterprise candidate only when a small team can work without it and would not miss it as a basic: something an organization needs to control, prove or rely on across many teams. A convenience is never enterprise just because it is a convenience.
+Enterprise is what is left: features that people will not build and maintain themselves but will want to pay for, typically something an organization needs to control, prove or rely on across many teams. A convenience is never enterprise just because it is a convenience. See [Build, maintain and pay](#build-maintain-and-pay).
 
 **Why it matters:** this page records each feature's classification and its rulings. Check the [Classification table](#classification-table) before building or documenting anything that might be Enterprise.
 
@@ -41,7 +43,8 @@ A feature is an enterprise candidate only when a small team can work without it 
 | Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
-| Movement history delivery report export (CSV/PDF) | Enterprise | Formatted compliance/client reporting artifact | #342 note |
+| Basic movement history export (CSV) | OSS (flat export from the History view not built yet) | Easy to duplicate. See [Build, maintain and pay](#build-maintain-and-pay) | #342 note |
+| Scheduled, branded client delivery reports (CSV/PDF) | Enterprise | Ongoing client reporting that organizations pay for | #342 note |
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
 | Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
 | Flow charts (cycle time, throughput and weekly run chart, cumulative flow diagram, WIP age, CFD bottleneck highlight) | OSS | Same reasoning; ruled 2026-11-02. Shipped in 1.3 (#448). See [Analytics (split)](#analytics-split) | #1750, #448 |
@@ -66,22 +69,26 @@ A feature is an enterprise candidate only when a small team can work without it 
 | Restricting a user-tied PAT to selected boards | OSS | Least privilege for a credential handed to CI or an agent | #1575 |
 | Service account tokens (not tied to a user) and org-level token policy | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17, enterprise #73 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
-| SCIM directory sync / JIT provisioning | Enterprise | Identity management at scale; invite links cover OSS onboarding | #714 |
+| SCIM directory sync | Enterprise | Tedious to build and keep working across identity providers; invite links cover OSS onboarding | #714 |
+| OIDC just-in-time provisioning and claim mapping | OSS (configuration not built yet) | A login-time feature that is easy to duplicate. See [Build, maintain and pay](#build-maintain-and-pay) | #781 |
 | Automation rules at site, group and board level, with durable runs (if/then triggers) | OSS (not built yet) | A small team sees rules it can rely on as a missing basic. Reversed from Enterprise on 2026-12-20. See [Automation rules (split)](#automation-rules-split) | #3263, #463 |
 | Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards) | Enterprise | Control and proof across many teams; OSS automation works without it. See [Automation rules (split)](#automation-rules-split) | #3263, enterprise #69 |
-| IP allowlisting | Enterprise | Organization-scale access control | enterprise #7 |
+| IP allowlisting | OSS (not built yet beyond `/admin/`) | A reverse proxy already does it. Reversed from Enterprise on 2026-12-21 | enterprise #7 |
 | Custom RBAC roles | Enterprise | Granular permissions beyond admin/member/viewer | enterprise #6 |
-| SLA tracking and aging alerts | Enterprise | Advanced time-tracking; small teams use cycle time data in OSS | enterprise #10 |
+| Per-swimlane SLA time limits and breach indicators | OSS (not built yet) | Easy to duplicate, and some teams need it to succeed. Reversed from Enterprise on 2026-12-21 | #461, enterprise #10 |
+| SLA compliance reporting across many boards or teams | Enterprise | Ongoing reporting that organizations pay for | enterprise #10 |
 | Recurring cards | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #11 |
 | Scheduled report emails | Enterprise | Automated digest delivery. Includes scheduled analytics reports (see [Analytics (split)](#analytics-split)) | enterprise #13 |
 | Computed values and Summary widgets for one board (aggregates of a number field per swimlane, column or dropdown choice; #1851, #2664) | OSS | One team's totals over its own board; no cross-board rollup | #2664 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
 | Slack/Teams notifications | OSS (not built yet) | Same ruling as external channel delivery. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #16, #770 |
 | Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |
-| Data retention policies (auto-delete/archive) | Enterprise | Compliance/legal-hold tooling; manual archiving is OSS | enterprise #19 |
+| Automatic archive or delete of old cards | OSS (not built yet) | Easy to duplicate. Reversed from Enterprise on 2026-12-21 | #222, enterprise #19 |
+| Legal holds and proof of deletion | Enterprise | Compliance guarantees an organization will pay for rather than maintain | enterprise #19 |
 | Multi-tenancy / organization management | Enterprise | Multiple groups under one billing entity | enterprise #21 |
 | Usage quotas and plan limits | Enterprise | SaaS tier management | enterprise #22 |
-| White-labeling | Enterprise | Custom branding | enterprise #23 |
+| Logo, name and color branding | OSS (not built yet) | Easy to duplicate in a fork. Reversed from Enterprise on 2026-12-21 | enterprise #23 |
+| Managed custom-domain portals | Enterprise | Hosting and certificates someone has to keep running | enterprise #23 |
 | Guided multi-source migration wizard (visual import-from-external-tools UI) | Enterprise | Migration tooling for onboarding at scale. The import endpoints and formats themselves (Trello, JSON, CSV) are OSS: see [Board import (OSS) vs migration wizard (Enterprise)](#board-import-oss-vs-migration-wizard-enterprise) | enterprise #24 |
 | Form engine for card intake | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #32 |
 | Google Calendar integration | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #2 |
@@ -89,6 +96,25 @@ A feature is an enterprise candidate only when a small team can work without it 
 ---
 
 ## Detailed rulings
+
+### Build, maintain and pay
+
+**Decision (2026-12-21).** Enterprise is for features that people will not build and maintain themselves but will want to pay for. If a team needs a feature to be successful, it is OSS. If a feature is easy to duplicate, it is likely OSS.
+
+**Why:** charging for something a team can copy, or already gets from its reverse proxy, adds friction and sells little.
+
+| Area | OSS | Enterprise |
+|---|---|---|
+| Identity | OIDC just-in-time provisioning and claim mapping (#781) | SCIM directory sync |
+| SLA | Per-swimlane time limits and breach indicators (#461) | Compliance reporting across many boards or teams |
+| Network access | IP allowlisting | — |
+| Retention | Automatic archive or delete | Legal holds and proof of deletion |
+| Branding | Logo, name and color | Managed custom-domain portals |
+| Movement export | Basic CSV | Scheduled, branded client reports |
+
+**Yes, but:** this ruling schedules nothing. It also re-rules only the rows above, plus their sections on this page. Other Enterprise rows have not been checked against questions 3 and 4, so run `enterprise-check` before building one. Org-enforced theme policy and the branded client portal are unchanged. SLA breach notifications and single-swimlane compliance reports (#461, enterprise #10) are not ruled yet.
+
+---
 
 ### Everyday conveniences (OSS)
 
@@ -130,7 +156,7 @@ A feature is an enterprise candidate only when a small team can work without it 
 
 **Decided — #714.** Generic OIDC via `allauth.socialaccount.providers.openid_connect` is OSS. It extends the Google/GitHub/GitLab OAuth stack already in the codebase, and `django-allauth` is already a dependency, so no new package is needed. Confirmed as the right boundary before 1.0: removing it post-1.0 would be a breaking API change.
 
-SAML and ADFS need a separate library (e.g. `python3-saml` or `djangosaml2`) and serve organizations with centralized IdP-managed identity. SCIM 2.0 directory sync and JIT provisioning are the other enterprise identity differentiators: they automate account lifecycle at scale, which invite-link onboarding covers for small teams in OSS.
+SAML and ADFS need a separate library (e.g. `python3-saml` or `djangosaml2`) and serve organizations with centralized IdP-managed identity. SCIM 2.0 directory sync is the other enterprise identity differentiator: it automates account lifecycle at scale, which invite-link onboarding covers for small teams in OSS. Creating an account on first OIDC sign-in, subject to the registration mode, is already OSS, and configurable provisioning and claim mapping (#781) is OSS too ([Build, maintain and pay](#build-maintain-and-pay)).
 
 | Method | Classification | Status | Library |
 |---|---|---|---|
@@ -139,7 +165,8 @@ SAML and ADFS need a separate library (e.g. `python3-saml` or `djangosaml2`) and
 | GitLab OAuth | OSS | Shipped | `allauth` (already present) |
 | Generic OIDC | OSS | Shipped | `allauth` (already present) |
 | SAML 2.0 / ADFS | Enterprise | Planned | separate library required |
-| SCIM directory sync / JIT | Enterprise | Planned | separate library required |
+| SCIM directory sync | Enterprise | Planned | separate library required |
+| OIDC just-in-time provisioning and claim mapping | OSS | Planned (#781) | `allauth` (already present) |
 
 > **OIDC note.** The configuration plumbing (env vars, provider registration, settings guard) is implemented and unit-tested. CI validates the end-to-end login flow against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end; report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349). The boundary ruling is final; see [Authentication docs](../administration/authentication.md) for details.
 
@@ -214,11 +241,13 @@ Per-entity health status history (who set or confirmed a board's or group's stat
 
 ---
 
-### Movement history: view (OSS) vs export (Enterprise)
+<a id="movement-history-view-oss-vs-export-enterprise"></a>
+
+### Movement history: view (OSS) vs export (split)
 
 The board-level movement history view, filterable by swimlane, column, date range, and assignee, is OSS: without it, teams cannot query their own audit trail.
 
-Structured delivery report export (CSV/PDF, formatted for client or QBR presentation) is enterprise. The OSS view exposes the `MOVEMENT_EXPORT_BACKENDS` hook list (`boards/hooks.py`) so enterprise can attach export formatters without modifying OSS view code.
+A basic CSV export of movement history is OSS. The board CSV export already carries each live card's movements in its `Movement History` column; a flat CSV from the History view is not built yet. Scheduled, branded delivery reports (CSV/PDF, formatted for client or QBR presentation) are enterprise. The OSS view exposes the `MOVEMENT_EXPORT_BACKENDS` hook list (`boards/hooks.py`) so enterprise can attach export formatters without modifying OSS view code.
 
 **Issue:** #342
 
@@ -242,7 +271,7 @@ Enterprise keeps three things: cross-period comparison, scheduled analytics repo
 
 **Forecasting extension point.** The OSS forecast is to be built as a pure service function (sample series, target, window, seed) with no board coupling, and its signature is to be a stable public contract. It is not built yet (#1100). Enterprise registers its group endpoints through the existing `enterprise.urls` hook (`visiban/urls.py`) and calls that function with its own pooled sample. `ANALYTICS_EXTENSIONS` alone is not enough, because it renders inside one board's Summary tab. If Enterprise later needs to override sampling, add one hook list in `boards/hooks.py` with an OSS call site. Percentile output (p50, p85, p95), seed determinism and reuse of the existing analytics windows are part of the OSS contract, so that Enterprise results stay comparable with OSS ones.
 
-**Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the #1750 analytics split, and #865's notes hold no separate ruling. Per-assignee throughput and SLA tracking are unaffected. The [flow metric definitions](../adr/0014-flow-metric-definitions.md) apply wherever the #448 charts and forecasts ship.
+**Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the #1750 analytics split, and #865's notes hold no separate ruling. Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SLA tracking has since been split; see [Build, maintain and pay](#build-maintain-and-pay). The [flow metric definitions](../adr/0014-flow-metric-definitions.md) apply wherever the #448 charts and forecasts ship.
 
 **MCP flow-metrics tools: OSS (decided 2026-11-05, #1151).** The read-only `board_flow_metrics` and `aging_cards` MCP tools are OSS. They are thin readers over the OSS flow service (#448) and answer the same "where does work pile up?" question the OSS charts do, so a small team's own agents need them. *Superseded:* this replaces an earlier "not decided here" note in this section and the planned-enterprise "analytics tools" entry in the MCP section below. The ruling covers only these two read-only tools; forecasting (#1100) and any other analytics surface are not widened by it. *Note (2026-11-21, #1100):* a read-only forecast MCP tool is OSS under the forecasting ruling above. *Note (2026-11-30, #2789):* a third read-only tool, `needs_attention`, ships in the OSS core. It returns the same payload as the OSS REST `metrics/attention` endpoint.
 
@@ -309,7 +338,7 @@ SMTP delivery of in-app notification events (card assigned, @mention, due date, 
 
 ### Data retention (split)
 
-Manual card archiving is OSS. Automated retention policies (auto-archive or delete cards older than an admin-configured threshold) are enterprise compliance tooling.
+Manual card archiving is OSS. Automatically archiving or deleting cards older than an admin-configured threshold is OSS too, and not built yet: it was Enterprise until 2026-12-21. Legal holds and proof of deletion are enterprise compliance tooling.
 
 **Issue:** enterprise #19.
 

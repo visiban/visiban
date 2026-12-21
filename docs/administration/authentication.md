@@ -1,10 +1,10 @@
 # Pick how your users sign in
 
-Visiban signs users in with a password, Google, GitHub, GitLab, or any OIDC provider out of the box. SAML and SCIM need the enterprise edition.
+Visiban signs users in with a password, Google, GitHub, GitLab, or any OIDC provider out of the box. SAML and SCIM are planned for the enterprise edition.
 
 **Why it matters:** The sign-in method decides who can reach your instance and how they recover access. Accounts with a password share one password policy and one self-service reset flow.
 
-**The big picture:** Some methods are available in the OSS edition; others require the enterprise edition.
+**The big picture:** Some methods are available in the OSS edition; others are planned for the enterprise edition.
 
 | Method | OSS | Enterprise |
 |---|---|---|
@@ -13,8 +13,8 @@ Visiban signs users in with a password, Google, GitHub, GitLab, or any OIDC prov
 | GitHub OAuth | Yes | — |
 | GitLab OAuth | Yes | — |
 | Generic OIDC | Yes | — |
-| SAML 2.0 / ADFS | — | Yes |
-| SCIM directory sync / JIT provisioning | — | Yes |
+| SAML 2.0 / ADFS | — | Planned |
+| SCIM directory sync | — | Planned |
 
 ## Password policy
 
@@ -141,15 +141,19 @@ Setting OIDC env vars adds the OIDC login button alongside the existing username
 
 ## SAML 2.0 / ADFS
 
-> **Visiban Enterprise** — This feature is available in [Visiban Enterprise](https://visiban.com/enterprise).
+> **Visiban Enterprise** — SAML sign-in is planned for [Visiban Enterprise](https://visiban.com/enterprise).
 
-SAML 2.0 and ADFS authentication are available in the enterprise edition. They need a separate library and are configured through the enterprise settings. Contact your Visiban Enterprise account team for setup.
+SAML 2.0 and ADFS authentication are planned for the enterprise edition and are not available yet. They need a separate library.
 
-## SCIM directory sync / JIT provisioning
+<a id="scim-directory-sync-jit-provisioning"></a>
 
-> **Visiban Enterprise** — This feature is available in [Visiban Enterprise](https://visiban.com/enterprise).
+## SCIM directory sync
 
-SCIM 2.0 directory sync (automatic user provisioning and deprovisioning from your IdP) and just-in-time (JIT) account creation on first login are enterprise features, aimed at organizations with centralized identity management at scale. Smaller teams get the same onboarding in the OSS edition through invite links.
+> **Visiban Enterprise** — SCIM directory sync is planned for [Visiban Enterprise](https://visiban.com/enterprise).
+
+SCIM 2.0 directory sync (automatic user provisioning and deprovisioning from your IdP) is planned for the enterprise edition, aimed at organizations with centralized identity management at scale, and is not available yet. Smaller teams get onboarding in the OSS edition through invite links.
+
+A first OIDC sign-in already creates an account in the OSS edition when the registration mode allows it. Configurable provisioning and claim mapping is planned for the OSS edition and not built yet.
 
 ## Classification rationale
 

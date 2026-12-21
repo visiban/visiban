@@ -14,7 +14,9 @@ You are evaluating whether a feature belongs in the OSS repo (`visiban/visiban`)
 **"Can a small team use Visiban end-to-end without this feature?"**
 
 - If **no** → OSS core. Flag it and suggest moving it there.
-- If **yes** → ask the second question: **"Would a small team see this as a missing basic?"** If yes, it is still OSS. Only what an organization needs to control, prove or rely on across many teams is an enterprise candidate.
+- If **yes** → ask the second question: **"Would a small team see this as a missing basic?"**
+  - If **yes**, it is still OSS.
+  - If **no**, ask whether it is **easy to duplicate** (then likely OSS), and whether people **would pay for it rather than build and maintain it** themselves. Only what they would pay for is an enterprise candidate (see `docs/architecture/open-core-boundary.md#build-maintain-and-pay`).
 
 A "small team" means: creating boards, managing cards across swimlanes, collaborating with colleagues, and tracking progress through stages. If the feature is necessary for that workflow, it belongs in OSS.
 
@@ -42,6 +44,7 @@ Apply the guiding principle and check against known category examples:
 - Automation rules at site, group and board level with durable runs, recurring cards (not built yet; see `docs/architecture/open-core-boundary.md#automation-rules-split`)
 - Slack/Teams messages, calendar sync, email-to-card, intake forms (not built yet), and basic outgoing webhooks
 - Single-board and single-card throughput forecasting (#1100)
+- OIDC just-in-time provisioning, per-swimlane SLA limits, IP allowlisting, automatic archive or delete, logo and color branding, basic movement CSV export (not built yet)
 
 **Enterprise (`visiban/visiban-enterprise` only):**
 - SSO / SAML
@@ -50,8 +53,9 @@ Apply the guiding principle and check against known category examples:
 - Forecasts whose subject is a set of boards (#1100)
 - Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards)
 - Webhook operations layer (guaranteed delivery, delivery log and replay, account-wide subscriptions)
-- Multi-tenancy / white-labeling
-- Compliance tooling
+- SCIM directory sync
+- Multi-tenancy / managed custom-domain portals / branded client portal / org-enforced theme policy
+- Compliance tooling (legal holds, proof of deletion, cross-team SLA compliance reporting)
 - Advanced permission models (field-level, time-based)
 
 ### 2. Check for grey areas
@@ -80,7 +84,7 @@ When evaluating whether existing extension points are adequate, verify **all thr
 
 State clearly:
 - **OSS** / **Enterprise** / **Split** (OSS base + enterprise extension)
-- One-paragraph rationale applying both questions of the guiding principle
+- One-paragraph rationale applying the four questions of the guiding principle
 - If enterprise: what OSS extension points are needed
 - If grey area: where the OSS/enterprise boundary sits and why
 - If the classification conflicts with the current plan: flag it explicitly and recommend reconsideration

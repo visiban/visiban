@@ -283,7 +283,7 @@ issue, no design, no decision).
 | **Real-time / WebSocket** | Every board-scoped write has a `board_*` event in the `{event, data}` shape, broadcast via `broadcast_board_event()` under `transaction.on_commit()`, and a frontend socket handler |
 | **RBAC** | The minimum role per HTTP action is named, and object-level access (IDOR) is checked |
 | **TypeScript contract** | The shared `Board` / `Card` / `User` interfaces change in the same MR as the serializer |
-| **OSS / enterprise boundary** | Classified OSS or enterprise ("can a small team work without this?"); any enterprise half names the OSS extension point it registers against |
+| **OSS / enterprise boundary** | Classified OSS or enterprise (the four questions in `docs/architecture/open-core-boundary.md`); any enterprise half names the OSS extension point it registers against |
 | **Background work** | Management commands and scheduled jobs the feature needs are identified |
 | **Docs** | The `docs/features/` or `docs/administration/` page is planned, with a future-tense version callout |
 | **Tests** | The layers are named: backend `pytest`, Vitest, Playwright e2e, and a concurrent test for any consume-once path |
