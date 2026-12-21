@@ -1473,8 +1473,8 @@ backend-test-pg-matrix:
   # #2534: all three legs hung together on one rotating group and held three
   # runners for ~53 min. A per-push leg skips the `slow` seed suites (#3156,
   # PG_TEST_MARKERS in scripts/pg-matrix-check.sh), which had pushed legs to
-  # ~19 min p50; the nightly variant runs one group per job with the full suite
-  # (slow included), so it inherits this limit.
+  # ~19 min p50. This limit bounds a hang on per-push legs; the nightly variant
+  # runs the full suite and sets its own.
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
@@ -1552,6 +1552,10 @@ backend-test-pg-matrix-nightly:
     matrix:
       - PG_MAJOR: ["15", "16", "18"]
         PG_TEST_GROUP: ["1", "2", "3", "4", "5", "6", "7", "8"]
+  # #3319: full-suite legs took 14-25 min, then 30+ on a busy runner fleet
+  # (pipeline 3226555719, all four timeouts on one host, still passing at
+  # 82-89%), so the 30m per-push limit does not fit here.
+  timeout: 45m
   variables:
     # Full suite, slow included (#3156): empty = no -m argument.
     PG_TEST_MARKERS: ""
