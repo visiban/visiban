@@ -18,7 +18,7 @@ The toolbar's **Filters** button opens a panel. Its header, search box and foote
 - Arrow keys move through results. The footer reads "↑↓ move · ↵ add Deal type: Expansion · ⇧↵ add and close" with a value to add, otherwise "↑↓ move · ↵ add · field:value".
 - Selecting a swimlane field row opens the Lane filters popover on that field's rule, adding one if needed. A checkbox lane field shows its rule as Yes or No.
 
-**Saved** row <span class="vb-version" title="Added in 1.3">1.3+</span>, under the search box and always in view: one button per saved filter. A click applies it and closes the panel; the applied one is checked. It scrolls sideways. With nothing saved and a filter active it reads "None yet. Save this view to reuse it in one click."; otherwise, and while you type a search, it is hidden. Rename, share and delete stay in the filter bar's **Saved filters** menu.
+**Saved row** <span class="vb-version" title="Added in 1.3">1.3+</span>, under the search box and always in view: one button per saved filter. A click applies it and closes the panel; the applied one is checked. It scrolls sideways. With nothing saved and a filter active it reads "None yet. Save this view to reuse it in one click."; otherwise, and while you type a search, it is hidden. Rename, share and delete stay in the filter bar's **Saved filters** menu.
 
 **Active** section (1.3+): one row per field filtering when you opened the panel, its value a removable chip (capped at 210 pixels, full value in a tooltip; several values read "Jane, Laura +1"). Click the **x**, or focus the row and press Delete or Backspace; focus moves to the next Active row, else the previous, else the search box. With six or more, **Collapse** folds it to one line ("7 active: Assignee, Deal type, ..."). A lane filter is one **Lane filters** row.
 
@@ -28,7 +28,7 @@ The toolbar's **Filters** button opens a panel. Its header, search box and foote
 
 - There are no group headings. An active field is listed under **Active** and leaves its place; rows re-sort only when the panel opens. At 20 or more fields the box reads "Find among 41 fields or values".
 - A row shows its current value, or **Any**. Click it to expand its choices; only one row is open at a time.
-- A number field's row also has an operator menu (1.3+), and date, text, URL, dropdown and multi-select rows have one too (1.3+) (number: **equals**, **between**, **at least**, **at most**, **is empty**, **has a value**). See [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators).
+- A number field's row also has an operator menu (**equals**, **between**, **at least**, **at most**, **is empty**, **has a value**; 1.3+): see [Number filter operators](custom-fields.md#number-filter-operators). Date, text, URL, dropdown and multi-select rows have one too (1.3+): see [Filter operators](custom-fields.md#filter-operators).
 - **Edit rules** (1.3+) beside **Lane filters** (in Advanced) opens the Lane filters popover over the panel; focus stays in it, and **Done** or Escape returns focus to **Edit rules** with the panel still open. Selecting the row itself closes the panel and opens the popover from the filter bar.
 
 **Footer:** key hints and, while a filter is active, **Clear all** and **Save filter** (asks for a name).

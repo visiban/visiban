@@ -149,7 +149,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - An image uploads at once and also appears under **Links and files**; the toast's **Undo** (one per image) removes the file and takes it out of the comment you are writing or editing. Other pasted or dropped files are added to **Links and files**.
 - While an image uploads, the box says "Uploading image…"; the image goes where you dropped it, and **Post** and **Save** wait until it finishes.
 - If an image's file is removed some other way while you edit, saving says "Images can only show a file attached to this card."; delete the image and save again.
-- Cancelling an edit that added images asks "Discard the draft and its 2 images?" (with the count), as does closing the card, opening another card from the board, or emptying the box while an unposted comment holds images you added. **Keep editing** is the default (Escape too); **Discard** deletes those images.
+- Canceling an edit that added images asks "Discard the draft and its 2 images?" (with the count), as does closing the card, opening another card from the board, or emptying the box while an unposted comment holds images you added. **Keep editing** is the default (Escape too); **Discard** deletes those images.
 - Inline images keep their space while loading, links open in a new tab, and comments written before 1.3 show as they did.
 - On the public demo the **Insert link** and **Insert image** buttons are hidden.
 - An image added under **Links and files** is never shown inline; that section labels inline images "In description" or "From a comment".
@@ -162,7 +162,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - Under an inline image the caption reads "&lt;name&gt; · also in Links and files · Rename" when you may edit the file; **Rename** changes the file's title.
 - On the demo, pasting an image says why it can't be added.
 
-**Moving from the Card tab** <span class="vb-version" title="Added in 1.3">1.3+</span>: the first key fact is a bordered button with the card's column, for example **Review ▾** (on touch screens it is larger and shows its label). Click it, or press <kbd>V</kbd> anywhere on the open card, to open a **Move to** popover: choose the destination swimlane and column from the dropdowns, then click **Move**.
+**Moving from the Card tab** <span class="vb-version" title="Added in 1.3">1.3+</span>: the first key fact is a bordered button with the card's column, for example **Review ▾** (larger on touch screens). Click it, or press <kbd>V</kbd> anywhere on the open card, to open a **Move to** popover: choose the destination swimlane and column from the dropdowns, then click **Move**.
 
 - **Rules:** under every column the list shows its rules in one line, for example "Needs Design link · Stale after 14 days", even where a column's rules are otherwise hidden. The board's **Move to…** menu, the selection toolbar's **Move to...** and the command palette's **Move card to…** show the same line. The summary's **Move to…** picker shows the chosen column's rules under it; the **Children** tab's Move dialog, and the one in the board's Children mode, show it under each column of the child board.
 - **Limits** are enforced as for drag-and-drop. A blocked move's popover names the column and shows the limit's numbers. For a soft WIP or weight limit, board admins also get **Move anyway (admin override)** there; the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves. Hard WIP limits have no override.
@@ -270,10 +270,11 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 
 | Reason | Meaning |
 |---|---|
-| Warning icon and **WIP 5/5** | Over a limit |
-| **Will refuse: needs Design link** / **Will refuse: 2 unmet** | Entry requirement, one or more fields missing (a blocked icon for a hard limit no one can override) |
+| **WIP 5/5** | Over a limit |
+| **Will refuse: needs Design link** / **Will refuse: 2 unmet** | Entry requirement, one or more fields missing |
 | **Will refuse unless overridden: needs Design link** / **2 unmet, can override** | A Block rule you could override |
 
+- Each reason has a warning icon, or a blocked icon for a hard limit no one can override.
 - Cells that would only warn are not marked. Hovering a marked cell shows the full reason; the cell's tooltip and screen readers hear every missing field.
 - With the keyboard, the pickup announcement says how many will refuse and names every missing field, for example "Card 'Logo lockup' picked up. Review will refuse it: needs Design link." or "Card 'Fix login' picked up. 2 columns will refuse it. Unmet: Design link, Estimate."
 - This is a prediction: the board still checks the move when you drop, and a refusal gives the usual message.
@@ -283,7 +284,7 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 
 > **Changed in 1.2** — on a tablet, **press and hold** a card for about a quarter of a second, then drag it. A quick swipe scrolls the board instead, so you can still pan a wide board with one finger. The same press-and-hold picks up a column header or swimlane handle (board admins) and reorders custom fields in Board Settings.
 
-To move a card without dragging, open it and tap **Move** next to the column name at the top of the panel. On touch screens this button is larger and shows its label. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
+To move a card without dragging, open it and tap the column button at the top of the panel, for example **Review ▾**. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
 
 On a phone (below 600 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
 
@@ -303,7 +304,7 @@ Swimlanes stack. Each lane's band shows its name and how many cards it has in th
 - Board admins also get **Column actions** beside the column's limit line (**Column settings**, **Delete column…**, **Move earlier** / **Move later**), and **Add swimlane** and **Add column** at the end of the board. They open the same dialogs as on a larger screen.
 - The Show chips sit in one row that scrolls sideways.
 
-Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**, or use the **⋯ More actions** button on a selected card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
+Cards cannot be dragged at this width. Tap a card to open it, then tap the column button, for example **Review ▾**, or use the **⋯ More actions** button on a selected card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
 - **Delete column…** in **Column actions** opens the same delete confirmation as the column menu on a larger screen (board admins).

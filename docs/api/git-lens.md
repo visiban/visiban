@@ -128,7 +128,7 @@ Placement uses a first-match ladder in the order shown above (e.g. a closed issu
 
 Read, save, or remove a board's repository connection, and fetch the pivoted issue grid.
 
-**Why it matters:** the connection is the only thing Visiban stores; the grid is fetched live from the provider.
+**Why it matters:** Visiban saves only the connection; issues come from the provider and are cached briefly.
 
 **Watch out:** any board member can read, but only a board admin or site admin can `PUT` or `DELETE` the connection. A caller with no access to the board gets `404 Not Found`.
 
@@ -483,7 +483,7 @@ pipeline columns, so leading with it would make the badge flicker between pivots
 
 Server-side caching and per-user fetch budgets keep upstream traffic bounded.
 
-**Why it matters:** every board that points at the same repository shares the provider's rate limit, so the budgets are per repository, not per board.
+**Why it matters:** every board that points at the same repository shares the provider's rate limit, so the main limits are per user and repository, not per board: 12 fetches per user per repository, 48 per user across repositories, and an optional instance-wide GitLab budget.
 
 **Watch out:** over budget, you get a cached copy if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`.
 

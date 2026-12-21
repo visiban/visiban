@@ -963,11 +963,11 @@ A `PATCH` that arrives while the group is being deleted waits for the delete to 
 
 ## Join (public)
 
-Resolve an invite token to its group before signing in.
+Preview an invite, then join the group.
 
 **Why it matters:** a client can show the group name and role before asking the person to register or sign in.
 
-**Watch out:** this endpoint needs no authentication and is limited to 10 requests per hour per IP.
+**Watch out:** the GET preview needs no authentication; the POST that joins does. Both share 10 requests per hour per IP.
 
 ### `GET /api/v1/groups/join/{token}/`
 Resolve an invite token to a group name. No authentication required. Rate-limited to 10 requests/hour per IP — *(1.2+)* one budget shared with the [board join endpoints](boards.md#board-invites).
