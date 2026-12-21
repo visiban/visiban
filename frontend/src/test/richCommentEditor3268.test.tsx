@@ -100,6 +100,37 @@ describe("RichCommentEditor", () => {
     expect(onUploadImage).toHaveBeenCalledWith(file);
   });
 
+  // #3297: an image goes where it was dropped, and keeps its place while the text around it changes.
+  type PmBox = HTMLElement & { editor: { view: { posAtCoords: unknown }; commands: { insertContentAt: (pos: number, text: string) => boolean } } };
+  const dropAt = (pos: number, file: File) => {
+    const box = screen.getByRole("textbox", { name: "Add a comment" }) as PmBox;
+    box.editor.view.posAtCoords = () => ({ pos, inside: -1 });
+    fireEvent.drop(box, { clientX: 5, clientY: 5, dataTransfer: { files: [file], types: ["Files"], getData: () => "" } });
+    return box;
+  };
+
+  it("a dropped image lands at the drop point, not at the cursor", async () => {
+    const onChange = vi.fn();
+    let finish: (a: CardAttachment) => void = () => {};
+    const onUploadImage = vi.fn().mockImplementation(() => new Promise<CardAttachment>((r) => { finish = r; }));
+    render(<Harness initial="abcdef" onChange={onChange} onUploadImage={onUploadImage} />);
+    dropAt(3, new File(["x"], "shot.png", { type: "image/png" }));
+    expect(onUploadImage).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(SHOT); });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("ab![shot.png](attachment:42)cdef"));
+  });
+
+  it("a pending image keeps its place as text is typed before it", async () => {
+    const onChange = vi.fn();
+    let finish: (a: CardAttachment) => void = () => {};
+    const onUploadImage = vi.fn().mockImplementation(() => new Promise<CardAttachment>((r) => { finish = r; }));
+    render(<Harness initial="abcdef" onChange={onChange} onUploadImage={onUploadImage} />);
+    const box = dropAt(3, new File(["x"], "shot.png", { type: "image/png" }));
+    act(() => { box.editor.commands.insertContentAt(1, "XX"); });
+    await act(async () => { finish(SHOT); });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("XXab![shot.png](attachment:42)cdef"));
+  });
+
   it("pasting an image uploads it inline and other files to the list", async () => {
     const onUploadImage = vi.fn().mockResolvedValue(null);
     const onUploadFiles = vi.fn();
