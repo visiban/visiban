@@ -1909,6 +1909,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     moveOpenerRef.current = null;
     // Calculate fixed position from the button's viewport rect so the
     // popover isn't clipped by the panel's overflow-hidden container.
+    // On the phone Card tab the button scrolls with the card (#2905): bring it on screen first, or
+    // the bar's Move would anchor the list above the viewport.
+    if (!showMovePopover) moveButtonRef.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
     const rect = moveButtonRef.current?.getBoundingClientRect();
     moveAnchorRectRef.current = rect ? { top: rect.top, left: rect.left } : null;
     if (rect) {
@@ -2669,7 +2672,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
           </div>
   );
 
-  const keyFactsRow = !keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
+  // In the scroll body the rows cost no fixed height, and removing them above a focused field would make it jump.
+  const keyFactsRow = (keyFactsInBody || !keyboardUp) && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
 
   return (
     <InlineRenameContext.Provider value={inlineRename}>

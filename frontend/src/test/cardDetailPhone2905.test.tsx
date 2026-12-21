@@ -9,6 +9,8 @@ import { getCardComments, getCardTimeline } from '../api/cards'
 // #2905 W3: the phone card sheet (chip row, 48px key facts, bottom bar), the View only line and the
 // History toggles, rendered in the real CardDetail.
 const phone = vi.hoisted(() => ({ on: false }))
+const keyboard = vi.hoisted(() => ({ up: false }))
+vi.mock('../hooks/useKeyboardUp', () => ({ useKeyboardUp: () => keyboard.up }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on, useIsStackedRail: () => false }))
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's movements on mount.
@@ -158,6 +160,14 @@ describe('Comments toggle in History hides the thread (#2905)', () => {
 })
 
 describe('Phone card sheet (#2905)', () => {
+  it('phone: the on-screen keyboard leaves the key facts in the scroll body, so nothing moves under the field', async () => {
+    goPhone()
+    keyboard.up = true
+    await renderCard()
+    expect(within(screen.getByRole('tabpanel')).getByRole('list', { name: 'Key facts' })).toBeInTheDocument()
+    keyboard.up = false
+  })
+
   it('desktop: no bottom bar, tabs are not chips, key facts are not rows', async () => {
     await renderCard()
     expect(screen.queryByTestId('card-phone-bar')).not.toBeInTheDocument()

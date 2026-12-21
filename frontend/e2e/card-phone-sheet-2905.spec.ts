@@ -116,6 +116,17 @@ test.describe('phone card body height (#2905)', () => {
     await expect(body.getByRole('list', { name: 'Key facts' })).toBeVisible()
     await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
   })
+
+  test("the bar's Move opens on screen after the card is scrolled past its key facts", async ({ page }) => {
+    const dialog = await openCard(page)
+    const body = dialog.getByRole('tabpanel')
+    await expect.poll(() => body.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop })).toBeGreaterThan(200)
+    await dialog.getByTestId('card-phone-bar').getByRole('button', { name: 'Move' }).click()
+    const popover = page.locator('[data-move-popover]')
+    await expect(popover).toBeVisible()
+    await expect(popover).toBeInViewport()
+    expect((await popover.boundingBox())!.y).toBeGreaterThanOrEqual(0)
+  })
 })
 
 test.describe('tablet card sheet at 768px (#2905)', () => {

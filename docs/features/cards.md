@@ -116,7 +116,7 @@ Click a card to open its **detail panel** (from the summary, click **Open card**
 
 **Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, **Dock to edge** (left of **×**) keeps the panel at the right edge at any width; the button then reads **Open next to card**. The choice is remembered in this browser, for every card, and applies to the [summary](#card-peek-sheet) too.
 
-**Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls. In order, it shows:
+**Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls (on a phone's **Card** tab it scrolls with the card). In order, it shows:
 
 - the card's column, with the [sub-column](sub-columns.md) on a split stage (**Build · Review**; the breadcrumb under the title names it too) and the swimlane when the board has more than one
 - the assignee and the due date (marked with ⚑ when overdue)
@@ -143,7 +143,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - Jumping to something inside a collapsed section (a key fact, a section chip, or **Why is this stale?**) opens it for that card without changing what you chose.
 - A section with something to act on (a field the column still requires, a failed save or load) opens by itself on that card and says it "Stays open while something here needs attention". Once resolved, it stays open until you collapse it.
 
-**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both. After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips and key facts step aside so only the title, box and **Post** remain.
+**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both. After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
 
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 
