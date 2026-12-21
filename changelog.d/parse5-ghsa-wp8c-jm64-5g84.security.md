@@ -1,1 +1,1 @@
-Frontend dev and test tooling: pinned the transitive `parse5` dependency to 8.1.1 to clear GHSA-wp8c-jm64-5g84 (denial of service through incorrect low-surrogate pairing). `parse5` is reached only through `jsdom` (tests) and `rehype-raw`; no API or UI behavior changes.
+Frontend dev and test tooling and the docs site build: pinned the transitive `parse5` dependency to 8.1.1 to clear GHSA-wp8c-jm64-5g84 (denial of service through incorrect low-surrogate pairing). `parse5` is reached only through `jsdom` (tests) and the `rehype` HTML parsers; no API or UI behavior changes.
