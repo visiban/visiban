@@ -398,6 +398,38 @@ describe('CardItem — card_density (#961)', () => {
         expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
         expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
       })
+
+      it('re-measures when the row width changes, ignores a no-op resize, and disconnects on unmount', () => {
+        const Original = globalThis.ResizeObserver
+        let fire: () => void = () => {}
+        const disconnect = vi.fn()
+        globalThis.ResizeObserver = class {
+          constructor(cb: ResizeObserverCallback) { fire = () => cb([], this as unknown as ResizeObserver) }
+          observe() {} unobserve() {} disconnect() { disconnect() }
+        } as unknown as typeof ResizeObserver
+        // The row is 200 px wide, then narrows so the slot wraps away: the observer must trigger the re-measure.
+        let width = 200
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sr-only') ? 0 : 40 })
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16)
+        let slotTop = 0
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'card-dense-field' ? slotTop : 0 })
+        try {
+          const { unmount } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+          act(() => fire()) // same width: no epoch bump, nothing changes
+          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+          width = 90
+          slotTop = 30
+          act(() => fire())
+          expect(screen.queryByTestId('card-dense-field')).toBeNull()
+          expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+          unmount()
+          expect(disconnect).toHaveBeenCalled()
+        } finally {
+          globalThis.ResizeObserver = Original
+        }
+      })
     })
 
     it('at Dense the title takes no coarse-pointer menu reserve (the row pr-11 clears the ⋯); Standard keeps it (#3314)', () => {
