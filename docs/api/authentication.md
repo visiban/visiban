@@ -31,6 +31,10 @@ Token authentication covers two token types that share the same `Authorization: 
 
 ## Token authentication
 
+Log in with a username or email and password to get an API token.
+
+**Why it matters:** the token is permanent until you log out, it is revoked, or the password changes, so store it like a password.
+
 ### 1. Obtain a token
 
 > **Changed in 1.2** (#1206) — the `username` field (and the optional `email` field) now also accepts an account's email address; earlier releases accepted the exact-case username only.
@@ -167,6 +171,8 @@ This deletes the token server-side. Any further requests with it will receive `4
 Personal Access Tokens (PATs) are named, long-lived tokens tied to a user account, for scripts, CI pipelines, and third-party integrations where a session login is impractical.
 
 **Token format:** `vbn_` prefix + 40 hex characters, e.g. `vbn_0123456789abcdef0123456789abcdef01234567`.
+
+**Why it matters:** a PAT keeps working for scripts and CI until it expires, you revoke it, or the password changes.
 
 **Watch out:** The raw token is shown **once**, at creation; Visiban stores only a SHA-256 hash.
 
@@ -369,6 +375,12 @@ Revoke a Personal Access Token. The token is immediately invalidated and cannot 
 
 > **Added in 1.2**
 
+Limit what each Personal Access Token may do.
+
+**Why it matters:** a leaked token can only do what its scopes allow.
+
+**Watch out:** tokens created before 1.2 carry no scopes. They are refused once the operator turns on `PAT_REFUSE_LEGACY_TOKENS`.
+
 Every Personal Access Token created from 1.2 onward carries an explicit scope list. A request is authorized only if the token holds **every** scope it requires.
 
 | Scope | Required for |
@@ -450,6 +462,10 @@ An expired legacy token, or one whose owner is inactive, keeps its own `401` mes
 
 ## Session authentication
 
+Cookie sessions for the browser SPA.
+
+**Watch out:** every `POST`, `PATCH`, `PUT`, and `DELETE` needs the `X-CSRFToken` header. Scripts should use token auth instead.
+
 The browser SPA uses cookie-based sessions with CSRF protection: every mutating request (`POST`, `PATCH`, `PUT`, `DELETE`) must include the `X-CSRFToken` header. Scripts and other non-browser clients should use token auth instead.
 
 === "curl"
@@ -473,6 +489,12 @@ The browser SPA uses cookie-based sessions with CSRF protection: every mutating 
 
 ## User search
 
+Find active users by display name or username.
+
+**Why it matters:** it powers @mention autocomplete and the member invite typeahead.
+
+**Watch out:** limited to 30 requests per minute per user, and it never matches on email.
+
 ### `GET /api/v1/users/?search=<query>`
 Search active users by display name or username. Requires authentication. Excludes the requesting user from results. Used internally for @mention autocomplete and the member invite typeahead.
 
@@ -493,6 +515,10 @@ Rate-limited to 30 requests/minute per user.
 ---
 
 ## OAuth providers
+
+List the configured social login providers.
+
+**Why it matters:** a client can show only the sign-in buttons the instance supports, without authenticating first.
 
 ### `GET /api/v1/auth/providers/`
 Returns the configured OAuth providers. No authentication required. The login page uses it to choose which social login buttons to show.
@@ -534,6 +560,12 @@ A [provider re-authentication](#connected-accounts-reauth) (1.3, #2065) returns 
 ---
 
 ## Forgot password
+
+Request a reset email, then confirm the reset with the emailed link's `uid` and `token`.
+
+**Why it matters:** it is the recovery path for an account you cannot sign in to.
+
+**Watch out:** a successful reset deletes the account's login token and all of its Personal Access Tokens.
 
 ### `POST /api/v1/auth/password/reset/`
 Request a password reset email. **No authentication required.**
@@ -584,6 +616,10 @@ A reset link is accepted once; later use is refused as invalid (this endpoint re
 ---
 
 ## Change password
+
+Change the signed-in user's password.
+
+**Watch out:** a password change also revokes the account's login token and all of its Personal Access Tokens.
 
 ### `POST /api/v1/auth/change-password/`
 
@@ -707,6 +743,10 @@ Validation errors use DRF's per-field shape, not `/auth/change-password/`'s
 
 ## Choose username
 
+Set a new username for an account flagged `must_change_username`.
+
+**Why it matters:** it clears the flag, which otherwise blocks the account until a username is chosen.
+
 ### `POST /api/v1/auth/choose-username/`
 
 Set a new username for the authenticated user. This endpoint is only relevant
@@ -740,6 +780,10 @@ session (see above), so a token client reports the condition to the account owne
 ---
 
 ## User profile
+
+Read and update the signed-in user's profile and preferences.
+
+**Watch out:** the instance flags on `/auth/user/` are frozen for 1.x, so clients can rely on them.
 
 ### Frozen instance flags on `/auth/user/`
 
@@ -1079,6 +1123,10 @@ The link is sent through the same confirmation email as the original request and
 
 ## Site configuration
 
+Read the public, instance-level settings a client needs before sign-in.
+
+**Why it matters:** it needs no authentication, so a login page can read it.
+
 ### `GET /api/v1/auth/site-config/`
 Returns site-level configuration. This endpoint is public — no authentication required.
 
@@ -1127,6 +1175,10 @@ Site admins can change the registration mode in **Site admin → General**. See 
 ---
 
 ## Registration
+
+Create an account, as allowed by the instance's `registration_mode`.
+
+**Why it matters:** the same endpoint is open, invite-only, or closed depending on that mode.
 
 ### `POST /api/v1/auth/registration/`
 

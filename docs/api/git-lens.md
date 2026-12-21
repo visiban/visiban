@@ -126,6 +126,12 @@ Placement uses a first-match ladder in the order shown above (e.g. a closed issu
 
 ## Endpoints
 
+Read, save, or remove a board's repository connection, and fetch the pivoted issue grid.
+
+**Why it matters:** Visiban saves only the connection; issues come from the provider and are cached briefly.
+
+**Watch out:** any board member can read, but only a board admin or site admin can `PUT` or `DELETE` the connection. A caller with no access to the board gets `404 Not Found`.
+
 ### `GET /api/v1/git-lens/connections/{board_id}/`
 
 Retrieve the saved LensConnection for a board.
@@ -449,6 +455,10 @@ Every `200` carries an `ETag`. Send it back as `If-None-Match` and an unchanged 
 
 ## Current milestone
 
+Flags the milestone being worked on, so a client can promote it.
+
+**Why it matters:** with many milestones in the swimlane pivot, the active one is otherwise buried.
+
 When `swimlane_dim=milestone`, the server marks at most one swimlane `is_current: true` — the
 milestone being actively worked on — so a client can promote it instead of burying it among
 every other milestone.
@@ -470,6 +480,12 @@ a viewer switches column views — the in-progress signal in rule 2 is only comp
 pipeline columns, so leading with it would make the badge flicker between pivots.
 
 ## Refresh and rate limits
+
+Server-side caching and per-user fetch budgets keep upstream traffic bounded.
+
+**Why it matters:** every board that points at the same repository shares the provider's rate limit, so the main limits are per user and repository, not per board: 12 fetches per user per repository, 48 per user across repositories, and an optional instance-wide GitLab budget.
+
+**Watch out:** over budget, you get a cached copy if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`.
 
 Board data is cached server-side for ~60 seconds per repository, pivot and filter combination,
 shared across everyone viewing that board. `?refresh=1` deliberately bypasses that cache.
@@ -505,6 +521,12 @@ whose main audience is viewers, so the cap is on rate, not on role.
 ---
 
 ## Admin usage
+
+Read the lens's outbound call counters and the limits that bound them.
+
+**Why it matters:** an admin can check that the lens stays within provider rate limits.
+
+**Watch out:** counters are approximate and cache-backed, so a cache flush or restart resets them. A personal access token also needs the `admin` scope.
 
 ### `GET /api/v1/admin/git-lens/usage/`
 
