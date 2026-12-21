@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CardAttachment, CardComment, EffectiveBoardMember } from "../../types";
 import RichCommentEditor from "./RichCommentEditor";
 import DiscardDraftQuestion from "./DiscardDraftQuestion";
@@ -58,6 +58,7 @@ export default function CommentEditForm({
 
   const blank = draft.trim() === "";
   const uploading = inFlight > 0;
+  const waitId = useId();
 
   const save = async () => {
     // Re-entry guard: a double Ctrl+Enter sends one PATCH.
@@ -138,9 +139,11 @@ export default function CommentEditForm({
           <button
             type="button"
             onClick={() => void save()}
-            disabled={saving || blank || uploading}
-            title={uploading ? "Wait for the image to finish uploading" : undefined}
-            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            disabled={saving || blank}
+            // A wait, not a refusal: Save stays focusable and says why in the line below (#3297 ux-review).
+            aria-disabled={uploading || undefined}
+            aria-describedby={uploading ? waitId : undefined}
+            className={`max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${uploading ? "opacity-40 cursor-not-allowed" : ""}`}
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -153,6 +156,7 @@ export default function CommentEditForm({
             Cancel
           </button>
           <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-danger" : "sr-only"}>{error}</p>
+          <p id={waitId} role="status" aria-live="polite" className={uploading ? "text-fg-secondary" : "sr-only"}>{uploading ? "Wait for the image to finish uploading, then save." : ""}</p>
         </div>
       )}
     </div>

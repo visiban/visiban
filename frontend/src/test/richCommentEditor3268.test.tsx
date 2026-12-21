@@ -324,7 +324,8 @@ describe("inline uploads in flight and the discard question (#3297)", () => {
     render(<CommentEditForm initialBody="Old" onSave={vi.fn()} onCancel={onCancel} onUploadImage={onUploadImage} onDiscardImages={onDiscardImages} attachments={[SHOT]} />);
     await act(async () => { pick([png("a.png")]); });
     expect(screen.getByTestId("rich-comment-uploading")).toHaveTextContent("Uploading image…");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription("Wait for the image to finish uploading, then save.");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("alertdialog", { name: "Discard draft" })).toHaveAccessibleDescription("Discard the draft and its 1 image?");
     // Keep editing is the default here too, as in the new-comment composer.
