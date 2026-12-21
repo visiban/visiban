@@ -383,7 +383,7 @@ export default function LinksAndFiles(props: Props) {
       {uploads && <CardUploadRows uploads={uploads} onAddAsLink={() => startAdd()} home={(prefer) => setFocusTarget(prefer ?? "undo-add")} />}
       {removal.pending && (
         <div className="flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 mb-1.5 text-sm" data-testid="links-undo-row">
-          <span className="text-fg-secondary break-words min-w-0">Removed {itemTitle(removal.pending)}</span>
+          <span className="text-fg-secondary break-words min-w-0">Removed {removal.pendingLabel}</span>
           <button type="button" data-focus="undo" className={BUTTON_SECONDARY} onClick={removal.undo}>Undo</button>
         </div>
       )}

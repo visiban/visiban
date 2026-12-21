@@ -2251,7 +2251,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Ids whose inline upload was undone: the drafts drop those images (#3268).
   const [undoneInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
   // An upload's Undo and a "Remove file" answer both take the image out of the drafts (#3268). Only
-  // ids that came through removeInlineFile count for the second: a plain Remove on a Links and files
+  // ids that came through removeInlineFiles count for the second: a plain Remove on a Links and files
   // row also hides its `a<id>` key, but must not touch a draft. The id stays in the set only while
   // the removal's hidden key does, so that removal's Undo brings it back out.
   const [fileAnsweredIds, setFileAnsweredIds] = useState<ReadonlySet<number>>(() => new Set());
@@ -2298,10 +2298,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       setAttachments((prev) => prev.map((a) => (a.id === next.id ? next : a)));
     },
   };
-  // "Also remove the file from Links and files?" answered Remove (#3268): the list's own undoable removal.
-  const removeInlineFile = (att: CardAttachment) => {
-    setFileAnsweredIds((prev) => new Set(prev).add(att.id));
-    linkRemoval.remove({ key: `a${att.id}`, type: "attachment", att });
+  // "Also remove the file from Links and files?" answered Remove (#3268), once the description saved
+  // without the image (#3309): the list's own undoable removal.
+  const removeInlineFiles = (atts: CardAttachment[]) => {
+    setFileAnsweredIds((prev) => new Set([...prev, ...atts.map((a) => a.id)]));
+    linkRemoval.remove(...atts.map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att })));
   };
   const discardInline = (ids: number[]) => {
     for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
@@ -3078,13 +3079,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   onUploadFiles={inlineUploadsOn && canEditContent ? uploadListed : undefined}
                   removedIds={removedInlineIds}
                   hiddenKeys={linkRemoval.hidden}
-                  onRemoveFile={canEditContent && !demoMode ? removeInlineFile : undefined}
+                  onRemoveFiles={canEditContent && !demoMode ? removeInlineFiles : undefined}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));
                     // void: runSave awaits the passed promise in its own
                     // try/catch and drives descStatus/AutosaveIndicator to
                     // "error" on failure — it never rejects itself.
-                    void descRunSave(save({ description: md }));
+                    const saved = save({ description: md });
+                    void descRunSave(saved);
+                    // The editor removes "Remove file" images only once this resolves (#3309).
+                    return saved;
                   }}
                   readOnly={!canEditContent}
                   showActions={canEditContent}

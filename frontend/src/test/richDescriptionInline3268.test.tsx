@@ -21,10 +21,10 @@ const SHOT: CardAttachment = {
 const NEW_SHOT: CardAttachment = { ...SHOT, id: 77, filename: "new.png", url: "/media/attachments/new.png" };
 
 function renderEditor(props: Partial<React.ComponentProps<typeof RichTextEditor>> = {}, demo = false) {
-  const onSave = vi.fn();
+  const onSave = (props.onSave ?? vi.fn()) as ReturnType<typeof vi.fn<(value: string) => void>>;
   const utils = render(
     <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: demo }}>
-      <RichTextEditor value="" onSave={onSave} showActions attachments={[SHOT]} {...props} />
+      <RichTextEditor value="" showActions attachments={[SHOT]} {...props} onSave={onSave} />
     </InstanceFlagsContext.Provider>,
   );
   return { onSave, ...utils };
@@ -182,53 +182,143 @@ describe("description editor, paste in edit mode", () => {
 describe("description editor, deleting an inline image asks about the file", () => {
   async function deleteImage(props: Partial<React.ComponentProps<typeof RichTextEditor>> = {}) {
     const user = userEvent.setup();
-    const onRemoveFile = vi.fn();
-    const utils = renderEditor({ value: "![shot](attachment:42)", onRemoveFile, ...props });
+    const onRemoveFiles = vi.fn();
+    const utils = renderEditor({ value: "![shot](attachment:42)", onRemoveFiles, ...props });
     await edit(user);
     await user.keyboard("{Control>}a{/Control}{Backspace}");
-    return { user, onRemoveFile, ...utils };
+    return { user, onRemoveFiles, ...utils };
   }
 
   it("keeps the file by default: focus is on Keep file and the question names the file", async () => {
-    const { user, onRemoveFile } = await deleteImage();
+    const { user, onRemoveFiles } = await deleteImage();
     expect(await screen.findByText("Also remove the file from Links and files?")).toBeInTheDocument();
     expect(screen.getByText("shot.png")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep file" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Keep file" }));
-    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
     expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
   });
 
   it("Escape answers keep", async () => {
-    const { user, onRemoveFile } = await deleteImage();
+    const { user, onRemoveFiles } = await deleteImage();
     await screen.findByText("Also remove the file from Links and files?");
     await user.keyboard("{Escape}");
-    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
     expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
     // The draft is still open: Escape answered the question, nothing else.
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
 
-  it("removes the file when asked to", async () => {
-    const { user, onRemoveFile } = await deleteImage();
+  // #3309: the answer only marks the file; the save without it is what removes it.
+  async function answerRemove(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByText("Also remove the file from Links and files?");
     await user.click(screen.getByRole("button", { name: "Remove file" }));
-    expect(onRemoveFile).toHaveBeenCalledWith(SHOT);
     expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+  }
+  const settle = () => act(async () => { await Promise.resolve(); });
+
+  it("Remove file waits for Save, then removes the file", async () => {
+    const { user, onRemoveFiles, onSave } = await deleteImage();
+    await answerRemove(user);
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith("");
+    await waitFor(() => expect(onRemoveFiles).toHaveBeenCalledWith([SHOT]));
   });
 
+  it("removes only after the save's promise resolves", async () => {
+    let done: () => void = () => {};
+    const { user, onRemoveFiles } = await deleteImage({ onSave: () => new Promise<void>((r) => { done = r; }) });
+    await answerRemove(user);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+    await act(async () => { done(); });
+    expect(onRemoveFiles).toHaveBeenCalledWith([SHOT]);
+  });
+
+  it("a failed save keeps the file", async () => {
+    const onSave = vi.fn(() => Promise.reject(new Error("no")));
+    const { user, onRemoveFiles } = await deleteImage({ onSave });
+    await answerRemove(user);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onSave).toHaveBeenCalled();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+  });
+
+  it("Cancel keeps both the saved text and the file, also on a later Save", async () => {
+    const { user, onRemoveFiles, onSave } = await deleteImage();
+    await answerRemove(user);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+    await edit(user);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+Z before Save brings the image back and keeps the file", async () => {
+    const { user, onRemoveFiles, onSave } = await deleteImage();
+    await answerRemove(user);
+    await waitFor(() => expect(document.querySelector(".tiptap")).toHaveFocus());
+    await user.keyboard("{Control>}z{/Control}");
+    expect(screen.getByRole("img", { name: "Image: shot.png" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onSave).toHaveBeenCalledWith("![shot](attachment:42)");
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+  });
+
+  it("restored, deleted again and answered Keep: the file stays", async () => {
+    const { user, onRemoveFiles } = await deleteImage();
+    await answerRemove(user);
+    await waitFor(() => expect(document.querySelector(".tiptap")).toHaveFocus());
+    await user.keyboard("{Control>}z{/Control}");
+    expect(screen.getByRole("img", { name: "Image: shot.png" })).toBeInTheDocument();
+    await user.keyboard("{Control>}a{/Control}{Backspace}");
+    await user.click(await screen.findByRole("button", { name: "Keep file" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+  });
+
+  it("two images answered Remove are one removal; a file gone meanwhile is left out", async () => {
+    const other = { ...SHOT, id: 43, filename: "other.png" };
+    const { user, onRemoveFiles } = await deleteImage({ value: "![a](attachment:42)\n\n![b](attachment:43)", attachments: [SHOT, other] });
+    await user.click(await screen.findByRole("button", { name: "Remove file" }));
+    await user.click(screen.getByRole("button", { name: "Remove file" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onRemoveFiles).toHaveBeenCalledTimes(1));
+    expect(onRemoveFiles).toHaveBeenCalledWith([SHOT, other]);
+  });
+
+  it("a draft kept on unmount remembers the answer until it is saved", async () => {
+    sessionStorage.clear();
+    const first = await deleteImage({ draftKey: "k3309" });
+    await answerRemove(first.user);
+    first.unmount();
+    expect(first.onRemoveFiles).not.toHaveBeenCalled();
+    const onRemoveFiles = vi.fn();
+    renderEditor({ value: "![shot](attachment:42)", onRemoveFiles, draftKey: "k3309" });
+    await first.user.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onRemoveFiles).toHaveBeenCalledWith([SHOT]));
+  });
+
+
   it("Save with the question still open keeps the file", async () => {
-    const { user, onRemoveFile, onSave } = await deleteImage();
+    const { user, onRemoveFiles, onSave } = await deleteImage();
     await screen.findByText("Also remove the file from Links and files?");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalled();
-    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
   });
 
   it("does not ask for a file that is not an inline upload, or without a remove handler", async () => {
     const user = userEvent.setup();
-    const onRemoveFile = vi.fn();
-    const { unmount } = renderEditor({ value: "![shot](attachment:42)", onRemoveFile, attachments: [{ ...SHOT, source: "upload" }] });
+    const onRemoveFiles = vi.fn();
+    const { unmount } = renderEditor({ value: "![shot](attachment:42)", onRemoveFiles, attachments: [{ ...SHOT, source: "upload" }] });
     await edit(user);
     await user.keyboard("{Control>}a{/Control}{Backspace}");
     expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
@@ -282,6 +372,28 @@ describe("description editor, Remove file feeds the removed-id sync", () => {
 
   it("takes only attachment keys", () => {
     expect(hiddenAttachmentIds(new Set(["a42", "r5", "a7"]))).toEqual([42, 7]);
+  });
+
+  it("removes a batch as one, and one Undo restores all of it (#3309)", () => {
+    render(<ToastProvider><Probe /><ToastRegionSlot /></ToastProvider>);
+    act(() => live.removal!.remove(att, { ...att, key: "a43", att: { ...SHOT, id: 43 } } as LinkItem));
+    expect(screen.getByTestId("ids")).toHaveTextContent("42,43");
+    expect(live.removal!.pendingLabel).toBe("2 files");
+    act(() => live.removal!.undo());
+    expect(screen.getByTestId("ids")).toHaveTextContent("");
+  });
+
+  it("a removal asked for after the sheet closed is sent at once (#3309)", () => {
+    const send = vi.fn(() => Promise.resolve());
+    function Sheet() {
+      const removal = useLinkRemoval(1, 3, send);
+      useEffect(() => { live.removal = removal; });
+      return null;
+    }
+    const { unmount } = render(<ToastProvider><Sheet /></ToastProvider>);
+    unmount();
+    act(() => live.removal!.remove(att));
+    expect(send).toHaveBeenCalledWith(42);
   });
 
   it("holds the id while the removal is pending and drops it when its Undo restores the file", () => {
