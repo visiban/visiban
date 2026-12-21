@@ -60,7 +60,9 @@ CARD_DETAIL_EXTENSIONS.append(ContractSection())
   Missing or `None` means `about`. Any other value (a typo, another case, a
   non-string) drops the section and `section()` is never called; the log names
   the reason `group`, never the value. A `group` key inside the returned dict
-  is ignored: the attribute decides.
+  is ignored: the attribute decides. The name is reserved: an extension class
+  that already had an unrelated `group` attribute (say `group = "Sales"`) had it
+  ignored before 1.3 and now has its section dropped, so rename that attribute.
 - **`section(card, user, role)`** returns one section or `None`. It is called on
   every card the viewer opens, on every board; return `None` quickly when the
   card is not yours (for example check `card.board.cards_can_have_children`).
