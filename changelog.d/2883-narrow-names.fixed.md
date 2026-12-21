@@ -1,0 +1,1 @@
+Long unbroken names no longer collapse to a column of single characters on narrow screens: comment author names, custom field names in the card summary and in Board settings (card fields, swimlane fields and field sets), and recent filter rows now wrap onto their own line.

@@ -349,6 +349,17 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Admin/UsersBulkDialog.tsx', 'text-fg min-w-[8ch] break-words', 'text-fg truncate'],
   ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted shrink-0 max-w-[50%] break-all', 'text-xs text-fg-muted truncate'],
   ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
+  // Last #2883 pass: rows where a wrapping name sat beside content-sized siblings and collapsed on a phone.
+  // The "clipped" value is the old unfloored or unwrapped class.
+  ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-2 gap-y-1 mb-1', 'flex items-center gap-2 mb-1'],
+  ['components/Card/CardSummary.tsx', 'grow basis-[10ch] min-w-0 text-right break-words', 'text-right min-w-0 break-words ${'],
+  ['components/Card/CardSummary.tsx', 'className="min-w-0 break-words text-fg-secondary">{definition.name}', 'className="text-fg-secondary">{definition.name}'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={f.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={f.name}'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={def.name}'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={f.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={f.name}'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={def.name}'],
+  ['components/Board/FieldSetFieldList.tsx', 'flex-1 min-w-[8ch] break-words', 'flex-1 min-w-0 break-words'],
+  ['components/Board/FilterPanel.tsx', 'w-full flex flex-wrap items-center gap-x-1.5', 'w-full flex items-center gap-x-1.5'],
 ]
 
 
