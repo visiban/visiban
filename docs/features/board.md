@@ -62,7 +62,7 @@ An empty cell shows one quiet **+**, and the whole cell is the add target; so is
 
 - Click anywhere in the cell, or press **Tab** to focus it then **Enter**/**Space**, to open the inline new-card input.
 - In a populated cell, the **+ Add card** button fills the blank space. It is hidden during a card drag (keyboard focus on it is kept).
-- The **+** in a column header adds to that column. On a board with one visible swimlane it opens the input directly; with several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (hidden or filtered-out lanes are not offered). A collapsed swimlane is listed as "(collapsed)" and expands when picked. Escape closes the menu and returns focus to the **+**.
+- The **+** in a column header adds to that column. On a board with one visible swimlane it opens the input directly; with several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (hidden or filtered-out lanes are not offered). Picking one opens the input in that swimlane's cell; a collapsed swimlane is listed as "(collapsed)" and expands. Escape closes the menu and returns focus to the **+**.
 - Double-click and right-click on an empty part of a cell also work. A right-click **on a card** opens its [actions menu](cards.md#card-actions-menu) instead.
 
 Card creation requires the column's *Allow card creation* setting and at least the Member role.
