@@ -29,11 +29,13 @@ describe("RichCommentEditor", () => {
   it("emits Markdown and keeps escaped characters literal through an edit", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
-    render(<Harness initial={"\\*x\\* @ana"} onChange={onChange} />);
+    // autoFocus puts the caret at the end deterministically. A jsdom click has no layout, so where
+    // ProseMirror reads the caret from it varies run to run and "!" sometimes landed first.
+    render(<Harness initial={"\\*x\\* @ana"} onChange={onChange} autoFocus />);
     const box = screen.getByRole("textbox", { name: "Add a comment" });
     expect(box.querySelector("em")).toBeNull();
-    await user.click(box);
-    await user.type(box, "!");
+    await waitFor(() => expect(box).toHaveFocus());
+    await user.keyboard("!");
     expect(onChange).toHaveBeenLastCalledWith("\\*x\\* @ana!");
   });
 
