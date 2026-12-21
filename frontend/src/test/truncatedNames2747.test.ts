@@ -309,6 +309,16 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
 // The second #2883 pass wrapped these where the text is mixed with other children, so no one
 // expression names it. The class string must be in the source, and the clip it replaced must not.
 const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> = [
+  // Eighth #2883 pass: the Groups tree, the group page's board rows and the parent picker wrap what sits beside the name.
+  ['components/Group/Browser/GroupTree.tsx', 'flex-1 min-w-0 flex flex-wrap items-center gap-x-1', 'className={`min-w-0 break-words'],
+  ['components/Group/Browser/GroupTree.tsx', 'className={`min-w-[8ch] break-words', 'className={`min-w-0 break-words'],
+  ['components/Group/Browser/GroupTree.tsx', '${COL.boards} text-fg-secondary max-md:hidden lg:max-xl:hidden', '${COL.boards} text-fg-secondary max-md:hidden`'],
+  ['components/Group/Browser/GroupTree.tsx', '${COL.members} text-fg-secondary max-md:hidden lg:max-xl:hidden', '${COL.members} text-fg-secondary max-md:hidden`'],
+  ['pages/GroupDetail.tsx', 'flex flex-1 min-w-0 flex-wrap items-center gap-x-3', 'className="flex-1 min-w-0 text-left rounded px-1 py-1'],
+  ['pages/GroupDetail.tsx', 'className="flex-1 min-w-[8ch] text-left rounded px-1 py-1', 'className="flex-1 min-w-0 text-left rounded px-1 py-1'],
+  ['pages/GroupDetail.tsx', 'flex flex-wrap items-center gap-x-2 min-w-0">\n                          {boardIcon}', 'flex items-center gap-2 min-w-0">\n                        {boardIcon}\n                        <span className="font-medium flex-1'],
+  ['components/Group/GroupParentPicker.tsx', 'flex-1 min-w-0 flex flex-wrap items-center gap-x-1', 'min-w-0 flex-1 break-words'],
+  ['components/Group/GroupParentPicker.tsx', 'min-w-[8ch] flex-1 break-words', 'min-w-0 flex-1 break-words'],
   // Third #2883 pass: the History page's group name heading, and the Filter panel row's left cluster at 320px.
   // Since #3229 every group view, History included, names the group in the one shared header: the name sits
   // in PageHeading's wrapping h2, and the old clipped History row must not come back.
