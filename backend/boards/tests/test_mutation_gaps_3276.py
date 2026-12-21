@@ -451,6 +451,18 @@ class SetBlockCategoryDenialTests(_BlockTestBase):
             )
         self.assertEqual(str(ctx.exception.detail), "You can only change blocks on cards you created.")
 
+    def test_a_category_change_fires_the_card_updated_hook(self):
+        self._block()
+        with patch.object(svc, "_fire_hooks") as fire:
+            svc.set_block_category(
+                actor=self.owner,
+                board=self.board,
+                card_id=self.card.id,
+                category="external",
+                render=_render,
+            )
+        fire.assert_called_once_with("card.updated", self.card.id, self.board.id, self.owner.id)
+
 
 # ---------------------------------------------------------------------------
 # move_card: the entry check runs on a forward column move only
