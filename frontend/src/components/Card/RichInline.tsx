@@ -87,7 +87,7 @@ function InlineCaption({ att, name }: { att: CardAttachment; name: string }) {
           className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         />
         <button type="button" disabled={busy || title.trim() === ""} onClick={() => void save()} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded bg-button-primary text-on-primary hover:bg-button-primary-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Save</button>
-        <button type="button" onClick={close} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+        <button type="button" onClick={close} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
         {error && <span role="alert" className="basis-full text-xs text-danger break-words">{error}</span>}
       </span>
     );
