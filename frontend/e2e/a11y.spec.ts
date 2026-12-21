@@ -623,3 +623,45 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     })
   })
 })
+
+// #3308: the dimension matrix's column Sort button shows "Sort" / "Age ↓" / "State ↓"; its name must start with that text
+// (axe label-content-name-mismatch, WCAG 2.5.3). Below 640px the matrix is a list with no column headers, so no Sort button.
+test.describe('a11y: dimension matrix sort button (#3308)', () => {
+  const DIM = {
+    id: 11, uid: 'cfuid0000011', name: 'Security review', field_type: 'dropdown', choices: ['In review', 'Passed'],
+    position: 0, show_on_card: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+    number_decimals: null, choice_colors: {}, is_dimension: true, choice_resolutions: { Passed: 'satisfied' },
+    created_at: '2026-01-01T00:00:00Z',
+  }
+  const matrixPage = {
+    dims: [11],
+    rows: [{
+      id: CARD.id, title: CARD.title, column: BOARD_FULL.columns[0].id, swimlane: BOARD_FULL.swimlanes[0].id, assignee: null,
+      priority: 'medium', due_date: null, is_blocked: false, column_entered_at: '2026-12-01T00:00:00Z', needs_attention: 0,
+      sitting_days: 3, child_count: null,
+      dimensions: { '11': { value: 'In review', resolution: 'open', changed_at: '2026-12-01T00:00:00Z', owner_id: null, target_date: null, needs_attention: false, lane_rule: false, blocks_column_id: null } },
+    }],
+    counts: { '11': { open: 1, done: 0, na: 0, unset: 0 } },
+    groups: [], total: 1, next_cursor: null,
+  }
+  for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['narrow', { width: 700, height: 800 }]] as const) {
+    test(`matrix sort button keeps its visible text in the name, ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [DIM] } as unknown as typeof BOARD_FULL)
+      await page.route(/\/api\/v1\/boards\/\d+\/dimension-matrix\/\?/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matrixPage) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)
+      const header = page.getByTestId('matrix-header-11')
+      await expect(header).toBeVisible({ timeout: 10_000 })
+      await settleAnimations(page)
+      const sort = header.locator('button[title^="Sort"]')
+      for (const label of ['Sort', 'Age ↓', 'State ↓']) {
+        await expect(sort).toHaveText(label)
+        const results = await new AxeBuilder({ page }).include('[data-testid="matrix-header-11"]').withRules(['label-content-name-mismatch']).analyze()
+        expect(results.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
+        await sort.click()
+      }
+    })
+  }
+})

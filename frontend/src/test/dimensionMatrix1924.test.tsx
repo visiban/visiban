@@ -306,14 +306,29 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(cell).not.toHaveTextContent('Unassigned')
   })
 
+  it('the sort button name starts with its visible text in every state (label-in-name, #3308)', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const header = screen.getByTestId('matrix-header-11')
+    for (let i = 0; i < 3; i++) {
+      const btn = within(header).getByRole('button', { name: /^(Sort|Age ↓|State ↓)/ })
+      const visible = btn.textContent as string
+      expect(btn.getAttribute('aria-label')?.startsWith(visible)).toBe(true)
+      expect(btn.getAttribute('aria-label')).toContain('Security review')
+      fireEvent.click(btn)
+      await waitFor(() => expect(within(header).getByRole('button', { name: /^(Sort|Age ↓|State ↓)/ }).textContent).not.toBe(visible))
+    }
+  })
+
   it('maps the header sort and count buttons to sort and seg params', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
     const header = screen.getByTestId('matrix-header-11')
     fireEvent.click(within(header).getByRole('button', { name: 'Sort by Security review: off' }))
     await waitFor(() => expect(qs()).toContain('sort=11%3Aage'))
-    fireEvent.click(within(header).getByRole('button', { name: 'Sort by Security review: Oldest in state' }))
+    fireEvent.click(within(header).getByRole('button', { name: 'Age ↓, sort by Security review: Oldest in state' }))
     await waitFor(() => expect(qs()).toContain('sort=11%3Astate'))
+    expect(within(header).getByRole('button', { name: 'State ↓, sort by Security review: State' })).toBeInTheDocument()
     const open = within(header).getByRole('button', { name: '1 open' })
     fireEvent.click(open)
     await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open']))
