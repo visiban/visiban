@@ -19,6 +19,10 @@ curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json
 
 ## Groups
 
+List, create, update, and delete groups and their hierarchy.
+
+**Why it matters:** a group is the unit of shared access, so every other section here hangs off a group `id`.
+
 ### `GET /api/v1/groups/`
 **Response** — the standard [paginated envelope](index.md#pagination) `{ "count", "offset", "page_size", "results": [ ...groups ] }`. It accepts `?offset` (default `0`) and `?page_size` (default `50`, max `200`); read the groups from `results`, not from the top level.
 
@@ -395,6 +399,12 @@ A delete that arrives while the same group is being deleted, or while an invite 
 
 ## Members
 
+List and manage who belongs to a group, directly or by inheritance.
+
+**Why it matters:** a member's role on the group decides which of the endpoints below they can call.
+
+**Watch out:** listing members needs group membership, and the unpaged list returns the whole root membership in one array; prefer `members/paged/`.
+
 ### `GET /api/v1/groups/{id}/members/`
 List group members. Requires group membership. Returns every direct and inherited member as one array; under a large root group that is the root's whole membership, so use [`members/paged/`](#get-apiv1groupsidmemberspaged) for bounded pages.
 
@@ -472,6 +482,10 @@ Remove a member. Requires group admin. Cannot remove a site admin who is a membe
 
 ## Subgroups
 
+List and create the groups nested under a group.
+
+**Why it matters:** members of a parent group see every descendant subgroup, not only those they were added to directly.
+
 ### `GET /api/v1/groups/{id}/subgroups/`
 List direct subgroups of this group that are visible to the requesting user. Requires membership in this group or any ancestor group. Visibility follows the RBAC inheritance model: members of a parent group see all descendant subgroups (not only subgroups they have been added to directly) — see [Role Inheritance](../features/rbac/inheritance.md#visibility-of-descendant-groups) for the full rule.
 
@@ -495,6 +509,12 @@ The same subgroups as `GET /api/v1/groups/{id}/subgroups/`, with the same access
 ---
 
 ## Boards
+
+List the boards that live in a group.
+
+**Why it matters:** this is how a client shows a group's boards without opening each one.
+
+**Watch out:** a board the caller cannot open is not listed, and the unpaged list returns every listed board in one array; prefer `boards/paged/`.
 
 ### `GET /api/v1/groups/{id}/boards/`
 List boards in this group. Requires group membership.
@@ -648,6 +668,12 @@ Fetch the next page with `offset + page_size` until it reaches `count`.
 ---
 
 ## Invite links
+
+Create, list, and revoke the links that let people join a group.
+
+**Why it matters:** a link grants its role to whoever redeems it.
+
+**Watch out:** a group has at most 5 active shareable links, plus up to 50 pending emailed ones. Both endpoints require group admin.
 
 A group can have up to 5 active shareable invite links. Each link has an independent name, role, and expiry. Links sent by email (`delivery: "email"`, below) are capped separately — up to 50 pending per group — and never count against the 5. A link whose role can never redeem (see `status`) counts against neither cap.
 
@@ -807,6 +833,12 @@ A revoke that arrives while the group is being deleted waits for the delete to f
 
 ## Favorites
 
+Star and unstar groups for the current user.
+
+**Why it matters:** starred groups give a client a personal shortcut list.
+
+**Watch out:** starring needs membership in the group, not just authentication.
+
 ### `POST /api/v1/groups/{id}/star/`
 Star (favorite) a group. Requires group membership (any role) — not just authentication. Takes no request body.
 
@@ -825,6 +857,12 @@ List only starred groups for the current user.
 ---
 
 ## Transfer ownership
+
+Hand a group to another admin.
+
+**Why it matters:** owner-only actions, such as deleting the group, follow the owner.
+
+**Watch out:** only the current owner can transfer, and `confirmation` must match the group name exactly.
 
 ### `POST /api/v1/groups/{id}/transfer-ownership/`
 Transfer group ownership to another user. Requires the **current owner** (not just admin), who must also hold an admin membership on the group itself. There is no API route for administrators; a superuser can transfer a departed owner's group from the Django admin (see [Transferring a group's ownership](../administration/django-admin.md#transferring-a-groups-ownership)).
@@ -856,6 +894,12 @@ The previous owner becomes a regular admin after transfer. Returns the updated g
 ---
 
 ## Group shared labels
+
+List, create, and manage the group's shared label library.
+
+**Why it matters:** one label set can be reused across the group instead of re-created per board.
+
+**Watch out:** reading needs group membership; creating a label needs group admin.
 
 Group labels are a shared label library. When a new board is created inside the group, it inherits the group's labels automatically.
 
@@ -890,6 +934,10 @@ Delete a group shared label. Requires group admin. Does **not** remove the label
 
 ## Board defaults
 
+Set the defaults for boards created in a group.
+
+**Watch out:** `default_board_member_role` is accepted and stored but has no effect, and `allowed_priorities` is not enforced on cards. Requires group admin.
+
 ### `PATCH /api/v1/groups/{id}/board-defaults/`
 Update the board defaults for this group. `allowed_priorities` is **deprecated (#1429)**: still accepted, stored and copied onto boards created in the group, but not enforced. `default_board_member_role` is **deprecated (#1430)**: still accepted and stored, but it has no effect. Requires group admin. Only the two fields below are read; any other key in the body is ignored.
 
@@ -914,6 +962,12 @@ A `PATCH` that arrives while the group is being deleted waits for the delete to 
 ---
 
 ## Join (public)
+
+Resolve an invite token to its group before signing in.
+
+**Why it matters:** a client can show the group name and role before asking the person to register or sign in.
+
+**Watch out:** this endpoint needs no authentication and is limited to 10 requests per hour per IP.
 
 ### `GET /api/v1/groups/join/{token}/`
 Resolve an invite token to a group name. No authentication required. Rate-limited to 10 requests/hour per IP — *(1.2+)* one budget shared with the [board join endpoints](boards.md#board-invites).
