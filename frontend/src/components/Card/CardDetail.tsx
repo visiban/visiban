@@ -2250,6 +2250,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const fullscreen = placement.mode === "fullscreen";
   // The phone layout (#2905): the sheet is full-screen below 640px, with the section chip row, 48px key-fact rows and the bottom bar.
   const phoneSheet = isPhone && fullscreen;
+  // On the phone sheet's Card tab the 48px key-fact rows scroll with the card (#2905): fixed in the
+  // header they left the body 63px tall at 375x667.
+  const keyFactsInBody = phoneSheet && tab === "details";
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
@@ -2666,6 +2669,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
           </div>
   );
 
+  const keyFactsRow = !keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
+
   return (
     <InlineRenameContext.Provider value={inlineRename}>
     {/* `contents`: no box of its own, so each layer below positions itself;
@@ -2835,7 +2840,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
-        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={phoneSheet && tab === "details"} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyFactsInBody && keyFactsRow}
         {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
@@ -2891,6 +2896,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
           <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
+              {keyFactsInBody && keyFactsRow && <div className="-mx-5 -mt-4">{keyFactsRow}</div>}
 
               {/* The hint sits at the top of the scrolling body, not the fixed header, so it never squeezes the body on a phone (#2905). */}
               {weightPromptOpen && (

@@ -118,7 +118,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
   const canCollapse = expanded && visibleCount !== null && visibleCount < facts.length;
 
   return (
-    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className={rows ? "flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto px-3 pb-3 pt-2 border-b border-line" : "flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line"}>
+    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className={rows ? "flex flex-col gap-1.5 px-3 pb-3 pt-2 border-b border-line" : "flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line"}>
       {leading && <li data-fact-leading="">{leading}</li>}
       {facts.map((fact, i) => {
         const hidden = !expanded && visibleCount !== null && i >= visibleCount;

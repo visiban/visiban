@@ -105,6 +105,19 @@ for (const width of [390, 320]) {
   })
 }
 
+// The body is what is left between the fixed header, tabs, bar and footer. It was 63px at 375x667.
+test.describe('phone card body height (#2905)', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
+
+  test('the Card tab keeps a usable scroll body, with the key facts inside it', async ({ page }) => {
+    const dialog = await openCard(page)
+    const body = dialog.getByRole('tabpanel')
+    await expect.poll(async () => (await body.boundingBox())!.height).toBeGreaterThanOrEqual(220)
+    await expect(body.getByRole('list', { name: 'Key facts' })).toBeVisible()
+    await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
+  })
+})
+
 test.describe('tablet card sheet at 768px (#2905)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
 

@@ -157,6 +157,23 @@ describe('Add actions in CardDetail, via the phone bar (#2905)', () => {
   })
 })
 
+describe("The bar's Add list matches #3305's row (#2905)", () => {
+  const rowButtons = () => {
+    const row = screen.queryByTestId('card-add-row')
+    return row ? within(row).getAllByRole('button').map((b) => b.textContent?.replace(/^\+/, '')) : []
+  }
+  it.each([
+    ['an editor', {}, undefined],
+    ['a viewer', { board: withRole('viewer') }, undefined],
+    ['demo mode', {}, { demo_mode: true }],
+    ['uploads off', { currentUser: { ...user, uploads_enabled: false } }, undefined],
+  ])('for %s', async (_name, props, flags) => {
+    await renderCard(props, flags ? flagsWrapper(flags) : undefined)
+    const row = rowButtons()
+    expect(await addButtons()).toEqual(row)
+  })
+})
+
 describe('Add actions lead to the section add controls (#2905)', () => {
   it('Link opens the Links and files add form', async () => {
     await renderCard()

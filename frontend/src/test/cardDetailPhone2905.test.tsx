@@ -207,6 +207,13 @@ describe('Phone card sheet (#2905)', () => {
     expect(document.activeElement).toBe(textarea)
   })
 
+  it("phone: the Card tab keeps its composer, and its key facts are inside the scroll body", async () => {
+    goPhone()
+    await renderCard()
+    expect(screen.getByTestId('card-tab-composer')).toBeInTheDocument()
+    expect(within(screen.getByRole('tabpanel')).getByRole('list', { name: 'Key facts' })).toBeInTheDocument()
+  })
+
   it('phone: a viewer has no bottom bar', async () => {
     goPhone()
     await renderCard({ board: withRole('viewer') })

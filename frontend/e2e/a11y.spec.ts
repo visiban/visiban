@@ -267,10 +267,6 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       })
 
       // #2905: the phone sheet (390px) with its tab chip row, 48px key facts and the Move / Add / Comment bar.
-      // Scoped to the sheet: the phone board under it has its own finding (its column tabs read
-      // "To Do, 2 cards" while the visible text runs "To Do2", label-content-name-mismatch), which
-      // predates #2905 and is not this surface's.
-      const PHONE_SHEET = '[role="dialog"]'
       test('card phone sheet', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 })
         await openFace(page)
@@ -278,12 +274,12 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         const bar = page.getByTestId('card-phone-bar')
         await expect(bar).toBeVisible({ timeout: 5_000 })
         await expect(page.getByTestId('card-tablist')).toBeVisible()
-        await scan(page, 'card phone sheet', PHONE_SHEET)
+        await scan(page, 'card phone sheet')
         const add = bar.getByRole('button', { name: 'Add' })
         await expect(add).toBeVisible()
         await add.click()
         await expect(bar.getByRole('group', { name: 'Add to this card' })).toBeVisible()
-        await scan(page, 'card phone sheet', PHONE_SHEET)
+        await scan(page, 'card phone sheet')
       })
     })
   }

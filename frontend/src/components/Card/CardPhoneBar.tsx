@@ -4,7 +4,7 @@ import { CARD_ADD_ACTION_LABELS, type CardAddActionKey } from "./cardSectionPres
 interface Props {
   /** Omitted when the viewer cannot move this card (or moves are paused): the button is not offered. */
   onMove?: () => void;
-  /** `cardAddActions`: the same rules as the "Add to this card" row (#3305), so the bar and the row never disagree. */
+  /** `cardAddActions`: the same rules as the "Add to this card" row (#3305); cardDetailSections2905.test.tsx holds the two equal. */
   addActions: CardAddActionKey[];
   onAdd: (key: CardAddActionKey) => void;
   /** Omitted for someone who cannot comment. */
