@@ -2171,10 +2171,20 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
   // Ids whose inline upload was undone: the drafts drop those images (#3268).
   const [undoneInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
-  // An upload's Undo and a "Remove file" answer both take the image out of the drafts (#3268). The
-  // second rides the list's own removal: its hidden key `a<id>` is gone again once that removal's
-  // Undo restores the file, so the id leaves the set the same way.
-  const removedInlineIds = useMemo(() => new Set([...undoneInlineIds, ...hiddenAttachmentIds(linkRemoval.hidden)]) as ReadonlySet<number>, [undoneInlineIds, linkRemoval.hidden]);
+  // An upload's Undo and a "Remove file" answer both take the image out of the drafts (#3268). Only
+  // ids that came through removeInlineFile count for the second: a plain Remove on a Links and files
+  // row also hides its `a<id>` key, but must not touch a draft. The id stays in the set only while
+  // the removal's hidden key does, so that removal's Undo brings it back out.
+  const [fileAnsweredIds, setFileAnsweredIds] = useState<ReadonlySet<number>>(() => new Set());
+  const removedInlineIds = useMemo(() => {
+    const out = new Set(undoneInlineIds);
+    for (const id of hiddenAttachmentIds(linkRemoval.hidden)) if (fileAnsweredIds.has(id)) out.add(id);
+    return out as ReadonlySet<number>;
+  }, [undoneInlineIds, fileAnsweredIds, linkRemoval.hidden]);
+  useEffect(() => {
+    const live = new Set(hiddenAttachmentIds(linkRemoval.hidden));
+    setFileAnsweredIds((prev) => (prev.size === 0 || [...prev].every((id) => live.has(id)) ? prev : new Set([...prev].filter((id) => live.has(id)))));
+  }, [linkRemoval.hidden]);
   const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
     try {
       const att = await uploadAttachment(file, { source });
@@ -2210,7 +2220,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     },
   };
   // "Also remove the file from Links and files?" answered Remove (#3268): the list's own undoable removal.
-  const removeInlineFile = (att: CardAttachment) => linkRemoval.remove({ key: `a${att.id}`, type: "attachment", att });
+  const removeInlineFile = (att: CardAttachment) => {
+    setFileAnsweredIds((prev) => new Set(prev).add(att.id));
+    linkRemoval.remove({ key: `a${att.id}`, type: "attachment", att });
+  };
   const discardInline = (ids: number[]) => {
     for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
   };

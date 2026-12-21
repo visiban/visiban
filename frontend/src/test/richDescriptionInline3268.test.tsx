@@ -307,6 +307,29 @@ describe("description editor, Remove file feeds the removed-id sync", () => {
   });
 });
 
+describe("description view, click-to-edit and inline images (#3268)", () => {
+  const md = "plain words [site](https://example.com) ![shot](attachment:42)";
+
+  it("a click on an inline image link leaves the description in view mode", () => {
+    renderEditor({ value: md });
+    fireEvent.click(screen.getByRole("link", { name: "shot" }));
+    expect(document.querySelector(".tiptap")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("a click on plain text or a non-image link still enters edit mode", async () => {
+    renderEditor({ value: md });
+    fireEvent.click(screen.getByText(/plain words/));
+    await waitFor(() => expect(document.querySelector(".tiptap")).not.toBeNull());
+  });
+
+  it("a click on a non-image link enters edit mode", async () => {
+    renderEditor({ value: md });
+    fireEvent.click(screen.getByRole("link", { name: /^site/ }));
+    await waitFor(() => expect(document.querySelector(".tiptap")).not.toBeNull());
+  });
+});
+
 describe("description view, pending removal parity with a comment (#3280)", () => {
   const md = "![shot](attachment:42)";
   it("a file pending removal has no zoom cursor and opens no viewer", () => {
@@ -328,7 +351,7 @@ describe("description view, pending removal parity with a comment (#3280)", () =
 });
 
 describe("inline image caption, Rename", () => {
-  it("uses 44 px targets and a wrapping row at 320 px (classes)", async () => {
+  it("carries 44 px target and wrap classes on the edit row (class check only; the 320 px render proof is the e2e)", async () => {
     const user = userEvent.setup();
     render(
       <InlineRenameContext.Provider value={{ canRename: () => true, rename: vi.fn() }}>

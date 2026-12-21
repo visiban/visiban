@@ -5639,6 +5639,33 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(deleteCardAttachment).not.toHaveBeenCalled()
   })
 
+  async function withDescriptionImage() {
+    const { getCardAttachments, deleteCardAttachment } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...stored, id: 31, title: 'Login error', source: 'description' }])
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    return renderSheet()
+  }
+
+  it('Remove file takes the image out of every draft, and the removal Undo puts it back in the set (#3268)', async () => {
+    await withDescriptionImage()
+    fireEvent.click(await screen.findByTestId('mock-desc-remove'))
+    await waitFor(() => expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', '31'))
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '31')
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    // The file is back, so a later undo in the editor must be free to restore the image.
+    await waitFor(() => expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', ''))
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+  })
+
+  it('a plain Remove on a Links and files row leaves every draft alone (#3268)', async () => {
+    await withDescriptionImage()
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Login error' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    expect(await screen.findByText('Removed Login error')).toBeInTheDocument()
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', '')
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+  })
+
   it('Rename on an inline image caption is offered to the file owner and sends the title PATCH (#3268)', async () => {
     const { getCardAttachments, updateCardAttachment } = await import('../api/cards')
     const owned = { ...stored, id: 31, title: 'Login error', source: 'description' }
