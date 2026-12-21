@@ -80,7 +80,7 @@ import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
 import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
-import { CardExtensionSectionList } from "./CardExtensionSections";
+import { CardExtensionFailure, CardExtensionSectionList } from "./CardExtensionSections";
 import { useCardExtensionSections } from "./useCardExtensionSections";
 import CardHiddenValuesRow from "./CardHiddenValuesRow";
 import { cardAddActions, cardSectionPresence, type CardAddActionKey } from "./cardSectionPresence";
@@ -156,7 +156,7 @@ interface Props {
   onOpenBoardSettings?: () => void;
   /** Opens Board settings → Cards (#2905); passed to board admins only. It is the "Turn back on" of the Hidden on this board row. */
   onOpenCardSections?: () => void;
-  /** Opens the board's activity drawer (#2905), which closes this sheet. Omitted where the host has no drawer. */
+  /** Closes this sheet and opens the board's Full history view, `?view=history` (#2905). Omitted where the host has none. */
   onOpenBoardHistory?: () => void;
   board: BoardFull;
   onClose: () => void;
@@ -471,8 +471,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const [timePerStageFailed, setTimePerStageFailed] = useState(false);
   const [linksPanelError, setLinksPanelError] = useState(false);
   const [connectedPanelError, setConnectedPanelError] = useState(false);
+  // Extension sections (#2212), fetched once and placed by their `group` (#2905). A failed read shows its line in About.
+  const { sections: extensionSections, failed: extensionsFailed, retry: retryExtensions } = useCardExtensionSections(board.id, localCard.id);
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
-    if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
+    if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null || extensionsFailed;
     if (key === "progress") return checklistError !== null || checklistLoadFailed || timePerStageFailed;
     // A failed or refused upload row is something to act on (Retry, Add as link), so it holds the section open.
     if (key === "links") return linksPanelError || cardUploads.rows.some((r) => r.status !== "queued" && r.status !== "uploading" && r.status !== "done");
@@ -2164,8 +2166,6 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     selectTab("comments");
     setTimeout(() => find()?.focus(), 0);
   };
-  // Extension sections (#2212), fetched once and placed by their `group` (#2905).
-  const extensionSections = useCardExtensionSections(board.id, localCard.id);
   const dimensionIds = useMemo(
     () => new Set((board.custom_field_definitions ?? []).filter((d) => d.is_dimension === true).map((d) => d.id)),
     [board.custom_field_definitions],
@@ -3451,6 +3451,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               {/* Extension sections (#2212, experimental): after Weight, last in About. Each section
                   renders its own trailing divider; with none registered nothing renders at all. */}
               <CardExtensionSectionList sections={extensionSections} group="about" userDateFormat={userDateFormat} />
+              {/* Retry unmounts itself, so focus moves to the About heading first rather than being dropped. */}
+              {extensionsFailed && <CardExtensionFailure onRetry={() => {
+                document.getElementById(`card-section-about-${card.id}`)?.closest<HTMLElement>("button")?.focus({ preventScroll: true });
+                retryExtensions();
+              }} />}
 
               </div>
               </section>
@@ -3785,12 +3790,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               {/* Add child moved to the Children tab (#2209). */}
 
               {/* Extension sections with group "connected" (#2905): last in Connected. */}
-              <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />
+              {!connectedCollapsed && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
               </div>
               </section>
               )}
-              {/* With Relations off there is no Connected section, so its extension sections stand alone here. */}
-              {!cardSections.relations && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
+              {/* With Relations off there is no Connected section, and an empty one is hidden whole (#3305), so its extension sections stand alone here. */}
+              {(!cardSections.relations || connectedCollapsed) && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
 
               {/* The "Add to this card" row itself belongs to #3305 (owner ruling 2026-12-20): this
                   branch renders none, and the phone bar's Add list below reads `addActions`. */}

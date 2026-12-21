@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import CardExtensionSections from "../components/Card/CardExtensionSections";
 import { MAX_FIELDS, MAX_SECTIONS, parseCardExtensionSections } from "../components/Card/parseCardExtensionSections";
 import * as cardsApi from "../api/cards";
@@ -99,13 +99,38 @@ describe("CardExtensionSections (#2212)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders nothing and warns once without content when the fetch fails", async () => {
+  // #2905: a failed section says so with Retry, never its empty state; fixed copy, no payload or error text.
+  it("shows a fixed failure line with Retry and warns once without content when the fetch fails", async () => {
     vi.mocked(cardsApi.getCardExtensions).mockRejectedValue(new Error("secret value"));
     const { container } = render(<CardExtensionSections boardId={1} cardId={2} />);
-    await act(async () => {});
-    expect(container).toBeEmptyDOMElement();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Failed to load extension details\. Please try again\.$/);
+    expect(container).not.toHaveTextContent("secret");
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("max-sm:min-h-11", "[@media(pointer:coarse)]:min-h-11");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).not.toContain("secret");
+  });
+
+  it("Retry reads again: a second failure shows the line again, a success replaces it with the sections", async () => {
+    vi.mocked(cardsApi.getCardExtensions)
+      .mockRejectedValueOnce(new Error("x"))
+      .mockRejectedValueOnce(new Error("x"))
+      .mockResolvedValueOnce({ sections: [section()] });
+    render(<CardExtensionSections boardId={1} cardId={2} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("region", { name: "Deal" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(cardsApi.getCardExtensions).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops the failure line when the card changes", async () => {
+    vi.mocked(cardsApi.getCardExtensions).mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce({ sections: [] });
+    const { container, rerender } = render(<CardExtensionSections boardId={1} cardId={2} />);
+    await screen.findByRole("alert");
+    rerender(<CardExtensionSections boardId={1} cardId={3} />);
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("renders a region labeled by its heading, with plain-text rows and Not set", async () => {

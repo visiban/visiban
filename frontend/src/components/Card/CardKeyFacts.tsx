@@ -21,7 +21,7 @@ interface Props {
   weightPromptOpen?: boolean;
   /**
    * #2905 phone: one 48px row per fact instead of a wrapping chip row. Nothing is collapsed into +N
-   * (the list scrolls inside a capped box), so the measuring below is skipped.
+   * (the list scrolls with the card in the sheet's body), so the measuring below is skipped.
    */
   rows?: boolean;
 }

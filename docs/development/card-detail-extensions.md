@@ -93,6 +93,9 @@ validates every section on the server and again in the browser:
 - An extension that raises is logged with its class name and the exception
   class only (never values, labels or exception text) and left out; the other
   sections still render.
+- If the whole read fails (a network or server error), the Card tab shows
+  "Failed to load extension details. Please try again." with **Retry**, last in
+  About, whatever the groups. The copy is fixed and never includes the error.
 - At most 10 extensions are called per card. Ids must be unique across
   registered extensions; if two share an id, the one a given viewer is allowed
   to see first is shown (de-duplication runs after role filtering, so a viewer
@@ -105,7 +108,8 @@ and value styling), so an extension section reads as part of the tab.
 
 ## Where sections appear
 
-Only `GET /api/v1/boards/{b}/cards/{c}/extensions/`, fetched when the Card
-tab opens. Never on the card payload, `/full/`, the card list, MCP, exports,
+Only `GET /api/v1/boards/{b}/cards/{c}/extensions/`, fetched once each time a
+card is opened, whichever tab it opens on, so also when the reader never looks
+at the Card tab. Never on the card payload, `/full/`, the card list, MCP, exports,
 the public share link or WebSocket frames. Edits write no History row, because
 there are no edits in v1.

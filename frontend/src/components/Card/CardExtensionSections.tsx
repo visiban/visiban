@@ -60,12 +60,33 @@ export function CardExtensionSectionList({ sections, group, userDateFormat = "MM
 }
 
 /**
+ * The failed read of the extension sections (#2905): one line for all of them, since which groups they
+ * belong to is unknown. Fixed copy, because the error text may carry extension content.
+ */
+export function CardExtensionFailure({ onRetry }: { onRetry: () => void }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-xs">
+      <span role="alert" className="text-danger">Failed to load extension details. Please try again.</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
+      >
+        Retry
+      </button>
+    </p>
+  );
+}
+
+/**
  * Card-detail extension sections (#2212, experimental): read-only records an in-process extension
- * attaches to a card. Plain text only, no colors of its own. While loading, after a failed fetch, and
- * when there are no sections, NOTHING renders: no heading, placeholder, skeleton or reserved space.
- * The opened card uses `useCardExtensionSections` once and a `CardExtensionSectionList` per group.
+ * attaches to a card. Plain text only, no colors of its own. While loading and when there are no
+ * sections, NOTHING renders: no heading, placeholder, skeleton or reserved space. A failed read shows
+ * `CardExtensionFailure`. The opened card uses `useCardExtensionSections` once, a
+ * `CardExtensionSectionList` per group and the failure line last in About.
  */
 export default function CardExtensionSections({ boardId, cardId, userDateFormat = "MM/DD/YYYY" }: Props) {
-  const sections = useCardExtensionSections(boardId, cardId);
+  const { sections, failed, retry } = useCardExtensionSections(boardId, cardId);
+  if (failed) return <CardExtensionFailure onRetry={retry} />;
   return <CardExtensionSectionList sections={sections} userDateFormat={userDateFormat} />;
 }

@@ -6,7 +6,7 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { ALL_SECTIONS_ON } from '../components/Board/cardSections'
-import { getChecklist, getCardExtensions } from '../api/cards'
+import { getChecklist, getCardExtensions, getCardRelations } from '../api/cards'
 
 // #2905 W2: the empty sections' add actions (the phone bar's Add list; the "Add to this card" row
 // itself is #3305's), "Hidden on this board" and extension `group` placement, rendered in the
@@ -217,6 +217,11 @@ describe('Hidden on this board in CardDetail (#2905)', () => {
 })
 
 describe('extension sections by group in CardDetail (#2905)', () => {
+  const relation = { id: 5, relation_type: 'relates_to', direction: 'outgoing', created_at: '2026-01-01T00:00:00Z', card: { id: 2, uid: 'carduid00002', title: 'Linked card', column: 10, archived: false } }
+  const connectedExt = { sections: [
+    { id: 'c', title: 'Ext connected', group: 'connected', fields: [{ key: 'k', label: 'K', type: 'text', value: 'v' }] },
+  ] }
+
   it('places each section last in its group and fetches once', async () => {
     const f = [{ key: 'k', label: 'K', type: 'text', value: 'v' }]
     vi.mocked(getCardExtensions).mockResolvedValueOnce({ sections: [
@@ -224,8 +229,12 @@ describe('extension sections by group in CardDetail (#2905)', () => {
       { id: 'p', title: 'Ext progress', group: 'progress', fields: f },
       { id: 'c', title: 'Ext connected', group: 'connected', fields: f },
     ] } as never)
+    vi.mocked(getCardRelations).mockResolvedValueOnce([relation] as never)
     await renderCard()
-    const inSection = (name: string, key: string) => screen.getByRole('region', { name, hidden: true }).closest('[data-card-section]')?.getAttribute('data-card-section') === key
+    // Progress and Connected start collapsed behind their headings.
+    await userEvent.click(screen.getByRole('button', { name: /^Progress/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Connected/ }))
+    const inSection = (name: string, key: string) => screen.getByRole('region', { name }).closest('[data-card-section]')?.getAttribute('data-card-section') === key
     expect(inSection('Ext about', 'about')).toBe(true)
     expect(inSection('Ext progress', 'progress')).toBe(true)
     expect(inSection('Ext connected', 'connected')).toBe(true)
@@ -238,5 +247,36 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     ] } as never)
     await renderCard({ board: withRole('admin', { card_sections: { ...ALL_SECTIONS_ON, relations: false } }) })
     expect(screen.getByRole('region', { name: 'Ext connected' })).toBeInTheDocument()
+  })
+
+  // With no relations the Connected section is hidden whole (#3305), so its extension sections must not sit inside it.
+  it.each(['admin', 'viewer'])('shows connected sections on a card with no relations (%s)', async (role) => {
+    vi.mocked(getCardExtensions).mockResolvedValueOnce(connectedExt as never)
+    await renderCard({ board: withRole(role) })
+    expect(getCardRelations).toHaveBeenCalled()
+    expect(screen.getAllByRole('region', { name: 'Ext connected', hidden: true })).toHaveLength(1)
+    expect(screen.getByRole('region', { name: 'Ext connected' })).toBeVisible()
+  })
+
+  it('shows one failure line with Retry in About, holds About open, and recovers', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(getCardExtensions).mockRejectedValueOnce(new Error('secret value')).mockResolvedValueOnce(connectedExt as never)
+    await renderCard()
+    const alert = screen.getByText('Failed to load extension details. Please try again.')
+    expect(alert).toHaveAttribute('role', 'alert')
+    expect(alert.closest('[data-card-section]')).toHaveAttribute('data-card-section', 'about')
+    expect(document.body).not.toHaveTextContent('secret value')
+    const heading = screen.getByRole('button', { name: /^About/ })
+    expect(heading).toHaveAttribute('aria-disabled', 'true')
+
+    await userEvent.click(within(alert.parentElement as HTMLElement).getByRole('button', { name: 'Retry' }))
+    await act(async () => {})
+    expect(screen.queryByText(/Failed to load extension details/)).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ext connected' })).toBeVisible()
+    expect(heading).toHaveFocus()
+    expect(heading).toHaveAttribute('aria-expanded', 'true')
+    expect(heading).not.toHaveAttribute('aria-disabled', 'true')
+    expect(getCardExtensions).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
   })
 })

@@ -68,7 +68,7 @@ for (const width of [390, 320]) {
       const items = menu.getByRole('button')
       const first = items.first()
       await expect(first).toHaveText('Checklist')
-      // The list follows the bar's buttons in tab order: Add, Comment, then the list's items.
+      // The list sits right after Add in tab order: Add, the list's items, then Comment.
       let reached = false
       for (let i = 0; i < 3 && !reached; i++) {
         await page.keyboard.press('Tab')
