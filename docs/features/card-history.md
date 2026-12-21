@@ -121,7 +121,7 @@ The tint deepens with the card's age in its column, in fixed multiples of that c
 
 - **Edges:** each step starts exactly at its edge. With a 14-day threshold, a card idle exactly 28 days is red.
 - **Age only:** the tint marks cards that need a look, not that they are stuck; a card waiting on an outside party ages the same way. There is no green step.
-- **Done and never-stale columns:** no tint. Done columns also get no "Stale" badge or digest entry.
+- **Done and never-stale columns:** no tint, no "Stale" badge, no digest entry.
 - **Why:** the tooltip names the column and the number's source; the opened card has a **Status** line, and the card menu offers **Why is this stale?** on stale and near-stale cards.
 - **Urgent too:** from 2× the threshold, an Overdue, Due soon or Blocked status line adds the idle days: *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
 
@@ -129,7 +129,7 @@ Color is never the only signal:
 
 - Card text fades with age, and the darkest step adds an inner outline.
 - A stale card's status line reads `Stale: 41 days in Review` (`41d` at Dense; `Stale 41d` when less than 180 px is left after the due date).
-- Hovering a tinted card shows board admins the idle days, threshold, multiple and blockers; other members see only that it is stale.
+- Hovering a tinted card shows board admins the idle days, threshold, multiple and blockers; other members see `Stale: 41 days in Review · Age counts from when the card entered the column` (no `Stale:` on a yellow card), plus any blockers on a stale one.
 - Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step.
 - Screen readers hear the status-line wording, or "9 days in Review, approaching stale" on the yellow step.
 

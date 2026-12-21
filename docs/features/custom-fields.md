@@ -77,7 +77,7 @@ Click **✕** on a field's row, or **Delete field** at the bottom left of its ed
 Pinned values render as `Field name: value` chips beside labels and checklist progress.
 
 - **Dropdown:** a color dot, or a tinted badge for a [colored choice](#choice-colors). **Checkbox:** **Yes** or **No**.
-- **URL:** the hostname as a link (for example `wiki.example.com`).
+- **URL:** the hostname as a link (for example `wiki.example.com`), with a leading `www.` dropped; hover for the full address. Clicking it opens the link in a new tab without opening the card.
 - **Multi-select:** up to two picks, then `+N`.
 - **Long values:** never cut on the card face: a value that does not fit moves into "+N". Hover for the full value.
 
@@ -108,7 +108,7 @@ A **Preset** choice comes first:
 Switching presets never rescales stored values. A field set up before presets opens as **Number**. The API name is `number_style` (`plain`, `percent` or `currency`); see [Number format presets](../api/boards.md#number-format-presets-since-13).
 
 - **Prefix and Suffix:** up to 10 characters each, spaces kept.
-- **Decimals:** 0–10. Set, the value is rounded to exactly that many places. Empty, digits show as typed. Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`); a value written like `+5` or `1e3` stays as entered.
+- **Decimals:** 0–10. Set, the value is rounded to exactly that many places. Empty, digits show as typed, and a value written like `+5` or `1e3` stays as entered. Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`).
 - **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`. Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point). Up and Down step by 1 (10 with Shift). Filter boxes and the entry-requirement value box work the same. Unformatted fields are never grouped while typing, so a year stays `2026`.
 - **Card face:** pinned numbers of 1,000 or more are shortened (`$33k`, `$1.2M`); hover for the full value.
 - **Negative numbers:** the minus sign precedes the prefix; a value that rounds to zero has none (`$0.00`).
@@ -197,7 +197,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 | Dimension | [Dimension filters](dimension-fields.md#dimension-filters) |
 
 - **Matching:** a never-checked checkbox counts as **No**. A multi-select matches **any** checked choice, whole values only (`web` never matches `webhooks`).
-- **Combining:** choices within a field are **or**-ed; different fields are **and**-ed unless [**Match filters with** is **Or**](filtering.md#match-all-or-any) (1.3+).
+- **Combining:** choices within a field are **or**-ed (except a multi-select's **has all of**, which is **and**, and **has none of**, which excludes); different fields are **and**-ed unless [**Match filters with** is **Or**](filtering.md#match-all-or-any) (1.3+).
 - **Persistence:** added controls and values persist per board in your browser.
 
 ### Filter operators
@@ -214,7 +214,7 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 | Multi-select | **has any of**, **has all of**, **has none of**, **is empty**, **has a value** | `Tags: all of web, api`, `Tags: none of web` |
 
 - **Date ranges:** **before** and **after** exclude the picked day; **between** includes both, and either may be blank. A start after the end warns and matches nothing.
-- **In a period:** **overdue** (before today), **today**, **next 7 days** (today and six more) or **last 30 days**, in the instance time zone. **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
+- **In a period:** **overdue** (before today), **today**, **next 7 days** (today and six more, the same window as **Due this week**) or **last 30 days** (today and the 29 before), in the instance time zone. **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
 - **Text:** **is exactly** and **starts with** ignore case; **is exactly** also ignores surrounding spaces.
 - **No value:** matches only **is empty**, **is none of** and **has none of**. For "empty or Gold" across two fields, set **Match filters with** to **Or**.
 - **Switching operators** keeps what you typed where it fits.
@@ -231,7 +231,7 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 - A card with no value matches only **is empty**. Values compare unrounded.
 - Chips read `Estimate: 3–8`, `Estimate: ≥ 13`, `Estimate: ≤ 2`, `Estimate: empty` or `Estimate: has a value`.
 - The filter bar's box sets **equals** only; with another operator it is read-only.
-- Saved filters keep the operator. A release before 1.3 ignores a range, **is empty** or **has a value**, and editing the field's filter there replaces it with **equals**.
+- Saved filters keep the operator. A release before 1.3 ignores a range, **is empty** or **has a value**, but keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces it with **equals**.
 
 ## API and real-time events
 

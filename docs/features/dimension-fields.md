@@ -29,7 +29,7 @@ You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-an
 
 ### When a value last changed
 
-Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/cards.md)); re-saving the same value doesn't count. Values set before 1.3 take the time from card history where possible. Those written by CSV import or the seed and demo commands read as unknown. A cleared dimension ages from when the card entered its column. JSON export and import carry the time.
+Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/cards.md)); re-saving the same value doesn't count. Values set before 1.3 take the time from card history where possible. Values written by CSV import or the seed and demo commands record no time and read as unknown. A cleared dimension ages from when the card entered its column. JSON export and import carry the time.
 
 ## Turn a dimension off
 
@@ -72,23 +72,23 @@ A dimension **needs attention** when it is open and its plan's target date has p
 
 Each dimension on a card can have an owner (an assignable board member), a next action (up to 200 characters) and an optional target date. The plan is separate from the value: it can exist before a value, and survives clearing it.
 
-**Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/cards.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool.
+**Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/cards.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
 **History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
 
-**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. An owner is matched only among people the importer can see, else Unassigned; malformed or unmatched entries are dropped. CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
+**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped. CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
 
 ## Dimensions in the card sheet
 
-A board with a dimension field shows a **Dimensions** section after Custom fields. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the count), and the **Readiness** key fact at the top of the sheet jumps to it. Needs attention shows amber with an icon and words.
+A board with a dimension field shows a **Dimensions** section after Custom fields. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the count), and the **Readiness** key fact at the top of the sheet jumps to it. Needs attention shows amber with an icon and words. The board's Dimensions section switch is unchanged.
 
-Each block shows the state, the value with **Change value** (or **Set value**), and the plan: **Owner**, **Target date** and **Next action** (a counter shows from 160 of 200 characters). Blocks are ordered: needs attention, open with a target date (soonest first), open without one, then done and not applicable. Needs-attention and open ones start expanded; at 12 or more dimensions the done and not applicable ones fold behind one button.
+Each block shows the state, the value with **Change value** (or **Set value**), which jumps to the field's control, and the plan: **Owner**, **Target date** and **Next action** (a counter shows from 160 of 200 characters). Blocks are ordered: needs attention, open with a target date (soonest first), open without one, then done and not applicable. Needs-attention and open ones start expanded; at 12 or more dimensions the done and not applicable ones fold behind one button.
 
 - **Saving:** on leaving a field. A failed save keeps your text and offers Retry (and retries on reconnect); a failed owner change reverts. A retry rereads the card first so it doesn't send replaced values, though a change in that moment can still be overwritten.
-- **Conflicts:** if someone else changes the next action or target date while yours is unsaved, or a part whose save failed, a box offers **Keep mine** or **Use theirs**. Other fields update in place with "Updated by {person} just now" for 10 seconds.
+- **Conflicts:** if someone else changes the next action or target date while you have an unsaved one, your draft is kept and a box shows theirs with **Keep mine** and **Use theirs**. If your save failed and they have since changed that same part, the retry sends nothing and shows the same box; for an owner change it names the unsaved choice. Other fields update in place with "Updated by {person} just now" for 10 seconds.
 - **History:** the block shows who last updated the plan, the last value change and **Value history (n)** (5 most recent). Plan edits are in the card's History.
-- **Load error:** "Dimensions didn't load." with **Retry**; blocks still show the card's values.
-- **No edit right** (viewers, or members on others' cards): plain text. A refused save says "Only the card's creator or an admin can edit this. Your change was not saved." and keeps your text.
+- **Load error:** "Dimensions didn't load." with **Retry** (also retried on reconnect); blocks still show the card's values.
+- **No edit right** (viewers, or members on others' cards): plain text. A refused save says "Only the card's creator or an admin can edit this. Your change was not saved." and keeps your text, with no retry.
 - **Not applicable in a lane:** the chip reads "Not applicable in {lane}", never needs attention, keeps the value, and leaves the plan editable.
 
 The card's hover peek and phone sheet have a **Dimensions** row: the count, up to two lines naming what needs attention, then "and N more open".

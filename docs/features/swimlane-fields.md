@@ -23,7 +23,7 @@ Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under
 - **Reorder:** drag the `⋮⋮` handle, or with the keyboard: Tab, Space, arrows, Space.
 - **Count:** the header shows, for example, `12 of 30`, warns at **28–29 fields**, and disables **+ Add field** at **30 fields**.
 - **Editor:** as for [card fields](custom-fields.md#adding-or-editing-a-field), including [number format](custom-fields.md#number-formatting) and [choice colors](custom-fields.md#choice-colors), but with no pin toggle.
-- **Admin only:** **on by default** for a new field. Members and viewers never receive an admin-only value over the API or WebSocket. A padlock marks it in the settings list, the band and the Edit Swimlane modal.
+- **Admin only:** **on by default** for a new field. An admin-only value is withheld from every non-admin role over the API and WebSocket. A padlock marks it in the settings list, the band and the Edit Swimlane modal.
 
 !!! note "Field type is locked once a swimlane holds a value"
     A swimlane field's **type cannot be changed once any swimlane on the board holds a value for it**, and the API enforces this. Add a new field, then delete this one. Deleting a field permanently deletes all of its values; you confirm by typing its name.
@@ -51,7 +51,7 @@ Each field's **Show** control has three options:
 
 A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them. The details limit grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
+*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them. The details limit grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. A limit an admin set higher is kept. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 
 <a id="band-fit"></a>
 
@@ -121,7 +121,7 @@ Board admins create, rename, reorder and delete up to **10** sets (also via **Ma
 
 ### Field sets on the card
 
-The card's Custom fields section becomes **Field sets**: one block per set, then **Other fields**. Each block shows filled of total (checkbox and dimension fields are not counted) and a size:
+On a board with at least one set, the card's Custom fields section becomes **Field sets**: one block per set, then **Other fields**. Each block shows filled of total (checkbox and dimension fields are not counted) and a size:
 
 - **Collapsed:** header only.
 - **Summary:** one line of chips, missing fields first, then "+N".
