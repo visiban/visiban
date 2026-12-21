@@ -1686,7 +1686,7 @@ describe('BoardView', () => {
       fireEvent.keyDown(document, { key: 'f' })
       const hide = screen.getByRole('button', { name: 'Hide filter bar' })
       expect(hide).toHaveAttribute('aria-keyshortcuts', 'f')
-      expect(hide).toHaveClass('max-sm:w-11', 'max-sm:h-11')
+      expect(hide).toHaveClass('max-[599px]:w-11', 'max-[599px]:h-11')
       expect(filtersTrigger()).toHaveAttribute('aria-pressed', 'true')
       fireEvent.click(hide)
       expect(screen.queryByRole('search', { name: 'Board filters' })).not.toBeInTheDocument()
@@ -2682,7 +2682,7 @@ describe('BoardView', () => {
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         writable: true,
-        value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+        value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
       })
       try {
         render(<BoardView {...defaultProps()} />)
@@ -5018,7 +5018,7 @@ describe('BoardView card actions (#2059)', () => {
     const phoneMq = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
     Object.defineProperty(window, 'matchMedia', {
       configurable: true, writable: true,
-      value: vi.fn((q: string) => ({ ...phoneMq, matches: q === '(max-width: 639px)' })),
+      value: vi.fn((q: string) => ({ ...phoneMq, matches: /^\(max-width: (599|639)px\)$/.test(q) })),
     })
     try {
       render(<BoardView currentUser={fakeUser} />)
@@ -5712,8 +5712,8 @@ describe('BoardView lane filters (#2205)', () => {
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
     expect(document.activeElement).toBe(document.querySelector('[data-board-scroll]'))
     // Phone (#2333): jsdom has no media queries, so pin the 44px classes on the notice's buttons.
-    expect(screen.getByRole('button', { name: 'Edit lane filters' })).toHaveClass('max-sm:min-h-11')
-    expect(screen.getByRole('button', { name: 'Dismiss notice' })).toHaveClass('max-sm:w-11', 'max-sm:h-11')
+    expect(screen.getByRole('button', { name: 'Edit lane filters' })).toHaveClass('max-[599px]:min-h-11')
+    expect(screen.getByRole('button', { name: 'Dismiss notice' })).toHaveClass('max-[599px]:w-11', 'max-[599px]:h-11')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss notice' }))
     expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
@@ -5893,7 +5893,7 @@ describe('BoardView lane filters (#2205)', () => {
       const original = window.matchMedia
       Object.defineProperty(window, 'matchMedia', {
         configurable: true, writable: true,
-        value: (query: string) => ({ matches: query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }),
+        value: (query: string) => ({ matches: /^\(max-width: (599|639)px\)$/.test(query), media: query, addEventListener: () => {}, removeEventListener: () => {} }),
       })
       return () => { Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original }) }
     }
@@ -6023,7 +6023,7 @@ describe('BoardView phone layout (#2277)', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px') ? phone : true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+      value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q) ? phone : true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     })
   }
   afterEach(() => {
@@ -6169,7 +6169,7 @@ describe('BoardView phone layout (#2277)', () => {
     expect(filter).toHaveTextContent('Filters')
     const view = within(row).getByTestId('view-menu-trigger')
     expect(view).toHaveTextContent(/^View/)
-    expect(view).not.toHaveClass('max-sm:hidden')
+    expect(view).not.toHaveClass('max-[599px]:hidden')
     // Filters no longer hands off to View: its sheet has no View options button.
     fireEvent.click(filter)
     expect(within(screen.getByTestId('filter-panel')).queryByRole('button', { name: 'View options' })).not.toBeInTheDocument()
@@ -6198,7 +6198,7 @@ describe('BoardView phone layout (#2277)', () => {
     expect(screen.queryByTestId('phone-board')).not.toBeInTheDocument()
     expect(screen.getByTestId('board-grid')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'View' })).not.toHaveClass('max-sm:hidden')
+    expect(screen.getByRole('button', { name: 'View' })).not.toHaveClass('max-[599px]:hidden')
   })
 })
 
@@ -6631,7 +6631,7 @@ describe("BoardView passes the card ownership rule down to quick edit (#3089)", 
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+      value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     })
     try {
       mockBoardContextValue = defaultContext({ board: { ...board(), cards: [theirCard] } })

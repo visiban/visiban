@@ -27,7 +27,7 @@ export default function FilterResultCount({ resultCount, preset = null, as: Tag 
       {preset && (
         <>
           <Tooltip content={preset.name}>
-            <span data-testid="applied-filter-name" className="min-w-0 truncate max-w-[8rem] lg:max-w-[16rem] max-sm:max-w-none font-medium text-fg">{preset.name}</span>
+            <span data-testid="applied-filter-name" className="min-w-0 truncate max-w-[8rem] lg:max-w-[16rem] max-[599px]:max-w-none font-medium text-fg">{preset.name}</span>
           </Tooltip>
           {preset.changed && (
             <Tooltip content="Changed since saved">

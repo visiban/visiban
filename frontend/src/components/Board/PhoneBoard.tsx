@@ -469,8 +469,11 @@ export default function PhoneBoard({
             )}
           </span>
           {clockHere && (
-            // Text-xs, not the canvas's 13px: frontend/CLAUDE.md § Typography sets 12px as the floor and has no 13px step.
-            // The 44px target is negative margins on a text-height button, so the line gains no height.
+            <span className="ml-auto inline-flex items-center gap-2 shrink-0">
+              {/* #2965 — the shared helper's count, the same value the sheet shows, so the two cannot disagree. */}
+              <span data-testid="phone-in-progress" className="text-xs text-fg-secondary tabular-nums whitespace-nowrap">{commitmentInProgress} in progress</span>
+              {/* Text-xs, not the canvas's 13px: frontend/CLAUDE.md § Typography sets 12px as the floor and has no 13px step.
+                  The 44px target is negative margins on a text-height button, so the line gains no height. */}
             <button
               ref={commitmentTriggerRef}
               type="button"
@@ -478,11 +481,12 @@ export default function PhoneBoard({
               aria-haspopup="dialog"
               aria-expanded={commitmentSheetOpen}
               onClick={() => setCommitmentSheetOpen(true)}
-              className="ml-auto inline-flex items-center gap-1 text-xs text-fg-secondary px-3 -mx-3 py-3.5 -my-3.5 min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="inline-flex items-center gap-1 text-xs text-fg-secondary px-3 -mx-3 py-3.5 -my-3.5 min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               <CommitmentGlyph size={12} className="shrink-0 text-primary dark:text-primary-emphasis" />
               <span>Clock starts here</span>
             </button>
+            </span>
           )}
           </div>
           {limit !== null && (

@@ -752,7 +752,7 @@ describe('FilterPanel on phones (#2340, #3126: View is its own button, no handof
     const u = userEvent.setup()
     setup()
     await open(u)
-    expect(screen.getByTestId('filter-panel')).toHaveClass('max-sm:[&_button]:min-h-11', 'max-sm:[&_input[type=text]]:min-h-11', 'max-sm:[&_input[type=date]]:min-h-11')
+    expect(screen.getByTestId('filter-panel')).toHaveClass('max-[599px]:[&_button]:min-h-11', 'max-[599px]:[&_input[type=text]]:min-h-11', 'max-[599px]:[&_input[type=date]]:min-h-11')
     // A checkbox or radio row's target is its label, not the 16px input.
     await u.click(screen.getByRole('button', { name: /^Due date/ }))
     expect(screen.getByRole('radio', { name: 'Any' }).closest('label')).toHaveClass('max-sm:min-h-11')

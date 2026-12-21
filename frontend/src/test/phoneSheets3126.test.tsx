@@ -14,7 +14,7 @@ const realMatchMedia = window.matchMedia
 beforeEach(() => {
   phone = true
   window.matchMedia = ((query: string) => ({
-    matches: query === '(max-width: 639px)' ? phone : false,
+    matches: /^\(max-width: (599|639)px\)$/.test(query) ? phone : false,
     media: query, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia

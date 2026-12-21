@@ -76,10 +76,28 @@ describe('PhoneBoard commitment chip (#2952)', () => {
     expect(screen.getByRole('tab', { name: 'Prospect, 1 card' })).toBeInTheDocument()
   })
 
-  it('shows no in-progress count on the phone board (no design places one yet)', () => {
+  it('shows no in-progress count while another column is current (#2965)', () => {
     setup()
-    expect(screen.queryByTestId('board-in-progress')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('phone-in-progress')).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/in progress/i)
+  })
+
+  it('shows "N in progress" beside the commitment chip, the same number the sheet states (#2965)', async () => {
+    const user = userEvent.setup()
+    setup({ onOpenCommitmentSetting: vi.fn() })
+    await user.click(screen.getByRole('tab', { name: /Discovery/ }))
+    const line = screen.getByTestId('phone-column-limit')
+    const count = within(line).getByTestId('phone-in-progress')
+    expect(count).toHaveTextContent('11 in progress')
+    await user.click(within(line).getByRole('button', { name: 'Clock starts here' }))
+    expect(within(screen.getByRole('dialog', { name: /Commitment point/ })).getByText('11 cards are in progress past it.')).toBeInTheDocument()
+  })
+
+  it('shows no phone count with no point set, even on the column that would be it (#2965)', async () => {
+    const user = userEvent.setup()
+    setup({ commitmentColumnId: null, commitmentInProgress: null })
+    await user.click(screen.getByRole('tab', { name: /Discovery/ }))
+    expect(screen.queryByTestId('phone-in-progress')).not.toBeInTheDocument()
   })
 
   it('has no nested interactive element inside any tab', () => {

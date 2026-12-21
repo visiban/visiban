@@ -296,6 +296,6 @@ describe("Advanced header accessibility (#3214)", () => {
     const u = userEvent.setup()
     setup()
     await openPanel(u)
-    expect(screen.getByTestId("filter-panel-header").className).toContain("max-sm:pt-[max(0.75rem,env(safe-area-inset-top))]")
+    expect(screen.getByTestId("filter-panel-header").className).toContain("max-[599px]:pt-[max(0.75rem,env(safe-area-inset-top))]")
   })
 })

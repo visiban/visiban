@@ -69,7 +69,7 @@ describe('the controls row is one line (#2744)', () => {
     render(<FilterBar board={board} filters={EMPTY_FILTER} onChange={vi.fn()} />)
     const row = screen.getByTestId('filter-controls-row')
     expect(row.className).toContain('flex-nowrap')
-    expect(row.className).toContain('sm:overflow-x-auto')
+    expect(row.className).toContain('min-[600px]:overflow-x-auto')
     expect(row.className.split(' ')).not.toContain('flex-wrap')
   })
 })

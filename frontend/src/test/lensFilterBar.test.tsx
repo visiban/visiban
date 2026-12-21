@@ -42,7 +42,7 @@ describe('LensFilterBar hide control (#2459)', () => {
     setup({ onHide })
     const btn = screen.getByRole('button', { name: 'Hide filter bar' })
     expect(btn).toHaveAttribute('aria-keyshortcuts', 'f')
-    expect(btn).toHaveClass('max-sm:w-11', 'max-sm:h-11')
+    expect(btn).toHaveClass('max-[599px]:w-11', 'max-[599px]:h-11')
     fireEvent.click(btn)
     expect(onHide).toHaveBeenCalledTimes(1)
   })

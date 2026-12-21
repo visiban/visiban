@@ -152,7 +152,7 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
       expect(pill).toHaveClass('inline-flex')
     } else {
       expect(text).not.toHaveClass('hidden')
-      expect(pill).toHaveClass('hidden', 'max-sm:inline-flex')
+      expect(pill).toHaveClass('hidden', 'max-[599px]:inline-flex')
     }
   })
 

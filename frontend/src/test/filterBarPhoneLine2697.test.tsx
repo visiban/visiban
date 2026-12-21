@@ -32,9 +32,9 @@ describe('phone filter bar is one scrolling line (#2697)', () => {
     expect(within(group).getAllByRole('button', { name: /Enter to edit/ })).toHaveLength(6)
     expect(screen.queryByRole('button', { name: /more active filter/ })).not.toBeInTheDocument()
     const root = container.firstElementChild as HTMLElement
-    expect(root.className).toContain('max-sm:flex-row')
-    expect((root.firstElementChild as HTMLElement).className).toContain('max-sm:flex-nowrap')
-    expect(group.className).toContain('max-sm:overflow-visible')
+    expect(root.className).toContain('max-[599px]:flex-row')
+    expect((root.firstElementChild as HTMLElement).className).toContain('max-[599px]:flex-nowrap')
+    expect(group.className).toContain('max-[599px]:overflow-visible')
   })
 
   it('still folds chips into "+N more" on a desktop', () => {

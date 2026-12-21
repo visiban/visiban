@@ -77,8 +77,8 @@ describe('BoardViewMenu', () => {
     setup()
     // jsdom has no media queries, so pin the phone classes: the label collapses to sr-only
     // (still the accessible name), the chevron hides and the target is 44px.
-    expect(screen.getByText('View')).toHaveClass('max-sm:sr-only')
-    expect(trigger()).toHaveClass('max-sm:h-11', 'max-sm:min-w-11')
+    expect(screen.getByText('View')).toHaveClass('max-[599px]:sr-only')
+    expect(trigger()).toHaveClass('max-[599px]:h-11', 'max-[599px]:min-w-11')
   })
 
   it('Escape closes an open picker menu first, then the View panel', async () => {

@@ -441,7 +441,7 @@ describe('BoardView — board presets (#1146)', () => {
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         writable: true,
-        value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+        value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
       })
       try {
         renderBoard()
@@ -1171,7 +1171,7 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+      value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     })
     try {
       renderBoard(makeBoard(), '?f_due_from=2026-03-01')

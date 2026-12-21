@@ -210,8 +210,8 @@ export default function FilterPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const id = useId();
-  // #2697, #3199 — below 640px the panel is a full-screen sheet (it was an 82% bottom sheet that grew).
-  const isPhone = useIsPhoneViewport();
+  // #2697, #3199 — below 600px the panel is a full-screen sheet (it was an 82% bottom sheet that grew).
+  const isPhone = useIsPhoneViewport("board");
   const scrimRef = useRef<HTMLDivElement>(null);
   const grabStart = useRef<number | null>(null);
 
@@ -906,7 +906,7 @@ export default function FilterPanel({
         aria-describedby={isSwitch ? `${id}-blocked-count` : undefined}
         aria-expanded={row.id === "lanes" || isSwitch ? undefined : isOpen}
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
@@ -928,7 +928,7 @@ export default function FilterPanel({
         aria-expanded={laneEditor !== null}
         aria-controls={laneEditor ? `${id}-lane-rules` : undefined}
         onClick={(e) => setLaneEditor(laneEditor ? null : e.currentTarget.getBoundingClientRect())}
-        className={`shrink-0 whitespace-nowrap inline-flex items-center px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+        className={`shrink-0 whitespace-nowrap inline-flex items-center px-2 py-1 max-[599px]:min-h-11 max-[599px]:px-3 rounded border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
       >
         Edit rules
       </button>
@@ -945,7 +945,7 @@ export default function FilterPanel({
               tabIndex={-1}
               aria-label={`Remove ${row.label} filter`}
               onClick={() => removeActiveRow(row.id)}
-              className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover max-sm:min-w-11 ${MENU_ITEM_FOCUS_RING}`}
+              className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover max-[599px]:min-w-11 ${MENU_ITEM_FOCUS_RING}`}
             >
               <span aria-hidden="true">&times;</span>
             </button>
@@ -999,10 +999,10 @@ export default function FilterPanel({
       onKeyDown={onPanelKeyDown}
       data-sheet={isPhone ? "full" : undefined}
       style={panelStyle}
-      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11 max-sm:[&_select]:min-h-11`}
+      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t" : "border rounded-lg"} max-[599px]:[&_button]:min-h-11 max-[599px]:[&_input[type=text]]:min-h-11 max-[599px]:[&_input[type=number]]:min-h-11 max-[599px]:[&_input[type=date]]:min-h-11 max-[599px]:[&_select]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
-      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 space-y-2 border-b border-line">
+      <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 max-[599px]:pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 space-y-2 border-b border-line">
         {isPhone && (
           // The grab handle: drag down or tap to close the full-screen sheet.
           <button
@@ -1052,7 +1052,7 @@ export default function FilterPanel({
             aria-label="Search fields and values to filter"
             className="w-full bg-sunken border border-line-strong rounded px-2.5 py-2 pr-12 text-sm text-fg placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           />
-          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-sm:hidden">Esc</kbd>
+          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-[599px]:hidden">Esc</kbd>
         </div>
         {grouped && <div role="group" aria-label="Search in" className="flex items-center gap-1.5">
           {([["all", "All fields"], ["card", "Card fields"], ["lane", "Swimlane fields"]] as const).map(([v, label]) => (
@@ -1140,7 +1140,7 @@ export default function FilterPanel({
                   onClick={() => { close(); onOpenLaneFilters(h.fieldId); }}
                   {...roving(`lane:${h.fieldId}`)}
                   aria-haspopup="dialog"
-                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
                 >
                   <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                     <ActiveMark active={!!cur} testId="filter-row-mark" />
@@ -1204,7 +1204,7 @@ export default function FilterPanel({
                   aria-label={advActiveCount > 0 ? `Advanced, ${advActiveCount} active${orApplies ? ", matching any" : ""}` : undefined}
                   onClick={toggleAdvanced}
                   {...roving("adv")}
-                  className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 max-sm:min-h-11 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                  className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 max-[599px]:min-h-11 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span>Advanced</span>
                   <span className="flex items-center gap-1.5 font-normal normal-case">
@@ -1265,7 +1265,7 @@ export default function FilterPanel({
 
 
       </div>
-      <div data-testid="filter-panel-footer" className={`shrink-0 border-t border-line px-3 py-2 ${keyboardUp ? "" : "max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"} space-y-2`}>
+      <div data-testid="filter-panel-footer" className={`shrink-0 border-t border-line px-3 py-2 ${keyboardUp ? "" : "max-[599px]:pb-[max(0.5rem,env(safe-area-inset-bottom))]"} space-y-2`}>
         <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
@@ -1326,7 +1326,7 @@ export default function FilterPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => void submitSave()}
-                className="text-xs bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium rounded px-2 py-1 max-sm:min-w-11 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
+                className="text-xs bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium rounded px-2 py-1 max-[599px]:min-w-11 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
               >
                 {saving ? "Saving…" : "Save"}
               </button>
@@ -1349,7 +1349,7 @@ export default function FilterPanel({
     <>
       {/* Tooltip forwards its node to the child's own ref, so the trigger ref could sit on the span; it lives on the button inside it. */}
       <Tooltip content={tooltipText} disabled={open}>
-        <span className="inline-flex shrink-0 max-sm:flex-auto">
+        <span className="inline-flex shrink-0 max-[599px]:flex-auto">
         <button
           ref={triggerRef}
           type="button"
@@ -1358,7 +1358,7 @@ export default function FilterPanel({
           aria-pressed={filterBarShown}
           onClick={toggle}
           onKeyDown={onTriggerKeyDown}
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:w-full max-sm:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-[599px]:h-11 max-[599px]:w-full max-[599px]:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"}`}
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-controls={open ? `${id}-panel` : undefined}
