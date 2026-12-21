@@ -55,10 +55,10 @@ In the [Filter panel](filtering.md#filter-panel), a dimension filters by where i
 | **Pick exact states** | The field's choices |
 
 - **Resolution** follows the choice mapping: unmapped, removed or renamed values are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
-- **Stale** counts from [the last value change](#when-a-value-last-changed), or from column entry if cleared or unknown.
+- **Stale** counts from [the last value change](#when-a-value-last-changed), or from column entry if cleared or unknown. A card with neither time is never stale.
 - **Combining:** resolutions and exact states are **or**-ed, then **Unassigned** and **Stale** narrow them. Different fields are **and**-ed.
 - **Chips:** one per part (`Security review: open, not set`, `Budget: unassigned`, `Legal: stale`). The filter bar's control is read-only meanwhile.
-- **Saved filters** keep them; a release before 1.3 shows only the exact states.
+- **Saved filters** keep them; a release before 1.3 shows only the exact states, or no filter if none are picked.
 
 ## Dimension chips on the card face
 
@@ -74,7 +74,7 @@ Each dimension on a card can have an owner (an assignable board member), a next 
 
 **Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/cards.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool.
 
-**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
+**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
 
 **Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. An owner is matched only among people the importer can see, else Unassigned; malformed or unmatched entries are dropped. CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
 

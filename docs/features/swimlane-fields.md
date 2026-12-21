@@ -113,7 +113,7 @@ Board admins create, rename, reorder and delete up to **10** sets (also via **Ma
 | **Fields** | The card fields in the set |
 
 - **Fields:** choose them in **+ Add field**, then **Done**. A field is in at most one set, so adding it moves it.
-- **Ordering:** drag sets or fields (arrow buttons on a phone). Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**.
+- **Ordering:** drag sets or fields (arrow buttons on a phone). Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**. That tab also shows each field's set.
 - **Unsaved changes:** leaving the section or closing Board settings asks before discarding them.
 - **Deleting a set** moves its fields to **Other fields**; no value is deleted.
 
