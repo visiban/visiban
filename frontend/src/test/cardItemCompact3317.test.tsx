@@ -9,8 +9,9 @@ import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObser
 import type { Card, CustomFieldDefinition } from '../types'
 
 // #3317: the Compact row. jsdom has no layout, so the layout tests stub widths by `data-drop-id`.
+const dnd = vi.hoisted(() => ({ dragging: false }))
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: dnd.dragging }),
 }))
 
 const PAST = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10)
@@ -270,5 +271,56 @@ describe('Compact row drop plan in the component (#3317)', () => {
     // Back out: one commit each again, and still one observer.
     expect(commitsDuring(600)).toEqual(Array(N).fill(1))
     expect(observers).toHaveLength(1)
+  })
+})
+
+describe('Compact drag and hover states (#3317 state matrix)', () => {
+  afterEach(() => { dnd.dragging = false })
+  const face = () => screen.getByTestId('card-compact-row').closest('[data-card-id]') as HTMLElement
+
+  it('dragging: the source is a dashed border-line-boundary slot that shows only the title, never faded', () => {
+    dnd.dragging = true
+    renderDeal(fullDeal())
+    expect(face().className).toContain('!border-dashed')
+    expect(face().className).toContain('!border-line-boundary')
+    expect(face().className).not.toContain('opacity-25')
+    const row = screen.getByTestId('card-compact-row')
+    expect(row).toHaveAttribute('data-drag-source')
+    // Every slot but the title (the only <p>) is invisible; the title keeps its place.
+    expect(row.className).toContain('[&>:not(p)]:invisible')
+    expect(row.querySelector(':scope > p')).toHaveTextContent('Mumbai logistics renewal')
+  })
+
+  it('the drag copy (overlay) is the only Compact state with a shadow, and is not a dashed slot', () => {
+    dnd.dragging = true
+    render(<CardItem card={fullDeal()} compact density="standard" customFieldDefinitions={DEFS} overlay />)
+    const copy = screen.getByTestId('card-compact-row').parentElement!.closest('.group') as HTMLElement
+    expect(copy.className).toMatch(/shadow-2xl/)
+    expect(copy.className).not.toContain('!border-dashed')
+    expect(screen.getByTestId('card-compact-row')).not.toHaveAttribute('data-drag-source')
+  })
+
+  it('at rest a Compact card has no shadow, and an expanded drag source keeps the #2276 fade', () => {
+    renderDeal(fullDeal())
+    expect(face().style.boxShadow).toBe('none')
+    expect(screen.getByTestId('card-compact-row')).not.toHaveAttribute('data-drag-source')
+    dnd.dragging = true
+    const { container } = render(<CardItem card={{ ...fullDeal(), id: 8 }} density="standard" customFieldDefinitions={DEFS} />)
+    const expanded = container.querySelector('[data-card-id="8"]') as HTMLElement
+    expect(expanded.className).toContain('opacity-25')
+    expect(expanded.className).not.toContain('!border-dashed')
+  })
+
+  it('hover ⋯ (24 px, surface backing) sits left of the owner, centered on the row, and is absolute (no title reflow)', () => {
+    renderDeal(fullDeal(), { onOpenMenu: vi.fn(), canEdit: true })
+    const more = screen.getByTestId('card-more-actions')
+    expect(more.className).toMatch(/(^|\s)absolute(\s|$)/)
+    expect(more.className).toContain('right-8')
+    expect(more.className).toContain('top-1/2')
+    expect(more.className).not.toContain('right-0.5')
+    expect(more.className).toMatch(/(^|\s)w-6 h-6(\s|$)/)
+    expect(more.firstElementChild!.className).toContain('bg-surface-hover')
+    // It is outside the row, so showing it cannot move the title.
+    expect(screen.getByTestId('card-compact-row').contains(more)).toBe(false)
   })
 })

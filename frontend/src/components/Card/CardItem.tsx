@@ -1525,7 +1525,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         ${!current && (compact || !isOverdueCard) ? "border-line hover:border-line-strong" : ""}
         ${compact && card.archived_at ? "!bg-sunken" : ""}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
-        ${isDragging && !overlay ? "opacity-25 !shadow-none !translate-y-0" : ""}
+        ${isDragging && !overlay ? (compact ? "!border-dashed !border-line-boundary !shadow-none !translate-y-0" : "opacity-25 !shadow-none !translate-y-0") : ""}
         ${overlay ? "rotate-2 opacity-95 !-translate-y-1 shadow-2xl motion-reduce:rotate-0 motion-reduce:!translate-y-0" : ""}
         ${current ? `${isOverdueCard ? "" : "border-2 -m-px border-primary-emphasis"} ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken` : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
         ${arrived ? `outline outline-2 outline-dashed outline-info motion-safe:animate-pulse ${current || contextTarget || highlighted || selected ? "outline-offset-[5px]" : "outline-offset-0"}` : ""}
@@ -1610,7 +1610,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          // #3317: on a Compact row the fine-pointer ⋯ floats over value 2 / +N, left of the owner (px-2 + 18 px avatar +
+          // 6 px gap = 2rem), centered on the row, so it never covers the owner; it is absolute, so the title never reflows.
+          className={`absolute ${compact ? "top-1/2 -translate-y-1/2 right-8 [@media(pointer:coarse)]:translate-y-0" : "top-0.5 right-0.5"} z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
@@ -1643,6 +1645,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         )}
         {compact ? (
           <CardCompactRow
+            dragSource={isDragging && !overlay}
             title={card.title.trim() || "Untitled card"}
             untitled={!card.title.trim()}
             archived={!!card.archived_at}

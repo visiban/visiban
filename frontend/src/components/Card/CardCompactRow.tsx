@@ -46,6 +46,8 @@ export interface CardCompactRowProps {
   extras: string[];
   extrasCount: number;
   owner: React.ReactNode;
+  /** The drag source (#3317 state matrix): a dashed slot that shows only the title; the overlay copy carries the rest. */
+  dragSource?: boolean;
 }
 
 // The title's floor yields to what never drops (#3317, owner decision 6): the owner and its gap (1.5rem), the
@@ -70,7 +72,7 @@ const ITEM = "shrink-0 whitespace-nowrap";
 const DROPPED = "order-[10]";
 const GAP_PX = 6;
 
-export default function CardCompactRow({ title, untitled, archived, dense, selectionPad, signal, alsoSr, reassign, values, extras, extrasCount, owner }: CardCompactRowProps) {
+export default function CardCompactRow({ title, untitled, archived, dense, selectionPad, signal, alsoSr, reassign, values, extras, extrasCount, owner, dragSource = false }: CardCompactRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const coarse = useCoarsePointer();
   const [v1, v2] = values;
@@ -99,7 +101,8 @@ export default function CardCompactRow({ title, untitled, archived, dense, selec
     <div
       ref={rowRef}
       data-testid="card-compact-row"
-      className={`flex flex-wrap items-center content-start gap-x-1.5 gap-y-10 overflow-hidden ${dense ? "h-[18px]" : "h-5"} [container-type:inline-size]${selectionPad}`}
+      className={`flex flex-wrap items-center content-start gap-x-1.5 gap-y-10 overflow-hidden ${dense ? "h-[18px]" : "h-5"} [container-type:inline-size]${selectionPad}${dragSource ? " [&>:not(p)]:invisible" : ""}`}
+      data-drag-source={dragSource ? "" : undefined}
     >
       {signal?.glyph && (
         <span data-drop-fixed="" data-testid="card-compact-signal-glyph" aria-hidden="true" className={`${ITEM} inline-flex items-center ${signal.toneClass}`}>{signal.glyph}</span>
