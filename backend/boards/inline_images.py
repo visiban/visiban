@@ -31,12 +31,14 @@ What is removed, per format:
   except the ``NETSCAPE2.0`` and ``ANIMEXTS1.0`` looping extensions. Anything
   after the trailer goes too. A GIF that cannot be walked to its trailer is refused.
 
-A kept PNG or WebP chunk is also held to its specified length (#3311), and a
+A kept PNG or WebP chunk is also held to its specified length and spare copies
+are removed (#3311), and a
 file that is not one of these four image types is refused (#3310).
 """
 from __future__ import annotations
 
 import struct
+import zlib
 
 MAX_INLINE_IMAGE_PIXELS = 40_000_000
 
@@ -233,6 +235,24 @@ _PNG_OPTIONAL_LENGTHS = {b"gAMA": 4, b"cHRM": 32, b"sRGB": 1, b"pHYs": 9, b"cICP
 _PNG_SBIT_LENGTHS = {0: 1, 2: 3, 3: 3, 4: 2, 6: 4}
 _PNG_BKGD_LENGTHS = {0: 2, 2: 6, 3: 1, 4: 2, 6: 6}
 _PNG_TRNS_LENGTHS = {0: 2, 2: 6}  # color type 3 has one byte per palette entry
+# A generous ceiling for an unpacked color profile (printer profiles run to a
+# few MB), so a small iCCP chunk cannot unpack without limit.
+_MAX_ICC_PROFILE_BYTES = 8 * 1024 * 1024
+
+
+def _png_iccp_ok(body: bytes) -> bool:
+    """Whether iCCP is a name, then one zlib stream holding exactly one profile (#3311)."""
+    name_end = body.find(b"\x00", 0, 80)
+    if name_end < 1 or body[name_end + 1:name_end + 2] != b"\x00":  # 0 = zlib
+        return False
+    stream = zlib.decompressobj()
+    try:
+        profile = stream.decompress(body[name_end + 2:], _MAX_ICC_PROFILE_BYTES)
+    except zlib.error:
+        return False
+    return stream.eof and not stream.unused_data and _iccp_length_ok(profile)
+
+
 # Only the animation chunks repeat per frame; a second copy of anything else
 # is dropped, or valid-length copies could carry data between them.
 _PNG_REPEATABLE = frozenset({b"IDAT", b"fcTL", b"fdAT"})
@@ -249,7 +269,7 @@ def _png_length_ok(ctype: bytes, length: int, color_type: int, palette_entries: 
         if color_type == 3:
             return 1 <= length <= palette_entries
         return length == _PNG_TRNS_LENGTHS.get(color_type)
-    return True  # IDAT, fdAT and iCCP have no specified length
+    return True  # IDAT and fdAT have no specified length; iCCP is checked by content
 
 
 def _strip_png(data: bytes) -> tuple[bytes, int, int]:
@@ -285,8 +305,13 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
             if length % 3 or not 3 <= length <= 768 or ctype in seen:
                 raise InlineImageError(_UNREADABLE)
             palette_entries = length // 3
-        if (ctype in _PNG_KEEP and (ctype in _PNG_REPEATABLE or ctype not in seen)
-                and _png_length_ok(ctype, length, color_type, palette_entries)):
+        keep = (ctype in _PNG_KEEP and (ctype in _PNG_REPEATABLE or ctype not in seen)
+                and _png_length_ok(ctype, length, color_type, palette_entries))
+        if ctype == b"iCCP":
+            keep = keep and _png_iccp_ok(data[i + 8:i + 8 + length])
+        elif ctype in (b"fcTL", b"fdAT"):
+            keep = keep and b"acTL" in seen  # without it no decoder reads them
+        if keep:
             out += data[i:end]
             seen.add(ctype)
         i = end
@@ -302,6 +327,7 @@ _WEBP_KEEP = frozenset({b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"
 _VP8X_EXIF_FLAG = 0x08
 _VP8X_XMP_FLAG = 0x04
 _VP8X_ICC_FLAG = 0x20
+_VP8X_ANIM_FLAG = 0x02
 # VP8X and ANIM have fixed lengths (#3311).
 _WEBP_REQUIRED_LENGTHS = {b"VP8X": 10, b"ANIM": 6}
 # Compressed alpha is a VP8L stream, so its exact length is not known without
@@ -343,13 +369,18 @@ def _webp_size(fourcc: bytes, body: bytes) -> tuple[int, int] | None:
 _ANMF_KEEP = frozenset({b"ALPH", b"VP8 ", b"VP8L"})
 
 
-def _webp_anmf(body: bytes) -> bytes:
-    """Rebuild an ANMF chunk keeping only its frame header and image sub-chunks."""
+def _webp_anmf(body: bytes) -> tuple[bytes, int]:
+    """Rebuild an ANMF chunk keeping its frame header, one image and its alpha.
+
+    Also returns how many sub-chunks were dropped, which the caller counts
+    against the file's chunk cap.
+    """
     if len(body) < 16:
         raise InlineImageError(_UNREADABLE)
     inner = bytearray(body[:16])
     frame = (int.from_bytes(body[6:9], "little") + 1, int.from_bytes(body[9:12], "little") + 1)
-    has_alpha = False
+    has_alpha = has_frame = False
+    dropped = 0
     j = 16
     while j + 8 <= len(body):
         (ln,) = struct.unpack("<I", body[j + 4:j + 8])
@@ -358,12 +389,22 @@ def _webp_anmf(body: bytes) -> bytes:
         fourcc = body[j:j + 4]
         keep = fourcc in _ANMF_KEEP
         if fourcc == b"ALPH":
-            keep = not has_alpha and _alph_length_ok(body[j + 8:j + 8 + ln], frame)
+            # Alpha belongs to the lossy image that follows it.
+            after = j + 8 + ln + (ln & 1)
+            keep = (not has_alpha and not has_frame and body[after:after + 4] == b"VP8 "
+                    and _alph_length_ok(body[j + 8:j + 8 + ln], frame))
             has_alpha = has_alpha or keep
+        elif keep:
+            keep = not has_frame
+            has_frame = True
+        dropped += not keep
+        if dropped > _MAX_SEGMENTS:
+            raise InlineImageError(_UNREADABLE)
         if keep:
             inner += body[j:j + 8 + ln] + (b"\x00" if ln & 1 else b"")
         j += 8 + ln + (ln & 1)
-    return b"ANMF" + struct.pack("<I", len(inner)) + bytes(inner) + (b"\x00" if len(inner) & 1 else b"")
+    chunk = b"ANMF" + struct.pack("<I", len(inner)) + bytes(inner) + (b"\x00" if len(inner) & 1 else b"")
+    return chunk, dropped
 
 
 def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
@@ -382,6 +423,7 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
     walked = 0
     seen: set[bytes] = set()
     vp8x_at: int | None = None
+    animated = False
     while i + 8 <= n:
         walked += 1
         if walked > _MAX_SEGMENTS:
@@ -394,23 +436,34 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
         body = data[i + 8:i + 8 + length]
         if size is None:
             size = _webp_size(fourcc, body)
-        has_image = has_image or fourcc in (b"VP8 ", b"VP8L", b"ANMF")
         if fourcc in _WEBP_REQUIRED_LENGTHS and length != _WEBP_REQUIRED_LENGTHS[fourcc]:
             raise InlineImageError(_UNREADABLE)
         keep = fourcc in _WEBP_KEEP
         if fourcc in (b"VP8X", b"ANIM", b"ALPH", b"ICCP") and fourcc in seen:
             keep = False  # one of each; a second copy could carry data
+        elif fourcc == b"VP8X":
+            keep = not chunks  # it must lead the file
+        elif fourcc in (b"ANIM", b"ANMF"):
+            keep = animated  # a still image ignores them, whatever they hold
+        elif fourcc in (b"VP8 ", b"VP8L"):
+            # A still image has one bitstream; an animation keeps them in its frames.
+            keep = not animated and not has_image
         elif fourcc == b"ALPH":
-            keep = _alph_length_ok(body, size)
+            keep = (not animated and not has_image and data[end:end + 4] == b"VP8 "
+                    and _alph_length_ok(body, size))
         elif fourcc == b"ICCP":
             keep = _iccp_length_ok(body)
         if keep:
             seen.add(fourcc)
+            has_image = has_image or fourcc in (b"VP8 ", b"VP8L", b"ANMF")
             if fourcc == b"ANMF":
-                chunks += _webp_anmf(body)
+                frame_chunk, dropped = _webp_anmf(body)
+                chunks += frame_chunk
+                walked += dropped
             else:
                 if fourcc == b"VP8X":
                     vp8x_at = len(chunks)
+                    animated = bool(body[0] & _VP8X_ANIM_FLAG)
                     flags = body[0] & ~(_VP8X_EXIF_FLAG | _VP8X_XMP_FLAG) & 0xFF
                     chunks += data[i:i + 8] + bytes((flags,)) + body[1:]
                 else:

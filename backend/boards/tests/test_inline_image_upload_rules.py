@@ -379,6 +379,46 @@ class ChunkLengthTests(TestCase):
         data = _png_with((b"gAMA", bytes(4)), (b"gAMA", b"SECR"))
         self.assertEqual(sanitize_inline_image(data, "image/png"), _png_with((b"gAMA", bytes(4))))
 
+    def test_png_iccp_holding_anything_but_one_profile_is_dropped(self):
+        def iccp(payload):
+            return (b"iCCP", b"icc\x00\x00" + payload)
+
+        good = _png_with(iccp(zlib.compress(ICC)))
+        self.assertEqual(sanitize_inline_image(good, "image/png"), good)
+        for name, chunk in (
+            ("not zlib", iccp(SECRET)),
+            ("bytes after stream", iccp(zlib.compress(ICC) + SECRET)),
+            ("wrong profile size", iccp(zlib.compress(ICC + SECRET))),
+            ("truncated stream", iccp(zlib.compress(ICC)[:-4])),
+            ("no name", (b"iCCP", SECRET)),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(sanitize_inline_image(_png_with(chunk), "image/png"), _png_with())
+
+    def test_png_frames_without_actl_are_dropped(self):
+        src = _png_with((b"fcTL", bytes(26)), (b"fdAT", SECRET))
+        self.assertEqual(sanitize_inline_image(src, "image/png"), _png_with())
+
+    def test_webp_extra_image_and_animation_chunks_in_a_still_are_dropped(self):
+        clean = _riff((b"VP8X", _vp8x()), (b"VP8 ", VP8))
+        for fourcc, body in ((b"VP8 ", SECRET), (b"VP8L", SECRET), (b"ANMF", ANMF_HEADER + SECRET),
+                             (b"ANIM", b"SECRET"), (b"ALPH", ALPH_RAW)):
+            with self.subTest(fourcc=fourcc):
+                src = _riff((b"VP8X", _vp8x()), (b"VP8 ", VP8), (fourcc, body))
+                self.assertEqual(sanitize_inline_image(src, "image/webp"), clean)
+
+    def test_webp_extra_image_chunks_in_an_animation_are_dropped(self):
+        frame = ANMF_HEADER + _webp_chunk(b"VP8 ", VP8)
+        head = ((b"VP8X", _vp8x(0x02)), (b"ANIM", bytes(6)))
+        src = _riff(*head, (b"VP8 ", SECRET),
+                    (b"ANMF", frame + _webp_chunk(b"VP8 ", SECRET) + _webp_chunk(b"VP8L", SECRET)))
+        self.assertEqual(sanitize_inline_image(src, "image/webp"), _riff(*head, (b"ANMF", frame)))
+
+    def test_webp_flood_of_dropped_frame_sub_chunks_is_refused(self):
+        frame = ANMF_HEADER + _webp_chunk(b"JUNK", b"") * 10_001
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(_riff((b"VP8X", _vp8x(0x02)), (b"ANMF", frame)), "image/webp")
+
     def test_webp_oversized_vp8x_and_anim_are_refused(self):
         cases = {
             "VP8X": _riff((b"VP8X", _vp8x() + SECRET), (b"VP8L", VP8L)),
