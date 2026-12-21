@@ -14,8 +14,9 @@ You are evaluating whether a feature belongs in the OSS repo (`visiban/visiban`)
 **"Can a small team use Visiban end-to-end without this feature?"**
 
 - If **no** → OSS core. Flag it and suggest moving it there.
-- If **yes** → ask the second question: **"Would a small team see this as a missing basic?"** If yes, it is still OSS.
-- If **no** → ask whether it is **easy to duplicate** (then likely OSS), and whether people **would pay for it rather than build and maintain it** themselves. Only what they would pay for is an enterprise candidate (see `docs/architecture/open-core-boundary.md#build-maintain-and-pay`).
+- If **yes** → ask the second question: **"Would a small team see this as a missing basic?"**
+  - If **yes**, it is still OSS.
+  - If **no**, ask whether it is **easy to duplicate** (then likely OSS), and whether people **would pay for it rather than build and maintain it** themselves. Only what they would pay for is an enterprise candidate (see `docs/architecture/open-core-boundary.md#build-maintain-and-pay`).
 
 A "small team" means: creating boards, managing cards across swimlanes, collaborating with colleagues, and tracking progress through stages. If the feature is necessary for that workflow, it belongs in OSS.
 
@@ -53,7 +54,7 @@ Apply the guiding principle and check against known category examples:
 - Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards)
 - Webhook operations layer (guaranteed delivery, delivery log and replay, account-wide subscriptions)
 - SCIM directory sync
-- Multi-tenancy / managed custom-domain portals
+- Multi-tenancy / managed custom-domain portals / branded client portal / org-enforced theme policy
 - Compliance tooling (legal holds, proof of deletion, cross-team SLA compliance reporting)
 - Advanced permission models (field-level, time-based)
 

@@ -43,7 +43,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
-| Basic movement history export (CSV) | OSS (not built yet) | Easy to duplicate. See [Build, maintain and pay](#build-maintain-and-pay) | #342 note |
+| Basic movement history export (CSV) | OSS (flat export from the History view not built yet) | Easy to duplicate. See [Build, maintain and pay](#build-maintain-and-pay) | #342 note |
 | Scheduled, branded client delivery reports (CSV/PDF) | Enterprise | Ongoing client reporting that organizations pay for | #342 note |
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
 | Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
@@ -112,7 +112,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Branding | Logo, name and color | Managed custom-domain portals |
 | Movement export | Basic CSV | Scheduled, branded client reports |
 
-**Yes, but:** this ruling schedules nothing. It also re-rules only the rows above, plus their sections on this page. Other Enterprise rows have not been checked against questions 3 and 4, so run `enterprise-check` before building one. Org-enforced theme policy and the branded client portal are unchanged.
+**Yes, but:** this ruling schedules nothing. It also re-rules only the rows above, plus their sections on this page. Other Enterprise rows have not been checked against questions 3 and 4, so run `enterprise-check` before building one. Org-enforced theme policy and the branded client portal are unchanged. SLA breach notifications and single-swimlane compliance reports (#461, enterprise #10) are not ruled yet.
 
 ---
 
@@ -247,7 +247,7 @@ Per-entity health status history (who set or confirmed a board's or group's stat
 
 The board-level movement history view, filterable by swimlane, column, date range, and assignee, is OSS: without it, teams cannot query their own audit trail.
 
-A basic CSV export of movement history is OSS, and not built yet. Scheduled, branded delivery reports (CSV/PDF, formatted for client or QBR presentation) are enterprise. The OSS view exposes the `MOVEMENT_EXPORT_BACKENDS` hook list (`boards/hooks.py`) so enterprise can attach export formatters without modifying OSS view code.
+A basic CSV export of movement history is OSS. The board CSV export already carries each live card's movements in its `Movement History` column; a flat CSV from the History view is not built yet. Scheduled, branded delivery reports (CSV/PDF, formatted for client or QBR presentation) are enterprise. The OSS view exposes the `MOVEMENT_EXPORT_BACKENDS` hook list (`boards/hooks.py`) so enterprise can attach export formatters without modifying OSS view code.
 
 **Issue:** #342
 

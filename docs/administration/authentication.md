@@ -4,7 +4,7 @@ Visiban signs users in with a password, Google, GitHub, GitLab, or any OIDC prov
 
 **Why it matters:** The sign-in method decides who can reach your instance and how they recover access. Accounts with a password share one password policy and one self-service reset flow.
 
-**The big picture:** Some methods are available in the OSS edition; others require the enterprise edition.
+**The big picture:** Some methods are available in the OSS edition; others are planned for the enterprise edition.
 
 | Method | OSS | Enterprise |
 |---|---|---|
