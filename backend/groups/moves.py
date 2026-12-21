@@ -219,7 +219,7 @@ def _subtree_member_ids(group_id):
     from .services import _subtree_ids
 
     ids = _subtree_ids(group_id)
-    return set(ids), set(Board.objects.filter(group_id__in=ids).values_list("pk", flat=True))
+    return set(ids), set(Board.objects.filter(group_id__in=ids).order_by().values_list("pk", flat=True))
 
 
 def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
@@ -510,6 +510,21 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
 
         Group.objects.filter(pk=group.pk).update(parent_id=new_parent_id)
 
+        # Registered first, right after the write, so the subtree's sockets
+        # re-check access before any frame this move records on their
+        # channels: invite and share-link revocations, card unassignment or
+        # restore, the group.updated frames below and the caller's own one
+        # for the moved group (#3062). on_commit callbacks run in
+        # registration order. robust: the move has committed when it runs,
+        # so a failure must not answer 500 or skip the frames; the periodic
+        # re-check still closes the sockets.
+        subtree_group_ids, subtree_board_ids = _subtree_member_ids(group.pk)
+        transaction.on_commit(
+            lambda gid=group.pk, gs=frozenset(subtree_group_ids), bs=frozenset(subtree_board_ids):
+                _request_subtree_access_recheck(gid, gs, bs),
+            robust=True,
+        )
+
         # Admin rights are inherited down the tree, so they moved with the
         # subtree: invite links (#1513) and board share links (#1865) whose
         # creators administered it only through the old chain lapse now.
@@ -521,7 +536,6 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
 
         from .models import GroupHistoryEntry, GroupHistoryEvent
 
-        subtree_group_ids, subtree_board_ids = _subtree_member_ids(group.pk)
         groups_moved, boards_moved = len(subtree_group_ids), len(subtree_board_ids)
         entry = GroupHistoryEntry.objects.create(
             group_id=group.pk,
@@ -557,17 +571,6 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # the moved subtree that has subgroups gets one too (#3149): the move
         # changes the inheritance chain, so the "Custom (+N direct)" counts it
         # lists for its own subgroups can change.
-        # Registered first, so the subtree's sockets re-check access before
-        # any group.updated of this move goes out on their channels: the one
-        # below and the caller's own frame for the moved group (#3062).
-        # robust: the move has committed, so a failure here must not answer
-        # 500 or skip the frames; the periodic re-check still closes sockets.
-        transaction.on_commit(
-            lambda gid=group.pk, gs=frozenset(subtree_group_ids), bs=frozenset(subtree_board_ids):
-                _request_subtree_access_recheck(gid, gs, bs),
-            robust=True,
-        )
-
         def _broadcast_parents(
             old=old_parent_id, new=new_parent_id, aid=getattr(actor, "pk", None), moved=group.pk,
         ):

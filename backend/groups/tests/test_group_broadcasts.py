@@ -113,15 +113,19 @@ class GroupBroadcastWiringTests(TestCase):
         board = _make_board(self.user, group=self.group)
         with patch("boards.views.boards.transaction.on_commit") as mock_on_commit, \
              patch("boards.views.boards._broadcast_group_event") as mock_group:
-            mock_on_commit.side_effect = lambda fn: fn()
+            mock_on_commit.side_effect = lambda fn, **kwargs: fn()
             resp = self.client.post(
                 f"/api/v1/boards/{board.id}/move-group/",
                 {"group_id": other_group.id},
             )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        # move_group registers exactly one on_commit callback so the old/new
-        # broadcasts are atomic from a subscriber's perspective.
-        self.assertEqual(mock_on_commit.call_count, 1)
+        # move_group registers exactly one on_commit callback for its frames so
+        # the old/new broadcasts are atomic from a subscriber's perspective.
+        # The board's access re-check (#3062) is a separate, robust callback
+        # registered before it.
+        frame_callbacks = [c for c in mock_on_commit.call_args_list if not c.kwargs.get("robust")]
+        self.assertEqual(len(frame_callbacks), 1)
+        self.assertEqual(mock_on_commit.call_count, 2)
         called = self._group_broadcast_calls(mock_group)
         self.assertTrue(any(args[0] == self.group.id and args[1] == "board.deleted" for args in called))
         self.assertTrue(any(args[0] == other_group.id and args[1] == "board.created" for args in called))
@@ -218,8 +222,9 @@ class BoardGroupChangeViaUpdateTests(TestCase):
         board = _make_board(self.user, group=self.old)
         resp, group_calls, board_calls, callbacks = self._patch(board, {"group": self.new.id})
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        # One callback, so the old/new frames go out together (#753).
-        self.assertEqual(len(callbacks), 1)
+        # One callback for the frames, so the old/new frames go out together
+        # (#753), after the board's access re-check callback (#3062).
+        self.assertEqual(len(callbacks), 2)
         self.assertEqual(group_calls, [
             (self.old.id, "board.deleted", {"board_uid": str(board.uid), "board_id": board.id}),
             (self.new.id, "board.created", resp.json()),

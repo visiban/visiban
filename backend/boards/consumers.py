@@ -116,10 +116,12 @@ logger = logging.getLogger(__name__)
 # from the DB on any member.added/member.updated frame whose subject is the
 # subscriber (#1332), so a demotion or promotion applies from that frame on.
 # Role changes that emit no board-channel member.* frame (group-membership role
-# changes, board move-group, can_access_all_content toggles) apply at the next
+# changes, can_access_all_content toggles) apply at the next
 # access re-check — on the first frame after the socket's re-check window
 # (ACCESS_RECHECK_SECONDS plus jitter, at most about 7 s) has lapsed (#1477) —
 # rather than only on reconnect.
+# A board move to another group, a group move and a group delete re-check at
+# once instead, through access_recheck below (#3062).
 #
 # moderator_field_visible() is defined in boards.permissions since #1114 so
 # this consumer, the change-feed reader (BoardEventSerializer), and the two
@@ -379,8 +381,16 @@ class BoardConsumer(AsyncWebsocketConsumer):
         or 4503 if the check itself fails, the frame path's codes. The cached
         verdict is dropped first, so even a failed check leaves none for the
         next frame to reuse.
+
+        The check waits a random 0 to ACCESS_RECHECK_JITTER_SECONDS first, for
+        the reason that jitter exists: one write asks every socket on up to
+        hundreds of channels at once, and without it they would all queue
+        their access queries on the single DB executor together. The wait
+        delays nothing else on this socket: a consumer handles one message at
+        a time, so the write's frames that follow wait for the check.
         """
         self._access_verified_at = None
+        await asyncio.sleep(_jitter())
         close_code = await self._access_close_code()
         if close_code is not None:
             self._role = None

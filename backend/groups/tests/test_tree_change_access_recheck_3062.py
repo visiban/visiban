@@ -34,6 +34,7 @@ from boards.consumers import BoardConsumer
 from boards.models import Board, BoardMembership
 from groups.consumers import GroupConsumer
 from groups.models import Group, GroupMembership
+from groups.tests.test_group_move_ui_3031 import _Tree
 
 
 class _Clock:
@@ -101,16 +102,19 @@ class RequestAccessRecheckTests(TestCase):
         self.assertIn("ConnectionError", output)
         self.assertNotIn("secret-layer-url", output)
 
-    def test_board_group_change_helper_sends_only_when_the_group_changed(self):
-        from boards.views.boards import _recheck_board_access_on_group_change
+    def test_board_group_change_helper_schedules_only_when_the_group_changed(self):
+        from boards.views.boards import _schedule_board_access_recheck
 
         with patch("boards.broadcast.request_access_recheck") as recheck:
-            _recheck_board_access_on_group_change(5, 1, 1)
-            _recheck_board_access_on_group_change(5, None, None)
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                _schedule_board_access_recheck(5, 1, 1)
+                _schedule_board_access_recheck(5, None, None)
+            self.assertEqual(callbacks, [])
             recheck.assert_not_called()
-            _recheck_board_access_on_group_change(5, 1, None)
-            _recheck_board_access_on_group_change(5, None, 2)
-            _recheck_board_access_on_group_change(5, 1, 2)
+            with self.captureOnCommitCallbacks(execute=True):
+                _schedule_board_access_recheck(5, 1, None)
+                _schedule_board_access_recheck(5, None, 2)
+                _schedule_board_access_recheck(5, 1, 2)
         self.assertEqual([c.kwargs for c in recheck.call_args_list], [{"board_ids": [5]}] * 3)
 
 
@@ -133,10 +137,21 @@ class _ConsumerBase(TransactionTestCase):
         self.stayer = User.objects.create_user(username="rc_stayer", password="pw")
         GroupMembership.objects.create(group=self.moved, user=self.stayer, role="member")
         self.clock = _Clock()
-        for target in ("groups.consumers._now", "boards.consumers._now"):
-            p = patch(target, self.clock)
+        for target, value in (
+            ("groups.consumers._now", self.clock),
+            ("boards.consumers._now", self.clock),
+            # No wait before the re-check in these tests (see the jitter tests).
+            ("groups.consumers._jitter", lambda: 0),
+            ("boards.consumers._jitter", lambda: 0),
+        ):
+            p = patch(target, value)
             p.start()
             self.addCleanup(p.stop)
+
+    def _all_content_user(self):
+        user = User.objects.create_user(username="rc_all", password="pw")
+        User.objects.filter(pk=user.pk).update(can_access_all_content=True)
+        return User.objects.get(pk=user.pk)
 
     def _move(self):
         Group.objects.filter(pk=self.moved.pk).update(parent=self.new_parent)
@@ -199,6 +214,20 @@ class GroupConsumerAccessRecheckHandlerTests(_ConsumerBase):
         asyncio.run(consumer.group_event({"payload": {"event": "group.updated", "data": {"id": self.moved.id}}}))
         consumer.send.assert_called_once()
 
+    def test_all_content_user_keeps_access(self):
+        consumer = self._group_consumer(self._all_content_user())
+        self._move()
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_not_called()
+
+    def test_recheck_waits_a_jittered_delay_first(self):
+        consumer = self._group_consumer(self.stayer)
+        with patch("groups.consumers._jitter", lambda: 1.25), \
+                patch("groups.consumers.asyncio.sleep", new=AsyncMock()) as sleep:
+            asyncio.run(consumer.access_recheck({}))
+        sleep.assert_awaited_once_with(1.25)
+        consumer.close.assert_not_called()
+
     def test_message_with_no_fields_still_rechecks(self):
         """Absent input: the handler reads nothing from the message, so a bare
         one still runs the check rather than skipping it (#1075)."""
@@ -236,6 +265,20 @@ class BoardConsumerAccessRecheckHandlerTests(_ConsumerBase):
         consumer.close.assert_not_called()
         consumer.send.assert_not_called()
         self.assertEqual(consumer._role, "member")
+
+    def test_all_content_user_keeps_access(self):
+        consumer = self._board_consumer(self._all_content_user())
+        self._move()
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_not_called()
+
+    def test_recheck_waits_a_jittered_delay_first(self):
+        consumer = self._board_consumer(self.stayer)
+        with patch("boards.consumers._jitter", lambda: 0.75), \
+                patch("boards.consumers.asyncio.sleep", new=AsyncMock()) as sleep:
+            asyncio.run(consumer.access_recheck({}))
+        sleep.assert_awaited_once_with(0.75)
+        consumer.close.assert_not_called()
 
     def test_direct_board_member_keeps_access(self):
         BoardMembership.objects.create(board=self.board, user=self.leaver, role="viewer")
@@ -310,6 +353,23 @@ class _WriteBase(TestCase):
     def _first_index(self, kind):
         return next(i for i, c in enumerate(self.calls) if c[0] == kind)
 
+    def _share_enabled_through_old_parent(self):
+        """A share link on ``self.board`` whose enabler is admin only through
+        ``old_parent``, so moving the board or its group out of that tree, or
+        deleting the group, makes it lapse and record frames of its own."""
+        enabler = User.objects.create_user(username="rw_enabler", password="pw")
+        GroupMembership.objects.create(group=self.old_parent, user=enabler, role="admin")
+        client = APIClient()
+        client.force_authenticate(enabler)
+        resp = client.post(f"/api/v1/boards/{self.board.pk}/share/", {}, format="json")
+        self.assertIn(resp.status_code, (200, 201), resp.content)
+
+    def _assert_recheck_precedes_every_frame(self):
+        self.assertEqual(self.calls[0][0], "recheck", self.calls[:5])
+        self.assertEqual([c[0] for c in self.calls].count("recheck"), 1)
+        board_events = {c[2] for c in self.calls if c[0] == "board" and c[1] == self.board.pk}
+        self.assertIn("share_link.updated", board_events)
+
 
 class GroupMoveAsksTheSubtreeTests(_WriteBase):
     def _assert_subtree_recheck_first(self):
@@ -344,6 +404,15 @@ class GroupMoveAsksTheSubtreeTests(_WriteBase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
         self.assertNotIn("recheck", [c[0] for c in self.calls])
 
+    def test_lapsing_share_link_frames_come_after_the_recheck(self):
+        self._share_enabled_through_old_parent()
+        resp = self._run(lambda: self.client.post(
+            f"/api/v1/groups/{self.moved.pk}/move/", {"parent": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_subtree_recheck_first()
+        self._assert_recheck_precedes_every_frame()
+
     def test_failed_subtree_reread_falls_back_to_the_first_read(self):
         from groups import moves
 
@@ -377,6 +446,13 @@ class GroupDeleteAsksTheSubtreeBoardsTests(_WriteBase):
         self.assertEqual(len(board_updates), 2)
         self.assertLess(self._first_index("recheck"), min(board_updates))
 
+    def test_lapsing_share_link_frames_come_after_the_recheck(self):
+        GroupMembership.objects.create(group=self.moved, user=self.owner, role="admin")
+        self._share_enabled_through_old_parent()
+        resp = self._run(lambda: self.client.delete(f"/api/v1/groups/{self.moved.pk}/"))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT, resp.content)
+        self._assert_recheck_precedes_every_frame()
+
 
 class BoardMoveAsksTheBoardTests(_WriteBase):
     def _assert_board_recheck_first(self):
@@ -405,17 +481,41 @@ class BoardMoveAsksTheBoardTests(_WriteBase):
         self.assertNotIn("recheck", [c[0] for c in self.calls])
         self.assertIn(("board", self.board.pk, "board.updated"), self.calls)
 
+    def test_lapsing_share_link_frames_come_after_the_recheck(self):
+        self._share_enabled_through_old_parent()
+        resp = self._run(lambda: self.client.post(
+            f"/api/v1/boards/{self.board.pk}/move-group/", {"group": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_board_recheck_first()
+        self._assert_recheck_precedes_every_frame()
+
+    def test_patch_lapsing_share_link_frames_come_after_the_recheck(self):
+        self._share_enabled_through_old_parent()
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/", {"group": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_recheck_precedes_every_frame()
+
     def test_admin_group_change(self):
-        from boards.admin import _record_board_update_event
+        from django.contrib.admin.sites import site
+        from django.test import RequestFactory
+
+        admin_user = User.objects.create_superuser(username="rw_super", password="pw", email="s@example.com")
+        self._share_enabled_through_old_parent()
+        board = Board.objects.get(pk=self.board.pk)
+        board.group = self.new_parent
+        request = RequestFactory().post("/admin/")
+        request.user = admin_user
 
         def write():
             with transaction.atomic():
-                _record_board_update_event(
-                    self.board.pk, self.moved.pk, self.new_parent.pk, {"id": self.board.pk}, actor_id=self.owner.pk,
-                )
+                site._registry[Board].save_model(request, board, None, True)
 
         self._run(write)
         self._assert_board_recheck_first()
+        self._assert_recheck_precedes_every_frame()
 
 
 # --------------------------------------------------------------------------
@@ -489,4 +589,27 @@ class GroupMoveSocketE2ETests(TransactionTestCase):
             for comm in (stayer_group, stayer_board):
                 await comm.disconnect()
 
-        asyncio.run(run())
+        # No wait before the re-check here; the jitter has its own tests.
+        with patch("groups.consumers._jitter", lambda: 0), patch("boards.consumers._jitter", lambda: 0):
+            asyncio.run(run())
+
+
+class GroupMoveUnassignOrderTests(_Tree, TestCase):
+    """"Unassign now" records card frames; the re-check is published before them."""
+
+    def test_recheck_precedes_card_frames(self):
+        cache.clear()
+        self.build()
+        calls = []
+        with patch(
+            "boards.broadcast.request_access_recheck",
+            side_effect=lambda **kw: calls.append(("recheck",)),
+        ), patch(
+            "boards.broadcast.broadcast_board_event",
+            side_effect=lambda bid, event, *a, **k: calls.append(("board", event)),
+        ), patch("groups.broadcast.broadcast_group_event"), \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.move(self.backend.pk, card_assignment="unassign")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIn(("board", "card.updated"), calls)
+        self.assertEqual(calls[0], ("recheck",))

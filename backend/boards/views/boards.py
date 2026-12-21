@@ -141,20 +141,26 @@ def _board_owner_refusal():
     )
 
 
-def _recheck_board_access_on_group_change(board_id, old_group_id, new_group_id):
-    """Ask the board's sockets to re-check access now when its group changed (#3062).
+def _schedule_board_access_recheck(board_id, old_group_id, new_group_id):
+    """Schedule a re-check of the board's open sockets when its group changed (#3062).
 
     Moving a board to another group (or out of one) ends the access of anyone
     who reached it only through the old group's tree, and no
-    ``member.removed`` names them. Call it post-commit, first in the write's
-    callback, before the board-channel ``board.updated``: the re-check then
-    finishes before that frame is considered (see
-    ``boards.broadcast.request_access_recheck``). An unchanged group sends
-    nothing. Shared by ``move_group``, ``record_board_updated`` (PATCH) and
-    BoardAdmin, the writers that can change ``Board.group``.
+    ``member.removed`` names them. Call it inside the write's transaction,
+    right after the group write and before any helper that records frames
+    (share-link revocation, ``board.updated``): ``on_commit`` callbacks run in
+    registration order, so the re-check is published before every frame the
+    write sends on the board channel (see
+    ``boards.broadcast.request_access_recheck``). ``robust``: the write has
+    committed when it runs. An unchanged group schedules nothing. Called by
+    ``move_group``, ``perform_update`` (PATCH/PUT) and BoardAdmin, the
+    writers that can change ``Board.group``.
     """
     if old_group_id != new_group_id:
-        _broadcast.request_access_recheck(board_ids=[board_id])
+        transaction.on_commit(
+            lambda bid=board_id: _broadcast.request_access_recheck(board_ids=[bid]),
+            robust=True,
+        )
 
 
 def _broadcast_board_group_change(board_id, board_data, old_group_id, new_group_id, *, actor_id=None):
@@ -730,6 +736,8 @@ class BoardViewSet(
             old_shown = {f: getattr(board, f) for f in card_links.CHILD_BOARD_SHOWN_FIELDS}
             serializer.save()
             board = serializer.instance
+            # First, before anything below records a frame (#3062).
+            _schedule_board_access_recheck(board.id, old_group_id, board.group_id)
             setting_changes.record_board_setting_changes(
                 board=board, actor=self.request.user, before=old_settings,
             )
@@ -1571,6 +1579,8 @@ class BoardViewSet(
                 require_group_admin_to_leave(request.user, old_group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
+            # Before the revocation below records any frame (#3062).
+            _schedule_board_access_recheck(board_id, old_group_id, board.group_id)
             # A group-derived admin role can end with the move; a share link
             # enabled through it ends with it (#1865).
             from ..services.share_links import revoke_lapsed_share_links
@@ -1590,7 +1600,6 @@ class BoardViewSet(
                 bid=board_id, bd=board_data,
                 og=old_group_id, ng=new_group_id, eid=event_id, aid=request.user.id,
             ):
-                _recheck_board_access_on_group_change(bid, og, ng)
                 _broadcast.broadcast_board_event(
                     bid, _broadcast.EVT_BOARD_UPDATED, bd, event_id=eid, actor_id=aid,
                 )

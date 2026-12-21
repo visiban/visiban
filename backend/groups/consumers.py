@@ -274,9 +274,12 @@ class GroupConsumer(AsyncWebsocketConsumer):
         so a subscriber whose access came only through the group's old parent
         chain is closed (4003) before that frame arrives. Nothing is
         forwarded. A kept grant draws a new window and drops the cached board
-        verdicts, as any re-check does.
+        verdicts, as any re-check does. It waits a random 0 to
+        ACCESS_RECHECK_JITTER_SECONDS first, as ``BoardConsumer.access_recheck``
+        does and for the same reason; the move's frames wait behind it.
         """
         self._access_verified_at = None
+        await asyncio.sleep(_jitter())
         close_code = await self._access_close_code()
         if close_code is not None:
             await self.close(code=close_code)

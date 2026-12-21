@@ -341,7 +341,8 @@ def request_access_recheck(*, board_ids=(), group_ids=()) -> None:
     handshake ran. A socket that kept access stays open and has its role
     refreshed; one that lost it closes with 4003, as at the periodic re-check.
 
-    **Call it post-commit, before the write's own frames on those channels.**
+    **Register it with ``on_commit`` right after the write, before any helper
+    that records frames on those channels**, so it is published first.
     The channel layer delivers one channel's messages in the order they were
     published, and a consumer handles its messages one at a time, so the
     re-check has finished before the write's next frame (a ``group.updated``
@@ -350,7 +351,9 @@ def request_access_recheck(*, board_ids=(), group_ids=()) -> None:
 
     Best-effort like ``broadcast_board_event``: a failed publish is logged
     (channel and exception class only) and the rest are still sent. The
-    periodic access re-check still closes a socket whose message was lost.
+    periodic access re-check still closes a socket whose message was lost,
+    including one the channel layer drops silently when a receiving
+    process's queue is at capacity.
     At most ``ACCESS_RECHECK_FANOUT_MAX`` channels per kind, lowest ids first.
     """
     channel_layer = get_channel_layer()

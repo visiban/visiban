@@ -48,7 +48,7 @@ from .views._helpers import (
     _refetched_card_data, blocked_peers_of, missing_limit_columns, publish_blocked_peers,
 )
 from .views.boards import (
-    GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change, _recheck_board_access_on_group_change,
+    GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change, _schedule_board_access_recheck,
 )
 
 
@@ -93,8 +93,6 @@ def _record_board_update_event(board_id, old_group_id, new_group_id, payload, *,
     )
 
     def _send(bid=board_id, pl=payload, og=old_group_id, ng=new_group_id, eid=event_id, aid=actor_id):
-        # A group change re-checks the board's sockets before its frame (#3062).
-        _recheck_board_access_on_group_change(bid, og, ng)
         _broadcast.broadcast_board_event(bid, _broadcast.EVT_BOARD_UPDATED, pl, event_id=eid, actor_id=aid)
         _broadcast_board_group_change(bid, pl, og, ng, actor_id=aid)
 
@@ -1708,6 +1706,9 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             if change else None
         )
         super().save_model(request, obj, form, change)
+        if change:
+            # First, before anything below records a frame (#3062).
+            _schedule_board_access_recheck(obj.pk, old_group_id, obj.group_id)
         if old_settings is not None:
             setting_changes.record_board_setting_changes(
                 board=obj, actor=request.user, before=old_settings,
