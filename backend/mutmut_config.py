@@ -214,6 +214,10 @@ _IMPORT_EXPORT_TESTS = (
     "test_comment_body_format.py",
     # #3277: size-message and allowed-priorities survivors of the 1.3 import code; no database.
     "test_import_export_mutation_gaps_3277.py",
+    # #3277 round 2: export and import with files (#2897) and the description image
+    # unmapping on import (#3268) merged after the list was chosen.
+    "test_import_archive.py",
+    "test_import_description_refs_3268.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
