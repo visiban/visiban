@@ -8,7 +8,8 @@
 
 A card-detail extension attaches a typed, **read-only** record to a card (a
 contract, a sales opportunity, an initiative's budget) and Visiban renders it in
-the card's **Card** tab, after Weight. It is the card-level counterpart of
+the card's **Card** tab: last in About (after Weight) by default, or last in
+Progress or Connected when the extension declares a `group`. It is the card-level counterpart of
 `ANALYTICS_EXTENSIONS` panels. OSS stays domain-neutral: the extension owns its
 own model, migrations and admin; OSS only calls it and renders what it returns
 (#2212, epic #2206).
@@ -25,6 +26,7 @@ from boards.hooks import CARD_DETAIL_EXTENSIONS
 class ContractSection:
     id = "contracts"          # ^[a-z][a-z0-9_-]{0,63}$, unique
     min_role = "member"       # viewer | collaborator | member | admin | site_admin
+    group = "progress"        # optional: about (default) | progress | connected
 
     def section(self, card, user, role):
         contract = Contract.objects.filter(card_id=card.pk).first()
@@ -53,6 +55,12 @@ CARD_DETAIL_EXTENSIONS.append(ContractSection())
   before calling `section()`, so an extension above the caller's role is never
   invoked (Security Invariants Rule 12). You may narrow further by inspecting
   `user` or `role`.
+- **`group`** (optional, since 1.3, #2905) chooses which Card-tab section the
+  record renders in, last in that section: `about`, `progress` or `connected`.
+  Missing or `None` means `about`. Any other value (a typo, another case, a
+  non-string) drops the section and `section()` is never called; the log names
+  the reason `group`, never the value. A `group` key inside the returned dict
+  is ignored: the attribute decides.
 - **`section(card, user, role)`** returns one section or `None`. It is called on
   every card the viewer opens, on every board; return `None` quickly when the
   card is not yours (for example check `card.board.cards_can_have_children`).

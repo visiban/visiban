@@ -1708,7 +1708,7 @@ registered or visible to you. `GET` only.
 
 ```json
 {"sections": [
-  {"id": "contracts", "title": "Contract",
+  {"id": "contracts", "title": "Contract", "group": "about",
    "fields": [
      {"key": "value", "label": "Value", "type": "number", "value": 12000, "display": "$12,000"},
      {"key": "stage", "label": "Stage", "type": "choice", "value": "Signed", "choices": ["Draft", "Signed"]},
@@ -1723,6 +1723,7 @@ registered or visible to you. `GET` only.
 | `sections` | At most 10; one per extension, in registration order. |
 | `id` | The extension's id (`^[a-z][a-z0-9_-]{0,63}$`), stamped by the server. |
 | `title` | 1 to 120 characters. |
+| `group` | Since 1.3 (#2905), always sent: the Card-tab section the record renders in, `about`, `progress` or `connected`. The extension's optional `group` attribute; `about` when it declares none. An extension with any other value is left out. A client that meets an unknown value drops that section. |
 | `fields` | 1 to 30, unique `key` (`^[a-z][a-z0-9_]{0,63}$`). |
 | `label` | 1 to 80 characters. |
 | `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |

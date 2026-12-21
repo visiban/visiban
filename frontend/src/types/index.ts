@@ -1459,10 +1459,15 @@ export interface CardExtensionField {
   choices?: string[];
 }
 
+/** The Card-tab section an extension record renders in (#2905); `about` when the extension declares none. */
+export type CardExtensionGroup = 'about' | 'progress' | 'connected';
+
 /** One extension's section, `GET /boards/{b}/cards/{c}/extensions/` (#2212). */
 export interface CardExtensionSection {
   id: string;
   title: string;
+  /** Always sent since 1.3 (#2905); the client parser fills `about` for an older server. */
+  group: CardExtensionGroup;
   fields: CardExtensionField[];
 }
 

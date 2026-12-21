@@ -1,4 +1,4 @@
-import type { CardExtensionField, CardExtensionFieldType, CardExtensionSection } from "../../types";
+import type { CardExtensionField, CardExtensionFieldType, CardExtensionGroup, CardExtensionSection } from "../../types";
 
 /**
  * Client-side check of `GET /boards/{b}/cards/{c}/extensions/` (#2212, experimental).
@@ -17,6 +17,8 @@ const MAX_DISPLAY = 200;
 const MAX_CHOICES = 50;
 const MAX_CHOICE = 80;
 const TYPES: readonly CardExtensionFieldType[] = ["text", "number", "date", "choice"];
+/** Where a section renders (#2905). Pinned against the server's `SECTION_GROUPS` by `test_card_extension_group_2905.py`. */
+export const CARD_EXTENSION_GROUPS: readonly CardExtensionGroup[] = ["about", "progress", "connected"];
 const KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,9 +60,11 @@ function parseField(raw: unknown): CardExtensionField | null {
 
 function parseSection(raw: unknown): CardExtensionSection | null {
   if (!isObj(raw)) return null;
-  const { id, title, fields } = raw;
+  const { id, title, fields, group } = raw;
   if (typeof id !== "string" || !ID_RE.test(id)) return null;
   if (!shortStr(title, MAX_TITLE)) return null;
+  // Missing (an older server) or null is About; any other unknown value drops the section, as on the server.
+  if (group !== undefined && group !== null && !CARD_EXTENSION_GROUPS.includes(group as CardExtensionGroup)) return null;
   if (!Array.isArray(fields) || fields.length === 0 || fields.length > MAX_FIELDS) return null;
   const parsed: CardExtensionField[] = [];
   for (const f of fields) {
@@ -69,7 +73,7 @@ function parseSection(raw: unknown): CardExtensionSection | null {
     parsed.push(field);
   }
   if (new Set(parsed.map((f) => f.key)).size !== parsed.length) return null;
-  return { id, title, fields: parsed };
+  return { id, title, group: (group ?? "about") as CardExtensionGroup, fields: parsed };
 }
 
 export function parseCardExtensionSections(payload: unknown): CardExtensionSection[] {

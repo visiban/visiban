@@ -224,13 +224,13 @@ describe("ActivityTabPanel", () => {
       expect(await screen.findByTestId("history-gate-note")).toHaveTextContent("entered at sub-column 3");
     });
 
-    it("turning Sub-column moves off requests every other group", async () => {
+    it("turning Moves off requests every other group (a sub-column move is a move)", async () => {
       mockGetTimeline.mockResolvedValue(makeTimelinePage([gateEntry(1)]));
       render(<ActivityTabPanel boardId={1} cardId={1} />);
       await waitFor(() => screen.getByText("Moved to Review in Build"));
-      await userEvent.setup().click(within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name: /Sub-column moves/ }));
+      await userEvent.setup().click(within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name: /^Moves/ }));
       await waitFor(() => expect(mockGetTimeline.mock.calls[mockGetTimeline.mock.calls.length - 1][2])
-        .toMatchObject({ event_types: "move,comment,field,checklist,attachment,system" }));
+        .toMatchObject({ event_types: "comment,field,checklist,attachment,system" }));
     });
   });
 
@@ -250,38 +250,102 @@ describe("ActivityTabPanel", () => {
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("excludeGroups: neither offers nor fetches the left-out type, and ignores the unfiltered first page (#2905)", async () => {
+    it("excludeGroups: the comment group is never fetched, and the first page CardDetail fetched is not reused (#2905)", async () => {
       const initialPage = { ...makeTimelinePage([makeMoveEntry({ id: 9 })]), counts: COUNTS };
       mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
       render(<ActivityTabPanel boardId={1} cardId={1} initialPage={initialPage} excludeGroups={["comment"]} />);
       await waitFor(() => expect(mockGetTimeline).toHaveBeenCalled());
       expect(lastParams()).toMatchObject({ event_types: "move,gate,field,checklist,attachment,system", include_counts: true });
-      const buttons = within(group()).getAllByRole("button");
-      expect(buttons.map((b) => b.textContent)).not.toContain("Comments 3");
-      expect(buttons).toHaveLength(6);
-      // Every offered type on is the "all shown" state: no "Show all types" reset.
+      // The Comments toggle stays (it shows or hides the thread); every toggle on is the "all shown" state.
+      expect(within(group()).getAllByRole("button")).toHaveLength(3);
       await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
       await userEvent.setup().click(toggle(/^Field changes/));
-      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate,checklist,attachment,system" }));
+      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate" }));
       await userEvent.setup().click(toggle(/^Field changes/));
       await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate,field,checklist,attachment,system" }));
     });
 
-    it("shows seven aria-pressed toggles, all on, and fetches unfiltered with counts", async () => {
+    it("the Comments toggle reports its state and does not refetch while comments live outside the timeline (#2905)", async () => {
       mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      const onShownTypesChange = vi.fn();
+      render(<ActivityTabPanel boardId={1} cardId={1} excludeGroups={["comment"]} onShownTypesChange={onShownTypesChange} />);
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      const calls = mockGetTimeline.mock.calls.length;
+      const user = userEvent.setup();
+      await user.click(toggle(/^Comments/));
+      expect(onShownTypesChange).toHaveBeenLastCalledWith(["moves", "fields"]);
+      expect(toggle(/^Comments/)).toHaveAttribute("aria-pressed", "false");
+      await user.click(toggle(/^Comments/));
+      expect(onShownTypesChange).toHaveBeenLastCalledWith(["comment", "moves", "fields"]);
+      expect(mockGetTimeline.mock.calls.length).toBe(calls);
+    });
+
+    it("a caller-owned toggle state is the one source of truth: a remount keeps every toggle as it was left (#2905)", async () => {
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      let shown: readonly ("comment" | "moves" | "fields")[] = ["comment", "moves", "fields"];
+      const panel = () => (
+        <ActivityTabPanel boardId={1} cardId={1} excludeGroups={["comment"]}
+          shownTypes={shown} onShownTypesChange={(t) => { shown = t; }} />
+      );
+      const first = render(panel());
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      const user = userEvent.setup();
+      await user.click(toggle(/^Comments/));
+      first.rerender(panel());
+      await user.click(toggle(/^Moves/));
+      first.unmount();
+      render(panel());
+      expect(toggle(/^Comments/)).toHaveAttribute("aria-pressed", "false");
+      expect(toggle(/^Moves/)).toHaveAttribute("aria-pressed", "false");
+      expect(toggle(/^Field changes/)).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "field,checklist,attachment,system" }));
+    });
+
+    it("the Comments toggle counts the comments the thread shows, not comment events, while comments live outside the timeline (#2905)", async () => {
+      // One comment edited twice: three comment events, one comment in the thread.
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: { ...COUNTS, comment: 3 } });
+      const { rerender } = render(<ActivityTabPanel boardId={1} cardId={1} excludeGroups={["comment"]} commentCount={1} />);
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      expect(toggle(/^Comments/)).toHaveAccessibleName("Comments 1");
+      expect(toggle(/^Moves/)).toHaveAccessibleName("Moves 9");
+      // Comments still loading in the thread: no number rather than the event count.
+      rerender(<ActivityTabPanel boardId={1} cardId={1} excludeGroups={["comment"]} />);
+      expect(toggle(/^Comments/)).not.toHaveAttribute("aria-label");
+    });
+
+    it("only Comments on while comments live outside the timeline: no request (empty event_types means every event) and no move rows (#2905)", async () => {
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      render(<ActivityTabPanel boardId={1} cardId={1} excludeGroups={["comment"]} />);
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      const user = userEvent.setup();
+      await user.click(toggle(/^Moves/));
+      await user.click(toggle(/^Field changes/));
+      await waitFor(() => expect(screen.queryByText("To Do → In Progress")).toBeNull());
+      for (const call of mockGetTimeline.mock.calls) {
+        expect(call[2]).not.toMatchObject({ event_types: "" });
+      }
+      expect(screen.queryByText("Loading…")).toBeNull();
+      // Truthful empty state: History is hidden, not "0 events" / "No events match" (#2905).
+      expect(screen.getByText("History is hidden. Turn on Moves or Field changes to show it.")).toBeInTheDocument();
+      expect(screen.queryByText(/No events match/)).toBeNull();
+      expect(screen.queryByText(/\d+ events?$/)).toBeNull();
+      // The live region announces it too, so turning the toggles off is not silent.
+      expect(screen.getByRole("status")).toHaveTextContent("History hidden");
+      expect(screen.getByRole("button", { name: "Show all types" })).toBeInTheDocument();
+    });
+
+    it("shows three aria-pressed toggles, all on, with Moves = move + gate and Field changes = field + checklist + attachment + system", async () => {
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: { ...COUNTS, attachment: 3, system: 4 } });
       render(<ActivityTabPanel boardId={1} cardId={1} />);
       await waitFor(() => screen.getByText("To Do → In Progress"));
       const params = mockGetTimeline.mock.calls[0][2];
       expect(params).not.toHaveProperty("event_types");
       expect(params).toMatchObject({ include_counts: true });
       const buttons = within(group()).getAllByRole("button");
-      expect(buttons.map((b) => b.textContent)).toEqual([
-        "Column moves 4", "Sub-column moves 5", "Comments 3", "Field changes 2", "Checklist 1", "Attachments 0", "System events 0",
-      ]);
+      expect(buttons.map((b) => b.textContent)).toEqual(["Comments 3", "Moves 9", "Field changes 10"]);
       buttons.forEach((b) => expect(b).toHaveAttribute("aria-pressed", "true"));
-      expect(toggle(/Column moves/)).toHaveAccessibleName("Column moves, 4");
+      expect(toggle(/^Moves/)).toHaveAccessibleName("Moves 9");
       // A real space between label and count keeps the visible text a whole-word match for the name (#2467).
-      expect(toggle(/Column moves/).textContent).toBe("Column moves 4");
       expect(screen.getByRole("status")).toHaveTextContent("1 event");
       // The dropdown is gone.
       expect(screen.queryByRole("button", { name: /^filter/i })).not.toBeInTheDocument();
@@ -313,11 +377,11 @@ describe("ActivityTabPanel", () => {
       render(<ActivityTabPanel boardId={1} cardId={1} />);
       await waitFor(() => group());
       const user = userEvent.setup();
-      for (const name of [/Sub-column moves/, /Comments/, /Field changes/, /Checklist/, /Attachments/, /System events/]) {
+      for (const name of [/^Comments/, /^Field changes/]) {
         await user.click(toggle(name));
       }
-      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move" }));
-      const moves = toggle(/Column moves/);
+      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate" }));
+      const moves = toggle(/^Moves/);
       expect(moves).toHaveAttribute("aria-pressed", "true");
       expect(moves).toHaveAttribute("aria-disabled", "true");
       expect(moves).toHaveAttribute("title", "At least one type stays shown");
@@ -326,20 +390,31 @@ describe("ActivityTabPanel", () => {
       await user.click(moves);
       expect(moves).toHaveAttribute("aria-pressed", "true");
       expect(mockGetTimeline.mock.calls.length).toBe(calls);
-      // Another type on again: Column moves is no longer the last one.
-      await user.click(toggle(/Comments/));
-      expect(toggle(/Column moves/)).not.toHaveAttribute("aria-disabled");
+      // Another type on again: Moves is no longer the last one.
+      await user.click(toggle(/^Comments/));
+      expect(toggle(/^Moves/)).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("offers the board's full history only when the host provides it (#2905)", async () => {
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      const onOpenBoardHistory = vi.fn();
+      const { rerender } = render(<ActivityTabPanel boardId={1} cardId={1} />);
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      expect(screen.queryByRole("button", { name: "Open the board's full history" })).toBeNull();
+      rerender(<ActivityTabPanel boardId={1} cardId={1} onOpenBoardHistory={onOpenBoardHistory} />);
+      await userEvent.setup().click(screen.getByRole("button", { name: "Open the board's full history" }));
+      expect(onOpenBoardHistory).toHaveBeenCalledTimes(1);
     });
 
     it("a filtered empty result offers Show all types, which turns every type back on", async () => {
       mockGetTimeline.mockResolvedValue(makeTimelinePage([]));
       render(<ActivityTabPanel boardId={1} cardId={1} />);
       await waitFor(() => screen.getByText("No activity yet"));
-      await userEvent.setup().click(toggle(/Column moves/));
+      await userEvent.setup().click(toggle(/^Moves/));
       await waitFor(() => screen.getByText("No events match the current filter"));
       await userEvent.setup().click(screen.getByRole("button", { name: "Show all types" }));
       await waitFor(() => expect(lastParams()).not.toHaveProperty("event_types"));
-      expect(toggle(/Column moves/)).toHaveAttribute("aria-pressed", "true");
+      expect(toggle(/^Moves/)).toHaveAttribute("aria-pressed", "true");
     });
   });
 

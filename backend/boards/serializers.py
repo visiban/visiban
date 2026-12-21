@@ -5313,6 +5313,11 @@ class CardExtensionSectionSerializer(serializers.Serializer):
 
     id = serializers.RegexField(r"^[a-z][a-z0-9_-]{0,63}$")
     title = serializers.CharField(max_length=120)
+    group = serializers.ChoiceField(
+        choices=["about", "progress", "connected"],
+        help_text="Since 1.3 (#2905): the Card-tab section this record renders in. "
+        "The extension's optional `group` attribute; `about` when it declares none.",
+    )
     fields = CardExtensionFieldSerializer(many=True, max_length=30)
 
 

@@ -1,0 +1,1 @@
+The opened card lists the values it keeps in sections the board switched off ("Hidden on this board: Weight 3"), with "Turn back on" for board admins. Card-detail extensions can declare an optional `group` (`about`, `progress` or `connected`, default `about`) to choose which section they render in; the extensions endpoint returns it on every section. (#2905)

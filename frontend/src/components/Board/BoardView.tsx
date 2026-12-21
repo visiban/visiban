@@ -2008,7 +2008,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the lane menu's
   // "Change field order…" (#1458) and the lane details' manage link (#2439; the "N fields" grid's link went in #2658); every other opener
   // leaves it undefined so Board settings opens on Members as before.
-  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | "summary-widgets" | undefined>(undefined);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | "summary-widgets" | "cards" | undefined>(undefined);
   // #2664: Summary's "Add a widget" and "Edit {label}" open the Summary widgets section with its form open.
   const [summaryWidgetsOpen, setSummaryWidgetsOpen] = useState<{ openAdd?: boolean; editId?: number }>({});
   const openSummaryWidgetSettings = useCallback((opts?: { openAdd?: boolean; editId?: number }) => {
@@ -6737,6 +6737,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
+            onOpenCardSections={isAdmin ? () => { setSettingsInitialTab("cards"); setShowSettings(true); } : undefined}
+            onOpenBoardHistory={() => {
+              // #2905: the full history is the `?view=history` view, the same entry as the H key (showHistory); it unmounts the sheet, so a held description asks first.
+              const openHistory = () => { setSelectedCard(null); setViewRef.current("history"); };
+              if (descriptionDraftBlocks(openHistory)) return;
+              openHistory();
+            }}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}
