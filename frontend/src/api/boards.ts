@@ -285,10 +285,16 @@ export type { BoardFeedRow };
 /**
  * A page of the board change feed. `event` (1.3+, #2699) narrows it to the
  * listed types; the Activity drawer reads saved board-order changes this way.
+ * `held_back` (1.3+, #2089) is true when a write was still committing, so the
+ * page is empty although newer events may exist; absent from an older server.
  */
-export const getBoardEvents = (boardId: number, params: { after?: number; limit?: number; event?: string } = {}) =>
+export const getBoardEvents = (
+  boardId: number,
+  params: { after?: number; limit?: number; event?: string } = {},
+  { signal }: { signal?: AbortSignal } = {},
+) =>
   client
-    .get<{ results: BoardFeedRow[]; next_cursor: number | null }>(`/api/v1/boards/${boardId}/events/`, { params })
+    .get<{ results: BoardFeedRow[]; next_cursor: number | null; held_back?: boolean }>(`/api/v1/boards/${boardId}/events/`, { params, signal })
     .then((r) => r.data);
 
 // Analytics

@@ -79,14 +79,14 @@ A backgrounded tab can lose events when the operating system throttles or suspen
 
 - when the tab returns to the foreground, at most once every 30 seconds
 - each time the connection comes back after a drop, regardless of that limit
-- when the connection first opens more than 1 second after the board loaded (1.3+)
+- when the connection first opens and the changes made since the board loaded cannot be replayed (1.3+)
 - when you choose **Refresh board** in the connection popover
 
 The group page re-reads the group, its boards, subgroups, and members on the same reconnect and slow first connection (1.3+). If the group was deleted or you lost access meanwhile, it shows "This group isn't available".
 
 **Yes, but:**
 
-- A change made in a first-connect gap shorter than 1 second shows up only at the next refresh.
+- On the group page, a change made in a first-connect gap shorter than 1 second shows up only at the next refresh. The board replays that gap (1.3+).
 - A reconnect while you drag a card, column, or swimlane waits until the drag ends.
 - When several refreshes overlap, only the most recently started one updates the page.
 

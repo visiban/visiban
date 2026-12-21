@@ -407,6 +407,8 @@ class BoardFullMembersSchemaTests(TestCase):
             "archived_card_count",
             # Additive (#1935): "a share link is set", without the token.
             "share_link_active",
+            # Additive (#2089): where the change feed picks up from this snapshot.
+            "event_cursor",
             # Additive (#1133): own, effective and source health status.
             "health_status", "effective_health_status", "health_status_source",
             # #2242: additive last-change fields.

@@ -29,6 +29,7 @@ import AnalyticsView from "./LazyAnalyticsView";
 import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
 import MovementHistoryView from "./MovementHistoryView";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
+import { useFirstOpenReplay } from "../../hooks/useFirstOpenReplay";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { markArrival, clearArrivals, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
 import { useLiveAnnouncer, laneStateMessage, boardStateMessage } from "../../hooks/useLiveAnnouncer";
@@ -463,17 +464,13 @@ const ShortcutsIcon = (
 // trigger a second re-read (#1706).
 const MEMBER_ECHO_MS = 2000;
 
-// First-open resync threshold (#1968). The socket joins the board's broadcast
-// group only during its handshake, after `/full/` returned, so a frame committed
-// in between is in neither the snapshot nor the stream. When the socket's first
-// open comes more than this long after the latest `/full/` response was applied
-// (a slow handshake, or a first connect that failed and retried), the board
-// re-reads once. Below it the gap is the normal mount-to-handshake time, and
-// re-reading on every board open would double the cost of the heaviest read.
-// The real gap starts when the server read the snapshot, so it also includes
-// the time spent serving `/full/`; anchoring at request start would count
-// that, but would re-read every slow (large) board on every open. A frame
-// inside a gap below the threshold is still missed until the next resync.
+// First-open resync threshold (#1968), used only with a server that sends no
+// `event_cursor` on `/full/` (before 1.3). With a cursor the board replays the
+// exact gap from the change feed instead (#2089, useFirstOpenReplay). Without
+// one, a first open more than this long after the latest `/full/` response
+// re-reads once; below it a frame committed between the server's read and the
+// socket's join is missed until the next resync, because re-reading on every
+// open would double the cost of the heaviest read.
 const FIRST_OPEN_RESYNC_MS = 1000;
 
 
@@ -1705,33 +1702,39 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onServerClose = useCallback(() => {
     if (!selfDeletingRef.current) silentReload();
   }, [silentReload]);
-  // First open (#1968): reuses the reconnect path (drag-deferred silentReload)
-  // when the load-to-connect gap was long enough to have lost frames; see
-  // FIRST_OPEN_RESYNC_MS. An unknown fetch time counts as a long gap.
-  //
-  // The socket is already in the broadcast group when this runs, so every
-  // later commit arrives as a frame and the re-read's snapshot includes what
-  // the gap dropped. A card frame that lands while the re-read is in flight is
-  // kept over an older snapshot copy by useBoard's mergeFullSnapshot (#2038),
-  // and any other frame is replayed over the snapshot (#2130), as on every
-  // reconnect and tab-focus resync.
+  // First open: the snapshot predates this socket's join, so what committed in
+  // between is replayed from the change feed (#2089, useFirstOpenReplay), or
+  // the board re-reads through the reconnect path when that cannot be proved
+  // complete. A server without the cursor keeps the #1968 rule: re-read when
+  // the gap was longer than FIRST_OPEN_RESYNC_MS; an unknown fetch time counts
+  // as long.
+  const { onEvent: onSocketFrame, start: startReplay, giveUp: giveUpReplay } = useFirstOpenReplay({
+    boardId: board.id, apply: combinedSocketHandler, resync: reconnectResync,
+  });
   const lastFullFetchAtRef = useRef(getLastFullFetchAt);
   lastFullFetchAtRef.current = getLastFullFetchAt;
   const onFirstConnected = useCallback(() => {
     // A counts frame sent before the socket joined is lost (#2849): restart the one recheck from here.
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
+    const cursor = boardRef.current?.event_cursor;
+    if (cursor !== undefined) {
+      void startReplay(cursor);
+      return;
+    }
     const fetchedAt = lastFullFetchAtRef.current?.() ?? null;
     if (fetchedAt === null || Date.now() - fetchedAt > FIRST_OPEN_RESYNC_MS) reconnectResync();
-  }, [reconnectResync, scheduleChildrenRecheck]);
+  }, [reconnectResync, scheduleChildrenRecheck, startReplay]);
   const onReconnected = useCallback(() => {
     reconnectResync();
+    // After the re-read starts, so its response keeps the frames a dropped replay was holding.
+    giveUpReplay();
     setSocketReconnectSeq((n) => n + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     // A counts window already open sends this viewer nothing more (#2849).
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
-  }, [reconnectResync, bumpChildrenView, scheduleChildrenRecheck]);
-  const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, combinedSocketHandler, { onReconnected, onFirstConnected, onServerClose });
+  }, [reconnectResync, giveUpReplay, bumpChildrenView, scheduleChildrenRecheck]);
+  const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
   // Re-read the board over REST so a revoked or deleted board swaps in the

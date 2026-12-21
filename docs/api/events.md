@@ -27,25 +27,27 @@ The feed completes the [WebSocket API](websockets.md) rather than replacing it. 
 
 ## How the two surfaces fit together
 
-1. Bootstrap a feed cursor before you take a snapshot. `/full/` returns no
-   event id, and `after=0` never returns `410`, so a first cursor comes only
-   from the feed itself. Page the feed to the end (`next_cursor: null`) with
-   `limit=500` (the maximum) and **discard the rows**: applying up to 30 days
-   of history over a fresh snapshot (`BOARD_EVENT_RETENTION_DAYS`) can revert
-   newer state. Draining the retained feed costs one request per 500 rows, and
-   each page also checks for writes in flight; at the default `limit` of 100
-   it is five times as many requests against the 5000-per-hour user throttle
-   of a production install. Keep the last row `id` you saw as cursor `C`. An
-   empty first page does not prove the feed is empty: while a write is
-   committing the page is empty too (see [Event coverage](#event-coverage)),
-   and a long-running write such as a board import holds it back for as long
-   as it runs. If the first page is empty, read again after a short delay and
-   take `C = 0` only once you know no write is in flight; otherwise the next
-   feed read replays the whole retained history over your snapshot. Then open
-   the board WebSocket, fetch `/full/`, and apply the frames you buffered
-   meanwhile. An event committed between `C` and the snapshot arrives again on
-   the next feed read, and your client never applied its id, so de-duplicating
-   by id cannot catch it: apply feed rows idempotently, as in step 4.
+1. Take your first cursor from the snapshot. *(1.3+, #2089)*
+   `GET /api/v1/boards/{id}/full/` returns `event_cursor`: every event at or
+   below it is in the snapshot, and everything committed later comes back from
+   `GET /api/v1/boards/{id}/events/?after=<event_cursor>`. So fetch `/full/`,
+   open the board WebSocket, then read the feed once from `event_cursor` and
+   apply the rows and the frames that arrived meanwhile in `event_id` order,
+   each id once. If that read has a `next_cursor`, keep paging; if it is
+   `held_back`, read again after a short delay. An event committed while the server was reading the board can
+   be both in the snapshot and on the feed, so apply rows idempotently.
+   `0` is a valid cursor (nothing you may see has happened yet).
+   `event_cursor` is `null` when a write to the board was still committing:
+   fetch `/full/` again after a short delay.
+
+   A server before 1.3 sends no `event_cursor`. There, bootstrap a cursor
+   before you take the snapshot: page the feed to the end (`next_cursor: null`)
+   with `limit=500` (the maximum), **discard the rows** (applying up to
+   `BOARD_EVENT_RETENTION_DAYS` of history over a fresh snapshot can revert
+   newer state), and keep the last row `id` as the cursor. An empty first page
+   does not prove the feed is empty, because a page is also empty while a write
+   is committing: read again after a short delay before you take `0`. Then open
+   the WebSocket, fetch `/full/`, and apply the frames you buffered meanwhile.
 2. Keep a feed cursor: the last row `id` your most recent feed read returned
    (equal to `next_cursor` when the page has one). After an empty page, keep the
    `after` you sent. Do **not** use a
@@ -119,7 +121,8 @@ which match what the WebSocket sends that reader.
     }
   ],
   "next_cursor": 84213,
-  "next": 84213
+  "next": 84213,
+  "held_back": false
 }
 ```
 
@@ -132,8 +135,9 @@ which match what the WebSocket sends that reader.
 | `actor` | object / null | *Added in 1.2 (#1663).* The same user as `actor_id`, in the nested `BoardUser` shape (`id`, `username`, `display_name`, `avatar_url`) used by every board-scoped actor field except invite links — see [Actor fields](index.md#actor-fields-who-did-it). It resolves even when the actor has since left the board, so you do not need the member list to label a row. `null` when `actor_id` is `null` or the account no longer exists. Every actor on a page is fetched in one query, so page cost does not grow with the number of distinct actors. |
 | `created_at` | string | ISO 8601 timestamp of the write. |
 | `redacted_at` | string / null | *Added in 1.3 (#1816).* ISO 8601 timestamp at which an operator's card-history purge redacted this row's card content, or `null` for a row that was never redacted. See [Redacted card events](#redacted-card-events). |
-| `next_cursor` | integer / null | Cursor for the following page, or `null` when the caller is caught up. `null` means "this page was short, so it was the last one"; a non-null value means "ask again with `after=<next_cursor>`". It is an integer, not an opaque string: it is the exclusive `id` cursor that `after` takes. |
+| `next_cursor` | integer / null | Cursor for the following page, or `null` when the page was short: the caller is caught up unless `held_back` is `true`. `null` means "this page was short, so it was the last one"; a non-null value means "ask again with `after=<next_cursor>`". It is an integer, not an opaque string: it is the exclusive `id` cursor that `after` takes. |
 | `next` | integer / null | **Deprecated; use `next_cursor`.** Always identical to `next_cursor`. Kept through 1.x for clients written against 1.2.0-beta.1. |
+| `held_back` | boolean | *Added in 1.3 (#2089).* `true` when a write to the board was still committing, so the page is empty although newer events may exist: read again after a short delay with the same `after`. `false` when no write held the page back. A server before 1.3 does not send it. |
 
 ### Paging
 
@@ -223,7 +227,7 @@ Two consequences worth knowing:
   could include the higher `id`, and a reader that moved its cursor there never
   saw the lower one (#2053). While a write to the board is committing, a page
   can come back empty with `next_cursor: null` even though a newer event is
-  already committed. Poll again: it is delivered once the write ahead of it
+  already committed; since 1.3 (#2089) such a page has `held_back: true`. Poll again: it is delivered once the write ahead of it
   commits, normally within milliseconds. A long-running write, such as a large
   board import, holds the feed back for as long as it runs. Rows are still
   returned in `id` order, not commit order. The webhook dispatcher applies the
@@ -444,7 +448,7 @@ Pick a retention window longer than the longest outage a consumer should survive
 
 The change feed is a public contract from 1.2 and follows the same compatibility rules as the REST API from 1.0 onward. It is **not** experimental.
 
-- **The endpoint, its `after` and `limit` parameters, and the response envelope** (`results`, `next_cursor`, and the deprecated `next`) are never removed or renamed in a minor or patch release. The cursor semantics (`after` is exclusive, ordering is by `id`, `next_cursor` is `null` once a page comes back short) and the `400`, `404`, and `410` error behavior described on this page do not change, with one stated exception: the condition for `410` was corrected in 1.3 (see the bullet on it below). The `410` status, `code`, `detail` and `resync_url` did not change; the body only gained `next_cursor`.
+- **The endpoint, its `after` and `limit` parameters, and the response envelope** (`results`, `next_cursor`, the deprecated `next`, and since 1.3 `held_back`) are never removed or renamed in a minor or patch release. The cursor semantics (`after` is exclusive, ordering is by `id`, `next_cursor` is `null` once a page comes back short) and the `400`, `404`, and `410` error behavior described on this page do not change, with one stated exception: the condition for `410` was corrected in 1.3 (see the bullet on it below). The `410` status, `code`, `detail` and `resync_url` did not change; the body only gained `next_cursor`.
 - **Row fields** (`id`, `event`, `data`, `actor_id`, `actor`, `created_at`, and since 1.3 `redacted_at`) only gain fields; an existing field keeps its name and type and is never removed.
 - **Redacted rows are the exception to "verbatim".** A row an operator's purge redacted keeps every payload key but carries `null` content values (see [Redacted card events](#redacted-card-events)). Clients must accept `null` for those fields on a row whose `redacted_at` is set.
 - **Event types and payloads** carry the same `{event, data}` payloads as the WebSocket, so the same rules apply: an event type is never removed, a payload field is never removed, and new event types and payload fields can appear in any minor release. Clients should ignore event types and fields they do not recognize. Retiring an event follows the process in [Retiring an event](../development/websocket-event-contract.md#retiring-an-event).

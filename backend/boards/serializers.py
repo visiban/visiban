@@ -7152,6 +7152,10 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         read_only=True, allow_null=True, help_text=SWIMLANE_ROLLUP_FIELD_HELP,
     )
 
+    # Additive (#2089): a change-feed position computed by BoardViewSet.full()
+    # before it reads the board, so it is not on the instance. See get_event_cursor.
+    event_cursor = serializers.SerializerMethodField()
+
     class Meta:
         model = Board
         fields = [
@@ -7159,7 +7163,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "cards", "labels", "members", "custom_field_definitions",
             "swimlane_custom_field_definitions", "staleness_threshold_days", "stale_warning_pct",
             "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
-            "archived_card_count", "share_link_active",
+            "archived_card_count", "share_link_active", "event_cursor",
             "health_status", "effective_health_status", "health_status_source",
             *HEALTH_HISTORY_FIELDS,
             "default_preset",
@@ -7191,6 +7195,23 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         # group change goes through BoardSerializer.validate_group or move-group.
         read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
         extra_kwargs = _BOARD_ENFORCEMENT_EXTRA_KWARGS
+
+    @extend_schema_field(serializers.IntegerField(
+        allow_null=True,
+        help_text=(
+            "Added in 1.3 (#2089). Pass as `after` to `GET /boards/{id}/events/` to replay what "
+            "was committed after this snapshot was read. `0` is a valid cursor. `null` when a "
+            "write was still committing: re-read `/full/` instead."
+        ),
+    ))
+    def get_event_cursor(self, obj):
+        """The snapshot's feed position, or ``None`` when the caller supplied none.
+
+        ``None`` is the safe answer to a missing input: it tells a client to
+        re-read rather than to replay from a point nobody proved is behind the
+        snapshot. ``0`` is a real cursor, so it must not collapse into it.
+        """
+        return self.context.get("event_cursor")
 
     def get_archived_card_count(self, obj) -> int:
         # BoardViewSet.full() annotates this via get_board_for_user(

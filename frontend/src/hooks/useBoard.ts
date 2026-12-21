@@ -382,7 +382,8 @@ interface FetchTouches {
  * board, or no writes during the fetch: the snapshot is returned unchanged.
  * An equal-version change the snapshot predates (a comment, attachment,
  * checklist or relation) still reverts until the next event for that card;
- * telling those apart needs an event cursor on `/full/` (#2089).
+ * telling those apart would need the merge to compare `event_cursor` (#2089),
+ * which only the first open's replay uses.
  *
  * The rest of the board (#2130) is handled differently: every non-card write
  * applied during the fetch is replayed, in order, over the snapshot. This is

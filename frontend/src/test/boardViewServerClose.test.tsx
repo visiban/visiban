@@ -49,7 +49,9 @@ vi.mock('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
   useNavigate: () => vi.fn(),
 }))
+const { getBoardEvents } = vi.hoisted(() => ({ getBoardEvents: vi.fn() }))
 vi.mock('../api/boards', () => ({
+  getBoardEvents,
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
@@ -357,5 +359,54 @@ describe('BoardView first-open resync (#1968)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('BoardView first-open replay (#2089)', () => {
+  beforeEach(() => {
+    sockets = []
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    getBoardEvents.mockReset()
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  async function openWith(event_cursor: number | null) {
+    // An old fetch time: the 1-second rule would re-read, so a quiet board proves the cursor decided.
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    ctx.board = { ...ctx.board!, event_cursor }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    return ctx
+  }
+
+  it('applies an event the socket missed, without re-reading the board', async () => {
+    const card = { id: 5, uid: 'c5', title: 'Changed in the gap' }
+    getBoardEvents.mockResolvedValue({ results: [{ id: 41, event: 'card.updated', data: card }], next_cursor: null, held_back: false })
+    const ctx = await openWith(40)
+    expect(getBoardEvents.mock.calls[0].slice(0, 2)).toEqual([ctx.board!.id, { after: 40, limit: 100 }])
+    expect(ctx.updateCard).toHaveBeenCalledWith(card)
+    expect(ctx.silentReload).not.toHaveBeenCalled()
+  })
+
+  it('re-reads once when the server gave no safe cursor', async () => {
+    const ctx = await openWith(null)
+    expect(getBoardEvents).not.toHaveBeenCalled()
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-reads once when the socket reconnects during the replay', async () => {
+    getBoardEvents.mockReturnValue(new Promise(() => {}))
+    const ctx = await openWith(40)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      act(() => { sockets[0].onclose?.({ code: 1006 }) })
+      act(() => { vi.advanceTimersByTime(3000) })
+      act(() => { sockets[1].onopen?.() })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
   })
 })

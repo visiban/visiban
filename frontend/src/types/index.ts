@@ -2412,6 +2412,12 @@ export interface BoardFull {
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
+  /**
+   * #2089 — where the change feed picks up from this snapshot; pass it as
+   * `after` to `getBoardEvents`. 0 is a valid cursor. null = a write was still
+   * committing, so re-read instead. Optional: absent from a server before 1.3.
+   */
+  event_cursor?: number | null;
   created_at: string;
   updated_at: string;
   current_user_role: BoardOrSiteRole | null;
