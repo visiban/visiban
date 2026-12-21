@@ -345,6 +345,24 @@ class ImportArchive:
     def file_size(self, sha: str) -> int:
         return self.files[sha][0]
 
+    def add(self, data: bytes) -> str:
+        """Hold ``data`` as one more file of this import; its SHA-256.
+
+        For bytes the import derived from a verified member (#3320), so they
+        are sized, stored once and cleaned up like any other.
+        """
+        sha = hashlib.sha256(data).hexdigest()
+        if sha not in self.files:
+            room = min(_SPOOL_MEMORY_BYTES, _SPOOL_MEMORY_TOTAL_BYTES - self._in_memory)
+            spool = tempfile.SpooledTemporaryFile(max_size=max(room, 1))
+            if room <= 0:
+                spool.rollover()
+            self.files[sha] = (len(data), spool)
+            spool.write(data)
+            if not spool._rolled:
+                self._in_memory += len(data)
+        return sha
+
     def open_file(self, sha: str, content_type: str):
         """A rewound file object of verified bytes, for ``_validate_upload_mime``."""
         spool = self.files[sha][1]

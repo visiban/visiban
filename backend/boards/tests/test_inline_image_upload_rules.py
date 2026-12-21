@@ -40,7 +40,8 @@ def _jpeg(width=4, height=3, *, extra_app=True):
         out += seg(0xE1, b"http://ns.adobe.com/xap/1.0/\x00" + SECRET)
         out += seg(0xED, b"Photoshop 3.0\x00" + SECRET)
         out += seg(0xFE, SECRET)
-    out += seg(0xE2, b"ICC_PROFILE\x00\x01\x01profile")
+    # A minimal profile: its own size first, then the rest of the 128-byte header.
+    out += seg(0xE2, b"ICC_PROFILE\x00\x01\x01" + struct.pack(">I", 135) + bytes(124) + b"profile")
     out += seg(0xDB, b"\x00" + bytes(64))
     out += seg(0xC0, b"\x08" + struct.pack(">HH", height, width) + b"\x01\x01\x11\x00")
     out += seg(0xDA, b"\x01\x01\x00\x00\x3f\x00")

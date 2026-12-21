@@ -3443,12 +3443,32 @@ def _zip_overhead(file_count):
     return 256 * (file_count + 2) + 22
 
 
+def _prepare_inline_file(archive, sha, filename, content_type):
+    """The SHA-256 to store for an inline entry, or ``None`` if it cannot be inline (#3320).
+
+    The same type check and metadata handling as an upload with
+    ``source=description`` or ``comment``. ``None`` means the caller keeps the
+    file's bytes as an ordinary attachment, so one entry never fails an import.
+    """
+    from .. import inline_images
+
+    if inline_images.inline_type_error(filename, content_type):
+        return None
+    if content_type not in inline_images.INLINE_IMAGE_TYPES:
+        return None
+    data = archive.open_file(sha, content_type).read()
+    try:
+        return archive.add(inline_images.sanitize_inline_image(data, content_type))
+    except inline_images.InlineImageError:
+        return None
+
+
 def _plan_import_files(cards, archive):
     """Which listed files an import stores, validated before anything is written (#2897).
 
-    Returns ``(plan, skipped, unsupported, stored_bytes)``: ``plan`` maps
-    ``id(card_data)`` to ``[(entry, sha, filename)]`` for each file the
-    archive carries, ``skipped`` counts the listed files it does not (every
+    Returns ``(plan, skipped, unsupported, stored_bytes, not_inline)``:
+    ``plan`` maps ``id(card_data)`` to ``[(entry, sha, filename, source)]`` for
+    each file the archive carries, ``skipped`` counts the listed files it does not (every
     file of a plain JSON import), and ``unsupported`` the carried files whose
     filename maps to no allowed type. The two are reported apart because the
     user's fix differs: export again with files, or re-attach the file. Each file passes the upload checks (type allowlist and
@@ -3456,13 +3476,21 @@ def _plan_import_files(cards, archive):
     per-card quotas; a failure raises ``ArchiveRefusal`` before any write.
     ``stored_bytes`` counts each distinct file once: files with the same
     SHA-256 in one archive share one stored copy.
+
+    An entry with an inline ``source`` goes through ``_prepare_inline_file``
+    (#3320): its ``sha`` is then that of the cleaned bytes, which are what the
+    quotas and ``stored_bytes`` count. One that cannot be inline is stored as
+    uploaded with ``source`` reset to ``upload`` and counted in ``not_inline``.
     """
     import mimetypes
+    from ..inline_images import INLINE_SOURCES
+    from ..models import CardAttachment
     from .cards import _ALLOWED_MIME_TYPES, _sanitize_attachment_filename, _validate_upload_mime
 
     max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
     max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
     plan, skipped, unsupported, checked, used = {}, 0, 0, set(), set()
+    inline, not_inline = {}, 0
     for ci, card in enumerate(cards):
         rows, count, total = [], 0, 0
         for entry in card.get("attachments") or ():
@@ -3485,10 +3513,21 @@ def _plan_import_files(cards, archive):
                         f"Card at index {ci}: file {_bounded_repr(filename)} is refused: {problem}",
                     )
                 checked.add((sha, content_type))
+            source = entry.get("source") or CardAttachment.Source.UPLOAD
+            if source in INLINE_SOURCES:
+                # Once per distinct file and type, however many cards list it.
+                if (sha, content_type) not in inline:
+                    inline[sha, content_type] = _prepare_inline_file(archive, sha, filename, content_type)
+                cleaned = inline[sha, content_type]
+                if cleaned is None:
+                    source = CardAttachment.Source.UPLOAD
+                    not_inline += 1
+                else:
+                    sha = cleaned
             count += 1
             total += archive.file_size(sha)
             used.add(sha)
-            rows.append((entry, sha, filename))
+            rows.append((entry, sha, filename, source))
         if (max_count and count > max_count) or (max_bytes and total > max_bytes):
             raise _archive.ArchiveRefusal(
                 ImportErrorCode.ARCHIVE_FILE_REFUSED,
@@ -3496,7 +3535,8 @@ def _plan_import_files(cards, archive):
             )
         if rows:
             plan[id(card)] = rows
-    return plan, skipped, unsupported, sum(archive.file_size(sha) for sha in used) if archive else 0
+    stored_bytes = sum(archive.file_size(sha) for sha in used) if archive else 0
+    return plan, skipped, unsupported, stored_bytes, not_inline
 
 
 def _imported_references(card_pk, entries, importer):
@@ -4086,7 +4126,7 @@ class BoardImportExportMixin:
         # Files (#2897): planned and checked before the transaction, so a
         # refused file never follows a write. A plain JSON import stores none
         # and reports every listed file as skipped.
-        file_plan, files_skipped, files_unsupported, stored_bytes = _plan_import_files(
+        file_plan, files_skipped, files_unsupported, stored_bytes, files_not_inline = _plan_import_files(
             data.get("cards", []) if options["cards"] else [], archive,
         )
         attachment_maps = {}
@@ -4304,6 +4344,10 @@ class BoardImportExportMixin:
             import_warnings += _import_computed_values(
                 board, data.get("computed_values") or (), column_map, card_field_map, label_map,
             )
+            if files_not_inline:
+                import_warnings.append(
+                    f"Files that could not be shown inline were added as ordinary attachments: {files_not_inline}."
+                )
             if swimlane_field_map:
                 SwimlaneCustomFieldValue.objects.bulk_create([
                     SwimlaneCustomFieldValue(
@@ -4468,13 +4512,13 @@ class BoardImportExportMixin:
                 _archive.charge_daily_allowance(request.user, stored_bytes)
                 attachment_rows = []
                 for card_obj, card_data in zip(cards_to_create, cards_raw):
-                    for entry, sha, filename in file_plan.get(id(card_data), ()):
+                    for entry, sha, filename, source in file_plan.get(id(card_data), ()):
                         attachment_rows.append((card_data, entry.get("id"), CardAttachment(
                             card_id=card_obj.pk, file=archive.store(sha), filename=filename,
                             size=archive.file_size(sha), content_sha256=sha,
                             title=entry.get("title") or None, description=entry.get("description") or "",
                             pinned_at=_aware_timestamp(entry.get("pinned_at")),
-                            source=entry.get("source") or CardAttachment.Source.UPLOAD,
+                            source=source,
                             # Invariant 5: the importer, with the file's name kept as text.
                             uploaded_by=request.user,
                             imported_from_username=_imported_from_username(entry, "uploaded_by"),

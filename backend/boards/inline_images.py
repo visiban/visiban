@@ -20,10 +20,13 @@ What is removed, per format:
 
 - JPEG: every APPn segment except APP0 (JFIF), APP2 (ICC color profile) and
   APP14 (Adobe color transform), so APP1 (Exif and XMP) and APP13 (IPTC) go;
-  and COM comment segments. Data from the first scan on is copied unchanged.
+  and COM comment segments. A kept segment must match its specified length
+  (#3321), and only one JFIF APP0 and one Adobe APP14 are kept. Data from the
+  first scan on is copied unchanged.
 - PNG: rewritten from an allow-list (#3296). Only the chunks needed to
   render are kept; ``eXIf``, text chunks, ``tIME``, unknown or private chunks
-  and any bytes after ``IEND`` go.
+  and any bytes after ``IEND`` go. ``PLTE`` goes too for the grayscale color
+  types, which may not have one (#3321).
 - WebP: rewritten from an allow-list (#3296). ``EXIF``, ``XMP `` and unknown
   chunks go, with the matching ``VP8X`` flag bits cleared so the file stays
   valid.
@@ -143,6 +146,43 @@ def _jpeg_scan_end(data: bytes, i: int) -> int:
         return j
 
 
+def _jpeg_app_ok(marker: int, body: bytes) -> bool:
+    """Whether a JFIF APP0 or Adobe APP14 body has its specified length (#3321).
+
+    JFIF is 14 bytes plus three per thumbnail pixel; Adobe is 12. A segment
+    that does not match is dropped: the image can be shown without it.
+    """
+    if marker == 0xE0:
+        return body.startswith(b"JFIF\x00") and len(body) >= 14 and len(body) == 14 + 3 * body[12] * body[13]
+    return body.startswith(b"Adobe") and len(body) == 12
+
+
+def _jpeg_icc_ok(bodies: list[bytes]) -> bool:
+    """Whether the ICC APP2 segments hold exactly one complete profile (#3321).
+
+    Each body is the identifier, a sequence number, the segment count and a
+    slice of the profile. The profile starts with its own size.
+    """
+    total = len(bodies)
+    if not 1 <= total <= 255 or any(len(b) < 14 or b[13] != total for b in bodies):
+        return False
+    ordered = sorted(bodies, key=lambda b: b[12])
+    if [b[12] for b in ordered] != list(range(1, total + 1)):
+        return False
+    return _iccp_length_ok(b"".join(b[14:] for b in ordered))
+
+
+def _without_ranges(data: bytearray, ranges: list[tuple[int, int]]) -> bytes:
+    """``data`` without the ascending ``(start, length)`` ranges, in one pass."""
+    view = memoryview(data)
+    pieces, previous = [], 0
+    for start, length in ranges:
+        pieces.append(view[previous:start])
+        previous = start + length
+    pieces.append(view[previous:])
+    return b"".join(pieces)
+
+
 def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
     if data[:2] != b"\xff\xd8":
         raise InlineImageError(_UNREADABLE)
@@ -151,6 +191,9 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
     size: tuple[int, int] | None = None
     scanned = False
     segments = 0
+    seen_app: set[int] = set()
+    icc_ranges: list[tuple[int, int]] = []
+    icc_bodies: list[bytes] = []
     n = len(data)
     while i < n:
         segments += 1
@@ -172,6 +215,8 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             if not scanned:
                 break  # EOI before any scan: no image data.
             out += b"\xff\xd9"
+            if icc_bodies and not _jpeg_icc_ok(icc_bodies):
+                return _without_ranges(out, icc_ranges), size[0], size[1]
             return bytes(out), size[0], size[1]
         if i + 2 > n:
             raise InlineImageError(_UNREADABLE)
@@ -199,12 +244,18 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         if marker == 0xFE or (0xE0 <= marker <= 0xEF and marker not in _JPEG_KEEP_APP):
             continue
         # APP2 is kept only for an ICC color profile; FlashPix and MPF (which can
-        # carry a second image with its own EXIF) are dropped.
-        if marker == 0xE2 and not body.startswith(b"ICC_PROFILE\x00"):
-            continue
+        # carry a second image with its own EXIF) are dropped. The profile is
+        # checked as a whole at the end of the image, across its segments.
+        if marker == 0xE2:
+            if not body.startswith(b"ICC_PROFILE\x00"):
+                continue
+            icc_ranges.append((len(out), len(segment)))
+            icc_bodies.append(body)
         # APP0 only as JFIF: a JFXX extension can embed a thumbnail with its own EXIF.
-        if marker == 0xE0 and not body.startswith(b"JFIF\x00"):
-            continue
+        elif marker in (0xE0, 0xEE):
+            if marker in seen_app or not _jpeg_app_ok(marker, body):
+                continue
+            seen_app.add(marker)
         out += segment
     raise InlineImageError(_UNREADABLE)
 
@@ -305,7 +356,9 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
             if length % 3 or not 3 <= length <= 768 or ctype in seen:
                 raise InlineImageError(_UNREADABLE)
             palette_entries = length // 3
+        # A palette is not allowed in a grayscale image (color types 0 and 4).
         keep = (ctype in _PNG_KEEP and (ctype in _PNG_REPEATABLE or ctype not in seen)
+                and not (ctype == b"PLTE" and color_type in (0, 4))
                 and _png_length_ok(ctype, length, color_type, palette_entries))
         if ctype == b"iCCP":
             keep = keep and _png_iccp_ok(data[i + 8:i + 8 + length])
