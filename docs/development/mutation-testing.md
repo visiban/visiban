@@ -377,6 +377,22 @@ Some modules can't reach the target by tests alone. A survivor that no test can 
 
 The import/export survivor tables above keep their "Equivalent" rows unmarked. #1502 re-measured the head and left its 34 equivalent survivors unmarked too (most share a line with killed mutants); marking them, which splits those lines, is tracked in #1544. The nightly floor doesn't wait for it: the merged score clears 90% with them counted as survivors ([Expected score](#expected-score)).
 
+#### Second round (2026-12-21): the code the first round did not reach (#3277)
+
+The export and import with files work (#2897) and the description image unmapping (#3268) add about 400 mutants that the first round did not measure, and their suites were not in the target's list. `test_import_archive.py`, `test_import_description_refs_3268.py`, `test_block_category_3020.py` and `test_swimlane_health_history.py` are now listed, with `test_import_export_mutation_gaps_3277_files.py` (exact messages, boundaries and counts of the with-files helpers and routes).
+
+**Method.** Every mutant mutmut 2.5.1 generates on a line of `import_export.py` changed since `ebdeee035` (887 of 4210) was applied in one of 14 throwaway copies (SQLite) and run against the tests that a per-test coverage run shows reach its statement. Mutants on import-time lines ran against the whole list. This is not a `mutmut run`: a test that kills only through state outside the mutated statement is not selected, and PostgreSQL could differ.
+
+| Result on the 887 new-code mutants | Count |
+|---|---|
+| Killed | 825 |
+| Survived | 34 |
+| Not measured (their only failure was a test that fails in the throwaway copy, which lacks `scripts/`) | 28 |
+
+The survivors are in `_import_json` (8), `_plan_import_files` (4), `_import_members` (3), `export` (3), `_validate_json_import_values` (2), `_imported_card_blocks` (2), `_imported_references` (2), `_import_archive` (2), `import_board` (2), `_import_csv` (2), `_attachment_export_entry` (1), `_default_team_error` (1), `_validate_import_board_settings` (1), `_export_archive` (1). They are not classified: none is claimed as equivalent, and none has a pragma.
+
+**Projection, not a measurement.** Take the 12-06 kills (3005) as the only kills on the 3323 older mutants, and the 825 above on the new ones: `import_export` is 3830 of 4210 (91.0%). With the other targets as measured on 12-20 (permissions 202 of 213, cards 874 of 945, card_movement 78 of 78), merged is 4984 of 5446 = 91.5%, against a floor of 4902. Older code was not re-run, so the floor counts as met only when the weekly run of 2026-12-27 says so (#3283). That run also has to show that the four added suites fit the 140-minute run budget; their cost was not measured.
+
 ### How mutmut 2.5.1 treats `# pragma: no mutate`
 
 Checked on mutmut 2.5.1 (the CI pin) with a small module, and re-checked by the real-mutmut cases in `check_mutation_score.py --self-test` whenever mutmut is importable:
