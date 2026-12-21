@@ -10,6 +10,8 @@ filter and grouping, and the old history is really left out.
 import datetime
 from unittest import mock
 
+import pytest
+
 from boards.models import (
     Board, BoardMembership, CardBlock, CardMovement, Card, CardParentLink, Column, Label, SubColumn, Swimlane,
 )
@@ -185,6 +187,9 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
             full = self.get(metric, params)
         self.assertEqual(narrowed, full)
 
+    # #3307: three aged years replayed per range x filter x endpoint (~60 s on Postgres CI),
+    # past the ~10 s `slow` threshold, so the per-push matrix skips it.
+    @pytest.mark.slow
     def test_every_endpoint_range_and_filter_matches_the_full_replay(self):
         self.aged_board()
         today = self.now.date()

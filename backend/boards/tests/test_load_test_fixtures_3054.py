@@ -6,6 +6,7 @@ cards; the constant is asserted below, not seeded).
 from io import StringIO
 from unittest import mock
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -22,6 +23,9 @@ from boards.models import Board, Card, CardMovement
 CARDS = 30
 
 
+# #3307: seeds --scale 2 in setUpTestData (~14 s on its first test in CI), past the ~10 s
+# `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class ShareLinkFixtureTests(TestCase):
     @classmethod
     def setUpTestData(cls):
