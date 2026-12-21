@@ -45,8 +45,8 @@ Query count is fixed for a subtree (depth is capped at six levels): one query
 per subtree level, one membership read, one board read, one (board, assignee)
 pair read, the ``AccessSnapshot`` reads, one card count and one bounded id read
 when any pair is affected, one site-admin read and two link counts. A reader
-adds one bulk role read (``get_board_roles``), and a shown count that differs
-from the full one adds one card count.
+adds the two ``get_board_roles`` reads (none for a site admin); the listed and
+reader counts each add one card count when they differ from the full one.
 
 ``people_only=True`` (the "See who" list, #3080) computes only the people
 sets: no board, card, depth or link reads.
