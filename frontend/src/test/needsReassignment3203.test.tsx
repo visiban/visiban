@@ -158,6 +158,17 @@ describe('useBoardNeedsReassignment', () => {
     expect(result.current?.size).toBe(0)
   })
 
+  it('does not read again when only the member order changes', async () => {
+    get.mockResolvedValue({ data: { board: 1, count: 0, cards: [] } })
+    const second = { ...board.members![0], id: 2, user: gone }
+    const two = { ...board, members: [board.members![0], second] } as BoardFull
+    const { rerender } = renderHook(({ b }) => useBoardNeedsReassignment(b, true), { initialProps: { b: two } })
+    await act(async () => { await vi.runAllTimersAsync() })
+    rerender({ b: { ...two, members: [second, two.members![0]] } as BoardFull })
+    await act(async () => { await vi.runAllTimersAsync() })
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
   it('shows no cue when the read is refused, and drops it when the reader stops being an admin', async () => {
     get.mockRejectedValueOnce(Object.assign(new Error('403'), { response: { status: 403 } }))
     const { result, rerender } = renderHook(({ on }) => useBoardNeedsReassignment(board, on), { initialProps: { on: true } })
