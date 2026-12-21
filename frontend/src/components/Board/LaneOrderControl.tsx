@@ -89,7 +89,7 @@ function reachableTrigger(el: HTMLElement | null): HTMLElement | null {
 }
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
-const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
+const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-[599px]:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
 
 /**
  * The "Lanes: …" control above the board and its Lane order popover (#2698,
@@ -108,7 +108,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const isPhone = useIsPhoneViewport();
+  const isPhone = useIsPhoneViewport("board");
   // "reorder" swaps the sheet body for the Move up / Move down list (#2702); never leaves a stale mode behind.
   const [mode, setMode] = useState<"sort" | "reorder">("sort");
   const [lastMoved, setLastMoved] = useState<number | null>(null);
@@ -180,7 +180,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   // focus then returns to the control that opens that menu (the one whose aria-controls names it), never to <body>.
   const saveReturnFocus = () => reachableTrigger(triggerRef.current);
   const saveButton = canSave ? (
-    <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(saveReturnFocus); }}>Save as board order…</button>
+    <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-[599px]:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(saveReturnFocus); }}>Save as board order…</button>
   ) : null;
   const startReorder = () => {
     if (reorderBlocked) return;
@@ -246,7 +246,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
   const lineKeys = [...active].sort((a, b) => lineSeq.current.get(b)! - lineSeq.current.get(a)!);
   const extraLines = lineKeys.length - 1;
-  const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
+  const lineCls = (key: string, collapsed = "max-[599px]:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // A live notice action (Re-sort now, Sort again, Dismiss, Reset to board order) usually replaces or
   // removes its own line, unmounting the pressed button; focus then goes to the Lanes control, not the page.
   const pressedLiveAction = useRef<HTMLButtonElement | null>(null);
@@ -281,14 +281,14 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       title={toolbar ? [toolbarText, rule].filter(Boolean).join(". ") : rule || undefined}
       onClick={() => setOpen((v) => !v)}
       className={menu
-        ? `w-full flex items-center justify-between gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 max-sm:min-h-11 px-2.5 text-sm rounded border transition motion-reduce:transition-none ${focusRing} ${
+        ? `w-full flex items-center justify-between gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 max-[599px]:min-h-11 px-2.5 text-sm rounded border transition motion-reduce:transition-none ${focusRing} ${
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg hover:border-line-emphasis"
         }`
         : toolbar
         ? `inline-flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded border max-w-[16rem] shrink-0 transition motion-reduce:transition-none ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`
-        : `border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
+        : `border rounded px-2 py-1 text-sm min-h-8 max-[599px]:min-h-11 max-[599px]:w-full max-[599px]:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`}
     >
@@ -309,8 +309,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const besideSpan = (toolbar && !sort) ? null : <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>{besideText}</span>;
   const resetButton = sort && (
     <button type="button" aria-label="Reset to board order" className={linkButton} onClick={() => apply(null)}>
-      <span className="max-sm:hidden">Reset to board order</span>
-      <span aria-hidden="true" className="sm:hidden">Reset</span>
+      <span className="max-[599px]:hidden">Reset to board order</span>
+      <span aria-hidden="true" className="min-[600px]:hidden">Reset</span>
     </button>
   );
   const otherLines = (
@@ -320,14 +320,14 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
         <div data-status-line="filter" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("filter")}`}>
           <span aria-hidden="true" className="min-w-0">{filterNotice.text}</span>
           <button type="button" className={linkButton} onClick={filterNotice.onEdit}>Edit lane filters</button>
-          <button type="button" aria-label="Dismiss notice" onClick={filterNotice.onDismiss} className={`w-6 h-6 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 ${focusRing}`}><span aria-hidden="true">×</span></button>
+          <button type="button" aria-label="Dismiss notice" onClick={filterNotice.onDismiss} className={`w-6 h-6 max-[599px]:w-11 max-[599px]:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 ${focusRing}`}><span aria-hidden="true">×</span></button>
         </div>
       )}
       {noticeText && (
         // role=status: a fallback can appear with no user action (a field deleted while looking, a link).
         // Collapsed on a phone the text is clipped (sr-only), not removed, so it is still announced once;
         // its buttons are removed so focus never lands on something invisible.
-        <div role="status" data-status-line="notice" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("notice", "max-sm:sr-only")}`} data-lane-order-notice>
+        <div role="status" data-status-line="notice" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("notice", "max-[599px]:sr-only")}`} data-lane-order-notice>
           <span className="min-w-0">{noticeText}</span>
           {noticeChoose && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={chooseAnother}>Choose another field</button>}
           {noticeDismiss && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={dismissNotice}>Dismiss</button>}
@@ -366,7 +366,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       onFocus={() => { moreHadFocus.current = true; }}
       onBlur={() => { moreHadFocus.current = false; }}
       onClick={() => setLinesOpen((v) => !v)}
-      className={`sm:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
+      className={`min-[600px]:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
     >
       <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
     </button>
@@ -402,7 +402,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       {!toolbar && moreButton}
       {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. Opening the status panel announces nothing. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
-      {open && <div aria-hidden="true" data-lane-order-scrim className="sm:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}
+      {open && <div aria-hidden="true" data-lane-order-scrim className="min-[600px]:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}
       {open && (
         <div
           ref={panelRef}
@@ -416,11 +416,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           aria-describedby={toolbar ? `${popoverId}-note` : undefined}
           // Inside the Lanes menu (#3124) the order opens in flow, so the menu scrolls to it: an absolute popover hung
           // off a fixed panel ran past the bottom of the viewport where nothing could scroll it into view.
-          className={`${menu ? "relative w-full" : `absolute ${toolbar ? "left-0 w-80" : "left-3 w-80"} top-full z-40`} mt-1 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
+          className={`${menu ? "relative w-full" : `absolute ${toolbar ? "left-0 w-80" : "left-3 w-80"} top-full z-40`} mt-1 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-[599px]:fixed max-[599px]:inset-x-0 max-[599px]:bottom-0 max-[599px]:top-auto max-[599px]:left-0 max-[599px]:mt-0 max-[599px]:w-auto max-[599px]:max-w-none max-[599px]:max-h-[85dvh] max-[599px]:z-50 max-[599px]:rounded-b-none max-[599px]:p-0 max-[599px]:gap-0 max-[599px]:overflow-hidden max-[599px]:pb-[env(safe-area-inset-bottom)]`}
         >
-          <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
+          <div className="flex flex-col gap-3 min-[600px]:contents max-[599px]:flex-1 max-[599px]:min-h-0 max-[599px]:overflow-y-auto max-[599px]:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
-          <div data-sheet-grab className="max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:bg-surface max-sm:-mx-3 max-sm:-mt-3 max-sm:px-3 max-sm:touch-pan-x" {...swipe}>
+          <div data-sheet-grab className="max-[599px]:sticky max-[599px]:top-0 max-[599px]:z-10 max-[599px]:bg-surface max-[599px]:-mx-3 max-[599px]:-mt-3 max-[599px]:px-3 max-[599px]:touch-pan-x" {...swipe}>
             {/* #3124 ux-review: a phone sheet's top is the shared PhoneSheetHeader (handle, title, 44px Close). */}
             {isPhone
               ? <PhoneSheetHeader titleId={`${popoverId}-title`} title="Lane order" onClose={() => close(true)} />
@@ -453,7 +453,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
               <fieldset className="flex flex-col gap-1">
                 <legend className="text-xs font-medium text-fg-secondary mb-1">Direction</legend>
                 {main.directions.map((label, i) => (
-                  <label key={label} className="flex items-center gap-2 min-h-8 max-sm:min-h-11 text-fg">
+                  <label key={label} className="flex items-center gap-2 min-h-8 max-[599px]:min-h-11 text-fg">
                     <input type="radio" name={`${popoverId}-dir`} className={`accent-primary ${focusRing}`} checked={sort.reverse === (i === 1)} onChange={() => apply({ ...sort, reverse: i === 1 })} />
                     {label}
                   </label>
@@ -476,7 +476,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
                   <legend className="text-xs font-medium text-fg-secondary mb-1">Lanes with no value:</legend>
                   <div className="flex gap-4">
                     {(["Last", "First"] as const).map((label) => (
-                      <label key={label} className="flex items-center gap-2 min-h-8 max-sm:min-h-11 text-fg">
+                      <label key={label} className="flex items-center gap-2 min-h-8 max-[599px]:min-h-11 text-fg">
                         <input type="radio" name={`${popoverId}-empty`} className={`accent-primary ${focusRing}`} checked={sort.emptyFirst === (label === "First")} onChange={() => apply({ ...sort, emptyFirst: label === "First" })} />
                         {label}
                       </label>
@@ -500,21 +500,21 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           )}
           {canReorder && (
             <>
-              <button type="button" data-reorder-lanes aria-disabled={reorderBlocked || undefined} aria-describedby={reorderBlocked ? `${popoverId}-reorder-why` : undefined} className={`sm:hidden ${buttonClasses("secondary")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={startReorder}>Reorder lanes</button>
-              {reorderBlocked && <p id={`${popoverId}-reorder-why`} className="sm:hidden text-xs text-fg-secondary">Turn off your sort to reorder lanes.</p>}
+              <button type="button" data-reorder-lanes aria-disabled={reorderBlocked || undefined} aria-describedby={reorderBlocked ? `${popoverId}-reorder-why` : undefined} className={`min-[600px]:hidden ${buttonClasses("secondary")} max-[599px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={startReorder}>Reorder lanes</button>
+              {reorderBlocked && <p id={`${popoverId}-reorder-why`} className="min-[600px]:hidden text-xs text-fg-secondary">Turn off your sort to reorder lanes.</p>}
             </>
           )}
           </>)}
           </div>
-          <div className={`flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0 ${canSave ? "max-sm:flex-col max-sm:items-stretch" : ""}`}>
+          <div className={`flex items-center justify-between gap-2 border-t border-line pt-2 max-[599px]:p-3 max-[599px]:bg-surface max-[599px]:shrink-0 ${canSave ? "max-[599px]:flex-col max-[599px]:items-stretch" : ""}`}>
             {mode === "reorder"
-              ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
-              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-sm:hidden" />}
-            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+              ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-[599px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
+              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-[599px]:hidden" />}
+            <div className="flex items-center gap-2 max-[599px]:flex-col max-[599px]:items-stretch">
               {/* Desktop: Done, then Save. Phone: Save stacked above Done (canvas screens 3 and 8). The DOM order is the
                   drawn order in both, so Tab follows the eye (WCAG 2.4.3, #2861): no CSS `order-*` here. */}
               {isPhone && saveButton}
-              <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
+              <button type="button" className={`${buttonClasses("quiet")} max-[599px]:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
               {!isPhone && saveButton}
             </div>
           </div>
@@ -537,7 +537,7 @@ function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
   const btn = `min-h-11 min-w-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent ${focusRing}`;
   return (
     <>
-      <button type="button" data-reorder-back className={`${buttonClasses("quiet")} max-sm:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
+      <button type="button" data-reorder-back className={`${buttonClasses("quiet")} max-[599px]:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
       <span id={`${uid}-first`} className="sr-only">Already first</span>
       <span id={`${uid}-last`} className="sr-only">Already last</span>
       <p className="text-xs text-fg-secondary">{`This is the board order. Moving a lane changes it for ${who}.`}</p>
@@ -582,7 +582,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   // Phones get a native select with the three groups (#2702); sm and up keep the list or the searchable picker below.
   // Both render and the breakpoint picks one, so there is no JS width check.
   const phoneSelect = (
-    <div className="sm:hidden flex flex-col gap-1">
+    <div className="min-[600px]:hidden flex flex-col gap-1">
       <label htmlFor={`${id}-native`} className={SECTION_LABEL}>Sort lanes by</label>
       <select
         id={`${id}-native`}
@@ -606,13 +606,13 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   if (!searchable) {
     return (<>
       {phoneSelect}
-      <fieldset className="max-sm:hidden flex flex-col gap-1">
+      <fieldset className="max-[599px]:hidden flex flex-col gap-1">
         <legend className={`mb-1 ${SECTION_LABEL}`}>Sort lanes by</legend>
         {groups.map(({ g, items }) => (
           <div key={g} role="group" aria-label={g} className="flex flex-col">
             <span aria-hidden="true" className="text-xs uppercase tracking-wide text-fg-tertiary mt-1">{g}</span>
             {items.map((o) => (
-              <label key={o.key} className="flex items-center gap-2 min-h-8 max-sm:min-h-11 text-fg">
+              <label key={o.key} className="flex items-center gap-2 min-h-8 max-[599px]:min-h-11 text-fg">
                 <input type="radio" name={`${id}-field`} className={`accent-primary ${focusRing}`} checked={current === o.key} onChange={() => choose(o.key)} />
                 <span>{o.label}</span>
                 {o.hint && <span className="text-xs text-fg-tertiary">{o.hint}</span>}
@@ -632,7 +632,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   const activeKey = flat[Math.min(active, flat.length - 1)]?.key;
   return (<>
     {phoneSelect}
-    <div className="max-sm:hidden flex flex-col gap-1">
+    <div className="max-[599px]:hidden flex flex-col gap-1">
       <label htmlFor={`${id}-search`} className={SECTION_LABEL}>Sort lanes by</label>
       <input
         id={`${id}-search`}
@@ -647,7 +647,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }}
         onKeyDown={onKey}
-        className={`bg-surface border border-line-strong rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 ${focusRing}`}
+        className={`bg-surface border border-line-strong rounded px-2 py-1 text-sm min-h-8 max-[599px]:min-h-11 ${focusRing}`}
       />
       <span id={`${id}-result`} role="status" className="text-xs text-fg-tertiary">
         {q && flat.length > 0 ? `${flat.length} of ${all.length} fields match "${query.trim()}". Arrow keys to move, Enter to choose.` : ""}
@@ -672,7 +672,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
                   onClick={() => choose(o.key)}
                   // Focus stays in the search box, so this seldom fires; it mirrors the click for the Sonar S1082 rule and any AT that targets the option.
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(o.key); } }}
-                  className={`flex items-center gap-2 px-2 min-h-8 max-sm:min-h-11 rounded cursor-pointer hover:bg-surface-hover ${o.key === activeKey ? "bg-surface-hover ring-1 ring-primary-emphasis" : ""} ${current === o.key ? "font-medium text-fg" : "text-fg-secondary"}`}
+                  className={`flex items-center gap-2 px-2 min-h-8 max-[599px]:min-h-11 rounded cursor-pointer hover:bg-surface-hover ${o.key === activeKey ? "bg-surface-hover ring-1 ring-primary-emphasis" : ""} ${current === o.key ? "font-medium text-fg" : "text-fg-secondary"}`}
                 >
                   <span aria-hidden="true" className="w-3">{current === o.key ? <CheckIcon size={12} /> : null}</span>
                   <span>{o.label}</span>
@@ -693,7 +693,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
   const pinned = lanes.filter((l) => pinSet.has(l.id));
   const heading = `Pinned to the top (${pinned.length})`;
   const list = (
-    <div role="group" aria-label={heading} className={`flex flex-col gap-1 ${lanes.length <= LANE_PIN_CHIPS_MAX ? "sm:hidden" : ""}`}>
+    <div role="group" aria-label={heading} className={`flex flex-col gap-1 ${lanes.length <= LANE_PIN_CHIPS_MAX ? "min-[600px]:hidden" : ""}`}>
       <span aria-hidden="true" className={`block ${SECTION_LABEL}`}>{heading}</span>
       {pinned.length > 0 && (
         <ul className="flex flex-col gap-0.5">
@@ -718,7 +718,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
   // Chips from sm up, the list below it: both render and the breakpoint picks one (no JS width check).
   if (lanes.length <= LANE_PIN_CHIPS_MAX) {
     return (<>
-      <div role="group" aria-label={heading} className="max-sm:hidden">
+      <div role="group" aria-label={heading} className="max-[599px]:hidden">
         <span aria-hidden="true" className={`block mb-1 ${SECTION_LABEL}`}>{heading}</span>
         <div className="flex flex-wrap gap-1.5">
           {lanes.map((l) => (
@@ -727,7 +727,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
               type="button"
               aria-pressed={pinSet.has(l.id)}
               onClick={() => onToggle(l)}
-              className={`inline-flex items-center justify-center gap-1 text-xs rounded-full border ${segmentPadding(pinSet.has(l.id), "px-2")} py-0.5 min-h-6 max-sm:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+              className={`inline-flex items-center justify-center gap-1 text-xs rounded-full border ${segmentPadding(pinSet.has(l.id), "px-2")} py-0.5 min-h-6 max-[599px]:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
             >
               {pinSet.has(l.id) && <ActiveMark active />}{l.name}
             </button>
@@ -810,7 +810,7 @@ export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, ou
         aria-label={pinned ? `Unpin ${lane.name}` : `Pin ${lane.name} to the top`}
         title={pinned ? `Unpin ${lane.name}` : `Pin ${lane.name} to the top`}
         onClick={(e) => { e.stopPropagation(); onTogglePin(); }}
-        className={`w-6 h-6 max-sm:w-11 max-sm:h-11 rounded flex items-center justify-center text-fg-tertiary hover:text-fg hover:bg-surface-hover ${focusRing}`}
+        className={`w-6 h-6 max-[599px]:w-11 max-[599px]:h-11 rounded flex items-center justify-center text-fg-tertiary hover:text-fg hover:bg-surface-hover ${focusRing}`}
       >
         <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 16 16" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
           <path d="M6 2h4l-.5 4 2.5 2.5V10H4V8.5L6.5 6z M8 10v4" />

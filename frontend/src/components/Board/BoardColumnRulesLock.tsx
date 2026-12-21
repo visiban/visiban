@@ -13,8 +13,8 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
   onChange: (next: boolean) => Promise<void>;
 }) {
   const id = useId();
-  // The switch is View › Show column rules on a desktop and Board actions › Show column rules below 640px (#3233).
-  const switchPath = useIsPhoneViewport() ? "Board actions" : "View";
+  // The switch is View › Show column rules on a desktop and Board actions › Show column rules below 600px (#3233, #3253).
+  const switchPath = useIsPhoneViewport("board") ? "Board actions" : "View";
   const [pending, setPending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = pending ?? checked;

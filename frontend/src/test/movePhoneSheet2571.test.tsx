@@ -177,4 +177,14 @@ describe('phone move summary sheet (#2571)', () => {
     expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
     expect(screen.getByTestId('move-blocked-toast')).toBeInTheDocument()
   })
+  it('at 600-639px (app scope phone, board scope not) the desktop board keeps the toast (#3253)', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: vi.fn((q: string) => ({ matches: q === '(max-width: 639px)', addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    })
+    setup()
+    expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('move-blocked-toast')).toBeInTheDocument()
+  })
 })

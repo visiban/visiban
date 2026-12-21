@@ -50,7 +50,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
   useInlineEditEscape(() => editing, cancel);
 
   if (!canEdit) {
-    return <span className="text-fg text-sm font-medium max-sm:truncate max-sm:min-w-0" title={name}>{name}</span>;
+    return <span className="text-fg text-sm font-medium max-[599px]:truncate max-[599px]:min-w-0" title={name}>{name}</span>;
   }
 
   const start = () => {
@@ -95,7 +95,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
   };
 
   return (
-    <span className="relative group/rename inline-flex items-center gap-1 max-sm:min-w-0">
+    <span className="relative group/rename inline-flex items-center gap-1 max-[599px]:min-w-0">
       {editing ? (
         <input
           autoFocus
@@ -113,7 +113,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
             ref={triggerRef}
             onClick={start}
             title={name}
-            className="text-fg text-sm font-medium cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 max-sm:mx-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors max-w-[12rem] max-sm:max-w-none max-sm:min-w-0 max-sm:shrink truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="text-fg text-sm font-medium cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 max-[599px]:mx-0 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors max-w-[12rem] max-[599px]:max-w-none max-[599px]:min-w-0 max-[599px]:shrink truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             {name}
           </button>
@@ -122,7 +122,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
             type="button"
             tabIndex={-1}
             onClick={start}
-            className="max-sm:hidden inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 opacity-0 group-hover/rename:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded text-fg-muted hover:text-fg-secondary transition-opacity"
+            className="max-[599px]:hidden inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 opacity-0 group-hover/rename:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded text-fg-muted hover:text-fg-secondary transition-opacity"
             title="Rename board"
             aria-label="Rename board"
           >

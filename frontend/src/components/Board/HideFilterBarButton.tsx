@@ -16,7 +16,7 @@ export default function HideFilterBarButton({ onHide }: { onHide: () => void }) 
           onClick={onHide}
           aria-label="Hide filter bar"
           aria-keyshortcuts={FILTER_BAR_SHORTCUT}
-          className="w-8 h-8 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="w-8 h-8 max-[599px]:w-11 max-[599px]:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 15l7-7 7 7" />
@@ -47,7 +47,7 @@ export function FilterBarSwitch({ shown, onToggle, fullWidth = false }: { shown:
           className={`${fullWidth ? "flex w-full justify-between min-h-11" : "inline-flex h-8"} items-center gap-2 px-2 rounded text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <span>{fullWidth ? `Show ${FILTER_BAR_NAME.toLowerCase()}` : FILTER_BAR_NAME}</span>
-          <kbd aria-hidden="true" className="text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-sm:hidden">F</kbd>
+          <kbd aria-hidden="true" className="text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-[599px]:hidden">F</kbd>
           <span
             aria-hidden="true"
             data-testid="filter-bar-switch-track"

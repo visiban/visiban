@@ -14,7 +14,7 @@ const realMatchMedia = window.matchMedia
 beforeEach(() => {
   phone = true
   window.matchMedia = ((query: string) => ({
-    matches: query === '(max-width: 639px)' ? phone : false,
+    matches: /^\(max-width: (599|639)px\)$/.test(query) ? phone : false,
     media: query, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
@@ -69,18 +69,62 @@ describe('Board actions ⋮ phone sheet (#3126)', () => {
     await u.click(screen.getByRole('button', { name: 'Board actions' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+  it('with phoneScope="board" stays a popover at 600-639px and is a sheet only below 600px (#3253)', async () => {
+    const u = userEvent.setup()
+    const at = (matching: string[]) => {
+      window.matchMedia = ((query: string) => ({
+        matches: matching.includes(query), media: query, onchange: null,
+        addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia
+    }
+    at(['(max-width: 639px)'])
+    const first = render(<OverflowMenu items={items} phoneSheetTitle="Board actions" phoneScope="board" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
+    first.unmount()
+    // The default app scope is still a sheet at 639.
+    const second = render(<OverflowMenu items={items} phoneSheetTitle="Board actions" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.getByRole('dialog', { name: 'Board actions' })).toBeInTheDocument()
+    second.unmount()
+    at(['(max-width: 639px)', '(max-width: 599px)'])
+    render(<OverflowMenu items={items} phoneSheetTitle="Board actions" phoneScope="board" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.getByRole('dialog', { name: 'Board actions' })).toBeInTheDocument()
+  })
 })
 
 const health = {
   health_status: null, effective_health_status: null, health_status_source: null, health_status_origin: null,
   health_status_changed_at: null, health_status_changed_by: null, health_status_note: '',
 }
-function renderHealth(phoneSheet: boolean) {
-  const props = { entityKind: 'board', entityName: 'Roadmap', parentName: null, canEdit: true, onSave: vi.fn().mockResolvedValue({}), phoneSheet, ...health } as unknown as React.ComponentProps<typeof HealthStatusControl>
-  render(<HealthStatusControl {...props} />)
+function renderHealth(phoneSheet: boolean, phoneScope?: 'app' | 'board') {
+  const props = { entityKind: 'board', entityName: 'Roadmap', parentName: null, canEdit: true, onSave: vi.fn().mockResolvedValue({}), phoneSheet, phoneScope, ...health } as unknown as React.ComponentProps<typeof HealthStatusControl>
+  return render(<HealthStatusControl {...props} />)
 }
 
 describe('board health phone sheet (#3126)', () => {
+  it('with phoneScope="board" (the board header pill) is a popover at 600-639px and a sheet below 600px (#3253)', async () => {
+    const u = userEvent.setup()
+    const at = (matching: string[]) => {
+      window.matchMedia = ((query: string) => ({
+        matches: matching.includes(query), media: query, onchange: null,
+        addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia
+    }
+    at(['(max-width: 639px)'])
+    const mid = renderHealth(true, 'board')
+    await u.click(screen.getByRole('button', { name: /^Health status/ }))
+    expect(document.querySelector('[data-variant="popover"]')).not.toBeNull()
+    expect(screen.queryByTestId('health-sheet-scrim')).toBeNull()
+    mid.unmount()
+    at(['(max-width: 639px)', '(max-width: 599px)'])
+    renderHealth(true, 'board')
+    await u.click(screen.getByRole('button', { name: /^Health status/ }))
+    expect(screen.getByRole('dialog', { name: 'Health status' })).toHaveAttribute('data-variant', 'sheet')
+  })
+
   it('opens as a modal sheet titled Health status; Close and Escape return focus to the pill', async () => {
     const u = userEvent.setup()
     renderHealth(true)

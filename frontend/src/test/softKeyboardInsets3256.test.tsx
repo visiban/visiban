@@ -51,12 +51,12 @@ describe("soft keyboard and the safe-area insets (#3256)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     const footer = () => screen.getByTestId("filter-panel-footer");
     const header = () => screen.getByTestId("filter-panel-header");
-    expect(footer().className).toContain("max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]");
+    expect(footer().className).toContain("max-[599px]:pb-[max(0.5rem,env(safe-area-inset-bottom))]");
 
     keyboard(300);
     expect(footer().className).not.toMatch(BOTTOM_INSET);
     expect(footer()).toHaveClass("py-2");
-    expect(header().className).toContain("max-sm:pt-[max(0.75rem,env(safe-area-inset-top))]");
+    expect(header().className).toContain("max-[599px]:pt-[max(0.75rem,env(safe-area-inset-top))]");
 
     keyboard(0);
     expect(footer().className).toMatch(BOTTOM_INSET);

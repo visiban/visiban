@@ -46,7 +46,7 @@ describe('Lane order bottom sheet (#2702)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Lane order' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveAttribute('data-variant', 'sheet')
-    expect(dialog.className).toContain('max-sm:fixed')
+    expect(dialog.className).toContain('max-[599px]:fixed')
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(trigger()).toHaveFocus()
@@ -160,8 +160,8 @@ describe('Lane order bottom sheet (#2702)', () => {
     await user.click(trigger())
     const select = document.querySelector<HTMLSelectElement>('select[data-sort-field-select]')!
     expect(select).toHaveClass('min-h-11')
-    expect(select.closest('div')).toHaveClass('sm:hidden')
-    expect(screen.getByRole('radio', { name: /Board order/ }).closest('fieldset')).toHaveClass('max-sm:hidden')
+    expect(select.closest('div')).toHaveClass('min-[600px]:hidden')
+    expect(screen.getByRole('radio', { name: /Board order/ }).closest('fieldset')).toHaveClass('max-[599px]:hidden')
     expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Lane', 'Custom fields', 'Computed'])
     expect(screen.getByLabelText('Sort lanes by', { selector: 'select' })).toBe(select)
     await user.selectOptions(select, 'f:8')
@@ -170,13 +170,13 @@ describe('Lane order bottom sheet (#2702)', () => {
     expect(trigger()).toBeInTheDocument()
   })
 
-  it('renders pin chips max-sm:hidden and the list sm:hidden, not by a JS width check', async () => {
+  it('renders pin chips max-[599px]:hidden and the list min-[600px]:hidden, not by a JS width check', async () => {
     const user = setup({ sorted: true })
     await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by Region/ }))
     const groups = screen.getAllByRole('group', { name: /^Pinned to the top/ })
     expect(groups).toHaveLength(2)
-    expect(groups[0]).toHaveClass('max-sm:hidden')
-    expect(groups[1]).toHaveClass('sm:hidden')
+    expect(groups[0]).toHaveClass('max-[599px]:hidden')
+    expect(groups[1]).toHaveClass('min-[600px]:hidden')
   })
 
   it('formats ordinals', () => {
@@ -212,22 +212,22 @@ describe('Lane order bottom sheet (#2702)', () => {
     setup({ sorted: true })
     const reset = screen.getByRole('button', { name: 'Reset to board order' })
     expect(reset).toHaveTextContent('Reset to board orderReset')
-    expect(within(reset).getByText('Reset')).toHaveClass('sm:hidden')
+    expect(within(reset).getByText('Reset')).toHaveClass('min-[600px]:hidden')
   })
 })
 
 describe('One status line on phones (#2702)', () => {
   const lines = () => Array.from(document.querySelectorAll<HTMLElement>('[data-status-line]'))
-  const collapsed = (el: HTMLElement) => /max-sm:(hidden|sr-only)/.test(el.className)
+  const collapsed = (el: HTMLElement) => /max-\[599px\]:(hidden|sr-only)/.test(el.className)
 
   it('shows only the most recent line and opens the others from "2 more", which becomes "Show less"', async () => {
     const user = setup({ sorted: true, hidden: 1, filterNotice: true })
     expect(lines().map((l) => l.dataset.statusLine).sort()).toEqual(['beside', 'filter', 'notice'])
-    const visible = lines().filter((l) => !collapsed(l) && !l.querySelector('.max-sm\\:sr-only'))
+    const visible = lines().filter((l) => !collapsed(l) && !l.querySelector('.max-\\[599px\\]\\:sr-only'))
     expect(visible.map((l) => l.dataset.statusLine)).toEqual(['filter'])
     const more = screen.getByRole('button', { name: '2 more status messages' })
     expect(more).toHaveAttribute('aria-expanded', 'false')
-    expect(more).toHaveClass('sm:hidden')
+    expect(more).toHaveClass('min-[600px]:hidden')
     expect(more).toHaveTextContent('2 more')
     // Opening announces nothing: the live regions' text does not change.
     const live = () => screen.getAllByRole('status').map((r) => r.textContent).join('|')
@@ -421,14 +421,14 @@ describe('"N more" in the Lanes menu variant (#3124)', () => {
     const user = userEvent.setup()
     renderMenu()
     const more = within(host()).getByRole('button', { name: '2 more status messages' })
-    expect(more).toHaveClass('sm:hidden')
+    expect(more).toHaveClass('min-[600px]:hidden')
     // Nothing of it is left in the hidden menu.
     expect(document.getElementById('lanes-menu-3124')!.querySelector('[data-status-more]')).toBeNull()
-    expect(hostLines().filter((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toHaveLength(2)
+    expect(hostLines().filter((l) => /max-\[599px\]:(hidden|sr-only)/.test(l.className))).toHaveLength(2)
     await user.click(more)
     const less = within(host()).getByRole('button', { name: 'Show less: hide 2 status messages' })
     expect(less).toHaveFocus()
-    expect(hostLines().some((l) => /max-sm:(hidden|sr-only)/.test(l.className))).toBe(false)
+    expect(hostLines().some((l) => /max-\[599px\]:(hidden|sr-only)/.test(l.className))).toBe(false)
     await user.click(less)
     expect(within(host()).getByRole('button', { name: '2 more status messages' })).toHaveFocus()
   })

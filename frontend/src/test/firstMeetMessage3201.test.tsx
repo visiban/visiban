@@ -211,10 +211,21 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
   it("the member line names View on a desktop and Board actions on a phone", () => {
     expect(UPGRADE_LINE_MEMBER_TEXT).toBe("Column rules now show when they apply. Show them all the time: View › Show column rules.");
     const orig = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
     try {
       render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
       expect(screen.getByText(UPGRADE_LINE_MEMBER_PHONE_TEXT)).toHaveTextContent("Board actions › Show column rules");
+    } finally {
+      window.matchMedia = orig;
+    }
+  });
+
+  it("the member line still names View at 600-639px, where the board toolbar is the desktop one (#3253)", () => {
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 639px)", media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
+      expect(screen.getByText(UPGRADE_LINE_MEMBER_TEXT)).toHaveTextContent("View › Show column rules");
     } finally {
       window.matchMedia = orig;
     }
@@ -246,7 +257,7 @@ describe("the admin line's links (#3201)", () => {
   });
   it("on a phone the sentence is plain text and the two actions are a row of 44px buttons", () => {
     const orig = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ matches: q.includes("max-width: 639px"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
     try {
       const onPreview = vi.fn();
       render(<UpgradeLine admin onDismiss={vi.fn()} onPreview={onPreview} onOpenSettings={vi.fn()} />);

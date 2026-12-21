@@ -86,10 +86,16 @@ interface OverflowMenuProps {
   /** #3122/#3043: a 44px trigger on coarse pointers at every width (the default trigger is 44px on phones only). */
   coarseTarget?: boolean;
   /**
-   * #3126: below 640px, open as the shared phone bottom sheet with this title (Board actions ⋮ in the board header).
+   * #3126: below the `phoneScope` width (640px; 600px for "board"), open as the shared phone bottom sheet with this title (Board actions ⋮ in the board header).
    * Unset, the menu is a popover at every width.
    */
   phoneSheetTitle?: string;
+  /**
+   * #3253: which phone width decides the sheet. `"app"` (default) is below 640px; `"board"` is below 600px, for a menu
+   * whose items and footer come from BoardView's board-scope check (Board actions ⋮), so the sheet and its contents
+   * flip at the same width.
+   */
+  phoneScope?: "app" | "board";
   /** `aria-keyshortcuts` on the trigger, for a menu with its own shortcut (Board actions: `.`). */
   triggerAriaKeyshortcuts?: string;
   /** Which trigger edge the panel lines up with. Defaults to "right" (the kebab case). */
@@ -133,6 +139,7 @@ export default function OverflowMenu({
   onExternalOpenChange,
   ariaLabel = "Board actions",
   phoneSheetTitle,
+  phoneScope = "app",
   triggerDescribedBy,
   triggerIcon,
   triggerClassName,
@@ -150,7 +157,7 @@ export default function OverflowMenu({
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isControlled ? externalOpen : internalOpen;
-  const isPhone = useIsPhoneViewport();
+  const isPhone = useIsPhoneViewport(phoneScope);
   const sheet = !!phoneSheetTitle && isPhone;
 
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; right: number; left: number } | null>(null);

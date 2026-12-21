@@ -15,11 +15,11 @@ export function BoardSkeleton() {
     <div role="status" aria-busy="true" className="p-4" data-testid="board-skeleton">
       <span className="sr-only">Loading board</span>
       <div aria-hidden="true" className="space-y-3">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 min-[600px]:grid-cols-4 gap-3">
           {[0, 1, 2, 3].map((i) => <div key={i} className={`${BLOCK} h-11`} />)}
         </div>
         <div className={`${BLOCK} h-12`} />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 min-[600px]:grid-cols-4 gap-3">
           {[2, 1, 2, 0].map((n, i) => (
             <div key={i} className="rounded-lg bg-canvas p-2 space-y-2 min-h-40">
               {Array.from({ length: n }, (_, j) => <div key={j} className={`${BLOCK} h-16`} />)}

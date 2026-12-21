@@ -41,8 +41,10 @@ export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAt
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** #3122: the board header's health menu, attached to its trigger: 8px below it with a notch. */
   attached?: boolean;
-  /** #3126: below 640px open as the shared phone bottom sheet (the board header's health pill). */
+  /** #3126: below the `phoneScope` width (640px; 600px for "board") open as the shared phone bottom sheet (the board header's health pill). */
   phoneSheet?: boolean;
+  /** #3253: which phone width opens the sheet: `"app"` (default, below 640px) or `"board"` (below 600px). */
+  phoneScope?: "app" | "board";
   /** Close with no write. `refocus` returns focus to the trigger (Cancel, Escape). */
   onDismiss: (refocus: boolean) => void;
   /** Persist; resolve on success (the parent merges the response), reject on failure. */
@@ -212,7 +214,7 @@ function RadioCard({ name, value, checked, onSelect, shape, label, description, 
  * the state line but never the draft.
  */
 export default function HealthStatusPopover({
-  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false, phoneSheet = false,
+  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false, phoneSheet = false, phoneScope = "app",
   mode: requestedMode = "detailed", onConfirm, fetchHistory, readOnly = false, datePrefs, reviewCue = null,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at, health_status_changed_by, health_status_note, health_status_origin,
@@ -231,7 +233,7 @@ export default function HealthStatusPopover({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<HistoryState>({ status: "idle" });
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const isPhone = useIsPhoneViewport();
+  const isPhone = useIsPhoneViewport(phoneScope);
   const sheet = phoneSheet && isPhone;
   const uid = useId();
   const noteId = `health-note-${uid}`;

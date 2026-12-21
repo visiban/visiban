@@ -326,6 +326,30 @@ describe('BoardPage Row 1 health status (#1133)', () => {
     expect(mockGetBoardHealthHistory).toHaveBeenCalledWith(1)
   })
 
+  it('at 600-639px the board header pill opens a popover and the star keeps its board-scope classes (#3253)', async () => {
+    // Only the app-scope phone query matches: the board header must follow the 600px board scope, so
+    // App.tsx's `phoneScope="board"` on the pill and the star's `max-[599px]:` classes are what is pinned here.
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 639px)', media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      const user = userEvent.setup()
+      mockGetBoardHealthHistory.mockResolvedValue({ results: [], has_more: false })
+      renderBoardPage()
+      const star = screen.getByRole('button', { name: 'Star board' })
+      expect(star.className).toContain('max-[599px]:')
+      expect(star.className).not.toContain('max-sm:')
+      await user.click(screen.getByRole('button', { name: /^Health status/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Health status for Sprint Board' })
+      expect(dialog.closest('[data-variant]')).toHaveAttribute('data-variant', 'popover')
+      expect(document.querySelector('[data-variant="sheet"]')).toBeNull()
+    } finally {
+      window.matchMedia = realMatchMedia
+    }
+  })
+
   it('a merged board.updated changes the Row 1 pill', () => {
     const { rerender } = renderBoardPage()
     expect(screen.getByRole('button', { name: /^Health status/ })).toHaveAttribute('data-health-status', 'none')

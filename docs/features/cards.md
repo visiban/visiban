@@ -135,13 +135,13 @@ A line under the value says where it came from (for example "checklist item 4 of
 
 Hover over a card for 600 ms to open a read-only **peek popover**. It shows the card's description (rendered as markdown) and, under a **Needs attention** list, every attention signal in words (Blocked with its reason, Overdue, Due soon, Needed now, Planned, unmet entry requirements, Stale), because the card face draws only the lead signal as a word and the rest as glyphs. Below that come the due date, the labels, checklist progress (`done / total`), a **Pinned fields** list with every populated pinned field in full as `Name: value` (so a value the face dropped into +N is still readable), the non-pinned custom fields, a metrics line (weight, links and files, the reference link), the child-card progress bar for a parent card, and the last-activity timestamp. The popover closes when the pointer leaves the card or any movement begins. <kbd>Esc</kbd> closes only the popover (a second press does what it normally does). Any other non-modifier key, scrolling, switching windows, pressing elsewhere, or opening the card's ⋯ or right-click menu also closes it. It never covers the toolbar or filter row. Its one control is **Edit**, which switches it to the editable [summary](#card-peek-sheet); you can also click the card to open its detail panel, or Shift+click it for the editable summary. The popover footer carries the hint "Shift+Enter to edit · Enter to open".
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> **On a tablet**, press and hold a card for about half a second, then lift your finger without moving it, to open the same read-only summary; tap **Edit** in it for the editable summary. A hold you lift without moving never moves the card. Moving your finger while holding drags the card instead. On a phone (below 640 px) a long press opens the card, the same as a tap; use **Summary** in the card's [actions menu](#card-actions-menu) for the summary instead.
+<span class="vb-version" title="Added in 1.3">1.3+</span> **On a tablet**, press and hold a card for about half a second, then lift your finger without moving it, to open the same read-only summary; tap **Edit** in it for the editable summary. A hold you lift without moving never moves the card. Moving your finger while holding drags the card instead. On a phone (below 600 px) a long press opens the card, the same as a tap; use **Summary** in the card's [actions menu](#card-actions-menu) for the summary instead.
 
 - The peek is not shown on any card while the card detail panel is open, so it never covers the fields you are editing. Closing the panel does not bring a peek back; hover a card again to see it.
 
 ## Card layout
 
-The **Card layout** control in the toolbar's **View** menu switches between two card display modes. It is not the same as [Card density](#card-density): layout sets how cards are arranged, and density sets how much each card shows. The menu says this under each control. Density makes no visible change while the layout is Compact. On a phone (below 640 px) cards are never Compact, so the layout choice applies on wider screens only and density always applies.
+The **Card layout** control in the toolbar's **View** menu switches between two card display modes. It is not the same as [Card density](#card-density): layout sets how cards are arranged, and density sets how much each card shows. The menu says this under each control. Density makes no visible change while the layout is Compact. On a phone (below 600 px) cards are never Compact, so the layout choice applies on wider screens only and density always applies.
 
 | Mode | Description |
 |---|---|
@@ -174,13 +174,13 @@ The same reasons appear in the card's **Move to** menu (on a phone, where cards 
 
 To move a card without dragging, open it and tap **Move** next to the column name at the top of the panel. On touch screens this button is larger and shows its label. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
 
-On a phone (below 640 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
+On a phone (below 600 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
 
 ### Phone layout
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Below 640px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
+Below 600px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
 
 The limit line shows the card count against the WIP limit (a blocked icon when a hard limit is exceeded) and, over a weight budget, **Weight** total/budget. A column with a policy shows a **Policy** button for everyone; board admins can edit the policy from there.
 

@@ -21,7 +21,7 @@ export function BoardPreviewBanner({ preview, onExit }: { preview: BoardPreviewD
       role="status"
       data-testid="board-preview-banner"
       data-layer={preview.deciding_layer}
-      className="mx-4 mt-2 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning-on-tint sm:flex-row sm:items-center sm:justify-between"
+      className="mx-4 mt-2 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning-on-tint min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between"
     >
       <p className="min-w-0">
         <strong className="font-bold">Previewing as {who}.</strong> {columnRulesSentence(preview)}
@@ -32,7 +32,7 @@ export function BoardPreviewBanner({ preview, onExit }: { preview: BoardPreviewD
         ref={exitRef}
         type="button"
         onClick={onExit}
-        className={buttonClasses("secondary", { className: "shrink-0 bg-surface max-sm:min-h-11 max-sm:w-full" })}
+        className={buttonClasses("secondary", { className: "shrink-0 bg-surface max-[599px]:min-h-11 max-[599px]:w-full" })}
       >
         Exit preview
       </button>

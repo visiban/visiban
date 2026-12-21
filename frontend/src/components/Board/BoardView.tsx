@@ -276,7 +276,7 @@ type BoardViewName = "board" | "summary" | "history" | "analytics" | "lens";
 /**
  * The toolbar's tab strip. On a phone it is narrower than its tabs (#2348), so the active tab is scrolled
  * into view when the view changes and a right-edge fade shows that more tabs sit past the edge. The fade is a
- * mask (no color token needed) and only applies below 640px while the strip is scrolled short of its end.
+ * mask (no color token needed) and only applies below 600px while the strip is scrolled short of its end.
  * Every view's toolbar (Board, Summary, full history, Analytics, Lens) renders its tabs through this strip
  * (#2395): each view mounts its own toolbar, so a strip only in the board view never saw the active tab
  * change, and the other views clipped a fifth (Lens) tab with no fade.
@@ -319,8 +319,8 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
       onScroll={measure}
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
-      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:min-w-20 max-sm:scroll-pe-6 ${
-        fade ? "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
+      className={`min-w-0 max-w-full overflow-x-auto max-[599px]:flex-1 max-[599px]:min-w-20 max-[599px]:scroll-pe-6 ${
+        fade ? "max-[599px]:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
       }`}
     >
       {children}
@@ -363,7 +363,7 @@ export function ViewToggle({
     >
       <button
         onClick={() => onChange(val)}
-        className={`text-sm px-3 h-10 max-sm:h-11 max-sm:w-full max-sm:px-1 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
+        className={`text-sm px-3 h-10 max-[599px]:h-11 max-[599px]:w-full max-[599px]:px-1 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
           view === val
             ? "text-fg font-bold border-primary"
             : muted
@@ -388,7 +388,7 @@ export function ViewToggle({
   );
   return (
     // #3126: on phones the tabs split the width equally (Board | Summary | Analytics), so none is ever clipped.
-    <div className="flex w-max items-center gap-1 max-sm:grid max-sm:grid-flow-col max-sm:auto-cols-fr max-sm:w-full max-sm:gap-0">
+    <div className="flex w-max items-center gap-1 max-[599px]:grid max-[599px]:grid-flow-col max-[599px]:auto-cols-fr max-[599px]:w-full max-[599px]:gap-0">
       {btn("Board", "board", "b", undefined, showLens && deemphasizeBoard)}
       {showLens && btn("Lens", "lens", "l")}
       {btn("Summary", "summary", "s")}
@@ -397,7 +397,7 @@ export function ViewToggle({
           `h` still open it. While it is open this marker says where you are: styled like the current tab, after
           the tabs so none of them moves, not a button, and absent on every other view. */}
       {view === "history" && (
-        <span aria-current="page" data-testid="history-location" className="inline-flex items-center text-sm px-3 h-10 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 text-fg font-bold border-primary">
+        <span aria-current="page" data-testid="history-location" className="inline-flex items-center text-sm px-3 h-10 max-[599px]:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 border-b-2 text-fg font-bold border-primary">
           History
         </span>
       )}
@@ -908,7 +908,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     boardPreset.applyPreset(id, same ? "reset" : "apply");
   };
   // Phone width (#2277): one column at a time, no drag.
-  const isPhone = useIsPhoneViewport();
+  const isPhone = useIsPhoneViewport("board");
   const presetPickerRef = useRef<HTMLSpanElement>(null);
   const focusPresetTrigger = useCallback(() => {
     // The View button is visible at every width now, phones included (#3126; before, Filters stood in, #2340).
@@ -4984,7 +4984,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           aria-label="Activity"
           aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
           data-tour-step="history"
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-[899px]:px-0 max-[899px]:w-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-[899px]:px-0 max-[899px]:w-9 max-[599px]:h-11 max-[599px]:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
             drawerOpen ? "text-info-on-tint bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
           }`}
         >
@@ -5007,8 +5007,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #3122: attached to its trigger in the header (8px gap, notch, open tint), left-aligned.
         align="left"
         attached
-        // #3126: on a phone ⋮ opens the shared bottom sheet, with no shortcut hint in its footer.
+        // #3126: on a phone ⋮ opens the shared bottom sheet, with no shortcut hint in its footer. #3253: the sheet
+        // follows the board scope (below 600px), the same check as `isPhone` here, so its items and footer match it.
         phoneSheetTitle="Board actions"
+        phoneScope="board"
         triggerAriaKeyshortcuts={isPhone ? undefined : "."}
         footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
@@ -5036,7 +5038,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         iconOnlyOnPhone={!actionsInHeader}
         // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
-        className={actionsInHeader ? "sm:mr-1" : "sm:mr-1 max-sm:contents"}
+        className={actionsInHeader ? "min-[600px]:mr-1" : "min-[600px]:mr-1 max-[599px]:contents"}
         status={socketStatus}
         lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
@@ -5211,12 +5213,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
-        {/* From 640px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
-        <div data-testid="board-toolbar" className={`min-h-10 sm:min-h-12 sm:[@media(pointer:coarse)]:min-h-14 sm:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:px-4 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
+        {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
+        <div data-testid="board-toolbar" className={`min-h-10 min-[600px]:min-h-12 min-[600px]:[@media(pointer:coarse)]:min-h-14 min-[600px]:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-[599px]:px-4 max-[599px]:gap-x-1 ${tabControls ? "" : "max-[599px]:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
-          <div className="flex-1 max-sm:hidden" />
+          <div className="flex-1 max-[599px]:hidden" />
           {/* On a phone the tab's own controls take a full row under tier 1, so they come last in the DOM too (#2861). */}
           {!isPhone && tabControls}
           {(withTierOne || actionsInHeader) && tierOneRight}
@@ -5255,7 +5257,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           />
         </SectionErrorBoundary>
       </>, (
-        <div className="contents max-sm:block max-sm:w-full">
+        <div className="contents max-[599px]:block max-[599px]:w-full">
               <SectionErrorBoundary section="Lens">
                 <LensToolbar
                   connection={lensConnection}
@@ -5691,7 +5693,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
-          // #3126 (fixes #3079): below 640px the toolbar is an equal-width tab bar, then an action row of labeled
+          // #3126 (fixes #3079): below 600px the toolbar is an equal-width tab bar, then an action row of labeled
           // buttons that each open a bottom sheet (Filters, Lanes, View, then + for admins), the quick filters, and
           // the counts as a caption. Every row wraps; nothing scrolls sideways. Phones never fold the tabs (#2927).
           <>
@@ -5823,7 +5825,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <FilterBarReveal shown={showFilters}>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
-            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0 max-sm:[&_button]:min-h-11">
+            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0 max-[599px]:[&_button]:min-h-11">
               <SavedFilterTabs
                 savedFilters={savedFilters}
                 activeFilterId={activeFilterId}
@@ -5847,8 +5849,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
           {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
               and the hide chevron stays fixed at the right edge, outside the scroller. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-start max-sm:items-center gap-2 flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
-            <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-start max-[599px]:items-center gap-2 flex-nowrap max-[599px]:[&_button]:min-h-11 max-[599px]:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+            <div data-filter-bar-scroll className="contents max-[599px]:flex max-[599px]:items-center max-[599px]:gap-2 max-[599px]:flex-1 max-[599px]:min-w-0 max-[599px]:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
               filters={effectiveFilters}
@@ -5928,10 +5930,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {laneNotice && !laneOrderShown && (
         <div className="flex items-center gap-2 px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
           <span aria-hidden="true" className="min-w-0">{laneNotice}</span>
-          <button type="button" onClick={() => openLaneFilters()} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <button type="button" onClick={() => openLaneFilters()} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-[599px]:min-h-11 max-[599px]:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             Edit lane filters
           </button>
-          <button type="button" aria-label="Dismiss notice" onClick={dismissLaneNotice} className="w-6 h-6 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <button type="button" aria-label="Dismiss notice" onClick={dismissLaneNotice} className="w-6 h-6 max-[599px]:w-11 max-[599px]:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             <span aria-hidden="true">×</span>
           </button>
         </div>
@@ -5950,7 +5952,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               if (!next.laneFilter) delete next.laneFilter;
               setFilters(next);
             }}
-            className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-[599px]:min-h-11 max-[599px]:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Clear lane filters
           </button>
@@ -5978,7 +5980,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <div className="flex-1" />
           <button
             onClick={() => { announceBulk(laneStateMessage(false, board.swimlanes.length)); expandAllSwimlanes(); }}
-            className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-[599px]:min-h-11 max-[599px]:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Expand all swimlanes
           </button>
@@ -6005,7 +6007,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               </>
             )}
           </span>
-          <button onClick={exitFocus} className="ml-auto text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <button onClick={exitFocus} className="ml-auto text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-[599px]:min-h-11 max-[599px]:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             Exit focus
           </button>
         </div>

@@ -200,7 +200,7 @@ describe('Filter panel inline editors (#2694)', () => {
     await openPanel(u)
     await u.click(row(/^Priority/))
     expect(screen.getByRole('checkbox', { name: 'Low' })).toHaveFocus()
-    expect(row(/^Priority/).className).toContain('max-sm:min-h-11')
+    expect(row(/^Priority/).className).toContain('max-[599px]:min-h-11')
     expect(screen.getByRole('checkbox', { name: 'High' }).closest('label')!.className).toContain('max-sm:min-h-11')
   })
 })

@@ -11,7 +11,7 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 **Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a stage split into sub-columns is a **gated stage**.
 
 !!! note "Small screens"
-    Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 640 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)). Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
+    Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)). Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
 
 ## Board creation
 
@@ -64,7 +64,7 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 The header never tucks away.
 
-**On a phone** (below 640px) the header is two lines. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Live shows only its dot. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
+**On a phone** (below 600px wide) a board page's header is two lines; from 600px up it is one row. Other pages keep their one-row header until 640px. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Live shows only its dot. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
 
 Under the header, the phone toolbar is:
 

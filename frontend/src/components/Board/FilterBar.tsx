@@ -565,7 +565,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   const moreRef = useRef<HTMLButtonElement>(null);
   const settled = fit !== null && fit.keys === chipKeys;
   // #2697 — on a phone the whole bar scrolls sideways as one line, so every chip shows and none folds into "+N more".
-  const isPhone = useIsPhoneViewport();
+  const isPhone = useIsPhoneViewport("board");
   const shownCount = settled && !isPhone ? Math.min(fit.count, chipItems.length) : chipItems.length;
   const hiddenChipCount = chipItems.length - shownCount;
   // The first Active row the bar does not show; falls back to the first hidden chip's row when every row has a chip shown.
@@ -594,11 +594,11 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
   return (
     // #2697 — on a phone the two rows become one line (controls, then chips) inside the bar's sideways scroller.
-    <div className="flex flex-col flex-1 min-w-0 max-sm:flex-none max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
+    <div className="flex flex-col flex-1 min-w-0 max-[599px]:flex-none max-[599px]:flex-row max-[599px]:items-center max-[599px]:gap-2 max-[599px]:w-max">
       {/* Row 1: filter controls */}
       {/* #2744 — one line: what does not fit scrolls sideways. Every menu these controls open is portaled; the
           padding keeps focus rings clear of the scroll box. */}
-      <div data-testid="filter-controls-row" className="flex items-center gap-2 flex-nowrap max-sm:flex-nowrap sm:overflow-x-auto sm:-m-1 sm:p-1 sm:[&>*]:shrink-0" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
+      <div data-testid="filter-controls-row" className="flex items-center gap-2 flex-nowrap max-[599px]:flex-nowrap min-[600px]:overflow-x-auto min-[600px]:-m-1 min-[600px]:p-1 min-[600px]:[&>*]:shrink-0" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
         <span className="w-px h-4 bg-surface-active shrink-0" />
 
         {currentUser && (
@@ -637,7 +637,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
         )}
 
         {/* #2744 — the search box gives up room first, so the one line scrolls only when that is not enough. */}
-        <div className="flex flex-col shrink-0 w-36 sm:!shrink sm:min-w-24">
+        <div className="flex flex-col shrink-0 w-36 min-[600px]:!shrink min-[600px]:min-w-24">
           <div className="relative min-w-0">
             <input
               ref={searchRef}
@@ -853,9 +853,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
       {/* Row 2: active filter chips (only when at least one chip exists). The
           status beside them is always mounted so its text is announced (#2205). */}
-      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5 max-sm:mt-0" : ""}`} data-testid="filter-chip-row">
+      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5 max-[599px]:mt-0" : ""}`} data-testid="filter-chip-row">
         {chipItems.length > 0 && (
-          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0 max-sm:overflow-visible max-sm:flex-none">
+          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0 max-[599px]:overflow-visible max-[599px]:flex-none">
             {chipItems.slice(0, shownCount).map((item) => (
               <span key={item.key} data-chip-item className="inline-flex items-center gap-1.5 shrink-0">{item.node}</span>
             ))}
@@ -921,7 +921,7 @@ function ReadOnlyFilterBox({ definition, text, onEdit, editing = false }: { defi
       data-chip-field={definition.name}
       title={title}
       onClick={(e) => onEdit(e.currentTarget)}
-      className={`${box} max-sm:min-h-11 truncate text-left cursor-pointer hover:border-line-emphasis focus:ring-offset-1 focus:ring-offset-sunken`}
+      className={`${box} max-[599px]:min-h-11 truncate text-left cursor-pointer hover:border-line-emphasis focus:ring-offset-1 focus:ring-offset-sunken`}
       style={width}
     >
       {text}
@@ -937,7 +937,7 @@ function ReadOnlyFilterBox({ definition, text, onEdit, editing = false }: { defi
 function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
   return (
     <label className="inline-flex items-center gap-1 shrink-0">
-      <span className="text-xs text-fg-muted max-w-[12ch] max-sm:max-w-[8ch] truncate" title={name}>{name}</span>
+      <span className="text-xs text-fg-muted max-w-[12ch] max-[599px]:max-w-[8ch] truncate" title={name}>{name}</span>
       {children}
     </label>
   );

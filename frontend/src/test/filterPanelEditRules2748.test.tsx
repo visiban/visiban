@@ -47,7 +47,7 @@ describe('Filter panel Lanes row Edit rules (#2748)', () => {
     const { onOpenLaneFilters } = setup()
     await openPanel()
     const btn = editRules()
-    expect(btn).toHaveClass('max-sm:min-h-11')
+    expect(btn).toHaveClass('max-[599px]:min-h-11')
     expect(btn).toHaveAttribute('aria-haspopup', 'dialog')
     expect(btn).toHaveAttribute('aria-expanded', 'false')
     expect(btn.parentElement).toContainElement(screen.getByRole('button', { name: /^Lane filters/ }))

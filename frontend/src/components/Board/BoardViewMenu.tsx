@@ -60,7 +60,7 @@ interface Props {
   cardFieldNames?: string[];
   onChangeCardFields?: () => void;
   /**
-   * #3126 — below 640px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
+   * #3126 — below 600px View is its own labeled button (no icon, the child-board badge kept) and the panel is a bottom
    * sheet: grab handle, "View" title, Close, 44px rows, no shortcut hints. Supersedes the Filters handoff on the board.
    */
   phone?: boolean;
@@ -267,7 +267,7 @@ export default function BoardViewMenu(props: Props) {
       style={phone || !anchor ? undefined : { position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN) }}
       className={phone
         ? `${PHONE_SHEET_PANEL} space-y-3 text-sm [&_button]:min-h-11 [&_label]:min-h-11`
-        : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-sm:[&_button]:min-h-11"}
+        : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg p-3 space-y-3 overflow-y-auto max-[599px]:[&_button]:min-h-11"}
     >
       {phone
         ? <PhoneSheetHeader titleId={`${panelId}-title`} title="View" onClose={() => { close(); returnFocusRef.current?.focus(); }} />
@@ -275,7 +275,7 @@ export default function BoardViewMenu(props: Props) {
 
       {props.columnRules && (
         <div data-testid="view-menu-column-rules">
-          <label className={`flex items-center justify-between gap-2 text-sm text-fg max-sm:min-h-11 ${props.columnRules.locked ? "" : "cursor-pointer"}`}>
+          <label className={`flex items-center justify-between gap-2 text-sm text-fg max-[599px]:min-h-11 ${props.columnRules.locked ? "" : "cursor-pointer"}`}>
             Show column rules
             {/* aria-disabled, not disabled, when the board's lock decides: the box stays in the tab order so a
                 keyboard user reaches it and hears the hint saying why it cannot change. */}
@@ -361,7 +361,7 @@ export default function BoardViewMenu(props: Props) {
       {props.onShowSubColumnsChange && (
         // A checkbox, as the reference menu draws it (#2388). The whole row is the target
         // (44px on phone): the label forwards its click to the box.
-        <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-sm:min-h-11">
+        <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-[599px]:min-h-11">
           Show sub-columns
           <input
             type="checkbox"
@@ -396,7 +396,7 @@ export default function BoardViewMenu(props: Props) {
           <button
             type="button"
             onClick={() => { close(); props.onChangeCardFields?.(); }}
-            className="shrink-0 inline-flex items-center px-1 text-xs text-info underline hover:no-underline rounded max-sm:min-w-11 max-sm:justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="shrink-0 inline-flex items-center px-1 text-xs text-info underline hover:no-underline rounded max-[599px]:min-w-11 max-[599px]:justify-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Change
           </button>
@@ -426,26 +426,26 @@ export default function BoardViewMenu(props: Props) {
         // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
         // "View · 4 child boards" in the full form, "View 4 child boards" in the badge form (sr-only words after the count).
         data-testid="view-menu-trigger"
-        className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-[599px]:h-11 max-[599px]:min-w-11 max-[599px]:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
         }`}
       >
         {/* #3126: on phones a labeled button with no icon; before, icon-only (#2333). */}
         {!phone && props.icon}
-        <span className={phone ? undefined : "max-sm:sr-only"}>View</span>
+        <span className={phone ? undefined : "max-[599px]:sr-only"}>View</span>
         {hint && (
           // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
           // never the active-filter tint).
           <>
-            <span data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-sm:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
-            <span data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-sm:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
+            <span data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-[599px]:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
+            <span data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-[599px]:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
               <ChildBoardGlyph />
               {hint.count != null && hint.count}
               <span className="sr-only">{hint.count == null ? "Child boards" : ` ${hint.count === 1 ? "child board" : "child boards"}`}</span>
             </span>
           </>
         )}
-        {!phone && <svg className="w-3 h-3 max-sm:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        {!phone && <svg className="w-3 h-3 max-[599px]:hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>}
       </button>

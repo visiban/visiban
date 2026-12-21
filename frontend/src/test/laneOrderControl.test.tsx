@@ -220,4 +220,26 @@ describe('LaneOrderControl (#2698)', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
     expect(box.getAttribute('aria-activedescendant')).toMatch(/opt-name$/)
   })
+
+  it('follows the board phone scope: a popover at 600-639px, the sheet below 600px (#3253)', async () => {
+    // The REAL useIsPhoneViewport, so this pins the "board" scope (laneOrderPhone2702 mocks the hook).
+    const orig = window.matchMedia
+    const at = (matching: string[]) => {
+      window.matchMedia = ((q: string) => ({ matches: matching.includes(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
+    }
+    const user = userEvent.setup()
+    try {
+      at(['(max-width: 639px)'])
+      const mid = renderAt('/b/1')
+      await user.click(screen.getByRole('button', { name: /^Lanes: Board order/ }))
+      expect(screen.getByRole('dialog', { name: 'Lane order' })).toHaveAttribute('data-variant', 'popover')
+      mid.unmount()
+      at(['(max-width: 639px)', '(max-width: 599px)'])
+      renderAt('/b/1')
+      await user.click(screen.getByRole('button', { name: /^Lanes: Board order/ }))
+      expect(screen.getByRole('dialog', { name: 'Lane order' })).toHaveAttribute('data-variant', 'sheet')
+    } finally {
+      window.matchMedia = orig
+    }
+  })
 })

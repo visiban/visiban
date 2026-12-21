@@ -258,11 +258,20 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     expect(box).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
     // Below 640px the switch lives in Board actions, so the sentence names that instead.
     const orig = window.matchMedia
-    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width: 639px'), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
+    window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
     try {
       const phone = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
       expect(phone.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with Board actions › Show column rules\./)
       phone.unmount()
+    } finally {
+      window.matchMedia = orig
+    }
+    // 600-639px: the app scope is phone but the board toolbar is not, so View still holds the switch (#3253).
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
+    try {
+      const mid = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
+      expect(mid.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
+      mid.unmount()
     } finally {
       window.matchMedia = orig
     }

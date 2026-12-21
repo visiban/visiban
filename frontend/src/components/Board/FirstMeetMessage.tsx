@@ -48,7 +48,7 @@ export function FirstMeetTip({ text, onDismiss, className = "mt-1.5", style }: {
 
 /**
  * The member line names the menu path the viewer actually has: the switch is View › Show column rules on a desktop
- * and Board actions › Show column rules below 640px, where BoardChromeMenu (View) never renders (#3233).
+ * and Board actions › Show column rules below 600px (the board toolbar's phone width, #3253), where BoardChromeMenu (View) never renders (#3233).
  */
 const upgradeLineMemberText = (phone: boolean) =>
   `Column rules now show when they apply. Show them all the time: ${phone ? "Board actions" : "View"} › Show column rules.`;
@@ -82,7 +82,7 @@ export function UpgradeLine({ admin, onDismiss, onShowEverything, onPreview, onO
 }) {
   const linked = admin && onPreview && onOpenSettings;
   // Phone or touch: the two actions leave the sentence for a row of 44px buttons (an inline box's padding is no target).
-  const phone = useIsPhoneViewport();
+  const phone = useIsPhoneViewport("board");
   const coarse = useCoarsePointer();
   const stacked = phone || coarse;
   return (

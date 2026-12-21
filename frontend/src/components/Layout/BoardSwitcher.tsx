@@ -26,7 +26,9 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
 }) {
   const data = useShellNavData();
   const navigate = useNavigate();
-  const isPhone = useIsPhoneViewport();
+  // #3253: the switcher is drawn only in a board page's header, which goes phone below 600px (Navbar's board scope),
+  // so the sheet and the trigger's phone styling (`max-[599px]:`) flip with it, never at 640px.
+  const isPhone = useIsPhoneViewport("board");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -129,10 +131,10 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-haspopup="dialog"
         aria-expanded={open}
         style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
-        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:max-w-none max-sm:w-full max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:text-left max-sm:text-base [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
+        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-[599px]:max-w-none max-[599px]:w-full max-[599px]:h-auto max-[599px]:min-h-11 max-[599px]:py-1 max-[599px]:text-left max-[599px]:text-base [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
         {/* #3126 (fixes #3079): on a phone the name wraps to two lines and clamps; the full name stays the accessible name. */}
-        <span ref={nameRef} data-testid="board-name-text" className="truncate max-sm:whitespace-normal max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] max-sm:leading-tight">{board.name}</span>
+        <span ref={nameRef} data-testid="board-name-text" className="truncate max-[599px]:whitespace-normal max-[599px]:line-clamp-2 max-[599px]:[overflow-wrap:anywhere] max-[599px]:leading-tight">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
       {open && createPortal(
@@ -170,7 +172,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onInputKey}
-                className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 px-3 text-sm rounded-md bg-sunken border border-line-strong text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="w-full h-9 max-[599px]:h-11 [@media(pointer:coarse)]:min-h-11 px-3 text-sm rounded-md bg-sunken border border-line-strong text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
             </div>
             <div id={listId} role="listbox" aria-label="Boards" className="flex-1 overflow-y-auto py-1">
@@ -199,7 +201,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(o.id); }
                         }}
                         onMouseEnter={() => setActive(i)}
-                        className={`flex items-center gap-2.5 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
+                        className={`flex items-center gap-2.5 min-h-9 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
                           i === active ? "bg-surface-hover text-fg" : "text-fg-secondary"
                         }`}
                       >
@@ -227,7 +229,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
               )}
             </div>
             <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-line text-xs text-fg-tertiary">
-              <span className="max-sm:hidden">↑↓ move · Enter open · Esc close</span>
+              <span className="max-[599px]:hidden">↑↓ move · Enter open · Esc close</span>
               <span>{palette} for everything</span>
             </div>
           </div>

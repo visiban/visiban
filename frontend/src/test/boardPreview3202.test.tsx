@@ -181,3 +181,14 @@ describe("PreviewAsDialog", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The preview didn't start. Try again."));
   });
 });
+
+describe("BoardPreviewBanner phone scope (#3253)", () => {
+  it("stacks and widens its Exit button below 600px, the board scope, never at Tailwind's sm", () => {
+    const { container } = render(<BoardPreviewBanner preview={descriptor()} onExit={() => {}} />);
+    const html = container.innerHTML;
+    expect(html).toMatch(/min-\[600px\]:flex-row/);
+    expect(html).toMatch(/max-\[599px\]:w-full/);
+    // The banner's own layout; buttonClasses' shared 44px tap target (max-sm:h-11) is app-wide and only enlarges it.
+    expect(html).not.toMatch(/(^|\s)sm:flex-row|max-sm:w-full|max-sm:min-h-11/);
+  });
+});

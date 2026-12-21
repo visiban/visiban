@@ -189,7 +189,7 @@ describe('toolbar controls (#1850)', () => {
     expect(name).toBeVisible()
     expect(name).toHaveAttribute('title', 'Owner')
     expect(name.className).not.toContain('sr-only')
-    expect(name.className).toContain('max-sm:max-w-')
+    expect(name.className).toContain('max-[599px]:max-w-')
   })
 
   it('picking one field from "+ Custom fields" focuses its new input', async () => {
