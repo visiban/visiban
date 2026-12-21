@@ -18,6 +18,14 @@ import type {
   BoardUser,
   Board,
   Card,
+  CardChildrenRollupVisible,
+  CardParentVisible,
+  ChildrenView,
+  ChildrenViewChild,
+  FlowAttentionItem,
+  FlowCard,
+  FlowOverview,
+  FlowParents,
   CardChecklistItem,
   CardComment,
   CardMovement,
@@ -241,8 +249,8 @@ const CARD_SPECS: CardSpec[] = [
   { id: 16, column: 1, lane: 5, title: 'Contract amendment', description: 'Add the EMEA data-residency addendum.', priority: 'medium', assignee: PRIYA, labels: [5], due: 10, weight: 1, checklist: [0, 0], idleDays: 0 },
 ]
 
-function buildCard(spec: CardSpec): Card {
-  const position = CARD_SPECS.filter((c) => c.column === spec.column && c.lane === spec.lane && c.id < spec.id).length
+function buildCard(spec: CardSpec, siblings: CardSpec[] = CARD_SPECS, labels: Label[] = LABELS): Card {
+  const position = siblings.filter((c) => c.column === spec.column && c.lane === spec.lane && c.id < spec.id).length
   return {
     id: spec.id,
     uid: `crd${String(spec.id).padStart(8, '0')}`,
@@ -252,7 +260,7 @@ function buildCard(spec: CardSpec): Card {
     description: spec.description,
     priority: spec.priority,
     assignee: spec.assignee,
-    labels: spec.labels.map((i) => LABELS[i - 1]),
+    labels: spec.labels.map((i) => labels[i - 1]),
     due_date: spec.due === null ? null : dateIn(spec.due),
     weight: spec.weight,
     position,
@@ -277,7 +285,102 @@ function buildCard(spec: CardSpec): Card {
   }
 }
 
-export const CARDS: Card[] = CARD_SPECS.map(buildCard)
+// ---------------------------------------------------------------------------
+// The account pipeline (shots 07, 08): account → opportunity → execution
+// ---------------------------------------------------------------------------
+//
+// The 1.3 entity model: each customer account is a swimlane on the Account Pipeline
+// board, each card there is an opportunity, and an opportunity's execution work is
+// the child cards on the Customer Onboarding Pipeline board above (#1104, #2210, #2370).
+
+export const PIPELINE_ID = 201
+
+export const PIPELINE_COLUMNS: Column[] = [
+  col(11, 'Discovery', 0, '#6B7280'),
+  col(12, 'Proposal', 1, '#3B82F6'),
+  col(13, 'Negotiation', 2, '#8B5CF6'),
+  col(14, 'Delivery', 3, '#F59E0B', { wip_limit: 6 }),
+  col(15, 'Live', 4, '#22C55E', { allow_card_creation: false, is_done: true }),
+]
+
+/** The same five customer accounts, one swimlane each on the pipeline board. */
+export const PIPELINE_SWIMLANES: Swimlane[] = SWIMLANES.map((s) =>
+  lane(s.id + 10, s.name, s.position, s.color, s.contact_email ?? ''),
+)
+
+export const PIPELINE_LABELS: Label[] = [lbl(21, 'Expansion', '#10B981'), lbl(22, 'New logo', '#3B82F6'), lbl(23, 'Renewal', '#8B5CF6')]
+
+/** Opportunities. `children` are ids of execution cards on the onboarding board. */
+const OPPORTUNITY_SPECS: (CardSpec & { children: number[] })[] = [
+  { id: 211, column: 15, lane: 11, title: 'Tenant foundation', description: 'Landing zone, regions, and base network for Northwind.', priority: 'medium', assignee: MARCUS, labels: [2], due: null, weight: 3, checklist: [0, 0], idleDays: 18, children: [1] },
+  { id: 201, column: 14, lane: 11, title: 'Cloud platform migration', description: 'Move Northwind\'s ERP and identity stack to the managed platform.', priority: 'high', assignee: PRIYA, labels: [1], due: 30, weight: 13, checklist: [0, 0], idleDays: 20, children: [2, 3] },
+  { id: 202, column: 12, lane: 11, title: 'Analytics add-on', description: 'Self-service reporting for the Northwind finance team.', priority: 'medium', assignee: MARCUS, labels: [1], due: 21, weight: 5, checklist: [0, 0], idleDays: 4, children: [] },
+  { id: 203, column: 14, lane: 12, title: 'Logistics visibility suite', description: 'Fleet telemetry, dispatch dashboards, and carrier integrations.', priority: 'high', assignee: TOMAS, labels: [2], due: 45, weight: 13, checklist: [0, 0], idleDays: 25, children: [4, 5, 6] },
+  { id: 204, column: 11, lane: 12, title: 'Cold-chain monitoring', description: 'Temperature sensors for the refrigerated fleet.', priority: 'low', assignee: AIKO, labels: [1], due: null, weight: 3, checklist: [0, 0], idleDays: 2, children: [] },
+  { id: 205, column: 14, lane: 13, title: 'Patient platform modernization', description: 'Security review, portal SSO, clinician training, and audit export.', priority: 'urgent', assignee: PRIYA, labels: [3], due: 20, weight: 13, checklist: [0, 0], idleDays: 15, children: [7, 8, 9, 10] },
+  { id: 206, column: 13, lane: 13, title: 'Telehealth expansion', description: 'Video visits for 12 additional clinics.', priority: 'high', assignee: ELENA, labels: [1], due: 14, weight: 8, checklist: [0, 0], idleDays: 6, children: [] },
+  { id: 212, column: 15, lane: 14, title: 'Storefront replatform', description: 'Regional storefronts on the managed platform.', priority: 'medium', assignee: TOMAS, labels: [2], due: null, weight: 5, checklist: [0, 0], idleDays: 4, children: [11] },
+  { id: 207, column: 14, lane: 14, title: 'Holiday peak readiness', description: 'Inventory sync and autoscaling headroom before the holiday peak.', priority: 'high', assignee: TOMAS, labels: [1], due: 35, weight: 8, checklist: [0, 0], idleDays: 10, children: [12, 13] },
+  { id: 208, column: 11, lane: 14, title: 'Loyalty data platform', description: 'Unify loyalty and point-of-sale data.', priority: 'medium', assignee: MARCUS, labels: [1], due: null, weight: 5, checklist: [0, 0], idleDays: 1, children: [] },
+  { id: 209, column: 14, lane: 15, title: 'Reseller partner portal', description: 'Portal, reseller import, and contract amendment.', priority: 'high', assignee: AIKO, labels: [2], due: 40, weight: 8, checklist: [0, 0], idleDays: 5, children: [14, 15, 16] },
+  { id: 210, column: 13, lane: 15, title: 'EMEA data residency', description: 'EU-hosted tenant for the EMEA resellers.', priority: 'medium', assignee: PRIYA, labels: [3], due: 12, weight: 5, checklist: [0, 0], idleDays: 3, children: [] },
+]
+
+/** A child's state in the rollups: the onboarding board's Live is done, Intake is to do. */
+function childState(spec: CardSpec): 'todo' | 'doing' | 'blocked' | 'done' {
+  if (spec.column === 5) return 'done'
+  if ((spec.blockers ?? 0) > 0) return 'blocked'
+  return spec.column === 1 ? 'todo' : 'doing'
+}
+
+const specOf = (id: number) => CARD_SPECS.find((c) => c.id === id) as CardSpec
+
+function rollupOf(children: number[]): CardChildrenRollupVisible {
+  const states = children.map((id) => childState(specOf(id)))
+  const count = (s: string) => states.filter((x) => x === s).length
+  const lastIdle = Math.min(...children.map((id) => specOf(id).idleDays))
+  return {
+    visible: true,
+    total: children.length,
+    done: count('done'),
+    doing: count('doing'),
+    todo: count('todo'),
+    blocked: count('blocked'),
+    last_moved_at: children.length ? ago(lastIdle * DAY) : null,
+  }
+}
+
+export const OPPORTUNITIES: Card[] = OPPORTUNITY_SPECS.map((spec) => ({
+  ...buildCard(spec, OPPORTUNITY_SPECS, PIPELINE_LABELS),
+  parent: null,
+  children_rollup: rollupOf(spec.children),
+}))
+
+const parentOf = (childId: number) => OPPORTUNITY_SPECS.find((o) => o.children.includes(childId))
+
+export const CARDS: Card[] = CARD_SPECS.map((s) => {
+  const opp = parentOf(s.id)
+  const oppColumn = opp && PIPELINE_COLUMNS.find((c) => c.id === opp.column)
+  const oppLane = opp && PIPELINE_SWIMLANES.find((l) => l.id === opp.lane)
+  const parent: CardParentVisible | null = opp && oppColumn && oppLane
+    ? {
+        hidden: false,
+        id: opp.id,
+        title: opp.title,
+        board_id: PIPELINE_ID,
+        board_name: 'Account Pipeline',
+        column_id: oppColumn.id,
+        column_name: oppColumn.name,
+        swimlane_id: oppLane.id,
+        swimlane_name: oppLane.name,
+        archived: false,
+        board_parent_name_singular: 'Opportunity',
+        siblings_total: opp.children.length,
+        siblings_done: opp.children.filter((id) => childState(specOf(id)) === 'done').length,
+      }
+    : null
+  return { ...buildCard(s), parent }
+})
 
 /** The card whose drawer is shown in shot 03. */
 export const DETAIL_CARD = CARDS.find((c) => c.id === 2) as Card
@@ -495,6 +598,10 @@ export const BOARDS: Board[] = [
   boardItem(BOARD_ID, 'Customer Onboarding Pipeline', 'Every customer account moves through the same five stages.', {
     group: 1, group_name: 'Client Delivery', card_count: CARDS.length, archived_card_count: 4, is_starred: true,
   }),
+  boardItem(PIPELINE_ID, 'Account Pipeline', 'Every opportunity, by customer account, from discovery to live.', {
+    group: 1, group_name: 'Client Delivery', card_count: OPPORTUNITIES.length, member_count: 5, is_starred: true,
+    cards_can_have_children: true, default_child_board: BOARD_ID, parent_name_singular: 'Opportunity', parent_name_plural: 'Opportunities',
+  }),
   boardItem(102, 'Renewals and Expansions', 'Annual renewals, by account owner.', {
     group: 1, group_name: 'Client Delivery', card_count: 23, member_count: 4, is_starred: true,
   }),
@@ -702,4 +809,338 @@ export const EMAIL_SETTINGS: SiteEmailSettings = {
   effective_port: 587,
   effective_from_email: 'no-reply@meridiancloud.example',
   effective_use_tls: true,
+}
+
+// ---------------------------------------------------------------------------
+// Account pipeline board (shots 07, 08)
+// ---------------------------------------------------------------------------
+
+export const PIPELINE_FULL: BoardFull = {
+  ...BOARD_FULL,
+  id: PIPELINE_ID,
+  uid: 'bd201pipelne',
+  name: 'Account Pipeline',
+  description: 'Every opportunity, by customer account, from discovery to live.',
+  columns: PIPELINE_COLUMNS,
+  swimlanes: PIPELINE_SWIMLANES,
+  cards: OPPORTUNITIES,
+  labels: PIPELINE_LABELS,
+  cards_can_have_children: true,
+  default_child_board: BOARD_ID,
+  parent_name_singular: 'Opportunity',
+  parent_name_plural: 'Opportunities',
+  share_token: null,
+  share_token_expires_at: null,
+  share_link_active: false,
+  archived_card_count: 0,
+}
+
+const childOf = (id: number): ChildrenViewChild => {
+  const card = CARDS.find((c) => c.id === id) as Card
+  const state = childState(specOf(id))
+  return {
+    id,
+    title: card.title,
+    column_id: card.column,
+    swimlane_id: card.swimlane,
+    position: card.position,
+    state,
+    assignee: card.assignee,
+    blocked: state === 'blocked',
+    blocked_at: state === 'blocked' ? ago(4 * DAY) : null,
+    blocked_reason: state === 'blocked' ? 'Waiting on customer ERP credentials' : null,
+    planned: false,
+  }
+}
+
+const parentRows = OPPORTUNITY_SPECS.filter((o) => o.children.length > 0)
+
+/** `GET /boards/201/children-view/`: the opportunities' execution cards, by account. */
+export const PIPELINE_CHILDREN_VIEW: ChildrenView = (() => {
+  const rows = PIPELINE_SWIMLANES.flatMap((l) => parentRows.filter((o) => o.lane === l.id)).map((o) => {
+    const rollup = rollupOf(o.children)
+    const in_progress = rollup.total - rollup.done
+    const column = PIPELINE_COLUMNS.find((c) => c.id === o.column) as Column
+    return {
+      id: o.id,
+      title: o.title,
+      swimlane_id: o.lane,
+      column_id: o.column,
+      column_name: column.name,
+      assignee: o.assignee,
+      rollup,
+      in_progress,
+      folded: in_progress === 0,
+      planned: 0,
+      planned_only: false,
+      child_board_id: BOARD_ID,
+      children: o.children.map(childOf),
+    }
+  })
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+  const lanes = PIPELINE_SWIMLANES.map((l) => {
+    const mine = rows.filter((r) => r.swimlane_id === l.id)
+    const r = mine.map((x) => x.rollup)
+    const idle = mine.flatMap((x) => x.children.map((c) => specOf(c.id).idleDays))
+    return {
+      id: l.id,
+      name: l.name,
+      position: l.position,
+      parents: mine.length,
+      child_boards: 1,
+      total: sum(r.map((x) => x.total)),
+      in_progress: sum(mine.map((x) => x.in_progress)),
+      blocked: sum(r.map((x) => x.blocked)),
+      hidden: 0,
+      planned: 0,
+      done: sum(r.map((x) => x.done)),
+      doing: sum(r.map((x) => x.doing)),
+      todo: sum(r.map((x) => x.todo)),
+      folded: mine.filter((x) => x.folded).length,
+      planned_only: 0,
+      last_moved_at: idle.length ? ago(Math.min(...idle) * DAY) : null,
+    }
+  })
+  return {
+    board_total: {
+      in_progress: sum(lanes.map((l) => l.in_progress)),
+      total: sum(lanes.map((l) => l.total)),
+      blocked: sum(lanes.map((l) => l.blocked)),
+      hidden: 0,
+      planned: 0,
+    },
+    lanes,
+    rows,
+    child_boards: [{
+      id: BOARD_ID,
+      name: BOARD_FULL.name,
+      role: 'admin',
+      enforce_wip_limits: true,
+      enforce_wip_hard: false,
+      columns: COLUMNS.map((c) => ({
+        id: c.id, name: c.name, color: c.color, wip_limit: c.wip_limit, is_done: c.is_done,
+        card_count: CARDS.filter((x) => x.column === c.id).length,
+      })),
+    }],
+    next_cursor: null,
+  }
+})()
+
+// ---------------------------------------------------------------------------
+// Analytics on the onboarding board (shots 09-11): flow metrics, no forecasting
+// ---------------------------------------------------------------------------
+//
+// The last 90 days: 38 projects finished, the current cards still in progress.
+// Percentiles are computed from the samples, so every number on screen agrees.
+
+const PROJECT_KINDS = [
+  'SSO rollout', 'Data migration', 'Security review', 'Admin training', 'Reporting dashboards',
+  'API integration', 'Go-live cutover', 'Backup policy', 'Network peering', 'Access review',
+]
+
+const flowCardOf = (c: Card): FlowCard => ({
+  uid: c.uid, id: c.id, title: c.title, archived: false, assignee: c.assignee,
+  swimlane: { id: c.swimlane, name: (SWIMLANES.find((s) => s.id === c.swimlane) as Swimlane).name },
+})
+
+/** Finished projects, oldest first; archived once live, as the board's archive count says. */
+const FINISHED = Array.from({ length: 38 }, (_, n) => {
+  const laneRow = SWIMLANES[(n * 3) % SWIMLANES.length]
+  const id = 500 + n
+  const card: FlowCard = {
+    uid: `crd${String(id).padStart(8, '0')}`,
+    id,
+    title: `${PROJECT_KINDS[(n * 7) % PROJECT_KINDS.length]}`,
+    archived: true,
+    assignee: TEAM[n % TEAM.length],
+    swimlane: { id: laneRow.id, name: laneRow.name },
+  }
+  // A spread of 4 to 23 days, a few long ones; deterministic.
+  const days = 4 + ((n * 11) % 13) + (n % 4 === 0 ? 6.5 : 0) + (n % 7) * 0.3
+  // Roughly every two days, unevenly, so weekly throughput varies.
+  const endDaysAgo = 88 - n * 2.25 + (((n * 5) % 7) - 3) * 0.9
+  return { card, days: Math.round(days * 10) / 10, end: endDaysAgo, start: endDaysAgo + days }
+})
+
+/** Nearest-rank percentile of a sorted list. */
+function pct(sorted: number[], p: number): number {
+  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)]
+}
+const SORTED_DAYS = FINISHED.map((f) => f.days).sort((a, b) => a - b)
+const CYCLE_PCT = { p50: pct(SORTED_DAYS, 50), p85: pct(SORTED_DAYS, 85), p95: pct(SORTED_DAYS, 95) }
+
+/** In-progress age in days for the cards past Intake. */
+const WIP_AGE: Record<number, number> = { 2: 13, 3: 19, 5: 9, 6: 4, 7: 16, 8: 22.5, 9: 5, 12: 8, 14: 6 }
+const IN_PROGRESS = CARDS.filter((c) => WIP_AGE[c.id] !== undefined)
+
+const BLOCK_REASON = 'Waiting on customer ERP credentials'
+
+const attentionItem = (c: Card, reasons: FlowAttentionItem['reasons']): FlowAttentionItem => {
+  const idle = specOf(c.id).idleDays
+  return {
+    card_uid: c.uid,
+    column_uid: (COLUMNS.find((x) => x.id === c.column) as Column).uid,
+    swimlane_id: c.swimlane,
+    age_days: WIP_AGE[c.id],
+    blocked_days: reasons.includes('blocked') ? 4 : 0,
+    unmoved_days: idle,
+    column_age_days: idle,
+    stale_threshold_days: 5,
+    reasons,
+    block_reason: reasons.includes('blocked') ? BLOCK_REASON : null,
+  }
+}
+
+const WEEKS = 12
+const weekStart = (i: number) => (WEEKS - i) * 7 + 1
+
+export const FLOW_OVERVIEW: FlowOverview = (() => {
+  const cards = [...FINISHED.map((f) => f.card), ...IN_PROGRESS.map(flowCardOf)]
+  const uid = (id: number) => (COLUMNS.find((c) => c.id === id) as Column).uid
+  const throughputSamples = Array.from({ length: WEEKS }, (_, i) => {
+    const from = weekStart(i)
+    const inWeek = FINISHED.filter((f) => f.end <= from && f.end > from - 7)
+    return {
+      start: dateIn(-from),
+      count: inWeek.length,
+      card_uids: inWeek.map((f) => f.card.uid),
+      started: FINISHED.filter((f) => f.start <= from && f.start > from - 7).length + (i === WEEKS - 1 ? 2 : 0),
+    }
+  })
+  const total = throughputSamples.reduce((a, s) => a + s.count, 0)
+  const weekly = throughputSamples.map((s) => s.count).sort((a, b) => a - b)
+  // Cards at the end of each day; Customer Review fills up over the period (the bottleneck).
+  const days = Array.from({ length: 90 }, (_, n) => {
+    const daysAgo = 90 - n
+    const finishedBefore = FINISHED.filter((f) => f.end > daysAgo).length
+    // The last day matches the board as it is now.
+    const now = (id: number) => CARDS.filter((c) => c.column === id).length
+    if (n === 89) {
+      return { date: dateIn(-daysAgo), counts: Object.fromEntries(COLUMNS.map((c) => [c.uid, c.is_done ? 12 + finishedBefore : now(c.id)])) }
+    }
+    return {
+      date: dateIn(-daysAgo),
+      counts: {
+        [uid(1)]: 3 + (n % 4 === 0 ? 1 : 0),
+        [uid(2)]: 3 - (n % 9 === 0 ? 1 : 0),
+        [uid(3)]: 4 + (n % 6 < 2 ? 1 : 0),
+        [uid(4)]: 1 + Math.floor(n / 30),
+        [uid(5)]: 12 + finishedBefore,
+      },
+    }
+  })
+  const first = days[0].counts
+  const last = days[days.length - 1].counts
+  // Every finished project passed through every column, so each band's `left` is the 38
+  // completions and `entered` adds the band's growth (end - start = entered - left).
+  const flowCol = (c: Column) => {
+    const s = first[c.uid]
+    const e = last[c.uid]
+    const left = c.is_done ? 0 : FINISHED.length
+    const entered = left + e - s
+    return {
+      column_uid: c.uid, column_name: c.name, is_done: c.is_done, start_count: s, end_count: e,
+      entered, left, entered_per_week: (entered * 7) / 89, left_per_week: (left * 7) / 89,
+    }
+  }
+  const notDone = COLUMNS.filter((c) => !c.is_done)
+  const dwellP50: Record<number, number> = { 1: 1.6, 2: 2.2, 3: 3.4, 4: 4.9 }
+  return {
+    cycle_time: {
+      definition: 'the time from a first pull until the first done entry.',
+      sample_size: FINISHED.length,
+      excluded_incomplete_history: 0,
+      percentiles: CYCLE_PCT,
+      samples: FINISHED.map((f) => ({
+        card_uid: f.card.uid, value_days: f.days, start: ago(f.start * DAY), end: ago(f.end * DAY), reopened: false,
+      })),
+      cards,
+    },
+    throughput: {
+      definition: 'the number of cards whose first entry into a done column falls in a period.',
+      period: 'week',
+      total,
+      completed_in_range: FINISHED.length,
+      median: pct(weekly, 50),
+      samples: throughputSamples,
+      cards,
+    },
+    cumulative_flow: {
+      definition: 'for each day, the number of cards in each column at the end of that day.',
+      columns: COLUMNS.map(flowCol),
+      days,
+      bottleneck_column_uid: uid(4),
+      completed: FINISHED.length,
+      completed_per_week: (FINISHED.length * 7) / 89,
+    },
+    wip_age: {
+      definition: 'how long an in-progress card has been in progress.',
+      sample_size: IN_PROGRESS.length,
+      excluded_incomplete_history: 0,
+      cycle_time_percentiles: CYCLE_PCT,
+      columns: notDone.map((c) => ({ column_uid: c.uid, column_name: c.name, wip_count: CARDS.filter((x) => x.column === c.id).length })),
+      samples: IN_PROGRESS.map((c) => {
+        const age = WIP_AGE[c.id]
+        const here = Math.min(specOf(c.id).idleDays, age)
+        const earlier = COLUMNS.filter((x) => x.id > 1 && x.id < c.column)
+        const share = earlier.length ? (age - here) / earlier.length : 0
+        return {
+          card_uid: c.uid,
+          column_uid: uid(c.column),
+          value_days: age,
+          start: ago(age * DAY),
+          dwell_by_column: [
+            ...earlier.map((x) => ({ column_uid: x.uid, value_days: share })),
+            { column_uid: uid(c.column), value_days: earlier.length ? here : age },
+          ],
+          is_blocked: c.is_blocked,
+          blocked_days: c.is_blocked ? 4 : 0,
+        }
+      }),
+      cards,
+    },
+    dwell: {
+      definition: 'completed time in each column.',
+      sample_size: FINISHED.length,
+      excluded_incomplete_history: 0,
+      columns: notDone.map((c) => ({
+        column_uid: c.uid, column_name: c.name, sample_size: FINISHED.length,
+        percentiles: { p50: dwellP50[c.id], p85: Math.round(dwellP50[c.id] * 19) / 10, p95: Math.round(dwellP50[c.id] * 27) / 10 },
+      })),
+    },
+    blocked: {
+      definition: 'manual blocks that overlapped the period.',
+      total: { days: 23.5, blocks: 9 },
+      blocked_now: CARDS.filter((c) => c.is_blocked).length,
+      columns: [
+        { column_uid: uid(3), column_name: 'Build', days: 14, blocks: 5 },
+        { column_uid: uid(4), column_name: 'Customer Review', days: 7.5, blocks: 3 },
+        { column_uid: uid(2), column_name: 'Kickoff', days: 2, blocks: 1 },
+      ],
+      reasons: [
+        { reason: BLOCK_REASON, days: 8.5, blocks: 3 },
+        { reason: 'Customer security questionnaire', days: 7.5, blocks: 3 },
+        { reason: 'Carrier API keys', days: 5, blocks: 2 },
+        { reason: 'Contract signature', days: 2.5, blocks: 1 },
+      ],
+      reason_count: 4,
+    },
+    attention: {
+      definition: 'blocked, past the 85th percentile, or stalled.',
+      stalled_threshold_days: 5,
+      cycle_time_percentiles: CYCLE_PCT,
+      items: [
+        attentionItem(CARDS[7], ['past_p85', 'stalled']),
+        attentionItem(CARDS[2], ['blocked']),
+      ],
+      cards: [flowCardOf(CARDS[7]), flowCardOf(CARDS[2])],
+    },
+  }
+})()
+
+/** `metrics/parents/`: the opportunities the onboarding board's cards belong to. */
+export const FLOW_PARENTS: FlowParents = {
+  term: 'Opportunity',
+  term_plural: 'Opportunities',
+  parents: parentRows.map((o) => ({ id: o.id, title: o.title, archived: false, card_count: o.children.length })),
 }

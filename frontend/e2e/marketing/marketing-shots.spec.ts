@@ -1,7 +1,7 @@
 /**
  * Marketing product screenshots (#1039) — opt-in, never part of the regular E2E run.
  *
- * Regenerates six deterministic product views as retina PNGs for the marketing
+ * Regenerates eleven deterministic product views as retina PNGs for the marketing
  * site, docs, and pitch deck. Run it with its own config:
  *
  *   npm run dev                      # in another terminal
@@ -14,7 +14,7 @@
  * the wall-clock is pinned to CLOCK, and animations are disabled, so two runs on
  * different days or machines produce the same content.
  */
-import { test, expect, type Page, type Route } from '@playwright/test'
+import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -31,7 +31,13 @@ import {
   CURRENT_USER,
   DETAIL_CARD,
   EMAIL_SETTINGS,
+  FLOW_OVERVIEW,
+  FLOW_PARENTS,
   GROUPS,
+  OPPORTUNITIES,
+  PIPELINE_CHILDREN_VIEW,
+  PIPELINE_FULL,
+  PIPELINE_ID,
   GROUP_MEMBERS,
   PUBLIC_BOARD,
   SHARE_TOKEN,
@@ -110,6 +116,23 @@ async function mockApi(page: Page): Promise<void> {
     if (p === `/api/v1/boards/${BOARD_ID}/saved-filters/`) return json(route, [])
     if (p === `/api/v1/boards/${BOARD_ID}/cards/`) return json(route, CARDS)
     if (p === `/api/v1/boards/${BOARD_ID}/labels/`) return json(route, BOARD_FULL.labels)
+
+    // Analytics on the onboarding board: one overview request feeds every chart (#2426).
+    if (p === `/api/v1/boards/${BOARD_ID}/metrics/overview/`) return json(route, FLOW_OVERVIEW)
+    if (p === `/api/v1/boards/${BOARD_ID}/metrics/parents/`) return json(route, FLOW_PARENTS)
+
+    // The account pipeline: opportunities whose execution is on the onboarding board.
+    if (p === `/api/v1/boards/${PIPELINE_ID}/full/`) return json(route, PIPELINE_FULL)
+    if (p === `/api/v1/boards/${PIPELINE_ID}/`) return json(route, BOARDS.find((b) => b.id === PIPELINE_ID))
+    if (p === `/api/v1/boards/${PIPELINE_ID}/saved-filters/`) return json(route, [])
+    if (p === `/api/v1/boards/${PIPELINE_ID}/cards/`) return json(route, OPPORTUNITIES)
+    if (p === `/api/v1/boards/${PIPELINE_ID}/labels/`) return json(route, PIPELINE_FULL.labels)
+    if (p === `/api/v1/boards/${PIPELINE_ID}/children-view/`) {
+      // A lane link asks for one lane's rows; the lane totals are the whole board's either way.
+      const laneId = q.get('lane')
+      const rows = laneId ? PIPELINE_CHILDREN_VIEW.rows.filter((r) => r.swimlane_id === Number(laneId)) : PIPELINE_CHILDREN_VIEW.rows
+      return json(route, { ...PIPELINE_CHILDREN_VIEW, rows })
+    }
 
     // Card detail drawer
     const card = new RegExp(`^/api/v1/boards/${BOARD_ID}/cards/${DETAIL_CARD.id}/(\\w+)/$`).exec(p)
@@ -257,5 +280,53 @@ test.describe('Marketing snapshots', () => {
     await page.getByRole('button', { name: /^Users/ }).click()
     await expect(page.getByText('elena.sokolova@meridiancloud.example')).toBeVisible({ timeout: 15_000 })
     await shoot(page, '06-admin')
+  })
+
+  test('07 — Account pipeline: opportunities by account, with execution progress', async ({ page }) => {
+    await page.goto(`/boards/${PIPELINE_ID}`)
+    await expect(page.getByText('Patient platform modernization').first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Adventure Works').first()).toBeVisible()
+    await shoot(page, '07-account-pipeline')
+  })
+
+  test('08 — Account pipeline in Children mode: execution work under each opportunity', async ({ page }) => {
+    await page.goto(`/boards/${PIPELINE_ID}?show=children`)
+    const mode = page.getByTestId('children-mode')
+    await expect(mode).toBeVisible({ timeout: 15_000 })
+    await expect(mode.getByText('Warehouse data migration').first()).toBeVisible()
+    await shoot(page, '08-opportunity-execution')
+  })
+
+  /** The onboarding board's Analytics tab, its scroll box scrolled so `target` is at the top. */
+  async function analyticsAt(page: Page, target: ((p: Page) => Locator) | null): Promise<void> {
+    await page.goto(`/boards/${BOARD_ID}?view=analytics`)
+    await expect(page.getByTestId('analytics-bottleneck')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('flow-wip-age')).toBeVisible()
+    if (target) {
+      // Scroll only the nearest scroll box: scrollIntoView would also shift the overflow-hidden
+      // app shell and leave an empty band at the bottom of the shot.
+      await target(page).evaluate((el) => {
+        let box = el.parentElement
+        while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) {
+          box = box.parentElement
+        }
+        if (box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16
+      })
+    }
+  }
+
+  test('09 — Analytics: bottleneck and headline numbers', async ({ page }) => {
+    await analyticsAt(page, null)
+    await shoot(page, '09-analytics-overview')
+  })
+
+  test('10 — Analytics: how work flows, where it queues', async ({ page }) => {
+    await analyticsAt(page, (p) => p.getByRole('heading', { name: 'Where is work stuck?', level: 2 }))
+    await shoot(page, '10-analytics-flow')
+  })
+
+  test('11 — Analytics: aging work and blocked work', async ({ page }) => {
+    await analyticsAt(page, (p) => p.getByTestId('flow-wip-age'))
+    await shoot(page, '11-analytics-aging-blocked')
   })
 })
