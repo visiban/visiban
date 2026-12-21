@@ -17,6 +17,7 @@ JFIF = b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
 ADOBE = b"Adobe\x00\x64\x00\x00\x00\x00\x01"
 # An ICC profile begins with its own size, after a 128-byte header.
 PROFILE = struct.pack(">I", 140) + bytes(124) + b"profile-7319"
+AFTER_END = b"7319.58-after-end"
 
 
 def _seg(marker, body):
@@ -146,6 +147,20 @@ class ImportInlineFileTests(_Base):
                     self.assertEqual((att.source, att.size, att.content_sha256), (source, len(cleaned), _sha(cleaned)))
                     self.assertEqual(summary["files"]["bytes"], len(cleaned))
                     self.assertNotIn("warnings", summary)
+
+    def test_extra_bytes_of_an_inline_image_are_not_stored(self):
+        for name, data, ctype, extra in (
+            ("a.png", _png(trailing=AFTER_END), "image/png", AFTER_END),
+            ("a.jpg", _jpeg_with(_seg(0xEE, ADOBE + SECRET)), "image/jpeg", SECRET),
+        ):
+            with self.subTest(name=name):
+                CardAttachment.objects.all().delete()
+                self.assertIn(extra, data)
+                self._import([_att(1, name, data, "description")], [data])
+                att = CardAttachment.objects.get()
+                self.assertEqual(att.source, "description")
+                self.assertEqual(self._bytes(att), sanitize_inline_image(data, ctype))
+                self.assertNotIn(extra, self._bytes(att))
 
     def test_non_image_with_inline_source_becomes_an_ordinary_attachment(self):
         text = b"plain notes 7319.58"
