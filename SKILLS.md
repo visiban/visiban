@@ -110,7 +110,7 @@ Guides writing and updating user-facing documentation in `docs/`. Identifies the
 Scans open (and recently closed) GitLab issues for duplicates before a new issue is created. Fetches the full issue list, extracts key terms from the proposed issue, classifies each candidate as exact duplicate / partial overlap / superseded / conflict / no match, flags any pair of open issues with contradictory requirements, and recommends whether to open, reference, or close as duplicate.
 
 ### `enterprise-check`
-Evaluates whether a feature belongs in the OSS repo or the enterprise repo, applying the guiding principle: *"Can a small team use Visiban end-to-end without this?"* If no → OSS. If yes → enterprise candidate. Identifies required OSS extension points for enterprise features and flags grey areas with explicit OSS/enterprise boundary definitions.
+Evaluates whether a feature belongs in the OSS repo or the enterprise repo, applying the guiding principle: *"Can a small team use Visiban end-to-end without this?"* If no → OSS. If yes, it is still OSS when it is a missing basic, easy to duplicate, or something people would not pay for; only the rest is an enterprise candidate. Identifies required OSS extension points for enterprise features and flags grey areas with explicit OSS/enterprise boundary definitions.
 
 ### `migration-check`
 Audits Django model changes for migration safety. Flags missing migrations, destructive operations (`DROP COLUMN`, `NOT NULL` without default, column renames), index additions on large tables, and data migrations without rollback. Recommends multi-step deploy sequences for high-risk changes.

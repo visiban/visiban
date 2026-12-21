@@ -40,7 +40,8 @@ requirements, and the audit trail records what happened and why. "Gate" is short
 
 **Standing scope ruling:** no Gantt, no sprints, no resource capacity planning, no
 exec/portfolio dashboards. Open-core test: "can a small team work together without it?" If
-no, it belongs in OSS (see [open-core boundary](../docs/architecture/open-core-boundary.md)).
+no, it belongs in OSS; so does anything easy to duplicate (likely) or that nobody would pay for instead of building
+(see [open-core boundary](../docs/architecture/open-core-boundary.md)).
 
 ## Core personas
 
