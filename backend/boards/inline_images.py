@@ -127,7 +127,9 @@ _JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0x01}
 # The kept segments below are all needed to decode the image, so one that does
 # not match its structure refuses the file rather than being dropped (#3323):
 # dropping it would store a broken picture. The APPn segments are optional and
-# are dropped instead. Every other marker is left out.
+# are dropped instead. Every other marker is left out. Unlike PNG, a repeated
+# table is kept: progressive files redefine tables between scans. Its values are
+# not interpreted, so the structure check cannot vouch for them.
 
 
 def _jpeg_frame_ok(body: bytes) -> bool:
@@ -148,7 +150,7 @@ def _jpeg_dqt_ok(body: bytes) -> bool:
         if precision > 1 or table > 3:
             return False
         i += 1 + 64 * (precision + 1)
-    return bool(body) and i == len(body)
+    return i == len(body)
 
 
 def _jpeg_dht_ok(body: bytes) -> bool:
@@ -162,13 +164,13 @@ def _jpeg_dht_ok(body: bytes) -> bool:
         if values > 256:
             return False
         i += 17 + values
-    return bool(body) and i == len(body)
+    return i == len(body)
 
 
 def _jpeg_dac_ok(body: bytes) -> bool:
     """Arithmetic conditioning: (table id, value) pairs, each table at most once."""
     ids = body[::2]
-    return (bool(body) and len(body) % 2 == 0 and len(set(ids)) == len(ids)
+    return (len(body) % 2 == 0 and len(set(ids)) == len(ids)
             and all(i >> 4 <= 1 and i & 0x0F <= 3 for i in ids))
 
 

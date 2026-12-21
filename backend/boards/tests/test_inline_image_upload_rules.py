@@ -335,25 +335,27 @@ class JpegSegmentTests(TestCase):
 
     def test_well_formed_tables_are_kept(self):
         for name, marker, body in (("dqt", 0xDB, DQT8 + DQT16), ("dht", 0xC4, DHT + b"\x00" + bytes(16)),
-                                   ("dri", 0xDD, b"\x00\x08"), ("dac", 0xCC, b"\x00\x10\x10\x05")):
+                                   ("dri", 0xDD, b"\x00\x08"), ("dac", 0xCC, b"\x00\x10\x10\x05"),
+                                   ("empty dqt", 0xDB, b""), ("empty dht", 0xC4, b""), ("empty dac", 0xCC, b"")):
             with self.subTest(segment=name):
                 self.assert_kept(_jpeg_with_segment(marker, body))
 
     def test_malformed_tables_are_refused(self):
         cases = (
             ("dqt extra bytes", 0xDB, DQT8 + SECRET),
-            ("dqt empty", 0xDB, b""),
             ("dqt bad precision", 0xDB, b"\x20" + bytes(64)),
             ("dqt bad table id", 0xDB, b"\x04" + bytes(64)),
             ("dht extra bytes", 0xC4, DHT + SECRET),
-            ("dht empty", 0xC4, b""),
             ("dht short", 0xC4, DHT[:-1]),
             ("dht bad class", 0xC4, b"\x20" + bytes(16)),
+            ("dht bad table id", 0xC4, b"\x04" + bytes(16)),
             ("dht too many values", 0xC4, b"\x00\xff\xff" + bytes(14) + bytes(510)),
             ("dri extra bytes", 0xDD, b"\x00\x08" + SECRET),
             ("dri short", 0xDD, b"\x00"),
             ("dac odd", 0xCC, b"\x00\x10\x10"),
             ("dac repeated table", 0xCC, b"\x00\x10\x00\x10"),
+            ("dac bad class", 0xCC, b"\x20\x10"),
+            ("dac bad table id", 0xCC, b"\x04\x10"),
         )
         for name, marker, body in cases:
             with self.subTest(case=name):
@@ -363,7 +365,8 @@ class JpegSegmentTests(TestCase):
         frame = b"\x08" + struct.pack(">HH", 3, 4) + b"\x01\x01\x11\x00"
         src = _jpeg(extra_app=False)
         for name, body in (("extra", frame + SECRET), ("short", frame[:-1]),
-                           ("no components", frame[:5] + b"\x00")):
+                           ("no components", frame[:5] + b"\x00"),
+                           ("five components", frame[:5] + b"\x05" + bytes(15))):
             with self.subTest(case=name):
                 self.assert_refused(src.replace(_segment(0xC0, frame), _segment(0xC0, body)))
 
@@ -374,7 +377,8 @@ class JpegSegmentTests(TestCase):
         header = b"\x01\x01\x00\x00\x3f\x00"
         src = _jpeg(extra_app=False)
         for name, body in (("extra", header + SECRET), ("short", header[:-1]),
-                           ("no components", b"\x00\x00\x3f\x00")):
+                           ("no components", b"\x00\x00\x3f\x00"),
+                           ("five components", b"\x05" + bytes(13))):
             with self.subTest(case=name):
                 self.assert_refused(src.replace(_segment(0xDA, header), _segment(0xDA, body)))
 
@@ -389,7 +393,7 @@ class JpegSegmentTests(TestCase):
 
     def test_standalone_markers_outside_scan_data_are_dropped(self):
         src = _jpeg(extra_app=False)
-        self.assertEqual(sanitize_inline_image(src[:2] + b"\xff\x01\xff\xd0" + src[2:], "image/jpeg"), src)
+        self.assertEqual(sanitize_inline_image(src[:2] + b"\xff\x01\xff\xd0\xff\xd7" + src[2:], "image/jpeg"), src)
 
 
 # --- unit: chunk lengths (#3311) -----------------------------------------------
