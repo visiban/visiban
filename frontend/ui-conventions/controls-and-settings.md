@@ -508,3 +508,13 @@ A number **value** box (card and swimlane field editors, number filters, the ent
 - **Rail contrast in the dark theme.** On the selected (`bg-surface-active`) and hovered rows the value line is `text-fg-secondary` (the row is a `group`, so `group-hover:`), because `text-fg-tertiary` there is 4.04:1; "Edited" sits on an opaque `bg-surface` chip, because `text-warning-on-tint` on `bg-surface-active` is 4.49:1.
 - **The phone board's "Delete column…" button.** The dialog has no Delete, and the phone board has no column menu, so the phone column actions carry a danger-outline **Delete column…** button (44px) that opens the usual delete confirm. It is the phone's only delete path; do not remove it without another.
 - **A fieldset in a phone sheet needs `min-w-0`.** A `<fieldset>` defaults to `min-inline-size: min-content`, so a long criterion or label widens the full-screen sheet past the viewport. Give every fieldset inside the sheet `min-w-0`.
+
+## Transitions: what may move (#1219)
+
+Motion is narrow on purpose. There are three transitions, and none may delay what an action did.
+
+- **Card drop settle.** `DragOverlay` has `dropAnimation={null}` for card drags: its fly-back hides the landed card for 250 ms. The card is drawn in its new place on the first frame and settles with a 150 ms scale (`useCardSettle`, `hooks/useMotion.ts`). Never animate its opacity or its position. Column and lane drags keep dnd-kit's default.
+- **Column collapse and expand.** The column's header and cells fade in over 150 ms (`useColumnToggleFade`; the header carries `data-motion-column`). Grid tracks are not transitioned: `minmax()` to `40px` does not interpolate, and a track transition would lag a column resize. A first load or board switch does not animate.
+- **Hover.** A card or panel row with a `hover:bg-surface-hover` or lift treatment transitions the change that already exists (`transition-colors motion-reduce:transition-none`). Do not add a new hover effect to get something to transition.
+
+Every transition is at most 200 ms and off under `prefers-reduced-motion` (`motion-reduce:transition-none`; scripted animations check `prefersReducedMotion()`). Out of scope: the first-encounter dot, `ConnectionStatus` and degraded banners, and anything that could read as loading where nothing loads.

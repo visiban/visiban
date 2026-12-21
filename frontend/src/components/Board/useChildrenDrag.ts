@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pointerWithin, type Announcements, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { moveCard } from "../../api/cards";
 import { useDragSensors } from "../../hooks/useDragSensors";
+import { useCardSettle } from "../../hooks/useMotion";
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild, ChildrenViewRow } from "../../types";
 import { childDropForecast, otherRowMessage, resolveChildDrop, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
@@ -61,6 +62,8 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
+  const settleCard = useCardSettle((id) => `[data-child-card="${id}"]`);
+
   const patch = useCallback((source: ChildDragSource, entry: Pending | null) => {
     const id = source.child.id;
     setPending((m) => {
@@ -87,6 +90,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const send = useCallback(async (source: ChildDragSource, column: CardChildrenColumn, force: boolean, reason?: string) => {
     const { child, rowId, boardId } = source;
     patch(source, { columnId: column.id, settledAt: null });
+    settleCard(child.id);
     try {
       await moveCard(boardId, child.id, { column_id: column.id, position: column.card_count, ...(reason ? { override_reason: reason } : {}) }, force);
       setPending((m) => (m.has(child.id) ? new Map(m).set(child.id, { columnId: column.id, settledAt: reads.current }) : m));
@@ -106,7 +110,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
       });
       return { ok: false, error: err };
     }
-  }, [boards, currentUserId, patch]);
+  }, [boards, currentUserId, patch, settleCard]);
   useEffect(() => { sendRef.current = send; }, [send]);
 
   const onDragStart = useCallback((e: DragStartEvent) => {

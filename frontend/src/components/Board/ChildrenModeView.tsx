@@ -81,7 +81,6 @@ interface Props {
   dragDisabled?: boolean;
 }
 
-const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** A child card's drag source (#2960): dnd-kit listeners only, never its `attributes`, which would add role=button and overwrite the roving tabIndex. */
 function DraggableChild({ id, data, disabled, children }: { id: string; data: ChildDragSource; disabled: boolean; children: (d: { setNodeRef: (el: HTMLElement | null) => void; listeners: DraggableSyntheticListeners; isDragging: boolean }) => React.ReactNode }) {
@@ -578,7 +577,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       // The browser's own link drag would take the mouse from dnd-kit, and the touch hold would raise the iOS link callout.
       ...(canDrag ? { draggable: false, "data-child-drag": "" } : {}),
       // The Move icon overlays the avatar on hover and focus; on touch it is always shown, so room is kept for it.
-      className: `${FOCUS} min-h-11 flex flex-col justify-center gap-1 min-w-0 rounded-lg border bg-surface shadow-sm px-2.5 py-1.5 text-[13px] text-fg hover:bg-surface-hover ${canMove ? "[@media(hover:none)]:pr-11" : ""} ${canDrag ? "select-none [-webkit-touch-callout:none]" : ""} ${child.planned ? "border-dashed border-line-strong" : "border-line"}`,
+      className: `${FOCUS} min-h-11 flex flex-col justify-center gap-1 min-w-0 rounded-lg border bg-surface shadow-sm px-2.5 py-1.5 text-[13px] text-fg hover:bg-surface-hover transition-colors motion-reduce:transition-none ${canMove ? "[@media(hover:none)]:pr-11" : ""} ${canDrag ? "select-none [-webkit-touch-callout:none]" : ""} ${child.planned ? "border-dashed border-line-strong" : "border-line"}`,
     };
     const body = (
       <>
@@ -1244,8 +1243,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </section>
         );
       })}
-      {/* No drop animation under reduced motion, as the cells' motion-reduce:transition-none. */}
-      <DragOverlay dropAnimation={reducedMotion() ? null : undefined}>
+      {/* #1219: no fly-back animation; the dropped card settles where it landed (useChildrenDrag). */}
+      <DragOverlay dropAnimation={null}>
         {drag.active && (
           <div data-testid="children-drag-overlay" className="rounded-lg border border-info bg-surface px-3 py-2 shadow-xl opacity-90 text-[13px] font-medium text-fg max-w-[280px] truncate">{drag.active.child.title}</div>
         )}
@@ -1264,7 +1263,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
               setShowEmptyLanes((v) => !v);
               setCopied(showEmptyLanes ? `${grouped.size} empty lanes hidden` : `Showing ${grouped.size} empty lanes`);
             }}
-            className={`${FOCUS} w-full min-h-11 flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1 text-left rounded-lg border border-dashed border-line-strong bg-surface hover:bg-surface-hover`}
+            className={`${FOCUS} w-full min-h-11 flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1 text-left rounded-lg border border-dashed border-line-strong bg-surface hover:bg-surface-hover transition-colors motion-reduce:transition-none`}
           >
             <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
             <span className="text-sm text-fg">{grouped.size} empty lanes</span>

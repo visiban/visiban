@@ -416,7 +416,7 @@ function RelationRow({
     // removing the relation is the expected action on an archived row.
     return (
       <div
-        className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover"
+        className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover transition-colors motion-reduce:transition-none"
         title="Archived — this relation no longer counts toward the blocked indicator"
       >
         <span className="text-sm flex-1 min-w-0 break-words line-through text-fg-muted group-hover:text-fg-secondary">
@@ -429,7 +429,7 @@ function RelationRow({
   }
 
   return (
-    <div className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover">
+    <div className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover transition-colors motion-reduce:transition-none">
       <button
         type="button"
         // BoardView owns the listener; panels replace rather than stack.

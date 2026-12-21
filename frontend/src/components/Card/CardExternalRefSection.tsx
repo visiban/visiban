@@ -268,7 +268,7 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
           </form>
         ) : current ? (
           <>
-            <div className="flex items-center gap-3 px-1 py-0.5 rounded group hover:bg-surface-hover">
+            <div className="flex items-center gap-3 px-1 py-0.5 rounded group hover:bg-surface-hover transition-colors motion-reduce:transition-none">
               <span className="text-xs text-fg-muted group-hover:text-fg-secondary shrink-0">{PROVIDER_LABELS[current.provider] ?? current.provider}</span>
               {isHttpUrl(current.url) ? (
                 <a

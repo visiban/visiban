@@ -442,13 +442,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           glyph button (#2931) sits above it the same way. */}
       <div
         ref={setNodeRef}
+        data-motion-column={column.id}
         style={style}
         // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
         // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
         // inside the w-10 strip: the dot, the count and at most one status glyph (the warning icon when over, else the entry
         // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
         // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
-        className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
+        className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition motion-reduce:transition-none overflow-hidden ${accentClass}`}
         data-no-pan
         data-testid="collapsed-column-header"
       >
@@ -516,12 +517,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     <>
       <div
         ref={setNodeRef}
+        data-motion-column={column.id}
         style={{ ...style, ...columnTintStyle(column.color), ...(width != null ? { width } : {}) }}
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
         // #2926 — always compact: it fills the fixed-height header row (36px, 56px with a sub-column line),
         // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
-        className="relative min-w-0 box-border [container-type:inline-size] px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
+        className="relative min-w-0 box-border [container-type:inline-size] px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition motion-reduce:transition-none flex flex-col justify-center"
         data-no-pan
         // #975: the tour's Column menu step spotlights the whole header, which holds the ⋮ both where a mouse reveals
         // it on hover (end of the name) and where a touch screen draws it (the left padding, outside the name line).

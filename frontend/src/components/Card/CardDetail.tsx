@@ -3462,7 +3462,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         <p className="text-xs text-fg-tertiary px-1 py-0.5">{checklistDoneCount} completed hidden</p>
                       )}
                       {checklist.filter((item) => !(hideCompleted && item.is_checked)).map((item) => (
-                        <div key={item.id} className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover">
+                        <div key={item.id} className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover transition-colors motion-reduce:transition-none">
                           {/* The <label> is the 44px touch target for the 14px checkbox at max-sm (#2377); it shrink-wraps the box on desktop. */}
                           <label className="inline-flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 shrink-0">
                           <input

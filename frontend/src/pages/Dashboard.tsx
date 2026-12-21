@@ -612,7 +612,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               type="button"
               data-attention-key={`${a.kind}-${a.id}`}
               onClick={() => navigate(a.kind === "board" ? `/boards/${a.id}` : `/groups/${a.id}`)}
-              className="w-full flex items-start gap-2 text-left rounded-lg px-2 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="w-full flex items-start gap-2 text-left rounded-lg px-2 py-2 hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {/* Severity, not health status: decorative, the meta line carries the words. */}
               <span aria-hidden="true" data-severity={a.severity} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "danger" ? "bg-danger" : "bg-warning"}`} />
