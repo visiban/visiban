@@ -608,6 +608,27 @@ class BoardMoveAsksTheBoardTests(_WriteBase):
         self.assertNotIn("recheck", [c[0] for c in self.calls])
         self.assertIn(("board", self.board.pk, "board.updated"), self.calls)
 
+    def test_patch_group_to_null_asks_the_board_once_first(self):
+        """Moving a board out of its group changes who inherits access, so the
+        board's channel is re-checked once, ahead of the write's frames."""
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/", {"group": None}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertIsNone(Board.objects.get(pk=self.board.pk).group_id)
+        self.assertEqual([c for c in self.calls if c[0] == "recheck"], [self.calls[0]])
+        self._assert_board_recheck_first()
+
+    def test_patch_group_to_its_current_group_asks_nothing(self):
+        """Sending the board's current group is not a move: no access can
+        change, so no re-check is asked."""
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/", {"group": self.moved.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertEqual(Board.objects.get(pk=self.board.pk).group_id, self.moved.pk)
+        self.assertNotIn("recheck", [c[0] for c in self.calls])
+
     def test_lapsing_share_link_frames_come_after_the_recheck(self):
         self._share_enabled_through_old_parent()
         resp = self._run(lambda: self.client.post(
