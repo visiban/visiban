@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { NEXT_ACTION_LABEL, NEXT_ACTION_RULE, nextActionSourceLine, type NextAction } from "./nextAction";
+import { NEXT_ACTION_LABEL, NEXT_ACTION_RULE, NEXT_ACTION_RULE_NO_CHILDREN, nextActionSourceLine, type NextAction } from "./nextAction";
 
 export const NEXT_ACTION_MAX = 200;
 
@@ -22,6 +22,8 @@ interface Props {
    * panel shows the failure and Retry, never "Not set": an empty state would claim there is no next action.
    */
   failed?: boolean;
+  /** The card can have children (its board allows them, or it already has some): the rule names the child-card step. Defaults to true, the full rule (#3287). */
+  withChildren?: boolean;
   onRetry?: () => void;
   /** Ticks the checklist item the value came from. The card omits it for viewers and the panel also checks `canEdit`. */
   onCheckItem?: (itemId: number) => void;
@@ -32,7 +34,7 @@ interface Props {
  * link (the public demo allows this write, so it must not become a link surface).
  * Viewers see the value or "Not set" and no controls (hidden, not disabled).
  */
-export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onSave, onCheckItem, failed = false, onRetry }: Props) {
+export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onSave, onCheckItem, failed = false, onRetry, withChildren = true }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(typed);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +163,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
         </div>
       )}
       {source && !editing && <p className="mt-1 text-xs text-fg-muted">{source}</p>}
-      <p className="mt-1.5 text-xs leading-snug text-fg-muted">{NEXT_ACTION_RULE}</p>
+      <p className="mt-1.5 text-xs leading-snug text-fg-muted">{withChildren ? NEXT_ACTION_RULE : NEXT_ACTION_RULE_NO_CHILDREN}</p>
     </section>
   );
 }

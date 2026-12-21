@@ -72,8 +72,8 @@ swimlane_custom_field_value_changed = Signal()
 
 
 # Notification created signal (#356) — the OSS extension point for additional
-# notification *delivery* backends. OSS ships email; the enterprise repo attaches
-# Slack, Teams and webhook delivery here without editing any OSS file.
+# notification *delivery* backends. OSS ships email; an installed package can
+# attach another channel here without editing any OSS file.
 #
 # sender:       boards.models.Notification
 # notification: the Notification row, with its pk populated

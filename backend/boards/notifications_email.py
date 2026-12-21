@@ -6,8 +6,8 @@ OSS ships SMTP delivery for five events: card assigned, @mention, due date
 within 24 hours, card moved, and comment on a watched card (#1295). ``stale`` and ``board_invite`` notifications
 are created through the same funnel and do fire
 ``post_notification_created`` — they simply have no email preference, so this
-module skips them. Richer channels (Slack, Teams, webhooks) are enterprise and
-attach to the signal instead; nothing here is enterprise-aware.
+module skips them. Other channels attach to the signal instead; nothing here is
+enterprise-aware.
 
 Why this is called directly instead of being a signal receiver
 --------------------------------------------------------------
