@@ -142,16 +142,19 @@ test.describe('board view', () => {
     await dialog.getByRole('button', { name: 'Done', exact: true }).click()
     await expect.poll(names).toEqual(['Backlog', 'Ready', 'Review', 'Doing', 'Done', 'Released'])
 
-    await page.keyboard.press('ControlOrMeta+k')
-    await page.keyboard.type('Add column')
-    await page.keyboard.press('Enter')
+    // Typed into the combobox once it is there: keys sent before the palette has mounted are lost.
+    const runCommand = async (label: string) => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('combobox', { name: 'Command palette search' }).fill(label)
+      await expect(page.getByRole('option', { name: `${label}…` })).toBeVisible()
+      await page.keyboard.press('Enter')
+    }
+    await runCommand('Add column')
     await expect(name).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
-    await page.keyboard.press('ControlOrMeta+k')
-    await page.keyboard.type('Add swimlane')
-    await page.keyboard.press('Enter')
+    await runCommand('Add swimlane')
     await expect(page.getByRole('dialog', { name: 'Add Swimlane' })).toBeVisible()
     await page.keyboard.press('Escape')
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)

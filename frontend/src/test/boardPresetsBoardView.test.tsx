@@ -1239,7 +1239,7 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
 
   // #3123: one row, DOM order = drawn order = tab order, at every width (no breakpoint moves anything any more): the
   // tabs, the quick filters, Filters, the Lanes menu (#3124: Go to lane, sort and Collapse all live in it), View (#3125: Cards / Children / Matrix moved into View › Show as, so no mode switch follows it), the count's
-  // Clear, then the admin's "+ Column". With no page header (BoardView alone) Live, Activity and Board actions end the row.
+  // Clear. With no page header (BoardView alone) Live, Activity and Board actions end the row.
   it.each([[true], [false]])('tab order inside the toolbar row follows the drawn order (wide=%s)', (wide) => {
     wideMatches(wide)
     const base = makeBoard()

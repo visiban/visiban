@@ -29,7 +29,8 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
   const [color, setColor] = useState(COLUMN_COLORS[0]);
   const [wipLimit, setWipLimit] = useState("");
   const [weightLimit, setWeightLimit] = useState("");
-  const [saving, setSaving] = useState(false);
+  // Which button started the save in flight, so only that one reads "Adding…".
+  const [saving, setSaving] = useState<false | "close" | "another">(false);
   const [error, setError] = useState<string | null>(null);
   // #3336: how many columns "Add and add another" has created in this dialog session, and the last one's name.
   const [added, setAdded] = useState<{ count: number; name: string }>({ count: 0, name: "" });
@@ -42,7 +43,7 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
     savingRef.current = true;
     // Before the buttons disable, or focus on the pressed button drops to <body>.
     if (addAnother) nameRef.current?.focus();
-    setSaving(true);
+    setSaving(addAnother ? "another" : "close");
     setError(null);
     try {
       const column = await createColumn(boardId, {
@@ -73,15 +74,16 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
   };
 
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Add Column" maxWidth="max-w-sm" restoreFocusTo={restoreFocusTo}>
+    <ModalWrapper open={true} onClose={onClose} title="Add Column" maxWidth="max-w-md" placement="bottom" restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3">
         <div>
-          <label className="text-xs text-fg-tertiary mb-1 block">Name *</label>
+          <label htmlFor="add-column-name" className="text-xs text-fg-tertiary mb-1 block">Name *</label>
           <input
+            id="add-column-name"
             autoFocus
             ref={nameRef}
             // Read-only while saving: the fields are cleared on success, so anything typed now would be lost.
-            readOnly={saving}
+            readOnly={saving !== false}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleSave(); }} // handleSave manages its own saving/error state and never rejects
@@ -91,9 +93,10 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-xs text-fg-tertiary mb-1 block">WIP limit (optional)</label>
+            <label htmlFor="add-column-wip" className="text-xs text-fg-tertiary mb-1 block">WIP limit (optional)</label>
             <input
-              readOnly={saving}
+              id="add-column-wip"
+              readOnly={saving !== false}
               value={wipLimit}
               onChange={(e) => setWipLimit(e.target.value.replace(/\D/g, ""))}
               placeholder="e.g. 5"
@@ -101,9 +104,10 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
             />
           </div>
           <div>
-            <label className="text-xs text-fg-tertiary mb-1 block">Weight limit (optional)</label>
+            <label htmlFor="add-column-weight" className="text-xs text-fg-tertiary mb-1 block">Weight limit (optional)</label>
             <input
-              readOnly={saving}
+              id="add-column-weight"
+              readOnly={saving !== false}
               value={weightLimit}
               onChange={(e) => setWeightLimit(e.target.value.replace(/\D/g, ""))}
               placeholder="e.g. 20"
@@ -134,7 +138,7 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
 
       {/* The messages have their own lines: three buttons leave no room beside them at max-w-sm. */}
       <p role="status" className="text-xs text-fg-secondary mt-3 empty:mt-0 break-words">
-        {added.count > 0 ? `Added “${added.name}”. ${added.count} ${added.count === 1 ? "column" : "columns"} added.` : ""}
+        {added.count > 0 ? `Added “${added.name}”.${added.count > 1 ? ` ${added.count} columns added.` : ""}` : ""}
       </p>
       <p role="alert" className="text-xs text-danger mt-3 empty:mt-0">{error}</p>
       <div className="flex flex-wrap items-center justify-end gap-2 mt-5">
@@ -143,18 +147,18 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
         <button
           type="button"
           onClick={() => void handleSave(true)}
-          disabled={!name.trim() || saving}
-          className="text-sm border border-line-strong text-fg px-3 py-1.5 rounded hover:bg-surface-hover disabled:opacity-40 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          disabled={!name.trim() || saving !== false}
+          className="text-sm bg-surface border border-line-strong text-fg font-medium px-3 py-1.5 rounded hover:bg-surface-hover disabled:opacity-40 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          Add and add another
+          {saving === "another" ? "Adding…" : "Add and add another"}
         </button>
         <button
           type="button"
           onClick={() => void handleSave()}
-          disabled={!name.trim() || saving}
+          disabled={!name.trim() || saving !== false}
           className="text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover disabled:opacity-40 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis font-medium"
         >
-          {saving ? "Adding…" : "Add Column"}
+          {saving === "close" ? "Adding…" : "Add Column"}
         </button>
       </div>
     </ModalWrapper>

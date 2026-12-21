@@ -110,7 +110,7 @@ test.describe('board header row (#3122)', () => {
     await expect(nav.getByRole('button', { name: /^Settings/ })).toHaveCount(0)
     await kebab.click()
     const menu = page.getByRole('menu', { name: 'Board actions' })
-    await expect(menu.getByRole('menuitem')).toHaveText([/Rename board/, /Board settings/, /Export board/, /Preview as a member/, /Full history/, /Keyboard shortcuts/])
+    await expect(menu.getByRole('menuitem')).toHaveText([/Rename board/, /Add column/, /Board settings/, /Export board/, /Preview as a member/, /Full history/, /Keyboard shortcuts/])
     await expect(menu.getByTestId('overflow-menu-footer')).toHaveText('Opens with . from anywhere on the board.')
     // Rename board turns the header name into the inline field.
     await menu.getByRole('menuitem', { name: /Rename board/ }).click()

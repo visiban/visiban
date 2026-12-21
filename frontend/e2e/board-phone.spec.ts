@@ -1496,7 +1496,7 @@ for (const width of [390, 320]) {
         expect(b.x + b.width).toBeLessThanOrEqual(width)
       }
       await addAnother.click()
-      await expect(dialog.getByRole('status')).toHaveText('Added “Review”. 1 column added.')
+      await expect(dialog.getByRole('status')).toHaveText('Added “Review”.')
       await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveValue('')
       await dialog.getByRole('button', { name: 'Done' }).click()
       await expect(dialog).toBeHidden()
