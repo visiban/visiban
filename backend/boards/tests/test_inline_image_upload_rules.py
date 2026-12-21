@@ -58,6 +58,7 @@ def _png(width=4, height=3, *, text=True, trailing=b""):
         out += _png_chunk(b"iTXt", b"XML:com.adobe.xmp\x00\x00\x00\x00\x00" + SECRET)
         out += _png_chunk(b"zTXt", b"Raw\x00\x00" + zlib.compress(SECRET))
         out += _png_chunk(b"eXIf", b"MM\x00*" + SECRET)
+        out += _png_chunk(b"prVt", SECRET)  # unknown private chunk
     out += _png_chunk(b"IDAT", zlib.compress(bytes(width * height * 3 + height)))
     out += _png_chunk(b"IEND", b"")
     return out + trailing
@@ -75,11 +76,27 @@ def _webp(width=4, height=3, *, meta=True):
     chunks = _webp_chunk(b"VP8X", vp8x) + _webp_chunk(b"VP8L", vp8l)
     if meta:
         chunks += _webp_chunk(b"EXIF", b"MM\x00*" + SECRET) + _webp_chunk(b"XMP ", SECRET)
+        chunks += _webp_chunk(b"PRVT", SECRET)  # unknown chunk
     return b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WEBP" + chunks
 
 
-def _gif(width=4, height=3):
-    return b"GIF89a" + struct.pack("<HH", width, height) + b"\x00\x00\x00" + b"\x3b"
+def _gif_ext(label, blocks):
+    return b"\x21" + bytes((label,)) + b"".join(bytes((len(b),)) + b for b in blocks) + b"\x00"
+
+
+GIF_LOOP = _gif_ext(0xFF, [b"NETSCAPE2.0", b"\x01\x00\x00"])
+GIF_GCE = _gif_ext(0xF9, [b"\x04\x00\x0a\x00"])
+GIF_FRAME = b"\x2c" + struct.pack("<HHHH", 0, 0, 1, 1) + b"\x00" + b"\x02" + b"\x02\x44\x01" + b"\x00"
+
+
+def _gif(width=4, height=3, *, meta=False, loop=False):
+    out = b"GIF89a" + struct.pack("<HH", width, height) + b"\x80\x00\x00" + bytes(6)
+    if meta:
+        out += _gif_ext(0xFE, [SECRET])
+        out += _gif_ext(0xFF, [b"XMP DataXMP", SECRET])
+    if loop:
+        out += GIF_LOOP
+    return out + GIF_GCE + GIF_FRAME + b"\x3b"
 
 
 # --- unit: the stripper -----------------------------------------------------
@@ -163,9 +180,40 @@ class SanitizeInlineImageTests(TestCase):
         self.assertEqual(out[20] & 0x0C, 0)  # VP8X flags byte
         self.assertIn(b"VP8L", out)
 
-    def test_gif_is_unchanged(self):
+    def test_png_drops_unknown_chunk_keeps_rendering_chunks(self):
+        out = sanitize_inline_image(_png(), "image/png")
+        self.assertNotIn(b"prVt", out)
+        self.assertNotIn(SECRET, out)
+        self.assertIn(b"IHDR", out)
+        self.assertIn(b"IDAT", out)
+
+    def test_webp_drops_unknown_chunk_keeps_image(self):
+        out = sanitize_inline_image(_webp(), "image/webp")
+        self.assertNotIn(b"PRVT", out)
+        self.assertNotIn(SECRET, out)
+        self.assertIn(b"VP8L", out)
+
+    def test_gif_drops_comment_and_xmp_extensions_keeps_loop(self):
+        out = sanitize_inline_image(_gif(meta=True, loop=True), "image/gif")
+        self.assertNotIn(SECRET, out)
+        self.assertNotIn(b"XMP Data", out)
+        self.assertIn(b"NETSCAPE2.0", out)
+        self.assertEqual(out, _gif(loop=True))
+
+    def test_gif_without_extensions_is_unchanged(self):
         data = _gif()
         self.assertEqual(sanitize_inline_image(data, "image/gif"), data)
+
+    def test_gif_trailing_bytes_dropped(self):
+        out = sanitize_inline_image(_gif() + SECRET, "image/gif")
+        self.assertEqual(out, _gif())
+
+    def test_malformed_gifs_refused(self):
+        good = _gif(meta=True)
+        for data in (good[:-1], good[:30], good[:-5], b"GIF89a" + bytes(7),
+                     _gif()[:-1] + b"\x99\x3b"):
+            with self.subTest(size=len(data)), self.assertRaises(InlineImageError):
+                sanitize_inline_image(data, "image/gif")
 
     def test_clean_images_pass(self):
         for data, ctype in ((_jpeg(extra_app=False), "image/jpeg"), (_png(text=False), "image/png"),
