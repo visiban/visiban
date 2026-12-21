@@ -49,7 +49,7 @@ export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttac
     return [{
       tag: "img[src]",
       // The paste filter: anything but an attachment reference is not an image here.
-      getAttrs: (el) => (ATTACHMENT_SRC.test((el as HTMLElement).getAttribute("src") ?? "") ? null : false),
+      getAttrs: (el) => (/^attachment:[1-9]\d{0,18}$/.test((el as HTMLElement).getAttribute("src") ?? "") ? null : false),
     }];
   },
   renderHTML({ HTMLAttributes }) {

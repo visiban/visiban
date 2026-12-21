@@ -164,10 +164,12 @@ function ToolbarButton({
   onClick,
   active,
   title,
+  action = false,
   children,
 }: {
   onClick: () => void;
   active?: boolean;
+  action?: boolean;
   title: string;
   children: React.ReactNode;
 }) {
@@ -179,9 +181,12 @@ function ToolbarButton({
         e.preventDefault();
         onClick();
       }}
+      // Keyboard activation fires click with detail 0; a mouse click already acted on mousedown.
+      onClick={(e) => { if (e.detail === 0) onClick(); }}
       title={title}
       aria-label={title}
-      aria-pressed={active ?? false}
+      // An action button (Insert image) is not a toggle: no pressed state.
+      aria-pressed={action ? undefined : active ?? false}
       className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 relative px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         active
           ? "bg-surface-active text-fg"
@@ -714,7 +719,10 @@ export default function RichTextEditor({
     if (!m || m[1] === "missing") return undefined;
     const id = Number(m[1]);
     if (removedIds?.has(id)) return undefined;
-    return attachments.find((a) => a.id === id) ?? knownRef.current.get(id);
+    // Only a file uploaded inline previews, as in view mode (a Links and files upload shows nothing).
+    const found = attachments.find((a) => a.id === id);
+    if (found) return found.source === "description" || found.source === "comment" ? found : undefined;
+    return knownRef.current.get(id);
   };
   const [linkOpen, setLinkOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1152,7 +1160,7 @@ export default function RichTextEditor({
               <LinkIcon />
             </ToolbarButton>
             {onUploadImage && (
-              <ToolbarButton onClick={() => fileInputRef.current?.click()} title="Insert image">
+              <ToolbarButton onClick={() => fileInputRef.current?.click()} title="Insert image" action>
                 <ImageIcon />
               </ToolbarButton>
             )}

@@ -43,6 +43,17 @@ describe("description editor, Link and Image buttons", () => {
     expect(link.textContent).toBe("");
   });
 
+  it("activates from the keyboard, and Insert image is not a toggle", async () => {
+    const user = userEvent.setup();
+    renderEditor({ onUploadImage: vi.fn() });
+    await edit(user);
+    const link = screen.getByRole("button", { name: "Insert link" });
+    expect(screen.getByRole("button", { name: "Insert image" })).not.toHaveAttribute("aria-pressed");
+    link.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Link address" })).toBeInTheDocument();
+  });
+
   it("hides both on the demo and omits Image when uploads are off", async () => {
     const user = userEvent.setup();
     const { unmount } = renderEditor({ onUploadImage: vi.fn() }, true);
@@ -93,6 +104,30 @@ describe("description editor, Link and Image buttons", () => {
     await screen.findByRole("img", { name: "Image: new.png" });
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith("![new.png](attachment:77)");
+  });
+});
+
+describe("description editor, paste filter", () => {
+  it("drops a pasted web image, javascript link and attachment:missing; keeps an attachment image", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor({ attachments: [SHOT] });
+    await edit(user);
+    const box = document.querySelector<HTMLElement>(".tiptap")!;
+    const html = '<p>a <img src="https://e.example/x.png"> <img src="attachment:missing"> <a href="javascript:alert(1)">bad</a> <img src="attachment:42" alt="ok"></p>';
+    fireEvent.paste(box, { clipboardData: { files: [], getData: (t: string) => (t === "text/html" ? html : ""), types: ["text/html"] } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const saved = String(onSave.mock.calls[0][0]);
+    expect(saved).toContain("attachment:42");
+    expect(saved).not.toContain("e.example");
+    expect(saved).not.toContain("missing");
+    expect(saved).not.toContain("javascript:");
+  });
+
+  it("does not preview a Links and files upload in the editor", async () => {
+    const user = userEvent.setup();
+    renderEditor({ value: "![s](attachment:42)", attachments: [{ ...SHOT, source: "upload" }] });
+    await edit(user);
+    expect(screen.queryByRole("img", { name: "Image: shot.png" })).toBeNull();
   });
 });
 

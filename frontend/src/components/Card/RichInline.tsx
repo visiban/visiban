@@ -102,7 +102,7 @@ function InlineCaption({ att, name }: { att: CardAttachment; name: string }) {
             ref={renameRef}
             type="button"
             onClick={(e) => { e.stopPropagation(); setTitle(name); setEditing(true); }}
-            className="inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline underline-offset-2 text-fg-secondary hover:text-fg rounded-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center justify-center px-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 underline underline-offset-2 text-fg-secondary hover:text-fg rounded-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Rename<span className="sr-only"> {name}</span>
           </button>
