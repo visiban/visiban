@@ -518,6 +518,15 @@ function openViewPanel() {
   return within(screen.getByTestId('view-menu-panel'))
 }
 
+// Shared mock state and globals that tests overwrite. Reset in a hook, never in a `finally` in a
+// test body: a timed-out attempt keeps running, and its cleanup would then hit the retry.
+const originalMatchMedia = window.matchMedia
+afterEach(() => {
+  mockSocketStatus = 'connected'
+  Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: originalMatchMedia })
+  vi.useRealTimers()
+})
+
 describe('BoardView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -588,12 +597,8 @@ describe('BoardView', () => {
     const silentReload = vi.fn()
     mockBoardContextValue = defaultContext({ silentReload })
     mockSocketStatus = 'failed'
-    try {
-      render(<BoardView {...defaultProps()} />)
-      expect(silentReload).toHaveBeenCalledTimes(1)
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    render(<BoardView {...defaultProps()} />)
+    expect(silentReload).toHaveBeenCalledTimes(1)
   })
 
   it('does not re-read the board while the socket is connected', () => {
@@ -1679,6 +1684,8 @@ describe('BoardView', () => {
 
   describe('#2459 — hide control on the filter row', () => {
     const filtersTrigger = () => document.querySelector('[data-filters-trigger]') as HTMLElement
+    // A hook, not a `finally` in a test body: see the #3202 saved-filter tests.
+    afterEach(() => { mockSavedFilters = [] })
 
     it('shows the chevron only while the row is shown; click hides it and returns focus to the Filters trigger', async () => {
       render(<BoardView {...defaultProps()} />)
@@ -1823,19 +1830,15 @@ describe('BoardView', () => {
 
     it('F with focus on a saved-filter tab pill hands focus to the Filters trigger', async () => {
       mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
-      try {
-        render(<BoardView {...defaultProps()} />)
-        fireEvent.keyDown(document, { key: 'f' })
-        await new Promise((r) => setTimeout(r, 10))
-        const pill = screen.getByRole('button', { name: 'High only' })
-        pill.focus()
-        expect(document.activeElement).toBe(pill)
-        fireEvent.keyDown(document, { key: 'f' })
-        expect(screen.queryByRole('button', { name: 'High only' })).not.toBeInTheDocument()
-        await waitFor(() => expect(document.activeElement).toBe(filtersTrigger()))
-      } finally {
-        mockSavedFilters = []
-      }
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      await new Promise((r) => setTimeout(r, 10))
+      const pill = screen.getByRole('button', { name: 'High only' })
+      pill.focus()
+      expect(document.activeElement).toBe(pill)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByRole('button', { name: 'High only' })).not.toBeInTheDocument()
+      await waitFor(() => expect(document.activeElement).toBe(filtersTrigger()))
     })
 
     it('F with focus outside the row hides it without stealing focus to the Filters trigger', async () => {
@@ -2685,15 +2688,11 @@ describe('BoardView', () => {
         writable: true,
         value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
       })
-      try {
-        render(<BoardView {...defaultProps()} />)
-        await act(async () => {})
-        expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
-        expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
-        expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
-      } finally {
-        Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
-      }
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
+      expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
+      expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
     })
 
     it('at 600-639px (app scope phone only) draws the desktop board: no PhoneBoard, no phone header split, ⋮ a popover (#3253)', async () => {
@@ -2729,7 +2728,6 @@ describe('BoardView', () => {
         expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
       } finally {
         headerSlot.remove(); live.remove(); activity.remove()
-        Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
     })
 
@@ -3066,14 +3064,10 @@ describe('BoardView', () => {
       start()
       expect(marks()).not.toBe('')
       mockSocketStatus = 'reconnecting'
-      try {
-        rerender(<BoardView {...defaultProps()} />)
-        act(() => { capturedOnDragEnd!({ ...dropEvent, over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } } } as unknown as DragEndEvent) })
-        expect(marks()).toBe('')
-        expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
-      } finally {
-        mockSocketStatus = 'connected'
-      }
+      rerender(<BoardView {...defaultProps()} />)
+      act(() => { capturedOnDragEnd!({ ...dropEvent, over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } } } as unknown as DragEndEvent) })
+      expect(marks()).toBe('')
+      expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
     })
   })
 
@@ -4200,16 +4194,11 @@ describe('BoardView', () => {
       Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => mq) })
       localStorage.removeItem('user:prefs:overflow-seen')
       vi.useFakeTimers()
-      try {
-        render(<BoardView {...defaultProps()} />)
-        await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
-      } finally {
-        vi.useRealTimers()
-        Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
-      }
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+      expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
     })
 
     it('does NOT auto-expand at `lg` viewport — controls are visible directly (#971)', async () => {
@@ -4246,30 +4235,21 @@ describe('BoardView', () => {
       })
       localStorage.removeItem('user:prefs:overflow-seen')
       vi.useFakeTimers()
-      try {
-        render(<BoardView {...defaultProps()} />)
-        // Press `.` at 200 ms — well inside the 600 ms auto-expand window.
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(200)
-        })
-        fireEvent.keyDown(document, { key: '.' })
-        expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
-        // Dismiss via Escape, then advance past the auto-expand deadline.
-        fireEvent.keyDown(document, { key: 'Escape' })
-        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(600)
-        })
-        // Auto-expand timer must NOT have re-opened the menu.
-        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
-      } finally {
-        vi.useRealTimers()
-        Object.defineProperty(window, 'matchMedia', {
-          configurable: true,
-          writable: true,
-          value: undefined,
-        })
-      }
+      render(<BoardView {...defaultProps()} />)
+      // Press `.` at 200 ms — well inside the 600 ms auto-expand window.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200)
+      })
+      fireEvent.keyDown(document, { key: '.' })
+      expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
+      // Dismiss via Escape, then advance past the auto-expand deadline.
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600)
+      })
+      // Auto-expand timer must NOT have re-opened the menu.
+      expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
     })
 
     it('does NOT auto-expand for users who have already seen the kebab (#971)', async () => {
@@ -4286,20 +4266,11 @@ describe('BoardView', () => {
       })
       localStorage.setItem('user:prefs:overflow-seen', 'true')
       vi.useFakeTimers()
-      try {
-        render(<BoardView {...defaultProps()} />)
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(1000)
-        })
-        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
-      } finally {
-        vi.useRealTimers()
-        Object.defineProperty(window, 'matchMedia', {
-          configurable: true,
-          writable: true,
-          value: undefined,
-        })
-      }
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000)
+      })
+      expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
     })
 
     it('first-encounter dot is dismissed on intentional click, not on . shortcut', () => {
@@ -4960,39 +4931,31 @@ describe('BoardView card actions (#2059)', () => {
 
   it('offline: Move to… is disabled with the paused reason in text (#2325)', () => {
     mockSocketStatus = 'reconnecting'
-    try {
-      render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
-      fireEvent.click(screen.getByTestId('open-menu-2'))
-      const move = screen.getByRole('menuitem', { name: /Move to/ })
-      expect(move).toHaveAttribute('aria-disabled', 'true')
-      expect(move).toHaveAccessibleDescription('Moves are paused while the board is offline')
-      fireEvent.click(move)
-      expect(screen.queryByTestId('card-context-submenu')).not.toBeInTheDocument()
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('open-menu-2'))
+    const move = screen.getByRole('menuitem', { name: /Move to/ })
+    expect(move).toHaveAttribute('aria-disabled', 'true')
+    expect(move).toHaveAccessibleDescription('Moves are paused while the board is offline')
+    fireEvent.click(move)
+    expect(screen.queryByTestId('card-context-submenu')).not.toBeInTheDocument()
   })
 
   it.each(['reconnecting', 'failed'])('offline (%s): drag sensors are disabled and a drop already in flight is canceled (#2325)', (status) => {
     mockSocketStatus = status
-    try {
-      const moveSpy = vi.fn()
-      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveSpy })
-      render(<BoardView currentUser={fakeUser} />)
-      expect(capturedSensors).toHaveLength(2)
-      expect(dragOff()).toBe(true)
-      act(() => {
-        capturedOnDragEnd!({
-          active: { id: 2, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
-          over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-          delta: { x: 120, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
-        } as unknown as DragEndEvent)
-      })
-      expect(moveSpy).not.toHaveBeenCalled()
-      expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    const moveSpy = vi.fn()
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveSpy })
+    render(<BoardView currentUser={fakeUser} />)
+    expect(capturedSensors).toHaveLength(2)
+    expect(dragOff()).toBe(true)
+    act(() => {
+      capturedOnDragEnd!({
+        active: { id: 2, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+        over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+        delta: { x: 120, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
+      } as unknown as DragEndEvent)
+    })
+    expect(moveSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
   })
 
   it('offline: the entry-checklist modal cannot commit a move once the socket drops (#2325)', async () => {
@@ -5017,14 +4980,10 @@ describe('BoardView card actions (#2059)', () => {
     })
     await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
     mockSocketStatus = 'reconnecting'
-    try {
-      rerender(<BoardView currentUser={fakeUser} />)
-      await user.click(screen.getByRole('button', { name: 'Move to Review' }))
-      expect(moveCard).not.toHaveBeenCalled()
-      expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    rerender(<BoardView currentUser={fakeUser} />)
+    await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+    expect(moveCard).not.toHaveBeenCalled()
+    expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
   })
 
   it('offline: "Move anyway" is dismissed and the force path sends nothing (#2325)', async () => {
@@ -5036,14 +4995,10 @@ describe('BoardView card actions (#2059)', () => {
     const { rerender } = render(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
     expect(clearMoveError).not.toHaveBeenCalled()
     mockSocketStatus = 'reconnecting'
-    try {
-      rerender(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
-      expect(clearMoveError).toHaveBeenCalled()
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Force From Detail' }))
-      expect(forceMoveCardTo).not.toHaveBeenCalled()
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    rerender(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
+    expect(clearMoveError).toHaveBeenCalled()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Force From Detail' }))
+    expect(forceMoveCardTo).not.toHaveBeenCalled()
   })
 
   it('online: drag keeps its sensors (#2325)', () => {
@@ -5058,13 +5013,10 @@ describe('BoardView card actions (#2059)', () => {
       configurable: true, writable: true,
       value: vi.fn((q: string) => ({ ...phoneMq, matches: /^\(max-width: (599|639)px\)$/.test(q) })),
     })
-    try {
-      render(<BoardView currentUser={fakeUser} />)
-      expect(capturedSensors).toHaveLength(2)
-      expect(dragOff()).toBe(true)
-    } finally {
-      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
-    }
+    render(<BoardView currentUser={fakeUser} />)
+    expect(capturedSensors).toHaveLength(2)
+    expect(dragOff()).toBe(true)
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: originalMatchMedia })
     cleanup()
     render(<BoardView currentUser={fakeUser} />)
     expect(dragOff()).toBe(false)
@@ -5074,13 +5026,10 @@ describe('BoardView card actions (#2059)', () => {
     const { rerender } = render(<BoardView currentUser={fakeUser} />)
     const kinds = capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)
     mockSocketStatus = 'reconnecting'
-    try {
-      rerender(<BoardView currentUser={fakeUser} />)
-      expect(capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)).toEqual(kinds)
-      expect(dragOff()).toBe(true)
-    } finally {
-      mockSocketStatus = 'connected'
-    }
+    rerender(<BoardView currentUser={fakeUser} />)
+    expect(capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)).toEqual(kinds)
+    expect(dragOff()).toBe(true)
+    mockSocketStatus = 'connected'
     rerender(<BoardView currentUser={fakeUser} />)
     expect(capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)).toEqual(kinds)
     expect(dragOff()).toBe(false)
@@ -5276,41 +5225,61 @@ describe('BoardView card actions (#2059)', () => {
     expect(forceMoveCardTo).not.toHaveBeenCalled()
   })
 
-  it("a preview leaves the admin's own saved filters alone and tells the page it is on (#3202)", async () => {
-    vi.mocked(startBoardPreview).mockResolvedValue({
-      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
-      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+  describe("the admin's own saved filters and a preview (#3202)", () => {
+    beforeEach(() => {
+      vi.mocked(startBoardPreview).mockResolvedValue({
+        subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+        show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+      })
+      mockSaveFilter.mockReset().mockResolvedValue({})
+      mockRemoveFilter.mockReset().mockResolvedValue(undefined)
+      mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
     })
-    mockSaveFilter.mockReset().mockResolvedValue({})
-    mockRemoveFilter.mockReset().mockResolvedValue(undefined)
-    mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
-    mockSearchParams = new URLSearchParams('f_labels=100')
-    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
-    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
-    const onPreviewingChange = vi.fn()
-    const user = userEvent.setup()
-    try {
+    // Reset in a hook, never in a `finally` in the test body: a timed-out attempt
+    // keeps running, and its cleanup would then wipe this state during the retry.
+    afterEach(() => {
+      mockSavedFilters = []
+      mockSearchParams = new URLSearchParams()
+    })
+
+    const renderWithFilterBar = async () => {
+      const onPreviewingChange = vi.fn()
       const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
       expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
       fireEvent.keyDown(document, { key: 'f' })
       const bar = within(await screen.findByRole('search', { name: 'Board filters' }))
+      return { bar, onPreviewingChange, unmount }
+    }
+    // The two tests below were one, which ran out of time on a slow runner; split so each half
+    // has its own timeout budget. The name is set with one change event.
+    const nameFilter = (value: string) => {
+      fireEvent.change(screen.getByPlaceholderText(/filter name/i), { target: { value } })
+    }
 
-      // Outside a preview the admin saves and deletes as usual.
+    it('outside a preview the admin saves and deletes as usual', async () => {
+      const user = userEvent.setup()
+      const { bar } = await renderWithFilterBar()
       await user.click(bar.getByRole('button', { name: /saved filters/i }))
       await user.click(screen.getByRole('button', { name: 'Delete saved filter "High only"' }))
       expect(mockRemoveFilter).toHaveBeenCalledWith(5)
       await user.click(screen.getByText(/save current filters/i))
-      await user.type(screen.getByPlaceholderText(/filter name/i), 'Mine')
+      nameFilter('Mine')
       await user.click(screen.getByRole('button', { name: /^save$/i }))
       await waitFor(() => expect(mockSaveFilter).toHaveBeenCalledTimes(1))
       expect(mockSaveFilter.mock.calls[0][0]).toBe('Mine')
-      mockSaveFilter.mockClear()
-      mockRemoveFilter.mockClear()
+    })
+
+    it('a preview leaves them alone and tells the page it is on', async () => {
+      const user = userEvent.setup()
+      const { bar, onPreviewingChange, unmount } = await renderWithFilterBar()
 
       // A save form left open when the preview starts (fireEvent sends no mousedown, so the menu stays open).
       await user.click(bar.getByRole('button', { name: /saved filters/i }))
       await user.click(screen.getByText(/save current filters/i))
-      await user.type(screen.getByPlaceholderText(/filter name/i), 'During preview')
+      nameFilter('During preview')
       fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
       fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
       fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
@@ -5335,10 +5304,7 @@ describe('BoardView card actions (#2059)', () => {
       await user.click(screen.getByRole('button', { name: 'Exit preview' }))
       expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
       unmount()
-    } finally {
-      mockSavedFilters = []
-      mockSearchParams = new URLSearchParams()
-    }
+    })
   })
 
   it('unmounting WHILE previewing tells the page the preview is over (a board switch) (#3202)', async () => {
@@ -5928,12 +5894,10 @@ describe('BoardView lane filters (#2205)', () => {
 
     const priorityCards = () => [[1, 'high'], [2, 'low']].map(([id, priority]) => ({ id, title: `C${id}`, description: '', priority, column: 10, swimlane: 20, position: id, labels: [], custom_field_values: [], blocked_by: [] })) as never
     const asPhone = () => {
-      const original = window.matchMedia
       Object.defineProperty(window, 'matchMedia', {
         configurable: true, writable: true,
         value: (query: string) => ({ matches: /^\(max-width: (599|639)px\)$/.test(query), media: query, addEventListener: () => {}, removeEventListener: () => {} }),
       })
-      return () => { Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original }) }
     }
     const lanePreset = () => {
       mockHydrateFilter.mockReturnValue({
@@ -5949,36 +5913,32 @@ describe('BoardView lane filters (#2205)', () => {
     }
 
     it.each(['desktop', 'phone'])('names a lane-rules-only preset without a count on %s (#2706)', async (device) => {
-      const restore = device === 'phone' ? asPhone() : () => {}
-      try {
-        const user = userEvent.setup()
-        lanePreset()
-        render(<BoardView {...defaultProps()} />)
-        const panel = await openPanel(user)
-        await user.click(within(panel).getByRole('button', { name: 'High only' }))
-        expect(screen.getByRole('group', { name: 'Saved filter High only' }).textContent).toBe('High only')
-      } finally { restore() }
+      if (device === 'phone') asPhone()
+      const user = userEvent.setup()
+      lanePreset()
+      render(<BoardView {...defaultProps()} />)
+      const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: 'High only' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only' }).textContent).toBe('High only')
     })
 
     it('on a phone a chip opens the sheet, not a popover, and the count line names the preset (#2741, #2706)', async () => {
-      const restore = asPhone()
-      try {
-        const user = userEvent.setup()
-        mockBoardContextValue = defaultContext({ board: makeBoard({ cards: priorityCards() }) })
-        capturedFilterBarProps = {}
-        render(<BoardView {...defaultProps()} />)
-        const panel = await openPanel(user)
-        await user.click(within(panel).getByRole('button', { name: 'High only' }))
-        expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' }).tagName).toBe('P')
-        if (!('onEditChip' in capturedFilterBarProps)) fireEvent.keyDown(document, { key: 'f' })
-        const chip = document.body.appendChild(document.createElement('span'))
-        chip.dataset.chipField = 'Priority'
-        const props = capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void }
-        act(() => { props.onEditChip('priority', chip, 'priority:high') })
-        expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
-        expect(screen.queryByRole('dialog', { name: 'Edit Priority filter' })).toBeNull()
-        chip.remove()
-      } finally { restore() }
+      asPhone()
+      const user = userEvent.setup()
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: priorityCards() }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: 'High only' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' }).tagName).toBe('P')
+      if (!('onEditChip' in capturedFilterBarProps)) fireEvent.keyDown(document, { key: 'f' })
+      const chip = document.body.appendChild(document.createElement('span'))
+      chip.dataset.chipField = 'Priority'
+      const props = capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void }
+      act(() => { props.onEditChip('priority', chip, 'priority:high') })
+      expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Edit Priority filter' })).toBeNull()
+      chip.remove()
     })
 
     it('still matches a preset that names a deleted label (#2706)', async () => {
@@ -6671,14 +6631,10 @@ describe("BoardView passes the card ownership rule down to quick edit (#3089)", 
       writable: true,
       value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     })
-    try {
-      mockBoardContextValue = defaultContext({ board: { ...board(), cards: [theirCard] } })
-      render(<BoardView currentUser={colleague} />)
-      await act(async () => {})
-      expect(screen.getByText('Their card')).toHaveAttribute('data-quick-edit', expected)
-    } finally {
-      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
-    }
+    mockBoardContextValue = defaultContext({ board: { ...board(), cards: [theirCard] } })
+    render(<BoardView currentUser={colleague} />)
+    await act(async () => {})
+    expect(screen.getByText('Their card')).toHaveAttribute('data-quick-edit', expected)
   })
 })
 
@@ -6708,6 +6664,8 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
   const hold = () => { discarded = false; unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true) }
   const discard = () => act(() => { discarded = true; proceed!() })
   afterEach(() => { unregister?.(); unregister = null; proceed = null })
+  // A hook, not a `finally` in a test body: see the #3202 saved-filter tests.
+  afterEach(() => { mockSearchParams = new URLSearchParams() })
   const openCardEvent = (cardId: number, via?: string) => act(() => {
     window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId, via } }))
   })
@@ -6806,20 +6764,16 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
 
   it('holds the Analytics open-card callback until Discard', async () => {
     mockSearchParams = new URLSearchParams('view=analytics')
-    try {
-      render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
-      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
-      openCardEvent(2)
-      expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
-      hold()
-      // The Analytics mock always opens card 1.
-      fireEvent.click(screen.getByTestId('open-card-btn'))
-      expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
-      discard()
-      expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
-    } finally {
-      mockSearchParams = new URLSearchParams()
-    }
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    openCardEvent(2)
+    expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
+    hold()
+    // The Analytics mock always opens card 1.
+    fireEvent.click(screen.getByTestId('open-card-btn'))
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
   })
 
   it.each(['open', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
