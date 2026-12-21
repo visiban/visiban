@@ -431,10 +431,10 @@ describe('AnalyticsView', () => {
     it('stays yellow under a normal warning band', async () => {
       expect((await served(50)).className).toContain('bg-warning')
     })
-    it('stays green when the yellow band is off', async () => {
+    it('stays uncolored when the Near band is off', async () => {
       expect((await served(0)).className).toContain('bg-surface')
     })
-    it('stays green when the yellow band begins at the threshold', async () => {
+    it('stays uncolored when the Near band begins at the threshold', async () => {
       expect((await served(100)).className).toContain('bg-surface')
     })
   })
@@ -468,7 +468,7 @@ describe('AnalyticsView', () => {
       }
       return (await screen.findByText(`${avg}d`)).closest('td') as HTMLElement
     }
-    it('stays green when the rounded average reaches the boundary but the raw one does not', async () => {
+    it('stays uncolored when the rounded average reaches the boundary but the raw one does not', async () => {
       expect((await served({ warning: false })).className).toContain('bg-surface')
     })
     it('turns yellow when the server says the raw average is in the band', async () => {

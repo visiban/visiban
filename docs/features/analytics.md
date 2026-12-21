@@ -229,7 +229,7 @@ Each column heading shows a clock and its threshold (*Stale 14d*, or *Never stal
 - With the defaults (7 days, 50%), the boundary is 3.5 days. With 75%, it is 5.25 days.
 - A value of `0` turns the Near band off, so cells are uncolored until the threshold.
 - The card [aging tint](card-history.md#card-aging-tint) uses the same boundary.
-- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d` but stays uncolored against a 7-day threshold when the Near band is off, or when it begins at the threshold, and yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays green (*fixed in 1.3*).
+- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d` but stays uncolored against a 7-day threshold when the Near band is off, or when it begins at the threshold, and yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored (*fixed in 1.3*).
 - The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored (*changed in 1.3*). A threshold of `0` counts as 1 day for the colors.
 
 !!! note "Changed in 1.2"
@@ -258,7 +258,7 @@ The heatmap is the **Table** view of [How work flows](#how-work-flows). A button
 | **Current** | Average time (days) cards have currently been sitting in each stage: a snapshot of in-flight work. High values mean cards blocked or idle right now. | Find current bottlenecks |
 | **In period** | Average time cards that **left** a stage during the selected period spent there, each stay at its full length. Reflects historical flow efficiency, not current queue depth. | View historical time in each stage over the filter bar's date range |
 
-Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (cards finished per period); both measure dwell time. In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a stage twice is two stays), and stages with no stay in the period show a dash (`—`). The green/yellow/red thresholds apply to both modes, using the same per-column thresholds as they are today. *(1.3+)* The response's `threshold_changes` lists up to three changes to the board default or a not-done column's threshold inside the range, newest first, with `threshold_changes_total` counting them all.
+Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (cards finished per period); both measure dwell time. In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a stage twice is two stays), and stages with no stay in the period show a dash (`—`). The Near and Stale thresholds apply to both modes, using the same per-column thresholds as they are today. *(1.3+)* The response's `threshold_changes` lists up to three changes to the board default or a not-done column's threshold inside the range, newest first, with `threshold_changes_total` counting them all.
 
 ### Needs attention
 

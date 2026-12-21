@@ -25,7 +25,7 @@ interface Props {
   onModeChange: (mode: ViewMode) => void;
   view: ChartPanelView;
   onViewChange: (view: ChartPanelView) => void;
-  /** #2913: admins only, "Edit column thresholds" under the Table view. */
+  /** #2913: admins only, "Edit column thresholds" in the Table view's panel header. */
   onEditThresholds?: () => void;
   /** The board's zone (#2051), for the Table view's dates. */
   timeZone?: string;

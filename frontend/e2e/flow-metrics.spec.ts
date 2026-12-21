@@ -293,6 +293,52 @@ test.describe('flow metrics dashboard', () => {
   })
 })
 
+test.describe('dwell heatmap at 390px (#3304)', () => {
+  test('the panel does not overflow, Edit column thresholds shows, and a tier cell keeps its days and word on one line', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openAnalytics(page)
+    // Registered after openAnalytics, so it wins: 8 days against the 7-day threshold is a Stale cell.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/analytics/**`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          days: 90, columns: ['Doing'], done_columns: [], board_medians: {},
+          swimlanes: [{
+            id: BOARD_FULL.swimlanes[0].id, name: 'Lane', avg_days_per_column: { Doing: 8 }, is_outlier: {},
+            age_avg_days_per_column: { Doing: 8 }, deal_velocity_days: 5, stalled_cards: [],
+          }],
+          stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50,
+        }),
+      }),
+    )
+    const panel = page.getByTestId('analytics-flow')
+    await panel.getByRole('button', { name: 'table' }).click()
+    const scroller = page.getByTestId('dwell-scroller')
+    await expect(scroller).toBeVisible()
+    const edit = page.getByRole('button', { name: 'Edit column thresholds' })
+    await expect(edit).toBeVisible()
+    // The panel's own box, not the page: the app shell is overflow-hidden, so a page-level check cannot fail.
+    const fits = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    expect(fits).toBe(true)
+    const cell = scroller.getByTestId('dwell-cell-open').filter({ hasText: 'Stale' }).first()
+    await expect(cell).toBeVisible()
+    await expect(cell).toContainText(/8d/)
+    // Every visible fragment (glyph, days, word; the sr-only suffix is out of flow) shares one line.
+    const tops = await cell.evaluate((el) => {
+      const range = document.createRange()
+      const set = new Set<number>()
+      for (const n of Array.from(el.childNodes)) {
+        if (n instanceof HTMLElement && n.classList.contains('sr-only')) continue
+        range.selectNodeContents(n)
+        for (const r of Array.from(range.getClientRects())) if (r.width > 0) set.add(Math.round(r.top / 4))
+      }
+      return set.size
+    })
+    expect(tops).toBe(1)
+  })
+})
+
 test.describe('analytics swimlanes view (#2267)', () => {
 
   async function openSwimlanes(page: Page) {
