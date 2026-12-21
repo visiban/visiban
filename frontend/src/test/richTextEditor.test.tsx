@@ -22,10 +22,14 @@ vi.mock('@tiptap/react', () => ({
     <div data-testid="tiptap-editor" className={className} />
   ),
   ReactRenderer: vi.fn(),
+  // The description editor reuses the comment editor's image node (#3268), built at import.
+  Node: { create: vi.fn(() => ({ configure: vi.fn(() => ({})) })) },
+  Extension: { create: vi.fn(() => ({})) },
+  mergeAttributes: vi.fn(() => ({})),
 }))
 
-// RichTextEditor calls StarterKit.configure({ link: false, underline: false }) to
-// keep Tiptap 3's newly-bundled Link and Underline extensions off, so the stub
+// RichTextEditor calls StarterKit.configure({ link, underline: false }) to keep
+// Tiptap 3's newly-bundled Underline off and Link's autolink off, so the stub
 // needs a configure() rather than a bare object.
 vi.mock('@tiptap/starter-kit', () => ({
   default: { configure: vi.fn(() => ({})) },

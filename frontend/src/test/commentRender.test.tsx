@@ -35,7 +35,7 @@ describe("CommentBody markdown", () => {
 
   it("renders links with link text and mentions", () => {
     md("See [the spec](https://example.com/spec) @maya");
-    const link = screen.getByRole("link", { name: "the spec" });
+    const link = screen.getByRole("link", { name: "the spec (opens in new tab)" });
     expect(link.getAttribute("href")).toBe("https://example.com/spec");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByText("@maya").className).toContain("text-info");

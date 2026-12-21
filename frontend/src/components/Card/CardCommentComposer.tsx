@@ -1,11 +1,19 @@
-import type { ComponentProps } from "react";
-import MentionTextarea from "./MentionTextarea";
+import { useEffect, useRef } from "react";
+import type { CardAttachment, EffectiveBoardMember } from "../../types";
+import RichCommentEditor from "./RichCommentEditor";
 
 interface Props {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
-  members: ComponentProps<typeof MentionTextarea>["members"];
+  members: EffectiveBoardMember[] | undefined;
+  /** The card's files, to show inline images in the draft (#3268). */
+  attachments?: CardAttachment[];
+  /** Uploads a pasted, dropped or chosen image inline; absent where uploads are off or not allowed. */
+  onUploadImage?: (file: File) => Promise<CardAttachment | null>;
+  onUploadFiles?: (files: File[]) => void;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
+  removedImageIds?: ReadonlySet<number>;
   error: string | null;
   demoMode: boolean;
   demoReason: string;
@@ -17,6 +25,13 @@ interface Props {
   /** The Card tab's pinned form: Post beside the box and no reserved error line, so it takes little of a short sheet. */
   compact?: boolean;
   tourStep?: string;
+  /**
+   * Set while the sheet asks "Discard the draft and its N images?" (#3268): N inline images were
+   * uploaded into this draft and it is being closed or emptied. Keep editing is the default.
+   */
+  discardImageCount?: number;
+  onDiscardDraft?: () => void;
+  onKeepEditing?: () => void;
 }
 
 /**
@@ -24,8 +39,25 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const confirming = discardImageCount !== undefined;
+  const wasConfirming = useRef(false);
+  // "Keep editing" (button or Escape) returns focus to the editor, as in CommentEditForm.
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) {
+      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+    }
+    wasConfirming.current = confirming;
+  }, [confirming]);
+  const discardPrompt = confirming && (
+    <div role="alertdialog" aria-label="Discard draft" className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-fg-secondary">{`Discard the draft and its ${discardImageCount} ${discardImageCount === 1 ? "image" : "images"}?`}</span>
+      <button type="button" onClick={onDiscardDraft} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-danger-bg hover:bg-danger-bg-hover text-on-danger font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
+      <button type="button" autoFocus onClick={onKeepEditing} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
+    </div>
+  );
   const button = (
     <button
       type="button"
@@ -38,15 +70,21 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     </button>
   );
   const box = (
-    <MentionTextarea
+    // The rich editor (#2896, #3268): mentions, links and inline images; Markdown out.
+    <RichCommentEditor
       value={value}
       onChange={onChange}
       onSubmit={onSubmit}
       members={members}
+      attachments={attachments}
+      removedIds={removedImageIds}
+      onUploadImage={demoMode ? undefined : onUploadImage}
+      onUploadFiles={onUploadFiles}
+      demoMode={demoMode}
+      compact={compact}
       placeholder="Add a comment… (Enter to submit, @ to mention)"
       ariaLabel="Add a comment"
-      rows={compact ? 1 : 2}
-      className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
+      className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
     />
   );
   const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;
@@ -57,13 +95,28 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     </p>
   );
   return (
-    <div data-tour-step={tourStep} data-paste-target="comment" data-testid={`comment-composer-${idSuffix}`} className={`flex flex-col gap-2 ${className}`}>
+    <div
+      ref={rootRef}
+      data-tour-step={tourStep}
+      data-paste-target="comment"
+      data-testid={`comment-composer-${idSuffix}`}
+      className={`flex flex-col gap-2 ${className}`}
+      onKeyDown={(e) => {
+        // Escape in the discard question means "Keep editing": it never discards or closes the sheet.
+        if (confirming && e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onKeepEditing?.();
+        }
+      }}
+    >
       {compact ? (
         <>
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">{box}</div>
-            {button}
+            {!confirming && button}
           </div>
+          {discardPrompt}
           {demo}
           {status}
         </>
@@ -72,7 +125,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
           {box}
           {demo}
           {status}
-          <div className="flex justify-end">{button}</div>
+          {discardPrompt || <div className="flex justify-end">{button}</div>}
         </>
       )}
     </div>

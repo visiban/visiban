@@ -59,6 +59,21 @@ _AMBIGUOUS_RE = re.compile(
     r"|\]\]\("
     r"|\]\(\s{0,20}<?[&\\]"
 )
+# A description reads reference definitions instead of refusing them (#3268):
+# integrations wrote plain text such as ``[Note]: call Bob`` or ``a[i][j]``
+# through the API before descriptions were checked, and 1.2 accepted it. The
+# line start is the one ``_AMBIGUOUS_RE`` reads (any depth of container
+# markers); group 1 is the target, which may sit on the next line after ``>``
+# or spaces. A ``<`` that does not close is no destination, so it reads as
+# empty here, and so does a definition with nothing after the colon.
+_DEFINITION_RE = re.compile(
+    r"(?m)^[ \t>*+\-\d.)]*+\[(?:\\[\s\S]|[^\[\]\\]){1,1000}+\]:[ \t]*+(?:\n[ \t>]*+)?"
+    r"(<[^<>\n]{0,2048}>|[^\s<]{0,2048})"
+)
+# With every definition vetted, only the entity or backslash that opens an
+# inline destination is still a form a regex cannot judge in a description.
+_DESCRIPTION_AMBIGUOUS_RE = re.compile(r"\]\(\s{0,20}<?[&\\]")
+_IMAGE_OPEN_RE = re.compile(r"(?<!\\)!\[")
 # Raw HTML: an open or close tag (a tag name followed by whitespace, ``/`` or
 # ``>``), a comment, a declaration, CDATA or a processing instruction. Comments
 # are text with Markdown, never HTML, and other readers of the body (email,
@@ -80,6 +95,16 @@ _BACKTICK_RUN_RE = re.compile(r"`+")
 _MAX_SCAN = 60_000
 
 _LINE_END_RE = re.compile(r"\r\n?")
+# Raw tags a description may not hold even though it may hold HTML (#3268): the
+# ones that load or link to something, script, form controls and the parsing-mode
+# tags (template, xmp, math, noscript) a sanitizer bypass starts from. The color
+# spans the editor writes never match. Code is skipped only in a description
+# with no raw HTML outside code (see ``_description_has_tag``).
+_DESCRIPTION_TAG_RE = re.compile(
+    r"<(?:a|img|image|area|iframe|frame|embed|object|svg|video|audio|source|picture|link|base|form|script|style|meta"
+    r"|input|button|textarea|select|dialog|template|xmp|math|noscript)(?=[\s/>])",
+    re.IGNORECASE,
+)
 
 _ATTACHMENT_SRC_RE = re.compile(r"^attachment:(?:[1-9][0-9]{0,18}|missing)$")
 _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
@@ -164,6 +189,22 @@ def _has_raw_html(body: str) -> bool:
     return False
 
 
+def _description_has_tag(body: str) -> bool:
+    """True when a description holds a tag ``_DESCRIPTION_TAG_RE`` refuses.
+
+    A sample such as ``<button>`` in a code span or a fenced block is code, so
+    it is skipped, with the same scan comments use (``_has_raw_html``). That
+    holds only while there is no raw HTML outside code: an HTML block (a
+    ``<div>`` or ``<pre>`` line) makes a later fence plain HTML, and a backtick
+    inside a tag's attribute is no code span. So a description with any raw
+    HTML outside code (a text color's ``<span>``) is read whole, code included,
+    and a refusal there is conservative.
+    """
+    if _has_raw_html(body):
+        return _DESCRIPTION_TAG_RE.search(body) is not None
+    return False
+
+
 def _links_and_images(body: str):
     """``(images, links, unread)``: sources, targets, and whether a ``](`` went unread.
 
@@ -182,13 +223,71 @@ def _links_and_images(body: str):
     return images, links, unread
 
 
-def markdown_body_errors(body: str) -> list[str]:
-    """Return the reasons ``body`` is refused as rich Markdown, or ``[]``."""
+def _definition_target_refused(target: str) -> bool:
+    """True when a reference definition's ``target`` may not be stored (#3268).
+
+    A target a link may name (``http``, ``https``, ``mailto``, or no scheme,
+    like an inline link) passes. ``attachment:`` is refused too: a definition
+    can be used as a link, where ruling 5 refuses it, and the same-card id
+    check reads inline images only. An angle target holding whitespace, and a
+    scheme-less one with an entity or backslash before its first ``:``, may
+    decode to a scheme the raw text hides, so both are refused.
+    """
+    if target.startswith("<"):
+        target = target[1:-1]
+        if any(ch.isspace() for ch in target):
+            return True
+    match = _SCHEME_RE.match(target)
+    if match:
+        return match.group(1).lower() not in _LINK_SCHEMES
+    head, colon, _ = target.partition(":")
+    return bool(colon) and ("&" in head or "\\" in head)
+
+
+def _description_reference_errors(body: str) -> list[str]:
+    """Reasons a description's reference definitions are refused, or ``[]``.
+
+    Every definition is vetted, so a reference-style link (``[x][r]``,
+    ``[r]``) can only reach a target an inline link could. An image can only
+    show ``attachment:`` and no definition may name one, so with any
+    definition present every ``![`` must open an inline image the checks
+    read: a reference-style image would otherwise load a remote file.
+    """
+    targets = [m.group(1) for m in _DEFINITION_RE.finditer(body)]
+    if not targets:
+        return []
+    if any(_definition_target_refused(t) for t in targets):
+        return ["Links must start with http://, https:// or mailto:."]
+    inline = {m.start() for m in _IMAGE_RE.finditer(body)}
+    if any(m.start() not in inline for m in _IMAGE_OPEN_RE.finditer(body)):
+        return ["Images can only show a file attached to this card."]
+    return []
+
+
+def markdown_body_errors(body: str, *, allow_raw_html: bool = False) -> list[str]:
+    """Return the reasons ``body`` is refused as rich Markdown, or ``[]``.
+
+    ``allow_raw_html`` is for card descriptions only (#3268): the description
+    editor stores text colors as ``<span style="color: ...">``, and the
+    description renderer keeps raw HTML through ``rehype-sanitize``, so refusing
+    HTML there would refuse every colored description. Links and images are
+    still held to the same rules as a comment, except that bracket text and
+    reference definitions are read rather than refused: plain text such as
+    ``a[i][j]`` or ``[Note]: call Bob`` saved through the API before 1.3.
+    """
     ambiguous = ["Use the editor's Link and Image buttons; reference-style links and HTML are not allowed."]
     if len(body) > _MAX_SCAN:
         return ambiguous
     body = _unix_lines(body)
-    if _AMBIGUOUS_RE.search(body):
+    if allow_raw_html:
+        # A description vets definitions rather than refusing every bracket
+        # form a comment refuses (#3268, see ``_DEFINITION_RE``).
+        if _DESCRIPTION_AMBIGUOUS_RE.search(body):
+            return ambiguous
+        reference_errors = _description_reference_errors(body)
+        if reference_errors:
+            return reference_errors
+    elif _AMBIGUOUS_RE.search(body):
         return ambiguous
     images, links, unread = _links_and_images(body)
     if unread:
@@ -205,7 +304,9 @@ def markdown_body_errors(body: str) -> list[str]:
         if match and match.group(1).lower() not in _LINK_SCHEMES:
             errors.append("Links must start with http://, https:// or mailto:.")
             break
-    if _has_raw_html(body):
+    if allow_raw_html and _description_has_tag(body):
+        errors.append("HTML links and images are not allowed; use the editor's Link and Image buttons.")
+    elif not allow_raw_html and _has_raw_html(body):
         errors.append("HTML is not allowed; use the editor's Link and Image buttons.")
     return errors
 
@@ -238,14 +339,22 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     another card would let a writer show (or probe for) a file they cannot
     see. One query for all ids. A missing ``card`` has nothing to match against,
     so every id is foreign (fail closed). ``attachment:missing`` is not an id.
+
+    Only a file uploaded as an inline image (``source`` description or comment)
+    counts as this card's (#3268): the upload strips location and camera
+    metadata and caps the pixel count for those sources only, so a file added
+    under Links and files, which keeps its bytes as uploaded, is never shown
+    inline. A design call the issue did not settle; the owner may overrule it.
     """
+    from .inline_images import INLINE_SOURCES
     from .models import CardAttachment
 
     # Only inline image sources resolve a file; the same sources
     # markdown_body_errors vets. A reference-style image (``![r]`` with
-    # ``[r]: attachment:<id>``) is not read here because no body with a
-    # definition passes markdown_body_errors: call that first, as
-    # comment_body_errors does.
+    # ``[r]: attachment:<id>``) is not read here because markdown_body_errors
+    # refuses it: a comment may hold no definition, and a description no
+    # ``attachment:`` definition and no reference-style image beside any
+    # definition. Call that first, as comment_body_errors does.
     srcs = (m.group(2) for m in _IMAGE_RE.finditer(body))
     ids = {int(m.group(1)) for m in map(_ATTACHMENT_ID_RE.match, srcs) if m}
     if not ids:
@@ -255,7 +364,9 @@ def foreign_attachment_ids(body: str, card) -> list[int]:
     # ids beyond bigint can never exist; filtering on them would raise.
     candidates = {i for i in ids if i < 2**63}
     found = set(
-        CardAttachment.objects.filter(pk__in=candidates, card=card).values_list("pk", flat=True)
+        CardAttachment.objects.filter(pk__in=candidates, card=card, source__in=INLINE_SOURCES).values_list(
+            "pk", flat=True
+        )
     )
     return sorted(ids - found)
 
@@ -298,12 +409,50 @@ def remap_attachment_refs(body: str, id_map) -> str:
     return _ATTACHMENT_REF_ID_RE.sub(_sub, body)
 
 
+def description_body_errors(body: str, card) -> list[str]:
+    """Reasons a card ``description`` write is refused, or ``[]`` (#3268).
+
+    Every install, not just the demo: once the editor can insert links and
+    images, a description is held to the comment rules for those (link schemes,
+    ``attachment:`` image sources, the same-card id check), with raw HTML left
+    to the renderer's sanitizer (see ``markdown_body_errors``). ``card`` is
+    ``None`` on create, and then any attachment id is refused: a card with no
+    files yet has none to show.
+    """
+    errors = markdown_body_errors(body, allow_raw_html=True)
+    if not errors and foreign_attachment_ids(body, card):
+        errors = ["Images can only show a file attached to this card."]
+    return errors
+
+
 def unmap_attachment_refs(body: str) -> str:
     """Point every ``attachment:<id>`` image at ``attachment:missing``.
 
     For an import that brings no files: ``remap_attachment_refs`` with no map.
     """
     return remap_attachment_refs(body, None)
+
+
+# Any ``attachment:<id>``, image or not: the linear fallback for a body over the scan limit.
+_ANY_ATTACHMENT_ID_RE = re.compile(r"attachment:[1-9][0-9]{0,18}(?![0-9])")
+
+
+def imported_description(body):
+    """An imported card description with every ``attachment:<id>`` image unmapped (#3268).
+
+    The description renders images like a comment, so an import (CSV, Trello)
+    that brings no files must not carry an id that could come to name a
+    file uploaded here later (threat model on #2887, item 4). A body over the
+    scan limit is not parsed: every ``attachment:<id>`` in it is unmapped,
+    image or not. A non-string is returned as is for the caller to handle. The
+    JSON/archive import does not use this: it remaps ids through
+    ``remap_attachment_refs`` so ids the archive mapped survive (#2897).
+    """
+    if not isinstance(body, str):
+        return body
+    if len(body) > _MAX_SCAN:
+        return _ANY_ATTACHMENT_ID_RE.sub("attachment:missing", body)
+    return unmap_attachment_refs(body)
 
 
 def imported_comment(body: str, body_format: str | None, id_map=None) -> tuple[str, str]:

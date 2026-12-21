@@ -5794,6 +5794,17 @@ class CardSerializer(serializers.ModelSerializer):
 
             if has_link_or_image(value):
                 raise CodedValidationError(DEMO_READ_ONLY_CODE, DEMO_DESCRIPTION_LINKS_DETAIL)
+        # Every install (#3268): links and images in a description follow the
+        # comment rules, and an image may only name a file of this card. An
+        # unchanged description is not re-checked, so a description stored
+        # before these rules still saves alongside an edit to another field.
+        if value and (self.instance is None or value != getattr(self.instance, "description", None)):
+            from .rich_text import description_body_errors
+
+            card = self.instance if isinstance(self.instance, Card) else None
+            errors = description_body_errors(value, card)
+            if errors:
+                raise serializers.ValidationError(errors)
         return value
 
     def validate_notify_assignee(self, value):

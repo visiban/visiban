@@ -75,6 +75,28 @@ vi.mock('../components/Card/MentionTextarea', () => ({
   ),
 }))
 
+// The rich comment editor (#3268) as the plain stand-in the composer tests were written against.
+// It reports the ids an upload's Undo removed, and a button stands in for the Image button.
+vi.mock('../components/Card/RichCommentEditor', () => ({
+  default: ({ value, onChange, placeholder, ariaLabel, onUploadImage, removedIds }: {
+    value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string
+    onUploadImage?: (file: File) => Promise<unknown>; removedIds?: ReadonlySet<number>
+  }) => (
+    <>
+      <textarea
+        data-testid="mention-textarea"
+        data-removed={[...(removedIds ?? [])].join(',')}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+      {onUploadImage && (
+        <button type="button" hidden data-testid="mock-inline-upload" onClick={() => { void onUploadImage(new File(['x'], 'shot.png', { type: 'image/png' })) }} />
+      )}
+    </>
+  ),
+}))
 vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value, onSave, placeholder, readOnly, showActions }: { value: string; onSave: (v: string) => void; placeholder?: string; readOnly?: boolean; showActions?: boolean }) => (
     <div>
@@ -2355,7 +2377,7 @@ describe('CardDetail', () => {
       await user.clear(box)
       await user.type(box, 'Hello world')
       await user.click(screen.getByRole('button', { name: 'Save' }))
-      expect(editComment).toHaveBeenCalledWith(defaultProps().board.id, defaultProps().card.id, 1, 'Hello world')
+      expect(editComment).toHaveBeenCalledWith(defaultProps().board.id, defaultProps().card.id, 1, 'Hello world', 'markdown')
       expect(await screen.findByText('Hello world')).toBeInTheDocument()
       expect(screen.getByText('edited')).toBeInTheDocument()
       expect(screen.queryByRole('textbox', { name: 'Edit comment' })).not.toBeInTheDocument()
@@ -5537,11 +5559,102 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(await screen.findByText('Added 3 files')).toBeInTheDocument()
   })
 
+  it('Undo on an inline image deletes the file and drops the image from every draft (#3268)', async () => {
+    const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue({ ...stored, source: 'comment' })
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    const { toast } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.click(screen.getAllByTestId('mock-inline-upload')[0])
+    await waitFor(() => expect(toast.notify.mock.calls.some((c) => String(c[0].title).startsWith('Added Screenshot'))).toBe(true))
+    const call = toast.notify.mock.calls.find((c) => String(c[0].title).startsWith('Added Screenshot'))![0]
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+    act(() => { call.action.onAction() })
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalled())
+    await waitFor(() => {
+      for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '9')
+    })
+  })
+
+  async function composerWithTwoImages() {
+    const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ ...stored, id: 21, source: 'comment' })
+      .mockResolvedValueOnce({ ...stored, id: 22, source: 'comment' })
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    const props = { ...defaultProps(), currentUser: { ...fakeUser, uploads_enabled: true } }
+    const toast = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() }
+    const Flags = flagsWrapper({})
+    render(<CardDetail {...props} />, {
+      wrapper: ({ children }) => <ToastContext.Provider value={toast}><Flags>{children}</Flags></ToastContext.Provider>,
+    })
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    const composer = screen.getByTestId('comment-composer-pinned')
+    fireEvent.change(within(composer).getByTestId('mention-textarea'), { target: { value: 'See ![a](attachment:21) ![b](attachment:22)' } })
+    fireEvent.click(within(composer).getByTestId('mock-inline-upload'))
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(1))
+    fireEvent.click(within(composer).getByTestId('mock-inline-upload'))
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalledTimes(2))
+    return { props, deleteCardAttachment: deleteCardAttachment as ReturnType<typeof vi.fn> }
+  }
+
+  it('closing with a new-comment draft that uploaded images asks first: Keep editing keeps it, Discard deletes them (#3268)', async () => {
+    const { props, deleteCardAttachment } = await composerWithTwoImages()
+    const user = userEvent.setup()
+    await user.click(screen.getByTitle('Close'))
+    expect(screen.getByText('Discard the draft and its 2 images?')).toBeInTheDocument()
+    expect(props.onClose).not.toHaveBeenCalled()
+    // Keep editing is the default: it has focus, and Escape answers it rather than closing.
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('Discard the draft and its 2 images?')).toBeNull()
+    expect(props.onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Close'))
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+    expect(within(screen.getByTestId('comment-composer-pinned')).getByTestId('mention-textarea')).toHaveValue('See ![a](attachment:21) ![b](attachment:22)')
+    // Escape on the sheet asks too.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByText('Discard the draft and its 2 images?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
+    expect(deleteCardAttachment.mock.calls.map((c) => c[2]).sort()).toEqual([21, 22])
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('emptying a new-comment draft that uploaded images asks; Keep editing puts the text back (#3268)', async () => {
+    const { props, deleteCardAttachment } = await composerWithTwoImages()
+    const box = () => within(screen.getByTestId('comment-composer-pinned')).getByTestId('mention-textarea')
+    fireEvent.change(box(), { target: { value: '' } })
+    expect(screen.getByText('Discard the draft and its 2 images?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(box()).toHaveValue('See ![a](attachment:21) ![b](attachment:22)')
+    fireEvent.change(box(), { target: { value: ' ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
+    expect(box()).toHaveValue('')
+    // Nothing left to ask about: the sheet closes at once.
+    fireEvent.click(screen.getByTitle('Close'))
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('a draft with no uploaded images closes without asking (#3268)', async () => {
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    fireEvent.change(within(await screen.findByTestId('comment-composer-pinned')).getByTestId('mention-textarea'), { target: { value: 'words' } })
+    fireEvent.click(screen.getByTitle('Close'))
+    expect(props.onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Discard the draft/)).toBeNull()
+  })
+
   it('drag leave hides the overlay; one file says "it"', async () => {
     const { dialog } = renderSheet()
     const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [] }
     fireEvent.dragEnter(dialog, { dataTransfer: dt })
     expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 1 file to add it to Links and files')
+    // Only a comment takes a dropped image inline; the description has no drop target (#3268).
+    expect(screen.getByTestId('card-drop-overlay-sub')).toHaveTextContent(/^Drop on a comment to put an image there instead$/)
     fireEvent.dragLeave(dialog, { dataTransfer: dt })
     expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
   })

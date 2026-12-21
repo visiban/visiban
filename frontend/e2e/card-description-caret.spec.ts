@@ -38,7 +38,7 @@ test.describe('card description caret', () => {
     const dialog = page.locator('[role="dialog"]')
     await expect(dialog).toBeVisible({ timeout: 5_000 })
     await dialog.getByText(CARD.description).click()
-    const editor = dialog.locator('div[contenteditable="true"]')
+    const editor = dialog.locator('[data-paste-target="description"] div[contenteditable="true"]')
     await expect(editor).toBeVisible({ timeout: 5_000 })
 
     // The nearest overflowing scroll container is the card panel. The fixture

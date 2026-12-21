@@ -16,7 +16,8 @@ const openDescriptionEditor = async (page: Page) => {
   await page.getByText(CARD.title).first().click()
   const dialog = page.getByRole('dialog', { name: CARD.title })
   await dialog.getByText(CARD.description).click()
-  const editor = dialog.locator('div[contenteditable="true"]')
+  // The comment composer is a rich editor too since #3268: take the description's.
+  const editor = dialog.getByRole('region', { name: 'About' }).locator('div[contenteditable="true"]')
   await editor.click()
   await page.keyboard.press(END_OF_LINE)
   await page.keyboard.type(' unsaved')

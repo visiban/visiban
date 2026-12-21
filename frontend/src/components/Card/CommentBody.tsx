@@ -1,12 +1,10 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Components } from "react-markdown";
 import type { CardAttachment, CardComment } from "../../types";
-import ImageViewer from "./ImageViewer";
-import { fileHref, isImage, isPlainLeftClick, viewerImages } from "./linksAndFilesItems";
-import { isSafeHttpUrl } from "../../utils/safeUrl";
-import { ATTACHMENT_SRC, NOT_INCLUDED_COPY, REMOVED_IMAGE_COPY, richUrlTransform } from "../../utils/richComment";
+import { InlineImage, InlineImageContext, RichLink, useInlineImageViewer } from "./RichInline";
+import { richUrlTransform } from "../../utils/richComment";
 
 /**
  * A comment's body (#2896).
@@ -29,54 +27,6 @@ const COMMENT_SANITIZE_SCHEMA = {
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["attachment"] },
 };
 
-/**
- * What an inline image needs from its comment. Passed by context, not closed over, so the
- * markdown `components` below are module constants: a component type rebuilt per render made
- * React remount every image on each re-render (a resize, a refetch), which closed an open viewer
- * and dropped the link focus returns to (#3279). The default resolves nothing: every image
- * shows the placeholder.
- */
-const InlineImageContext = createContext<{ attachments: CardAttachment[]; onOpen: (id: number) => void }>({
-  attachments: [],
-  onOpen: () => {},
-});
-
-function InlineImage({ src, alt }: { src?: string; alt?: string }) {
-  const { attachments, onOpen } = useContext(InlineImageContext);
-  const match = src ? ATTACHMENT_SRC.exec(src) : null;
-  const id = match && match[1] !== "missing" ? Number(match[1]) : null;
-  const att = id === null ? undefined : attachments.find((a) => a.id === id);
-  if (!att || !isImage(att)) {
-    return (
-      <span
-        className="inline-flex items-center rounded border border-dashed border-line-strong px-2 py-1 text-xs text-fg-muted"
-      >
-        {match?.[1] === "missing" ? NOT_INCLUDED_COPY : REMOVED_IMAGE_COPY}
-      </span>
-    );
-  }
-  const name = att.title || att.filename;
-  const open = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    // Keep the real href so Ctrl/Cmd-click and middle-click open a tab; only a plain click opens the viewer.
-    if (!isPlainLeftClick(e)) return;
-    e.preventDefault();
-    // Safari and Firefox on macOS do not focus a clicked link; the viewer returns focus to it on close.
-    e.currentTarget.focus();
-    onOpen(att.id);
-  };
-  const img = <img src={att.url} alt={alt || name} className="block max-w-[360px] w-full h-auto rounded border border-line" loading="lazy" />;
-  return (
-    <span className="block my-1">
-      {isSafeHttpUrl(fileHref(att)) ? (
-        <a href={att.url} target="_blank" rel="noopener noreferrer" onClick={open} className="inline-block focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
-          {img}
-        </a>
-      ) : img}
-      <span className="block text-xs text-fg-muted mt-0.5">{name} · also in Links and files</span>
-    </span>
-  );
-}
-
 function renderMentions(text: string) {
   return text.split(/(@[\w.+-]+)/g).map((part, i) => // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
     /^@[\w.+-]+$/.test(part) // nosemgrep: nodejs_scan.javascript-dos-rule-regex_dos
@@ -85,29 +35,26 @@ function renderMentions(text: string) {
   );
 }
 
+/** Mentions in every text run of a block, bold and italic included (#3268). */
+function withMentions(children: ReactNode): ReactNode {
+  return Array.isArray(children)
+    ? children.map((c, i) => (typeof c === "string" ? <span key={i}>{renderMentions(c)}</span> : c))
+    : typeof children === "string" ? renderMentions(children) : children;
+}
+
 // Module constants (see InlineImageContext): a stable identity for every element type, every render.
 const MARKDOWN_COMPONENTS: Components = {
   img: ({ src, alt }) => <InlineImage src={typeof src === "string" ? src : undefined} alt={alt} />,
-  a: ({ href, children }) =>
-    href ? (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline underline-offset-2 rounded-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis">{children}</a>
-    ) : (
-      <span>{children}</span>
-    ),
-  p: ({ children }) => (
-    <p className="my-1 first:mt-0 last:mb-0">
-      {Array.isArray(children)
-        ? children.map((c, i) => (typeof c === "string" ? <span key={i}>{renderMentions(c)}</span> : c))
-        : typeof children === "string" ? renderMentions(children) : children}
-    </p>
-  ),
+  a: ({ href, children }) => <RichLink href={href}>{children}</RichLink>,
+  p: ({ children }) => <p className="my-1 first:mt-0 last:mb-0">{withMentions(children)}</p>,
+  strong: ({ children }) => <strong>{withMentions(children)}</strong>,
+  em: ({ children }) => <em>{withMentions(children)}</em>,
+  li: ({ children }) => <li>{withMentions(children)}</li>,
 };
 
 export default function CommentBody({ comment, attachments }: { comment: Pick<CardComment, "body" | "body_format">; attachments: CardAttachment[] }) {
-  // Above the plain-body return so the hook order never changes. Held by attachment id, not index:
-  // a refetch that reorders or drops images keeps the viewer on the same image (or closes it).
-  const [viewerId, setViewerId] = useState<number | null>(null);
-  const imageContext = useMemo(() => ({ attachments, onOpen: setViewerId }), [attachments]);
+  // Above the plain-body return so the hook order never changes.
+  const { context: imageContext, viewer } = useInlineImageViewer(attachments);
   if (comment.body_format !== "markdown") {
     return (
       <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed">
@@ -115,9 +62,6 @@ export default function CommentBody({ comment, attachments }: { comment: Pick<Ca
       </div>
     );
   }
-  // Prev/next steps through every image on the card, in Links and files order.
-  const images = viewerImages(attachments);
-  const viewerIndex = viewerId === null ? -1 : images.findIndex((a) => a.id === viewerId);
   return (
     <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed break-words [&_pre]:overflow-x-auto" data-body-format="markdown">
       <InlineImageContext.Provider value={imageContext}>
@@ -125,9 +69,7 @@ export default function CommentBody({ comment, attachments }: { comment: Pick<Ca
           {comment.body}
         </ReactMarkdown>
       </InlineImageContext.Provider>
-      {viewerIndex >= 0 && (
-        <ImageViewer images={images} index={viewerIndex} onIndex={(i) => setViewerId(images[i].id)} onClose={() => setViewerId(null)} />
-      )}
+      {viewer}
     </div>
   );
 }

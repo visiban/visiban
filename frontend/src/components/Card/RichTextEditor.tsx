@@ -15,9 +15,12 @@ import { Markdown } from "tiptap-markdown";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import type { BoardUser, EffectiveBoardMember } from "../../types";
+import type { BoardUser, CardAttachment, EffectiveBoardMember } from "../../types";
 import { userDisplayName } from "../../types";
 import MentionList from "./MentionList";
+import { InlineImage, InlineImageContext, RichLink, useInlineImageViewer } from "./RichInline";
+import { AttachmentImage, isAllowedLink, type ResolveAttachment } from "./RichCommentEditor";
+import { ATTACHMENT_SRC, richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import { InlineConfirm } from "../Page";
@@ -40,7 +43,8 @@ import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
  * the element alone would leave the suggestion active and still capturing
  * Enter and the arrow keys.
  */
-const mentionSuggestionKey = new PluginKey("mentionSuggestion");
+// eslint-disable-next-line react-refresh/only-export-components -- the rich comment editor reads the same suggestion state
+export const mentionSuggestionKey = new PluginKey("mentionSuggestion");
 
 /**
  * Combobox half of the ARIA pattern for the mention popup (#2149). TipTap owns
@@ -118,6 +122,11 @@ interface Props {
    * sessionStorage under this key and restored the next time the editor opens.
    */
   draftKey?: string;
+  /**
+   * The card's attachments (#3268). View mode resolves an `attachment:<id>` image against these
+   * only; without them every image shows the "Removed image" placeholder.
+   */
+  attachments?: CardAttachment[];
 }
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
@@ -409,10 +418,19 @@ const MentionWithMarkdown = MentionExtension.extend({
     const parent = this.parent?.() as MentionOptions;
     return {
       ...parent,
+    };
+  },
+  // tiptap-markdown reads a node's serializer from its storage, never its options (#3268): without
+  // this, the comment editor (html: false) wrote a picked mention as "[mention]" and nobody was
+  // notified. `_` is escaped as plainToMarkdown does; the server undoes Markdown escapes before it
+  // looks a mention up.
+  addStorage() {
+    return {
+      ...this.parent?.(),
       markdown: {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Tiptap doesn't export markdown serializer state/node types
         serialize(state: any, node: any) {
-          state.write(`@${node.attrs.id}`);
+          state.write(`@${String(node.attrs.id).replace(/_/g, "\\_")}`);
         },
       },
     };
@@ -426,6 +444,9 @@ const MentionWithMarkdown = MentionExtension.extend({
 // specific color: style value the Color extension emits.
 const SANITIZE_SCHEMA = {
   ...defaultSchema,
+  // Same link and image allowlist as a comment (#3268, threat model on #2887 item 3): a link is
+  // http, https or mailto, and an image source only ever `attachment:` (raw `<img>` included).
+  protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["attachment"] },
   attributes: {
     ...defaultSchema.attributes,
     span: [
@@ -435,7 +456,12 @@ const SANITIZE_SCHEMA = {
   },
 };
 
-const VIEW_COMPONENTS = { span: ColorSpan };
+const VIEW_COMPONENTS = {
+  span: ColorSpan,
+  img: ({ src, alt }: { src?: string; alt?: string }) => <InlineImage src={typeof src === "string" ? src : undefined} alt={alt} />,
+  a: ({ href, children }: { href?: string; children?: ReactNode }) => <RichLink href={href}>{children}</RichLink>,
+};
+const NO_ATTACHMENTS: CardAttachment[] = [];
 // Public demo (#2896, decided 2026-12-05): a description's links show as plain text, so the
 // shared demo never serves a clickable link someone typed there (a stored `[text](url)` rendered
 // as a link before this). Images are dropped the same way. Seeded text keeps showing.
@@ -444,6 +470,173 @@ const DEMO_VIEW_COMPONENTS = {
   a: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   img: ({ alt }: { alt?: string }) => <span>{alt || "Image"}</span>,
 };
+
+/**
+ * The Mention extension with its suggestion popup (#3268: shared by the description editor and the
+ * rich comment editor, so both keep the same autocomplete, combobox semantics and placement).
+ * `mentionJustClosedRef` is set for one tick when the popup consumes an Escape, so the editor's own
+ * Escape handling can ignore that keypress.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with the rich comment editor so both keep one mention autocomplete
+export function buildMentionExtension(
+  membersRef: { current: EffectiveBoardMember[] | undefined },
+  placeholder: string,
+  mentionJustClosedRef: { current: boolean },
+) {
+  return MentionWithMarkdown.configure({
+    HTMLAttributes: { class: "mention" },
+    // Serialize the mention node to @username when copying as plain text.
+    renderText: ({ node }) => `@${node.attrs.id}`,
+    suggestion: {
+      items: ({ query }: { query: string }): BoardUser[] => {
+        if (!membersRef.current?.length) return [];
+        return membersRef.current
+          .map((m) => m.user)
+          .filter((u) => {
+            const q = query.toLowerCase();
+            return (
+              u.username.toLowerCase().startsWith(q) ||
+              userDisplayName(u).toLowerCase().startsWith(q)
+            );
+          })
+          .slice(0, 6);
+      },
+      pluginKey: mentionSuggestionKey,
+      render: () => {
+        let component: ReactRenderer<MentionListRef>;
+        let popup: HTMLDivElement;
+        // Placed from its measured height per the #1455 rules (below the
+        // caret, else above, else bottom-pinned), and the side found on
+        // the first measurement is kept while the typed query narrows the
+        // list, so it never jumps across the caret (#1457).
+        let side: AnchoredSide | undefined;
+        let clientRect: (() => DOMRect | null) | null | undefined;
+        const place = (rect: DOMRect) => {
+          side = placeFixedElement(popup, rect, side, true) ?? side;
+        };
+        // A resize changes the viewport the popup was fitted to: end the
+        // suggestion (onExit then removes the popup), as Escape does.
+        let endSuggestion = () => {};
+        // A scroll re-anchors to the live caret instead of dismissing: the
+        // named exception in frontend/CLAUDE.md. ProseMirror and the
+        // browser scroll the caret into view as the query is typed, which
+        // happens exactly when the caret is near the edge, so a
+        // scroll-dismiss would close the list mid-word.
+        const onScroll = (e: Event) => {
+          if (!popup || (e.target instanceof Node && popup.contains(e.target))) return;
+          const rect = clientRect?.();
+          if (rect) place(rect);
+        };
+        const onResize = () => endSuggestion();
+        // The on-screen keyboard changes the visible viewport without a caret move (#2138):
+        // re-anchor, never end the suggestion.
+        const onViewportChange = () => {
+          const rect = popup ? clientRect?.() : null;
+          if (rect) place(rect);
+        };
+        let unsubscribeViewport: (() => void) | undefined;
+        let resizeObserver: ResizeObserver | undefined;
+        let editorDom: HTMLElement | undefined;
+        let snapshot: ComboboxSnapshot | null = null;
+        let comboboxOn = false;
+        const onEditorBlur = () => endSuggestion();
+        // Stable identity so MentionList's effect does not re-fire per render.
+        const onActiveChange = (state: { listboxId: string; activeId: string } | null) => {
+          if (editorDom && comboboxOn) setMentionCombobox(editorDom, state, placeholder);
+        };
+
+        return {
+          onStart(props) {
+            component = new ReactRenderer(MentionList, {
+              props: { ...props, onActiveChange },
+              editor: props.editor,
+            });
+            // Always create the popup, hidden: `clientRect()` can return
+            // null until the suggestion's decoration renders, and the list
+            // itself renders later still. A later update or resize
+            // observation places and shows it.
+            clientRect = props.clientRect;
+            const { editor } = props;
+            endSuggestion = () => {
+              if (editor.isDestroyed) return;
+              editor.view.dispatch(editor.state.tr.setMeta(mentionSuggestionKey, { exit: true }));
+            };
+            editorDom = editor.view.dom as HTMLElement;
+            snapshot = snapshotAttrs(editorDom);
+            // The attributes go on at start, while the popup can still be
+            // visibility:hidden (it is placed once the caret rect and list
+            // height exist). That window is a frame or so and harmless: the
+            // option ids only become reachable once the list renders, and
+            // aria-controls/activedescendant are set only then.
+            comboboxOn = true;
+            setMentionCombobox(editorDom, null, placeholder);
+            editorDom.addEventListener("blur", onEditorBlur);
+            popup = document.createElement("div");
+            popup.dataset.testid = "mention-popup";
+            popup.style.position = "fixed";
+            popup.style.zIndex = "9999";
+            // Scrolls when placeFixedElement caps it to the larger side (#2163).
+            popup.style.overflowY = "auto";
+            document.body.appendChild(popup);
+            popup.appendChild(component.element);
+            window.addEventListener("scroll", onScroll, true);
+            window.addEventListener("resize", onResize);
+            unsubscribeViewport = subscribeVisualViewport(onViewportChange);
+            popup.style.visibility = "hidden";
+            const rect = clientRect?.();
+            if (rect) place(rect);
+            // ReactRenderer commits the list asynchronously (and React may
+            // defer it while the user is still typing), so the height read
+            // above can be 0 or stale. Re-place whenever the list's size
+            // actually changes: its first render, and each narrowing.
+            if (typeof ResizeObserver !== "undefined") {
+              resizeObserver = new ResizeObserver(() => {
+                const next = clientRect?.();
+                if (next && popup.isConnected) place(next);
+              });
+              resizeObserver.observe(popup);
+            }
+          },
+          onUpdate(props) {
+            component.updateProps(props);
+            if (props.clientRect) clientRect = props.clientRect;
+            const rect = clientRect?.();
+            if (rect && popup) place(rect);
+          },
+          onKeyDown({ event }) {
+            if (event.key === "Escape" && !isImeComposing(event)) {
+              popup?.remove();
+              comboboxOn = false;
+              if (editorDom && snapshot) clearMentionCombobox(editorDom, snapshot);
+              // Signal that this Escape was consumed by the mention popup so
+              // the useEscapeStack handler at priority 31 doesn't also cancel
+              // edit mode in the same keypress.
+              mentionJustClosedRef.current = true;
+              setTimeout(() => { mentionJustClosedRef.current = false; }, 0);
+              return true;
+            }
+            return component.ref?.onKeyDown({ event }) ?? false;
+          },
+          onExit() {
+            comboboxOn = false;
+            if (editorDom) {
+              editorDom.removeEventListener("blur", onEditorBlur);
+              if (snapshot) clearMentionCombobox(editorDom, snapshot);
+              editorDom = undefined;
+            }
+            resizeObserver?.disconnect();
+            window.removeEventListener("scroll", onScroll, true);
+            window.removeEventListener("resize", onResize);
+            unsubscribeViewport?.();
+            unsubscribeViewport = undefined;
+            popup?.remove();
+            component?.destroy();
+          },
+        };
+      },
+    },
+  });
+}
 
 export default function RichTextEditor({
   value,
@@ -454,8 +647,10 @@ export default function RichTextEditor({
   minHeight = "min-h-32",
   showActions = false,
   draftKey,
+  attachments = NO_ATTACHMENTS,
 }: Props) {
   const demoMode = useInstanceFlags().demo_mode;
+  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments);
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -489,16 +684,29 @@ export default function RichTextEditor({
     membersRef.current = members;
   }, [members]);
 
+  // The image node resolves `attachment:<id>` against the card's files, like the comment editor.
+  const resolveRef = useRef<ResolveAttachment>(() => undefined);
+  resolveRef.current = (src) => {
+    const m = ATTACHMENT_SRC.exec(src);
+    if (!m || m[1] === "missing") return undefined;
+    return attachments.find((a) => a.id === Number(m[1]));
+  };
+
   const editor = useEditor({
     extensions: [
-      // Tiptap 3's StarterKit bundles Link (with autolink: true) and Underline;
-      // Tiptap 2's did not. Leaving them on would silently change what gets
-      // stored: a bare URL typed into a description would become a link mark and
-      // serialize as a markdown link, and Ctrl+U would start emitting <u> HTML.
-      // Both are content changes, not rendering changes, so they are disabled
-      // here to keep this upgrade behavior-neutral. Adopting autolinking is a
-      // deliberate product decision — see #1105.
-      StarterKit.configure({ link: false, underline: false }),
+      // Tiptap 3's StarterKit bundles Link (with autolink: true) and Underline.
+      // Autolink would turn a bare URL typed into a description into a link mark,
+      // and Ctrl+U would start emitting <u> HTML, so autolink and Underline stay
+      // off. The link mark itself is on (#3268): without it, an edit silently
+      // dropped every stored link. It keeps the comment editor's rules: no
+      // autolink, http, https and mailto only. The demo keeps it off, since it
+      // refuses description links.
+      StarterKit.configure({
+        underline: false,
+        link: demoMode ? false : { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
+      }),
+      // An `attachment:` image survives an edit (#3268); no toolbar button inserts one here.
+      AttachmentImage.configure({ resolveRef }),
       TextStyle,
       // Editing view shows each stored color through the same per-theme adjustment as
       // view mode, as a decoration only; the stored hex is untouched (#2099).
@@ -515,159 +723,7 @@ export default function RichTextEditor({
         transformPastedText: true,
         transformCopiedText: false,
       }),
-      MentionWithMarkdown.configure({
-        HTMLAttributes: { class: "mention" },
-        // Serialize the mention node to @username when copying as plain text.
-        renderText: ({ node }) => `@${node.attrs.id}`,
-        suggestion: {
-          items: ({ query }: { query: string }): BoardUser[] => {
-            if (!membersRef.current?.length) return [];
-            return membersRef.current
-              .map((m) => m.user)
-              .filter((u) => {
-                const q = query.toLowerCase();
-                return (
-                  u.username.toLowerCase().startsWith(q) ||
-                  userDisplayName(u).toLowerCase().startsWith(q)
-                );
-              })
-              .slice(0, 6);
-          },
-          pluginKey: mentionSuggestionKey,
-          render: () => {
-            let component: ReactRenderer<MentionListRef>;
-            let popup: HTMLDivElement;
-            // Placed from its measured height per the #1455 rules (below the
-            // caret, else above, else bottom-pinned), and the side found on
-            // the first measurement is kept while the typed query narrows the
-            // list, so it never jumps across the caret (#1457).
-            let side: AnchoredSide | undefined;
-            let clientRect: (() => DOMRect | null) | null | undefined;
-            const place = (rect: DOMRect) => {
-              side = placeFixedElement(popup, rect, side, true) ?? side;
-            };
-            // A resize changes the viewport the popup was fitted to: end the
-            // suggestion (onExit then removes the popup), as Escape does.
-            let endSuggestion = () => {};
-            // A scroll re-anchors to the live caret instead of dismissing: the
-            // named exception in frontend/CLAUDE.md. ProseMirror and the
-            // browser scroll the caret into view as the query is typed, which
-            // happens exactly when the caret is near the edge, so a
-            // scroll-dismiss would close the list mid-word.
-            const onScroll = (e: Event) => {
-              if (!popup || (e.target instanceof Node && popup.contains(e.target))) return;
-              const rect = clientRect?.();
-              if (rect) place(rect);
-            };
-            const onResize = () => endSuggestion();
-            // The on-screen keyboard changes the visible viewport without a caret move (#2138):
-            // re-anchor, never end the suggestion.
-            const onViewportChange = () => {
-              const rect = popup ? clientRect?.() : null;
-              if (rect) place(rect);
-            };
-            let unsubscribeViewport: (() => void) | undefined;
-            let resizeObserver: ResizeObserver | undefined;
-            let editorDom: HTMLElement | undefined;
-            let snapshot: ComboboxSnapshot | null = null;
-            let comboboxOn = false;
-            const onEditorBlur = () => endSuggestion();
-            // Stable identity so MentionList's effect does not re-fire per render.
-            const onActiveChange = (state: { listboxId: string; activeId: string } | null) => {
-              if (editorDom && comboboxOn) setMentionCombobox(editorDom, state, placeholder);
-            };
-
-            return {
-              onStart(props) {
-                component = new ReactRenderer(MentionList, {
-                  props: { ...props, onActiveChange },
-                  editor: props.editor,
-                });
-                // Always create the popup, hidden: `clientRect()` can return
-                // null until the suggestion's decoration renders, and the list
-                // itself renders later still. A later update or resize
-                // observation places and shows it.
-                clientRect = props.clientRect;
-                const { editor } = props;
-                endSuggestion = () => {
-                  if (editor.isDestroyed) return;
-                  editor.view.dispatch(editor.state.tr.setMeta(mentionSuggestionKey, { exit: true }));
-                };
-                editorDom = editor.view.dom as HTMLElement;
-                snapshot = snapshotAttrs(editorDom);
-                // The attributes go on at start, while the popup can still be
-                // visibility:hidden (it is placed once the caret rect and list
-                // height exist). That window is a frame or so and harmless: the
-                // option ids only become reachable once the list renders, and
-                // aria-controls/activedescendant are set only then.
-                comboboxOn = true;
-                setMentionCombobox(editorDom, null, placeholder);
-                editorDom.addEventListener("blur", onEditorBlur);
-                popup = document.createElement("div");
-                popup.dataset.testid = "mention-popup";
-                popup.style.position = "fixed";
-                popup.style.zIndex = "9999";
-                // Scrolls when placeFixedElement caps it to the larger side (#2163).
-                popup.style.overflowY = "auto";
-                document.body.appendChild(popup);
-                popup.appendChild(component.element);
-                window.addEventListener("scroll", onScroll, true);
-                window.addEventListener("resize", onResize);
-                unsubscribeViewport = subscribeVisualViewport(onViewportChange);
-                popup.style.visibility = "hidden";
-                const rect = clientRect?.();
-                if (rect) place(rect);
-                // ReactRenderer commits the list asynchronously (and React may
-                // defer it while the user is still typing), so the height read
-                // above can be 0 or stale. Re-place whenever the list's size
-                // actually changes: its first render, and each narrowing.
-                if (typeof ResizeObserver !== "undefined") {
-                  resizeObserver = new ResizeObserver(() => {
-                    const next = clientRect?.();
-                    if (next && popup.isConnected) place(next);
-                  });
-                  resizeObserver.observe(popup);
-                }
-              },
-              onUpdate(props) {
-                component.updateProps(props);
-                if (props.clientRect) clientRect = props.clientRect;
-                const rect = clientRect?.();
-                if (rect && popup) place(rect);
-              },
-              onKeyDown({ event }) {
-                if (event.key === "Escape" && !isImeComposing(event)) {
-                  popup?.remove();
-                  comboboxOn = false;
-                  if (editorDom && snapshot) clearMentionCombobox(editorDom, snapshot);
-                  // Signal that this Escape was consumed by the mention popup so
-                  // the useEscapeStack handler at priority 31 doesn't also cancel
-                  // edit mode in the same keypress.
-                  mentionJustClosedRef.current = true;
-                  setTimeout(() => { mentionJustClosedRef.current = false; }, 0);
-                  return true;
-                }
-                return component.ref?.onKeyDown({ event }) ?? false;
-              },
-              onExit() {
-                comboboxOn = false;
-                if (editorDom) {
-                  editorDom.removeEventListener("blur", onEditorBlur);
-                  if (snapshot) clearMentionCombobox(editorDom, snapshot);
-                  editorDom = undefined;
-                }
-                resizeObserver?.disconnect();
-                window.removeEventListener("scroll", onScroll, true);
-                window.removeEventListener("resize", onResize);
-                unsubscribeViewport?.();
-                unsubscribeViewport = undefined;
-                popup?.remove();
-                component?.destroy();
-              },
-            };
-          },
-        },
-      }),
+      buildMentionExtension(membersRef, placeholder, mentionJustClosedRef),
     ],
     content: value,
     editable: true,
@@ -921,7 +977,10 @@ export default function RichTextEditor({
               "[&_blockquote]:border-l-4 [&_blockquote]:border-line-strong [&_blockquote]:pl-4 [&_blockquote]:text-fg-tertiary",
               "[&_hr]:border-line",
             ].join(" ")}>
-              <ReactMarkdown rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={demoMode ? DEMO_VIEW_COMPONENTS : VIEW_COMPONENTS}>{value}</ReactMarkdown>
+              <InlineImageContext.Provider value={imageContext}>
+                <ReactMarkdown urlTransform={richUrlTransform} rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]} components={demoMode ? DEMO_VIEW_COMPONENTS : VIEW_COMPONENTS}>{value}</ReactMarkdown>
+              </InlineImageContext.Provider>
+              {imageViewer}
             </div>
           ) : (
             !readOnly && (

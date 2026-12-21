@@ -110,6 +110,9 @@ describe("helpers", () => {
     expect(metaSource({ key: "a", type: "attachment", att: att({ filename: "s.png", source: "paste", size: 412 * 1024 }) }))
       .toBe("Screenshot · PNG 412 KB");
     expect(metaSource({ key: "a", type: "attachment", att: att() })).toBe("File · 2 KB");
+    // Inline images say where they are shown (#3268).
+    expect(metaSource({ key: "a", type: "attachment", att: att({ source: "description" }) })).toBe("In description · 2 KB");
+    expect(metaSource({ key: "a", type: "attachment", att: att({ source: "comment" }) })).toBe("From a comment · 2 KB");
   });
 
   it("sorts pinned first by pin time, then the PR, links and files", () => {

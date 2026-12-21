@@ -54,7 +54,7 @@ from ..models import (
     Board, BoardMembership, Card, CardChecklist, CardComment, CardReference, Column, Label, Notification, Swimlane,
     validate_external_ref_url,
 )
-from ..rich_text import unmap_attachment_refs
+from ..rich_text import imported_description
 
 # ---------------------------------------------------------------------------
 # Limits. Documented in docs/features/trello-import.md. Size alone is not a
@@ -897,7 +897,7 @@ def build_plan(export: TrelloExport, options: ImportOptions, matched: dict[str, 
 
         # The one resolver every import path uses (#2897): no attachment id
         # from elsewhere may come to name a file here.
-        description = unmap_attachment_refs(c.desc)
+        description = imported_description(c.desc)
         # Attachment links become card references (#2897), not a Markdown
         # block in the description. Only http(s) URLs pass _safe_url, then the
         # reference URL rule when the rows are written.

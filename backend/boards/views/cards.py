@@ -6,6 +6,7 @@ import os
 from urllib.parse import urlencode
 
 import django_filters
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Prefetch, Q, Sum
@@ -35,6 +36,7 @@ from visiban.permissions import (
 
 from ..card_signals import blocked_q, overdue_q, signal_today
 from .. import broadcast as _broadcast
+from .. import inline_images
 from ..services.swimlane_team import default_assignee_id
 from ..services import card_extensions, card_links
 from ..services import cards as card_services
@@ -2661,7 +2663,9 @@ class CardViewSet(viewsets.ModelViewSet):
                     "the declared type, or a per-card quota reached (`code`: `attachment_quota_exceeded`, "
                     "since 1.3; nothing is stored), or the board's or site's storage budget reached "
                     "(`code`: `board_storage_quota_exceeded` or `instance_storage_quota_exceeded`, since 1.3; "
-                    "nothing is stored)."
+                    "nothing is stored), or an inline image (`source` `description` or `comment`) over 40 "
+                    "megapixels or whose metadata could not be removed (`code`: `inline_image_rejected`, "
+                    "since 1.3; nothing is stored)."
                 ),
                 response=inline_serializer(
                     name="CardAttachmentUploadError",
@@ -2740,6 +2744,42 @@ class CardViewSet(viewsets.ModelViewSet):
                 mime_error,
             )
             return Response({"detail": mime_error}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Inline images (#2896, owner rulings 7 and 8 on #2887): an image
+        # uploaded for the description or a comment is shown inline, so its
+        # location and camera metadata are removed and its size is capped
+        # before anything is stored. A file the stripper cannot read is
+        # refused, never stored with its metadata.
+        source = meta.validated_data.get("source", CardAttachment.Source.UPLOAD)
+        declared_type = (file.content_type or "").split(";")[0].strip().lower()
+        # The stripper goes by the declared type, but the web client and the
+        # media view show a file inline by its stored name's extension (#3268):
+        # an image name declared as another type would be shown unstripped.
+        if source in inline_images.INLINE_SOURCES:
+            type_error = inline_images.inline_type_error(_sanitize_attachment_filename(file.name), declared_type)
+            if type_error:
+                logger.warning(
+                    "Inline image upload rejected: declared_type=%s board=%s card=%s user=%s reason=type_mismatch",
+                    declared_type, board.id, card.id, request.user.id,
+                )
+                return Response(
+                    {"code": "inline_image_rejected", "detail": type_error},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        if source in inline_images.INLINE_SOURCES and declared_type in inline_images.INLINE_IMAGE_TYPES:
+            file.seek(0)
+            try:
+                cleaned = inline_images.sanitize_inline_image(file.read(), declared_type)
+            except inline_images.InlineImageError as exc:
+                logger.warning(
+                    "Inline image upload rejected: declared_type=%s board=%s card=%s user=%s",
+                    declared_type, board.id, card.id, request.user.id,
+                )
+                return Response(
+                    {"code": "inline_image_rejected", "detail": str(exc)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            file = SimpleUploadedFile(file.name, cleaned, content_type=declared_type)
 
         # Wrap create + broadcast in an atomic block so that on_commit only fires
         # after both the CardAttachment row and the serialized card_data are
