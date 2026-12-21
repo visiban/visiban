@@ -65,7 +65,7 @@ def test_ci_slow_job_is_split_into_three_shards_with_distinct_outputs():
     job = _ci_job("backend-test-slow")
     assert re.search(r"^  parallel: 3$", job, re.M)
     for flag in (
-        "--splitting-algorithm least_duration",
+        "--splitting-algorithm duration_based_chunks",
         "--durations-path .test_durations",
         "--group $CI_NODE_INDEX",
         "--splits $CI_NODE_TOTAL",
