@@ -322,6 +322,12 @@ const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
  */
 const STALE_DUE_RESERVE_PX = 90;
 
+// #3314: one item of the Dense one-row face's metadata cluster. `shrink-0 whitespace-nowrap` keeps its text on one line
+// and its box at content width, so neighbors never overprint it; the row (`flex-wrap h-5 overflow-hidden`) wraps an item
+// that does not fit onto a second, clipped line, so items drop whole, last first. Inside the item, `flex-wrap h-4` does
+// the same to the word (glyph stays, word drops; the word and its sr-only twin stay in the DOM for the accessible name).
+const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
+
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, moveRefused = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
@@ -821,7 +827,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-status-line"
       data-status-kind={status.kind}
-      className={`inline-flex items-center gap-1 text-xs font-semibold min-w-0 max-w-full break-words ${statusToneClass}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold max-w-full ${denseRow ? DENSE_ITEM_CLASS : "min-w-0 break-words"} ${statusToneClass}`}
       title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
@@ -872,7 +878,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       aria-label={blockedLabel}
       title={blockedLabel}
       data-testid="card-blocked-indicator"
-      className="inline-flex items-start gap-1 text-xs font-semibold text-danger min-w-0 break-words"
+      className={`inline-flex gap-1 text-xs font-semibold text-danger ${denseRow ? `items-center ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
     >
       <BlockedFilledIcon size={12} className="mt-0.5" />
       <span className="min-w-0">{oneRow ? lead.shortText : lead.text}</span>
@@ -883,7 +889,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const calloutNode = callout ? (
     <span
       data-testid="card-stale-callout"
-      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${staleBadgeToneClass(aging.stage)}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 whitespace-nowrap ${staleBadgeToneClass(aging.stage)}`}
       title={agingTooltip ?? callout.text}
     >
       <span aria-hidden="true">·</span>
@@ -919,7 +925,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // Secondary signals in words (sr text and the summary), minus a stale one the callout already spoke.
   const secondaryWords = callout ? attention.secondary.filter((x) => x.kind !== "stale") : attention.secondary;
   const weightNode = showWeight ? (
-    <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`} data-testid="card-weight">
+    <span className="text-xs text-fg-secondary font-medium shrink-0 whitespace-nowrap" title={`Weight: ${card.weight}`} data-testid="card-weight">
       <span className="sr-only">Weight </span>{card.weight}
     </span>
   ) : null;
@@ -1518,7 +1524,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           </p>
         )}
         <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row" } : {})}>
-        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
+        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? "min-w-[8ch] " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
         }${oneRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />}
@@ -1532,7 +1538,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             data-testid="card-needs-reassignment"
             data-reason={reassignReason}
             title={`${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`}
-            className={`${oneRow ? "shrink-0" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
+            className={`${oneRow ? "shrink-0 whitespace-nowrap" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
           >
             {/* One-row faces (Dense, compact) use the short word so the title keeps its width. */}
             {oneRow ? "Reassign" : NEEDS_REASSIGNMENT_LABEL}
@@ -1555,7 +1561,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {/* Description exists — indicator only; full content shown in card detail */}
 
         {hasMetadataRow && (
-          <AvatarWrap {...(avatarInRow ? { className: "flex items-center gap-1 shrink-0 max-w-[60%]" } : {})}>
+          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 max-w-[60%] ${denseRow ? "min-w-0" : "shrink-0"}` } : {})}>
           {/* metaClass (#1844): on a tinted card, `card-aging-meta` rescopes every
           // metadata text token in this row to its on-tint value, so the row
           // clears 4.5:1 on every aging stage. Empty on an untinted card, where
@@ -1563,7 +1569,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           are below 4.5:1 on bg-surface in dark mode, so they are not used here. */}
           <div
             data-testid="card-metadata-row"
-            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
+            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""}${denseRow ? " flex-wrap content-start gap-y-1 h-5" : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {/* Blocked indicator (#449) — FIRST in the row, and deliberately
                 outside the `!compact` branch and every density gate.
@@ -1610,7 +1616,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                 {secondaryGlyphs}
                 {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
                 {denseRow && denseField && (denseFieldFits ? (
-                  <span data-testid="card-dense-field" className="flex min-w-0 max-w-[30cqw] overflow-hidden">
+                  <span data-testid="card-dense-field" className="flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden">
                     {renderPinnedChip(denseField)}
                   </span>
                 ) : (
@@ -1619,7 +1625,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   // The visible `+1` is aria-hidden and the sr-only twin speaks `Name: value`, so a screen reader
                   // hears the field once, in full, and never "plus one". The title is mouse-only; at coarse pointers
                   // the summary carries the full text. Excluded from the width measurement like the slot itself.
-                  <span className="text-xs text-fg-tertiary shrink-0" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
+                  <span className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
                     <span aria-hidden="true">+1</span>
                     <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
                   </span>

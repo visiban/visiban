@@ -309,6 +309,35 @@ describe('CardItem — card_density (#961)', () => {
       expect(screen.queryByTitle(`Due ${FAR}`)).toBeNull()
     })
 
+    // #3314: jsdom has no layout, so the geometry is e2e/card-dense-overprint-3314.spec.ts; this pins the classes that make it hold.
+    it('Dense one-row face: metadata items drop whole (nowrap, no shrink), the title keeps a minimum, the owner stays in the shrinkable wrapper (#3314)', () => {
+      const { container } = render(
+        <CardItem card={makeCard({ due_date: FIVE_DAYS_AGO, weight: 5 })} density="dense" />,
+      )
+      const row = container.querySelector('[data-testid="card-dense-row"]') as HTMLElement
+      const meta = row.querySelector('[data-testid="card-metadata-row"]') as HTMLElement
+      expect(meta.className).toContain('flex-wrap')
+      expect(meta.className).toContain('overflow-hidden')
+      expect(meta.className).toContain('h-5')
+      expect(row.querySelector('p')!.className).toContain('min-w-[8ch]')
+      const lead = row.querySelector('[data-testid="card-status-line"]') as HTMLElement
+      expect(lead.className).toContain('shrink-0')
+      expect(lead.className).toContain('whitespace-nowrap')
+      // The word stays in the DOM when it is clipped away, so the accessible name never loses it.
+      expect(lead.textContent).toBe('Overdue')
+      // The right-hand wrapper may shrink (min-w-0) but never below its owner: the owner is a shrink-0 sibling.
+      const wrap = meta.parentElement as HTMLElement
+      expect(wrap.className).toContain('min-w-0')
+      expect(wrap.className).not.toContain('shrink-0')
+      expect(wrap.contains(screen.getByTestId('avatar'))).toBe(true) // the owner closes the same wrapper
+    })
+
+    it('the Comfortable and Standard faces do not take the Dense drop classes (#3314)', () => {
+      const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="standard" />)
+      expect(container.querySelector('[data-testid="card-dense-row"]')).toBeNull()
+      expect(container.querySelector('[data-testid="card-status-line"]')!.className).not.toContain('whitespace-nowrap')
+    })
+
     it('renders no second row for a dense card with only a title (just the unassigned marker)', () => {
       const { container } = render(<CardItem card={makeCard({ labels: [], assignee: null })} density="dense" />)
       expect(container.querySelector('[data-testid="card-status-row"]')).toBeNull()
