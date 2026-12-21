@@ -168,7 +168,9 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   // dialog's own retry, reported in place. Closing the dialog later does not bring the sheet back. Nor does
   // it open for a refusal an inline surface already reported (the card sheet's Move popover, the peek's
   // Move form): it would cover that report, and its replay would skip the surface's own success handling.
-  const isPhone = useIsPhoneViewport();
+  // #3253: mounted only on a board page (BoardPage, ChildrenModeView), so the board scope (below 600px): at 600-639px
+  // the board is the desktop grid, and a blocked drag there gets the desktop flow and centered placement.
+  const isPhone = useIsPhoneViewport("board");
   const phoneEntry = isPhone && error.code === "entry_requirements_unmet";
   const heldRef = useRef(held);
   heldRef.current = held;

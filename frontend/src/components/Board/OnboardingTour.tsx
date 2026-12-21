@@ -186,7 +186,9 @@ function TourTooltip({
 }
 
 export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true }: Props) {
-  const phone = useIsPhoneViewport();
+  // #3253: the board scope (below 600px), the width at which BoardView draws the phone board, so the steps describe
+  // the board on screen (at 600-639px that is the desktop grid: Swimlanes step, drag, column header menus).
+  const phone = useIsPhoneViewport("board");
   // Built once: the step list (and so "Step N of M") does not change under the user mid-tour.
   const [steps] = useState(() => buildTourSteps({
     canComment: canComment && onOpenTourCard !== undefined,
