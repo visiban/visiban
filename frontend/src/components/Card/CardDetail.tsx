@@ -2835,7 +2835,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
-        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={phoneSheet} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={phoneSheet && tab === "details"} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
         {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
@@ -4066,7 +4066,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
           </div>
         )}
 
-        {phoneSheet && (
+        {/* Not on Comments and history: its composer is right there, and the bar's height would squeeze a 320 px sheet's scroll area (card-rich-comments 320 px e2e). */}
+        {phoneSheet && tab !== "comments" && (
           <CardPhoneBar
             onMove={moveAccess.kind === "can" && !movesPaused ? () => jumpTo("move") : undefined}
             addActions={tab === "details" ? addActions : []}
