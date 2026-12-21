@@ -45,6 +45,8 @@ interface Props extends HealthFields, Partial<HealthAttribution> {
   attachedMenu?: boolean;
   /** #3126: below 640px the popover opens as the shared phone bottom sheet (the board header's pill). */
   phoneSheet?: boolean;
+  /** #3253: which phone width opens the sheet: `"app"` (default, below 640px) or `"board"` (below 600px, a board page's header). */
+  phoneScope?: "app" | "board";
   /**
    * Swimlane label panel (#2243). `"icon"`: the admin's trigger for an unset
    * value is an icon button revealed on hover/focus (visible at rest on coarse
@@ -109,7 +111,7 @@ function UnsetHealthIcon() {
 export default function HealthStatusControl({
   entityKind, entityName, parentName, canEdit, collapseLabel, showCaption, showUnsetToReaders, onSave, className = "",
   mode: requestedMode = "detailed", onConfirm, fetchHistory, datePrefs,
-  trigger = "pill", scope, shapeOnly, attachedMenu = false, phoneSheet = false, autoFocus, onAutoFocused, onAnnounce, onOpenChange,
+  trigger = "pill", scope, shapeOnly, attachedMenu = false, phoneSheet = false, phoneScope = "app", autoFocus, onAutoFocused, onAnnounce, onOpenChange,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at = null, health_status_changed_by = null, health_status_note = null,
   health_review_due_at = null, health_status_origin, auto = null, onRecompute,
@@ -221,6 +223,7 @@ export default function HealthStatusControl({
       triggerRef={triggerRef}
       attached={attachedMenu}
       phoneSheet={phoneSheet}
+      phoneScope={phoneScope}
       onDismiss={close}
       onSave={save}
       mode={mode}

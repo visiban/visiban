@@ -477,7 +477,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
       onClick={handleStarToggle}
       disabled={!starOffReason && starLoading}
       aria-disabled={starOffReason ? true : undefined}
-      className={`text-sm ml-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`text-sm ml-1.5 max-[599px]:inline-flex max-[599px]:items-center max-[599px]:justify-center max-[599px]:min-h-11 max-[599px]:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         starOffReason
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
@@ -517,7 +517,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
         user={user}
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
-        afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0 max-sm:-mr-2" /> : undefined}
+        afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0 max-[599px]:-mr-2" /> : undefined}
         phoneHeaderSlots={board ? {
           live: <div ref={setPhoneLiveSlot} data-testid="board-header-live" className="flex items-center shrink-0" />,
           activity: <div ref={setPhoneActivitySlot} data-testid="board-header-activity" className="flex items-center shrink-0 -mr-2" />,
@@ -532,10 +532,13 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
               <>
                 {starButton}
                 <HealthStatusControl
-                  className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11 [@media(pointer:coarse)]:justify-center"
+                  className="ml-2 max-[599px]:ml-0 max-[599px]:!min-h-11 max-[599px]:!min-w-11 max-[599px]:justify-center [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11 [@media(pointer:coarse)]:justify-center"
                   collapseLabel
                   attachedMenu
                   phoneSheet
+                  // #3253: the board header goes phone below 600px, so its pill, star and slot classes (`max-[599px]:`)
+                  // and the health sheet follow the board scope with it.
+                  phoneScope="board"
                   showUnsetToReaders
                   entityKind="board"
                   entityName={board.name}
