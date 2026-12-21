@@ -93,7 +93,9 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
     // #3317: the meter leads the Compact row (before the title), and its words follow the title in the name.
     expect(screen.getByTestId('card-compact-signal-glyph').firstElementChild).toBe(svg)
     expect(screen.getByTestId('card-compact-row').firstElementChild).toBe(screen.getByTestId('card-compact-signal-glyph'))
-    expect(screen.getByTestId('card-compact-row')).toHaveTextContent(new RegExp(`^Aging cue card.*, ${svg.getAttribute('aria-label')}`))
+    const rowText = screen.getByTestId('card-compact-row').textContent ?? ''
+    expect(rowText.startsWith('Aging cue card')).toBe(true)
+    expect(rowText).toContain(`, ${svg.getAttribute('aria-label')}`)
     expect(cue(container)).toBe(svg)
   })
 

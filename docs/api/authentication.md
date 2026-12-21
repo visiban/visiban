@@ -923,7 +923,7 @@ Dismiss the one-time `Connect {Provider}?` prompt: clears `pending_connect_provi
 
 ### `POST /api/v1/auth/me/notices/{key}/dismiss/`
 
-Dismiss a one-time notice (a first-meet tip, the upgrade note or a "Moved here" note) for your account, on every tab and device. Added in 1.3 (#3174). **Stable:** part of the `/auth/me/` contract from 1.3; the path, the `204` and the `404` will not change in 1.x, and existing `key` values are never removed or renamed (new ones may be added).
+Dismiss a one-time notice (a first-meet tip, the upgrade note, a "Moved here" note or the Compact-card marks note) for your account, on every tab and device. Added in 1.3 (#3174). **Stable:** part of the `/auth/me/` contract from 1.3; the path, the `204` and the `404` will not change in 1.x, and existing `key` values are never removed or renamed (new ones may be added).
 
 **Permission:** Requires authentication. Acts only on your own account, and any board role may call it: it is not board-scoped and changes only what you are shown. A pending forced password or username change refuses it with `403`, like other endpoints. Refused in the [hosted demo](../administration/demo-data.md#hosted-demo-instance) (`403`, `code: "demo_read_only"`), where every visitor shares one account.
 
