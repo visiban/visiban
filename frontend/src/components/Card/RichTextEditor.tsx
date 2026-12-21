@@ -739,6 +739,8 @@ export default function RichTextEditor({
   // Files answered "Remove file" in this draft, removed only once a save without them succeeds (#3309).
   const markedRef = useRef<Set<number>>(new Set());
   const lastSavedRef = useRef("");
+  const hiddenKeysRef = useRef(hiddenKeys);
+  hiddenKeysRef.current = hiddenKeys;
   const [askRemove, setAskRemove] = useState<CardAttachment[]>([]);
 
   const editor = useEditor({
@@ -824,7 +826,7 @@ export default function RichTextEditor({
     if (!marked.length) return;
     void Promise.resolve(saved).then(() => {
       const referenced = new Set([...lastSavedRef.current.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])));
-      const files = attachmentsRef.current.filter((a) => marked.includes(a.id) && !referenced.has(a.id) && !removedIdsRef.current?.has(a.id));
+      const files = attachmentsRef.current.filter((a) => marked.includes(a.id) && !referenced.has(a.id) && !removedIdsRef.current?.has(a.id) && !hiddenKeysRef.current?.has(`a${a.id}`));
       if (files.length) onRemoveFilesRef.current?.(files);
     }, () => {});
   }

@@ -294,6 +294,19 @@ describe("description editor, deleting an inline image asks about the file", () 
     expect(onRemoveFiles).toHaveBeenCalledWith([SHOT, other]);
   });
 
+  it("leaves out a file already pending removal from the Links and files list", async () => {
+    const { user, onRemoveFiles, rerender, onSave } = await deleteImage();
+    await answerRemove(user);
+    rerender(
+      <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: false }}>
+        <RichTextEditor value="![shot](attachment:42)" onSave={onSave} showActions attachments={[SHOT]} onRemoveFiles={onRemoveFiles} hiddenKeys={new Set(["a42"])} />
+      </InstanceFlagsContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onRemoveFiles).not.toHaveBeenCalled();
+  });
+
   it("a draft kept on unmount remembers the answer until it is saved", async () => {
     sessionStorage.clear();
     const first = await deleteImage({ draftKey: "k3309" });
