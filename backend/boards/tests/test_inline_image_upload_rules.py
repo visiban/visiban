@@ -139,7 +139,8 @@ class SanitizeInlineImageTests(TestCase):
     def test_progressive_jpeg_keeps_every_scan(self):
         # Tables between scans are walked, not mistaken for the end of the image.
         src = _jpeg(extra_app=False)
-        second = b"\xff\xc4\x00\x04\x00\xd9" + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00" + b"\x77\xff\xd0\x88"
+        # The table's own value is 0xD9, which must not read as the end of the image.
+        second = b"\xff\xc4\x00\x14\x00\x01" + bytes(15) + b"\xd9" + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00" + b"\x77\xff\xd0\x88"
         src = src[:-2] + second + b"\xff\xd9"
         out = sanitize_inline_image(src, "image/jpeg")
         self.assertTrue(out.endswith(second + b"\xff\xd9"))
@@ -304,6 +305,91 @@ class SanitizeInlineImageTests(TestCase):
         for ctype in ("", None, "application/pdf"):
             with self.subTest(ctype=ctype), self.assertRaises(InlineImageError):
                 sanitize_inline_image(_png(), ctype)
+
+
+# --- unit: JPEG segment allow-list (#3323) --------------------------------------
+
+def _segment(marker, body):
+    return bytes((0xFF, marker)) + struct.pack(">H", len(body) + 2) + body
+
+
+def _jpeg_with_segment(marker, body):
+    """A clean JPEG with one extra segment just before its first scan."""
+    src = _jpeg(extra_app=False)
+    sos = src.index(b"\xff\xda")
+    return src[:sos] + _segment(marker, body) + src[sos:]
+
+
+DQT8 = b"\x00" + bytes(64)
+DQT16 = b"\x11" + bytes(128)
+DHT = b"\x10\x02" + bytes(15) + b"\x01\x02"
+
+
+class JpegSegmentTests(TestCase):
+    def assert_refused(self, data):
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(data, "image/jpeg")
+
+    def assert_kept(self, data):
+        self.assertEqual(sanitize_inline_image(data, "image/jpeg"), data)
+
+    def test_well_formed_tables_are_kept(self):
+        for name, marker, body in (("dqt", 0xDB, DQT8 + DQT16), ("dht", 0xC4, DHT + b"\x00" + bytes(16)),
+                                   ("dri", 0xDD, b"\x00\x08"), ("dac", 0xCC, b"\x00\x10\x10\x05")):
+            with self.subTest(segment=name):
+                self.assert_kept(_jpeg_with_segment(marker, body))
+
+    def test_malformed_tables_are_refused(self):
+        cases = (
+            ("dqt extra bytes", 0xDB, DQT8 + SECRET),
+            ("dqt empty", 0xDB, b""),
+            ("dqt bad precision", 0xDB, b"\x20" + bytes(64)),
+            ("dqt bad table id", 0xDB, b"\x04" + bytes(64)),
+            ("dht extra bytes", 0xC4, DHT + SECRET),
+            ("dht empty", 0xC4, b""),
+            ("dht short", 0xC4, DHT[:-1]),
+            ("dht bad class", 0xC4, b"\x20" + bytes(16)),
+            ("dht too many values", 0xC4, b"\x00\xff\xff" + bytes(14) + bytes(510)),
+            ("dri extra bytes", 0xDD, b"\x00\x08" + SECRET),
+            ("dri short", 0xDD, b"\x00"),
+            ("dac odd", 0xCC, b"\x00\x10\x10"),
+            ("dac repeated table", 0xCC, b"\x00\x10\x00\x10"),
+        )
+        for name, marker, body in cases:
+            with self.subTest(case=name):
+                self.assert_refused(_jpeg_with_segment(marker, body))
+
+    def test_frame_header_of_the_wrong_length_is_refused(self):
+        frame = b"\x08" + struct.pack(">HH", 3, 4) + b"\x01\x01\x11\x00"
+        src = _jpeg(extra_app=False)
+        for name, body in (("extra", frame + SECRET), ("short", frame[:-1]),
+                           ("no components", frame[:5] + b"\x00")):
+            with self.subTest(case=name):
+                self.assert_refused(src.replace(_segment(0xC0, frame), _segment(0xC0, body)))
+
+    def test_second_frame_header_is_refused(self):
+        self.assert_refused(_jpeg_with_segment(0xC2, b"\x08" + struct.pack(">HH", 3, 4) + b"\x01\x01\x11\x00"))
+
+    def test_scan_header_of_the_wrong_length_is_refused(self):
+        header = b"\x01\x01\x00\x00\x3f\x00"
+        src = _jpeg(extra_app=False)
+        for name, body in (("extra", header + SECRET), ("short", header[:-1]),
+                           ("no components", b"\x00\x00\x3f\x00")):
+            with self.subTest(case=name):
+                self.assert_refused(src.replace(_segment(0xDA, header), _segment(0xDA, body)))
+
+    def test_every_other_marker_is_dropped(self):
+        clean = _jpeg(extra_app=False)
+        # Reserved 0x02-0xBF, JPG, DNL, DHP, EXP, a second SOI, APPn and JPGn.
+        markers = [*range(0x02, 0xC0), 0xC8, 0xD8, 0xDC, 0xDE, 0xDF, *range(0xE3, 0xEE), 0xEF,
+                   *range(0xF0, 0xFF)]
+        for marker in markers:
+            with self.subTest(marker=hex(marker)):
+                self.assertEqual(sanitize_inline_image(_jpeg_with_segment(marker, SECRET), "image/jpeg"), clean)
+
+    def test_standalone_markers_outside_scan_data_are_dropped(self):
+        src = _jpeg(extra_app=False)
+        self.assertEqual(sanitize_inline_image(src[:2] + b"\xff\x01\xff\xd0" + src[2:], "image/jpeg"), src)
 
 
 # --- unit: chunk lengths (#3311) -----------------------------------------------

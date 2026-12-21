@@ -18,11 +18,13 @@ pass-through is exactly the case where metadata would leak.
 
 What is removed, per format:
 
-- JPEG: every APPn segment except APP0 (JFIF), APP2 (ICC color profile) and
-  APP14 (Adobe color transform), so APP1 (Exif and XMP) and APP13 (IPTC) go;
-  and COM comment segments. A kept segment must match its specified length
-  (#3321), only one JFIF APP0 and one Adobe APP14 are kept, and a
-  JFIF thumbnail is removed. Data from the first scan on is copied unchanged.
+- JPEG: rewritten from an allow-list (#3323). Only the frame header, the
+  Huffman, arithmetic, quantization and restart-interval tables, the scans,
+  and APP0 (JFIF), APP2 (ICC color profile) and APP14 (Adobe color transform)
+  are kept. So APP1 (Exif and XMP), APP13 (IPTC), COM comments, JPGn,
+  reserved and any other markers go. A kept segment must match its declared
+  structure (#3321, #3323), only one frame header, JFIF APP0 and Adobe APP14
+  are allowed, and a JFIF thumbnail is removed. Scan data is copied unchanged.
 - PNG: rewritten from an allow-list (#3296). Only the chunks needed to
   render are kept; ``eXIf``, text chunks, ``tIME``, unknown or private chunks
   and any bytes after ``IEND`` go. ``PLTE`` goes too for the grayscale color
@@ -122,6 +124,62 @@ _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 _JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0x01}
 
 
+# The kept segments below are all needed to decode the image, so one that does
+# not match its structure refuses the file rather than being dropped (#3323):
+# dropping it would store a broken picture. The APPn segments are optional and
+# are dropped instead. Every other marker is left out.
+
+
+def _jpeg_frame_ok(body: bytes) -> bool:
+    """Precision, height, width, component count, then 3 bytes per component."""
+    return len(body) >= 6 and 1 <= body[5] <= 4 and len(body) == 6 + 3 * body[5]
+
+
+def _jpeg_scan_header_ok(body: bytes) -> bool:
+    """Component count, 2 bytes per component, then 3 bytes of scan parameters."""
+    return bool(body) and 1 <= body[0] <= 4 and len(body) == 4 + 2 * body[0]
+
+
+def _jpeg_dqt_ok(body: bytes) -> bool:
+    """Whole quantization tables only: an id byte, then 64 one- or two-byte values."""
+    i = 0
+    while i < len(body):
+        precision, table = body[i] >> 4, body[i] & 0x0F
+        if precision > 1 or table > 3:
+            return False
+        i += 1 + 64 * (precision + 1)
+    return bool(body) and i == len(body)
+
+
+def _jpeg_dht_ok(body: bytes) -> bool:
+    """Whole Huffman tables only: an id byte, 16 code counts, then that many values."""
+    i = 0
+    while i < len(body):
+        table_class, table = body[i] >> 4, body[i] & 0x0F
+        if table_class > 1 or table > 3 or i + 17 > len(body):
+            return False
+        values = sum(body[i + 1:i + 17])
+        if values > 256:
+            return False
+        i += 17 + values
+    return bool(body) and i == len(body)
+
+
+def _jpeg_dac_ok(body: bytes) -> bool:
+    """Arithmetic conditioning: (table id, value) pairs, each table at most once."""
+    ids = body[::2]
+    return (bool(body) and len(body) % 2 == 0 and len(set(ids)) == len(ids)
+            and all(i >> 4 <= 1 and i & 0x0F <= 3 for i in ids))
+
+
+def _jpeg_dri_ok(body: bytes) -> bool:
+    return len(body) == 2
+
+
+_JPEG_TABLE_CHECKS = {0xC4: _jpeg_dht_ok, 0xCC: _jpeg_dac_ok,
+                      0xDB: _jpeg_dqt_ok, 0xDD: _jpeg_dri_ok}
+
+
 def _jpeg_scan_end(data: bytes, i: int) -> int:
     """Index of the first marker after the entropy-coded data starting at ``i``.
 
@@ -209,8 +267,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         marker = data[i]
         i += 1
         if marker in _JPEG_STANDALONE:
-            out += bytes((0xFF, marker))
-            continue
+            continue  # Restart markers belong inside scan data, which is copied whole.
         if marker == 0xD9:  # End of image: anything after it is dropped (#3268).
             if not scanned:
                 break  # EOI before any scan: no image data.
@@ -227,13 +284,20 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         body = data[i + 2:i + length]
         i += length
         if marker in _JPEG_SOF:
-            if len(body) < 5:
+            # A decoder accepts one frame; a second could also shrink the size the cap reads (#3268).
+            if size is not None or not _jpeg_frame_ok(body):
                 raise InlineImageError(_UNREADABLE)
             height, width = struct.unpack(">HH", body[1:5])
-            # A second frame header must not shrink the size the cap reads (security-review on #3268).
-            size = (width, height) if size is None else (max(size[0], width), max(size[1], height))
+            size = (width, height)
+            out += segment
+            continue
+        if marker in _JPEG_TABLE_CHECKS:
+            if not _JPEG_TABLE_CHECKS[marker](body):
+                raise InlineImageError(_UNREADABLE)
+            out += segment
+            continue
         if marker == 0xDA:  # Start of scan: entropy-coded data up to the next marker.
-            if size is None:
+            if size is None or not _jpeg_scan_header_ok(body):
                 raise InlineImageError(_UNREADABLE)
             out += segment
             start = i
@@ -241,8 +305,8 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             out += data[start:i]
             scanned = True
             continue
-        if marker == 0xFE or (0xE0 <= marker <= 0xEF and marker not in _JPEG_KEEP_APP):
-            continue
+        if marker not in _JPEG_KEEP_APP:
+            continue  # Allow-list (#3323): COM, other APPn, JPGn, reserved and unknown markers.
         # APP2 is kept only for an ICC color profile; FlashPix and MPF (which can
         # carry a second image with its own EXIF) are dropped. The profile is
         # checked as a whole at the end of the image, across its segments.
