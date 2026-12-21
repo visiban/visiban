@@ -25,7 +25,7 @@ interface Props {
   onModeChange: (mode: ViewMode) => void;
   view: ChartPanelView;
   onViewChange: (view: ChartPanelView) => void;
-  /** #2913: admins only, "Edit column thresholds" under the Table view. */
+  /** #2913: admins only, "Edit column thresholds" in the Table view's panel header. */
   onEditThresholds?: () => void;
   /** The board's zone (#2051), for the Table view's dates. */
   timeZone?: string;
@@ -66,13 +66,13 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "onEditThresholds" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string, lane: { id: number; name: string }) => (() => void) | null }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string, lane: { id: number; name: string }) => (() => void) | null }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
       <div className="flex flex-col gap-3 min-w-0">
         <ViewModeToggle mode={mode} onChange={onModeChange} />
-        <DwellTable data={data} mode={mode} days={days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} fromDate={fromDate} toDate={toDate} onOpenCell={onOpenCell} />
+        <DwellTable data={data} mode={mode} days={days} canExport={canExport} timeZone={timeZone} fromDate={fromDate} toDate={toDate} onOpenCell={onOpenCell} />
       </div>
     );
   }
@@ -129,7 +129,13 @@ function FlowSection({
       help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} fromDate={range.fromDate} toDate={range.toDate} onOpenCell={openCell} />}
+      // #3304: "Edit column thresholds" sits at the right of the panel header (artboard 5), in the Table view, for admins.
+      controls={view === "table" && onEditThresholds ? (
+        <button type="button" onClick={onEditThresholds} className="shrink-0 text-xs text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          Edit column thresholds
+        </button>
+      ) : undefined}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} timeZone={timeZone} fromDate={range.fromDate} toDate={range.toDate} onOpenCell={openCell} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">

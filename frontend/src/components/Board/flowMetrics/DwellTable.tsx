@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import { staleLimitShort } from "../../../utils/staleness";
 import ActiveMark from "../../Common/ActiveMark";
+import { ClockIcon, InfoIcon } from "../../Common/StatusIcons";
 import { segmentPadding } from "../../Common/segmentPadding";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, rowsCapped, columnThreshold, thresholdChangesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
@@ -10,12 +11,14 @@ import { excludedNote, periodPhrase } from "./flowFormat";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-// Each level carries a non-color cue (glyph + text) so the threshold is not
-// conveyed by hue alone (WCAG 1.4.1, #1591). Glyphs differ in shape.
-const HEAT_LEVELS: Record<HeatLevel, { glyph: string; label: string; legend: string; cls: string }> = {
-  high: { glyph: "▲\uFE0E", label: "High", legend: "At or over threshold", cls: "bg-danger/30 text-danger-on-tint font-semibold" },
-  warning: { glyph: "◆\uFE0E", label: "Warning", legend: "Approaching threshold", cls: "bg-warning/20 text-warning-on-tint" },
-  ok: { glyph: "●\uFE0E", label: "OK", legend: "Within threshold", cls: "bg-success/20 text-success-on-tint" },
+// Two colored tiers (#3304, artboard 5): Near and Stale. A cell under the warning band is uncolored, so
+// the server's "ok" tier renders as no tier here. Each tier carries a non-color cue (glyph + word) so
+// the threshold is not conveyed by hue alone (WCAG 1.4.1, #1591). Glyphs differ in shape.
+// The tiers are this table's presentation only: `HeatLevel` and the server's heat levels are unchanged.
+type ShownTier = Exclude<HeatLevel, "ok">;
+const HEAT_LEVELS: Record<ShownTier, { glyph: string; label: string; cls: string }> = {
+  high: { glyph: "▲\uFE0E", label: "Stale", cls: "bg-danger/30 text-danger-on-tint font-semibold" },
+  warning: { glyph: "◆\uFE0E", label: "Near", cls: "bg-warning/20 text-warning-on-tint" },
 };
 
 // Shares the card tint's threshold math (agingStage) so the two can never
@@ -29,21 +32,40 @@ function heatLevel(avg: number, threshold: number, warningPct: number): HeatLeve
   return "high";
 }
 
-function HeatmapLegend() {
+function HeatmapLegend({ warningPct }: { warningPct: number }) {
+  const warn = warningFraction(warningPct);
+  const entries: { tier: ShownTier | null; text: string }[] = [];
+  // No Near band when it is off (0) or starts at the threshold (100): nothing could be colored by it.
+  if (warn !== null && warn < 1) entries.push({ tier: "warning", text: `Near: at ${Math.round(warn * 100)}% of the column's threshold` });
+  entries.push({ tier: "high", text: "Stale: at the column's threshold" });
+  entries.push({ tier: null, text: "Never stale: a column with no threshold is not colored" });
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-tertiary" aria-label="Heatmap legend">
-      {(Object.keys(HEAT_LEVELS) as HeatLevel[]).map(level => (
-        <li key={level} className="flex items-center gap-1.5">
+      {entries.map(({ tier, text }) => (
+        <li key={text} className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] ${HEAT_LEVELS[level].cls}`}
+            className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] ${tier ? HEAT_LEVELS[tier].cls : "border border-line-strong"}`}
           >
-            {HEAT_LEVELS[level].glyph}
+            {tier ? HEAT_LEVELS[tier].glyph : ""}
           </span>
-          <span>{HEAT_LEVELS[level].label}: {HEAT_LEVELS[level].legend}</span>
+          <span>{text}</span>
         </li>
       ))}
     </ul>
+  );
+}
+
+function ThresholdChangesCard({ note }: { note: NonNullable<ReturnType<typeof thresholdChangesNote>> }) {
+  return (
+    <div className="flex items-start gap-2 rounded border border-dashed border-line-strong p-3 text-xs text-fg-tertiary" data-testid="dwell-threshold-changes">
+      <InfoIcon className="mt-0.5 text-info" />
+      <div className="flex flex-col gap-1 min-w-0">
+        {note.sentences.map((t, i) => <p key={i}>{t}</p>)}
+        {note.more > 0 && <p>and {note.more} more</p>}
+        <p>{note.closing}</p>
+      </div>
+    </div>
   );
 }
 
@@ -93,7 +115,7 @@ function CellContent({ open, col, lane, children }: { open: (() => void) | null;
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (#3132: its column's drawer, scoped to the row's swimlane); null for a column with no drawer. */ onOpenCell?: ((col: string, lane: { id: number; name: string }) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+export default function DwellTable({ data, mode, days, canExport = false, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (#3132: its column's drawer, scoped to the row's swimlane); null for a column with no drawer. */ onOpenCell?: ((col: string, lane: { id: number; name: string }) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
   const period = periodPhrase(days, fromDate, toDate);
   const { stale_warning_pct: warningPct } = data;
 
@@ -142,11 +164,13 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
   return (
       <div className="flex flex-col gap-4 min-w-0">
         {/* Description line — reserved height so toolbar doesn't jump */}
-        <p className="text-xs min-h-4 -mt-2 text-fg-tertiary">
-          {mode === "throughput"
-            ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
-            : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see the cards behind it, in that swimlane and column"}</span>}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 -mt-2">
+          <p className="text-xs min-h-4 min-w-0 flex-1 basis-60 text-fg-tertiary">
+            {mode === "throughput"
+              ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
+              : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see the cards behind it, in that swimlane and column"}</span>}
+          </p>
+        </div>
 
         {/* A capped response says so above the rows it cut (#2548). */}
         {capNote && (
@@ -202,6 +226,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                       ) : col}
                       {data.column_stale_threshold_days && col in data.column_stale_threshold_days && (
                         <span className="block normal-case tracking-normal font-normal" data-testid="dwell-column-threshold">
+                          {data.column_stale_threshold_days[col] !== null && <ClockIcon size={12} className="mr-1" />}
                           {staleLimitShort(data.column_stale_threshold_days[col])}
                         </span>
                       )}
@@ -259,7 +284,8 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                       const warn = warningFraction(warningPct);
                       tier = warn !== null && warn < 1 ? "warning" : "ok";
                     }
-                    const level = tier !== null ? HEAT_LEVELS[tier] : null;
+                    // Under the warning band: uncolored (#3304).
+                    const level = tier !== null && tier !== "ok" ? HEAT_LEVELS[tier] : null;
                     // Only "In period" is an average over a counted set of ended stays.
                     const stays = mode === "throughput" && avg !== null ? sw.throughput_card_count_per_column?.[col] || null : null;
                     // A split column (#2750): its work and wait means under the total, over the
@@ -269,13 +295,13 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                     return (
                       <Fragment key={col}>
                         <td
-                          className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
+                          className={`py-1.5 px-3 text-center rounded text-xs whitespace-nowrap ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
                           <CellContent open={openerFor(col, sw, avg)} col={col} lane={sw.name}>
                           {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                           {avg !== null ? `${avg}d` : isEmptyColumn(col) ? "No cards" : "—"}
-                          {level && <span className="sr-only"> {level.label}</span>}
+                          {level && <span className="font-medium"> {level.label}</span>}
                           {split && subs.length === 0 && (
                             <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
                               {`work ${split.work}d · wait ${split.wait}d`}
@@ -318,13 +344,8 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
         {mode === "age" && excludedNote(data.age_excluded_incomplete_history ?? 0) && (
           <p className="text-xs text-fg-tertiary" data-testid="dwell-age-excluded">{excludedNote(data.age_excluded_incomplete_history ?? 0)}</p>
         )}
-        {changesNote && <p className="text-xs text-fg-tertiary" data-testid="dwell-threshold-changes">{changesNote}</p>}
-        <HeatmapLegend />
-        {onEditThresholds && (
-          <button type="button" onClick={onEditThresholds} className="self-start text-xs text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-            Edit column thresholds
-          </button>
-        )}
+        {changesNote && <ThresholdChangesCard note={changesNote} />}
+        <HeatmapLegend warningPct={warningPct} />
         {doneCols.size > 0 && (
           <p className="text-xs text-fg-tertiary">
             {doneCols.size} done {doneCols.size === 1 ? "column" : "columns"} not shown

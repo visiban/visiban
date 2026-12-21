@@ -222,25 +222,27 @@ The rightmost column, **Days first to last move** (labeled **Velocity** before 1
 
 Cells are colored from each column's effective stale threshold *(1.3+, #2913: the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
 
-Each column heading shows its threshold (*Stale 14d* or *Never stale*), and both modes use today's thresholds. When a threshold for a shown column changed inside the date range, a footnote lists up to three changes, newest first, then how many more. A column with no card in any swimlane reads **No cards** in Current mode. Board admins get **Edit column thresholds** under the table. CSV export keeps raw days.
+*Changed in 1.3 (#3304):* the heatmap has two colored tiers, each with a glyph and a word beside the days so color is never the only signal: **Near** (`◆`, at the warning boundary, in the warning color) and **Stale** (`▲`, at the column's threshold, in the red color), for example `16.0d Stale`. A cell under the warning boundary is not colored and carries no word. The legend reads "Near: at 50% of the column's threshold", "Stale: at the column's threshold" and "Never stale: a column with no threshold is not colored"; Near is left out when the warning band is off.
+
+Each column heading shows a clock and its threshold (*Stale 14d*, or *Never stale* with no clock), and both modes use today's thresholds. **Edit column thresholds** (board admins) sits at the right of the panel header, beside the Chart | Table switch (Table view only). When a threshold for a shown column changed inside the date range, a card with an info icon and a dashed border lists one sentence per change, such as "Commit's threshold changed from the board default to 14 days on Mar 3, inside this date range." The newest change comes first, at most three show, then "and N more". It ends with "Every cell is colored with today's thresholds, including weeks before the change. The days themselves are unchanged." A column with no card in any swimlane reads **No cards** in Current mode. CSV export keeps raw days.
 
 - With the defaults (7 days, 50%), the boundary is 3.5 days. With 75%, it is 5.25 days.
-- A value of `0` turns the yellow band off, so cells are green until the threshold.
+- A value of `0` turns the Near band off, so cells are uncolored until the threshold.
 - The card [aging tint](card-history.md#card-aging-tint) uses the same boundary.
-- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d` but stays green against a 7-day threshold when the yellow band is off, or when it begins at the threshold, and yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays green (*fixed in 1.3*).
-- The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays green (*changed in 1.3*). A threshold of `0` counts as 1 day for the colors.
+- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d` but stays uncolored against a 7-day threshold when the Near band is off, or when it begins at the threshold, and yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored (*fixed in 1.3*).
+- The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored (*changed in 1.3*). A threshold of `0` counts as 1 day for the colors.
 
 !!! note "Changed in 1.2"
     The boundary is the share of the threshold used, as the setting says. A board on any value other than the default 50% has its yellow band in a different place than before 1.2.
 
 | Color | Marker | Condition |
 |---|---|---|
-| Green | ● OK | Average dwell time is below the warning boundary |
-| Yellow | ◆ Warning | Average is at or above the warning boundary but below the full threshold |
-| Red | ▲ High | Average is at or above the column's stale threshold (outlier / bottleneck) |
+| None | none | Average dwell time is below the warning boundary (uncolored since 1.3) |
+| Yellow | ◆ Near | Average is at or above the warning boundary but below the full threshold |
+| Red | ▲ Stale | Average is at or above the column's stale threshold (outlier / bottleneck) |
 | Grey / dash | none | No data for that swimlane-column combination |
 
-Color is never the only signal: each colored cell shows its marker next to the value, screen readers announce the level text ("OK", "Warning", "High") after the value, and a legend below the heatmap maps each marker and color to its level.
+Color is never the only signal: each colored cell shows its marker next to the value, the word ("Near" or "Stale") is printed after the value, and a legend below the heatmap maps each marker and color to its level.
 
 !!! tip
     Both `staleness_threshold_days` and `stale_warning_pct` are configurable per board in the board settings modal, and each column can set its own days or never go stale ([Stale card thresholds](board-settings.md#stale-card-thresholds)). Changes recolor the heatmap on the next analytics load.
@@ -256,7 +258,7 @@ The heatmap is the **Table** view of [How work flows](#how-work-flows). A button
 | **Current** | Average time (days) cards have currently been sitting in each stage: a snapshot of in-flight work. High values mean cards blocked or idle right now. | Find current bottlenecks |
 | **In period** | Average time cards that **left** a stage during the selected period spent there, each stay at its full length. Reflects historical flow efficiency, not current queue depth. | View historical time in each stage over the filter bar's date range |
 
-Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (cards finished per period); both measure dwell time. In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a stage twice is two stays), and stages with no stay in the period show a dash (`—`). The green/yellow/red thresholds apply to both modes, using the same per-column thresholds as they are today. *(1.3+)* The response's `threshold_changes` lists up to three changes to the board default or a not-done column's threshold inside the range, newest first, with `threshold_changes_total` counting them all.
+Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (cards finished per period); both measure dwell time. In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a stage twice is two stays), and stages with no stay in the period show a dash (`—`). The Near and Stale thresholds apply to both modes, using the same per-column thresholds as they are today. *(1.3+)* The response's `threshold_changes` lists up to three changes to the board default or a not-done column's threshold inside the range, newest first, with `threshold_changes_total` counting them all.
 
 ### Needs attention
 
@@ -336,5 +338,5 @@ The response includes these threshold fields:
 | `column_stale_threshold_days` | *(1.3+)* Column name to its effective stale threshold in days, `null` for a done or never-stale column; used for each column's cell coloring. |
 | `threshold_changes`, `threshold_changes_total` | *(1.3+)* Up to three threshold changes inside the range (`column_name` or `null` for the board default, `changed_at`, `old_value`, `new_value`; no actor), and how many there were. |
 | `stalled_threshold_days` | An echo of the board setting, or of the `stalled_days` query parameter value when provided. Stalled cards use each column's effective threshold, or `stalled_days` when given. |
-| `stale_warning_pct` | The board's warning percentage (0--100). Controls the yellow/green boundary in the heatmap. |
+| `stale_warning_pct` | The board's warning percentage (0--100). Controls where the heatmap's Near band begins. |
 | `done_columns` | List of column names excluded from the heatmap because they are marked as done. |

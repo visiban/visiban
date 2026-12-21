@@ -143,21 +143,45 @@ export function columnThreshold(data: AnalyticsData, column: string): number | n
   return map && column in map ? map[column] : data.staleness_threshold_days;
 }
 
+const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+/** One side of a change in words (#3304). `""` is the board default (no number: its value then is not in the payload), `never*` is "never stale". */
 function thresholdValueWords(value: string): string {
-  if (value === "") return "board default";
-  return value.startsWith("never") ? "never" : `${value}d`;
+  if (value === "") return "the board default";
+  return value.startsWith("never") ? "never stale" : plural(Number(value));
 }
 
-/** The footnote naming threshold changes inside the range (#2913 AC-11), dated in the board's zone (#2051); null when there are none. */
-export function thresholdChangesNote(data: AnalyticsData, timeZone = "UTC"): string | null {
-  const changes = (data.threshold_changes ?? []).slice(0, 3);
+export interface ThresholdChangeNote {
+  /** One sentence per change, newest first, at most three. */
+  sentences: string[];
+  /** Changes past the three shown; 0 when none. */
+  more: number;
+  /** What holds for every change, said once (#3304 artboard 5). */
+  closing: string;
+}
+
+/**
+ * The footnote naming threshold changes inside the range (#2913 AC-11, restyled to artboard 5 in #3304),
+ * dated in the board's zone (#2051); null when there are none. Newest first is enforced here, not trusted
+ * to the server. The board default is named without a number on either side: its value at the time is not in
+ * the payload, and today's would be a guess.
+ */
+export function thresholdChangesNote(data: AnalyticsData, timeZone = "UTC"): ThresholdChangeNote | null {
+  const all = [...(data.threshold_changes ?? [])].sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at));
+  const changes = all.slice(0, 3);
   if (changes.length === 0) return null;
-  const parts = changes.map((c) => {
-    const date = formatDate(c.changed_at, timeZone);
-    return `${c.column_name ?? "Board default"} ${thresholdValueWords(c.old_value)} → ${thresholdValueWords(c.new_value)} on ${date}`;
+  const sentences = changes.map((c) => {
+    const subject = c.column_name === null ? "The board default" : `${c.column_name}'s threshold`;
+    const from = thresholdValueWords(c.old_value);
+    const to = thresholdValueWords(c.new_value);
+    return `${subject} changed from ${from} to ${to} on ${formatDate(c.changed_at, timeZone)}, inside this date range.`;
   });
-  const more = (data.threshold_changes_total ?? changes.length) - changes.length;
-  return `Thresholds changed in this range: ${parts.join("; ")}${more > 0 ? `; and ${more} more` : ""}. Colors use today's thresholds.`;
+  const more = Math.max(0, (data.threshold_changes_total ?? changes.length) - changes.length);
+  return {
+    sentences,
+    more,
+    closing: "Every cell is colored with today's thresholds, including weeks before the change. The days themselves are unchanged.",
+  };
 }
 
 /** True when `limit` left some swimlane rows out of `swimlanes` (#2548). */

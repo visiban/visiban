@@ -431,11 +431,11 @@ describe('AnalyticsView', () => {
     it('stays yellow under a normal warning band', async () => {
       expect((await served(50)).className).toContain('bg-warning')
     })
-    it('stays green when the yellow band is off', async () => {
-      expect((await served(0)).className).toContain('bg-success')
+    it('stays uncolored when the Near band is off', async () => {
+      expect((await served(0)).className).toContain('bg-surface')
     })
-    it('stays green when the yellow band begins at the threshold', async () => {
-      expect((await served(100)).className).toContain('bg-success')
+    it('stays uncolored when the Near band begins at the threshold', async () => {
+      expect((await served(100)).className).toContain('bg-surface')
     })
   })
 
@@ -468,8 +468,8 @@ describe('AnalyticsView', () => {
       }
       return (await screen.findByText(`${avg}d`)).closest('td') as HTMLElement
     }
-    it('stays green when the rounded average reaches the boundary but the raw one does not', async () => {
-      expect((await served({ warning: false })).className).toContain('bg-success')
+    it('stays uncolored when the rounded average reaches the boundary but the raw one does not', async () => {
+      expect((await served({ warning: false })).className).toContain('bg-surface')
     })
     it('turns yellow when the server says the raw average is in the band', async () => {
       expect((await served({ warning: true })).className).toContain('bg-warning')
@@ -480,7 +480,7 @@ describe('AnalyticsView', () => {
       expect(cell.className).toContain('bg-warning')
     })
     it('follows the server flag in In period mode too', async () => {
-      expect((await served({ warning: false }, 'throughput')).className).toContain('bg-success')
+      expect((await served({ warning: false }, 'throughput')).className).toContain('bg-surface')
     })
     describe('threshold 0 counts as 1 day', () => {
       const atZero = async (avg: number, warning: boolean) => {
@@ -505,7 +505,7 @@ describe('AnalyticsView', () => {
         expect((await atZero(0.6, true)).className).toContain('bg-warning')
       })
       it('renders green, not red, for 0.3 days', async () => {
-        expect((await atZero(0.3, false)).className).toContain('bg-success')
+        expect((await atZero(0.3, false)).className).toContain('bg-surface')
       })
     })
     describe('served heat level decides the whole tier (#2331)', () => {
@@ -537,7 +537,7 @@ describe('AnalyticsView', () => {
       }
       it('threshold 0, warning 0%, raw mean 0.96 (served 1.0) renders green', async () => {
         const cell = await leveled(1, 'ok')
-        expect(cell.className).toContain('bg-success')
+        expect(cell.className).toContain('bg-surface')
         expect(cell.className).not.toContain('bg-danger')
       })
       it('renders red when the server says high', async () => {
@@ -628,9 +628,9 @@ describe('AnalyticsView', () => {
     // stale_warning_pct is the percent of the threshold used before "Warning" (#1841).
     // threshold 14 at 75% → warning from 10.5d: 10d is OK, 11d is Warning. The old
     // inverted math (1 - pct/100) put the edge at 3.5d and showed 10d as Warning.
-    [75, { 'Backlog': 10, 'In Progress': 11, 'Review': 14 }, ['OK', 'Warning', 'High']],
-    // 0 turns the warning band off: below the threshold is OK, at it is High.
-    [0, { 'Backlog': 1, 'In Progress': 13, 'Review': 14 }, ['OK', 'OK', 'High']],
+    [75, { 'Backlog': 10, 'In Progress': 11, 'Review': 14 }, ['', 'Near', 'Stale']],
+    // 0 turns the warning band off: below the threshold is uncolored, at it is Stale (#3304).
+    [0, { 'Backlog': 1, 'In Progress': 13, 'Review': 14 }, ['', '', 'Stale']],
   ])('heatmap warning band follows stale_warning_pct=%i as percent of the threshold used (#1841)', async (pct, avgs, levels) => {
     mockGetBoardAnalytics.mockResolvedValue({
       days: 30,
@@ -653,7 +653,8 @@ describe('AnalyticsView', () => {
     const values = Object.values(avgs)
     values.forEach((v, i) => {
       const cell = cells.find(c => (c.textContent ?? '').match(/\d+d/)?.[0] === `${v}d`)!
-      expect(cell).toHaveTextContent(levels[i])
+      if (levels[i]) expect(cell).toHaveTextContent(levels[i])
+      else expect(cell.textContent).not.toMatch(/Near|Stale|[▲◆●]/)
     })
   })
 
@@ -682,22 +683,23 @@ describe('AnalyticsView', () => {
     const table = screen.getByRole('table', { name: 'Dwell time heatmap' })
     const cells = within(table).getAllByRole('cell')
     const byText = (t: string) => cells.find(c => c.textContent?.includes(t))!
-    expect(byText('1d')).toHaveTextContent('OK')
-    expect(byText('1d')).toHaveTextContent('●')
-    expect(byText('8d')).toHaveTextContent('Warning')
+    // Under 50% of the threshold: no tier, no glyph, no word (#3304).
+    expect(byText('1d').textContent).toBe('1d')
+    expect(byText('8d')).toHaveTextContent('8d Near')
     expect(byText('8d')).toHaveTextContent('◆')
-    expect(byText('15d')).toHaveTextContent('High')
+    expect(byText('15d')).toHaveTextContent('15d Stale')
     expect(byText('15d')).toHaveTextContent('▲')
 
     // Null cell in an active (non-done) column: dash only, no marker or level text
     const nullCells = cells.filter(c => c.textContent === '—')
     expect(nullCells.length).toBeGreaterThanOrEqual(2)
-    nullCells.forEach(c => expect(c.textContent).not.toMatch(/[▲◆●]|High|Warning|OK/))
+    nullCells.forEach(c => expect(c.textContent).not.toMatch(/[▲◆●]|Stale|Near/))
 
     const legend = screen.getByRole('list', { name: 'Heatmap legend' })
-    expect(within(legend).getByText(/High: At or over threshold/)).toBeInTheDocument()
-    expect(within(legend).getByText(/Warning: Approaching threshold/)).toBeInTheDocument()
-    expect(within(legend).getByText(/OK: Within threshold/)).toBeInTheDocument()
+    expect(within(legend).getByText("Near: at 50% of the column's threshold")).toBeInTheDocument()
+    expect(within(legend).getByText("Stale: at the column's threshold")).toBeInTheDocument()
+    expect(within(legend).getByText(/^Never stale: /)).toBeInTheDocument()
+    expect(within(legend).queryByText(/OK|Within|Approaching/)).not.toBeInTheDocument()
   })
 
   it('shows export CSV button for admins', async () => {
@@ -825,7 +827,7 @@ describe('AnalyticsView', () => {
     expect(cell.className).toMatch(/warning/)
   })
 
-  it('colors cells green when avg is well below threshold', async () => {
+  it('leaves cells uncolored when avg is well below threshold (#3304)', async () => {
     mockGetBoardAnalytics.mockResolvedValue({
       days: 30,
       columns: ['To Do'],
@@ -844,10 +846,10 @@ describe('AnalyticsView', () => {
       staleness_threshold_days: 14,
       stale_warning_pct: 50,
     })
-    // avg=3 is below 7d warning boundary → green
+    // avg=3 is below 7d warning boundary → uncolored
     renderTable(<AnalyticsView boardId={1} currentUserRole="admin" />)
     const cell = await screen.findByText('3d')
-    expect(cell.className).toMatch(/success/)
+    expect(cell.className).not.toMatch(/success|warning|danger/)
   })
 
   it('hides done columns from heatmap when done_columns is populated', async () => {
