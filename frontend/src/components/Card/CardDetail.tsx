@@ -73,7 +73,7 @@ import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import RichTextEditor from "./RichTextEditor";
-import { descriptionDraftBlocks, descriptionDraftUnsaved } from "./descriptionDraftGuard";
+import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
 import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -337,6 +337,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Read by the close paths, which are bound once: true when the close is held for the question.
   const composerDraftBlocksRef = useRef<(proceed: () => void) => boolean>(() => false);
   const composerDraftHeldRef = useRef<() => boolean>(() => false);
+  // #3297: the board's card swap asks through the shared guard too, not only close and clear.
+  useEffect(() => registerComposerDraftGuard((proceed) => composerDraftBlocksRef.current(proceed)), []);
   useEffect(() => setJustPosted(null), [card.id]);
   useEffect(() => onCommentPosted((key, posted) => {
     if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));

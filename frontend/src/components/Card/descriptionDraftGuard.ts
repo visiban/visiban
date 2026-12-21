@@ -43,6 +43,24 @@ export function descriptionDraftBlocks(proceed: () => void): boolean {
 }
 
 /**
+ * The new-comment composer's slot (#3297): its "Discard the draft and its N images?" holds an exit
+ * that leaves the card (close, clear, and since #3297 a card swap from the board). Tab switches
+ * are not such an exit (both tabs have the composer), so they keep calling `descriptionDraftBlocks`.
+ */
+let composerAsk: DescriptionDraftAsk | null = null;
+export function registerComposerDraftGuard(ask: DescriptionDraftAsk): () => void {
+  composerAsk = ask;
+  return () => {
+    if (composerAsk === ask) composerAsk = null;
+  };
+}
+
+/** `descriptionDraftBlocks`, then the composer's: for exits that leave the open card (a swap). */
+export function cardDraftBlocks(proceed: () => void): boolean {
+  return descriptionDraftBlocks(proceed) || (composerAsk ? composerAsk(proceed) : false);
+}
+
+/**
  * Where a description draft that left without a chance to ask (browser Back) is kept for this tab.
  * The editor appends its `draftKey`, which the card sheet scopes by user id, so another account
  * signing in to this tab after a session expiry never sees the previous account's draft.

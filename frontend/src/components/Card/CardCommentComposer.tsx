@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CardAttachment, EffectiveBoardMember } from "../../types";
 import RichCommentEditor from "./RichCommentEditor";
+import DiscardDraftQuestion from "./DiscardDraftQuestion";
 
 interface Props {
   value: string;
@@ -52,16 +53,21 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     wasConfirming.current = confirming;
   }, [confirming]);
   const discardPrompt = confirming && (
-    <div role="alertdialog" aria-label="Discard draft" className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-fg-secondary">{`Discard the draft and its ${discardImageCount} ${discardImageCount === 1 ? "image" : "images"}?`}</span>
-      <button type="button" onClick={onDiscardDraft} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-danger-bg hover:bg-danger-bg-hover text-on-danger font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
-      <button type="button" autoFocus onClick={onKeepEditing} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
-    </div>
+    <DiscardDraftQuestion count={discardImageCount} onDiscard={() => onDiscardDraft?.()} onKeep={() => onKeepEditing?.()} />
   );
+  // #3297: a Post while an inline image is still uploading would post without it and drop the
+  // image into the next draft, so it waits and says why.
+  const [uploading, setUploading] = useState(0);
+  const [waitNotice, setWaitNotice] = useState(false);
+  useEffect(() => { if (uploading === 0) setWaitNotice(false); }, [uploading]);
+  const submit = () => {
+    if (uploading > 0) { setWaitNotice(true); return; }
+    onSubmit();
+  };
   const button = (
     <button
       type="button"
-      onClick={onSubmit}
+      onClick={submit}
       aria-disabled={demoMode ? true : undefined}
       aria-describedby={demoMode ? reasonId : undefined}
       className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
@@ -74,7 +80,8 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
     <RichCommentEditor
       value={value}
       onChange={onChange}
-      onSubmit={onSubmit}
+      onSubmit={submit}
+      onUploadingChange={setUploading}
       members={members}
       attachments={attachments}
       removedIds={removedImageIds}
@@ -91,7 +98,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (
     <p role="status" aria-live="polite" aria-atomic="true" className={compact ? "text-xs" : "text-xs min-h-4"}>
-      {error && <span className="text-danger">{error}</span>}
+      {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">Wait for the image to finish uploading, then post.</span>}
     </p>
   );
   return (

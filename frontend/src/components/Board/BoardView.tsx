@@ -83,7 +83,7 @@ import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from ".
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
-import { descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
+import { cardDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
@@ -1949,7 +1949,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // #3128: a link to another card on this board (a notification opened by keyboard, the
       // Parent link) swaps the open card, so a changed description asks first and Discard opens it.
       // A link that left this board has already unmounted the sheet: its draft is kept instead.
-      if (selectedCardIdRef.current != null && selectedCardIdRef.current !== card.id && descriptionDraftBlocks(openFromLink)) return;
+      if (selectedCardIdRef.current != null && selectedCardIdRef.current !== card.id && cardDraftBlocks(openFromLink)) return;
       openFromLink();
     } else {
       clearDeepLink();
@@ -2266,7 +2266,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     (v: boolean | ((p: boolean) => boolean)) => {
       const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur !== null) : v) ? (cur ?? "recent") : null));
       // With a card open the drawer is closed, so the request is "open" exactly when v(false) is true.
-      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && cardDraftBlocks(apply)) return;
       apply();
     },
     [],
@@ -2282,7 +2282,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     (v: boolean | ((p: boolean) => boolean)) => {
       const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur === "archived") : v) ? "archived" : cur === "archived" ? null : cur));
       // #3128: the same guard as setDrawerOpen (the archive toast's "View in Archived" lands here).
-      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && cardDraftBlocks(apply)) return;
       apply();
     },
     [],
@@ -2624,7 +2624,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [selectedCard?.id, assigneeFocusCardId]);
   const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
     // #3128: swapping the open card unmounts its sheet; a changed description asks first.
-    if (selectedCard && selectedCard.id !== card.id && descriptionDraftBlocks(() => handleCardClick(card, opts))) return;
+    if (selectedCard && selectedCard.id !== card.id && cardDraftBlocks(() => handleCardClick(card, opts))) return;
     clearSelection();
     setAssigneeFocusCardId(!opts?.peek && needsReassignmentRef.current?.has(card.id) ? card.id : null);
     if (selectedCard) { setSelectedCard(card); return; }
@@ -2676,7 +2676,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #3128: on a search result (`detail.cardIds`) the target can be a card other than the open
         // one; swapping unmounts the sheet, so a changed description asks and Discard reruns this.
         const openNow = cardActionStateRef.current.selectedCard;
-        if (openNow && openNow.id !== cards[0].id && descriptionDraftBlocks(() => { void runCardActionRef.current(cardIds, action, value); })) return;
+        if (openNow && openNow.id !== cards[0].id && cardDraftBlocks(() => { void runCardActionRef.current(cardIds, action, value); })) return;
         clearSelection();
         setSelectedCard(cards[0]);
         // Only the board and analytics views render the card sheet.
@@ -3062,7 +3062,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const card = boardRef.current?.cards.find((c) => c.id === detail.cardId);
       // #3128: Previous / Next, Alt+arrows, the command palette and a relation link all swap the open
       // card here; a changed description asks first and Discard replays this event.
-      if (card && card.id !== selectedCardIdRef.current && descriptionDraftBlocks(() => openCard(ev))) return;
+      if (card && card.id !== selectedCardIdRef.current && cardDraftBlocks(() => openCard(ev))) return;
       if (card) {
         // Previous / Next (#2905): the remounted sheet restores focus to the button that stepped.
         setSheetStep(detail.via === "previous" || detail.via === "next" ? { cardId: card.id, via: detail.via } : null);
@@ -3079,7 +3079,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     };
     // #3128: Full history unmounts the open card sheet, so a held description asks first.
     const showHistory = () => {
-      if (selectedCardIdRef.current != null && descriptionDraftBlocks(() => setViewRef.current("history"))) return;
+      if (selectedCardIdRef.current != null && cardDraftBlocks(() => setViewRef.current("history"))) return;
       setViewRef.current("history");
     };
     // #3202: the palette reads the real role from context; a preview stays read-only.
@@ -5326,7 +5326,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               const card = board.cards.find((c) => c.id === cardId);
               if (!card) return;
               const open = () => { clearSelection(); setSelectedCard(card); };
-              if (card.id !== selectedCard?.id && descriptionDraftBlocks(open)) return;
+              if (card.id !== selectedCard?.id && cardDraftBlocks(open)) return;
               open();
             }}
             swimlanes={board.swimlanes}
