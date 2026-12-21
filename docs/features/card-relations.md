@@ -4,7 +4,7 @@
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-In a card's *Card* tab, expand **Connected** (collapsed by default), open **Relations** → **+ Add relation** to say what blocks it. A blocked card shows a red ⊖ on the board.
+In a card's *Card* tab, expand **Connected**, open **Relations** → **+ Add relation** to say what blocks it. On a card with nothing there yet, press **Related card** in the **Add to this card** row first. A blocked card shows a red ⊖ on the board.
 
 **Why it matters:** You can see what is stuck while scanning a column, without opening anything.
 
@@ -34,7 +34,7 @@ A card with at least one unfinished blocker shows a red ⊖ glyph at the start o
 
 ## Viewing and editing relations
 
-Open a card, expand **Connected** (collapsed by default) and find **Relations**, at the end of the *Card* tab. It groups links under **Blocked by**, **Blocks**, and **Relates to**, in that order: what you are waiting on first.
+Open a card, expand **Connected** and find **Relations**, at the end of the *Card* tab. On a card with nothing there yet, there is no **Connected** heading: press **Related card** in the **Add to this card** row first. It groups links under **Blocked by**, **Blocks**, and **Relates to**, in that order: what you are waiting on first.
 
 Each row shows the linked card's title and the column it is in, which usually answers "is my blocker done yet?" without another click. Click a title to open that card; the panel switches to it.
 
