@@ -340,6 +340,28 @@ class JpegSegmentTests(TestCase):
             with self.subTest(segment=name):
                 self.assert_kept(_jpeg_with_segment(marker, body))
 
+    def test_table_after_the_last_scan_is_dropped(self):
+        src = _jpeg(extra_app=False)
+        late = _segment(0xDB, DQT8) + _segment(0xC4, DHT) + _segment(0xDD, b"\x00\x08")
+        out = sanitize_inline_image(src[:-2] + late + src[-2:], "image/jpeg")
+        self.assertEqual(out, src)
+
+    def test_table_between_scans_is_kept(self):
+        src = _jpeg(extra_app=False)
+        second_scan = _segment(0xC4, DHT) + _segment(0xDA, b"\x01\x01\x00\x00\x3f\x00") + b"\x78"
+        self.assert_kept(src[:-2] + second_scan + src[-2:])
+
+    def test_late_table_and_bad_icc_profile_are_both_removed(self):
+        src = _jpeg(extra_app=False)
+        start = src.index(b"\xff\xe2")
+        end = src.index(b"\xff\xdb")
+        bad = _segment(0xE2, b"ICC_PROFILE\x00\x01\x01" + SECRET)
+        late = _segment(0xDB, DQT8)
+        dirty = src[:start] + bad + src[end:-2] + late
+        # A second ICC segment after the late table: ranges arrive out of order.
+        out = sanitize_inline_image(dirty + bad + src[-2:], "image/jpeg")
+        self.assertEqual(out, src[:start] + src[end:])
+
     def test_malformed_tables_are_refused(self):
         cases = (
             ("dqt extra bytes", 0xDB, DQT8 + SECRET),

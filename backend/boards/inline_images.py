@@ -24,7 +24,8 @@ What is removed, per format:
   are kept. So APP1 (Exif and XMP), APP13 (IPTC), COM comments, JPGn,
   reserved and any other markers go. A kept segment must match its declared
   structure (#3321, #3323), only one frame header, JFIF APP0 and Adobe APP14
-  are allowed, and a JFIF thumbnail is removed. Scan data is copied unchanged.
+  are allowed, and a JFIF thumbnail is removed. Tables after the last scan are removed.
+  Scan data is copied unchanged.
 - PNG: rewritten from an allow-list (#3296). Only the chunks needed to
   render are kept; ``eXIf``, text chunks, ``tIME``, unknown or private chunks
   and any bytes after ``IEND`` go. ``PLTE`` goes too for the grayscale color
@@ -254,6 +255,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
     seen_app: set[int] = set()
     icc_ranges: list[tuple[int, int]] = []
     icc_bodies: list[bytes] = []
+    unused: list[tuple[int, int]] = []  # Table segments that no scan has read yet.
     n = len(data)
     while i < n:
         segments += 1
@@ -274,9 +276,10 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             if not scanned:
                 break  # EOI before any scan: no image data.
             out += b"\xff\xd9"
+            drop = unused
             if icc_bodies and not _jpeg_icc_ok(icc_bodies):
-                return _without_ranges(out, icc_ranges), size[0], size[1]
-            return bytes(out), size[0], size[1]
+                drop = sorted(unused + icc_ranges)
+            return _without_ranges(out, drop), size[0], size[1]
         if i + 2 > n:
             raise InlineImageError(_UNREADABLE)
         (length,) = struct.unpack(">H", data[i:i + 2])
@@ -296,6 +299,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         if marker in _JPEG_TABLE_CHECKS:
             if not _JPEG_TABLE_CHECKS[marker](body):
                 raise InlineImageError(_UNREADABLE)
+            unused.append((len(out), len(segment)))
             out += segment
             continue
         if marker == 0xDA:  # Start of scan: entropy-coded data up to the next marker.
@@ -306,6 +310,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             i = _jpeg_scan_end(data, i)
             out += data[start:i]
             scanned = True
+            unused.clear()
             continue
         if marker not in _JPEG_KEEP_APP:
             continue  # Allow-list (#3323): COM, other APPn, JPGn, reserved and unknown markers.
