@@ -132,7 +132,7 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     ``unassign_card_ids`` holds at most ``UNASSIGN_MAX_CARDS + 1`` ids, in pk
     order; ``unassign_card_count`` is the full count. ``reader`` is the user
     who will be shown ``reader_card_count``; without one it equals
-    ``listed_card_count`` (#1075: never the full rule).
+    ``listed_card_count`` (never the full rule).
     """
     from boards.models import Board, BoardMembership, Card
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles

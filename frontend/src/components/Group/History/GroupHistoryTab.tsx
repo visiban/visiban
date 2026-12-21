@@ -34,7 +34,7 @@ function countsLine(e: GroupHistoryEntry): string | null {
     if (e.undoes !== null) parts.push(`Cards: ${e.cards_affected} restored`);
     else parts.push(e.card_assignment === "unassign"
       ? `Cards: ${e.cards_affected} unassigned`
-      : `Cards: ${e.cards_affected} flagged for reassignment`);
+      : `Cards: ${e.cards_affected} assigned to people who lose access`);
   }
   if (parts.length === 0 && e.boards_moved !== null && e.boards_moved > 0) {
     parts.push(`Boards: ${e.boards_moved} moved`);
