@@ -391,7 +391,9 @@ class BoardConsumer(AsyncWebsocketConsumer):
         """
         self._access_verified_at = None
         await asyncio.sleep(_jitter())
-        close_code = await self._access_close_code()
+        # Forced: during the wait the keepalive can finish a check whose read
+        # ran before this write committed and cache a fresh verdict from it.
+        close_code = await self._access_close_code(force=True)
         if close_code is not None:
             self._role = None
             await self.close(code=close_code)

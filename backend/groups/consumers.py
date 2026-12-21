@@ -280,7 +280,9 @@ class GroupConsumer(AsyncWebsocketConsumer):
         """
         self._access_verified_at = None
         await asyncio.sleep(_jitter())
-        close_code = await self._access_close_code()
+        # Forced, as in BoardConsumer.access_recheck: a keepalive check whose
+        # read ran before the write committed may have cached a verdict meanwhile.
+        close_code = await self._access_close_code(force=True)
         if close_code is not None:
             await self.close(code=close_code)
 
@@ -347,14 +349,14 @@ class GroupConsumer(AsyncWebsocketConsumer):
         )
         return {bid: role is not None for bid, role in get_board_roles(user, boards).items()}
 
-    async def _access_close_code(self):
+    async def _access_close_code(self, *, force=False):
         """None if the subscriber may still receive this group's frames (#1477),
         otherwise the code to close the socket with.
 
         Answered from the cache while the last successful check is younger
         than this socket's window (ACCESS_RECHECK_SECONDS plus jitter);
-        otherwise re-evaluated with the predicate connect() used. A failed
-        check is never cached: the caller closes the socket.
+        otherwise, or when *force*, re-evaluated with the predicate connect()
+        used. A failed check is never cached: the caller closes the socket.
 
         A definitive denial returns CLOSE_ACCESS_DENIED (4003); a check that
         raises (a DB outage, say) returns CLOSE_ACCESS_CHECK_FAILED (4503),
@@ -362,7 +364,7 @@ class GroupConsumer(AsyncWebsocketConsumer):
         ``BoardConsumer._access_close_code``.
         """
         try:
-            allowed = await self._check_access()
+            allowed = await self._check_access(force=force)
         except Exception as exc:  # noqa: BLE001 — fail closed on any check failure, see docstring
             # Class name only: the message can carry DB connection details.
             logger.warning(
@@ -373,15 +375,16 @@ class GroupConsumer(AsyncWebsocketConsumer):
             return CLOSE_ACCESS_CHECK_FAILED
         return None if allowed else CLOSE_ACCESS_DENIED
 
-    async def _check_access(self):
+    async def _check_access(self, *, force=False):
         """The throttled check behind _access_close_code, with errors left raised.
 
         True: access confirmed (cached, or re-evaluated with a new window
-        drawn). False: a definitive denial. Raises if the check itself fails,
-        so the keepalive path can tell a denial from an error (#1483).
+        drawn; *force* skips the cache). False: a definitive denial. Raises
+        if the check itself fails, so the keepalive path can tell a denial
+        from an error (#1483).
         """
         verified_at = self._access_verified_at
-        if verified_at is not None and _now() - verified_at < self._access_window:
+        if not force and verified_at is not None and _now() - verified_at < self._access_window:
             return True
         if not await self._refresh_access():
             return False

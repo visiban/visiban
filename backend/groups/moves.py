@@ -232,11 +232,28 @@ def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
     ``group.updated`` frames go out on those channels.
 
     The subtree is read twice and unioned, as the member-removal eviction
-    does (#2624): under the move's lock (``pre_*``), and again here after the
+    does: under the move's lock (``pre_*``), and again here after the
     commit, so a board placed in or moved out of the subtree meanwhile is
     still asked. A failed re-read falls back to the first read.
+
+    The channels that get one of the move's ``group.updated`` frames (the
+    moved group, then each subtree group that has subgroups, by depth) are
+    asked first, so the fan-out cap on a very large subtree drops only
+    channels that get no such frame; the periodic re-check covers those.
     """
     from boards.broadcast import request_access_recheck
+
+    from .broadcast import _moved_subtree_listing_groups
+
+    try:
+        framed = _moved_subtree_listing_groups(group_id)
+    except Exception as exc:  # noqa: BLE001 — best-effort ordering, see docstring
+        framed = []
+        logger.warning(
+            "group move access re-check ordering read failed: group_id=%s error=%s",
+            group_id,
+            type(exc).__name__,
+        )
 
     try:
         post_group_ids, post_board_ids = _subtree_member_ids(group_id)
@@ -250,6 +267,7 @@ def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
     request_access_recheck(
         board_ids=set(pre_board_ids) | post_board_ids,
         group_ids=set(pre_group_ids) | post_group_ids,
+        first_group_ids=[group_id, *framed],
     )
 
 

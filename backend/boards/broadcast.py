@@ -329,7 +329,7 @@ ACCESS_RECHECK_MESSAGE_TYPE = "access_recheck"
 ACCESS_RECHECK_FANOUT_MAX = 500
 
 
-def request_access_recheck(*, board_ids=(), group_ids=()) -> None:
+def request_access_recheck(*, board_ids=(), group_ids=(), first_group_ids=()) -> None:
     """Ask every socket on these board and group channels to re-check access now (#3062).
 
     For writes that change who inherits access through the group tree without
@@ -354,14 +354,19 @@ def request_access_recheck(*, board_ids=(), group_ids=()) -> None:
     periodic access re-check still closes a socket whose message was lost,
     including one the channel layer drops silently when a receiving
     process's queue is at capacity.
-    At most ``ACCESS_RECHECK_FANOUT_MAX`` channels per kind, lowest ids first.
+    At most ``ACCESS_RECHECK_FANOUT_MAX`` channels per kind, lowest ids first,
+    except that ``first_group_ids`` (also asked, in the order given) come
+    ahead of the other group ids: a caller names there the channels its own
+    frames go to, so the cap never drops one of those for a channel that
+    gets no frame.
     """
     channel_layer = get_channel_layer()
     if channel_layer is None:
         return
     targets = []
-    for prefix, ids in (("board", board_ids), ("group", group_ids)):
-        ids = sorted(set(ids))
+    first = list(dict.fromkeys(first_group_ids))
+    for prefix, ids, ahead in (("board", board_ids, []), ("group", group_ids, first)):
+        ids = ahead + sorted(set(ids) - set(ahead))
         if len(ids) > ACCESS_RECHECK_FANOUT_MAX:
             logger.warning(
                 "access re-check fan-out capped: kind=%s channels=%s sent=%s",

@@ -91,6 +91,19 @@ class RequestAccessRecheckTests(TestCase):
         self.assertEqual(rooms[-1], f"board_{cap}")
         self.assertIn("capped", "\n".join(logs.output))
 
+    def test_first_group_ids_go_ahead_of_lower_ids_and_survive_the_cap(self):
+        layer = self._layer()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("boards.broadcast.ACCESS_RECHECK_FANOUT_MAX", 3), \
+                self.assertLogs("boards.broadcast", level="WARNING"):
+            board_broadcast.request_access_recheck(
+                board_ids=[9, 1, 5, 2], group_ids=[1, 2, 3, 40, 50], first_group_ids=[50, 40, 50],
+            )
+        self.assertEqual(
+            _rooms(layer.group_send),
+            ["board_1", "board_2", "board_5", "group_50", "group_40", "group_1"],
+        )
+
     def test_a_failed_publish_is_logged_and_the_rest_still_sent(self):
         layer = self._layer()
         layer.group_send.side_effect = [ConnectionError("secret-layer-url"), None]
@@ -230,10 +243,24 @@ class GroupConsumerAccessRecheckHandlerTests(_ConsumerBase):
 
     def test_message_with_no_fields_still_rechecks(self):
         """Absent input: the handler reads nothing from the message, so a bare
-        one still runs the check rather than skipping it (#1075)."""
+        one still runs the check rather than skipping it."""
         consumer = self._group_consumer(self.leaver)
         self._move()
         asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4003)
+
+    def test_verdict_cached_during_the_wait_is_not_reused(self):
+        """The keepalive can finish a check whose read ran before the move
+        committed while this handler waits, caching a fresh "allowed" verdict;
+        the re-check after the wait must still read the committed state."""
+        consumer = self._group_consumer(self.leaver)
+        self._move()
+
+        async def keepalive_stamps_a_verdict(_delay):
+            consumer._access_verified_at = self.clock()
+
+        with patch("groups.consumers.asyncio.sleep", side_effect=keepalive_stamps_a_verdict):
+            asyncio.run(consumer.access_recheck({}))
         consumer.close.assert_called_once_with(code=4003)
 
     def test_failed_check_closes_with_4503_and_leaves_no_cached_verdict(self):
@@ -293,6 +320,20 @@ class BoardConsumerAccessRecheckHandlerTests(_ConsumerBase):
         asyncio.run(consumer.access_recheck({}))
         consumer.close.assert_called_once_with(code=4003)
 
+    def test_verdict_cached_during_the_wait_is_not_reused(self):
+        """Same as the group consumer's test: a verdict the keepalive caches
+        while the handler waits does not answer the re-check."""
+        consumer = self._board_consumer(self.leaver)
+        self._move()
+
+        async def keepalive_stamps_a_verdict(_delay):
+            consumer._access_verified_at = self.clock()
+
+        with patch("boards.consumers.asyncio.sleep", side_effect=keepalive_stamps_a_verdict):
+            asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4003)
+        self.assertIsNone(consumer._role)
+
     def test_failed_check_closes_with_4503_and_leaves_no_cached_verdict(self):
         consumer = self._board_consumer(self.stayer)
         consumer._refresh_role = AsyncMock(side_effect=OperationalError("db down"))
@@ -329,7 +370,7 @@ class _WriteBase(TestCase):
         """Patch the re-check and both frame publishers into one ordered log."""
         calls = self.calls
 
-        def recheck(*, board_ids=(), group_ids=()):
+        def recheck(*, board_ids=(), group_ids=(), first_group_ids=()):
             calls.append(("recheck", frozenset(board_ids), frozenset(group_ids)))
 
         def group_frame(gid, event, *_a, **_k):
@@ -432,6 +473,37 @@ class GroupMoveAsksTheSubtreeTests(_WriteBase):
             ))
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
         self._assert_subtree_recheck_first()
+
+
+class GroupMoveCapKeepsFramedChannelsTests(_WriteBase):
+    def test_moved_group_and_framed_subtree_groups_are_asked_within_the_cap(self):
+        """With the fan-out cap below the subtree's size, the channels that get
+        the move's group.updated frames (the moved group, then each subtree
+        group that has subgroups) are still asked, ahead of leaf groups with
+        lower ids."""
+        low_leaves = [
+            Group.objects.create(name=f"Leaf {i}", owner=self.owner, parent=self.new_parent) for i in range(2)
+        ]
+        top = Group.objects.create(name="Top", owner=self.owner, parent=self.old_parent)
+        mid = Group.objects.create(name="Mid", owner=self.owner, parent=top)
+        Group.objects.create(name="Deep", owner=self.owner, parent=mid)
+        Group.objects.filter(pk__in=[g.pk for g in low_leaves]).update(parent=top)
+        layer = MagicMock()
+        layer.group_send = AsyncMock()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("boards.broadcast.ACCESS_RECHECK_FANOUT_MAX", 2), \
+                patch("groups.broadcast.broadcast_group_event"), \
+                patch("boards.broadcast.broadcast_board_event"), \
+                self.assertLogs("boards.broadcast", level="WARNING") as logs, \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(f"/api/v1/groups/{top.pk}/move/", {"parent": self.new_parent.pk}, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertIn("capped", "\n".join(logs.output))
+        asked = [
+            c.args[0] for c in layer.group_send.call_args_list
+            if c.args[1] == {"type": board_broadcast.ACCESS_RECHECK_MESSAGE_TYPE}
+        ]
+        self.assertEqual([r for r in asked if r.startswith("group_")], [f"group_{top.pk}", f"group_{mid.pk}"])
 
 
 class GroupDeleteAsksTheSubtreeBoardsTests(_WriteBase):
