@@ -39,6 +39,23 @@ const DECIDES = [
 const INPUT = "w-20 bg-surface border rounded px-3 py-1.5 max-sm:min-h-11 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted disabled:opacity-40 disabled:cursor-not-allowed";
 const SECONDARY = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 max-sm:min-h-11 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
 
+const TAG = "inline-flex items-center shrink-0 h-5 px-1.5 rounded text-xs font-semibold whitespace-nowrap";
+const TAG_TONES = {
+  "Board default": "bg-surface-hover text-fg-secondary",
+  Custom: "bg-primary-emphasis/20 text-info-on-tint",
+  Never: "border border-line text-fg-tertiary",
+  "Done column": "border border-line text-fg-tertiary",
+};
+const KBD = "px-1 rounded border border-line bg-surface font-sans text-fg-secondary";
+
+/** The aging ramp in words (`utils/agingTint.ts`). A warning point of 0 or 100 leaves no yellow step. */
+function agingSummary(warningPct: number): string {
+  const rest = "orange at 100%, red from 200%.";
+  return warningPct > 0 && warningPct < 100
+    ? `Yellow from ${warningPct}% of each column's threshold, ${rest}`
+    : `No yellow step. Against each column's threshold, ${rest}`;
+}
+
 const joinNames = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
@@ -87,15 +104,19 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   };
   const dirty = boardDirty || columns.some((c) => !c.is_done && columnDirty(c));
 
-  /** Draft and saved "Stale now"; the draft is null while a value is invalid. */
+  /** Draft and saved "Stale now" with the days behind each; `after` and `days` are unknown while a value is invalid. */
   const counts = (c: Column) => {
-    const before = countStaleNow(board.cards, c.id, effectiveStaleDays(c, savedBoard), now);
+    const savedDays = effectiveStaleDays(c, savedBoard);
+    const before = countStaleNow(board.cards, c.id, savedDays, now);
     const v = valueOf(c);
     const parsed = parseStaleDays(v.days, true);
     const boardDays = boardParsed.days;
     const unknown = !v.never && (parsed.error !== null || (parsed.days === null && boardDays === null));
-    const after = unknown ? null : countStaleNow(board.cards, c.id, resolveDraftDays(v.never, parsed.days, boardDays), now);
-    return { before, after };
+    const days = unknown ? undefined : resolveDraftDays(v.never, parsed.days, boardDays);
+    const after = days === undefined ? null : countStaleNow(board.cards, c.id, days, now);
+    const edited = columnDirty(c) || (boardDirty && v.days.trim() === "");
+    const changed = edited && days !== undefined && days !== savedDays && (before > 0 || (after ?? 0) > 0);
+    return { before, after, savedDays, days, changed };
   };
 
   const setError = (key: FieldKey, error: string | null) =>
@@ -256,7 +277,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const errorText = (key: FieldKey, id: string) =>
     errors[key] ? <StaleFieldError id={id} className="mt-1">{errors[key]}</StaleFieldError> : null;
 
-  const daysInput = (c: Column) => {
+  const daysInput = (c: Column, unit = false) => {
     const v = valueOf(c);
     const errorId = `stale-error-${c.id}`;
     const error = errors[c.id];
@@ -264,6 +285,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     const hintId = `stale-hint-${c.id}`;
     return (
       <>
+        <div className="flex items-center gap-2">
         <input
           ref={v.never ? undefined : register(c.id)}
           type="text"
@@ -281,6 +303,8 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
           onKeyDown={onFieldKeyDown(c.id)}
           className={`${INPUT} ${error ? "border-danger" : "border-line"}`}
         />
+        {unit && <span className="text-sm text-fg-tertiary">days</span>}
+        </div>
         {hint && <p id={hintId} data-testid={`stale-hint-${c.id}`} className="text-xs text-fg-secondary mt-1">{hint}</p>}
         {errorText(c.id, errorId)}
       </>
@@ -304,38 +328,65 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     );
   };
 
-  const uses = (c: Column) => {
-    if (c.is_done) return "Done";
+  const tag = (c: Column) => {
     const v = isAdmin ? valueOf(c) : savedColumnStaleness(c);
-    return staleTag(v.days, v.never);
+    const name = c.is_done ? "Done column" : staleTag(v.days, v.never);
+    return <span data-testid={`stale-tag-${c.id}`} className={`${TAG} ${TAG_TONES[name]}`}>{name}</span>;
+  };
+
+  /** What the row's values mean: the draft's for an admin, the saved ones for a reader. Null while invalid. */
+  const sentence = (c: Column) => {
+    const days = isAdmin ? counts(c).days : effectiveStaleDays(c, savedBoard);
+    if (days === undefined) return null;
+    return days === null ? "Never goes stale" : `Stale after ${daysText(days)}`;
+  };
+
+  const was = (c: Column) => {
+    const { before, savedDays, changed } = counts(c);
+    if (!changed) return null;
+    return savedDays === null ? `was ${before} while never stale` : `was ${before} at ${daysText(savedDays)}`;
   };
 
   const staleNow = (c: Column) => {
     if (c.is_done) return <span className="text-fg-muted">—</span>;
-    const { before, after } = counts(c);
+    const { after } = counts(c);
+    const previous = was(c);
     return (
       <span data-testid={`stale-now-${c.id}`} className="tabular-nums">
-        {after ?? "—"}
-        {after !== null && after !== before && <span className="text-xs text-fg-muted"> was {before}</span>}
+        <span className={after ? "font-semibold text-warning" : undefined}>{after ?? "—"}</span>
+        {previous && <span className="block text-xs text-fg-muted"> {previous}</span>}
       </span>
     );
   };
 
-  const textValue = (c: Column) => {
-    const days = effectiveStaleDays(c, savedBoard);
-    return days === null ? "Never" : daysText(days);
+  const statusLine = (c: Column) => {
+    const { after } = counts(c);
+    const text = sentence(c);
+    const previous = was(c);
+    return (
+      <p className={`text-xs tabular-nums ${after ? "text-warning" : "text-fg-tertiary"}`}>
+        {text && `${text} · `}
+        <span data-testid={`stale-now-${c.id}`}>
+          {after ?? "—"} stale now{previous && <span className="text-fg-muted"> · {previous}</span>}
+        </span>
+      </p>
+    );
   };
 
   const lockedNote = "Locked: done columns are never flagged stale.";
 
   return (
-    <section aria-label="Staleness thresholds" data-testid="staleness-section" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 min-w-0">
-        <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Stale card threshold</h3>
-        <HelpLink topic="board.stale" />
-        {!isAdmin && <span className="text-xs px-1.5 py-0.5 rounded border border-line text-fg-tertiary">View only</span>}
+    <section aria-label="Staleness thresholds" data-testid="staleness-section" className="flex flex-col gap-3 sm:rounded-lg sm:border sm:border-line sm:p-4">
+      <div>
+        <div className="flex items-center gap-2 min-w-0">
+          <h3 className="text-sm font-bold text-fg">Stale card threshold</h3>
+          <HelpLink topic="board.stale" />
+          {!isAdmin && <span className={`${TAG} border border-line text-fg-tertiary`}>View only</span>}
+        </div>
+        <p className="text-xs text-fg-muted">How long a card can sit in a column before it is flagged stale.</p>
       </div>
 
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
       {isAdmin ? (
         <div>
           <div className="flex items-center gap-2">
@@ -367,9 +418,13 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       ) : (
         <p className="text-sm text-fg-secondary">Board default: {daysText(savedBoard)}</p>
       )}
-      <p className="text-xs text-fg-muted">
-        {staleClockBoardNote()} Stale cards get a tint that deepens at 2× and 3× the threshold.
-      </p>
+        <div className="min-w-[9rem] flex-1">
+          <p className="text-xs font-medium text-fg-secondary">Card aging</p>
+          <p className="text-xs text-fg-muted">{agingSummary(board.stale_warning_pct ?? 50)}</p>
+        </div>
+        <p className="text-xs text-fg-muted sm:ml-auto sm:max-w-32 sm:text-right">Columns on Board default follow this number.</p>
+      </div>
+      <p className="text-xs text-fg-muted">{staleClockBoardNote()}</p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-fg-tertiary">By column</h4>
@@ -379,26 +434,28 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       </div>
 
       {isPhone ? (
-        <ul className="flex flex-col divide-y divide-line border-y border-line">
+        <ul className="flex flex-col gap-2">
           {columns.map((c) => (
-            <li key={c.id} className="py-2 flex flex-col gap-1.5" data-testid={`stale-row-${c.id}`}>
-              <p className="text-sm font-medium text-fg-secondary break-words">{c.name}</p>
+            <li key={c.id} className="rounded-lg border border-line p-3 flex flex-col gap-2" data-testid={`stale-row-${c.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 text-sm font-medium text-fg-secondary break-words">{c.name}</p>
+                {tag(c)}
+              </div>
               {c.is_done ? (
                 <p className="text-xs text-fg-muted">{lockedNote}</p>
-              ) : isAdmin ? (
-                <>
-                  <div>
-                    <div className="flex items-center gap-2"><span className="text-xs text-fg-tertiary">Stale after</span></div>
-                    {daysInput(c)}
-                  </div>
-                  <label className="flex items-center gap-2 min-h-11 text-sm text-fg-secondary">
-                    {neverBox(c)} Never goes stale
-                  </label>
-                </>
               ) : (
-                <p className="text-sm text-fg-secondary">Stale after: {textValue(c)}</p>
+                <>
+                  {isAdmin && (
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">{daysInput(c, true)}</div>
+                      <label className="flex shrink-0 items-center gap-2 min-h-11 text-sm text-fg-secondary">
+                        {neverBox(c)} Never
+                      </label>
+                    </div>
+                  )}
+                  {statusLine(c)}
+                </>
               )}
-              <p className="text-xs text-fg-tertiary">Uses: {uses(c)} · Stale now: {staleNow(c)}</p>
             </li>
           ))}
         </ul>
@@ -408,8 +465,12 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
             <thead>
               <tr className="text-left text-xs text-fg-tertiary border-b border-line">
                 <th scope="col" className="font-medium py-1.5 pr-3">Column</th>
-                <th scope="col" className="font-medium py-1.5 pr-3">Stale after</th>
-                <th scope="col" className="font-medium py-1.5 pr-3">Never goes stale</th>
+                {isAdmin && (
+                  <>
+                    <th scope="col" className="font-medium py-1.5 pr-3">Stale after</th>
+                    <th scope="col" className="font-medium py-1.5 pr-3">Never goes stale</th>
+                  </>
+                )}
                 <th scope="col" className="font-medium py-1.5 pr-3">Uses</th>
                 <th scope="col" className="font-medium py-1.5">Stale now</th>
               </tr>
@@ -418,20 +479,20 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
               {columns.map((c) => (
                 <tr key={c.id} data-testid={`stale-row-${c.id}`} className="border-b border-line align-top">
                   <th scope="row" className="font-medium text-left py-2 pr-3 break-words max-w-40">{c.name}</th>
-                  {c.is_done ? (
+                  {isAdmin && (c.is_done ? (
                     <td colSpan={2} className="py-2 pr-3 text-xs text-fg-muted">{lockedNote}</td>
-                  ) : isAdmin ? (
+                  ) : (
                     <>
                       <td className="py-1 pr-3">{daysInput(c)}</td>
                       <td className="py-2 pr-3">{neverBox(c)}</td>
                     </>
-                  ) : (
-                    <>
-                      <td className="py-2 pr-3">{textValue(c)}</td>
-                      <td className="py-2 pr-3">{c.never_stale ? "Yes" : "No"}</td>
-                    </>
-                  )}
-                  <td className="py-2 pr-3 text-xs text-fg-tertiary">{uses(c)}</td>
+                  ))}
+                  <td className="py-2 pr-3">
+                    {tag(c)}
+                    {(!c.is_done || !isAdmin) && (
+                      <span className="block mt-1 text-xs text-fg-tertiary">{c.is_done ? lockedNote : sentence(c)}</span>
+                    )}
+                  </td>
                   <td className="py-2">{staleNow(c)}</td>
                 </tr>
               ))}
@@ -440,18 +501,24 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
         </div>
       )}
 
-      {isAdmin && lastChange && (
-        <p className="text-xs text-fg-muted" data-testid="stale-last-change">
-          {describeStalenessChange(lastChange, (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}
+      {isAdmin && !isPhone && editable.length > 0 && (
+        <p className="text-xs text-fg-muted [@media(pointer:coarse)]:hidden" data-testid="stale-key-hint">
+          <kbd className={KBD}>Tab</kbd> moves along a row. <kbd className={KBD}>Enter</kbd> or <kbd className={KBD}>Down</kbd> jumps to the next column's days field.
         </p>
       )}
 
-      <div>
+      <div className="rounded-lg border border-line p-3">
         <p className="text-xs font-medium text-fg-tertiary">These numbers decide</p>
         <ul className="list-disc pl-5 text-xs text-fg-muted">
           {DECIDES.map((item) => <li key={item}>{item}</li>)}
         </ul>
       </div>
+
+      {isAdmin && lastChange && (
+        <p className="text-xs text-fg-muted border-t border-line pt-2" data-testid="stale-last-change">
+          {describeStalenessChange(lastChange, (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}
+        </p>
+      )}
 
       {isAdmin && (
         <div className="flex flex-col gap-1">

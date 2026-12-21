@@ -182,7 +182,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.type(days("Review"), "7");
-    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("2 was 1");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("2 was 1 at 14 days");
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(days("Review")).toHaveValue("");
     expect(screen.getByTestId("stale-now-2")).toHaveTextContent("1");
@@ -334,9 +334,56 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     render(<Harness />);
     expect(screen.queryByRole("table")).toBeNull();
     await user.type(days("Review"), "7");
-    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("2 was 1");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("2 stale now · was 1 at 14 days");
     expect(screen.getByTestId("stale-row-4")).toHaveTextContent("Locked");
+    expect(screen.getByTestId("stale-tag-4")).toHaveTextContent("Done column");
+    expect(screen.getByTestId("stale-row-2")).toHaveTextContent("Stale after 7 days · 2 stale now");
+    expect(screen.getByTestId("stale-row-2")).toHaveTextContent("days");
+    expect(screen.getByRole("checkbox", { name: "Never goes stale: Review" }).closest("label")).toHaveTextContent("Never");
+    expect(screen.getByTestId("stale-row-3")).toHaveTextContent("Never goes stale · 0 stale now");
+    expect(screen.queryByTestId("stale-key-hint")).toBeNull();
+    // An invalid value has no sentence and no count.
+    await user.clear(days("Review"));
+    await user.type(days("Review"), "x");
+    expect(screen.getByTestId("stale-row-2")).not.toHaveTextContent("Stale after");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("— stale now");
   });
+
+  it("tags each row and says what its values mean (#3303)", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    expect(screen.getByTestId("stale-tag-2")).toHaveTextContent("Board default");
+    expect(screen.getByTestId("stale-tag-3")).toHaveTextContent("Never");
+    expect(screen.getByTestId("stale-tag-4")).toHaveTextContent("Done column");
+    expect(screen.getByTestId("stale-row-2")).toHaveTextContent("Stale after 14 days");
+    expect(screen.getByTestId("stale-key-hint")).toHaveTextContent("Enter or Down jumps to the next column's days field");
+    expect(screen.getByText("Columns on Board default follow this number.")).toBeInTheDocument();
+    await user.type(days("Review"), "7");
+    expect(screen.getByTestId("stale-tag-2")).toHaveTextContent("Custom");
+    expect(screen.getByTestId("stale-row-2")).toHaveTextContent("Stale after 7 days");
+    await user.clear(days("Review"));
+    await user.type(days("Review"), "x");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("—");
+  });
+
+  it("says what a changed column was counted at, including a board default change and a never-stale one (#3303)", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.clear(boardField());
+    await user.type(boardField(), "3");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("was 1 at 14 days");
+    // A custom column does not follow the board default.
+    expect(screen.getByTestId("stale-now-1")).not.toHaveTextContent("was");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await user.click(screen.getByRole("checkbox", { name: "Never goes stale: Parked" }));
+    expect(screen.getByTestId("stale-now-3")).toHaveTextContent("1 was 0 while never stale");
+  });
+
+  it.each([[50, "Yellow from 50% of each column's threshold"], [0, "No yellow step."], [100, "No yellow step."]])(
+    "describes card aging for a warning point of %d (#3303)", (pct, text) => {
+      render(<Harness data={{ ...board, stale_warning_pct: pct } as BoardFull} />);
+      expect(screen.getByText(text, { exact: false })).toBeInTheDocument();
+    });
 });
 
 describe("BoardSettingsStalenessSection (member)", () => {
@@ -346,8 +393,13 @@ describe("BoardSettingsStalenessSection (member)", () => {
     expect(screen.getByText("View only")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save|Discard|Set all/ })).toBeNull();
-    expect(screen.getByTestId("stale-row-1")).toHaveTextContent("42 days");
-    expect(screen.getByTestId("stale-row-3")).toHaveTextContent("Never");
+    expect(screen.getByTestId("stale-row-1")).toHaveTextContent("Stale after 42 days");
+    expect(screen.getByTestId("stale-tag-1")).toHaveTextContent("Custom");
+    expect(screen.getByTestId("stale-row-3")).toHaveTextContent("Never goes stale");
+    expect(screen.getByTestId("stale-row-4")).toHaveTextContent("Done column");
+    expect(screen.getByTestId("stale-row-4")).toHaveTextContent("Locked");
+    expect(screen.queryByText(/^(Yes|No)$/)).toBeNull();
+    expect(screen.queryByTestId("stale-key-hint")).toBeNull();
     expect(api.getStalenessChanges).not.toHaveBeenCalled();
   });
 });
