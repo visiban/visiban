@@ -220,7 +220,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
                 navigation, no full page load; a bare render with no router (a unit test) keeps an anchor. */}
             {(() => {
               const to = `/boards/${parent.board_id}?card=${parent.id}`;
-              const cls = `block text-sm text-info hover:underline truncate rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${parent.archived ? "line-through" : ""}`;
+              const cls = `block text-sm text-info hover:underline break-words rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${parent.archived ? "line-through" : ""}`;
               // #3128: opening the parent swaps the open card; a changed description holds the link
               // for its Discard prompt, and Discard follows it (the same as "‹ parent").
               const onClick = (e: MouseEvent<HTMLAnchorElement>) => {

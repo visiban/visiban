@@ -94,6 +94,22 @@ describe('ChartTable', () => {
     expect(screen.getByText('Nothing here.')).toBeInTheDocument()
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
+
+  it('lets a long first-column name wrap instead of clipping it (#2747)', () => {
+    const long = 'Q'.repeat(120)
+    render(
+      <ChartTable
+        label="T"
+        columns={[{ key: 'n', header: 'Name', render: (r: { n: string }) => r.n }]}
+        rows={[{ n: long }]}
+        rowKey={(r) => r.n}
+      />,
+    )
+    const cell = screen.getByText(long).closest('td') as HTMLElement
+    expect(cell).toBeInTheDocument()
+    expect(cell).not.toHaveClass('truncate')
+    expect(cell.className).toContain('[overflow-wrap:anywhere]')
+  })
 })
 
 describe('ChartPanel', () => {

@@ -329,7 +329,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const menuHeading = (
     <>
       <span className="w-2.5 h-2.5 rounded-full shrink-0 color-dot" style={{ backgroundColor: column.color }} />
-      <span className="truncate">{column.name}</span>
+      <span className="min-w-0 break-words">{column.name}</span>
     </>
   );
   const kebabItems = useMemo<OverflowItem[]>(

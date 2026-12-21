@@ -203,6 +203,22 @@ describe('bulk actions (#3185)', () => {
     expect(within(bar()).getByRole('status')).toHaveTextContent('2 deactivated, 1 skipped')
   })
 
+  it('wraps a long @username in the confirm list instead of clipping it (#2747)', async () => {
+    const long = 'u'.repeat(80)
+    db = [...db, row({ id: 7, username: long, display_name: 'Longname' })]
+    await renderUsers()
+    fireEvent.click(within(usersList()).getByLabelText('Select Longname'))
+    fireEvent.click(within(bar()).getByRole('button', { name: /^Deactivate/ }))
+    const dialog = await screen.findByRole('dialog')
+    const handle = within(within(dialog).getByLabelText('Accounts that will change')).getByText(`@${long}`)
+    expect(handle).toBeInTheDocument()
+    expect(handle).not.toHaveClass('truncate')
+    expect(handle).toHaveClass('break-all')
+    const name = within(within(dialog).getByLabelText('Accounts that will change')).getByText('Longname')
+    expect(name).not.toHaveClass('truncate')
+    expect(name).toHaveClass('break-words')
+  })
+
   it('make admin names every account before granting', async () => {
     await renderUsers()
     for (const n of ['Alice', 'Bob']) fireEvent.click(within(usersList()).getByLabelText(`Select ${n}`))
