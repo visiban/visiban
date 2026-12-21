@@ -21,6 +21,10 @@ const CHILD = {
 }
 const BOARD = { ...BOARD_FULL, cards_can_have_children: true, parent_name_singular: LONG, columns: [COLUMN], swimlanes: [LANE, LANE2], cards: [CHILD] }
 
+// The sheet animates into place as it opens, and boxes read one after another during it disagree by a few pixels
+// (a slow machine shows it as a false overlap or right-edge gap). Reduced motion places it at once.
+test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: 'reduce' }) })
+
 /** Inside `container` horizontally, and no element under `el` (itself included) is clipped on the x axis. */
 async function expectContained(el: Locator, container: Locator, label: string) {
   const outer = (await container.boundingBox())!
