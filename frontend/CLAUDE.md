@@ -238,7 +238,7 @@ Card density, system signals, card-face chips and links, thresholds, bulk action
 - **Card-face external links (#352)** — A card may carry one nested link, the MR/PR badge, following the lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
 - **URL custom-field links (#1390)** — `CustomFieldLink` is the one renderer for a URL custom-field value. → `frontend/ui-conventions/cards.md`
 - **Threshold and status encoding** — A color-tinted element without its own visible label also carries a glyph and text (WCAG 1.4.1). → `frontend/ui-conventions/cards.md`
-- **Threshold marks on custom fields (#1122)** — Threshold marks use shape and weight, never hue, on the card face (`ThresholdMark`). → `frontend/ui-conventions/cards.md`
+- **Threshold marks on custom fields (#1122, #2217, #2221)** — Threshold marks use shape and weight, never hue, on the card face, lane fields and Summary min/max cells (`ThresholdMark`); never on filter chips. → `frontend/ui-conventions/cards.md`
 - **Bulk operations (#1733)** — Bulk operations report partial failure and keep the selection. → `frontend/ui-conventions/cards.md`
 - **Card context menu (#2059)** — `CardContextMenu` acts on a card without opening it; `BoardView` owns its state and executor. → `frontend/ui-conventions/cards.md`
 

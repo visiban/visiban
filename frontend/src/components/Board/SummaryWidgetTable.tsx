@@ -5,6 +5,8 @@ import {
   computedValueGroupName, computedValueSuffix, formatComputedValue, summaryWidgetGroupingNoun, summaryWidgetMeta,
   summaryWidgetTotal,
 } from "../../utils/computedValues";
+import { thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import ThresholdMark from "../Card/ThresholdMark";
 
 interface Props {
   board: BoardFull;
@@ -83,10 +85,27 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
   const groupHeader = def.group_by === "column" ? "Column" : def.group_by === "swimlane" ? "Swimlane" : (groupField?.name ?? "Value");
   const calc = def.field === null || isCount ? "cards" : `${AGGREGATE_LABELS[def.aggregate].toLowerCase()} of ${field?.name ?? "a deleted field"}`;
   const caption = `${def.label}, ${calc} by ${noun}${filterActive ? (def.filter_mode === "follow" ? ", shown cards only" : ", whole board") : ""}`;
+  // #2221: only a lowest or a highest is a card's own value, which is what a threshold is set for. A sum, an
+  // average or a count is another quantity, so it is never compared. Number fields only (widgets aggregate no
+  // dates), so the clock and the timezone don't matter.
+  const marks = def.aggregate === "min" || def.aggregate === "max";
+  const number = (v: number, className = "") => {
+    const text = formatComputedValue(v, def.aggregate, field);
+    const level = marks && field ? thresholdLevel(field, String(v), new Date(), "") : "none";
+    if (!field || level === "none") return className ? <span className={className}>{text}</span> : text;
+    const phrase = thresholdPhrase(field, level);
+    return (
+      <span className="inline-flex items-center justify-end gap-1 font-semibold text-fg" title={`${text} (${phrase})`} data-threshold-level={level}>
+        <ThresholdMark level={level} direction={field.threshold_direction} />
+        <span className={className || undefined}>{text}</span>
+        <span className="sr-only">, {phrase}</span>
+      </span>
+    );
+  };
   const value = (r: ComputedValueGroupResult | null, k: string) => {
     if (!r) return <Placeholder />;
     if (r.value === null) return <Dash />;
-    return <span className={changed.has(k) ? CHANGED : undefined}>{formatComputedValue(r.value, def.aggregate, field)}</span>;
+    return number(r.value, changed.has(k) ? CHANGED : "");
   };
 
   return (
@@ -142,7 +161,7 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
                 <tfoot className={scrolls ? "sticky bottom-0 bg-surface" : undefined}>
                   <tr className="border-t-2 border-line">
                     <th scope="row" className="pt-2 pr-4 text-left font-medium text-fg">{totalLabel}</th>
-                    <td className={`pt-2 ${NUM} font-medium text-fg`}>{total.value === null ? <Dash /> : formatComputedValue(total.value, def.aggregate, field)}</td>
+                    <td className={`pt-2 ${NUM} font-medium text-fg`}>{total.value === null ? <Dash /> : number(total.value)}</td>
                     {!isCount && <td className={`pt-2 ${NUM} text-fg-secondary`}>{total.cards.toLocaleString("en-US")}</td>}
                   </tr>
                 </tfoot>

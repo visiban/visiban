@@ -211,6 +211,42 @@ describe("SummaryWidgetTable (#2664)", () => {
   });
 });
 
+describe("Threshold marks in a Summary widget (#2221)", () => {
+  const markBoard = {
+    ...board, custom_field_definitions: [{ ...seats, threshold_direction: "above", threshold_warn: 50, threshold_alert: 100, threshold_warn_days: null, threshold_alert_days: null }, region],
+  } as unknown as BoardFull;
+  const result = res(1, [g("column", 10, 120, 6), g("column", 11, 60, 2)]);
+
+  it("marks a highest per group and in the overall row, with words and no hue", () => {
+    table({ board: markBoard, definition: def(1, { aggregate: "max" }), result });
+    const cells = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td") as HTMLElement);
+    expect(cells.map((c) => c.querySelector("svg")?.getAttribute("data-threshold-mark"))).toEqual(["alert", "warn", "alert"]);
+    expect(cells[0]).toHaveTextContent("120, Alert: at or above 100");
+    expect(cells[0].querySelector("[data-threshold-level]")).toHaveClass("font-semibold", "text-fg");
+    expect(cells[0].querySelector("[title]")).toHaveAttribute("title", "120 (Alert: at or above 100)");
+    expect(cells[0].innerHTML).not.toMatch(/(text|bg|border)-(danger|warning)/);
+  });
+
+  it("marks a lowest too, and leaves an uncrossed one alone", () => {
+    table({ board: markBoard, definition: def(1, { aggregate: "min" }), result: res(1, [g("column", 10, 55), g("column", 11, 3)]) });
+    const marks = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("svg")?.getAttribute("data-threshold-mark") ?? null);
+    expect(marks).toEqual(["warn", null, null]);
+  });
+
+  it("never marks a sum, an average or a count", () => {
+    for (const aggregate of ["sum", "average", "count"] as const) {
+      const { container, unmount } = render(<SummaryWidgetTable board={markBoard} definition={def(1, { aggregate })} result={result} filterActive={false} filterUnavailable={false} changed={new Set()} isAdmin={false} onEdit={vi.fn()} />);
+      expect(container.querySelector("svg[data-threshold-mark]")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("keeps the just-changed underline on a marked value", () => {
+    table({ board: markBoard, definition: def(1, { aggregate: "max" }), result, changed: new Set([computedValueGroupKey(1, result.groups[0])]) });
+    expect(screen.getAllByText("120")[0]).toHaveClass("underline");
+  });
+});
+
 describe("SummaryWidgets states (#2664)", () => {
   it("renders nothing while definitions load, or for a member with no widgets", () => {
     const { container, rerender } = render(<SummaryWidgets {...widgetsProps({ definitions: null })} />);

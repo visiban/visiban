@@ -7,7 +7,10 @@ interface Props {
   content: string;
   /** A clip the component cannot measure in the DOM: a 20 character value cut, a multi-select's "+N". */
   staticClip: boolean;
-  /** Reveal even when nothing is clipped: the field name is hidden (`show_row_chip_field_names` off) and only the tooltip names it. */
+  /**
+   * Reveal even when nothing is clipped: the field name is hidden (`show_row_chip_field_names` off) and only the
+   * tooltip names it, or the value carries a threshold mark (#2217) whose words are only in the tooltip.
+   */
   always: boolean;
   className: string;
   children: ReactNode;
@@ -25,7 +28,7 @@ function measureClipped(el: HTMLElement): boolean {
 /**
  * #2943 — one Band field on the one-line lane band, with a hover/focus/tap reveal of its full text
  * (the lane name's tooltip pattern, #2926). The reveal exists, and the pair is a tab stop, only when
- * the value is actually clipped or its name is hidden: an unclipped value adds no tab stop. The
+ * the value is actually clipped, its name is hidden or it has a threshold mark: a plain unclipped value adds no tab stop. The
  * tooltip is portaled and fixed because the band's field group clips (`overflow-clip`). While it is
  * in play the native `title` is dropped, so one tooltip shows, not two (#2939).
  */

@@ -1,10 +1,11 @@
 import type { FieldDefinitionShape } from "../../types";
-import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect } from "../../utils/customFieldValue";
+import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, type ThresholdLevel } from "../../utils/customFieldValue";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import BandFieldReveal from "./BandFieldReveal";
+import ThresholdMark from "./ThresholdMark";
 
 interface Props {
   definition: FieldDefinitionShape;
@@ -38,6 +39,8 @@ interface Props {
    */
   hideName?: boolean;
   userDateFormat?: string;
+  /** `band` and `grid-value` only (#2217): the viewer's timezone, for "today" in date thresholds; blank = UTC. */
+  userTimezone?: string;
   className?: string;
   /** `band` only (#2663): keep multi-select chips on one line. */
   singleLine?: boolean;
@@ -47,6 +50,12 @@ interface Props {
    * the closed one-line band keeps its clipped single line.
    */
   full?: boolean;
+}
+
+/** The level a lane value has reached and its words (#2217); an invalid or empty value is never marked. */
+function laneThreshold(definition: FieldDefinitionShape, value: string, valid: boolean, timeZone: string): { level: ThresholdLevel; phrase: string } {
+  const level = valid && value !== "" ? thresholdLevel(definition, value, new Date(), timeZone) : "none";
+  return { level, phrase: thresholdPhrase(definition, level) };
 }
 
 /**
@@ -65,8 +74,8 @@ interface Props {
  *      decides what "nothing" means for its context (omit vs. a ghost
  *      placeholder chip); this component never invents a placeholder.
  */
-export default function CustomFieldValueDisplay({ definition, value, variant, adminOnly, hideName, userDateFormat = "MM/DD/YYYY", className, singleLine, full }: Props) {
-  if (variant === "grid-value") return <GridValue definition={definition} value={value} userDateFormat={userDateFormat} className={className} />;
+export default function CustomFieldValueDisplay({ definition, value, variant, adminOnly, hideName, userDateFormat = "MM/DD/YYYY", userTimezone = "", className, singleLine, full }: Props) {
+  if (variant === "grid-value") return <GridValue definition={definition} value={value} userDateFormat={userDateFormat} userTimezone={userTimezone} className={className} />;
   if (value === undefined) return null;
 
   const valid = isValidForType(definition, value);
@@ -121,15 +130,16 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // overflow-hidden is a backstop, not the truncation mechanism: every child
     // keeps min-w-0 + truncate, and py-0.5 must stay >= the 2px focus ring.
     const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
-    const fullTitle = adminOnly
-      ? `${definition.name}: ${displayText} · Only board admins can see this`
-      : `${definition.name}: ${displayText}`;
+    // #2217: a crossed threshold, on the band only. The words go in the title, the reveal's tooltip and an sr-only suffix.
+    const { level, phrase } = band ? laneThreshold(definition, value, valid, userTimezone) : { level: "none" as const, phrase: "" };
+    const marked = level !== "none";
+    const fullTitle = `${definition.name}: ${displayText}${phrase ? ` (${phrase})` : ""}${adminOnly ? " · Only board admins can see this" : ""}`;
     // #2943: on the one-line band the reveal's tooltip carries the full value, so the pieces inside
     // the pair carry no native `title` of their own (a second tooltip on top of it, #2939).
     const hiddenName = !!hideName && definition.field_type !== "checkbox";
     // #2954: the phone band (`full`: wraps, never clips) has nothing to reveal but a hidden field name, which
-    // only a title named, and a title does not reach touch.
-    const revealPath = band && ((!!singleLine && !wrapFull) || (wrapFull && hiddenName));
+    // only a title named, and a title does not reach touch. #2217: a mark is the same case, its words are nowhere on screen.
+    const revealPath = band && ((!!singleLine && !wrapFull) || (wrapFull && (hiddenName || marked)));
     const pair = (
       <>
         {adminOnly && <AdminOnlyFieldGlyph />}
@@ -150,9 +160,13 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
         ) : colorKey ? (
           <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
         ) : (
-          <span className={`${band ? "text-fg font-medium" : "text-fg-secondary"} ${clip}`}>
-            {bandText(20)}
-          </span>
+          <>
+            <ThresholdMark level={level} direction={definition.threshold_direction ?? ""} />
+            <span className={`${band ? `text-fg ${marked ? "font-semibold" : "font-medium"}` : "text-fg-secondary"} ${clip}`} data-threshold-level={marked ? level : undefined}>
+              {bandText(20)}
+            </span>
+            {phrase && <span className="sr-only">, {phrase}</span>}
+          </>
         )}
       </>
     );
@@ -161,7 +175,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     if (revealPath) {
       const staticClip = !wrapFull && ((!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3));
       return (
-        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={hiddenName} className={spanClass}>
+        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={hiddenName || marked} className={spanClass}>
           {pair}
         </BandFieldReveal>
       );
@@ -205,7 +219,7 @@ export function NotSetValue({ className }: { className?: string }) {
   );
 }
 
-function GridValue({ definition, value, userDateFormat, className }: { definition: FieldDefinitionShape; value: string | undefined; userDateFormat: string; className?: string }) {
+function GridValue({ definition, value, userDateFormat, userTimezone, className }: { definition: FieldDefinitionShape; value: string | undefined; userDateFormat: string; userTimezone: string; className?: string }) {
   if (value === undefined || value === "") return <NotSetValue className={className} />;
   const valid = isValidForType(definition, value);
   const displayText = valid ? formatCustomFieldValue(definition, value, userDateFormat) : value;
@@ -220,10 +234,14 @@ function GridValue({ definition, value, userDateFormat, className }: { definitio
     return <span className={`inline-flex min-w-0 ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
   }
   const dot = valid && definition.field_type === "dropdown" ? <ChoiceDot choice={value} /> : null;
+  const { level, phrase } = laneThreshold(definition, value, valid, userTimezone);
   return (
-    <span className={`inline-flex items-baseline gap-1 min-w-0 ${className ?? ""}`} title={displayText}>
+    <span className={`inline-flex items-baseline gap-1 min-w-0 ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
       {dot}
-      <span className="min-w-0 break-words">{displayText}</span>
+      {/* The mark is an SVG with no baseline of its own, so it centers on the row instead of sitting on the text's baseline. */}
+      {level !== "none" && <span className="self-center inline-flex shrink-0"><ThresholdMark level={level} direction={definition.threshold_direction ?? ""} /></span>}
+      <span className={`min-w-0 break-words ${level !== "none" ? "font-semibold" : ""}`} data-threshold-level={level !== "none" ? level : undefined}>{displayText}</span>
+      {phrase && <span className="sr-only">, {phrase}</span>}
     </span>
   );
 }

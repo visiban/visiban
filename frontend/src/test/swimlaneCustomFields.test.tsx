@@ -93,7 +93,7 @@ function renderRow(
   swimlane: Swimlane,
   defs: SwimlaneCustomFieldDefinition[],
   collapsed = false,
-  extra: { isAdmin?: boolean; onEditFieldOrder?: () => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; density?: CardDensity; cards?: Card[]; keepClosed?: boolean } = {},
+  extra: { userTimezone?: string; isAdmin?: boolean; onEditFieldOrder?: () => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; density?: CardDensity; cards?: Card[]; keepClosed?: boolean } = {},
 ) {
   // #2926 / #2940: Band fields that fit are on the band; overflow Band fields and Details fields live
   // in the Details panel, so most of these tests open it first; the ones about the toggle itself
@@ -125,6 +125,7 @@ function renderRow(
       onManageSwimlaneFields={extra.onManageSwimlaneFields}
       hideRowChipFieldNames={extra.hideRowChipFieldNames}
       density={extra.density}
+      userTimezone={extra.userTimezone}
     />
   )
   if (!extra.keepClosed) {
@@ -1317,6 +1318,8 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, {
       name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
       number_prefix: '€', number_suffix: 'k', number_decimals: 1, number_style: 'plain' as const,
+      // #2217: a number field always sends its (here: off) thresholds.
+      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
     }))
   })
 
@@ -1334,6 +1337,8 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, {
       name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
       number_prefix: '$', number_suffix: '', number_decimals: 0, number_style: 'currency',
+      // #2217: a number field always sends its (here: off) thresholds.
+      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
     }))
   })
 
@@ -1738,5 +1743,103 @@ describe('Swimlane fields names are not truncated (#2722)', () => {
     const name = screen.getByText('A very long field name that would have been cut short', { selector: 'span[title]' })
     expect(name.className).toContain('break-words')
     expect(name.className).not.toContain('truncate')
+  })
+})
+
+describe('Threshold marks on lane fields (#2217)', () => {
+  const spend = (o: Partial<SwimlaneCustomFieldDefinition> = {}) => makeDef({
+    id: 1, name: 'Spend', field_type: 'number', number_prefix: '$', threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, ...o,
+  })
+  const lane = (values: [number, string][]) =>
+    makeSwimlane({ custom_field_values: values.map(([field_definition, value]) => ({ field_definition, value })) })
+
+  it('marks a Band field on the band and a Details field in the panel, and moves neither', () => {
+    const defs = [
+      spend({ band_visibility: 'band' }),
+      spend({ id: 2, name: 'Cost', position: 1, band_visibility: 'details' }),
+    ]
+    renderRow(lane([[1, '5500'], [2, '7000']]), defs)
+    const band = screen.getByTestId('swimlane-band-fields')
+    expect(band.querySelectorAll('svg[data-threshold-mark]')).toHaveLength(1)
+    expect(band.querySelector('svg[data-threshold-mark="warn"]')).toBeInTheDocument()
+    expect(band).toHaveTextContent('Warning: at or above $5,000')
+    // An alert does not promote its field out of Details.
+    expect(band).not.toHaveTextContent('Cost')
+    const grid = screen.getByTestId('swimlane-lane-details')
+    expect(grid.querySelector('svg[data-threshold-mark="alert"]')).toBeInTheDocument()
+    expect(grid).toHaveTextContent('Alert: at or above $6,000')
+  })
+
+  it('evaluates a date in the viewer\'s timezone on the band and in Details', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 23:30 UTC on Jan 9 is already Jan 10 in Auckland and still Jan 9 in UTC.
+    vi.setSystemTime(new Date('2026-01-09T23:30:00Z'))
+    try {
+      const renewal = (id: number, band_visibility: 'band' | 'details') => makeDef({
+        id, name: `Renewal ${id}`, position: id, field_type: 'date', band_visibility,
+        threshold_direction: 'below', threshold_alert_days: 0,
+      })
+      const defs = [renewal(1, 'band'), renewal(2, 'details')]
+      const values: [number, string][] = [[1, '2026-01-10'], [2, '2026-01-10']]
+      const { container, unmount } = renderRow(lane(values), defs, false, { userTimezone: 'Pacific/Auckland' })
+      expect(container.querySelectorAll('svg[data-threshold-mark="alert"]')).toHaveLength(2)
+      unmount()
+      const utc = renderRow(lane(values), defs, false, { userTimezone: 'UTC' })
+      expect(utc.container.querySelectorAll('svg[data-threshold-mark]')).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Edit swimlane spells the threshold out under the input, from the draft value', () => {
+    const { rerender } = render(<SwimlaneFieldEditRow definition={spend()} value="4999" onChange={vi.fn()} />)
+    expect(screen.queryByTestId('custom-field-threshold')).not.toBeInTheDocument()
+    rerender(<SwimlaneFieldEditRow definition={spend()} value="6000" onChange={vi.fn()} />)
+    expect(screen.getByTestId('custom-field-threshold')).toHaveTextContent('Alert: at or above $6,000')
+  })
+
+  describe('Board settings', () => {
+    beforeEach(() => { Object.values(mockApi).forEach((m) => m.mockReset()) })
+    const renderTab = (defs: SwimlaneCustomFieldDefinition[]) =>
+      render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
+
+    it('offers Thresholds for number and date only, blocks an invalid draft, and sends the values', async () => {
+      const user = userEvent.setup()
+      mockApi.createSwimlaneCustomFieldDefinition.mockResolvedValue(spend({ id: 9 }))
+      renderTab([])
+      await user.click(screen.getByRole('button', { name: '+ Add field' }))
+      await user.type(screen.getByPlaceholderText('e.g. Account owner'), 'Spend')
+      expect(screen.queryByText('Thresholds')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /# Number/ }))
+      expect(screen.getByTestId('threshold-legend')).toHaveTextContent('shown in bold on swimlanes.')
+      await user.click(screen.getByRole('radio', { name: 'Above' }))
+      await user.type(screen.getByLabelText('Warn at'), '5000')
+      await user.type(screen.getByLabelText('Alert at'), '4000')
+      await user.click(screen.getByRole('button', { name: 'Save field' }))
+      expect(mockApi.createSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
+      await user.clear(screen.getByLabelText('Alert at'))
+      await user.type(screen.getByLabelText('Alert at'), '6000')
+      await user.click(screen.getByRole('button', { name: 'Save field' }))
+      await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, expect.objectContaining({
+        threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, threshold_warn_days: null, threshold_alert_days: null,
+      })))
+    })
+
+    it('loads stored thresholds, keeps them on a re-click of the same type, and clears them on a type change', async () => {
+      const user = userEvent.setup()
+      mockApi.updateSwimlaneCustomFieldDefinition.mockResolvedValue(spend())
+      renderTab([spend()])
+      await user.click(screen.getByTitle('Edit Spend'))
+      expect(screen.getByLabelText('Warn at')).toHaveValue(5000)
+      await user.click(screen.getByRole('button', { name: /# Number/ }))
+      expect(screen.getByLabelText('Warn at')).toHaveValue(5000)
+      await user.click(screen.getByRole('button', { name: /Date/ }))
+      expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked()
+      expect(screen.getByLabelText('Warn at (days from today)')).toHaveValue(null)
+      await user.click(screen.getByRole('button', { name: 'Save field' }))
+      await waitFor(() => expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, 1, expect.objectContaining({
+        field_type: 'date', threshold_direction: '', threshold_warn: null, threshold_alert: null,
+      })))
+    })
   })
 })

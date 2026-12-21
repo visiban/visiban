@@ -6,6 +6,8 @@ interface Props {
   isDate: boolean;
   draft: ThresholdDraft;
   onChange: (next: ThresholdDraft) => void;
+  /** Where a marked value shows, as the legend words it (#2217): "cards" or "swimlanes". */
+  shownOn: "cards" | "swimlanes";
 }
 
 // Dates read as "on or after / on or before" (inclusive, calendar wording);
@@ -17,13 +19,13 @@ const directions = (isDate: boolean): { value: ThresholdDraft["direction"]; labe
 ];
 
 /**
- * The "Thresholds" block of the Board Settings card-field editor (#1122),
- * rendered only for number and date fields. Display-only: a card value at or
- * beyond a threshold is marked on the card face with a chevron and bold
- * weight, never a color. Date thresholds are whole days relative to today.
+ * The "Thresholds" block of the Board Settings card-field (#1122) and
+ * swimlane-field (#2217) editors, rendered only for number and date fields.
+ * Display-only: a value at or beyond a threshold is marked on the card face or
+ * the lane band with a chevron and bold weight, never a color. Date thresholds are whole days relative to today.
  * An invalid draft shows its message here and blocks Save.
  */
-export default function ThresholdFields({ isDate, draft, onChange }: Props) {
+export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Props) {
   const id = useId();
   const error = thresholdDraftError(isDate, draft);
   const off = draft.direction === "";
@@ -93,7 +95,7 @@ export default function ThresholdFields({ isDate, draft, onChange }: Props) {
             <ThresholdMark level="warn" direction={draft.direction || "above"} />
             <span>warning,</span>
             <ThresholdMark level="alert" direction={draft.direction || "above"} />
-            <span>alert, shown in bold on cards.{isDate ? " Negative days are in the past." : ""}</span>
+            <span>alert, shown in bold on {shownOn}.{isDate ? " Negative days are in the past." : ""}</span>
           </span>
         )}
       </p>
