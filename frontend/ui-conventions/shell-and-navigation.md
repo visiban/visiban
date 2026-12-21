@@ -182,10 +182,10 @@ Phase 2 of the board chrome rework (owner sign-off 2026-12-06 to change the § T
 - Size: `w-6 h-6 text-xs font-medium text-on-primary`
 - Background: deterministic color based on user — use a consistent palette (teal `bg-palette-teal`, amber `bg-warning-bg`, violet `bg-palette-violet`, rose `bg-palette-rose`, etc.)
 - Content: 2-letter uppercase initials only
-- **Position on cards (#2892): the owner is the last item of the Dense row and of the Compact row (an 18 px `Avatar size="card"`, `card-owner`, #3317; it replaced #2906's `card-owner-initials`), and the full faces draw it last in the footer.** It is a flex child, not an absolutely-positioned corner avatar: the earlier `absolute bottom-1.5 right-1.5` placement with a `min-h-5 pr-7` row reservation (#1411) was removed when the compact layout and Dense became one row (`hasMetadataRow = oneRow`, with no `card.assignee` clause).
+- **Position on cards (#2892): the owner is the last item of the Dense row and of the Compact row (an 18 px `Avatar size="card"`, one initial, `card-owner`, #3317; it replaced #2906's `card-owner-initials`), and the full faces draw it last in the footer.** It is a flex child, not an absolutely-positioned corner avatar: the earlier `absolute bottom-1.5 right-1.5` placement with a `min-h-5 pr-7` row reservation (#1411) was removed when the compact layout and Dense became one row (`hasMetadataRow = oneRow`, with no `card.assignee` clause).
 - Never show more than the initials — no full name, no tooltip required (but allowed)
 - **Always use the `Avatar` component** (`src/components/Common/Avatar.tsx`) — never hand-roll avatar circles with inline palette arrays or hardcoded background colors. The `Avatar` component owns the canonical `-600` tone palette and handles initials, image avatars, and deterministic color assignment.
-- **Sizes:** `xs` (20px), `sm` (24px, default chip on cards), `trigger` (28px, reserved for nav/chrome menu triggers — sits between chip and user-header sizes), `md` (32px), `lg` (40px)
+- **Sizes:** `xs` (20px), `card` (18px, the Compact card's owner only, #3317; one initial, since two letters at 12 px clip), `sm` (24px, default chip on cards), `trigger` (28px, reserved for nav/chrome menu triggers — sits between chip and user-header sizes), `md` (32px), `lg` (40px)
 
 ## User menu (top-chrome)
 

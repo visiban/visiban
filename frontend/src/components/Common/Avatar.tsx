@@ -23,7 +23,7 @@ function hashUsername(username: string): number {
 
 const SIZE_CLASSES = {
   xs: "w-5 h-5 text-xs",
-  // #3317: the Compact card's owner, 18 px so the one-line row stays 26 px at Dense; same text size as xs.
+  // #3317: the Compact card's owner, 18 px so the one-line row stays 26 px at Dense; same text size as xs, one initial.
   card: "w-[18px] h-[18px] text-xs",
   sm: "w-6 h-6 text-xs",
   trigger: "w-7 h-7 text-xs",
@@ -55,7 +55,8 @@ export default function Avatar({ user, size = "md", className = "" }: Props) {
     );
   }
 
-  const initials = getInitials(user);
+  // Two letters at 12 px measure about 21-24 px, which clips in the 18 px `card` circle (#3317), so that size shows one.
+  const initials = size === "card" ? Array.from(getInitials(user))[0] ?? "" : getInitials(user);
   const colorClass = PALETTE[hashUsername(user.username ?? "") % PALETTE.length];
   const displayName = user.display_name?.trim() || `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() || user.username;
   return (

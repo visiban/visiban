@@ -163,6 +163,19 @@ describe('Compact row content (#3317)', () => {
     const { container } = render(<Avatar user={{ username: 'dlee', display_name: 'Dana Lee', avatar_url: '' }} size="card" />)
     expect((container.firstElementChild as HTMLElement).className).toContain('w-[18px] h-[18px] text-xs')
   })
+
+  it('the card-size Avatar shows one initial (two clip at 12 px in 18 px); other sizes keep two', () => {
+    const user = { username: 'dlee', display_name: 'Dana Lee', avatar_url: '' }
+    const card = render(<Avatar user={user} size="card" />)
+    expect(card.container.firstElementChild?.textContent).toBe('D')
+    const sm = render(<Avatar user={user} size="sm" />)
+    expect(sm.container.firstElementChild?.textContent).toHaveLength(2)
+  })
+
+  it('a read-only Compact card still has the 46 px touch minimum (the row is the touch target)', () => {
+    const { container } = render(<CardItem card={makeCard()} compact readOnly />)
+    expect((container.querySelector('[data-card-id]') as HTMLElement).className).toContain('[@media(pointer:coarse)]:min-h-[46px]')
+  })
 })
 
 // Layout stubs: each droppable item's width by `data-drop-id`, fixed items 18, the row's width from ROW_W.

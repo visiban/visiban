@@ -1536,7 +1536,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // the fill under the tint pulled the badge to 3.7:1 (#1841). The
       // selection ring alone still marks it.
       className={`group group/card bg-surface rounded-md select-none transition-all border z-0
-        ${menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
+        ${compact || menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
         ${!current && (compact || !isOverdueCard) ? "border-line hover:border-line-strong" : ""}
