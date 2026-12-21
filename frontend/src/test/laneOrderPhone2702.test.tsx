@@ -5,7 +5,10 @@ import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
-import { ordinal } from '../utils/laneSort'
+import YourViewIndicator from '../components/Board/YourViewIndicator'
+import { EMPTY_FILTER } from '../components/Board/FilterBar'
+import { describeBoardView } from '../utils/boardViewDiff'
+import { laneSortOptions, newLaneSort, ordinal } from '../utils/laneSort'
 import { useLaneSort } from '../hooks/useLaneSort'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 
@@ -19,9 +22,11 @@ const lane = (id: number, name: string) =>
 const initial = [lane(1, 'Alpha'), lane(2, 'Bravo'), lane(3, 'Charlie')]
 
 const region = { id: 8, name: 'Region', field_type: 'text', choices: [], is_admin_only: false } as unknown as SwimlaneCustomFieldDefinition
-type Extra = { hidden?: number; filterNotice?: boolean; sorted?: boolean; fields?: boolean; onDismissFilter?: () => void }
+// #2711 — BoardView passes this line in; the sentence and Reset it replaced are gone.
+const yourView = <YourViewIndicator view={describeBoardView({ sort: newLaneSort('f:8'), sortOptions: laneSortOptions([region], [], false), filters: EMPTY_FILTER, quickFilters: [] })!} onClear={() => {}} />
+type Extra = { viewLine?: boolean; filterNotice?: boolean; sorted?: boolean; fields?: boolean; onDismissFilter?: () => void }
 
-function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, sorted = false, fields = false, onDismissFilter }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void } & Extra) {
+function Harness({ isAdmin = true, onPersist, viewLine = false, filterNotice = false, sorted = false, fields = false, onDismissFilter }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void } & Extra) {
   const [lanes, setLanes] = useState(initial)
   const [searchParams, setSearchParams] = useSearchParams()
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: sorted || fields ? [region] : [], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
@@ -29,7 +34,7 @@ function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, 
     onPersist?.(ids)
     setLanes(ids.map((id) => lanes.find((l) => l.id === id) ?? initial.find((l) => l.id === id)!))
   }
-  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden} memberCount={5} onReorderLanes={reorder} onSaveAsBoardOrder={() => {}} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: onDismissFilter ?? (() => {}) } : null} />
+  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} viewLine={viewLine ? yourView : undefined} memberCount={5} onReorderLanes={reorder} onSaveAsBoardOrder={() => {}} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: onDismissFilter ?? (() => {}) } : null} />
 }
 
 const setup = (props: Parameters<typeof Harness>[0] = {}) => {
@@ -208,11 +213,11 @@ describe('Lane order bottom sheet (#2702)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('shows a short Reset on phones with the full accessible name', async () => {
-    setup({ sorted: true })
-    const reset = screen.getByRole('button', { name: 'Reset to board order' })
-    expect(reset).toHaveTextContent('Reset to board orderReset')
-    expect(within(reset).getByText('Reset')).toHaveClass('min-[600px]:hidden')
+  it('shows a short Clear on phones with the full accessible name (#2711)', () => {
+    setup({ sorted: true, viewLine: true })
+    const clear = screen.getByRole('button', { name: 'Clear sort' })
+    expect(within(clear).getByText('Clear')).toHaveClass('min-[600px]:hidden')
+    expect(clear.className).toContain('max-[599px]:min-h-11')
   })
 })
 
@@ -221,8 +226,8 @@ describe('One status line on phones (#2702)', () => {
   const collapsed = (el: HTMLElement) => /max-\[599px\]:(hidden|sr-only)/.test(el.className)
 
   it('shows only the most recent line and opens the others from "2 more", which becomes "Show less"', async () => {
-    const user = setup({ sorted: true, hidden: 1, filterNotice: true })
-    expect(lines().map((l) => l.dataset.statusLine).sort()).toEqual(['beside', 'filter', 'notice'])
+    const user = setup({ sorted: true, viewLine: true, filterNotice: true })
+    expect(lines().map((l) => l.dataset.statusLine).sort()).toEqual(['filter', 'notice', 'view'])
     const visible = lines().filter((l) => !collapsed(l) && !l.querySelector('.max-\\[599px\\]\\:sr-only'))
     expect(visible.map((l) => l.dataset.statusLine)).toEqual(['filter'])
     const more = screen.getByRole('button', { name: '2 more status messages' })
@@ -238,10 +243,12 @@ describe('One status line on phones (#2702)', () => {
     expect(less).toHaveFocus()
     expect(less).toHaveAttribute('aria-expanded', 'true')
     expect(lines().some((l) => collapsed(l))).toBe(false)
-    expect(screen.getByText('Sorting 2 of 3 lanes. 1 is hidden by lane filters.')).toBeVisible()
+    expect(screen.getByTestId('your-view')).toHaveTextContent('Your view:sorted by Region, A to Z')
     await user.click(less)
     expect(screen.getByRole('button', { name: '2 more status messages' })).toHaveFocus()
-    expect(collapsed(lines().find((l) => l.dataset.statusLine === 'beside')!)).toBe(true)
+    // Collapsed, "Your view" keeps its text for screen readers and loses its button.
+    const viewLine = lines().find((l) => l.dataset.statusLine === 'view')!
+    expect(viewLine).toHaveClass('max-[599px]:sr-only', 'max-[599px]:[&_button]:hidden')
   })
 
   it('shows the most recent line, not a fixed priority: a sort notice that appears after the filter notice wins', async () => {
@@ -403,7 +410,7 @@ describe('"N more" in the Lanes menu variant (#3124)', () => {
       <>
         <button type="button" aria-controls="lanes-menu-3124">Lanes</button>
         <div id="lanes-menu-3124" hidden>
-          <LaneOrderControl variant="menu" statusHost={host} state={state} lanes={initial} isAdmin hiddenLaneCount={1} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: () => {} } : null} />
+          <LaneOrderControl variant="menu" statusHost={host} state={state} lanes={initial} isAdmin viewLine={state.sort ? yourView : undefined} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: () => {} } : null} />
         </div>
         <div ref={setHost} data-testid="status-host-3124" />
       </>

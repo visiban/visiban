@@ -86,7 +86,7 @@ test.describe('lane order on a phone (#2702)', () => {
       sheet.getByRole('button', { name: 'Reorder lanes' }),
       sheet.getByRole('button', { name: 'Close' }),
       sheet.getByRole('button', { name: 'Done' }),
-      page.getByRole('button', { name: 'Reset to board order' }),
+      page.getByRole('button', { name: 'Clear sort' }),
     ]
     for (const t of targets) {
       const r = await t.boundingBox()

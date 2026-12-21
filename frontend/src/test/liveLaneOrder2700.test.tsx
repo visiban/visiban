@@ -335,7 +335,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     const [searchParams, setSearchParams] = useSearchParams()
     const state = useLaneSort({ swimlanes: BEFORE, laneFieldDefs: [], cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
     const live = useLiveLaneOrder({ ordered: state.ordered, sortOn: !!state.sort, boardOrderIds: [1, 2, 3, 4] })
-    return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} hiddenLaneCount={0} live={live} />
+    return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} live={live} />
   }
 
   it('the toggle is on by default; off stamps the time on the control', () => {
@@ -348,7 +348,6 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     act(() => { toggle.click() })
     expect(screen.getByText('The order stays put until you sort again.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Lanes: Sorted by Name.*order from 10:42/ })).toHaveTextContent(/· 10:42/)
-    expect(screen.getByText(/^Order from 10:42.*Not saved as board order\.$/)).toBeInTheDocument()
   })
 
   it('shows the live messages with their actions; hovering or focusing the message holds it', () => {
@@ -363,7 +362,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     function Static() {
       const [searchParams, setSearchParams] = useSearchParams()
       const state = useLaneSort({ swimlanes: BEFORE, laneFieldDefs: [], cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
-      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} hiddenLaneCount={0} live={live} />
+      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} live={live} />
     }
     const { container } = render(<MemoryRouter initialEntries={['/b/1?lsort=name']}><Static /></MemoryRouter>)
     const line = container.querySelector('[data-live-lane-notice="live"]') as HTMLElement
@@ -391,7 +390,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
         notice: shown ? { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [{ label: 'Dismiss', run: () => setShown(false) }], dismissible: true } : null,
         orderNotice: null, announcement: '', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
       } as unknown as LiveLaneOrder
-      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} hiddenLaneCount={0} live={live} />
+      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} live={live} />
     }
     render(<MemoryRouter initialEntries={['/b/1?lsort=name']}><Live /></MemoryRouter>)
     const dismiss = screen.getByRole('button', { name: 'Dismiss' })

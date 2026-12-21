@@ -4,7 +4,7 @@ import { BOARD_FULL, SWIMLANE } from './fixtures/board'
 
 // #2698 — sorting lanes is a per-viewer view: apply a sort from the Lanes
 // control, see the lanes reorder with no write request, reload into the same
-// sort from the URL, and reset to the board order.
+// sort from the URL, and clear it.
 const PRIORITY = {
   id: 7, uid: 'slf0000007x', name: 'Priority', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0,
   show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
@@ -47,7 +47,7 @@ test.describe('lane sort', () => {
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
     await expect(control).toHaveText('Lanes (only you): Sorted by Priority ↓')
     await expect(page.getByRole('button', { name: /^Sort lanes by: Sorted by Priority.*only you see this sort$/ })).toBeVisible()
-    await expect(page.getByText('Not saved as board order. Only you see this sort.')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Your view' })).toContainText('sorted by Priority, Critical to Low')
     await expect(page).toHaveURL(/lsort=f%3A7/)
 
     await page.keyboard.press('Escape')
@@ -56,14 +56,14 @@ test.describe('lane sort', () => {
     await page.reload()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
 
-    await page.getByRole('button', { name: 'Reset to board order' }).click()
+    await page.getByRole('button', { name: 'Clear sort' }).click()
     await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
     await expect(page).not.toHaveURL(/lsort/)
     expect(writes).toEqual([])
   })
 })
 
-// #3123 — the sort notice and Reset are a line under the toolbar row, never inside it: the row is nowrap below the
+// #3123 — the "Your view" line (#2711) is a line under the toolbar row, never inside it: the row is nowrap below the
 // last give-way step, so a status squeezed into it took width from the controls and pushed steps that never returned.
 test('the lane-order status sits under the toolbar row, not in it (#3123)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -72,7 +72,7 @@ test('the lane-order status sits under the toolbar row, not in it (#3123)', asyn
   await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
   const nav = page.getByRole('navigation', { name: 'Board toolbar' })
   const controls = page.getByTestId('board-controls')
-  const reset = nav.getByRole('button', { name: 'Reset to board order' })
+  const reset = nav.getByRole('button', { name: 'Clear sort' })
   await expect(reset).toBeVisible()
   await expect(controls.locator('[data-lane-order-status]')).toHaveCount(0)
   await expect(nav.getByTestId('lane-order-status-host').locator('[data-lane-order-status]')).toHaveCount(1)

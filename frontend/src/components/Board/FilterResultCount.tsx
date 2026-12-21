@@ -6,7 +6,6 @@ interface Props {
   resultCount: { shown: number; total: number } | null;
   /** #2706 — the saved filter to name before the count, or null. */
   preset?: AppliedSavedFilter | null;
-  as?: "span" | "p";
   className?: string;
 }
 
@@ -14,11 +13,11 @@ interface Props {
  * "24 of 61 cards", or "My open deals · 24 of 61 cards" while a saved filter is on (#2706). The name gives
  * way first at narrow widths; the full name is in its tooltip, the group's name and the panel's Saved pill.
  */
-export default function FilterResultCount({ resultCount, preset = null, as: Tag = "span", className = "" }: Props) {
+export default function FilterResultCount({ resultCount, preset = null, className = "" }: Props) {
   const count = resultCount ? `${resultCount.shown} of ${resultCount.total} cards` : null;
   if (!count && !preset) return null;
   return (
-    <Tag
+    <span
       data-testid="filters-result-count"
       role={preset ? "group" : undefined}
       aria-label={preset ? `Saved filter ${preset.name}${preset.changed ? ", changed since saved" : ""}${count ? `, ${count}` : ""}` : undefined}
@@ -46,6 +45,6 @@ export default function FilterResultCount({ resultCount, preset = null, as: Tag 
         </>
       )}
       {count && <span className="shrink-0 whitespace-nowrap">{count}</span>}
-    </Tag>
+    </span>
   );
 }

@@ -5,7 +5,7 @@ import FilterPanel from '../components/Board/FilterPanel'
 import type { BoardFull } from '../types'
 
 // #2697 — on a phone the filter bar is one sideways-scrolling line: every chip shows (none folds into "+N more"),
-// and the result count leaves the toolbar for its own line (rendered by BoardView, see board-phone.spec.ts).
+// and the result count leaves the toolbar for its own line (BoardView's "Your view" line, #2711; see board-phone.spec.ts).
 const phone = vi.hoisted(() => ({ value: true }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.value }))
 

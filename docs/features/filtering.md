@@ -33,11 +33,11 @@ The toolbar's **Filters** button opens a panel. Its header, search box and foote
 
 **Footer:** key hints and, while a filter is active, **Clear all** and **Save filter** (asks for a name).
 
-**Which saved filter is on** (1.3+): while the current filters match a saved filter exactly (selection order and empty values don't count), the toolbar names it before the result count ("My open deals · 24 of 61 cards") and its **Saved** button is checked. After a change a dot follows the name (tooltip "Changed since saved"); **Save filter** saves under a new name (a saved filter cannot be updated in place). The name drops once no filter is left. Narrow widths shorten it before the count; on a phone it is on the count line. A saved filter of only lane rules filters no cards, so it shows without a count.
+**Which saved filter is on** (1.3+): while the current filters match a saved filter exactly (selection order and empty values don't count), the toolbar names it before the result count ("My open deals · 24 of 61 cards"; on a phone, the [Your view](#your-view) line names it) and its **Saved** button is checked. After a change a dot follows the name (tooltip "Changed since saved"); **Save filter** saves under a new name (a saved filter cannot be updated in place). The name drops once no filter is left. Narrow widths shorten it before the count. A saved filter of only lane rules filters no cards, so it shows without a count.
 
 Fields open **inside their row** (1.3+). Press <kbd>Enter</kbd> or <kbd>→</kbd> on a row, or click it, to open its editor below it with focus on the first control; <kbd>←</kbd> or <kbd>Esc</kbd> closes it and returns focus to the row. Only one editor is open at a time. A checklist field (Assignee, Label, Priority, dropdown and checkbox custom fields) lists its options with how many cards each matches, and each toggle applies at once; with more than eight options a **Search options** box narrows them. Number, date and text fields use their usual inputs. **Blocked** is a switch that applies at once. **Esc** closes the open editor first, then clears the search box, then closes the panel.
 
-**On a phone** (narrower than 600px) the panel is a full-screen sheet (1.3+). It fills the visible screen over a dimmed backdrop with a grab handle: tap it or drag it down to close. The header, search box and footer stay in place; only the list scrolls. Typing in the search box hides the Saved row so results stay above the keyboard. The footer holds a full-width **Show filter bar** switch (the same setting as the desktop header's **Filter bar** switch) and **Done**. **Done**, a tap on the backdrop, a swipe down and Escape close the sheet and return focus to **Filters**; focus stays inside while it is open. The phone filter bar is a single line: the saved-filters menu, controls and chips scroll sideways together (no **+N more**), with the hide chevron at the right edge. While a filter is active, "N of M cards" is its own line under the toolbar. Every editor row and option is at least 44 pixels tall.
+**On a phone** (narrower than 600px) the panel is a full-screen sheet (1.3+). It fills the visible screen over a dimmed backdrop with a grab handle: tap it or drag it down to close. The header, search box and footer stay in place; only the list scrolls. Typing in the search box hides the Saved row so results stay above the keyboard. The footer holds a full-width **Show filter bar** switch (the same setting as the desktop header's **Filter bar** switch) and **Done**. **Done**, a tap on the backdrop, a swipe down and Escape close the sheet and return focus to **Filters**; focus stays inside while it is open. The phone filter bar is a single line: the saved-filters menu, controls and chips scroll sideways together (no **+N more**), with the hide chevron at the right edge. While a card filter is on, the count ("N of M cards") ends the [Your view](#your-view) line. Every editor row and option is at least 44 pixels tall.
 
 The **Lane filters** row closes the panel and opens the lane filter rules.
 
@@ -83,10 +83,29 @@ Click **Filters** to open the [Filter panel](#filter-panel), then turn on its **
 - The **Filters** button has an active-count badge, with "24 of 61 cards" beside it whether the bar is shown or hidden.
 - **One line, edit in place, undo (1.3+).** Controls and chips each stay on one line; the bar slides open and closed (instantly with reduced motion). On a narrow window the search box shrinks first, then the controls scroll. Saved filter buttons and chips that don't fit collapse into **+N more**, which opens the panel on the saved filters or the Active section. A chip truncates long text; hover or focus for the full text.
 - Click a chip (or press Enter) to change its value in a small editor at the chip, applied at once; **x** (or Delete) removes it. Screen readers announce "Label: Bug. Enter to edit, Delete to remove." Escape returns focus to the chip, or to the nearest chip or **Filters** if it is gone. A **Lane filters** chip opens the lane rules; on a phone a chip opens the Filters sheet on that field.
-- **Undo:** removing a chip, **Clear all** (bar or panel), removing an Active row and **Show all cards** show a toast ("3 filters cleared", "Deal type: Expansion removed") with **Undo**. Several removals share one toast; **Undo** restores the filters from before the first, then reads "Filters restored". Changing, saving or loading a filter dismisses it. Undo adds no browser history: the Back button does not change filters.
+- **Undo:** removing a chip, **Clear all** (bar or panel), removing an Active row and **Show all cards** show a toast ("3 filters cleared", "Deal type: Expansion removed") with **Undo**. Several removals share one toast; **Undo** restores the filters from before the first, then reads "Filters restored" ("View restored" when a sort was cleared). Changing, saving or loading a filter dismisses it. Undo adds no browser history: the Back button does not change filters.
 - **Bar hidden and nothing matches:** the board says how many filters are on ("3 filters on") and offers **Show filter bar** (opens the bar, focuses the first chip) next to **Show all cards**. Hiding the bar announces "Filter bar hidden. 3 filters still on." The button tooltip then reads "Filters (F shows the filter bar)".
 - With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board.md#board-states).
 - The filter row is a search landmark named **Board filters**. A status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden", while the visible count ("5 of 61 cards") sits beside **Filters**.
+
+#### Your view
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+When your board differs from the one everyone shares, a line under the toolbar says so and why: "Your view: sorted by Seats total, high to low · 2 filters · 1 lane rule". It appears on the Board tab, in Cards and Matrix, and only for things you control:
+
+- your own [lane sort](swimlanes.md#sort-swimlanes)
+- card filters, or the name of the saved filter you applied, followed by "(changed)" once you edit it. A saved filter with lane rules shows its name and the rule count together ("High only · 1 lane rule")
+- lane filter rules
+- the [quick filters](#quick-filters-in-the-board-toolbar) and a column's stale-cards filter (in Cards; Matrix does not use them)
+
+**Clear sort**, **Clear filters** or **Clear sort and filters** at the end of the line returns to the shared view in one step. **Undo** in the toast brings back the sort, the filters and the quick filters together, until you change one of them; a column's stale-cards filter does not come back. Collapsed lanes, hidden lanes and columns, density, the overlay and **Hide lanes with no matching cards** stay as they are.
+
+**Opened from a link.** When a link brought the sort or filters with it, the line starts with "Opened from a link" and screen readers hear it once. It changes to "Your view" when you first change the view. Custom-field, Planned and Entry requirement filters are not part of a board link, so the person who opens it does not get them.
+
+**On a phone** the line also ends with the number of matching cards ("24 of 61 cards") while a card filter is on, and its button reads **Clear**. If another message is newer, that message shows and this line opens from **1 more**.
+
+Differences that come from permissions, such as a board you cannot open, are not listed: they are not yours to change.
 
 #### Lane filters
 

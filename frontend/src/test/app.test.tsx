@@ -412,6 +412,18 @@ describe('App', () => {
     expect(sessionStorage.getItem('returnTo')).toBe('/boards/5')
   })
 
+  it('tells the page it returns to that a link opened it (#2711)', () => {
+    sessionStorage.setItem('returnTo', '/settings?lsort=name')
+    mockLoginUser = fakeUser
+    mockUseAuth.mockReturnValue({ user: null, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const seen = vi.fn()
+    function Probe() { const loc = useLocation(); useEffect(() => { seen(loc) }); return null }
+    render(<MemoryRouter initialEntries={['/']}><Probe /><App /></MemoryRouter>)
+    act(() => { screen.getByText('complete-login').click() })
+    expect(seen.mock.lastCall![0]).toMatchObject({ pathname: '/settings', search: '?lsort=name', state: { openedFromLink: true } })
+    expect(sessionStorage.getItem('returnTo')).toBeNull()
+  })
+
   it('handleLogin with no returnTo does not navigate away', () => {
     const updateUser = vi.fn()
     mockUseAuth.mockReturnValue({ user: null, loading: false, logout: vi.fn(), updateUser })

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SECTION_LABEL } from "../shared/sectionLabel";
 import PhoneSheetHeader from "../shared/PhoneSheetHeader";
 import { createPortal } from "react-dom";
@@ -41,8 +41,6 @@ interface Props {
   /** Every lane in board order. */
   lanes: readonly Swimlane[];
   isAdmin: boolean;
-  /** Lanes the lane filters hide (they keep their sorted place). */
-  hiddenLaneCount: number;
   /** Persists a new board order (the same manual save a drag makes, #2701). Phones only: it backs Move up / Move down (#2702). */
   onReorderLanes?: (orderedIds: number[]) => void;
   /** Board member count, for "Moving a lane changes it for all N members." */
@@ -53,6 +51,8 @@ interface Props {
    * Its live-region announcement stays in BoardView.
    */
   filterNotice?: { text: string; onEdit: () => void; onDismiss: () => void } | null;
+  /** #2711: BoardView's "Your view" line. It joins the status lines, so a phone still shows one line. */
+  viewLine?: ReactNode;
   /**
    * Opens the "Save this as the board order?" dialog (#2699). Shown in the footer
    * only to admins and only while a sort is on. The popover closes first, so the
@@ -88,8 +88,9 @@ function reachableTrigger(el: HTMLElement | null): HTMLElement | null {
   return host?.id ? document.querySelector<HTMLElement>(`[aria-controls="${host.id}"]`) ?? el : el;
 }
 
-const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
-const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-[599px]:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
+// Exported for YourViewIndicator (#2711), which sits among these lines.
+export const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+export const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-[599px]:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
 
 /**
  * The "Lanes: …" control above the board and its Lane order popover (#2698,
@@ -101,7 +102,7 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * (#2705). "Save as board order" (#2699) only opens its dialog from here;
  * BoardView owns the dialog and the write.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder, live, variant = "row", statusHost = null }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes, memberCount, filterNotice, viewLine, onSaveAsBoardOrder, live, variant = "row", statusHost = null }: Props) {
   const menu = variant === "menu";
   const toolbar = variant === "toolbar" || menu;
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
@@ -217,15 +218,6 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   };
   const chooseAnother = () => { dismissNotice(); setOpen(true); };
 
-  const shown = lanes.length - hiddenLaneCount;
-  const besideText = !sort
-    ? "Everyone sees this order."
-    : hiddenLaneCount > 0
-      ? `Sorting ${shown} of ${lanes.length} lanes. ${hiddenLaneCount} ${hiddenLaneCount === 1 ? "is" : "are"} hidden by lane filters.`
-      : frozenTime
-        ? `Order from ${frozenTime}. Not saved as board order.`
-        : "Not saved as board order. Only you see this sort.";
-
   let noticeText: string | null = null;
   let noticeChoose = false;
   let noticeDismiss = false;
@@ -241,8 +233,10 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   if (live?.notice) liveLines.push(["live", live.notice]);
   if (live?.orderNotice) liveLines.push(["order", live.orderNotice]);
   // #2926 — in the toolbar the board-order "Everyone sees this order." line is gone (the trigger and
-  // the popover say it), so a status line shows only when there is something to say.
-  const active = [toolbar && !sort ? null : "beside", noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k)].filter((k): k is string => !!k);
+  // the popover say it), so a status line shows only when there is something to say. #2711 — a sort that is
+  // on is said by "Your view" (`viewLine`), not by a sentence of its own.
+  const showBeside = !toolbar && !sort;
+  const active = [showBeside ? "beside" : null, viewLine ? "view" : null, noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k)].filter((k): k is string => !!k);
   // Newest first, not a fixed priority: a line gets a sequence number the render it becomes active (#2702 owner decision).
   for (const k of Array.from(lineSeq.current.keys())) if (!active.includes(k)) lineSeq.current.delete(k);
   for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
@@ -308,15 +302,13 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       ) : summary}
     </button>
   );
-  const besideSpan = (toolbar && !sort) ? null : <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>{besideText}</span>;
-  const resetButton = sort && (
-    <button type="button" aria-label="Reset to board order" className={linkButton} onClick={() => apply(null)}>
-      <span className="max-[599px]:hidden">Reset to board order</span>
-      <span aria-hidden="true" className="min-[600px]:hidden">Reset</span>
-    </button>
-  );
+  const besideSpan = showBeside ? <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>Everyone sees this order.</span> : null;
   const otherLines = (
     <>
+      {viewLine && (
+        // #2711 — collapsed on a phone its text is clipped and its button removed, like the notice below.
+        <div data-status-line="view" className={lineCls("view", "max-[599px]:sr-only max-[599px]:[&_button]:hidden")}>{viewLine}</div>
+      )}
       {filterNotice && (
         // The text is announced by BoardView's live region; this is the visible copy.
         <div data-status-line="filter" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("filter")}`}>
@@ -373,7 +365,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
     </button>
   ) : null;
-  const hasStatus = !!(sort || filterNotice || noticeText || liveLines.length > 0);
+  const hasStatus = !!(viewLine || filterNotice || noticeText || liveLines.length > 0);
 
   return (
     <div data-lane-order data-variant={variant} className={menu ? "relative flex" : toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
@@ -381,8 +373,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
         <>
           {triggerEl}
           {statusHost && hasStatus && createPortal(
-            <div data-lane-order-status className="px-1 pt-0.5 flex flex-col gap-1 text-xs text-fg-secondary">
-              {sort && <div className="flex flex-wrap items-center gap-2">{besideSpan}{resetButton}</div>}
+            <div data-lane-order-status className="pt-0.5 flex flex-col gap-1 text-xs text-fg-secondary">
               {otherLines}
               {moreButton}
             </div>,
@@ -394,7 +385,6 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           <div className="flex flex-wrap items-center gap-2">
             {triggerEl}
             {besideSpan}
-            {resetButton}
           </div>
           {otherLines}
         </>

@@ -519,10 +519,10 @@ test.describe('board phone layout', () => {
     await routeBoard(page, { ...BOARD_FULL, labels } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}?f_labels=${labels.map((l) => l.id).join(',')}`)
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible({ timeout: 10_000 })
-    // The count is its own line under the toolbar, whether the bar is open or hidden.
-    const count = page.getByTestId('filters-result-count')
-    await expect(count).toHaveText(/^0 of \d+ cards$/)
-    const toolbar = (await page.locator('nav').filter({ has: page.getByRole('button', { name: /^Filters/ }) }).first().boundingBox())!
+    // The count ends the "Your view" line under the toolbar row (#2711), whether the bar is open or hidden.
+    const count = page.getByTestId('your-view-reasons')
+    await expect(count).toHaveText(/^1 filter · 0 of \d+ cards$/)
+    const toolbar = (await page.getByTestId('board-controls').boundingBox())!
     expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
     const bar = page.getByRole('search', { name: 'Board filters' })
     if (!(await bar.isVisible())) await page.keyboard.press('/')

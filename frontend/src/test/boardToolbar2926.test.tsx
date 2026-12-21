@@ -175,7 +175,7 @@ function LanesHarness({ notice }: { notice?: boolean }) {
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: defs, cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   return (
     <>
-      <LaneOrderControl variant="toolbar" statusHost={host} state={state} lanes={lanes} isAdmin={false} hiddenLaneCount={0}
+      <LaneOrderControl variant="toolbar" statusHost={host} state={state} lanes={lanes} isAdmin={false}
         filterNotice={notice ? { text: '1 lane stopped matching', onEdit: () => {}, onDismiss: () => {} } : null} />
       <div ref={setHost} data-testid="host" />
     </>
@@ -188,7 +188,7 @@ describe('LaneOrderControl toolbar variant (#2926)', () => {
     expect(laneOrderToolbarLabel('Lanes: Sorted by Priority ↓', true)).toBe('Lanes (only you): Sorted by Priority ↓')
   })
 
-  it('board order: shared label, the warning opens the menu, and no status line', async () => {
+  it('board order: shared label, the warning opens the menu, and no status line of its own (#2711)', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={['/b/1']}><LanesHarness /></MemoryRouter>)
     const trigger = screen.getByRole('button', { name: 'Lanes (shared): Board order, everyone on this board sees this order. Change lane order' })
@@ -198,14 +198,12 @@ describe('LaneOrderControl toolbar variant (#2926)', () => {
     await user.click(trigger)
     const dialog = screen.getByRole('dialog', { name: 'Lane order' })
     expect(dialog).toHaveAccessibleDescription('Everyone on this board sees this order.')
-    // A personal sort: the label and the status line under the toolbar say so.
+    // A personal sort: the label says so. The line under the toolbar is BoardView's "Your view" (#2711), not this control's.
     await user.click(within(dialog).getByRole('radio', { name: 'Priority' }))
     expect(within(dialog).getByText('Only you see this sort. It is not saved as the board order.')).toBeInTheDocument()
     const personal = screen.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority, Critical to Low\..*not saved as board order\. Change lane order$/ })
     expect(personal).toHaveTextContent('Lanes (only you): Sorted by Priority ↓')
-    const host = screen.getByTestId('host')
-    expect(within(host).getByText('Not saved as board order. Only you see this sort.')).toBeInTheDocument()
-    expect(within(host).getByRole('button', { name: 'Reset to board order' })).toBeInTheDocument()
+    expect(screen.getByTestId('host')).toBeEmptyDOMElement()
   })
 
   it('a lane-filter notice renders into the status host', () => {

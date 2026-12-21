@@ -25,12 +25,12 @@ function Probe() {
   return <span data-testid="search">{loc.search}</span>
 }
 
-function Harness({ defs = [field(7, 'Priority')], isAdmin = false, hidden = 0 }: { defs?: SwimlaneCustomFieldDefinition[]; isAdmin?: boolean; hidden?: number }) {
+function Harness({ defs = [field(7, 'Priority')], isAdmin = false }: { defs?: SwimlaneCustomFieldDefinition[]; isAdmin?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: defs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   return (
     <>
-      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden} />
+      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} />
       <ol aria-label="order">{state.ordered.map((l) => <li key={l.id}>{l.name}</li>)}</ol>
       {state.sort && <LaneSortBandSlot lane={lanes[2]} value={null} pinned={state.sort.pins.includes(3)} onTogglePin={() => state.togglePin(lanes[2])} />}
       <Probe />
@@ -65,7 +65,10 @@ describe('LaneOrderControl (#2698)', () => {
     expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])
     expect(search()).toBe('?view=board&lsort=f%3A7')
     expect(screen.getByRole('button', { name: /^Lanes: Sorted by Priority, Critical to Low\. Lanes with no value last\. Change lane order$/ })).toHaveTextContent('Lanes: Sorted by Priority ↓')
-    expect(screen.getByText('Not saved as board order. Only you see this sort.')).toBeInTheDocument()
+    // #2711: "Your view" (BoardView's line) says it now; the popover still explains it.
+    expect(screen.queryByText(/Not saved as board order/)).toBeNull()
+    expect(screen.queryByText('Everyone sees this order.')).toBeNull()
+    expect(within(dialog).getByText(/^Only you see this sort\. It stays on when you reload\./)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Lanes sorted by Priority, Critical → Low. Only you see this sort.'))
 
     await user.click(within(dialog).getByRole('radio', { name: 'Low → Critical' }))
@@ -76,7 +79,7 @@ describe('LaneOrderControl (#2698)', () => {
     expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo'])
     expect(screen.getByRole('button', { name: /^Lanes: Sorted by/ })).toHaveTextContent('Lanes: Sorted by Priority ↑ +1')
 
-    await user.click(screen.getByRole('button', { name: 'Reset to board order' }))
+    await user.click(within(dialog).getByRole('radio', { name: /^Board order/ }))
     expect(search()).toBe('?view=board')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Showing the board order.'))
     expect(order()).toEqual(['Alpha', 'Bravo', 'Charlie'])
@@ -188,16 +191,6 @@ describe('LaneOrderControl (#2698)', () => {
     view.rerender(<MemoryRouter><Harness defs={[]} /></MemoryRouter>)
     expect(screen.getByText('The field "Priority" was deleted, so your sort was turned off. Lanes are in board order.')).toBeInTheDocument()
     expect(order()).toEqual(['Alpha', 'Bravo', 'Charlie'])
-  })
-
-  it('says how many lanes the lane filters hide', () => {
-    renderAt('/b/1?lsort=name', { hidden: 1 })
-    expect(screen.getByText('Sorting 2 of 3 lanes. 1 is hidden by lane filters.')).toBeInTheDocument()
-  })
-
-  it('says "are hidden" when more than one lane is hidden', () => {
-    renderAt('/b/1?lsort=name', { hidden: 2 })
-    expect(screen.getByText('Sorting 1 of 3 lanes. 2 are hidden by lane filters.')).toBeInTheDocument()
   })
 
   it('collapses more than 8 fields into a keyboard-operable searchable picker', async () => {

@@ -106,7 +106,7 @@ import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, viewMovedText } from "./movedHereText";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
-import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { formatFrozenTime, laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
 /** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
@@ -115,14 +115,15 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, serverLaneSortValues, wholeLaneSortKeys, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, parseLaneSortParams, serverLaneSortValues, wholeLaneSortKeys, writeLaneSortParams, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
 import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
-import { useFilterUndo } from "../../hooks/useFilterUndo";
+import { useFilterUndo, type BoardViewParams } from "../../hooks/useFilterUndo";
+import { describeBoardView, hasFilterParams, linkedView } from "../../utils/boardViewDiff";
+import YourViewIndicator, { LinkedViewAnnouncer } from "./YourViewIndicator";
 import { useAppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
-import FilterResultCount from "./FilterResultCount";
 import FilterBarReveal from "./FilterBarReveal";
 import FilterChipEditor, { type ChipEditorRequest } from "./FilterChipEditor";
 import { addedValues, recordRecent } from "../../utils/filterRecent";
@@ -198,7 +199,7 @@ import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
-import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter } from "../../utils/showChips";
+import { parseShowChips, writeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter } from "../../utils/showChips";
 import { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
 import LanesMenu from "./LanesMenu";
@@ -2138,7 +2139,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const joins = { ...(fJoin === "or" ? { cardJoin: "or" as const } : {}), ...(fLabelJoin === "or" ? { labelJoin: "or" as const } : {}) };
     // f_join alone is not a filter: custom-field filters never travel in the URL, so letting it count
     // would replace every stored filter with an empty set on reload.
-    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null || fSub !== null || fTracks !== null;
+    const hasUrlFilters = hasFilterParams(searchParams);
     if (!hasUrlFilters) return fJoin === "or" || fLabelJoin === "or" ? { ...persistedFilters, ...joins } : persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
@@ -2196,8 +2197,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const effectiveFiltersRef = useRef(filters);
 
   // Sync filter changes to both localStorage and URL params.
-  // `toView` switches tab in the same URL update: a second setSearchParams in one tick would overwrite this one.
-  const setFilters = useCallback((next: typeof filters, toView?: "board") => {
+  // `toView` switches tab, and `alsoView` (#2711) sets the sort and the quick filters, in the same URL update: a
+  // second setSearchParams in one tick would overwrite this one.
+  const setFilters = useCallback((next: typeof filters, toView?: "board", alsoView?: BoardViewParams) => {
     setPersistedFilters(next);
     setFiltersState(next);
     setSearchParams((prev) => {
@@ -2250,6 +2252,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_sub");
       if (next.trackStates?.length) prev.set("f_tracks", next.trackStates.join(","));
       else prev.delete("f_tracks");
+      if (alsoView) {
+        writeLaneSortParams(prev, alsoView.sort);
+        // Children mode shares the `show` param and has no quick filters: an Undo pressed there leaves the mode alone.
+        if (prev.get("show") !== "children") writeShowChips(prev, alsoView.showChips);
+      }
       if (toView) {
         prev.set("view", toView);
         clearAnalyticsParams(prev);
@@ -3379,12 +3386,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [controlsRowEl, setControlsRowEl] = useState<HTMLDivElement | null>(null);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
   const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
-    setSearchParams((prev) => {
-      const value = serializeShowChips(next);
-      if (value === null) { if (prev.get("show") !== "children") prev.delete("show"); }
-      else prev.set("show", value);
-      return prev;
-    }, { replace: true });
+    setSearchParams((prev) => writeShowChips(prev, next), { replace: true });
   }, [setSearchParams]);
   // #3056: "Show stale cards" turns the Stale chip on beside whichever Show chips are already on (several can be).
   const showStaleChip = useCallback(() => {
@@ -3956,10 +3958,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   const noCardMatch = !allLanesFilteredOut && board.cards.length > 0 && filteredCardIds !== null && filteredCardIds.size === 0;
   const activeFilterCount = countActiveFilters(effectiveFilters);
+  // #2711 — the sort as the URL names it, not as this board resolves it: Undo restores the link's own params.
+  const viewParams = useMemo<BoardViewParams>(() => ({ sort: parseLaneSortParams(searchParams), showChips }), [searchParams, showChips]);
+  const setFiltersAndView = useCallback((next: typeof filters, alsoView?: BoardViewParams) => setFilters(next, undefined, alsoView), [setFilters]);
   // #2696 — one undo toast for every clear or removal (bar chips and Clear all, the panel, Show all cards).
   const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
-    filters, setFilters, activeFilterId: appliedFilterId, setActiveFilterId: setAppliedFilterId, notify: notifyToast, dismiss: dismissToast,
+    filters, setFilters: setFiltersAndView, view: viewParams,
+    activeFilterId: appliedFilterId, setActiveFilterId: setAppliedFilterId, notify: notifyToast, dismiss: dismissToast,
   });
+  // #2711 — "Opened from a link" is decided by the visit's first render and dropped at the first change of the view.
+  const [linked] = useState(() => linkedView(searchParams, location));
+  const viewSignature = JSON.stringify([laneSort.sort, filters, showChips, staleColumnId]);
+  const [firstViewSignature] = useState(viewSignature);
+  const [viewChanged, setViewChanged] = useState(false);
+  if (!viewChanged && viewSignature !== firstViewSignature) setViewChanged(true);
   // A matrix toolbar chip's remove and the matrix's Clear filters take the Filter bar's undo path (#2696).
   const setMatrixDimensionFilter = useCallback((fieldId: number, next: MatrixDimensionFilter, undoMessage?: string) => {
     const nextFilters = setDimensionKeys(filters, fieldId, next);
@@ -4073,10 +4085,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     changeWithUndo(
       filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
       `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
+      { view: { showChips: [] } },
     );
-    setShowChips([]);
     setTimeout(() => focusTarget()?.focus(), 0);
-  }, [changeWithUndo, effectiveFilters, setShowChips, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, filters.laneFilter]);
   // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
   // desktop or, since #3126, a phone), else the first quick filter, else the board, never <body>.
   const showAllCards = useCallback(() => clearCardFilters(() =>
@@ -4887,10 +4899,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   const activeCount = countActiveFilters(effectiveFilters);
   // #2696 — "N of M cards" while a filter is active. Beside the Filters button on a desktop; on a phone it is its
-  // own line under the toolbar (#2697), with the filter bar open or hidden.
-  const filterResultCount = activeCount > 0 && panelFilteredCardIds !== null
+  // "Your view" line under the toolbar ends with it (#2697, #2711), with the filter bar open or hidden.
+  const filterResultCount = useMemo(() => (activeCount > 0 && panelFilteredCardIds !== null
     ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length }
-    : null;
+    : null), [activeCount, panelFilteredCardIds, board.cards]);
 
   const hiddenCount = panelFilteredCardIds !== null
     ? board.cards.filter((c) => !c.archived_at).length - panelFilteredCardIds.size
@@ -5003,6 +5015,45 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // EVERY view branch below. Always mounted so the text swap is announced.
   // The Lanes control (#2698) also owns the lane-filter notice's visible copy, so a phone shows one status line (#2702).
   const laneOrderShown = view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 1;
+  // #2711 — the one line that says this viewer's board differs from the shared one, and why. Children mode ignores
+  // sort and filters; Matrix draws no quick filters, so they (and the stale chip) hide nothing there.
+  const yourViewShown = view === "board" && !childrenMode;
+  const staleColumnName = matrixMode ? null : staleColumn?.name ?? null;
+  const viewFrozenAt = laneSort.sort ? liveLanes.frozenAt : null;
+  const yourView = useMemo(() => (yourViewShown ? describeBoardView({
+    sort: laneSort.sort,
+    sortOptions: laneSort.options,
+    frozenTime: viewFrozenAt ? formatFrozenTime(viewFrozenAt) : null,
+    filters: effectiveFilters,
+    savedFilter: appliedFilter,
+    quickFilters: matrixMode ? [] : showChips,
+    staleColumnName,
+    phoneCount: isPhone ? filterResultCount : null,
+    linked: viewChanged ? undefined : linked,
+  }) : null), [yourViewShown, laneSort.sort, laneSort.options, viewFrozenAt, effectiveFilters, appliedFilter, matrixMode, showChips, staleColumnName, isPhone, filterResultCount, viewChanged, linked]);
+  const pressedClear = useRef<{ button: HTMLButtonElement; target: "lanes" | "filters" } | null>(null);
+  const clearYourView = (button: HTMLButtonElement) => {
+    if (!yourView) return;
+    pressedClear.current = { button, target: yourView.focusTarget };
+    // "Hide lanes with no matching cards" is a lane setting, not a filter: it stays (#2214).
+    const laneFilter = withHideUnmatched(undefined, filters.laneFilter?.hideUnmatched === true);
+    changeWithUndo(laneFilter ? { ...EMPTY_FILTER, laneFilter } : EMPTY_FILTER, yourView.undoMessage, { view: { sort: null, showChips: [] } });
+    // The stale-column chip is a glance, not part of the view: cleared, and not brought back by Undo.
+    setStaleColumnId(null);
+    laneSort.dismissNotice();
+  };
+  // Clear unmounts its own button once the URL commits, which can be a render later than the filters. Focus then goes
+  // to the control that owns what was cleared, unless the person has already moved on.
+  useEffect(() => {
+    const pressed = pressedClear.current;
+    if (!pressed || pressed.button.isConnected) return;
+    pressedClear.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const lanes = pressed.target === "lanes" ? document.querySelector<HTMLElement>('[data-testid="lanes-menu-trigger"]') : null;
+    if (lanes) lanes.focus();
+    else focusFiltersTrigger();
+  });
+  const yourViewLine = yourView ? <YourViewIndicator view={yourView} onClear={clearYourView} /> : null;
   const cardActionNotice = (
     <div className="sr-only">
       <p role="status" aria-live="polite" aria-atomic="true" data-testid="card-action-status">{cardActionAnnouncement}</p>
@@ -5672,7 +5723,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ) : undefined}
       onFilterByLane={childrenMode ? undefined : () => openLaneFilters()}
       laneOrder={laneOrderShown ? (
-        <LaneOrderControl variant="menu" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        <LaneOrderControl variant="menu" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} viewLine={yourViewLine} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       ) : undefined}
       isAdmin={isAdmin}
       allCollapsed={allLanesCollapsed}
@@ -5859,7 +5910,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   alone) the board-wide controls end the row. */}
               {tierOneRight}
             </div>
-            {/* The lane-order status (the sort notice and Reset) is a line under the row, outside it: inside the
+            {/* The lane-order status ("Your view" and the notices) is a line under the row, outside it: inside the
                 nowrap row it squeezed in beside the controls and pushed give-way steps that never came back (#3123). */}
             <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-3 pb-1.5 empty:hidden" />
           </>
@@ -5887,10 +5938,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {valuesFilterNote ? VALUES_FILTER_NOTE : ""}
         </p>
       )}
-      {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
-      {isPhone && !childrenMode && (filterResultCount || appliedFilter) && (
-        <FilterResultCount as="p" resultCount={filterResultCount} preset={appliedFilter} className="px-3 py-1 bg-surface border-b border-line shrink-0" />
-      )}
+      {/* #2711 — with no Lanes order control to carry it (one lane, or none), "Your view" renders itself under the toolbar. */}
+      {yourViewLine && !laneOrderShown && laneStatusHost && createPortal(<div className="pt-0.5">{yourViewLine}</div>, laneStatusHost)}
+      <LinkedViewAnnouncer text={yourView?.fromLink ? yourView.srText : ""} />
 
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
       {/* #2744 — shown and hidden with a 150ms height animation; Children mode drops it at once. */}
