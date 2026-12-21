@@ -12,11 +12,12 @@ import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
 import { boardColorsInUse } from "../../utils/boardColors";
 import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../api/cards";
-import { plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
+import { activeDueDate, plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
+import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
-import { changedTrackValue, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
@@ -81,7 +82,7 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
-import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
+import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
 import { cardDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
@@ -522,6 +523,18 @@ const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 // Lanes are fixed rows during a lane drag (#2885): no neighbor shifts, the drop line says where the
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
 const fixedRowsStrategy = () => null;
+
+
+/**
+ * #3317: cards per row in a Compact cell, read at keypress time from the cell's grid (as many across as fit, no cap):
+ * the number of tracks in its resolved `grid-template-columns`. 1 when the cell is not drawn.
+ */
+function compactCellAcross(cell: CardNavCell): number {
+  const grid = findBoardCardElement(cell.firstCardId)?.closest<HTMLElement>("[data-compact-grid]");
+  if (!grid) return 1;
+  const tracks = getComputedStyle(grid).gridTemplateColumns.trim();
+  return tracks && tracks !== "none" ? tracks.split(/\s+/).length : 1;
+}
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
@@ -4264,6 +4277,24 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const showSubColumns = viewPrefs.showSubColumns !== false;
   // #3201 — the one first-meet message this visit may show (tour → upgrade line → tips).
   const [phoneColumnId, setPhoneColumnId] = useState<number | null>(null);
+  // #3317: Compact cards that draw a mark (overdue, due soon, stale, needs a new owner) are on screen, so the one-time
+  // note that explains the marks may show. The same reads the card face makes: a Done column or an archived card is
+  // never overdue or due soon, and a planned child's date is inactive (#2371). The phone board ignores the Compact pref
+  // (it draws Expanded faces), so there the note would explain marks that are not on screen, and claiming the visit
+  // would retire it on the account before the viewer ever meets Compact on a desktop.
+  const compactMarksOnScreen = useMemo(() => {
+    if (isPhone || view !== "board" || cardLayout !== "compact") return false;
+    const doneIds = new Set(board.columns.filter((c) => c.is_done).map((c) => c.id));
+    const now = Date.now();
+    return board.cards.some((c) => {
+      if (c.archived_at || hiddenColumnIds.has(c.column) || collapsedColumnIds.has(c.column)) return false;
+      if (filteredCardIds !== null && !filteredCardIds.has(c.id)) return false;
+      if (needsReassignment?.has(c.id)) return true;
+      if (doneIds.has(c.column)) return false;
+      const kind = classifyCardUrgency({ due_date: activeDueDate(c), closed: false, is_stale: false, last_moved_at: null }, now)?.kind;
+      return c.is_stale || kind === "overdue" || kind === "due-soon";
+    });
+  }, [isPhone, view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -4278,6 +4309,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // names the Show as modes, so it is a candidate only where View shows them.
     boardActionsOnScreen: true,
     viewMenuOnScreen: view === "board" && boardLayouts.length > 1,
+    compactMarksOnScreen,
     // #3174: the entry tip only where the header draws the entry marker for this viewer.
     columnRulesShown: columnRules.show,
     entryUnmetByColumn,
@@ -4337,7 +4369,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (e.shiftKey || !BOARD_CARD_NAV_KEYS.has(e.key)) return;
     // Always claimed, even at an edge: otherwise the scroll box would scroll by the same key.
     e.preventDefault();
-    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn, cardLayout === "compact" ? 2 : 1);
+    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn, cardLayout === "compact" ? compactCellAcross : 1);
     if (targetId == null) return;
     const next = findBoardCardElement(targetId);
     if (!next) return;
@@ -5463,6 +5495,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       text={viewMovedText(showAsModes, isPhone)}
                       phone={isPhone}
                       onDismiss={() => firstMeet.retire("moved_view")}
+                    />
+                  ) : firstMeet.message?.kind === "marks" ? (
+                    <MovedHereNote
+                      id="tip_compact_marks"
+                      heading="Card marks"
+                      text={COMPACT_MARKS_TEXT}
+                      phone={isPhone}
+                      onDismiss={() => firstMeet.retire("tip_compact_marks")}
                     />
                   ) : undefined}
                   onOpened={() => { if (movedNoteRef.current?.key === "moved_view") retireNoticeRef.current("moved_view"); }}

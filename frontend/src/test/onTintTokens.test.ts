@@ -278,7 +278,7 @@ describe('warning-action button (#2169)', () => {
 
 // CardItem plus every component it mounts inside the metadata row (nested ones included:
 // MultiSelectChips mounts ChoiceValue). The #1844 import guard below keeps this list complete.
-const CARD_FACE_FILES = ['CardItem', 'CustomFieldLink', 'MultiSelectChips', 'ChoiceValue', 'ExternalRefGlyph', 'AgingCue', 'UrgencyGlyph', 'ThresholdMark', 'TrackChips', 'LockGlyph', 'CardChildrenRollup']
+const CARD_FACE_FILES = ['CardItem', 'CustomFieldLink', 'MultiSelectChips', 'ChoiceValue', 'ExternalRefGlyph', 'AgingCue', 'UrgencyGlyph', 'ThresholdMark', 'TrackChips', 'LockGlyph', 'CardChildrenRollup', 'CardCompactRow']
 // `text-<x>` utilities that are not a color: size, alignment, wrap and overflow.
 const NOT_COLOR_NAMES = new Set([
   'xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl',
@@ -307,7 +307,7 @@ describe('card metadata on an aging tint (#1844)', () => {
   const TINTED = ['warning', 'stale', 'stale2x', 'stale3x'] as const
   // Sibling components CardItem imports that never render inside the row: they are portaled.
   // Plain .ts modules CardItem imports values from: no markup, so no text color to scan (#1104).
-  const NO_MARKUP = ['cardParent', 'childrenRollup', 'rollupLoading', 'HoverEscape'] // cardParent.ts: the hidden-parent copy and the re-read event name; HoverEscape renders null (#3155)
+  const NO_MARKUP = ['cardParent', 'childrenRollup', 'rollupLoading', 'HoverEscape', 'rowDrop'] // cardParent.ts: the hidden-parent copy and the re-read event name; HoverEscape renders null (#3155); rowDrop.ts: the Compact row's drop planner (#3317)
   const PORTALED = ['CardPeekPopover', 'CustomFieldQuickEditPopover', 'CardContextMenu'] // CardContextMenu: type-only import in CardItem; the menu itself is portaled (#2059)
   const themes = [
     ['dark', darkBlock],

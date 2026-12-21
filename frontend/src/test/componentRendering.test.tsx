@@ -323,7 +323,7 @@ describe('CardItem', () => {
     expect(screen.getByText('1/3').closest('.card-aging-meta')).toBeNull()
   })
 
-  it('a compact tinted card scopes its metadata row too', () => {
+  it('a compact card draws no aging tint, so it needs no on-tint scope (#3317, owner decision 2)', () => {
     render(
       <CardItem
         compact
@@ -333,7 +333,8 @@ describe('CardItem', () => {
         stale_warning_pct={50}
       />
     )
-    expect(screen.getByRole('img', { name: 'Blocked by 1 card' }).closest('.card-aging-meta')).not.toBeNull()
+    expect(document.querySelector('.card-aging-meta')).toBeNull()
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent('Blocked by 1 card')
   })
 
   it('a selected untinted card keeps the bg-primary-emphasis/20 fill', () => {

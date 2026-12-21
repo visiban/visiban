@@ -63,9 +63,9 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 describe('CardItem — compact vs expanded rendering', () => {
   // --- Title truncation ---
 
-  it('title uses line-clamp-1 in compact mode', () => {
+  it('title is one truncated line in compact mode (#3317)', () => {
     const { container } = render(<CardItem density="dense" card={makeCard()} compact />)
-    const titleEl = container.querySelector('p.line-clamp-1')
+    const titleEl = container.querySelector('p[data-testid="card-compact-title"].truncate')
     expect(titleEl).toBeInTheDocument()
     expect(titleEl).toHaveTextContent('Test Card Title')
   })
@@ -95,15 +95,16 @@ describe('CardItem — compact vs expanded rendering', () => {
     // The badge sits outside the `!compact` branch on purpose: compact keeps
     // only the universal signals, and "cannot move at all" is one of them.
     render(<CardItem density="comfortable" card={makeCard({ blocker_count: 2 })} compact />)
-    expect(screen.getByLabelText('Blocked by 2 cards')).toBeInTheDocument()
+    // #3317: the glyph is decorative at the row's left edge; its words follow the title.
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent('Blocked by 2 cards')
   })
 
   // --- Padding ---
 
-  it('compact mode applies reduced vertical padding: pt-[7px] (clears the dwell tab) and pb-1.5', () => {
-    const { container } = render(<CardItem density="dense" card={makeCard()} compact />)
-    const inner = container.querySelector('.pt-\\[7px\\].pb-1\\.5')
-    expect(inner).toBeInTheDocument()
+  // #3317: density sets the Compact row height: 36 / 30 / 26 px with the 1 px borders.
+  it.each([['comfortable', 'py-\\[7px\\]'], ['standard', 'py-1'], ['dense', 'py-\\[3px\\]']] as const)('compact %s body padding is %s', (density, cls) => {
+    const { container } = render(<CardItem density={density} card={makeCard()} compact />)
+    expect(container.querySelector(`.px-2.${cls}`)).toBeInTheDocument()
   })
 
   it('expanded mode applies standard vertical padding py-2', () => {
@@ -114,12 +115,13 @@ describe('CardItem — compact vs expanded rendering', () => {
 
   // --- Metadata hidden in compact mode ---
 
-  it('label pills are hidden in compact mode', () => {
+  it('a label is a value slot in compact mode (#3317)', () => {
     const card = makeCard({
       labels: [{ id: 1, uid: 'lbluid000001', name: 'Bug', color: '#EF4444' }],
     })
     render(<CardItem density="dense" card={card} compact />)
-    expect(screen.queryByText('Bug')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-compact-v1')).toHaveTextContent('Bug')
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent('Label: Bug')
   })
 
   it('label pills are shown in expanded mode', () => {
@@ -195,7 +197,7 @@ describe('CardItem — compact vs expanded rendering', () => {
 
   // --- Indicators shown in both modes ---
 
-  it('stale indicator clock emoji is not rendered in compact mode (replaced by overlay)', () => {
+  it('stale indicator clock emoji is not rendered in compact mode (the stale meter replaces it)', () => {
     const card = makeCard({ is_stale: true })
     render(<CardItem density="dense" card={card} compact />)
     expect(screen.queryByTitle('Stale — no movement recently')).not.toBeInTheDocument()
@@ -207,14 +209,14 @@ describe('CardItem — compact vs expanded rendering', () => {
     expect(screen.queryByTitle('Stale — no movement recently')).not.toBeInTheDocument()
   })
 
-  it('aging overlay is shown in compact mode when card is past threshold', () => {
+  it('compact mode draws no aging overlay past the threshold: the stale meter at the left edge carries it (#3317)', () => {
     const fifteenDaysAgo = new Date(Date.now() - 15 * 86_400_000).toISOString()
     const card = makeCard({ last_moved_at: fifteenDaysAgo })
     const { container } = render(
       <CardItem density="dense" card={card} compact staleness_threshold_days={14} stale_warning_pct={50} />
     )
-    const root = container.firstChild as HTMLElement
-    expect(root.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
+    expect(container.querySelector('.pointer-events-none.inset-0.rounded-md')).toBeNull()
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
   })
 
   it('aging overlay is shown in expanded mode when card is past threshold', () => {
@@ -223,8 +225,7 @@ describe('CardItem — compact vs expanded rendering', () => {
     const { container } = render(
       <CardItem density="dense" card={card} compact={false} staleness_threshold_days={14} stale_warning_pct={50} />
     )
-    const root = container.firstChild as HTMLElement
-    expect(root.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
+    expect(container.querySelector('.pointer-events-none.inset-0.rounded-md')).toBeInTheDocument()
   })
 
 
@@ -243,12 +244,14 @@ describe('CardItem — compact vs expanded rendering', () => {
       },
     })
     render(<CardItem density="dense" card={card} compact />)
-    // #2906: the compact layout shows the owner's initials as text, last in the one row.
-    const owner = screen.getByTestId('card-owner-initials')
-    expect(owner).toHaveTextContent('JDAssigned to Jane Doe')
+    // #3317 (owner decision 4): the 18 px avatar replaces #2906's text initials, last on the row's line.
+    const owner = screen.getByTestId('card-owner')
+    expect(owner).toHaveTextContent(/, Assigned to Jane Doe$/)
     expect(owner).toHaveAttribute('title', 'Jane Doe')
-    expect(screen.getByTestId('card-compact-row').lastElementChild?.lastElementChild).toBe(owner)
-    expect(screen.queryByTestId('avatar')).not.toBeInTheDocument()
+    expect(owner).toHaveAttribute('data-drop-fixed')
+    // The last child is the line break; the owner is the last item drawn on the line.
+    expect(screen.getByTestId('card-compact-row').lastElementChild?.previousElementSibling).toBe(owner)
+    expect(screen.queryByTestId('card-owner-initials')).not.toBeInTheDocument()
   })
 
   it('compact layout keeps the unassigned marker last in the row (#2906)', () => {

@@ -135,11 +135,11 @@ describe('CardItem — calm face (#2272)', () => {
 
   it('leads the compact layout with the glyph and the short word, in the one row (#2906)', () => {
     const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" compact />)
-    const line = screen.getByTestId('card-status-line')
-    expect(screen.getByTestId('card-compact-row')).toContainElement(line)
-    expect(line).toHaveAttribute('data-status-kind', 'overdue')
+    // #3317: the glyph leads the row, before the title; the short word follows the title.
+    const row = screen.getByTestId('card-compact-row')
+    expect(row.firstElementChild).toBe(screen.getByTestId('card-compact-signal-glyph'))
     // The short form, not the dated sentence: the compact row has no room for "Overdue Dec 2".
-    expect(line.textContent).toMatch(/^Overdue$/)
+    expect(screen.getByTestId('card-compact-signal-word').textContent).toMatch(/^Overdue$/)
     // Never resting on border color alone (#2272): the flag is drawn.
     expect(container.querySelector('svg[data-testid="urgency-glyph-overdue"]')).not.toBeNull()
   })

@@ -147,6 +147,33 @@ describe('boardCardNavTarget (#3139)', () => {
     expect(nav(11, 'End')).toBe(15)
   })
 
+  it('in the compact layout asks each cell how many sit across, at keypress time (#3317)', () => {
+    //            col 10 (3 across)   col 20 (1 across)
+    // lane 1:    11 12 13            21
+    //            14 15               22
+    // lane 2:    16 17
+    const cs = [
+      ...[11, 12, 13, 14, 15].map((id, i) => card(id, 10, 1, i)),
+      card(16, 10, 2, 0), card(17, 10, 2, 1),
+      ...[21, 22].map((id, i) => card(id, 20, 1, i)),
+    ]
+    const asked: number[] = []
+    const across = (cell: { column: number; firstCardId: number }) => { asked.push(cell.firstCardId); return cell.column === 10 ? 3 : 1 }
+    const nav = (id: number, key: BoardCardNavKey) => boardCardNavTarget(cs, columns, lanes, { id }, key, null, none, across)
+    expect(nav(11, 'ArrowRight')).toBe(12)
+    expect(nav(13, 'ArrowRight')).toBe(21) // row 0 of a one-across cell
+    expect(nav(15, 'ArrowRight')).toBe(22)
+    expect(nav(11, 'ArrowDown')).toBe(14)
+    expect(nav(13, 'ArrowDown')).toBe(15) // a short last row below: its last card
+    expect(nav(15, 'ArrowDown')).toBe(17) // into the next lane, same place in the row
+    expect(nav(16, 'ArrowUp')).toBe(14) // the last row of the cell above
+    expect(nav(21, 'ArrowLeft')).toBe(13) // the right card of the row going left
+    expect(nav(21, 'ArrowDown')).toBe(22)
+    expect(asked).toContain(11)
+    // A cell that reports nothing counts as one across.
+    expect(boardCardNavTarget(cs, columns, lanes, { id: 11 }, 'ArrowDown', null, none, () => 0)).toBe(12)
+  })
+
   it('has no target for a card it cannot place (absent input)', () => {
     expect(go(404, 'ArrowDown')).toBeNull()
     expect(go(1, 'ArrowDown', { drawn: { ...none, collapsedColumnIds: new Set([10]) } })).toBeNull()

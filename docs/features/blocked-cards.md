@@ -46,7 +46,7 @@ The API takes an optional `category` on `POST .../cards/{id}/block/` and changes
 
 ## On the board
 
-A blocked card shows the blocked glyph (a filled circle with a bar) first in its metadata row, at every card density and in the compact layout, so blocked work stands out while you scan a column:
+A blocked card shows the blocked glyph (a filled circle with a bar) first in its metadata row at every card density, and at the card's left edge before the title in the compact layout, so blocked work stands out while you scan a column:
 
 | Card is | Card face shows | Border |
 |---|---|---|

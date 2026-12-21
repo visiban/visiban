@@ -12,8 +12,9 @@ import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "./stages";
  * hidden or collapsed lanes have no face on the board, so no key lands on them. Inside a
  * cell, cards are in `position` order (the order the cell renders them).
  *
- * Each cell lays its cards out `across` to a row: 1 in the standard layout, 2 in the compact
- * layout (BoardCell's `grid-cols-2`, in every stack, sub-columns included). The keys follow
+ * Each cell lays its cards out `across` to a row: 1 in the standard layout, and in the compact
+ * layout as many as the cell's grid has tracks at the density's card width (`compactGrid.ts`; each cell and each
+ * sub-column counts its own). The keys follow
  * what is on screen:
  * - ↑ / ↓: the card above or below in the same stack, crossing into the same stack of the
  *   previous or next drawn lane (at the same place in its row). They never change column, so
@@ -30,6 +31,9 @@ export type BoardCardNavKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRigh
 
 export const BOARD_CARD_NAV_KEYS: ReadonlySet<string> = new Set<BoardCardNavKey>(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
 
+/** A cell, as `boardCardNavTarget` asks for its cards-per-row count. */
+export interface CardNavCell { column: number; sub: number; lane: number | null; firstCardId: number }
+
 export function boardCardNavTarget(
   cards: readonly Card[],
   columns: readonly Pick<Column, "id" | "position" | "sub_columns">[],
@@ -39,8 +43,11 @@ export function boardCardNavTarget(
   key: BoardCardNavKey,
   visible: ReadonlySet<number> | null = null,
   drawn: CardStepDrawn | null = null,
-  /** Cards per row in a cell: 2 in the compact layout, else 1. */
-  across: 1 | 2 = 1,
+  /**
+   * Cards per row in a cell: 1 in the expanded layout. In the compact layout a cell fits as many as its width allows
+   * (#3317), so it may differ per cell: a function is asked per cell, with the cell's first card, at keypress time.
+   */
+  across: number | ((cell: CardNavCell) => number) = 1,
 ): number | null {
   const showSub = drawn?.showSubColumns ?? true;
   // Stacks, left to right.
@@ -86,28 +93,35 @@ export function boardCardNavTarget(
   const at = cell.findIndex((c) => c.id === me.id);
   if (at < 0) return null;
 
-  const row = Math.floor(at / across);
-  const col = at % across;
+  const acrossOf = (si2: number, li2: number): number => {
+    if (typeof across === "number") return Math.max(1, across);
+    const list = cells.get(cellKey(si2, li2));
+    if (!list?.length) return 1;
+    return Math.max(1, across({ column: stacks[si2].column, sub: stacks[si2].sub, lane: laneKeys[li2], firstCardId: list[0].id }) || 1);
+  };
+  const n = acrossOf(si, li);
+  const row = Math.floor(at / n);
+  const col = at % n;
   const clamp = (list: Card[], i: number) => list[Math.min(i, list.length - 1)].id;
   switch (key) {
     case "Home": return cell[0].id === me.id ? null : cell[0].id;
     case "End": return cell[cell.length - 1].id === me.id ? null : cell[cell.length - 1].id;
     case "ArrowUp": {
-      if (at - across >= 0) return cell[at - across].id;
+      if (at - n >= 0) return cell[at - n].id;
       for (let l = li - 1; l >= 0; l--) {
         const above = cells.get(cellKey(si, l));
         // The last row of the cell above, same place in the row.
-        if (above?.length) return clamp(above, Math.floor((above.length - 1) / across) * across + col);
+        if (above?.length) { const m = acrossOf(si, l); return clamp(above, Math.floor((above.length - 1) / m) * m + Math.min(col, m - 1)); }
       }
       return null;
     }
     case "ArrowDown": {
-      if (at + across < cell.length) return cell[at + across].id;
+      if (at + n < cell.length) return cell[at + n].id;
       // A short last row below: its last card.
-      if (Math.floor((cell.length - 1) / across) > row) return cell[cell.length - 1].id;
+      if (Math.floor((cell.length - 1) / n) > row) return cell[cell.length - 1].id;
       for (let l = li + 1; l < laneKeys.length; l++) {
         const below = cells.get(cellKey(si, l));
-        if (below?.length) return clamp(below, col);
+        if (below?.length) return clamp(below, Math.min(col, acrossOf(si, l) - 1));
       }
       return null;
     }
@@ -115,11 +129,11 @@ export function boardCardNavTarget(
     case "ArrowRight": {
       const step = key === "ArrowLeft" ? -1 : 1;
       const beside = at + step;
-      if (across > 1 && col + step >= 0 && col + step < across && beside >= 0 && beside < cell.length) return cell[beside].id;
+      if (n > 1 && col + step >= 0 && col + step < n && beside >= 0 && beside < cell.length) return cell[beside].id;
       for (let s = si + step; s >= 0 && s < stacks.length; s += step) {
         const side = cells.get(cellKey(s, li));
         // Same row, on the side nearest the card: the left card of the row going right, the right one going left.
-        if (side?.length) return clamp(side, row * across + (step > 0 ? 0 : across - 1));
+        if (side?.length) { const m = acrossOf(s, li); return clamp(side, row * m + (step > 0 ? 0 : m - 1)); }
       }
       return null;
     }

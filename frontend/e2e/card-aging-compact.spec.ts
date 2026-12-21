@@ -74,25 +74,32 @@ async function expectNoHeightChange(stale: Locator, fresh: Locator) {
 test.describe('card aging cue where no stale status line is shown', () => {
   test('compact cards show the stage glyph without growing the title line', async ({ page }) => {
     await openBoard(page, { compact: true, density: 'comfortable' })
-    const fresh = titleOf(page, CARD.title)
-    const severe = titleOf(page, CARD_STALE.title)
-    const aging = titleOf(page, CARD_STALE_1X.title)
-    const warning = titleOf(page, CARD_WARNING.title)
-    await expect(severe).toBeVisible({ timeout: 10_000 })
+    // #3317: the meter is a decorative glyph at the Compact row's left edge (aria-hidden wrapper); its words are
+    // sr-only after the title. So find it by its aria-label inside the glyph slot, and read the row's text.
+    const card = (title: string) => page.locator('[data-card-id]').filter({ hasText: title }).first()
+    const glyph = (title: string) => card(title).locator('[data-testid="card-compact-signal-glyph"] svg[data-aging-cue]')
+    const row = (title: string) => card(title).getByTestId('card-compact-row')
+    await expect(row(CARD_STALE.title)).toBeVisible({ timeout: 10_000 })
 
     // CARD_STALE last moved 2026-04-01 against a 7-day threshold: far past 3x.
-    await expect(severe.getByRole('img', { name: /^Stale: \d+ days in / })).toBeVisible()
-    await expect(aging.getByRole('img', { name: /^Stale: 10 days in / })).toBeVisible()
+    await expect(glyph(CARD_STALE.title)).toHaveAttribute('aria-label', /^Stale: \d+ days in /)
+    await expect(glyph(CARD_STALE_1X.title)).toHaveAttribute('aria-label', /^Stale: 10 days in /)
+    await expect(row(CARD_STALE.title)).toContainText(/Stale: \d+ days in /)
     // Compact has no status line; the glyph is the at-a-glance cue.
     await expect(page.getByTestId('card-status-line')).toHaveCount(0)
-    await expect(fresh.locator('svg[data-aging-cue]')).toHaveCount(0)
+    await expect(card(CARD.title).locator('svg[data-aging-cue]')).toHaveCount(0)
 
-    await expect(warning.getByRole('img', { name: WARNING_CUE_NAME })).toBeVisible()
-    await expect(warning.locator('svg[data-aging-cue="warning"] rect[fill="none"]')).toHaveCount(1)
+    await expect(glyph(CARD_WARNING.title)).toHaveAttribute('aria-label', WARNING_CUE_NAME)
+    await expect(card(CARD_WARNING.title).locator('svg[data-aging-cue="warning"] rect[fill="none"]')).toHaveCount(1)
 
-    await expectNoHeightChange(severe, fresh)
-    await expectNoHeightChange(aging, fresh)
-    await expectNoHeightChange(warning, fresh)
+    // The glyph sits in the row's one line: a stale row is as tall as a fresh one, and so is its title.
+    for (const t of [CARD_STALE.title, CARD_STALE_1X.title, CARD_WARNING.title]) {
+      await expectNoHeightChange(card(t).getByTestId('card-compact-title'), card(CARD.title).getByTestId('card-compact-title'))
+      const [stale, fresh] = [await row(t).boundingBox(), await row(CARD.title).boundingBox()]
+      expect(stale!.height).toBeCloseTo(fresh!.height, 1)
+      const g = await glyph(t).boundingBox()
+      expect(g!.height).toBeLessThanOrEqual(stale!.height + 0.5)
+    }
   })
 
   test('non-compact dense cards show the stage glyph without growing the title line', async ({ page }) => {

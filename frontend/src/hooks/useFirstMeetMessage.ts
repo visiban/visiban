@@ -15,6 +15,10 @@ import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../ut
  * - Then a "Moved here" note (#3127), every role: Board actions (`moved_board_actions`) first, and View
  *   (`moved_view`) only once that one is dismissed, so on a later visit. Each is a candidate only while its trigger
  *   is on screen (`boardActionsOnScreen`, `viewMenuOnScreen`), so a note that cannot be drawn never claims the visit.
+ * - Then the "Marks on compact cards" note (#3317, `tip_compact_marks`), every role, on the View trigger, while
+ *   Compact cards that draw a mark (overdue, due soon, stale, needs a new owner) are on screen
+ *   (`compactMarksOnScreen`). It is for new accounts too, so it is not an upgrade key, and it shows once per viewer:
+ *   the visit that claims it retires it on the account (it stays up for that visit until Got it / Esc).
  * - Then a first-meet tip (sub-columns, tracks, entry requirements), in that order.
  * - A visit is this tab's session (sessionStorage). The first message shown claims the visit; it stays until it
  *   is dismissed or used, and after that nothing else shows until the next visit. Tips never queue behind each
@@ -34,10 +38,17 @@ import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../ut
 export type TipKey = "tip_sub_columns" | "tip_tracks" | "tip_entry_requirements";
 type UpgradeKey = "upgrade_line" | "upgrade_line_admin";
 export type MovedKey = "moved_board_actions" | "moved_view";
+/** #3317: the one-time note that explains the marks on Compact cards. */
+export type MarksKey = "tip_compact_marks";
+
+/** #3317: the note's words (US English; the owner's copy, exact). */
+export const COMPACT_MARKS_TEXT =
+  "Marks on compact cards: a filled flag is overdue, an outlined flag is due soon, bars are stale, and ⇄ means the card needs a new owner. Press and hold, or hover, a card for details.";
 
 export type FirstMeetMessage =
   | { kind: "upgrade"; key: UpgradeKey }
   | { kind: "moved"; key: MovedKey }
+  | { kind: "marks"; key: MarksKey }
   | { kind: "tip"; key: TipKey; columnId: number; text: string };
 
 /**
@@ -176,6 +187,8 @@ export interface FirstMeetInput {
   boardActionsOnScreen?: boolean;
   /** #3127: the View trigger with Show as is drawn, so its "Moved here" note can be. Omitted: no note. */
   viewMenuOnScreen?: boolean;
+  /** #3317: Compact cards that draw a mark are on screen, under a drawn View trigger. Omitted: no note. */
+  compactMarksOnScreen?: boolean;
   /** #3174: whether this viewer sees column rules (`useColumnRulesSwitch().show`); absent reads as off. */
   columnRulesShown?: boolean;
   /** #3174: cards failing each column's entry requirements (BoardView `entryUnmetByColumn`). */
@@ -204,6 +217,7 @@ export function pickFirstMeetMessage(input: FirstMeetInput): FirstMeetMessage | 
   } else if (!dismissed.has("moved_view") && input.viewMenuOnScreen) {
     candidates.push({ kind: "moved", key: "moved_view" });
   }
+  if (input.compactMarksOnScreen && !dismissed.has("tip_compact_marks")) candidates.push({ kind: "marks", key: "tip_compact_marks" });
   if (role === "member" || role === "collaborator") {
     const tip = input.onlyColumnId === null ? null : pickTip(board, dismissed, input);
     if (tip) candidates.push(tip);
@@ -235,10 +249,11 @@ export function useFirstMeetMessage(args: {
   onlyColumnId?: number | null;
   boardActionsOnScreen?: boolean;
   viewMenuOnScreen?: boolean;
+  compactMarksOnScreen?: boolean;
   columnRulesShown?: boolean;
   entryUnmetByColumn?: ReadonlyMap<number, number>;
 }): UseFirstMeetMessage {
-  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn } = args;
+  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn } = args;
   const tourRunning = useOnboardingTourRunning();
   const userId = currentUser?.id ?? null;
   const [visit, setVisit] = useState<VisitState>(() => (userId === null ? {} : readVisit(userId)));
@@ -271,8 +286,8 @@ export function useFirstMeetMessage(args: {
 
   const message = useMemo(() => pickFirstMeetMessage({
     board, user: currentUser, role, tourRunning, visit, localDismissed: hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
-    boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn,
-  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, columnRulesShown, entryUnmetByColumn]);
+    boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn,
+  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn]);
 
   // The first message on screen claims the visit.
   useEffect(() => {
@@ -286,6 +301,9 @@ export function useFirstMeetMessage(args: {
       // the cap, does not show the note, and retries the write (`spentMoved`), so there is no third showing.
       dismissNotice(message.key).catch(() => { /* the next visit retries (spentMoved) */ });
     }
+    // #3317: the marks note shows once per viewer. The claiming visit retires it on the account only (same reason as
+    // the reminder above: it stays up for this visit). A failed write leaves it for one more visit, never a loop.
+    if (message.kind === "marks" && !demoMode) dismissNotice(message.key).catch(() => { /* shown again next visit */ });
     const next = { ...visit, shown: message.key };
     writeVisit(userId, next);
     setVisit(next);

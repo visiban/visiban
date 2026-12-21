@@ -57,9 +57,10 @@ describe('CardItem — blocked indicator (#1149)', () => {
 
   it('renders in the compact layout too, as the short word with the full label in its name (#2906)', () => {
     render(<CardItem card={makeCard(manual)} density="standard" compact />)
-    const ind = screen.getByTestId('card-blocked-indicator')
-    expect(ind).toHaveTextContent(/^Blocked$/)
-    expect(ind.getAttribute('aria-label')).toBeTruthy()
+    // #3317: the glyph leads the Compact row; the short word follows the title and the full label is in the name.
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
+    expect(screen.getByTestId('card-compact-signal-word')).toHaveTextContent(/^Blocked$/)
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent(/, Blocked/)
   })
 
   it('still shows Blocked on the face with the Relations section off (#2891)', () => {

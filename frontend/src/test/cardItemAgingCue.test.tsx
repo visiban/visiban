@@ -54,6 +54,15 @@ function renderAged(idle: number, cardOverrides: Partial<Card> = {}, opts: Rende
 }
 
 const cue = (container: HTMLElement) => container.querySelector('svg[data-aging-cue]')
+// #3317: in Compact the meter is a decorative glyph at the row's left edge (aria-hidden); its words follow the title.
+const labelled = (name: string | RegExp) => {
+  const el = Array.from(document.querySelectorAll('[aria-label]')).find((e) => {
+    const l = e.getAttribute('aria-label') ?? ''
+    return typeof name === 'string' ? l === name : name.test(l)
+  })
+  if (!el) throw new Error(`nothing labelled ${String(name)}`)
+  return el
+}
 const solidBars = (svg: Element) => svg.querySelectorAll('rect[fill="currentColor"]:not([opacity])').length
 const hollowBars = (svg: Element) => svg.querySelectorAll('rect[fill="none"][stroke="currentColor"]')
 
@@ -76,21 +85,23 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
     [45.5, 'stale3x', 3, 'text-danger-on-tint', 'Stale 45d'],
   ])('compact dense card idle %sd shows the %s meter', (idle, stage, bars, tone, label) => {
     const { container } = renderAged(idle)
-    const svg = screen.getByRole('img', { name: label })
+    const svg = labelled(label)
     expect(svg).toHaveAttribute('data-aging-cue', stage)
     expect(solidBars(svg)).toBe(bars)
     expect(svg.querySelectorAll('rect')).toHaveLength(3)
     expect(svg.getAttribute('class')).toContain(tone)
-    // First child of the title paragraph: shares the title's line box.
-    const title = screen.getByText('Aging cue card')
-    expect(title.tagName).toBe('P')
-    expect(title.firstElementChild).toBe(svg)
+    // #3317: the meter leads the Compact row (before the title), and its words follow the title in the name.
+    expect(screen.getByTestId('card-compact-signal-glyph').firstElementChild).toBe(svg)
+    expect(screen.getByTestId('card-compact-row').firstElementChild).toBe(screen.getByTestId('card-compact-signal-glyph'))
+    const rowText = screen.getByTestId('card-compact-row').textContent ?? ''
+    expect(rowText.startsWith('Aging cue card')).toBe(true)
+    expect(rowText).toContain(`, ${svg.getAttribute('aria-label')}`)
     expect(cue(container)).toBe(svg)
   })
 
   it.each<CardDensity>(['comfortable', 'standard'])('compact %s stale card shows the cue (no status line in compact)', (density) => {
     renderAged(30.5, {}, { density })
-    expect(screen.getByRole('img', { name: /^Stale 30d/ })).toBeInTheDocument()
+    expect(labelled(/^Stale 30d/)).toBeInTheDocument()
     expect(screen.queryByTestId('card-status-line')).not.toBeInTheDocument()
   })
 
@@ -131,7 +142,7 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
 
   it('uses the singular for one idle day', () => {
     renderAged(1.5, {}, { threshold: 1 })
-    expect(screen.getByRole('img', { name: 'Stale 1d' })).toBeInTheDocument()
+    expect(labelled('Stale 1d')).toBeInTheDocument()
   })
 
   it('has no title attribute (the card aging tooltip covers hover)', () => {
@@ -162,8 +173,8 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
 
   it('a compact card is one row that leads with the blocked glyph (#2906)', () => {
     renderAged(2, { blocker_count: 1 })
-    expect(screen.getByTestId('card-compact-row')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Blocked by 1 card' })).toBeInTheDocument()
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent('Blocked by 1 card')
+    expect(screen.getByTestId('card-compact-row').firstElementChild).toBe(screen.getByTestId('card-compact-signal-glyph'))
   })
 })
 
@@ -176,10 +187,11 @@ describe('AgingCue on warning-stage cards (#1863)', () => {
     ['non-compact standard', { compact: false, density: 'standard' }],
   ])('%s warning card shows the hollow-bar cue in the title', (_name, opts) => {
     const { container } = renderAged(9, {}, opts)
-    const svg = screen.getByRole('img', { name: '9 days idle, approaching stale' })
+    const svg = labelled('9 days idle, approaching stale')
     expect(svg).toHaveAttribute('data-aging-cue', 'warning')
     expect(svg.getAttribute('class')).toContain('text-warning-on-tint')
-    expect(screen.getByText('Aging cue card').firstElementChild).toBe(svg)
+    // #3317: Compact draws the meter at the row's left edge; the other faces keep it in the title.
+    expect((opts.compact ? screen.getByTestId('card-compact-signal-glyph') : screen.getByText('Aging cue card')).firstElementChild).toBe(svg)
     expect(cue(container)).toBe(svg)
     // The warning stage never shows the stale status line.
     expect(screen.queryByText(/^Stale/)).not.toBeInTheDocument()
@@ -243,7 +255,8 @@ describe('CardItem — per-column threshold (#2918)', () => {
 
   it("judges the card against its column's number and names it", () => {
     renderIn(col(30), 40)
-    expect(screen.getByRole('img', { name: 'Stale: 40 days in Review' })).toBeInTheDocument()
+    expect(labelled('Stale: 40 days in Review')).toBeInTheDocument()
+    expect(screen.getByTestId('card-compact-row')).toHaveTextContent('Stale: 40 days in Review')
   })
 
   it('shows no aging inside the column number, though past the board default', () => {

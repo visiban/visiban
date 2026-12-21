@@ -42,7 +42,7 @@ describe('BoardViewMenu', () => {
     await user.click(trigger())
     expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
     expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription(
-      'Expanded: one card per row. Compact: one-line cards, two across.',
+      'Expanded: the full card, one per row. Compact: one-line cards, as many across as the column fits.',
     )
   })
 
@@ -55,12 +55,12 @@ describe('BoardViewMenu', () => {
     expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
   })
 
-  it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
+  it('says density sets the row height and card width while the layout is Compact (#3099, #3317)', async () => {
     const user = userEvent.setup()
     setup({ cardLayout: 'compact' })
     await user.click(trigger())
     expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription(
-      'No visible change while the layout is Compact.',
+      'Row height and width of each one-line card.',
     )
   })
 
