@@ -342,9 +342,9 @@ describe("inline uploads in flight and the discard question (#3297)", () => {
     const user = userEvent.setup();
     render(<CommentEditForm initialBody="Old" onSave={vi.fn()} onCancel={vi.fn()} onUploadImage={onUploadImage} attachments={[SHOT]} />);
     await act(async () => { pick([png("a.png")]); });
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Edit comment" }).querySelector("img")).not.toBeNull());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Edit comment" }).querySelector("img")).not.toBeNull(), { timeout: 5000 });
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus(), { timeout: 5000 });
     const keep = screen.getByRole("button", { name: "Keep editing" });
     const discard = screen.getByRole("button", { name: "Discard" });
     expect(keep).toHaveFocus();

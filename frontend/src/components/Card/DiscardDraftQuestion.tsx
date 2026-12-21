@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 interface Props {
   /** Images uploaded into the draft (in flight included) that Discard deletes. */
@@ -10,25 +11,21 @@ interface Props {
 /**
  * "Discard the draft and its N images?" (#3268, #3297): one question for the new-comment composer
  * and the comment edit form. Keep editing is the default (focused on open) in both, and Tab and
- * Shift+Tab stay on its two buttons while it is open, as an `alertdialog` must. Escape is the
+ * Shift+Tab stay on its two buttons while it is open (`useFocusTrap`), as an `alertdialog` must. Escape is the
  * host's (it means Keep editing there).
  */
 export default function DiscardDraftQuestion({ count, onDiscard, onKeep }: Props) {
   const textId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  // The shared trap: Tab and Shift+Tab wrap over the two buttons, and the stack lets it act inside the sheet's own trap.
+  useFocusTrap(ref, true);
   return (
     <div
+      ref={ref}
       role="alertdialog"
       aria-label="Discard draft"
       aria-describedby={textId}
       className="flex flex-wrap items-center gap-2 text-xs"
-      onKeyDown={(e) => {
-        if (e.key !== "Tab") return;
-        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
-        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        const next = buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length];
-        e.preventDefault();
-        next?.focus();
-      }}
     >
       <span id={textId} className="text-fg-secondary">{`Discard the draft and its ${count} ${count === 1 ? "image" : "images"}?`}</span>
       <button type="button" onClick={onDiscard} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-danger-bg hover:bg-danger-bg-hover text-on-danger font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
