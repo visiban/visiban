@@ -15,7 +15,6 @@ import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
 } from "../../utils/blockedState";
 import Avatar from "../Common/Avatar";
-import { getInitials } from "../Common/avatarText";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
 import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
 import AgingCue, { cueLabel } from "./AgingCue";
@@ -937,16 +936,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     </span>
   ) : null;
   // Owner always last; the unassigned marker is an 18px dashed circle (#2892).
+  // The Compact row draws its own owner (`compactOwner`, #3317).
   const ownerNode = card.assignee ? (
-    compact ? (
-      // #2906: the compact layout shows the owner's initials as text, not the 20px avatar.
-      <span data-testid="card-owner-initials" title={card.assignee.display_name || card.assignee.username} className="text-xs font-semibold text-fg-secondary shrink-0">
-        <span aria-hidden="true">{getInitials(card.assignee)}</span>
-        <span className="sr-only">{`Assigned to ${card.assignee.display_name || card.assignee.username}`}</span>
-      </span>
-    ) : (
-      <Avatar user={card.assignee} size="xs" className="shrink-0" />
-    )
+    <Avatar user={card.assignee} size="xs" className="shrink-0" />
   ) : (
     <span data-testid="card-unassigned" className="inline-block w-[18px] h-[18px] rounded-full border border-dashed border-line-strong shrink-0">
       <span className="sr-only">Unassigned</span>

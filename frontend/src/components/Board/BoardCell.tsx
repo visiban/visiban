@@ -585,7 +585,7 @@ function SubColumnDrop({ id, label, name, first, dragging, over, namePill, compa
       aria-label={label}
       // The card detail and peek sheets anchor to this sub-column's edges on a split cell (#2540); renaming breaks placement.
       data-sub-column-drop={id}
-      // A sub-column is one column wide, so Compact keeps its two across here too (#3131).
+      // #3317: a sub-column applies the Compact rule to its own width (the minimum card width is inherited from the cell).
       data-compact-grid={compact ? "" : undefined}
       className={`relative min-w-0 min-h-10 rounded-md ${compact ? COMPACT_GRID : "flex flex-col gap-1.5"} ${first ? "pr-1" : "border-l border-dashed border-line-boundary pl-1"} ${
         dragging && isOver ? "bg-primary/20 outline-dashed outline-1 outline-info" : ""
