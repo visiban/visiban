@@ -306,6 +306,8 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await user.type(days("Review"), "7");
     await user.click(save());
     expect(await screen.findByText(M.tooMany)).toBeInTheDocument();
+    // #3060 (artboard 6): the Rules & limits message carries the same icon as the column field, never color alone.
+    expect(screen.getByText(M.tooMany).closest('[role="alert"]')?.querySelector("svg[aria-hidden='true']")).not.toBeNull();
     expect(screen.getByText("Could not save Review. Please try again.")).toBeInTheDocument();
     expect(days("Review")).toHaveValue("7");
   });
@@ -451,6 +453,7 @@ describe("Column settings › Limits & aging: Stale after", () => {
     expect(api.saveColumnConfiguration).not.toHaveBeenCalled();
     expect(box).toHaveFocus();
     expect(box).toHaveAccessibleDescription(M.zero);
+    expect(screen.getByText(M.zero).closest('[role="alert"]')?.querySelector("svg[aria-hidden='true']")).not.toBeNull();
     expect(field()).toHaveAccessibleDescription(expect.stringContaining(M.zero));
     // Unchecking hands focus targeting back to the field.
     await user.click(box);

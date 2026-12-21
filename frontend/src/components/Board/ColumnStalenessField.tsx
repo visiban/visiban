@@ -1,6 +1,7 @@
 // "Stale after [ ] days" on Column settings › Limits & aging (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
 import { daysText, parseStaleDays, staleDaysLiveHint, staleTag, trimStaleDaysInput } from "../../utils/stalenessSettings";
+import StaleFieldError from "./StaleFieldError";
 import { boardStaleDays, staleClockColumnNote } from "../../utils/staleness";
 
 interface Props {
@@ -66,7 +67,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       </p>
       {liveHint && <p id={liveId} data-testid="column-staleness-live-hint" className="text-xs text-fg-secondary">{liveHint}</p>}
       {/* Below the checkbox and hint: appearing on blur must not move the click target. */}
-      {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
+      {error && <StaleFieldError id={errorId}>{error}</StaleFieldError>}
       {!isDone && tag === "Custom" && (
         <button
           type="button"

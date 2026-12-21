@@ -1,6 +1,7 @@
 // Board settings › Rules & limits › Stale card threshold (#2913 AC-8, 13, 14):
 // the board default plus one row per column, with a live "Stale now" preview.
 // The draft lives in the modal so switching sections keeps it.
+import StaleFieldError from "./StaleFieldError";
 import { useEffect, useRef, useState } from "react";
 import HelpLink from "../Common/HelpLink";
 import { getStalenessChanges } from "../../api/boards";
@@ -253,7 +254,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   };
 
   const errorText = (key: FieldKey, id: string) =>
-    errors[key] ? <p id={id} role="alert" className="text-xs text-danger mt-1">{errors[key]}</p> : null;
+    errors[key] ? <StaleFieldError id={id} className="mt-1">{errors[key]}</StaleFieldError> : null;
 
   const daysInput = (c: Column) => {
     const v = valueOf(c);

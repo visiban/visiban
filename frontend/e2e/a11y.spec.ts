@@ -33,6 +33,8 @@ type StateName =
   | 'column settings, edited'
   | 'column settings, discard prompt'
   | 'column details'
+  | 'rules and limits, stale card threshold'
+  | 'column stale pill popover'
   | 'board settings, search empty'
   | 'board settings, search with results'
   | 'board settings, search with no results'
@@ -298,6 +300,45 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         await scan(page, 'column details')
       }
     })
+  }
+
+  // #3060: the per-column staleness surfaces the scans above never reached: the Rules & limits "Stale card threshold"
+  // section (days fields, Never checkboxes, Uses column, Stale now counts) and the open header pill popover.
+  for (const theme of ['light', 'dark'] as const) {
+    {
+      test(`stale card threshold and pill popover, ${theme}`, async ({ page }) => {
+        const custom = (i: number, name: string, extra: object) => ({ ...BOARD_FULL.columns[0], id: 9200 + i, uid: `col-a${i}`, name, position: i, ...extra })
+        const columns = [
+          custom(0, 'Backlog', { never_stale: true, staleness_threshold_days: null, staleness_source: 'never', effective_staleness_threshold_days: null }),
+          custom(1, 'Lead', { staleness_source: 'board', effective_staleness_threshold_days: 7 }),
+          custom(2, 'Commit', { id: BOARD_FULL.columns[0].id, uid: BOARD_FULL.columns[0].uid, staleness_threshold_days: 14, staleness_source: 'column', effective_staleness_threshold_days: 14 }),
+          { ...BOARD_FULL.columns[1], position: 3 },
+        ]
+        await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+        await routeAuth(page)
+        await routeBoard(page, // BOARD_FULL omits these booleans, and an undefined Toggle value renders no aria-checked (a fixture gap, not a bug).
+        { ...BOARD_FULL, columns, show_wip_at_limit: false, always_show_column_rules: false, allow_assignee_override: false, health_auto_enabled: false, cards_can_have_children: false } as unknown as typeof BOARD_FULL)
+        await page.route(`**/api/v1/boards/${BOARD_FULL.id}/setting-changes/**`, (route) =>
+          route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } }),
+        )
+        await page.goto(`/boards/${BOARD_FULL.id}`)
+        await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+        // The popover first, then close it before the dialog opens.
+        await page.getByTestId('column-stale-pill').nth(1).click()
+        await expect(page.getByTestId('column-stale-popover')).toBeVisible()
+        await scan(page, 'column stale pill popover')
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('column-stale-popover')).toHaveCount(0)
+
+        await openToolbarAction(page, 'Settings')
+        const dialog = page.getByRole('dialog', { name: 'Board settings' })
+        await dialog.getByRole('tab', { name: 'Rules & limits' }).click()
+        await dialog.getByText('Stale card threshold', { exact: true }).first().scrollIntoViewIfNeeded()
+        await expect(dialog.getByRole('textbox', { name: 'Stale after, Commit, days' })).toBeVisible()
+        await scan(page, 'rules and limits, stale card threshold')
+      })
+    }
   }
 
   // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
