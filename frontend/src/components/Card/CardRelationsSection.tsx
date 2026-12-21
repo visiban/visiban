@@ -40,6 +40,11 @@ interface Props {
    */
   demoMode?: boolean;
   /**
+   * Bumped by the card's "Add to this card" row (#3305): opens the picker. An empty Connected
+   * section has no heading or button of its own until then.
+   */
+  addRequest?: number;
+  /**
    * Bumped by CardDetail on a `card.updated` WebSocket event for the open
    * card (#1310) — adding/removing a relation broadcasts `card.updated` for
    * both ends of the relation the same way checklist/comment/attachment
@@ -100,6 +105,7 @@ export default function CardRelationsSection({
   onCountChange,
   onSummaryChange,
   onErrorChange,
+  addRequest = 0,
 }: Props) {
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -173,6 +179,16 @@ export default function CardRelationsSection({
     setActionError(null);
     addButtonRef.current?.focus();
   }, 37);
+
+  // The Add row's Related card (#3305): open the picker, once per press.
+  const lastAddRequest = useRef(addRequest);
+  useEffect(() => {
+    if (lastAddRequest.current === addRequest) return;
+    lastAddRequest.current = addRequest;
+    if (!canEdit || demoMode) return;
+    setOpen(true);
+    setAddOpen(true);
+  }, [addRequest, canEdit, demoMode]);
 
   const columnName = (id: number) => board.columns.find((c) => c.id === id)?.name ?? "";
 
@@ -304,9 +320,6 @@ export default function CardRelationsSection({
                     );
                   })}
 
-                  {relations.length === 0 && canEdit && (
-                    <p className="text-xs text-fg-muted italic">No relations yet.</p>
-                  )}
                 </>
               )}
             </>

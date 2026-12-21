@@ -145,8 +145,14 @@ test.describe('hosted demo visitor loop', () => {
     // toast. Proves the SPA wiring for one representative surface among the
     // several #1193 fixed; the rest have dedicated unit coverage (cardDetail,
     // cardRelationsSection, navbar, boardPageStarButton, themeServerSync).
-    // Connected starts collapsed (#3175).
-    await dialog.getByTestId('card-section-toggle-connected').click()
+    // Connected starts collapsed (#3175). An empty one collapses into the Add row (#3305), which
+    // offers no Related card in the demo at all: the refusal is then the button's absence.
+    const connectedToggle = dialog.getByTestId('card-section-toggle-connected')
+    await expect(connectedToggle.or(dialog.getByTestId('card-add-row')).first()).toBeVisible({ timeout: 5_000 })
+    if (!(await connectedToggle.isVisible())) {
+      await expect(dialog.getByTestId('card-add-row').getByRole('button', { name: 'Related card' })).toHaveCount(0)
+    } else {
+    await connectedToggle.click()
     const addRelation = dialog.getByRole('button', { name: '+ Add relation' })
     await expect(addRelation).toHaveAttribute('aria-disabled', 'true', { timeout: 5_000 })
     await expect(addRelation).toHaveAccessibleDescription("This is a shared demo — card relations can't be added here.")
@@ -154,6 +160,7 @@ test.describe('hosted demo visitor loop', () => {
     await expect(addRelation).toBeFocused()
     await addRelation.click({ force: true })
     await expect(dialog.getByRole('radio', { name: 'Blocked by' })).toHaveCount(0)
+    }
 
     await dialog.getByRole('tab', { name: /^Comments and history/ }).click()
     await expect(dialog.getByText('To Do → Done')).toBeVisible({ timeout: 5_000 })

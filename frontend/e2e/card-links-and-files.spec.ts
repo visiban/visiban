@@ -32,9 +32,18 @@ async function openCard(page: Page, references: unknown[]) {
   )
   await page.goto(`/boards/${BOARD_FULL.id}`)
   await page.getByText(CARD.title).first().click()
-  // Links and files starts collapsed (#3175).
-  await page.getByTestId('card-section-toggle-links').click({ timeout: 10_000 })
+  // Links and files starts collapsed (#3175); an empty one is the Add row's Link (#3305), whose
+  // form is closed again so the empty zone shows.
+  const toggle = page.getByTestId('card-section-toggle-links')
+  const addLink = page.getByTestId('card-add-row').getByRole('button', { name: 'Link' })
+  await expect(toggle.or(addLink)).toBeVisible({ timeout: 10_000 })
   const section = page.getByTestId('links-and-files')
+  if (await toggle.isVisible()) {
+    await toggle.click()
+  } else {
+    await addLink.click()
+    await section.getByRole('button', { name: 'Cancel' }).click()
+  }
   await expect(section).toBeVisible({ timeout: 10_000 })
   return section
 }

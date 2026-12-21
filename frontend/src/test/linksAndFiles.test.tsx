@@ -631,7 +631,10 @@ describe("LinksAndFiles — paste, keyboard and phone paths (#2895)", () => {
 
   it("ignores commands for a reader", async () => {
     const { props } = setup({ canWrite: false, command: { type: "add-link", url: "https://x.io", seq: 1 } });
-    await screen.findByText("No links or files yet.");
+    // #3305: a reader gets no empty line; the card collapses the empty section.
+    await waitFor(() => expect(screen.queryByTestId("links-skeleton")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("links-empty")).not.toBeInTheDocument();
+    expect(screen.queryByText("No links or files yet.")).not.toBeInTheDocument();
     expect(screen.queryByTestId("add-link-form")).not.toBeInTheDocument();
     expect(props.onUploadClick).not.toHaveBeenCalled();
   });

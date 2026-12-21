@@ -123,6 +123,19 @@ import { ChevronDownIcon } from "../Layout/shellIcons";
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
  *  _checklist_open_due_dates / _checklist_open_assignee_ids. */
+/** The sections an empty card collapses into the "Add to this card" row (#3305). */
+type AddRowSection = "checklist" | "links" | "connected";
+const NO_ADD_ROW_SECTIONS: ReadonlySet<AddRowSection> = new Set();
+/** Marks `key` as shown for `cardId`; a state for another card starts from none. */
+const withShownSection = (cardId: number, key: AddRowSection) =>
+  (prev: { cardId: number; keys: ReadonlySet<AddRowSection> }) => {
+    const keys = prev.cardId === cardId ? prev.keys : NO_ADD_ROW_SECTIONS;
+    return keys.has(key) && prev.cardId === cardId ? prev : { cardId, keys: new Set(keys).add(key) };
+  };
+/** Dashed, text-labeled add button, the "+ Add relation" style (exempt from the boundary-token rule: its text names it). */
+const ADD_ROW_BUTTON =
+  "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 inline-flex items-center gap-1 text-xs text-fg-secondary hover:text-fg border border-dashed border-line-strong hover:border-line-emphasis rounded px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
 function checklistFaceFields(items: CardChecklistItem[]) {
   const open = items.filter((i) => !i.is_checked);
   return {
@@ -450,6 +463,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const isSectionOpen = (key: CardTabSectionKey) => storedOpenSections.has(key) || revealedSections.has(key) || forcedOpenSection(key);
   const revealSection = (key: CardTabSectionKey) =>
     setRevealedSections((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+  // #3305: an empty Checklist, Links and files or Connected collapses into the "Add to this card"
+  // row (#2893): no heading, no empty line. One the user opened from that row, or that had
+  // something in it while this card was open, stays shown when empty, so removing the last item
+  // never pulls the section (and focus) out from under the user. Keyed by card: a swap starts over.
+  const [emptyShown, setEmptyShown] = useState<{ cardId: number; keys: ReadonlySet<AddRowSection> }>(() => ({ cardId: card.id, keys: NO_ADD_ROW_SECTIONS }));
+  const shownEmpty = emptyShown.cardId === card.id ? emptyShown.keys : NO_ADD_ROW_SECTIONS;
+  const keepSectionShown = (key: AddRowSection) => setEmptyShown(withShownSection(card.id, key));
   const toggleSection = (key: CardTabSectionKey) => {
     // Held open by Rule A: a click changes nothing and must not overwrite the stored choice.
     if (forcedOpenSection(key)) return;
@@ -755,6 +775,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     overrideLinkRef.current?.focus();
   }, [overrideReasonOpen]);
   const checklistHintId = useId();
+  const checklistInputRef = useRef<HTMLInputElement>(null);
   // Shown in the panel header (always-mounted status line) when a refresh
   // replaced the card out from under a failed move, because the popover that
   // showed the failure closes with it (#1773).
@@ -1999,11 +2020,51 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   // #2891: the board's card section switches (display only; a missing map is all on).
   const cardSections = useResolvedCardSections(board.card_sections);
+  // #3305: empty sections collapse into the "Add to this card" row, for every role. Loading
+  // (an unknown count) and a failed read are never empty: they keep their heading and state line.
+  // The collapsed panels stay mounted (hidden) so their counts, uploads and commands still arrive.
+  const checklistHasItems = checklist.length > 0;
+  const linksHasItems = (linksCount ?? 0) > 0;
+  const connectedHasItems = (connectedCount ?? 0) > 0;
+  useEffect(() => { if (checklistHasItems) setEmptyShown(withShownSection(card.id, "checklist")); }, [checklistHasItems, card.id]);
+  useEffect(() => { if (linksHasItems) setEmptyShown(withShownSection(card.id, "links")); }, [linksHasItems, card.id]);
+  useEffect(() => { if (connectedHasItems) setEmptyShown(withShownSection(card.id, "connected")); }, [connectedHasItems, card.id]);
+  const checklistCollapsed = cardSections.checklist && !pendingSections.checklist && !checklistHasItems
+    && checklistError === null && !showBulkAdd && !shownEmpty.has("checklist");
+  const linksCollapsed = linksCount === 0 && !forcedOpenSection("links") && cardUploads.rows.length === 0 && !shownEmpty.has("links");
+  // A reader's panel renders nothing while loading or after a failed read, so for a reader an
+  // unknown count is collapsed too (no heading that appears and then goes away).
+  const connectedCollapsed = canEdit
+    ? connectedCount === 0 && !forcedOpenSection("connected") && !shownEmpty.has("connected")
+    : !connectedHasItems;
+  const showConnectedHeading = !connectedCollapsed;
+  // The Add row's buttons, each only for someone who could add there (the section's own rule).
+  const addChecklistOn = checklistCollapsed && canComment;
+  const addLinkOn = linksCollapsed && canComment && !demoMode;
+  const addFileOn = addLinkOn && !uploadsBlockedReason;
+  const addRelationOn = cardSections.relations && connectedCollapsed && canEdit && !demoMode;
+  const [relationAddRequest, setRelationAddRequest] = useState(0);
+  const addChecklistFromRow = () => {
+    flushSync(() => {
+      keepSectionShown("checklist");
+      setChecklistOpen(true);
+      revealSection("progress");
+    });
+    checklistInputRef.current?.focus();
+  };
+  const addLinkFromRow = () => sendLinksCommand("add-link");
+  // The file chooser alone: a canceled choice leaves the section collapsed; an upload's row shows it.
+  const addFileFromRow = () => {
+    revealSection("links");
+    fileInputRef.current?.click();
+  };
+  const addRelationFromRow = () => {
+    keepSectionShown("connected");
+    revealSection("connected");
+    setRelationAddRequest((n) => n + 1);
+  };
   // Section chips (#2905). Counts are left out while unknown, never shown as 0.
-  // Connected has no heading or chip for a reader with nothing to read there
-  // (only Connected drops its heading when empty); the relations panel stays
-  // mounted so its count can arrive.
-  const showConnectedHeading = canEdit || (connectedCount ?? 0) > 0;
+  // A section collapsed into the Add row has no chip.
   const sectionChips: SectionChip[] = [
     { key: "about", label: "About" },
     {
@@ -2011,7 +2072,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       label: "Progress",
       count: cardSections.checklist && !pendingSections.checklist && checklist.length > 0 ? `${checklistDoneCount}/${checklist.length}` : undefined,
     },
-    { key: "links", label: "Links and files", count: linksCount === null ? undefined : String(linksCount) },
+    ...(linksCollapsed ? [] : [{ key: "links" as const, label: "Links and files", count: linksCount === null ? undefined : String(linksCount) }]),
     ...(cardSections.relations && showConnectedHeading
       ? [{ key: "connected" as const, label: "Connected", count: connectedCount === null ? undefined : String(connectedCount) }]
       : []),
@@ -2161,6 +2222,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   };
   const sendLinksCommand = (type: LinksCommand["type"], url?: string) => {
     showLinks();
+    // The add form lives in the section: an empty one must show to hold it (#3305).
+    keepSectionShown("links");
     linksSeq.current += 1;
     setLinksCommand({ type, url, seq: linksSeq.current });
   };
@@ -3319,8 +3382,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Checklist */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
-              {cardSections.checklist && (
-              <div>
+              {/* #3305: an empty checklist has no block of its own; it is the Add row's Checklist button. */}
+              {cardSections.checklist && !checklistCollapsed && (
+              <div data-testid="card-checklist-block">
                 {/* #2592: the help link is a sibling of the toggle, never inside it (no nested interactive). */}
                 <div className="flex items-center gap-1.5 mb-2">
                 <button
@@ -3342,10 +3406,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 <HelpLink topic="checklist" />
                 </div>
                 {pendingSections.checklist && <SectionSkeleton rows={2} testId="checklist-skeleton" />}
-                {checklistOpen && checklist.length === 0 && !pendingSections.checklist && (
-                  // Design § 5 empty state (#445).
-                  <p className="text-xs text-fg-muted italic px-1 mb-2">No checklist items yet. <HelpLink topic="work-breakdown" variant="text" className="not-italic" /></p>
-                )}
                 {checklistOpen && checklist.length > 0 && ( // items and progress only when expanded
                   <>
                     <div className="flex items-center gap-3 mb-3">
@@ -3435,6 +3495,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {canComment && (
                   <div className="flex gap-2">
                     <input
+                      ref={checklistInputRef}
                       aria-label="Add checklist item"
                       aria-describedby={checklistHintId}
                       value={newItemText}
@@ -3454,10 +3515,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 )}
                 {canComment && (
                   // #2542: static hint at the point of choice; it names the Children tab only where this card can have children.
-                  <p id={checklistHintId} className="mt-1 text-xs text-fg-muted" data-testid="checklist-hint">
+                  <p className="mt-1 text-xs text-fg-muted">
+                    <span id={checklistHintId} data-testid="checklist-hint">
                     {canHaveChildren
                       ? "Steps for this card only. For work with its own workflow on another board, use the Children tab."
                       : "Steps for this card only."}
+                    </span>
+                    {/* #3305: was in the removed empty line; the choice is made here, at the add box. */}
+                    {" "}<HelpLink topic="work-breakdown" variant="text" />
                   </p>
                 )}
                 {canComment && !showBulkAdd && (
@@ -3514,9 +3579,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <div
                 ref={(el) => { sectionRefs.current.links = el; }}
                 data-card-section="links"
-                className="flex flex-col gap-6 border-t border-line pt-6"
+                hidden={linksCollapsed}
+                className={linksCollapsed ? "hidden" : "flex flex-col gap-6 border-t border-line pt-6"}
               >
-                <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} summary={linksSummary} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />
+                {/* #3305: collapsed into the Add row while empty; the panel stays mounted (hidden) for its count and uploads. */}
+                {!linksCollapsed && <CardSectionHeading sectionKey="links" id={`card-section-links-${card.id}`} bodyId={`card-section-links-body-${card.id}`} label="Links and files" count={sectionChips.find((c) => c.key === "links")?.count} summary={linksSummary} open={isSectionOpen("links")} held={forcedOpenSection("links")} onToggle={() => toggleSection("links")} />}
               <div id={`card-section-links-body-${card.id}`} data-card-section-body="links" hidden={!isSectionOpen("links")} className={`${isSectionOpen("links") ? "flex" : "hidden"} flex-col gap-6`}>
               {/* MR/PR link (#352) — first in Links and files, above the list that
                   repeats its reference. Renders its own trailing divider, and
@@ -3567,10 +3634,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 ref={(el) => { sectionRefs.current.connected = el; }}
                 data-card-section="connected"
                 aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
-                className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
+                hidden={connectedCollapsed}
+                className={connectedCollapsed ? "hidden" : "flex flex-col gap-6 border-t border-line pt-6"}
               >
                 {showConnectedHeading && <CardSectionHeading sectionKey="connected" id={`card-section-connected-${card.id}`} bodyId={`card-section-connected-body-${card.id}`} label="Connected" count={connectedCount === null ? undefined : String(connectedCount)} summary={connectedSummary} open={isSectionOpen("connected")} held={forcedOpenSection("connected")} onToggle={() => toggleSection("connected")} />}
-              {/* Hidden only behind its heading: with no heading there is nothing to show or toggle. */}
+              {/* A collapsed (empty) section is hidden whole above; the body stays mounted so the count can arrive. */}
               <div id={`card-section-connected-body-${card.id}`} data-card-section-body="connected" hidden={showConnectedHeading && !isSectionOpen("connected")} className={`${showConnectedHeading && !isSectionOpen("connected") ? "hidden" : "flex"} flex-col gap-6`}>
               {/* Relations (#449) — the whole of the Connected section, last on the
                   Card tab (#2905). The panel renders its own trailing divider,
@@ -3601,6 +3669,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 onCountChange={setConnectedCount}
                 onSummaryChange={setConnectedSummary}
                 onErrorChange={setConnectedPanelError}
+                addRequest={relationAddRequest}
               />}
 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
@@ -3608,6 +3677,25 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               </div>
               </section>
+              )}
+
+              {/* #3305 (#2893): the empty sections, as one row of add buttons. Someone who cannot add
+                  anywhere here (a viewer, the demo's link and relation fences) sees no row. */}
+              {(addChecklistOn || addLinkOn || addFileOn || addRelationOn) && (
+                <div
+                  role="group"
+                  aria-labelledby={`card-add-row-${card.id}`}
+                  data-testid="card-add-row"
+                  className="flex flex-col gap-2 border-t border-line pt-6"
+                >
+                  <p id={`card-add-row-${card.id}`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Add to this card</p>
+                  <div className="flex flex-wrap gap-2">
+                    {addChecklistOn && <button type="button" className={ADD_ROW_BUTTON} onClick={addChecklistFromRow}><span aria-hidden="true">+</span>Checklist</button>}
+                    {addLinkOn && <button type="button" className={ADD_ROW_BUTTON} onClick={addLinkFromRow}><span aria-hidden="true">+</span>Link</button>}
+                    {addFileOn && <button type="button" className={ADD_ROW_BUTTON} onClick={addFileFromRow}><span aria-hidden="true">+</span>File or image</button>}
+                    {addRelationOn && <button type="button" className={ADD_ROW_BUTTON} onClick={addRelationFromRow}><span aria-hidden="true">+</span>Related card</button>}
+                  </div>
+                </div>
               )}
 
 

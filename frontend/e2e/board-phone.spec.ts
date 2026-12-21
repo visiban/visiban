@@ -913,7 +913,8 @@ test.describe('phone card detail panel (#2377)', () => {
     await expect(panel.getByRole('button', { name: /^Text color (Custom|Red)/ }).first()).toBeVisible()
     expect(await sweep()).toEqual([])
     await panel.getByRole('button', { name: 'Cancel' }).first().tap()
-    await panel.getByRole('button', { name: '+ Add relation' }).first().tap()
+    // #3305: on a card with no relations the picker opens from the Add row's Related card.
+    await panel.getByRole('button', { name: '+ Add relation' }).or(panel.getByRole('button', { name: 'Related card' })).first().tap()
     await expect(panel.getByRole('radiogroup', { name: 'Relation type' })).toBeVisible()
     expect(await sweep()).toEqual([])
     await panel.getByRole('radiogroup', { name: 'Relation type' }).locator('xpath=following-sibling::button[last()]').tap()

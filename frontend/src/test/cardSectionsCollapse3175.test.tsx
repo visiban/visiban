@@ -416,9 +416,10 @@ describe('Collapsed headings carry a summary (#3210)', () => {
     expect(toggle('connected')).toHaveAccessibleName('Connected (2)')
   })
 
-  it('an empty section shows its count alone', async () => {
+  it('an empty section has no heading or summary: it collapses into the Add row (#3305)', async () => {
     render(<CardDetail {...baseProps()} currentUser={alex} />)
-    await waitFor(() => expect(toggle('links')).toHaveTextContent('Links and files (0)'))
+    await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(screen.queryByTestId('card-section-toggle-links')).toBeNull())
     expect(screen.queryByTestId('card-section-summary-links')).toBeNull()
     expect(screen.queryByTestId('card-section-summary-connected')).toBeNull()
   })

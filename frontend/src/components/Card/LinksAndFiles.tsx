@@ -390,23 +390,18 @@ export default function LinksAndFiles(props: Props) {
       {loading ? (
         <div className="h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
       ) : items.length === 0 ? (
-        // A failed load is not an empty list, and the open form replaces the zone.
-        loadFailed || adding ? null : (
+        // A failed load is not an empty list, and the open form replaces the zone. A reader gets no
+        // empty line (#3305): the card collapses an empty section, so this shows only to a writer.
+        loadFailed || adding || !writable ? null : (
         // Drops anywhere on the open card are handled by the sheet (#2895).
         <div className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center" data-testid="links-empty">
-          {writable ? (
-            <>
-              <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
-              <div className="mt-3 flex justify-center gap-2">
-                <button type="button" data-focus="add" className={`${BUTTON_SECONDARY} max-sm:hidden`} onClick={() => startAdd()}>Add link</button>
-                {!uploadBlockedReason && <UploadButton onClick={upload} uploading={uploading} label="Upload file" />}
-                {phoneAdd}
-              </div>
-              <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
-            </>
-          ) : (
-            <p className="text-sm text-fg-muted">No links or files yet.</p>
-          )}
+          <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
+          <div className="mt-3 flex justify-center gap-2">
+            <button type="button" data-focus="add" className={`${BUTTON_SECONDARY} max-sm:hidden`} onClick={() => startAdd()}>Add link</button>
+            {!uploadBlockedReason && <UploadButton onClick={upload} uploading={uploading} label="Upload file" />}
+            {phoneAdd}
+          </div>
+          <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
         </div>
         )
       ) : (

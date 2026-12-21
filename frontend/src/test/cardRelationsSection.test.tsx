@@ -133,10 +133,25 @@ describe('CardRelationsSection — empty and permissions', () => {
     expect(screen.getByRole('button', { name: /Relations/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('shows the empty line once expanded', async () => {
+  it('shows no empty line once expanded (#3305: the card collapses an empty section instead)', async () => {
     renderSection()
     await userEvent.click(await screen.findByRole('button', { name: /Relations/ }))
-    expect(screen.getByText('No relations yet.')).toBeInTheDocument()
+    expect(screen.queryByText('No relations yet.')).toBeNull()
+  })
+
+  it("opens the picker on each Add row request, never on mount (#3305)", async () => {
+    const { rerender, onBlockerCountChange } = renderSection({ addRequest: 0 })
+    await screen.findByRole('button', { name: '+ Add relation' })
+    rerender(<CardRelationsSection board={board} card={makeCard()} canEdit onBlockerCountChange={onBlockerCountChange} addRequest={1} />)
+    expect(screen.queryByRole('button', { name: '+ Add relation' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Relations/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it("ignores an Add row request in the demo and for a reader (#3305)", async () => {
+    const { rerender, onBlockerCountChange } = renderSection({ demoMode: true })
+    await screen.findByRole('button', { name: '+ Add relation' })
+    rerender(<CardRelationsSection board={board} card={makeCard()} canEdit demoMode onBlockerCountChange={onBlockerCountChange} addRequest={1} />)
+    expect(screen.getByRole('button', { name: '+ Add relation' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('expands itself when the first relation is added', async () => {
