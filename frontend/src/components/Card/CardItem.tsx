@@ -323,7 +323,7 @@ const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 const STALE_DUE_RESERVE_PX = 90;
 
 // #3314: one item of the Dense one-row face's metadata cluster. `shrink-0 whitespace-nowrap` keeps its text on one line
-// and its box at content width, so neighbors never overprint it; the row (`flex-wrap h-5 overflow-hidden`) wraps an item
+// and its box at content width, so neighbors never overprint it; the row (`flex-wrap h-[22px] overflow-hidden`) wraps an item
 // that does not fit onto a second, clipped line, so items drop whole, last first. Inside the item, `flex-wrap h-4` does
 // the same to the word (glyph stays, word drops; the word and its sr-only twin stay in the DOM for the accessible name).
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
@@ -1203,6 +1203,21 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 };
   const denseField = denseFieldId === null ? null : pinnedFields.find((d) => d.id === denseFieldId) ?? null;
   const denseFieldFits = !!denseField && pinnedValueFits(denseField);
+  // #3314: the fit measure above reserves the slot's share of the row, but the title keeps `min-w-[8ch]` and the
+  // Reassign chip takes its width too, so a value that "fits" can still wrap onto the row's clipped second line and
+  // vanish with no mark. When the drawn slot is measured wrapped away, the face shows the visible `+1` instead (the
+  // #2924 ruling). Reset whenever the width or the value changes; it then re-measures, so it never latches.
+  const [denseFieldWrapped, setDenseFieldWrapped] = useState(false);
+  useLayoutEffect(() => { setDenseFieldWrapped(false); }, [fitWidth, denseOthersPx, card.custom_field_values, denseFieldId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: reads layout after every render, sets state only on change
+  useLayoutEffect(() => {
+    if (!denseRow || !denseFieldFits || denseFieldWrapped) return;
+    const slot = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-dense-field"]');
+    const row = slot?.parentElement;
+    // On the first line the slot shares its center with a neighbor (the row is `items-center`); wrapped, it sits a line lower.
+    const sibling = Array.from(row?.children ?? []).find((el): el is HTMLElement => el !== slot && el instanceof HTMLElement && !el.classList.contains("sr-only") && el.offsetWidth > 0);
+    if (slot && sibling && Math.abs((slot.offsetTop + slot.offsetHeight / 2) - (sibling.offsetTop + sibling.offsetHeight / 2)) > 4) setDenseFieldWrapped(true);
+  });
   // One-row faces: Dense and the compact layout. The full faces use the slots below.
   const hasMetadataRow = oneRow;
 
@@ -1538,9 +1553,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             data-testid="card-needs-reassignment"
             data-reason={reassignReason}
             title={`${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`}
-            className={`${oneRow ? "shrink-0 whitespace-nowrap" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
+            className={`${denseRow ? "hidden [@container(min-width:200px)]:inline-block shrink-0 whitespace-nowrap" : oneRow ? "shrink-0 whitespace-nowrap" : "mt-1 inline-block"} rounded border border-current px-1 text-xs font-semibold leading-tight ${urgencyBadgeToneClass("warning", aging.stage)}`}
           >
-            {/* One-row faces (Dense, compact) use the short word so the title keeps its width. */}
+            {/* One-row faces (Dense, compact) use the short word so the title keeps its width. At Dense the chip is visual only (the title's sr-only text names it) and drops below a 200 px row (#3314): title minimum + chip + owner do not fit one. */}
             {oneRow ? "Reassign" : NEEDS_REASSIGNMENT_LABEL}
           </span>
         )}
@@ -1569,7 +1584,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           are below 4.5:1 on bg-surface in dark mode, so they are not used here. */}
           <div
             data-testid="card-metadata-row"
-            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""}${denseRow ? " flex-wrap content-start gap-y-1 h-5" : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
+            // #3314: a dropped (wrapped-away) pinned chip is still focusable; the browser would scroll this clipped row to show it and hide the lead.
+            onScroll={denseRow ? (e) => { if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0; } : undefined}
+            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""}${denseRow ? ` flex-wrap content-start gap-y-2 h-[22px]${denseField ? " [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:gap-y-11" : ""}` : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {/* Blocked indicator (#449) — FIRST in the row, and deliberately
                 outside the `!compact` branch and every density gate.
@@ -1615,7 +1632,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                 {leadNode(true)}
                 {secondaryGlyphs}
                 {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
-                {denseRow && denseField && (denseFieldFits ? (
+                {denseRow && denseField && (denseFieldFits && !denseFieldWrapped ? (
                   <span data-testid="card-dense-field" className="flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden">
                     {renderPinnedChip(denseField)}
                   </span>

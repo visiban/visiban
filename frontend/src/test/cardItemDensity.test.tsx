@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSections'
 import { WeightLimitActiveContext } from '../components/Board/cardSections'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
 import type { Card } from '../types'
@@ -318,8 +318,13 @@ describe('CardItem — card_density (#961)', () => {
       const meta = row.querySelector('[data-testid="card-metadata-row"]') as HTMLElement
       expect(meta.className).toContain('flex-wrap')
       expect(meta.className).toContain('overflow-hidden')
-      expect(meta.className).toContain('h-5')
+      expect(meta.className).toContain('h-[22px]')
+      expect(meta.className).not.toContain('gap-y-1 ')
       expect(row.querySelector('p')!.className).toContain('min-w-[8ch]')
+      // A dropped (wrapped-away) pinned chip must not scroll the clipped row to itself.
+      meta.scrollTop = 9
+      fireEvent.scroll(meta)
+      expect(meta.scrollTop).toBe(0)
       const lead = row.querySelector('[data-testid="card-status-line"]') as HTMLElement
       expect(lead.className).toContain('shrink-0')
       expect(lead.className).toContain('whitespace-nowrap')
