@@ -27,6 +27,10 @@ The Issue Board Lens has its own admin-only usage endpoint, documented separatel
 
 ## Site settings
 
+Read and change the instance-wide settings.
+
+**Why it matters:** these values apply to every user, such as registration mode and whether uploads are allowed.
+
 ### `GET /api/v1/admin/settings/`
 Return the current instance-wide settings.
 
@@ -78,6 +82,10 @@ the value it already holds is not a change and records nothing.
 ## Action log
 
 > **Added in 1.2**
+
+Read the audit trail of instance-wide admin actions.
+
+**Why it matters:** it shows who held admin rights and what they changed.
 
 ### `GET /api/v1/admin/action-log/`
 
@@ -260,6 +268,10 @@ opaque string rather than failing on it.
 
 ## Legacy tokens
 
+List and revoke personal access tokens created before 1.2.
+
+**Why it matters:** you can ask owners to replace them before you turn on `PAT_REFUSE_LEGACY_TOKENS`.
+
 ### `GET /api/v1/admin/legacy-tokens/`
 
 > **Added in 1.3** (#1571)
@@ -337,6 +349,10 @@ value and its hash are never stored or logged.
 ## Email settings
 
 > **Added in 1.2**
+
+Read and change the outbound SMTP configuration stored in the database.
+
+**Watch out:** any site admin can read, but changing the settings is superuser-only.
 
 DB-backed outbound SMTP configuration. See
 [Email](../administration/email.md) for the operator
@@ -458,6 +474,10 @@ The `detail` wording may be refined in any release; do not match on it.
 
 > **Added in 1.2**
 
+Switch the whole instance to read-only for an upgrade or migration.
+
+**Why it matters:** most writes stop while it is on, so turn it off again when the work is done.
+
 Turning `maintenance_mode` on puts the whole instance into read-only mode, for the duration
 of an upgrade or a migration.
 
@@ -511,6 +531,12 @@ return `{"error": {"code": "maintenance_mode", "detail": "…"}}`. MCP read tool
 ---
 
 ## Users
+
+List, edit, deactivate, and unlock accounts.
+
+**Why it matters:** this is how an admin manages access to the instance.
+
+**Watch out:** you cannot deactivate your own account, and only a superuser can deactivate or unlock a superuser account.
 
 ### `GET /api/v1/admin/users/`
 Paginated list of all accounts on the instance. Site admin only.
@@ -747,6 +773,10 @@ Idempotent — calling it on an account that isn't currently locked out succeeds
 
 ## Invite links
 
+List, create, and revoke the site invite links used in `invite_only` registration mode.
+
+**Why it matters:** a link lets someone register while the instance is otherwise closed.
+
 Invite links allow new users to self-register when the instance is in `invite_only` mode. Each link contains a single-use or multi-use token that is validated during registration.
 
 ### `GET /api/v1/admin/invite-links/`
@@ -944,6 +974,10 @@ Revoke an invite link immediately. The link can no longer be used for registrati
 ## Board invites
 
 > **Added in 1.2**
+
+Audit and revoke every board's invites across the instance.
+
+**Why it matters:** an admin can revoke a leaked link without being a member of its board.
 
 Every board's [invites](boards.md#board-invites) — emailed invites and shareable invite links — across the whole instance, so a site admin can audit them and revoke a leaked link without being a member of its board. Board admins manage their own board's invites through the board endpoints; these endpoints are site-admin only, and a board admin who is not a site admin gets `403`.
 
