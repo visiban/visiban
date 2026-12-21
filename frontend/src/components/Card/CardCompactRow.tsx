@@ -25,6 +25,8 @@ export interface CompactSignal {
 export interface CompactValue {
   key: string;
   node: React.ReactNode;
+  /** The text `node` draws ("$120k", "Commit", "Mar 4", a label's name): a change re-measures the row. */
+  drawn: string;
   /** "Deal value: $120,000". */
   sr: string;
 }
@@ -45,7 +47,7 @@ export interface CardCompactRowProps {
   /** What `+N` always stands for (beyond value 2, or never drawn), in full. */
   extras: string[];
   extrasCount: number;
-  /** Signals on the card (overdue, due soon, stale, blocked, needs reassignment): at most one keeps two values from 320 px. */
+  /** Signals on the card (overdue, due soon, stale, blocked, needs reassignment): at most one keeps two values from 320 px (fine pointer). */
   signalCount: number;
   owner: React.ReactNode;
   /** The drag source (#3317 state matrix): a dashed slot that shows only the title; the overlay copy carries the rest. */
@@ -86,7 +88,14 @@ export default function CardCompactRow({ title, untitled, archived, dense, selec
     gapPx: GAP_PX,
     alwaysHidden: extrasCount,
     signalCount,
-    signature: [title, signal?.word ?? "", reassign ? 1 : 0, ...values.map((v) => v.key), extrasCount, signalCount, dense ? 1 : 0, selectionPad].join("|"),
+    // Everything that sets a width on the line, by its drawn text, not only its key: an edited value ("Commit" ->
+    // "Best case"), a renamed label or a new Reassign reason re-renders the card, and must re-measure it, or a row
+    // planned near its title floor pushes the owner onto the clipped line until the next resize (#3316 via an edit).
+    // Text that is unchanged re-measures nothing, so a re-render that draws the same row commits nothing more.
+    signature: [
+      title, signal ? 1 : 0, signal?.glyph ? 1 : 0, signal?.word ?? "", reassign ? `${reassign.short} ${reassign.word}` : "",
+      ...values.map((v) => `${v.key}=${v.drawn}`), extrasCount, signalCount, dense ? 1 : 0, selectionPad,
+    ].join("|"),
   });
   // Before the first plan (and in jsdom, where nothing is laid out): draw everything, Reassign in its word form.
   const shown = (id: RowDropId) => (plan ? plan.shown.includes(id) : id !== "more" || extrasCount > 0);

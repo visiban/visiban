@@ -483,4 +483,14 @@ describe('BoardView — compact marks note wiring (#3317)', () => {
     expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
     expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
   })
+
+  it('on a phone (Expanded faces whatever the pref) no note shows and the tip is not retired on the account', async () => {
+    phone.on = true
+    localStorage.setItem('user:prefs:card-layout', 'compact')
+    renderBoard('viewer', { user: viewer(), cards: [OVERDUE] })
+    // Let the visit's first-meet claim settle before asserting it never claimed this tip.
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
+  })
 })

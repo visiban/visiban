@@ -55,10 +55,15 @@ export const MOUSE_ORDER: readonly RowDropId[] = ["v2", "reassign", "signalWord"
 /** Coarse pointer: the Reassign word outranks the values (a bare `⇄` is unexplained on touch). */
 export const TOUCH_ORDER: readonly RowDropId[] = ["v2", "signalWord", "v1", "reassign", "more"];
 
-/** Owner decision 1: from this card width, a card with at most one signal keeps both values. */
+/** Owner decision 1: from this card width, a card with at most one signal keeps both values (fine pointer; see below). */
 export const GUARANTEE_CARD_WIDTH = 320;
 /** The guarantee's orders: the signal WORD drops first (its glyph never drops), then the rest as above. */
 export const GUARANTEED_MOUSE_ORDER: readonly RowDropId[] = ["signalWord", "reassign", "v2", "v1", "more"];
+/**
+ * Touch keeps the Reassign word before the values even under the guarantee (owner ruling on #3317): a bare `⇄` is
+ * unexplained on touch, so the two-values guarantee holds for fine pointers only. A 344 px Standard touch card that
+ * needs a new owner keeps the word and one value; `+N` carries the other.
+ */
 export const GUARANTEED_TOUCH_ORDER: readonly RowDropId[] = ["signalWord", "v2", "v1", "reassign", "more"];
 
 function guaranteedOrder(order: readonly RowDropId[]): readonly RowDropId[] {

@@ -4279,9 +4279,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [phoneColumnId, setPhoneColumnId] = useState<number | null>(null);
   // #3317: Compact cards that draw a mark (overdue, due soon, stale, needs a new owner) are on screen, so the one-time
   // note that explains the marks may show. The same reads the card face makes: a Done column or an archived card is
-  // never overdue or due soon, and a planned child's date is inactive (#2371).
+  // never overdue or due soon, and a planned child's date is inactive (#2371). The phone board ignores the Compact pref
+  // (it draws Expanded faces), so there the note would explain marks that are not on screen, and claiming the visit
+  // would retire it on the account before the viewer ever meets Compact on a desktop.
   const compactMarksOnScreen = useMemo(() => {
-    if (view !== "board" || cardLayout !== "compact") return false;
+    if (isPhone || view !== "board" || cardLayout !== "compact") return false;
     const doneIds = new Set(board.columns.filter((c) => c.is_done).map((c) => c.id));
     const now = Date.now();
     return board.cards.some((c) => {
@@ -4292,7 +4294,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const kind = classifyCardUrgency({ due_date: activeDueDate(c), closed: false, is_stale: false, last_moved_at: null }, now)?.kind;
       return c.is_stale || kind === "overdue" || kind === "due-soon";
     });
-  }, [view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  }, [isPhone, view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,

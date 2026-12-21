@@ -343,6 +343,136 @@ describe('Compact row drop plan in the component (#3317)', () => {
     expect(commitsDuring(600)).toEqual(Array(N).fill(1))
     expect(observers).toHaveLength(1)
   })
+
+  // An overdue card inside its aging warning window: the hollow warning rung is not a signal (only the stale rungs
+  // are), so it is one signal and keeps both values, as Compact draws only its flag.
+  it('320 px, Overdue inside the aging warning window: one signal, both values stay', () => {
+    stubPointer(false)
+    ROW_W = 302
+    const WARNING = new Date(Date.now() - 10 * 86_400_000).toISOString() // 10 of 14 days: the warning rung
+    const { unmount } = render(<CardItem card={twoValues({ last_moved_at: WARNING })} compact density="standard" customFieldDefinitions={DEFS} />)
+    // The stage is the warning rung: its hollow meter is drawn, with no word.
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-compact-signal-word')).toBeNull()
+    unmount()
+    render(<CardItem card={twoValues({ due_date: PAST, last_moved_at: WARNING })} compact density="standard" customFieldDefinitions={DEFS} />)
+    expect(hidden('card-compact-signal-word')).toBe(true)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+  })
+
+  // Owner ruling on #3317: on a coarse pointer the Reassign word outranks the values (a bare ⇄ is unexplained on
+  // touch), so the two-values guarantee is for fine pointers only. A 344 px Standard touch card keeps one value.
+  it('touch, 344 px Standard, Reassign only: the Reassign word stays and only one value fits beside it', () => {
+    const card = twoValues()
+    const at = (coarse: boolean) => {
+      stubPointer(coarse)
+      ROW_W = 326
+      return render(<NeedsReassignmentContext.Provider value={new Map([[card.id, 'no_access' as const]])}><CardItem card={card} compact density="standard" customFieldDefinitions={DEFS} /></NeedsReassignmentContext.Provider>)
+    }
+    const touch = at(true)
+    expect(hidden('card-needs-reassignment')).toBe(false)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(true)
+    expect(screen.getByTestId('card-compact-more')).toHaveTextContent('+1')
+    touch.unmount()
+    // The same card at a fine pointer keeps both values: the Reassign word gives way to ⇄ first.
+    at(false)
+    expect(hidden('card-needs-reassignment')).toBe(true)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+  })
+})
+
+// The edit path (#3316 via an edit): a value, choice or label name that changes re-renders the card, and the row must
+// re-measure then, not at the next resize. Widths follow the drawn text here: a longer text is a wider item.
+describe('Compact row re-measures when what it draws changes (#3317)', () => {
+  const realMatchMedia = window.matchMedia
+  const realRO = globalThis.ResizeObserver
+  const realWidths = { ...WIDTHS }
+  let measures = 0
+  beforeEach(() => {
+    observers.length = 0
+    measures = 0
+    resetSharedResizeObserverForTests()
+    globalThis.ResizeObserver = FakeRO as unknown as typeof ResizeObserver
+    stubPointer(false)
+    ROW_W = 280
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      const id = this.dataset.dropId
+      return id ? WIDTHS[id] ?? 0 : this.dataset.dropFixed !== undefined ? 18 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'card-compact-row' ? ROW_W : 0
+    })
+    const realGCS = window.getComputedStyle.bind(window)
+    // One `getComputedStyle` on the row per measure: the count of measures.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      if ((el as HTMLElement).dataset?.testid === 'card-compact-row') measures += 1
+      return realGCS(el, pseudo)
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    Object.assign(WIDTHS, realWidths)
+    window.matchMedia = realMatchMedia
+    globalThis.ResizeObserver = realRO
+    resetSharedResizeObserverForTests()
+  })
+  const hidden = (id: string) => screen.getByTestId(id).className.includes('order-[10]')
+  // A plain card (no signal, moved just now): value 1 and value 2 fit at 280 px (120 floor + owner + 36 + 56 + gaps = 248).
+  const plain = (extra: Partial<Card>) => makeCard({ last_moved_at: new Date().toISOString(), ...extra })
+  const commits = { n: 0 }
+  const tree = (card: Card) => (
+    <Profiler id="card" onRender={() => { commits.n += 1 }}>
+      <CardItem card={card} compact density="standard" customFieldDefinitions={DEFS} />
+    </Profiler>
+  )
+
+  it('a pinned choice that changes ("Commit" -> "Best case") re-measures and the plan updates', () => {
+    const card = plain({ labels: LABELS.slice(0, 1), custom_field_values: [{ field_definition: 2, value: 'Commit' }] as Card['custom_field_values'] })
+    const { rerender } = render(tree(card))
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+    const before = measures
+    WIDTHS.v1 = 80 // "Best case" is wider than "Commit": 120 + 24 + 86 + 62 = 292 > 280
+    rerender(tree({ ...card, custom_field_values: [{ field_definition: 2, value: 'Best case' }] as Card['custom_field_values'] }))
+    expect(screen.getByTestId('card-compact-v1')).toHaveTextContent('Best case')
+    expect(measures).toBe(before + 1)
+    expect(hidden('card-compact-v2')).toBe(true)
+    expect(screen.getByTestId('card-compact-more')).toHaveTextContent('+1')
+  })
+
+  it('a renamed label re-measures and the plan updates', () => {
+    const card = plain({ labels: LABELS.slice(0, 2) })
+    const { rerender } = render(tree(card))
+    expect(hidden('card-compact-v2')).toBe(false)
+    const before = measures
+    WIDTHS.v1 = 80
+    rerender(tree({ ...card, labels: [{ ...LABELS[0], name: 'Enterprise strategic' }, LABELS[1]] }))
+    expect(measures).toBe(before + 1)
+    expect(hidden('card-compact-v2')).toBe(true)
+  })
+
+  it('a re-render that draws the same text (a label recolored) does not re-measure, and a re-measure that changes nothing commits nothing more', () => {
+    const card = plain({ labels: LABELS.slice(0, 2) })
+    const { rerender } = render(tree(card))
+    // Settle the card's own first-update work (not the row's: no measure runs) before counting.
+    rerender(tree({ ...card, labels: [{ ...LABELS[0], color: '#111111' }, LABELS[1]] }))
+    const before = measures
+    commits.n = 0
+    rerender(tree({ ...card, labels: [{ ...LABELS[0], color: '#000000' }, LABELS[1]] }))
+    expect(screen.getAllByTestId('card-label-dot')[0]).toHaveStyle({ backgroundColor: '#000000' })
+    // No measure, so the row sets no state: one commit, the re-render itself.
+    expect(measures).toBe(before)
+    expect(commits.n).toBe(1)
+    // New text at the same width: one measure, the same plan, and still one commit.
+    commits.n = 0
+    rerender(tree({ ...card, labels: [{ ...LABELS[0], color: '#000000' }, { ...LABELS[1], name: 'Renewals' }] }))
+    expect(measures).toBe(before + 1)
+    expect(hidden('card-compact-v2')).toBe(false)
+    expect(commits.n).toBe(1)
+  })
 })
 
 describe('Compact drag and hover states (#3317 state matrix)', () => {

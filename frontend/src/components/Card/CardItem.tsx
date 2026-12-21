@@ -16,7 +16,7 @@ import {
 } from "../../utils/blockedState";
 import Avatar from "../Common/Avatar";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
-import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
+import { agingReference, agingTint, formatAgingTooltip, isStaleStage, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
 import AgingCue from "./AgingCue";
 import CardCompactRow, { type CompactSignal, type CompactValue } from "./CardCompactRow";
 import { NEEDS_REASSIGNMENT_LABEL, needsReassignmentReasonText, useNeedsReassignment } from "../Board/needsReassignment";
@@ -1383,14 +1383,20 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       if (!entry || entry.value === "") continue;
       const valid = isValidForType(def, entry.value);
       const choice = valid && def.field_type === "dropdown" ? explicitChoiceColor(def, entry.value) : null;
+      // The drawn text, kept beside the node: the row re-measures when it changes (CardCompactRow's signature).
+      const drawn = !valid ? ""
+        : def.field_type === "number" ? formatNumberCompact(entry.value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
+        : def.field_type === "dropdown" ? entry.value
+        : def.field_type === "date" ? new Date(`${entry.value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : "";
       const node = !valid ? null
-        : def.field_type === "number" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{formatNumberCompact(entry.value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })}</span>
+        : def.field_type === "number" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{drawn}</span>
         : def.field_type === "dropdown" ? (choice
-          ? <ChoiceBadge colorKey={choice} className="shrink-0 whitespace-nowrap !py-0 leading-4">{entry.value}</ChoiceBadge>
-          : <span className="rounded border border-line px-1.5 py-0 text-xs leading-4 text-fg-secondary">{entry.value}</span>)
-        : def.field_type === "date" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{new Date(`${entry.value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+          ? <ChoiceBadge colorKey={choice} className="shrink-0 whitespace-nowrap !py-0 leading-4">{drawn}</ChoiceBadge>
+          : <span className="rounded border border-line px-1.5 py-0 text-xs leading-4 text-fg-secondary">{drawn}</span>)
+        : def.field_type === "date" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{drawn}</span>
         : null;
-      if (node && compactValues.length < 2) compactValues.push({ key: `f${def.id}`, node, sr: pinnedChipText(def) });
+      if (node && compactValues.length < 2) compactValues.push({ key: `f${def.id}`, node, drawn, sr: pinnedChipText(def) });
       else { compactExtras.push(pinnedChipText(def)); compactExtrasCount += 1; }
     }
     const moreLabels: string[] = [];
@@ -1398,6 +1404,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       if (compactValues.length < 2) {
         compactValues.push({
           key: `l${label.id}`,
+          drawn: label.name,
           sr: `Label: ${label.name}`,
           node: (
             <span data-testid="card-label-chip" className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-xs leading-tight text-fg-secondary">
@@ -1413,10 +1420,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   // Weight (#3316 drew it on the old compact row) has no slot: it is one more on-card item, counted in `+N` and spoken
   // after the values.
   if (compact && showWeight) { compactExtras.push(`Weight: ${card.weight}`); compactExtrasCount += 1; }
-  // Signals for the two-values guarantee: blocked, overdue or due soon, stale (the aging meter) and needs reassignment.
-  // A planned child's word is not one. Archived cards carry none.
+  // Signals for the two-values guarantee: blocked, overdue or due soon, stale and needs reassignment. Stale is the
+  // stale rungs only (`isStaleStage`, the ones that carry the "41d" word): the hollow warning rung before the threshold
+  // is not a signal, so an overdue card in its warning window is one signal, as Compact draws only its flag. A planned
+  // child's word is not one either. Archived cards carry none.
   const compactSignalCount = !compact ? 0
-    : (card.archived_at ? 0 : (isCardBlocked(card) ? 1 : 0) + (status && (status.kind === "overdue" || status.kind === "due-soon") ? 1 : 0) + (aging.stage !== "none" ? 1 : 0))
+    : (card.archived_at ? 0 : (isCardBlocked(card) ? 1 : 0) + (status && (status.kind === "overdue" || status.kind === "due-soon") ? 1 : 0) + (isStaleStage(aging.stage) ? 1 : 0))
       + (reassignReason ? 1 : 0);
   const ownerName = card.assignee ? card.assignee.display_name || card.assignee.username : "";
   const compactOwner = card.assignee ? (

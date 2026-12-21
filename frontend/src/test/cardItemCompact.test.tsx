@@ -197,7 +197,7 @@ describe('CardItem — compact vs expanded rendering', () => {
 
   // --- Indicators shown in both modes ---
 
-  it('stale indicator clock emoji is not rendered in compact mode (replaced by overlay)', () => {
+  it('stale indicator clock emoji is not rendered in compact mode (the stale meter replaces it)', () => {
     const card = makeCard({ is_stale: true })
     render(<CardItem density="dense" card={card} compact />)
     expect(screen.queryByTitle('Stale — no movement recently')).not.toBeInTheDocument()
@@ -209,14 +209,14 @@ describe('CardItem — compact vs expanded rendering', () => {
     expect(screen.queryByTitle('Stale — no movement recently')).not.toBeInTheDocument()
   })
 
-  it('aging overlay is shown in compact mode when card is past threshold', () => {
+  it('compact mode draws no aging overlay past the threshold: the stale meter at the left edge carries it (#3317)', () => {
     const fifteenDaysAgo = new Date(Date.now() - 15 * 86_400_000).toISOString()
     const card = makeCard({ last_moved_at: fifteenDaysAgo })
     const { container } = render(
       <CardItem density="dense" card={card} compact staleness_threshold_days={14} stale_warning_pct={50} />
     )
-    const root = container.firstChild as HTMLElement
-    expect(root.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
+    expect(container.querySelector('.pointer-events-none.inset-0.rounded-md')).toBeNull()
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
   })
 
   it('aging overlay is shown in expanded mode when card is past threshold', () => {
@@ -225,8 +225,7 @@ describe('CardItem — compact vs expanded rendering', () => {
     const { container } = render(
       <CardItem density="dense" card={card} compact={false} staleness_threshold_days={14} stale_warning_pct={50} />
     )
-    const root = container.firstChild as HTMLElement
-    expect(root.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
+    expect(container.querySelector('.pointer-events-none.inset-0.rounded-md')).toBeInTheDocument()
   })
 
 

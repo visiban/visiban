@@ -55,7 +55,7 @@ describe('BoardViewMenu', () => {
     expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
   })
 
-  it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
+  it('says density sets the row height and card width while the layout is Compact (#3099, #3317)', async () => {
     const user = userEvent.setup()
     setup({ cardLayout: 'compact' })
     await user.click(trigger())

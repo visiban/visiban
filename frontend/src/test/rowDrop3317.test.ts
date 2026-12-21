@@ -83,7 +83,8 @@ describe('planRowDrop (#3317)', () => {
   })
 })
 
-// Owner decision 1: from 320 px, a card with at most one signal keeps two values; the signal WORD drops first.
+// Owner decision 1: from 320 px, a card with at most one signal keeps two values; the signal WORD drops first. Fine
+// pointer only: on touch the Reassign word outranks the values (owner ruling, see GUARANTEED_TOUCH_ORDER).
 describe('planRowDrop two-values guarantee (#3317)', () => {
   const plain = (cardPx: number, o: { signalCount: number; word?: boolean; reassign?: boolean; touch?: boolean; more?: boolean }) => planRowDrop({
     items: [

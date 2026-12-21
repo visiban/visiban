@@ -129,7 +129,8 @@ export function agingTint(
   return { stage, ratio, idleDays: Math.floor(idleMs / DAY_MS), ...AGING_STAGE_CLASSES[stage] };
 }
 
-function isStaleStage(stage: AgingStage): boolean {
+/** Past the threshold: the stale rungs, not the hollow warning rung before it (#1863). */
+export function isStaleStage(stage: AgingStage): boolean {
   return stage === "stale" || stage === "stale2x" || stage === "stale3x";
 }
 

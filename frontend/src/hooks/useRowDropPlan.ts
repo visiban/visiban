@@ -9,7 +9,8 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
  * and state is set only when the plan changed: never drop-and-remeasure.
  *
  * Items are found by `data-drop-id` (droppable; Reassign's short form is `data-drop-id="reassign-short"`) and
- * `data-drop-fixed` (never drops). `signature` is anything that changes what the row holds (text, density, pointer).
+ * `data-drop-fixed` (never drops). `signature` is anything that changes what the row holds (each item's drawn text, not only its key; density;
+ * pointer): a re-render that changes it re-measures, one that does not measures nothing.
  */
 /** The card's own padding around the row (9 px a side): the card is the row plus this. */
 const CARD_ROW_INSET = 18;
