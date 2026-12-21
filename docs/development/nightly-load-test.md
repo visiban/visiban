@@ -1083,7 +1083,7 @@ The other items are the price of a field the payload now carries. None is a repe
 
 ## The `card_search` plan flip — #3076
 
-**Verdict: no commit in `48aa419e1..49330cf96` moved `card_search`. The card read had two plans, about 13ms apart locally, and which one a nightly run got depended on the random sample its one `VACUUM ANALYZE` took after the seed. No statistic can fix the estimate that decides it (see [Which statistic decides](#which-statistic-decides)), so the fix is in the query shape: the page is now picked by a lean id read that computes nothing per card, and only the page's cards are read in full ([The fix](#the-fix-a-lean-id-read-then-the-page)). Locally the one-board read no longer flips, and the many-board read got faster. No budget changed. The gate is not yet shown green on the NUC: that needs a scheduled run on this build.**
+**Verdict: no commit in `48aa419e1..49330cf96` moved `card_search`. The card read had two plans, about 13ms apart locally, and which one a nightly run got depended on the random sample its one `VACUUM ANALYZE` took after the seed. No statistic can fix the estimate that decides it (see [Which statistic decides](#which-statistic-decides)), so the fix is in the query shape: the page is now picked by a lean id read that computes nothing per card, and only the page's cards are read in full ([The fix](#the-fix-a-lean-id-read-then-the-page)). Locally the one-board read no longer flips, and the many-board read got faster. No budget changed. The gate is not yet shown green on the NUC: that needs a scheduled run on this build.** **Update (2026-12-21):** the first scheduled run on this build was still red, on a host that ran every other scenario about 1.17x slower; see [the first NUC run with the lean read](#the-first-nuc-run-with-the-lean-read-2026-12-21).
 
 ### The step is not in the code
 
@@ -1119,6 +1119,13 @@ First-pass p50 / p95 of every scheduled run from 12-03 to 12-15, with `card_time
 | 12-13 (`49330cf9`, nuc-2) | 96.5 / 105.5 | 94.1 / 101.4 | 40.9 |
 | 12-14 (`d2f8d20c`, Runner-03-NUC) | 104.9 / 147.7 | 74.3 / 78.0 | 54.5 |
 | 12-15 (`ae9e1ab5`, Runner-03-NUC) | 108.1 / 133.8 | 101.2 / 109.3 | 47.8 |
+| 12-16 (`e90f7920`, nuc-2) | 99.1 / 109.7 | 93.4 / 99.4 | 40.9 |
+| 12-17 (`024abe2b`, nuc-2) | 91.6 / 113.9 | 78.1 / 84.8 | 45.6 |
+| 12-18 (`3f7ba380`, nuc-2) | 77.4 / 87.3 | | 41.8 |
+| 12-19 (`ef255ceb`, Runner-03-NUC) | 93.4 / 104.7 | 93.5 / 101.1 | 42.1 |
+| 12-20 (`e45e57c7`, nuc-2) | 96.3 / 106.4 | 94.6 / 104.2 | 41.9 |
+
+The 12-16 to 12-20 rows were added later and are all before the fix below; the first run with it is [recorded separately](#the-first-nuc-run-with-the-lean-read-2026-12-21). 12-17 is the second unsteady-host run: its first pass came at host load1 about 7, with `card_timeline` at 45.6ms.
 
 With the host steady (`card_timeline` at 40.7-41.2ms), the `card_search` p50 sits either near 77-79ms or near 87-101ms (the 104.9 and 108.1ms figures come from unsteady-host runs), and it goes back and forth: 12-04, 12-05, 12-08 and 12-10 were already in the upper group, all before `48aa419e1`. Within one run the re-measure agrees with the first pass, so the state is fixed for the run. The exception, 12-14, is the host: every scenario in that first pass was slow (`card_timeline` 54.5ms, `cards_archived` 105.5ms against about 80ms), and the re-measure came back at 74.3ms. Across 12-12 and 12-13 every other scenario was within 3% or faster, except `board_movements_deep` (+6%).
 
@@ -1183,5 +1190,47 @@ Python CPU per request did not move. The one-board request now sits near the old
 - **The plan flip is fixed in the product, not in the fixture.** Production databases run their own `ANALYZE`s and could land either plan for a one-board user. The lean id read makes that choice harmless there too. A fixture-only fix, such as a higher statistics target in the load-test job, would have hidden that, and per [Which statistic decides](#which-statistic-decides) it would not even have held in the fixture.
 - **[#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open and owns the NUC verification.** It closes when a scheduled NUC run on this build records `card_search` and `card_search_multi_board` p50 and p95. The budget is re-derived per the derivation rule only if that run is still red.
 - **No budget changed.** The slow plan's cost was not inherent, so the derivation rule doesn't apply. The `card_search_multi_board` budget is not tightened either: that needs a NUC run.
-- **Expected, not measured on the NUC:** a `card_search` p50 a few ms above the old fast state (77-79ms) on every run, rather than switching between that and 87-101ms, and a lower `card_search_multi_board`. Gate verification is the next scheduled run on a build with this change; record its p50 and p95 for both scenarios here. If it is still red, re-derive per [the rule](#budget-derivation-the-rule) from that run only, citing it.
+- **Expected, not measured on the NUC:** a `card_search` p50 a few ms above the old fast state (77-79ms) on every run, rather than switching between that and 87-101ms, and a lower `card_search_multi_board`. Gate verification is the next scheduled run on a build with this change; record its p50 and p95 for both scenarios here. If it is still red, re-derive per [the rule](#budget-derivation-the-rule) from that run only, citing it. **Update (2026-12-21):** that run is recorded [below](#the-first-nuc-run-with-the-lean-read-2026-12-21). It was red on a loaded host, and the rule's own conditions rule it out as a source for a budget, so none was re-derived.
 - **Scripts not committed.** The bench scripts are not in the repo. The A/B ran two Django processes per cycle, one per build, each doing `ANALYZE cards`, an `EXPLAIN` of the one-statement read to classify the sample, and the timed requests.
+
+### The first NUC run with the lean read (2026-12-21)
+
+**Verdict: still red, by 2.6ms on the re-measure, on a host that ran every other scenario about 17% slower than the two runs before it. Relative to that host, `card_search` got cheaper and `card_search_multi_board` got about 10ms faster outright. The run can't be used for a budget, and no budget changed. Locally the remaining time is spread over the two reads, the prefetches and the serializer, with no repeated or avoidable cost found, so nothing was changed in the code. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open for a run on a quiet host.**
+
+The scheduled run of 2026-12-21 (job 19169379243, pipeline 3226555719, main at `2547d7393`, Runner-03-NUC) is the first on a build with the lean id read. The two scheduled runs before it, both without the fix and both on a steady host, are the comparison:
+
+| Run (main, runner) | `card_search` p50 / p95 (budget 100) | re-measure p50 / p95 | `card_search_multi_board` p50 / p95 (budget 130) | `card_timeline` p50 | host load1 at the search scenarios |
+|---|---|---|---|---|---|
+| 12-19 (`ef255ceb`, Runner-03-NUC), before | 93.4 / 104.7 | 93.5 / 101.1 | 104.0 / 106.7 | 42.1 | about 1.1 |
+| 12-20 (`e45e57c7`, nuc-2), before | 96.3 / 106.4 | 94.6 / 104.2 | 106.2 / 117.0 | 41.9 | about 2.4 |
+| 12-21 (`2547d739`, Runner-03-NUC), lean read | 93.7 / 108.5 | 92.2 / 102.6 | 95.3 / 104.7 | 47.8 | 4.8 |
+
+- **The host was slower.** In the 12-21 first pass, the 20 other scenarios measured while load1 stayed under 6 (from `board_list` to `flow_dwell`, plus `board_movements_swimlane` and `move_preview`) (load1 at their start) ran a median 1.17x their mean p50 over 12-19 and 12-20 (range 1.03-1.44x). `card_timeline` and `card_timeline_counts`, measured right after the two search scenarios, ran 1.14x and 1.15x. From `flow_blocked` on, load1 climbed as high as 19 and the later scenarios ran 1.1-2.8x slower; 16 of them breached on the first pass and recovered on the re-measure.
+- **Against that host, the search got cheaper.** `card_search` ran 0.99x its earlier p50 and `card_search_multi_board` 0.91x. Divided by the adjacent 1.14x, that is about 82ms and 84ms on a host like 12-19's, near the old fast state (77-79ms) and about 20ms off the many-board read. That is a scaling estimate from one run, not a measurement. The p95 got no such check: the re-measure's 102.6ms came at load1 5.5-5.7.
+- **No budget from this run.** [Re-deriving the baseline](#re-deriving-the-baseline-do-this-at-every-release-and-whenever-the-fixture-size-changes) step 3 takes figures only from a run whose `remeasure.recovered` list is empty, and this one has 16 entries. The derivation rule also needs the remaining cost shown to be inherent, and nothing below shows that.
+
+#### Where the remaining time goes, measured locally
+
+Measured on a laptop: the #3076 nightly fixture from [The two plans](#the-two-plans), migrated to `boards.0181`, PostgreSQL 17 in the dev compose stack, current main. One Django process with `visiban.asgi` imported first (so the startup heap is frozen, as on the server), `DEBUG=True` as in the job, the Django test client, token auth, `GET /api/v1/cards/?search=the`. Five warmups, then 60 timed requests per round. Each phase is timed by wrapping the method, with SQL time from `connection.execute_wrapper`. The laptop's load average was 9-15, so the figures are ranges across rounds, not single values. Four rounds for `demo2` and two for `demo3`, interleaved:
+
+| Per request, p50 | `demo2` (1 board, 4 rounds) | `demo3` (200 boards, 2 rounds) |
+|---|---|---|
+| Whole request: wall / process CPU / SQL | 36.5-43.7 / 20.7-24.2 / 16.7-20.1ms | 36.0-37.3 / 18.3-19.0 / 18.4-19.2ms |
+| Token lookup, group and board ids (3 queries) | 1.8-2.4ms SQL | 1.5-1.7ms SQL |
+| Lean id read (1 query) | 5.4-6.1ms SQL, 0.7-0.8ms CPU | 8.8-8.9ms SQL, 0.8-0.9ms CPU |
+| Building `_card_queryset()` for the page (no query) | 3.0-3.5ms CPU | 2.7-2.8ms CPU |
+| Full read of the page by primary key (1 query) | 5.4-6.3ms SQL | 4.7-5.0ms SQL |
+| Five prefetches (labels, checklist items, custom field values, blockers, dimension plans) | 4.2-5.4ms SQL | 3.2-3.8ms SQL |
+| Rest of the page step: compiling, loading rows, prefetch bookkeeping | about 10-12ms CPU | about 8-9ms CPU |
+| Serializing the 50 rows / rendering | 3.4-3.9 / 0.4ms CPU | 2.7 / 0.3ms CPU |
+
+`EXPLAIN (ANALYZE, SUMMARY)` of the two card statements, nine runs each, `demo2`:
+
+- **Lean id read:** planning 0.2-0.3ms, execution 4.7-5.8ms. It reads all 2,395 of board 1's cards through `cards_board_id_e67672f3`, tests the archived filter and both `ILIKE`s on each, keeps the 2,388 open ones (every one matches), and top-N sorts them to 51. The time is the pattern test on every match.
+- **Full read by primary key:** a 10.0k-character statement, planning 2.1-2.7ms and execution 1.5-1.9ms for 50 rows. The rest of its wall time in the table is transfer and row loading.
+
+So no single cost dominates. Compared with the old fast state, the lean read adds its 5-6ms pattern scan of every match (the cost [The fix](#the-fix-a-lean-id-read-then-the-page) predicted), and the full read still builds, compiles and plans the whole annotated statement on every request (about 3ms to build, 2-3ms to plan, and part of the 10-12ms page-step CPU: in a cProfile of 40 requests, compiling the request's statements was about a quarter of the page step), which the old one-statement read did too. Nothing here is a repeated cost like the [#3064](#the-december-2026-card_search-p50-drift-3064) subquery, and nothing was removed or A/B'd away, so this neither shows the cost inherent nor finds a fix. Two directions were not tried: letting the lean read stop early (the planner doesn't choose the index walk on this sample), and avoiding the per-request rebuild of the full read's statement, which `_card_queryset()` shares with other card reads.
+
+**What decides it next:** a scheduled run on a quiet host (load1 near 1 and `card_timeline` near 41ms) on this build. If `card_search` p95 passes there, #3076 closes on that run. If it is still red on a quiet host with an empty `remeasure.recovered` list, the cost is the one measured above, and the budget is re-derived from that run per [the rule](#budget-derivation-the-rule).
+
+The phase bench and the `EXPLAIN` capture are not committed. The first wraps `perform_authentication`, `get_queryset`, `filter_queryset`, `CursorPagination.paginate_queryset` (the lean read), `_card_queryset`, `CardQueryViewSet.paginate_queryset`, `ListSerializer.to_representation` and `JSONRenderer.render` with wall and CPU timers. The second records each statement of one request and re-runs the two card statements under `EXPLAIN (ANALYZE, BUFFERS, SUMMARY)`.
