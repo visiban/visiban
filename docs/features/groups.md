@@ -135,7 +135,7 @@ The confirmation shows:
 - **Cards assigned to people who lose access**: **Keep assignments and flag them** (the default) leaves them assigned and listed in Needs reassignment; **Unassign these cards now** unassigns them, with an entry in each card's activity and no notification. One move can unassign at most 500 cards. On a board you don't administer, the count goes by the board's member list, so it can differ from the number of cards unassigned. The dialog compares the count it shows with the limit, so on a very large move it can block **Move group** with **Unassign these cards now** selected even when the cards that would be unassigned are within the limit.
 - A warning when subgroups would land on level 6 and so can't have subgroups of their own.
 
-The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened. After **Keep assignments and flag them**, its card count is the cards assigned to people who are on a board's member list before the move and not after it, which can include cards that were not newly flagged.
+The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened. After **Keep assignments and flag them**, its card count is the cards whose assignee could be assigned before the move and can't after it, going by each board's member list, which can include cards that were not newly flagged.
 
 After the move, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores.
 
