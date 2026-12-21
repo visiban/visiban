@@ -169,6 +169,8 @@ class ImportArchive:
         self.board_json: bytes | None = None
         self.files: dict[str, tuple[int, tempfile.SpooledTemporaryFile]] = {}
         self.stored: dict[str, str] = {}
+        # SHA-256s added by ``add``: held for this import, not carried by the file.
+        self.derived: set[str] = set()
         self.written: list[str] = []
         self._zip = None
         self._total = 0
@@ -353,6 +355,7 @@ class ImportArchive:
         """
         sha = hashlib.sha256(data).hexdigest()
         if sha not in self.files:
+            self.derived.add(sha)
             room = min(_SPOOL_MEMORY_BYTES, _SPOOL_MEMORY_TOTAL_BYTES - self._in_memory)
             spool = tempfile.SpooledTemporaryFile(max_size=max(room, 1))
             if room <= 0:

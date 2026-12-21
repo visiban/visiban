@@ -1637,7 +1637,7 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
 | `attachments[].id` | integer | Source id. It exists so inline `attachment:<id>` images in descriptions and comments can be rewritten on import. |
 | `attachments[].filename`, `title`, `description` | string | File name, display title and note. |
 | `attachments[].pinned_at` | string or null | ISO 8601 timestamp when pinned, else `null`. |
-| `attachments[].source` | string | `upload` or another attachment source. |
+| `attachments[].source` | string | `upload`, `paste`, `description` or `comment`. See [Import with files](#import-with-files-since-13) for how an import treats the last two. |
 | `attachments[].size` | integer | Bytes. |
 | `attachments[].content_sha256` | string | Lowercase SHA-256 of the bytes; names the archive member `files/<sha256>` in an export with files. |
 | `attachments[].uploaded_by`, `imported_from_username` | string or null | Username of the uploader, and the original name kept by an earlier import. |
@@ -1857,7 +1857,7 @@ Error messages quote only a short, truncated part of any file value. A value tha
 
 #### Import with files (since 1.3)
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Send the `.zip` from [`?format=zip`](#get-apiv1boardsidexportformatzip) as `file`. `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`; card files are stored through the same checks as an attachment upload. An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image. If it cannot be an inline image, it is imported with its bytes unchanged and `source` `upload`, and `import_summary.warnings` gives the count; the import does not fail for it. Every byte is verified against the manifest and its SHA-256 name before anything is written. Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
+<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Send the `.zip` from [`?format=zip`](#get-apiv1boardsidexportformatzip) as `file`. `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`; card files are stored through the same checks as an attachment upload. An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image. If it cannot be an inline image, it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count; the import does not fail for it. Every byte is verified against the manifest and its SHA-256 name before anything is written. Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
 
 A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
@@ -2075,7 +2075,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
 
 The response gains `import_summary.warnings`, a list of strings (always present on a CSV
 import, `[]` when nothing was dropped). It holds at most 20 entries followed by one
-`…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), with the same cap.
+`…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), or when an [import with files](#import-with-files-since-13) added a file as an ordinary attachment because it could not be shown inline, with the same cap.
 
 ```json
 "import_summary": {
@@ -2369,7 +2369,7 @@ In `mapping.columns`, `position` is `null` for a list that will not be imported 
 
 The board comes back as `board`, with a `summary`. `board` has the shape of `GET /api/v1/boards/{id}/`; `summary` repeats the preview's `counts`, `result`, `warnings`, and `unmappable`. The OpenAPI document names these `TrelloImportPreview` (the `dry_run=true` 200) and `TrelloImportConfirm` (this 201).
 
-*Changed in 1.3 (#1903):* the body also carries the native import's envelope: the board's fields at the top level and the summary again as `import_summary`, so both imports return the same four keys (`board`, `summary`, `import_summary`, and the board's fields). Nothing was removed. The summary's contents still differ by source: a Trello summary has `counts`, `result`, `warnings` (objects) and `unmappable`; a native one has `options_applied`, `skipped` and `warnings` (strings; always for CSV, and for JSON only when an entry requirement was skipped, since 1.3). Error bodies carry a `code` (see [Import error codes](#import-error-codes)).
+*Changed in 1.3 (#1903):* the body also carries the native import's envelope: the board's fields at the top level and the summary again as `import_summary`, so both imports return the same four keys (`board`, `summary`, `import_summary`, and the board's fields). Nothing was removed. The summary's contents still differ by source: a Trello summary has `counts`, `result`, `warnings` (objects) and `unmappable`; a native one has `options_applied`, `skipped` and `warnings` (strings; always for CSV, and for JSON only when there is something to report, such as a skipped entry requirement or a file added as an ordinary attachment, since 1.3). Error bodies carry a `code` (see [Import error codes](#import-error-codes)).
 
 ```json
 {

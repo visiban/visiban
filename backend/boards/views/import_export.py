@@ -3495,7 +3495,7 @@ def _plan_import_files(cards, archive):
         rows, count, total = [], 0, 0
         for entry in card.get("attachments") or ():
             sha = entry.get("content_sha256")
-            if archive is None or sha not in archive.files:
+            if archive is None or sha not in archive.files or sha in archive.derived:
                 skipped += 1
                 continue
             filename = _sanitize_attachment_filename(entry.get("filename") or "file")
@@ -4513,7 +4513,11 @@ class BoardImportExportMixin:
                 attachment_rows = []
                 for card_obj, card_data in zip(cards_to_create, cards_raw):
                     for entry, sha, filename, source in file_plan.get(id(card_data), ()):
-                        attachment_rows.append((card_data, entry.get("id"), CardAttachment(
+                        # A file that could not stay inline gets no id mapping, so
+                        # an image of it in the text becomes attachment:missing: a
+                        # new id would refuse the next edit of that text (#3320).
+                        kept = source == (entry.get("source") or CardAttachment.Source.UPLOAD)
+                        attachment_rows.append((card_data, entry.get("id") if kept else None, CardAttachment(
                             card_id=card_obj.pk, file=archive.store(sha), filename=filename,
                             size=archive.file_size(sha), content_sha256=sha,
                             title=entry.get("title") or None, description=entry.get("description") or "",

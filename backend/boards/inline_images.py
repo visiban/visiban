@@ -21,8 +21,8 @@ What is removed, per format:
 - JPEG: every APPn segment except APP0 (JFIF), APP2 (ICC color profile) and
   APP14 (Adobe color transform), so APP1 (Exif and XMP) and APP13 (IPTC) go;
   and COM comment segments. A kept segment must match its specified length
-  (#3321), and only one JFIF APP0 and one Adobe APP14 are kept. Data from the
-  first scan on is copied unchanged.
+  (#3321), only one JFIF APP0 and one Adobe APP14 are kept, and a
+  JFIF thumbnail is removed. Data from the first scan on is copied unchanged.
 - PNG: rewritten from an allow-list (#3296). Only the chunks needed to
   render are kept; ``eXIf``, text chunks, ``tIME``, unknown or private chunks
   and any bytes after ``IEND`` go. ``PLTE`` goes too for the grayscale color
@@ -256,6 +256,10 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
             if marker in seen_app or not _jpeg_app_ok(marker, body):
                 continue
             seen_app.add(marker)
+            if marker == 0xE0:
+                # The thumbnail is a second copy of the picture that need not
+                # match it (an earlier crop), so only the header is kept.
+                segment = b"\xff\xe0\x00\x10" + body[:12] + b"\x00\x00"
         out += segment
     raise InlineImageError(_UNREADABLE)
 

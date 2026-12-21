@@ -48,7 +48,10 @@ class JpegKeptSegmentTests(SimpleTestCase):
 
     def test_app0_of_specified_length_is_kept(self):
         self.assert_kept(_seg(0xE0, JFIF))
-        self.assert_kept(_seg(0xE0, JFIF[:-2] + b"\x02\x01" + bytes(6)))  # 2 x 1 thumbnail
+
+    def test_app0_thumbnail_is_removed(self):
+        with_thumbnail = _seg(0xE0, JFIF[:-2] + b"\x02\x01" + b"thumb1")  # 2 x 1 pixels
+        self.assertEqual(_clean(_jpeg_with(with_thumbnail)), _jpeg_with(_seg(0xE0, JFIF)))
 
     def test_app0_of_another_length_is_dropped(self):
         self.assert_dropped(_seg(0xE0, JFIF + SECRET))
@@ -151,11 +154,19 @@ class ImportInlineFileTests(_Base):
         )
         att = CardAttachment.objects.get()
         self.assertEqual((att.source, self._bytes(att), att.content_sha256), ("upload", text, _sha(text)))
-        self.assertEqual(Card.objects.get().description, f"![n](attachment:{att.pk})")
+        self.assertEqual(Card.objects.get().description, "![n](attachment:missing)")
         self.assertEqual(summary["files"]["imported"], 1)
         self.assertEqual(
             summary["warnings"], ["Files that could not be shown inline were added as ordinary attachments: 1."],
         )
+
+    def test_cleaned_bytes_do_not_count_as_a_file_the_archive_carries(self):
+        data = _png()
+        cleaned = sanitize_inline_image(data, "image/png")
+        summary = self._import(
+            [_att(1, "a.png", data, "description"), _att(2, "b.png", cleaned, "upload")], [data],
+        )
+        self.assertEqual((summary["files"]["imported"], summary["files"]["skipped"]), (1, 1))
 
     def test_unreadable_image_with_inline_source_keeps_its_bytes(self):
         data = b"\x89PNG\r\n\x1a\nnot-a-chunk-list"
