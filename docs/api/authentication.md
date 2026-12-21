@@ -33,7 +33,7 @@ Token authentication covers two token types that share the same `Authorization: 
 
 Log in with a username or email and password to get an API token.
 
-**Why it matters:** the token is permanent until you log out or it is revoked, so store it like a password.
+**Why it matters:** the token is permanent until you log out, it is revoked, or the password changes, so store it like a password.
 
 ### 1. Obtain a token
 
@@ -172,7 +172,7 @@ Personal Access Tokens (PATs) are named, long-lived tokens tied to a user accoun
 
 **Token format:** `vbn_` prefix + 40 hex characters, e.g. `vbn_0123456789abcdef0123456789abcdef01234567`.
 
-**Why it matters:** a PAT keeps working for scripts and CI until it expires or you revoke it.
+**Why it matters:** a PAT keeps working for scripts and CI until it expires, you revoke it, or the password changes.
 
 **Watch out:** The raw token is shown **once**, at creation; Visiban stores only a SHA-256 hash.
 

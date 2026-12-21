@@ -99,7 +99,7 @@ Under the header, the phone toolbar is:
 - A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins).
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
-**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes**; Show as, density and the other display options are in **View**; lane value filters are in **Filters**.
+**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar); Show as, density and the other display options are in **View** (before, they were reached through **Filters**); lane value filters are in **Filters**.
 
 **The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
@@ -254,6 +254,7 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
     | Move, with an override (board admins, assignees) | The **Move anyway** button |
     | Board admin adding or restoring (no override there) | Move a card out first, or raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) |
     | Weight increase on a card | A short reason only, no next step |
+
 - On a board with no columns, a board admin sees "No columns yet. Add one to get started." with an **Add column** button; everyone else sees "No columns yet. A board admin can add them."
 - When a weight increase is refused, the card detail shows the reason under the weight control and the weight reverts.
 

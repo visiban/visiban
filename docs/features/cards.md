@@ -63,7 +63,7 @@ The board's toolbar has three quick-filter chips, **Overdue**, **Stale** and **D
 - **Shareable, not saved:** a chip is kept in the page address (`?show=overdue`, `?show=stale` or `?show=due_soon`, or a comma list such as `?show=overdue,stale`), is not remembered between visits, and combines with the Filter panel.
 - Column counts, WIP meters and lane counts keep counting the whole column or lane.
 - The colored squares on a collapsed swimlane use the chip swatch colors. The active chip is shown by bolder text and a blue border, not by color alone.
-- **Collapse all** and **Expand all** for swimlanes are in the toolbar's [**Lanes** menu](swimlanes.md#the-lanes-menu). Screen readers announce "Collapsed all N lanes" or "Expanded all N lanes", as does the **Expand all swimlanes** button on the strip that appears when lanes are collapsed ("Collapsed all lanes" when the count is not known).
+- **Collapse all** and **Expand all** for swimlanes are in the toolbar's [**Lanes** menu](swimlanes.md#the-lanes-menu) *(1.3+; before, a **Collapse all lanes** button in this row and the **View** menu)*. Screen readers announce "Collapsed all N lanes" or "Expanded all N lanes", as does the **Expand all swimlanes** button on the strip that appears when lanes are collapsed ("Collapsed all lanes" when the count is not known).
 
 Fields the card face omits (weight without an active weight limit, and everything Dense drops) still appear on the [card peek](#card-peek) metrics line, for example `Weight 5 · 2 links · 3 files`. The detail panel always shows everything.
 
@@ -87,7 +87,7 @@ Empty cells show a dashed border to indicate they are valid drop targets even wh
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary**. A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel). On touch, choose **Summary** in the card's [actions menu](#card-actions-menu).
+Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary** (it replaced the 1.2 peek sheet). A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. On touch, choose **Summary** in the card's [actions menu](#card-actions-menu).
 
 - **Editing:** the summary is a 400 px sheet that does not trap focus. Every pinned field edits in place (a checkbox toggles; a dropdown lists its choices; text, number, date, URL and multi-select open a small editor with **Save** and **Cancel**, and **Escape** closes just that editor). If the card's value changed while the editor was open, the editor keeps what you typed, says what the value is now, and a second **Save** replaces it.
 - **Actions:** **Move to…** moves the card and **Open card** opens the detail panel.
@@ -312,7 +312,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**,
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.
 
-At this width the header is two lines and the toolbar has labeled **Filters**, **Lanes** and **View** buttons that open bottom sheets, with the quick filters under them (see [Board toolbar layout](board.md#board-toolbar-layout)). Every header and toolbar control, and every control inside the sheets, menus, drawers and panels they open, is at least 44px tall and wide. There is no pencil beside the board name: tapping it opens the board switcher, and board admins rename from **Board actions → Rename board**.
+At this width the header is two lines and the toolbar has labeled **Filters**, **Lanes** and **View** buttons that open bottom sheets, with the quick filters under them (see [Board toolbar layout](board.md#board-toolbar-layout)) *(1.3+; before, one row of icon buttons)*. Every header and toolbar control, and every control inside the sheets, menus, drawers and panels they open, is at least 44px tall and wide. There is no pencil beside the board name: tapping it opens the board switcher, and board admins rename from **Board actions → Rename board**.
 
 ### Board panning
 
