@@ -919,7 +919,7 @@ describe('FilterBar — read-only boxes and the Matching any chip open their edi
     const box = screen.getByRole('button', { name: '3–8, Estimate filter' })
     expect(box).toHaveTextContent('3–8')
     expect(box).toHaveAttribute('aria-expanded', 'false')
-    expect(box.className).toContain('max-sm:min-h-11')
+    expect(box.className).toContain('max-[599px]:min-h-11')
     await userEvent.setup().click(box)
     expect(onEditChip).toHaveBeenCalledWith('cf:9', box, 'cf:9')
   })
