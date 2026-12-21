@@ -1,7 +1,7 @@
 /** BoardView wiring for first-meet tips (#3201): role mapping, focus return, step-move retire, phone slot. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, Column, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -447,5 +447,40 @@ describe('BoardView — the admin upgrade line links (#3201)', () => {
     await act(async () => { fireEvent.click(within(screen.getByTestId('upgrade-line')).getByRole('button', { name: 'Preview as a member' })) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('upgrade_line_admin'))
     expect(screen.getByRole('dialog', { name: /Preview as/ })).toBeInTheDocument()
+  })
+})
+
+// #3317: the one-time "Card marks" note on the View trigger, wired through BoardView's `compactMarksOnScreen`.
+describe('BoardView — compact marks note wiring (#3317)', () => {
+  const PAST = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10)
+  const OVERDUE = { ...CARD, id: 501, title: 'Late card', due_date: PAST } as unknown as Card
+  const viewer = () => member({ dismissed_notices: ['moved_board_actions', 'moved_view', 'upgrade_line', 'upgrade_line_admin'] } as Partial<User>)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  it('Compact cards with a mark: the note shows on the View trigger, says the owner\'s words and is retired on the account once', async () => {
+    localStorage.setItem('user:prefs:card-layout', 'compact')
+    renderBoard('viewer', { user: viewer(), cards: [OVERDUE] })
+    const note = await screen.findByTestId('moved-here-tip_compact_marks')
+    expect(note).toHaveAttribute('role', 'status')
+    expect(note).toHaveTextContent('Card marks')
+    expect(note).toHaveTextContent('a filled flag is overdue, an outlined flag is due soon, bars are stale, and ⇄ means the card needs a new owner.')
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_compact_marks'))
+    expect(mockDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('no note on Expanded cards, or on Compact cards without a mark', () => {
+    renderBoard('viewer', { user: viewer(), cards: [OVERDUE] })
+    expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
+    cleanup()
+    localStorage.setItem('user:prefs:card-layout', 'compact')
+    renderBoard('viewer', { user: viewer(), cards: [CARD] })
+    expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
   })
 })
