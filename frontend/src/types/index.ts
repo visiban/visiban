@@ -159,7 +159,9 @@ export type NoticeKey =
   | "upgrade_line_admin"
   // #3127: the one-time "Moved here" notes on Board actions and View.
   | "moved_board_actions"
-  | "moved_view";
+  | "moved_view"
+  // #3317: the one-time note on the View trigger that explains the marks on Compact cards.
+  | "tip_compact_marks";
 
 export interface User {
   id: number;

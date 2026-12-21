@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import type { MovedKey } from "../../hooks/useFirstMeetMessage";
+import type { MarksKey, MovedKey } from "../../hooks/useFirstMeetMessage";
 import { buttonClasses } from "../Page/buttonClasses";
 
 /** Esc dismisses the note after every open menu, drawer and dialog, but before the view toggle and the page-level "go back" (#3127). */
@@ -14,7 +14,14 @@ const MOVED_HERE_ESCAPE_PRIORITY = 16;
  * dismissal made from inside the note (Got it, or Esc while Got it has focus) returns focus to the trigger, the
  * wrapper's `aria-haspopup` button, so keyboard focus never drops to the page.
  */
-export default function MovedHereNote({ id, text, phone, onDismiss }: { id: MovedKey; text: string; phone: boolean; onDismiss: () => void }) {
+export default function MovedHereNote({ id, text, phone, onDismiss, heading = "Moved here" }: {
+  id: MovedKey | MarksKey;
+  text: string;
+  phone: boolean;
+  onDismiss: () => void;
+  /** #3317: the same callout carries the one-time "Card marks" note on the View trigger. */
+  heading?: string;
+}) {
   const labelId = useId();
   const noteRef = useRef<HTMLDivElement>(null);
   const notchRef = useRef<HTMLSpanElement>(null);
@@ -78,7 +85,7 @@ export default function MovedHereNote({ id, text, phone, onDismiss }: { id: Move
       className={`absolute ${side} top-full mt-2 z-30 w-[280px] max-w-[calc(100vw-1rem)] rounded-lg border border-primary-soft bg-raised text-fg shadow-lg p-3 text-left whitespace-normal`}
     >
       <span ref={notchRef} aria-hidden="true" className={`absolute ${notch} -top-[5px] w-2.5 h-2.5 rotate-45 border-l border-t border-primary-soft bg-raised`} />
-      <p id={labelId} className="text-xs font-semibold text-info-on-tint">Moved here</p>
+      <p id={labelId} className="text-xs font-semibold text-info-on-tint">{heading}</p>
       <p className="mt-1 text-sm text-fg">{text}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
         {/* No key hint on a phone (shell-and-navigation § Phones): Esc is the desktop half of the line. */}
