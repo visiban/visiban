@@ -158,9 +158,9 @@ describe('FilterChip', () => {
   })
 
   it('a tagged chip keeps a real space between its tag and label, and names both in order (#2467)', () => {
-    const { container } = render(<FilterChip tag="Lanes" label="Tier is Gold" onDismiss={vi.fn()} />)
-    expect(screen.getAllByRole('button', { name: 'Lanes: Tier is Gold, remove' }).length).toBeGreaterThan(0)
+    const { container } = render(<FilterChip tag="Lane filters" label="Tier is Gold" onDismiss={vi.fn()} />)
+    expect(screen.getAllByRole('button', { name: 'Lane filters: Tier is Gold, remove' }).length).toBeGreaterThan(0)
     const chip = container.querySelector('[role="button"]') as HTMLElement
-    expect(chip.textContent).toBe('Lanes Tier is Gold×')
+    expect(chip.textContent).toBe('Lane filters Tier is Gold×')
   })
 })

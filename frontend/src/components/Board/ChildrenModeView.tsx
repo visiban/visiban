@@ -37,7 +37,7 @@ interface Props {
   /** `?lane=` (the shared link): that lane expanded and the others collapsed; null for the default expansion. */
   laneId: number | null;
   /**
-   * Focus (the band's Focus button, the View menu's Lanes): only that lane is drawn; null for every lane. Kept apart
+   * Focus (the band's Focus button, the View menu's Show lanes): only that lane is drawn; null for every lane. Kept apart
    * from `laneId`, which never hides a lane (#2370 fix A1).
    */
   focusLaneId?: number | null;

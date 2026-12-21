@@ -651,7 +651,7 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
     const { container, rerender } = render(
       <SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 4 })} cards={cardsIn(5)} />,
     )
-    expect(stat()).toHaveTextContent(/^WIP 5 \/ 4 over$/)
+    expect(stat()).toHaveTextContent(/^WIP 5 \/ 4 over limit$/)
     expect(stat()!.className).toContain('text-warning-on-tint')
     expect(stat()!.className).not.toContain('text-danger')
     expect(stat()).toHaveAttribute('title', "Over the swimlane's WIP limit")

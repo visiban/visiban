@@ -313,7 +313,7 @@ export function chipFieldName(key: string): string {
   if (key === "parent") return "Parent";
   if (key === "planned") return "Planned";
   if (key === "blocked-only") return "Blocked";
-  if (key.startsWith("lane:")) return "Lanes";
+  if (key.startsWith("lane:")) return "Lane filters";
   return "";
 }
 

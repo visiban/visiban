@@ -230,6 +230,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   let noticeChoose = false;
   let noticeDismiss = false;
   if (notice?.kind === "deleted") { noticeText = `The field "${notice.field}" was deleted, so your sort was turned off. Lanes are in board order.`; noticeChoose = true; noticeDismiss = true; }
+  // Decided (#2714): a link naming a field this viewer never loaded keeps the generic message. The field is not
+  // in the payload, so there is no name to show, and naming it could disclose a field the viewer cannot read.
   else if (notice?.kind === "cant_use") { noticeText = "You can't use the field this link sorts by, so lanes are in board order."; noticeChoose = true; noticeDismiss = true; }
   else if (notice?.kind === "then_deleted") { noticeText = `The field "${notice.field}" was deleted. Ties now follow the board order.`; noticeDismiss = true; }
   else if (sort && main && noValuesYet) { noticeText = `No lane has a ${main.label} yet, so lanes are in board order.`; noticeChoose = true; }
@@ -768,13 +770,15 @@ export function LaneNoValueDivider({ label }: { label: string }) {
   );
 }
 
-export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, outlined, position, meter }: {
+export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, outlined, position, meter, overLimit }: {
   lane: Swimlane;
   value: string | null;
   /** #2714 — a collapsed band's place in this view (never a stored position). */
   position?: { n: number; total: number };
   /** #2714 — a collapsed band sorted by WIP usage: the lane's count against its limit. */
   meter?: { count: number; limit: number };
+  /** #2714 — `value` is a WIP count over its limit: said to screen readers, the visible text is unchanged. */
+  overLimit?: boolean;
   pinned: boolean;
   onTogglePin: () => void;
   liveTag?: string;
@@ -795,7 +799,7 @@ export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, ou
           aria-valuemin={0}
           aria-valuemax={meter.limit}
           aria-valuenow={Math.min(meter.count, meter.limit)}
-          aria-valuetext={`${meter.count} of ${meter.limit}`}
+          aria-valuetext={`${meter.count} of limit ${meter.limit}${meter.count > meter.limit ? ", over limit" : ""}`}
           className="w-12 h-[3px] rounded-full bg-surface-active overflow-hidden"
           data-testid="lane-sort-meter"
         >
@@ -804,7 +808,7 @@ export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, ou
       )}
       {liveTag && <LaneLiveTag text={liveTag} outlined={outlined} />}
       {pinned && <span className="text-xs font-semibold text-fg-secondary bg-surface-hover rounded-full px-2 py-0.5">Pinned</span>}
-      {value && <span className="text-sm font-semibold text-fg whitespace-nowrap tabular-nums" data-testid="lane-sort-value">{value}</span>}
+      {value && <span className="text-sm font-semibold text-fg whitespace-nowrap tabular-nums" data-testid="lane-sort-value">{value}{overLimit && <span className="sr-only">, over limit</span>}</span>}
       <button
         type="button"
         aria-label={pinned ? `Unpin ${lane.name}` : `Pin ${lane.name} to the top`}

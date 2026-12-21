@@ -3458,7 +3458,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [effectiveFilters, board.custom_field_definitions, matrixLaneIds],
   );
   const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
-  // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
+  // Focus (the band's Focus, the View menu's Show lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
   // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
   // runs `exitFocus` on every focused-to-none change, which puts back the collapse state Cards-mode Focus saved.
@@ -5546,10 +5546,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   childrenOptions={childrenMode ? (
                     <div role="group" aria-label="Children" className="space-y-2">
                       <div>
-                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
+                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Show lanes</span>
                       <SingleSelectDropdown<number>
-                        label="Lanes"
-                        ariaLabel="Lanes"
+                        label="Show lanes"
+                        ariaLabel="Show lanes"
                         portalMenu
                         className="w-full"
                         escapePriority={26}
@@ -6401,18 +6401,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                         onPress: (anchor) => laneReorder.onHandlePress(swimlane, anchor),
                         onBlur: () => laneReorder.onHandleBlur(swimlane),
                       }}
-                      sortBand={laneSort.sort ? (band) => (
+                      sortBand={laneSort.sort ? (band) => {
+                        const wip = laneSortBandMeter(swimlane, laneSortOption, laneSort.ctx);
+                        return (
                         <LaneSortBandSlot
                           lane={swimlane}
                           value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, valueKeysShown: band.valueKeysShown, healthWordShown: band.healthWordShown, fieldDefs: board.swimlane_custom_field_definitions, userDateFormat })}
                           position={band.collapsed ? { n: idx + 1, total: visible.length } : undefined}
-                          meter={band.collapsed ? laneSortBandMeter(swimlane, laneSortOption, laneSort.ctx) ?? undefined : undefined}
+                          meter={band.collapsed ? wip ?? undefined : undefined}
+                          overLimit={!!wip && wip.count > wip.limit}
                           pinned={laneSort.sort!.pins.includes(swimlane.id)}
                           onTogglePin={() => laneSort.togglePin(swimlane)}
                           liveTag={liveLanes.tags.get(swimlane.id)}
                           outlined={liveLanes.outlined.has(swimlane.id)}
                         />
-                      ) : liveLanes.tags.has(swimlane.id) ? <LaneLiveTag text={liveLanes.tags.get(swimlane.id)!} outlined={liveLanes.outlined.has(swimlane.id)} /> : undefined}
+                        );
+                      } : liveLanes.tags.has(swimlane.id) ? <LaneLiveTag text={liveLanes.tags.get(swimlane.id)!} outlined={liveLanes.outlined.has(swimlane.id)} /> : undefined}
                       gridTemplate={gridTemplate}
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}

@@ -9,7 +9,7 @@ export interface FilterChipProps {
   avatarUser?: BoardUser;
   onDismiss: () => void;
   /**
-   * #2205 — a small leading tag naming the filter family (e.g. "Lanes").
+   * #2205 — a small leading tag naming the filter family (e.g. "Lane filters").
    * A tagged chip is named `{tag}: {label}, remove`; untagged chips keep
    * their existing `Remove {label} filter` name.
    */
@@ -67,8 +67,8 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       data-chip-field={field || undefined}
     >
       {/* A real space (not just the flex gap) after the tag and the avatar: axe joins adjacent
-          elements' text with no separator, so "Lanes" + "Tier is Gold" would read as one word
-          "LanesTier" and miss the name (WCAG 2.5.3, #2467). */}
+          elements' text with no separator, so "Lane filters" + "Tier is Gold" would read as one word
+          "filtersTier" and miss the name (WCAG 2.5.3, #2467). */}
       {tag && (
         <>
           <span className="px-1.5 rounded-full bg-surface-hover text-fg-secondary text-xs shrink-0">{tag}</span>{" "}
