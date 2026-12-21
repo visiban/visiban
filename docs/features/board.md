@@ -27,7 +27,7 @@ Templates apply once, at creation. Afterward you can rename, reorder, add, or re
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Board admins can rename a board without opening the settings modal: choose **Board actions ⋮ → Rename board** in the board header, and the name turns into an inline edit field (selecting the name itself opens the board switcher). Press **Enter** to confirm, **Escape** to cancel. For everyone, the name itself is the board switcher button; members and viewers have no **Rename board** item.
+Board admins rename a board with **Board actions ⋮ → Rename board** in the board header; the name turns into an inline edit field (**Enter** confirms, **Escape** cancels). For everyone, selecting the name itself opens the board switcher; members and viewers have no **Rename board** item.
 
 **API:** `PATCH /api/v1/boards/{id}/` with `{ "name": "New name" }`
 
@@ -35,20 +35,35 @@ Board admins can rename a board without opening the settings modal: choose **Boa
 
 The board is a CSS grid with columns on the x-axis and swimlane rows on the y-axis. Each cell is a droppable zone identified as `cell:{column_id}:{swimlane_id}`.
 
-- Column headers are sticky on horizontal scroll.
-- Column headers stay visible when the board scrolls vertically, and the grid scrolls sideways inside its own box when the window is narrow.
-- Columns share the board's width, and the header row, every swimlane and every collapsed swimlane use the same column grid, so columns line up in every row. Below 1240 px of board width, or once a column would get narrower than 160 px (on a board with many columns, or after one column is widened far past the rest), the grid scrolls sideways inside its own box; the page never scrolls sideways. A board nobody has resized splits its width equally; drag a column separator to resize the column to its left (its edge follows the pointer), and the column keeps that width relative to the others (a column dragged to twice the default width stays twice as wide as a default one at any window width). Column widths persist per board in localStorage.
-- On a board wider than the window, each swimlane's header band stays pinned to the left edge while the grid scrolls sideways, so the lane name, its fields and its counts at the right stay in view.
-- Each column header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis when long; the full name is its tooltip), an add-card button, a thin WIP meter and one stats line. With no limit the line reads `2` and there is no meter; under a limit it reads `2/4` with the meter in the column color; at the limit `4/4` with a full meter; over the limit the figures turn to warning text with a full warning-colored meter. A weight budget adds `W 14/10` to the same line (`13/23 · W 45/81`). The word "over", the weight label and any entry-requirements text are not on the line: hover or focus the column name to read them in full in a tooltip, and screen readers hear the same detail as a sentence. For a board admin the tooltip ends with "Click to rename": clicking the name renames the column. When any column is split into sub-columns, or any column shows a stale count ("3 stale cards", on a line of its own under the name), the header row is 56px tall, otherwise 36px, the same for every column.
-- When enforcement is enabled, moves into a full column are blocked (`409` error); board admins (or the card's assignee, when enabled) can override with `?force=true` (soft) or are denied entirely under hard mode.
+**Columns and scrolling:**
+
+- Column headers are sticky on horizontal scroll and stay visible on vertical scroll. The header row and every swimlane (collapsed ones too) use the same column grid, so columns always line up.
+- Columns share the board's width. Below 1240 px of board width, or once a column would get narrower than 160 px (many columns, or one widened far past the rest), the grid scrolls sideways inside its own box; the page never does.
+- A board nobody has resized splits its width equally. Drag a column separator to resize the column to its left (its edge follows the pointer); it keeps that width relative to the others (twice the default stays twice as wide at any window width). Widths persist per board in localStorage.
+- On a board wider than the window, each swimlane's header band stays pinned to the left edge, so the lane name, fields and counts stay in view.
+
+**Column header:** a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis; the full name is its tooltip), add-card button, thin WIP meter and one stats line.
+
+| State | Stats line |
+|---|---|
+| No limit | `2`, no meter |
+| Under the limit | `2/4`, meter in the column color |
+| At the limit | `4/4`, full meter |
+| Over the limit | Warning text and a full warning-colored meter |
+| With a weight budget | `W 14/10` on the same line (`13/23 · W 45/81`) |
+
+- The word "over", the weight label and entry-requirements text are not on the line: hover or focus the column name to read them in a tooltip (screen readers hear them as a sentence). For a board admin the tooltip ends with "Click to rename"; clicking the name renames the column.
+- The header row is 56px tall when any column is split into sub-columns or shows a stale count ("3 stale cards", on its own line under the name), otherwise 36px, the same for every column.
+- When enforcement is enabled, moves into a full column are blocked (`409` error); board admins (or the card's assignee, when enabled) can override with `?force=true` (soft), or are denied under hard mode.
 
 ### Adding a card to a cell
 
-An empty cell shows one quiet **+**; the whole cell is the add target. A populated cell's blank space below the cards is the add target too (see below). On hover or keyboard focus it gains a dashed edge and the label **Add card**. A lane is as tall as its tallest cell, so one tall cell does not stretch the cards in the others.
+An empty cell shows one quiet **+**, and the whole cell is the add target; so is the blank space below the cards in a populated cell. On hover or keyboard focus it gains a dashed edge and the label **Add card**. A lane is as tall as its tallest cell, so one tall cell does not stretch the cards in the others.
 
 - Click anywhere in the cell, or press **Tab** to focus it then **Enter**/**Space**, to open the inline new-card input.
-- In a populated cell, the **+ Add card** button fills the blank space below the cards, so clicking anywhere in that space adds a card. On hover or keyboard focus it shows a dashed edge and the label **Add card**, and it is hidden during a card drag (keyboard focus on it is kept). The **+** button in a column header adds to that column: on a board with one visible swimlane it opens the new-card input directly; with several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (swimlanes you hid or a lane filter removed are not offered), and picking one opens the input in that swimlane's cell. A collapsed swimlane is listed as "(collapsed)" and is expanded when you pick it. Escape closes the menu and returns focus to the **+**.
-- Double-click and right-click on a cell still work for power users. A right-click **on a card** opens that card's [actions menu](cards.md#card-actions-menu) instead; right-click the empty space in the cell to add a card.
+- In a populated cell, the **+ Add card** button fills the blank space. It is hidden during a card drag (keyboard focus on it is kept).
+- The **+** in a column header adds to that column. On a board with one visible swimlane it opens the input directly; with several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (hidden or filtered-out lanes are not offered). A collapsed swimlane is listed as "(collapsed)" and expands when picked. Escape closes the menu and returns focus to the **+**.
+- Double-click and right-click on an empty part of a cell also work. A right-click **on a card** opens its [actions menu](cards.md#card-actions-menu) instead.
 
 Card creation requires the column's *Allow card creation* setting and at least the Member role.
 
@@ -56,31 +71,60 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 <span class="vb-version" title="Changed in 1.3">1.3+</span> The board page has two rows of chrome, grouped by scope.
 
-**The board header** (the top bar) holds what acts on this board for everyone. After the **Boards /** crumb (hidden below 900px) and the board name (select it to switch boards), the star and the health status come:
+**The board header** (the top bar) holds what acts on this board for everyone, and never tucks away. After the **Boards /** crumb (hidden below 900px), the board name (select it to switch boards), the star and the health status come:
 
 - **Live**, the connection status: a dot and the word "Live", louder when the connection is not healthy
 - **Activity**, which opens the Activity drawer (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>); below 900px it shows only its icon
-- **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Rename board** (board admins; the name turns into a text field), **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>). For a viewer the menu ends with "Rename and Board settings are for board admins."
+- **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board):
 
-The header never tucks away.
+| Item | Who | Shortcut |
+|---|---|---|
+| **Rename board** (the name turns into a text field) | board admins | |
+| **Board settings** | board admins | <kbd>⌘,</kbd> |
+| **Export board** | those allowed to export | <kbd>⌘⇧E</kbd> |
+| **Full history** | | <kbd>H</kbd> |
+| **Keyboard shortcuts** (not on a phone) | | <kbd>?</kbd> |
 
-**On a phone** (below 600px wide) a board page's header is two lines; from 600px up it is one row. Other pages keep their one-row header until 640px. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Live shows only its dot. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
+For a viewer the menu ends with "Rename and Board settings are for board admins."
+
+**On a phone** (below 600px wide) a board page's header is two lines; from 600px up it is one row. Other pages keep their one-row header until 640px.
+
+- **First line:** menu button, board name (select it to switch; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**.
+- **Second line:** star, health status, **Live** (only its dot below 360 px), then **Notifications** and **Activity**.
+- Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings.
 
 Under the header, the phone toolbar is:
 
-- The **Board | Summary | Analytics** tabs, each taking an equal share of the width, so none is ever cut off.
-- A row of labeled buttons: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins). The row wraps onto a second line rather than scrolling sideways.
+- The **Board | Summary | Analytics** tabs, equal width, so none is cut off.
+- A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins).
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
-Filters, Lanes and View each open a sheet from the bottom of the screen, titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in the **Lanes** sheet (before, they were a row of their own under the toolbar). Show as, density and the other display options are in the **View** sheet (before, they were reached through Filters). Lane value filters are in the **Filters** sheet.
+**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes**; Show as, density and the other display options are in **View**; lane value filters are in **Filters**.
 
 **The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
-**View menu:** a panel with the display controls, in order: <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules; it appears only once at least one column has its own stale threshold, "never stale" or entry requirements, and your saved choice is kept while it is hidden; it shows on and cannot change while the board's **Always show column rules** lock is on; on a phone it is also the first item in **Board actions** ⋮), **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one, with a line defining each; <kbd>M</kbd> cycles them), **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), **Show archived cards**, and an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only). **Collapse all** / **Expand all** for swimlanes are in the Lanes menu. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
+**View menu**, in order (each control with a line saying what it changes):
 
-**Board actions menu (⋮):** see the header list above. The tour's card step says how to move a card for your device: drag on a mouse, press and hold then drag on a touch screen, and **Move to…** from the card's ⋯ menu on a phone. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+1. <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules). It appears only once a column has its own stale threshold, "never stale" or entry requirements (your saved choice is kept while hidden), shows on and locked while **Always show column rules** is on, and on a phone is also the first item in **Board actions** ⋮.
+2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them).
+3. **Preset**, card density and card layout (Expanded or Compact).
+4. **Overlay** (the select reads its current value, "None" by default).
+5. **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only with a gated stage) and **Show archived cards**.
+6. An **On the card** line naming the fields pinned to the card face, with a **Change** link to Board settings on Card fields (board admins only).
 
-**"Moved here" notes (#3127):** if your account was created before this release, two short-lived notes point to what moved off the old toolbar. One sits on **Board actions ⋮** and names what you will find there now: Rename board, Board settings, Export board and Full history for board admins, and Export board and Full history for everyone else. On a later visit, once that one is dismissed, one sits on **View** (Cards, Children and Matrix are under **Show as**, switched with <kbd>M</kbd>). A board shows at most one such message per visit, together with the first-meet tips, so a note never appears with a column tip. A note never takes focus: <kbd>Esc</kbd> or **Got it** dismisses it, and so does opening its menu. Each shows on at most two of your visits (the first time, then one reminder) and is then retired on your account for good, even if you never click **Got it**; **Got it** or <kbd>Esc</kbd> retires it at once, across browsers and devices (in the public demo nothing is written to the account, so the note comes back on every page load, even after Got it). The visit count is per browser, so a second browser can show a note once more before the retire lands, and reloading the page during the reminder visit hides it. Neither shows while the onboarding tour is running. New accounts never see them.
+**Collapse all** / **Expand all** for swimlanes are in the Lanes menu. Escape closes an open picker first, then the panel. Screen readers announce the bulk items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular; no number when the count is not known).
+
+**Onboarding:**
+
+- The tour's card step says how to move a card on your device: drag (mouse), press and hold then drag (touch), or **Move to…** from the card's ⋯ menu (phone).
+- To replay the tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks **Board actions ⋮** until you open it.
+
+**"Moved here" notes:** accounts created before 1.3 see two short-lived notes pointing to what moved off the old toolbar.
+
+- One sits on **Board actions ⋮** and names Rename board, Board settings, Export board and Full history (board admins), or Export board and Full history (everyone else). On a later visit, once it is dismissed, one sits on **View** (Cards, Children and Matrix are under **Show as**, switched with <kbd>M</kbd>).
+- At most one such message shows per visit (together with the first-meet tips), and none while the onboarding tour is running. A note never takes focus; <kbd>Esc</kbd>, **Got it** or opening its menu dismisses it.
+- Each shows on at most two visits (the first, then one reminder), then is retired on your account for good. **Got it** or <kbd>Esc</kbd> retires it at once, across browsers and devices (the public demo writes nothing to the account, so the note returns on every page load).
+- The visit count is per browser, so a second browser can show a note once more before the retire lands; reloading during the reminder visit hides it. New accounts never see them.
 
 ## Collapsed columns
 
@@ -111,14 +155,23 @@ Columns represent pipeline stages. Each column has:
 
 ### Column stale threshold
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then, to board admins and to anyone with **View › Show column rules** on (or on a board whose **Always show column rules** lock is on); with it off, everyone else sees no pill. The pill reads, for board admins, **Stale after 14 days** with the column's stale-card count, such as **Stale after 14 days · 2 stale cards** (clock), or **Never goes stale** (crossed clock) for a never-stale column; for everyone else **Stale 14d** with the clock, or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the admin text drops all at once below a 322px header and leaves the icon; the reader's word goes first (below a 260px header), then the number (below 200px), and the icon stays; on a phone it shows the icon only, in the column's action row. Select the pill to read what it means: everyone gets **Show stale cards** (turns the Stale chip on), and board admins also get **Change for** the column and **Edit all columns**. Hover for a one-line summary such as "Cards go stale after 14 days without movement (set on this column)"; for board admins, a card's hover note and Status row use the same wording. Everyone else sees the fact first, in whole days, such as "Stale: 14 days in Review", and finds the threshold and where it comes from behind **Why is this stale?** on the Status row. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock. A card released from planned counts from its release date instead, and its tooltip and Status row say so.
+<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Only then does its header show a pill, to board admins and to anyone with **View › Show column rules** on (or with the **Always show column rules** lock). A column on the board default shows nothing.
 
-A stale card still carries its **Stale** badge, and the opened card's **Status** line names the number of days it is measured against.
+| Viewer | Pill | Never stale |
+|---|---|---|
+| Board admins | **Stale after 14 days** with the stale-card count, such as **Stale after 14 days · 2 stale cards** (clock) | **Never goes stale** (crossed clock) |
+| Everyone else | **Stale 14d** (clock) | **Never stale** (crossed clock) |
+
+- **Narrow headers:** below 322px the admin text drops all at once, leaving the icon. For others the word goes first (below 260px), then the number (below 200px); the icon stays. A phone shows only the icon, in the column's action row.
+- **Select the pill** to read what it means. Everyone gets **Show stale cards** (turns the Stale chip on); board admins also get **Change for** the column and **Edit all columns**.
+- **Hover** for a summary such as "Cards go stale after 14 days without movement (set on this column)". For board admins, a card's hover note and Status row use the same wording. Everyone else sees the fact first, in whole days ("Stale: 14 days in Review"), with the threshold and its source behind **Why is this stale?** on the Status row.
+- **Age** counts from when a card entered its column (moving between swimlanes or sub-columns does not restart it), or from the release date for a card released from planned, as its tooltip and Status row say.
+- A stale card still carries its **Stale** badge, and the opened card's **Status** line names the days it is measured against.
 
 **Managing a column:**
 
 - Drag a column header left or right to reorder it.
-- Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. The menu is headed by the column's color and name, and offers five items to board admins: **Rename**, **Column settings…**, **Insert column left**, **Insert column right** and **Delete column…**. Double-click the column name to rename directly. On a touch screen the menu also starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**, the same dialog with every value shown as text and nothing to edit.
+- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get five items: **Rename**, **Column settings…**, **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
 
     <a id="column-settings"></a>**Column settings** <span class="vb-version" title="Changed in 1.3">1.3+</span> is one dialog with a list of sections on the left. Each entry in the list shows the section's current value, and a section you changed says **Edited**:
 
@@ -128,8 +181,12 @@ A stale card still carries its **Stale** badge, and the opened card's **Status**
     - **Completion:** **Count as completed** and the **Definition of done**. Changing Count as completed recalculates past cycle time, lead time, throughput and the flow chart.
     - **Stage:** sub-columns, tracks and swimlane exceptions. Stage saves with the rest of the dialog in one **Save**; see [Stage settings](sub-columns.md#stage-settings).
 
-    **Save** saves General, Limits & aging, Entering and Completion together, as one change. Closing with unsaved changes (Escape, clicking outside, **Close**, **Cancel** or the Board settings link) asks **Discard unsaved changes?**, with **Keep editing** selected. If someone else changes the column while you edit, the dialog says **This column changed elsewhere**: sections you haven't touched show the new values, and your edits are kept. On a phone the dialog fills the screen and shows the list of sections first, then one section at a time. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
-- The kebab is the keyboard-accessible path; mouse users can also drag a column onto the trash zone (see *Column trash zone* below) for the same delete confirmation.
+    **Save** saves General, Limits & aging, Entering and Completion as one change.
+
+    - Closing with unsaved changes (Escape, clicking outside, **Close**, **Cancel** or the Board settings link) asks **Discard unsaved changes?**, with **Keep editing** selected.
+    - If someone else changes the column while you edit, the dialog says **This column changed elsewhere**: untouched sections show the new values, and your edits are kept.
+    - On a phone the dialog fills the screen: the section list first, then one section at a time. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
+- The kebab is the keyboard-accessible path; mouse users can also drag a column onto the [trash zone](#column-trash-zone) for the same delete confirmation.
 
 For the Overdue, Stale and Due soon Show chips and the Blocked only button, see [Show chips](cards.md#show-chips).
 
@@ -137,12 +194,11 @@ For the Overdue, Stale and Due soon Show chips and the Blocked only button, see 
 
 The separators between columns and between swimlane rows are interactive insertion handles:
 
-- **Column separators** (vertical, between columns): hover to see a centered **+**; click to insert a new column to the right; drag left/right to resize the column to its left. A drag sets the column's share of the board's width, so the header and every swimlane row move together.
-- **Row separators** (horizontal, between swimlane rows): hover to see a **+** at each column's center; click to insert a new swimlane below; drag up/down to resize the swimlane above.
+- **Column separators** (between columns): hover for a centered **+**; click to insert a column to the right; drag left/right to resize the column to its left (header and swimlane rows move together).
+- **Row separators** (between swimlane rows): hover for a **+** at each column's center; click to insert a swimlane below; drag up/down to resize the swimlane above.
+- **Far-left separator** (before the first column): click only, inserts a column at the first position.
 
-Both handle types highlight in blue when hovered and the "+" affordance is visible across the full extent of the separator: the column highlight extends through every row separator, and the row highlight extends across the full board width.
-
-Separators are mouse-only, so admins also have keyboard-reachable ways to add a column or a swimlane.
+Both highlight in blue across their full length on hover. Separators are mouse-only, so admins also have keyboard-reachable ways to add a column or a swimlane.
 
 To add a column:
 
@@ -158,16 +214,13 @@ To add a swimlane (once the board has one; an empty board shows **+ Add swimlane
 
 Every swimlane band has a `⋮` menu, for every role. It always offers **Focus lane** (**Exit focus** while the lane is focused) and **Copy link**, which copies the `?focus=` lane link (it opens the board focused on that lane). Board admins also get **Edit swimlane…**, **Change field order…** and **Add swimlane above… / below…**. The **Focus** and **Copy link** buttons beside the lane name appear when you hover the band or move keyboard focus anywhere inside it, and are always shown on a touch screen.
 
-The far-left separator (before the first board column) follows the same design. There is no swimlane sidebar to resize, so it only inserts a column at the first position on click.
-
 ### Column trash zone
 
-Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column kebab menu (`⋮`) is the keyboard-accessible alternative.
+Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column `⋮` menu is the keyboard-accessible alternative.
 
-Dragging a column shows a **Hold ⌥ to delete** hint on the drag overlay.
-
-- Hold ⌥ (Alt) to reveal a red **Delete** drop target at the right edge of the board; the hint flips to **Drop on trash to delete**. Release ⌥ to hide it again.
-- Dropping a column there opens the same confirmation as the kebab's `Delete column…` action: type the column name to confirm if it holds cards, or delete an empty column with a single click. If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
+- The drag overlay shows **Hold ⌥ to delete**. Holding ⌥ reveals a red **Delete** drop target at the right edge of the board and the hint reads **Drop on trash to delete**; release to hide it.
+- Dropping there opens the same confirmation as `Delete column…`: type the column name if it holds cards, or delete an empty column with one click.
+- If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
 
 ### Hard WIP enforcement
 
@@ -187,7 +240,15 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
 
 - [Board import](export-import.md#import) is the one exception: it restores a board as it was exported, so an imported column can start out over its limit.
 - When a new card or a restore is refused, the add-card field or the **Archived** tab of the Activity drawer says which limit was reached, and the card stays where it was.
-- A refused move, add or restore ends with a next step, whether it shows in the toast, the card's **Move** popover, the card preview's **Move** form, the add-card field or the **Archived** tab. If you have no override, it says to move a card out of the column (or swimlane) first and to ask a board admin to move the card anyway, or to raise the limit when adding or restoring. A hard limit says to move a card out or ask an admin to raise the WIP limit. On a move, board admins and assignees with an override get the **Move anyway** button instead. The add-card field and the **Archived** tab have no override, so a board admin there is told to move a card out first or to raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit). A refused weight increase on a card is the one exception: it keeps its short reason, with no next step.
+- A refused move, add or restore ends with a next step, wherever it shows (toast, card **Move** popover, card preview **Move** form, add-card field or **Archived** tab):
+
+    | Refusal | Next step shown |
+    |---|---|
+    | Soft limit, no override | Move a card out of the column (or swimlane) first, and ask a board admin to move the card anyway, or to raise the limit when adding or restoring |
+    | Hard limit | Move a card out, or ask an admin to raise the WIP limit |
+    | Move, with an override (board admins, assignees) | The **Move anyway** button |
+    | Board admin adding or restoring (no override there) | Move a card out first, or raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) |
+    | Weight increase on a card | A short reason only, no next step |
 - On a board with no columns, a board admin sees "No columns yet. Add one to get started." with an **Add column** button; everyone else sees "No columns yet. A board admin can add them."
 - When a weight increase is refused, the card detail shows the reason under the weight control and the weight reverts.
 
@@ -286,12 +347,10 @@ A board admin chooses the card sections in **Board settings → Cards**. Turning
 | Pull / merge requests | No reference on the face or in the card. |
 | Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first. While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on. |
 
-**Start from a setup** sets several switches at once: *Dates and checklist* (due date and
-checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and
-is not saved; changing any switch afterward shows *Custom*. When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed. Each change is recorded in the setting history. Only board admins can change the switches; everyone else sees which sections are shown.
-
-The public share page follows the same switches: a section that is off is not drawn there
-either (the priority stripe, the due date, the checklist count and the weight).
+- **Start from a setup** sets several switches at once: *Dates and checklist* (due date and checklist), *Everything* (all on) or *Minimal* (due date only). A setup is not saved; changing any switch afterward shows *Custom*.
+- When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed.
+- Each change is recorded in the setting history. Only board admins can change the switches; everyone else sees which sections are shown.
+- The public share page follows the same switches (priority stripe, due date, checklist count and weight).
 
 ### Turning weight off on a board with weight limits
 
@@ -380,6 +439,6 @@ Only scrolling (mouse wheel, trackpad, touch or scrollbar) folds or unfolds the 
 
 ## Column headers and sticky lane bands
 
-Each column header is one line: the name, the card count and WIP limit, and the weight (for example `13/23 · W 45/81`). A warning sign marks a column over its limit, and a marker shows entry requirements. Hover the header, or tab to its name, to see the full name and every detail in a tooltip.
+[Column headers](#board-layout) stay visible as you scroll. A warning sign marks a column over its limit, and a marker shows entry requirements.
 
-As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place, so you always know which lane you are looking at. The band shows the lane name, the overdue and stale counts and any limit that is exceeded; **Details** opens the lane's fields, default team and totals under the band. Details starts closed, and a lane you leave open stays open the next time you load the board on the same device. A band field whose value is cut short (or whose name is hidden by the board's field-name setting) shows its full text when you hover it, tab to it or tap it.
+As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place. The band shows the lane name, overdue and stale counts and any exceeded limit; **Details** opens the lane's fields, default team and totals under it. Details starts closed, and a lane you leave open stays open next time on the same device. A band field whose value is cut short (or whose name is hidden by the field-name setting) shows its full text on hover, focus or tap.
