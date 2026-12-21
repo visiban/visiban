@@ -117,6 +117,21 @@ server {
         proxy_read_timeout 90s;
     }
 
+    # Board import (#2897): an export with files is a .zip of up to
+    # IMPORT_ARCHIVE_MAX_BYTES (256 MiB, a ceiling the env cannot raise) +
+    # 10 MB framing headroom. Only this exact path gets the larger body limit;
+    # every other endpoint keeps the server-level limit above.
+    location = /api/v1/boards/import/ {
+        client_max_body_size 266M;
+        proxy_pass         http://backend:8000;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        proxy_request_buffering on;
+    }
+
     # REST API
     location /api/ {
         proxy_pass         http://backend:8000;

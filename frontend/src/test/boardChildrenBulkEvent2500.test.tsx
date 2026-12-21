@@ -291,7 +291,7 @@ function makeContext(overrides: Partial<BoardContextType> = {}): BoardContextTyp
 // ---------------------------------------------------------------------------
 
 // #3125: Show as lives in the View menu; these open it on demand.
-const viewTrigger = () => document.querySelector<HTMLButtonElement>('[data-tour-step="view-menu"]')!
+const viewTrigger = () => document.querySelector<HTMLButtonElement>('[data-testid="view-menu-trigger"]')!
 const showAs = () => {
   if (!screen.queryByTestId('show-mode')) fireEvent.click(viewTrigger())
   return screen.getByTestId('show-mode')
@@ -923,13 +923,15 @@ describe('BoardView — leaving Focus from Children mode restores the grid (#237
   })
 })
 
-describe('BoardView — the Matrix layout (#1924)', () => {
-  const dimension = { id: 31, uid: 'f-sec', name: 'Security review', field_type: 'dropdown', choices: ['Open', 'Done'], position: 0, is_dimension: true, choice_resolutions: { Done: 'satisfied' } }
+// #3285: Matrix is offered only on a board with a dimension field.
+const dimension = { id: 31, uid: 'f-sec', name: 'Security review', field_type: 'dropdown', choices: ['Open', 'Done'], position: 0, is_dimension: true, choice_resolutions: { Done: 'satisfied' } }
 
-  it('offers Matrix to an admin on a board with no dimensions, opening the setup state, and Cards leaves it', async () => {
+describe('BoardView — the Matrix layout (#1924)', () => {
+
+  it('offers Matrix to an admin on a board with a dimension, and Cards leaves it (#3285)', async () => {
     liveParams.on = true
     try {
-      mockBoardContextValue = makeContext({ board: makeBoard() })
+      mockBoardContextValue = makeContext({ board: makeBoard({ custom_field_definitions: [dimension] as never }) })
       render(<BoardView />)
       await act(async () => {})
       const group = showAs()
@@ -937,7 +939,6 @@ describe('BoardView — the Matrix layout (#1924)', () => {
       await act(async () => { fireEvent.click(within(group).getByRole('button', { name: 'Matrix' })) })
       expect(mockSearchParams.get('layout')).toBe('matrix')
       expect(localStorage.getItem(`board:${mockBoardContextValue.board!.id}:show-mode`)).toBe('matrix')
-      expect(await screen.findByText('This board has no dimensions yet')).toBeInTheDocument()
       expect(within(showAs()).getByRole('button', { name: 'Matrix' })).toHaveAttribute('aria-pressed', 'true')
       await act(async () => { fireEvent.click(within(showAs()).getByRole('button', { name: 'Cards' })) })
       expect(mockSearchParams.get('layout')).toBeNull()
@@ -1086,7 +1087,7 @@ describe('BoardView — View › Show as, M and the child-board hint (#3125)', (
 
   it('M cycles Cards → Children → Matrix → Cards on a board offering all three, and remembers each', async () => {
     vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(viewOf([]) as never)
-    const board = makeBoard({ cards_can_have_children: true })
+    const board = makeBoard({ cards_can_have_children: true, custom_field_definitions: [dimension] as never })
     mockBoardContextValue = makeContext({ board })
     render(<BoardView />)
     await act(async () => {})
@@ -1102,7 +1103,7 @@ describe('BoardView — View › Show as, M and the child-board hint (#3125)', (
   })
 
   it('M skips a mode the board does not offer, and never fires while typing or with a modifier', async () => {
-    mockBoardContextValue = makeContext({ board: makeBoard() })
+    mockBoardContextValue = makeContext({ board: makeBoard({ custom_field_definitions: [dimension] as never }) })
     render(<BoardView />)
     await act(async () => {})
     const input = document.createElement('input')

@@ -23,8 +23,6 @@ export interface SplitButtonProps {
   /** Optional per-half disable. */
   primaryDisabled?: boolean;
   menuDisabled?: boolean;
-  /** Forwarded to the primary segment for onboarding tour targeting. */
-  tourStep?: string;
   /** Optional extra classes on the outer wrapper. */
   className?: string;
   /** `toolbar` matches the board toolbar's bordered `h-9` buttons (#2302). */
@@ -57,7 +55,6 @@ export default function SplitButton({
   renderMenu,
   primaryDisabled = false,
   menuDisabled = false,
-  tourStep,
   className = "",
   size = "default",
 }: SplitButtonProps) {
@@ -168,7 +165,6 @@ export default function SplitButton({
         aria-label={primaryAriaLabel ?? primaryLabel}
         aria-keyshortcuts={primaryAriaKeyshortcuts}
         title={primaryTitle}
-        data-tour-step={tourStep}
         className={`font-medium hover:text-fg hover:bg-surface-hover rounded-l transition ${toolbar ? "text-sm text-fg px-3" : "text-xs text-fg-secondary px-2 py-1"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed`}
       >
         {primaryLabel}

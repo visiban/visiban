@@ -51,6 +51,7 @@ ENTRY_PATH = {
     "ComputedValueDefinition": "computed_values[]", "Card": "cards[]", "CustomFieldValue": "cards[]",
     "CardDimensionPlan": "cards[].dimension_plans.*", "CardExternalRef": "cards[].external_ref",
     "CardChecklist": "cards[].checklist[]", "CardComment": "cards[].comments[]", "CardRelation": "relations[]",
+    "CardReference": "cards[].references[]",
     "CardMovement": "cards[].movements[]", "CardActivity": "cards[].activities[]",
     "CardBlock": "cards[].blocks[]", "CardGateTransition": "cards[].gate_transitions[]",
 }
@@ -195,6 +196,10 @@ BASE_PAYLOAD = {
                 "Design review": {"owner": _ME, "next_action": "Book the review", "target_date": "2026-12-15"},
             },
             "external_ref": {"provider": "gitlab", "ref": "!12", "url": "https://gitlab.example.com/a/b/-/merge_requests/12"},
+            "references": [{
+                "url": "https://example.com/spec", "title": "Spec", "description": "The written spec",
+                "pinned_at": "2026-11-03T09:00:00+00:00", "created_by": _ME, "imported_from_username": _SRC,
+            }],
             "checklist": [{"text": "Spec", "is_checked": True, "assignee": _ME, "due_date": "2026-11-20"}],
             "comments": [
                 {"author": _ME, "body": "Looks fine", "created_at": "2026-11-02T10:00:00+00:00",
@@ -742,6 +747,20 @@ class EarlierVersionsImportTests(_Client):
         self.assertEqual(board.staleness_threshold_days, 7)
         self.assertEqual(board.card_density, "comfortable")
         self.assertIsNone(board.time_zone)
+
+    def test_v2_file_from_120_imports_without_file_keys_and_reports_no_files(self):
+        # #2897 adds per-card ``references`` and ``attachments`` to schema 2
+        # additively; a 1.2.0 file has neither and its summary keeps its shape.
+        data = json.loads((FIXTURES / "board_export_v2.json").read_text())
+        for card in data["cards"]:
+            self.assertNotIn("references", card)
+            self.assertNotIn("attachments", card)
+        cache.clear()
+        upload = io.BytesIO(json.dumps(data).encode())
+        upload.name = "board.json"
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertNotIn("files", resp.data["import_summary"])
 
 
 class ImportNoticeTests(_Client):

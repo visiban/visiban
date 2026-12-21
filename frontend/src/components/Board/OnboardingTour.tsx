@@ -5,7 +5,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
-import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourStep } from "./onboardingTourSteps";
+import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
 function visibleTarget(selector: string): HTMLElement | null {
@@ -79,60 +79,12 @@ interface Props {
   onOpenTourCard?: (cardId: number) => boolean;
   /** Closes the card the tour opened, if it is still the open one. Never closes a card the user opened. */
   onCloseTourCard?: () => void;
-}
-
-// Centered card layout for full-screen steps (no specific DOM target to spotlight)
-function FullScreenStep({
-  step,
-  total,
-  currentStep,
-  skip,
-  finish,
-}: {
-  step: number;
-  total: number;
-  currentStep: TourStep;
-  skip: () => void;
-  finish: () => void;
-}) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(panelRef, true);
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={currentStep.title}
-      // This step says to hold Space: useBoardPan and the board's F and C let it through (#2710).
-      data-tour-keys
-      data-tour-pan
-      // A click here is the tour's, not a click outside an open card sheet (#3183).
-      data-keeps-card-sheet-open
-      className="fixed inset-0 z-50 bg-backdrop/60 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
-      data-testid="onboarding-tour"
-    >
-      <div ref={panelRef} data-testid="tour-fullscreen-card" className="bg-surface border border-line rounded-lg shadow-xl w-full max-w-sm max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-fg-tertiary">Step {step + 1} of {total}</span>
-          <button onClick={skip} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 -mr-2 text-xs text-fg-tertiary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Skip tour</button>
-        </div>
-        <div className="w-full h-28 bg-canvas rounded-lg flex items-center justify-center border border-line">
-          <span className="text-4xl select-none" aria-hidden="true">✋</span>
-        </div>
-        <div>
-          <h3 className="text-sm font-medium text-fg mb-1">{currentStep.title}</h3>
-          <p className="text-sm text-fg-muted">{currentStep.body}</p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-fg-muted">
-          <kbd className="inline-block bg-surface-hover text-fg font-mono px-1.5 py-0.5 rounded border border-line text-xs">Space</kbd>
-          <span>+</span>
-          <span>drag</span>
-        </div>
-        <div className="flex justify-end">
-          <button autoFocus onClick={finish} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Got it</button>
-        </div>
-      </div>
-    </div>
-  );
+  /** A board admin: the Column menu step says what the admin menu does (#975). */
+  canManageColumns?: boolean;
+  /** How the board is shown: Children and Matrix mode leave out the steps they draw no target for (#975). */
+  mode?: TourBoardMode;
+  /** The board draws a cell to add a card to (`hasEmptyAddableCell`); false leaves the Add a card step out (#975). */
+  hasAddTarget?: boolean;
 }
 
 /**
@@ -233,12 +185,15 @@ function TourTooltip({
   );
 }
 
-export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard }: Props) {
+export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true }: Props) {
   const phone = useIsPhoneViewport();
   // Built once: the step list (and so "Step N of M") does not change under the user mid-tour.
   const [steps] = useState(() => buildTourSteps({
     canComment: canComment && onOpenTourCard !== undefined,
     canMoveCards,
+    canManageColumns,
+    mode,
+    hasAddTarget,
     phone,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));
@@ -302,13 +257,6 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
   useEffect(() => {
     if (dismissed || waiting) return;
     const currentStepDef = steps[step];
-
-    // Full-screen steps bypass DOM target lookup
-    if (currentStepDef.fullScreen) {
-      setTargetRect(null);
-      return;
-    }
-
     const el = stepTarget(currentStepDef);
     if (!el) {
       // If target not found (e.g. board has no cards yet, or the opened card went away), skip to the next step,
@@ -413,19 +361,6 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
   }, [currentStep, hasOpenCard, step, steps.length]);
 
   if (dismissed) return null;
-
-  // Render centered card layout for full-screen steps
-  if (currentStep.fullScreen) {
-    return (
-      <FullScreenStep
-        step={step}
-        total={steps.length}
-        currentStep={currentStep}
-        skip={skip}
-        finish={finish}
-      />
-    );
-  }
 
   if (!targetRect) return null;
 

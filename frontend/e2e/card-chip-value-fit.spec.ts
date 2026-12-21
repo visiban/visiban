@@ -77,6 +77,9 @@ test('dense: a value too wide for the slot is dropped and spoken, never clipped'
   const cardEl = await openAt(page, 'dense')
   await expect(cardEl.getByTestId('card-dense-field')).toHaveCount(0)
   await expect(cardEl.getByTestId('card-dense-field-sr')).toHaveText(`Customer: ${SEVEN}`)
+  const more = cardEl.getByTestId('card-dense-field-more')
+  await expect(more).toHaveText(/\+1/)
+  await expect(more).toHaveAttribute('title', `Customer: ${SEVEN}`)
 })
 
 for (const overdue of [false, true]) {

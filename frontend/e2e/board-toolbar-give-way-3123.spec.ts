@@ -69,8 +69,8 @@ function rowControls(page: Page, withTabs: boolean) {
       controls.locator('[data-filters-trigger]'),
       // By test id: with a personal sort its name is the sort label (#3124).
       controls.getByTestId('lanes-menu-trigger'),
-      // The trigger, by its tour marker: with a child-board hint its name is its visible content, "View · 4 child boards" (#3125).
-      controls.locator('[data-tour-step="view-menu"]'),
+      // The trigger, by its test id: with a child-board hint its name is its visible content, "View · 4 child boards" (#3125).
+      controls.getByTestId('view-menu-trigger'),
       controls.getByTestId('board-count'),
       controls.getByRole('button', { name: 'Add column', exact: true }),
     ],
@@ -213,7 +213,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       // What each step gives up, and what never goes.
       await expect(controls.locator('[data-filters-trigger]')).toBeVisible()
       await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
-      await expect(controls.locator('[data-tour-step="view-menu"]')).toBeVisible()
+      await expect(controls.getByTestId('view-menu-trigger')).toBeVisible()
       const count = controls.getByTestId('board-count')
       if (step >= 5) await expect(count).toHaveCount(0)
       else if (step >= 1) { await expect(count).toHaveAttribute('data-short', 'true'); await expect(count).toContainText('129 cards') }
@@ -276,10 +276,10 @@ test.describe('View button name matches its visible label (#3252)', () => {
       test(`no label-content-name-mismatch with lanes ${perLane.join('+')} at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 })
         await openBoard(page, { childBoards: true, perLane: [...perLane] })
-        const trigger = page.locator('[data-tour-step="view-menu"]')
+        const trigger = page.getByTestId('view-menu-trigger')
         await expect(trigger).toBeVisible()
         await expect(trigger).toHaveAccessibleName(name)
-        const results = await new AxeBuilder({ page }).include('[data-tour-step="view-menu"]').withRules(['label-content-name-mismatch']).analyze()
+        const results = await new AxeBuilder({ page }).include('[data-testid="view-menu-trigger"]').withRules(['label-content-name-mismatch']).analyze()
         expect(results.violations).toEqual([])
       })
     }

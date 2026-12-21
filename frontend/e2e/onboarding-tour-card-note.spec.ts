@@ -35,7 +35,7 @@ const tooltip = (page: Page) => page.getByTestId('tour-tooltip')
  */
 async function toCardStep(page: Page) {
   const counter = tooltip(page).getByText(/^Step \d+ of \d+$/)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     await expect(counter).toBeVisible()
     if (await page.getByRole('heading', { name: 'Open a card' }).isVisible()) return
     const before = await counter.textContent()
@@ -78,7 +78,11 @@ for (const size of SIZES) {
 
       await tooltip(page).getByRole('button', { name: 'Next' }).click()
       await expect(sheet).toBeHidden()
-      await expect(tooltip(page).getByText(/^Step 5 of 8$/)).toBeVisible()
+      // #975: Filter to focus follows Add a comment, one before the last step, and the counter has no gap. On a desktop
+      // this board has no empty cell, so there is no Add a card step; a phone keeps Add a card (its lane's + Add card)
+      // but has no Swimlanes step. Either way, 7 steps.
+      await expect(page.getByRole('heading', { name: 'Filter to focus' })).toBeVisible()
+      await expect(tooltip(page).getByText(/^Step 6 of 7$/)).toBeVisible()
 
       // After the tour, a card opened by hand opens on the tab the user had, not on the tour's.
       await page.keyboard.press('Escape')
@@ -110,9 +114,10 @@ test.describe('onboarding tour — viewer (#3183)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(tooltip(page)).toBeVisible({ timeout: 10_000 })
     await toCardStep(page)
-    await expect(tooltip(page).getByText(/^Step 3 of 7$/)).toBeVisible()
+    // #975: a viewer has no Add a card step, so the card is step 4 of 6.
+    await expect(tooltip(page).getByText(/^Step 4 of 6$/)).toBeVisible()
     await tooltip(page).getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('heading', { name: 'Every move is recorded' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Filter to focus' })).toBeVisible()
     await expect(page.getByTestId('card-detail-dialog')).toBeHidden()
   })
 })
@@ -136,7 +141,9 @@ test.describe('onboarding tour — a card the user opened, and the demo (#3183)'
     await expect(sheet).toBeVisible()
   })
 
-  test('on the demo, which refuses comments, the tour has 7 steps and opens nothing', async ({ page }) => {
+  test('on the demo, which refuses comments, the tour has no comment step and opens nothing', async ({ page }) => {
+    // #975: a member on the demo still adds cards, but this board has no empty cell, so there is no Add a card step:
+    // the card is step 4 of 6.
     await setUp(page)
     await page.route('**/api/v1/auth/site-config/', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...SITE_CONFIG, demo_mode: true }) }),
@@ -144,10 +151,10 @@ test.describe('onboarding tour — a card the user opened, and the demo (#3183)'
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(tooltip(page)).toBeVisible({ timeout: 10_000 })
     await toCardStep(page)
-    await expect(tooltip(page).getByText(/^Step 3 of 7$/)).toBeVisible()
+    await expect(tooltip(page).getByText(/^Step 4 of 6$/)).toBeVisible()
     await expect(tooltip(page).getByText(/^After the tour, click any card/)).toBeVisible()
     await tooltip(page).getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('heading', { name: 'Every move is recorded' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Filter to focus' })).toBeVisible()
     await expect(page.getByTestId('card-detail-dialog')).toBeHidden()
   })
 })

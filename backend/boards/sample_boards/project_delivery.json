@@ -685,7 +685,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Historical data validation — row counts and checksums",
@@ -830,7 +832,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Beta release to 500 internal testers",
@@ -967,7 +971,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "App store submission and release notes",
@@ -1169,7 +1175,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Schema mapping: Redshift to Snowflake",
@@ -1365,7 +1373,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Push notification integration with Firebase",
@@ -1535,7 +1545,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Kickoff stakeholder alignment meeting",
@@ -1652,7 +1664,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Decommission Redshift cluster",
@@ -1799,7 +1813,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Performance profiling — cold start under 2s",
@@ -1969,7 +1985,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Offline mode — sync queue architecture",
@@ -2126,7 +2144,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Snowflake Streams for real-time CDC",
@@ -2359,7 +2379,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Deep linking implementation for marketing URLs",
@@ -2607,7 +2629,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "UX research synthesis — navigation patterns",
@@ -2712,7 +2736,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Stakeholder training sessions — Snowflake UI",
@@ -2816,7 +2842,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Analytics SDK integration — Mixpanel events",
@@ -3035,7 +3063,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Migration runbook and rollback procedure",
@@ -3205,7 +3235,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Knowledge base search integration",
@@ -3356,7 +3388,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vulnerability scanning — OWASP ZAP automated run",
@@ -3564,7 +3598,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Accessibility audit — WCAG 2.1 AA compliance",
@@ -3677,7 +3713,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Access control evidence collection",
@@ -3861,7 +3899,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Crash reporting setup — Sentry for mobile",
@@ -4117,7 +4157,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Archive cold data to S3 Glacier",
@@ -4320,7 +4362,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Suppression list for marketing after deletion",
@@ -4644,7 +4688,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Auth service — account deactivation handler",
@@ -4823,7 +4869,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "ELT pipeline cutover — dbt models",
@@ -4965,7 +5013,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Penetration test — external perimeter",
@@ -5118,7 +5168,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Snowflake role-based access control setup",
@@ -5354,7 +5406,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Incident response plan — tabletop exercise",
@@ -5494,7 +5548,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor portal — self-service document upload",
@@ -5648,7 +5704,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cloud readiness assessment — all services",
@@ -5830,7 +5888,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data quality framework — Great Expectations suite",
@@ -5963,7 +6023,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security awareness training — all hands",
@@ -6089,7 +6151,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cost monitoring dashboard for Snowflake credits",
@@ -6255,7 +6319,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Business continuity plan — annual update",
@@ -6492,7 +6558,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Onboarding checklist builder — role-based templates",
@@ -6696,7 +6764,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Containerize legacy monolith services",
@@ -6906,7 +6976,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Reverse ETL pipeline for Salesforce sync",
@@ -7115,7 +7187,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Invoice download and history UI",
@@ -7355,7 +7429,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SOC 2 evidence package assembly",
@@ -7625,7 +7701,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Third-party code audit — open-source components",
@@ -7906,7 +7984,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API documentation portal — Swagger/OpenAPI",
@@ -8102,7 +8182,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Legacy gateway traffic drain plan",
@@ -8272,7 +8354,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Network segmentation review with diagrams",
@@ -8425,7 +8509,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Support ticket submission flow",
@@ -8631,7 +8717,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Encryption at rest audit — all data stores",
@@ -8789,7 +8877,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Multi-factor authentication enrollment push",
@@ -9077,7 +9167,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 01",
@@ -9258,7 +9350,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Usage dashboard — users and API calls",
@@ -9385,7 +9479,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Automated identity verification step",
@@ -9582,7 +9678,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "SSO deep-link for portal (SAML assertions)",
@@ -9793,7 +9891,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "White-label portal theming for enterprise",
@@ -10067,7 +10167,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 02",
@@ -10214,7 +10316,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Role-based portal access — admin vs viewer",
@@ -10440,7 +10544,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Analytics service — S3 event log purge job",
@@ -10568,7 +10674,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Account settings and billing management",
@@ -10752,7 +10860,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Deletion audit report — per-request evidence",
@@ -11018,7 +11128,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 03",
@@ -11199,7 +11311,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Notification preferences center",
@@ -11362,7 +11476,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Billing service — invoice data anonymization",
@@ -11492,7 +11608,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Deletion request intake API",
@@ -11722,7 +11840,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Email service — unsubscribe and purge flow",
@@ -11913,7 +12033,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 04",
@@ -12060,7 +12182,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API key management self-service",
@@ -12156,7 +12280,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Deletion dry-run mode for testing",
@@ -12316,7 +12442,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cross-service deletion orchestrator",
@@ -12501,7 +12629,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DPA-facing deletion status dashboard",
@@ -12628,7 +12758,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 05",
@@ -12775,7 +12907,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer feedback widget embedded in portal",
@@ -12890,7 +13024,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cost estimation and budget approval",
@@ -13021,7 +13157,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "90-day SLA timer and escalation alerts",
@@ -13167,7 +13305,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Database migration — on-prem PostgreSQL to RDS",
@@ -13305,7 +13445,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 06",
@@ -13486,7 +13628,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data export — CSV and JSON download",
@@ -13579,7 +13723,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Logo design exploration — 3 concept directions",
@@ -13856,7 +14002,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Terraform state migration to Terraform Cloud",
@@ -14013,7 +14161,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "CI/CD pipeline migration to GitHub Actions",
@@ -14194,7 +14344,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 07",
@@ -14341,7 +14493,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Load balancer migration — ALB configuration",
@@ -14521,7 +14675,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand guidelines document — v1 draft",
@@ -14798,7 +14954,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "VPN to cloud interconnect setup",
@@ -14971,7 +15129,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Secret management — migrate to Vault",
@@ -15186,7 +15346,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 08",
@@ -15333,7 +15495,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Cloud security posture review — CIS benchmarks",
@@ -15531,7 +15695,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor performance review template",
@@ -15708,7 +15874,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "DNS cutover plan — zero-downtime",
@@ -15975,7 +16143,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Legacy service decommission plan",
@@ -16144,7 +16314,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 09",
@@ -16325,7 +16497,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Typography system — font selection and scale",
@@ -16493,7 +16667,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Compliance certificate tracking — SOC 2, ISO",
@@ -16709,7 +16885,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Marketing site redesign — homepage wireframes",
@@ -16882,7 +17060,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand audit — competitive positioning analysis",
@@ -17072,7 +17252,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 10",
@@ -17253,7 +17435,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Email template refresh — match new brand",
@@ -17359,7 +17543,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Org chart integration — reporting lines",
@@ -17520,7 +17706,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Slide deck template — new brand",
@@ -17655,7 +17843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Color palette definition — primary and extended",
@@ -17901,7 +18091,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 11",
@@ -18048,7 +18240,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Swag and merchandise design — new logo",
@@ -18200,7 +18394,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Kong gateway evaluation — proof of concept",
@@ -18311,7 +18507,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "IT provisioning automation — laptop and accounts",
@@ -18560,7 +18758,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Social media kit — templates and guidelines",
@@ -18830,7 +19030,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 12",
@@ -18977,7 +19179,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand voice and tone guidelines document",
@@ -19096,7 +19300,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "First-week schedule generator",
@@ -19260,7 +19466,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Internal brand launch — all-hands presentation",
@@ -19450,7 +19658,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 13",
@@ -19631,7 +19841,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor onboarding workflow design",
@@ -19884,7 +20096,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Onboarding feedback survey — Day 30 and Day 90",
@@ -20049,7 +20263,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Automated renewal reminders — 60-day notice",
@@ -20231,7 +20447,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 14",
@@ -20378,7 +20596,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Contract repository — schema and migration",
@@ -20577,7 +20797,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Equipment inventory tracking integration",
@@ -20676,7 +20898,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Integration with accounting system — AP sync",
@@ -20865,7 +21089,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 15",
@@ -21046,7 +21272,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Spend tracking dashboard — by vendor and category",
@@ -21258,7 +21486,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "New hire welcome kit — swag order automation",
@@ -21445,7 +21675,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Budget vs actuals report — quarterly",
@@ -21651,7 +21883,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 16",
@@ -21798,7 +22032,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor risk scoring model",
@@ -21961,7 +22197,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Manager onboarding dashboard — progress view",
@@ -22199,7 +22437,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "HR paperwork — e-signature integration",
@@ -22356,7 +22596,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 17",
@@ -22537,7 +22779,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Procurement approval workflow — multi-tier",
@@ -22691,7 +22935,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API versioning scheme — URL path vs header",
@@ -22859,7 +23105,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Team introduction scheduling — calendar sync",
@@ -23148,7 +23396,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 18",
@@ -23329,7 +23579,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Historical spend data import — 3 years",
@@ -23442,7 +23694,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Request logging and distributed tracing setup",
@@ -23589,7 +23843,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Buddy program matching algorithm",
@@ -23736,7 +23992,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 19",
@@ -23917,7 +24175,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Authentication plugin configuration — JWT and OAuth",
@@ -24041,7 +24301,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Load testing — 10k RPS sustained throughput",
@@ -24216,7 +24478,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Benefits enrollment walkthrough flow",
@@ -24363,7 +24627,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Mobile App Relaunch -- finished item 20",
@@ -24544,7 +24810,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Rate limiting strategy — per-user and per-endpoint",
@@ -24660,7 +24928,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Canary deployment strategy for gateway rollout",
@@ -24816,7 +25086,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Circuit breaker configuration for upstream services",
@@ -25054,7 +25326,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 01",
@@ -25201,7 +25475,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Monitoring and alerting — latency SLOs",
@@ -25355,7 +25631,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Developer portal — API key self-service",
@@ -25524,7 +25802,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 02",
@@ -25671,7 +25951,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 03",
@@ -25818,7 +26100,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 04",
@@ -25965,7 +26249,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 05",
@@ -26112,7 +26398,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 06",
@@ -26259,7 +26547,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 07",
@@ -26406,7 +26696,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 08",
@@ -26553,7 +26845,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 09",
@@ -26700,7 +26994,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 10",
@@ -26847,7 +27143,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 11",
@@ -26994,7 +27292,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 12",
@@ -27141,7 +27441,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 13",
@@ -27288,7 +27590,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 14",
@@ -27435,7 +27739,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 15",
@@ -27582,7 +27888,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 16",
@@ -27729,7 +28037,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 17",
@@ -27876,7 +28186,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 18",
@@ -28023,7 +28335,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 19",
@@ -28170,7 +28484,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Data Platform Migration -- finished item 20",
@@ -28317,7 +28633,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 01",
@@ -28498,7 +28816,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 02",
@@ -28645,7 +28965,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 03",
@@ -28826,7 +29148,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 04",
@@ -29007,7 +29331,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 05",
@@ -29188,7 +29514,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 06",
@@ -29335,7 +29663,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 07",
@@ -29516,7 +29846,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 08",
@@ -29663,7 +29995,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 09",
@@ -29844,7 +30178,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 10",
@@ -29991,7 +30327,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 11",
@@ -30138,7 +30476,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 12",
@@ -30319,7 +30659,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 13",
@@ -30466,7 +30808,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 14",
@@ -30613,7 +30957,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 15",
@@ -30794,7 +31140,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 16",
@@ -30975,7 +31323,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 17",
@@ -31156,7 +31506,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 18",
@@ -31303,7 +31655,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 19",
@@ -31484,7 +31838,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Security Compliance Audit -- finished item 20",
@@ -31665,7 +32021,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 01",
@@ -31812,7 +32170,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 02",
@@ -31959,7 +32319,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 03",
@@ -32106,7 +32468,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 04",
@@ -32253,7 +32617,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 05",
@@ -32400,7 +32766,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 06",
@@ -32581,7 +32949,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 07",
@@ -32762,7 +33132,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 08",
@@ -32943,7 +33315,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 09",
@@ -33124,7 +33498,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 10",
@@ -33271,7 +33647,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 11",
@@ -33418,7 +33796,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 12",
@@ -33565,7 +33945,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 13",
@@ -33746,7 +34128,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 14",
@@ -33927,7 +34311,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 15",
@@ -34074,7 +34460,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 16",
@@ -34221,7 +34609,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 17",
@@ -34402,7 +34792,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 18",
@@ -34583,7 +34975,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 19",
@@ -34764,7 +35158,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Customer Portal v2 -- finished item 20",
@@ -34911,7 +35307,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 01",
@@ -35058,7 +35456,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 02",
@@ -35239,7 +35639,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 03",
@@ -35420,7 +35822,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 04",
@@ -35567,7 +35971,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 05",
@@ -35748,7 +36154,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 06",
@@ -35929,7 +36337,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 07",
@@ -36110,7 +36520,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 08",
@@ -36291,7 +36703,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 09",
@@ -36472,7 +36886,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 10",
@@ -36619,7 +37035,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 11",
@@ -36800,7 +37218,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 12",
@@ -36981,7 +37401,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 13",
@@ -37128,7 +37550,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 14",
@@ -37275,7 +37699,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 15",
@@ -37456,7 +37882,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 16",
@@ -37637,7 +38065,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 17",
@@ -37784,7 +38214,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 18",
@@ -37931,7 +38363,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 19",
@@ -38078,7 +38512,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "GDPR Deletion Pipeline -- finished item 20",
@@ -38225,7 +38661,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 01",
@@ -38406,7 +38844,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 02",
@@ -38587,7 +39027,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 03",
@@ -38768,7 +39210,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 04",
@@ -38915,7 +39359,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 05",
@@ -39062,7 +39508,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 06",
@@ -39243,7 +39691,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 07",
@@ -39390,7 +39840,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 08",
@@ -39537,7 +39989,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 09",
@@ -39684,7 +40138,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 10",
@@ -39831,7 +40287,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 11",
@@ -39978,7 +40436,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 12",
@@ -40159,7 +40619,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 13",
@@ -40306,7 +40768,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 14",
@@ -40453,7 +40917,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 15",
@@ -40600,7 +41066,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 16",
@@ -40747,7 +41215,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 17",
@@ -40894,7 +41364,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 18",
@@ -41041,7 +41513,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 19",
@@ -41222,7 +41696,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Infrastructure Modernization -- finished item 20",
@@ -41369,7 +41845,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 01",
@@ -41516,7 +41994,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 02",
@@ -41663,7 +42143,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 03",
@@ -41844,7 +42326,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 04",
@@ -42025,7 +42509,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 05",
@@ -42206,7 +42692,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 06",
@@ -42387,7 +42875,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 07",
@@ -42534,7 +43024,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Brand Redesign -- finished item 08",
@@ -42681,7 +43173,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 01",
@@ -42828,7 +43322,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 02",
@@ -42975,7 +43471,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 03",
@@ -43122,7 +43620,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 04",
@@ -43269,7 +43769,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 05",
@@ -43416,7 +43918,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 06",
@@ -43563,7 +44067,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 07",
@@ -43710,7 +44216,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Vendor Management System -- finished item 08",
@@ -43857,7 +44365,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 01",
@@ -44038,7 +44548,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 02",
@@ -44219,7 +44731,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 03",
@@ -44366,7 +44880,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 04",
@@ -44513,7 +45029,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 05",
@@ -44694,7 +45212,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 06",
@@ -44875,7 +45395,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 07",
@@ -45056,7 +45578,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "Employee Onboarding Platform -- finished item 08",
@@ -45203,7 +45727,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 01",
@@ -45384,7 +45910,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 02",
@@ -45565,7 +46093,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 03",
@@ -45712,7 +46242,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 04",
@@ -45893,7 +46425,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 05",
@@ -46040,7 +46574,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 06",
@@ -46221,7 +46757,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 07",
@@ -46368,7 +46906,9 @@
       "blocked_reason": "",
       "blocks": [],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     },
     {
       "title": "API Gateway Overhaul -- finished item 08",
@@ -46549,7 +47089,9 @@
         }
       ],
       "gates_passed": 0,
-      "gate_transitions": []
+      "gate_transitions": [],
+      "references": [],
+      "attachments": []
     }
   ],
   "deleted_card_history": [],

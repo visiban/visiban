@@ -8,6 +8,7 @@ import {
   countImportWarnings,
   importNotices,
   importWarnings,
+  skippedFiles,
   unmatchedAssignees,
 } from "../../utils/importSummary";
 
@@ -27,7 +28,7 @@ export const IMPORT_TOAST_KEY = "import-summary";
  * on, even when it reports dropped values. Raises nothing when there is
  * nothing to report.
  *
- * A notice that lists warnings or notes (#2973) or reports unmatched assignees (#2198) persists
+ * A notice that lists warnings or notes (#2973), reports unmatched assignees (#2198) or files the export did not carry (#2897) persists
  * until dismissed; the option-skips-only notice auto-dismisses after 8 s, and the region pauses it while hovered or
  * focused. The announcement carries the headline and a count, never the list;
  * the list stays a focusable, labeled `ul` in the visible toast so it is
@@ -73,7 +74,12 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
       // A notice carrying warnings, notes about what the restore reset, or
       // unmatched assignees the user may need to reassign (#2198), is never
       // timed out: a loss the user did not opt into persists.
-      durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0 ? null : IMPORT_SKIPPED_TOAST_MS,
+      // Files the export did not carry (#2897) persist for the same reason.
+      durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0
+        || skippedFiles(summary).files > 0 || skippedFiles(summary).unsupported > 0
+        || skippedFiles(summary).references > 0
+        ? null
+        : IMPORT_SKIPPED_TOAST_MS,
       announceText: [
         skippedMessage ?? (warnings.length > 0 || notices.length > 0 ? "Board imported." : message),
         warnings.length > 0 ? `${warningCount} import ${warningCount === 1 ? "warning" : "warnings"}.` : "",

@@ -23,6 +23,10 @@ export const NEXT_ACTION_LABEL = "Next action";
 export const NEXT_ACTION_RULE =
   "First match wins: a next action the owner typed · the first open checklist item (assigned to the owner first, then by due date) · the first open child card, on this board or a child board, by due date.";
 
+/** The same rule without the child-card step, for a board whose cards cannot have children and a card with none (#3287). */
+export const NEXT_ACTION_RULE_NO_CHILDREN =
+  "First match wins: a next action the owner typed · the first open checklist item (assigned to the owner first, then by due date).";
+
 export type NextAction =
   | { kind: "typed"; text: string }
   | { kind: "checklist"; text: string; item: CardChecklistItem; index: number; total: number }

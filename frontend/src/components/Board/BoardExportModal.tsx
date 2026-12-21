@@ -1,7 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
-import { exportBoardCsv, exportBoardJson } from "../../api/boards";
+import {
+  exportBoardCsv,
+  exportBoardJson,
+  exportBoardZip,
+  getBoardExportFilesEstimate,
+  type BoardExportFilesEstimate,
+} from "../../api/boards";
 import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
+import { formatFileSize } from "./trello/trelloImportCopy";
 
 interface Props {
   boardId: number;
@@ -16,6 +23,27 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
   const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
   const [status, setStatus] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // #2897: "Include files (zip)" downloads the JSON export with the card files.
+  const [includeFiles, setIncludeFiles] = useState(false);
+  const [estimate, setEstimate] = useState<BoardExportFilesEstimate | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getBoardExportFilesEstimate(boardId)
+      .then((e) => {
+        if (!cancelled) setEstimate(e);
+      })
+      .catch(() => {
+        // No estimate (a demo, a restricted board): the option stays off.
+        if (!cancelled) setEstimate(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId]);
+
+  const filesOverCap = estimate !== null && estimate.file_bytes > estimate.max_bytes;
+  const withFiles = exportFormat === "json" && includeFiles && estimate !== null && !filesOverCap;
 
   // Cancel any pending status-clear timer when the modal unmounts so the callback
   // does not fire into a torn-down test environment (or a stale React tree).
@@ -27,7 +55,9 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
 
   function handleExport() {
     try {
-      if (exportFormat === "json") {
+      if (withFiles) {
+        exportBoardZip(boardId);
+      } else if (exportFormat === "json") {
         exportBoardJson(boardId);
       } else {
         exportBoardCsv(boardId);
@@ -80,11 +110,32 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
           </div>
         </fieldset>
 
+        {exportFormat === "json" && estimate !== null && estimate.file_count > 0 && (
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm text-fg">
+              <input
+                type="checkbox"
+                checked={includeFiles && !filesOverCap}
+                disabled={filesOverCap}
+                onChange={(e) => setIncludeFiles(e.target.checked)}
+                className="accent-primary"
+                aria-describedby="export-files-estimate"
+              />
+              Include files (zip)
+            </label>
+            <p id="export-files-estimate" className="text-xs text-fg-muted">
+              {filesOverCap
+                ? `${estimate.file_count} ${estimate.file_count === 1 ? "file" : "files"}, ${formatFileSize(estimate.file_bytes)}: over the ${formatFileSize(estimate.max_bytes)} an export with files may hold`
+                : `About ${formatFileSize(estimate.file_bytes)} for ${estimate.file_count} ${estimate.file_count === 1 ? "file" : "files"}`}
+            </p>
+          </div>
+        )}
+
         <button
           onClick={handleExport}
           className="w-full bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          Export {exportFormat.toUpperCase()}
+          Export {withFiles ? "ZIP" : exportFormat.toUpperCase()}
         </button>
 
         <p className="text-xs h-4">

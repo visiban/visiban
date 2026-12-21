@@ -151,11 +151,10 @@ describe('ConnectionStatus', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('propagates tourStep onto the trigger (onboarding tour anchor)', () => {
-    render(
-      <ConnectionStatus status="connected" lastEventAt={Date.now()} tourStep="live-indicator" />,
-    )
-    expect(screen.getByRole('button')).toHaveAttribute('data-tour-step', 'live-indicator')
+  it('marks its trigger with a stable test id and no tour marker (#975: no tour step spotlights Live)', () => {
+    render(<ConnectionStatus status="connected" lastEventAt={Date.now()} />)
+    expect(screen.getByRole('button')).toHaveAttribute('data-testid', 'connection-status')
+    expect(screen.getByRole('button')).not.toHaveAttribute('data-tour-step')
   })
 })
 

@@ -24,7 +24,7 @@ import { resolveCardSections } from "../components/Board/cardSections";
 import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
-export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | "relations" | `field:${number}`;
+export type KeyFactTarget = "move" | "assignee" | "due" | "weight" | "priority" | "dimensions" | "relations" | `field:${number}`;
 
 export interface KeyFact {
   /** Stable React key and test handle. */
@@ -52,6 +52,11 @@ export interface KeyFact {
    * are already in `label`, `staticLabel` and `title`.
    */
   threshold?: { level: Exclude<ThresholdLevel, "none">; direction: ThresholdDirection };
+  /**
+   * #2905: an editor's "nothing here yet" button (dashed). `assign-me` and `set-weight` run an action in the sheet;
+   * `add-due` only jumps to the field. A viewer's empty fact is a plain "Not set" and has no `empty`.
+   */
+  empty?: "assign-me" | "add-due" | "set-weight";
 }
 
 export interface KeyFactsInput {
@@ -63,6 +68,34 @@ export interface KeyFactsInput {
   now?: Date;
   /** #3198: the Review ▾ button stands for the column, so a viewer who can move leaves it out. */
   omitColumn?: boolean;
+  /**
+   * #2905: how an unset owner, due date or weight reads. `editor` gives dashed set buttons, `viewer` a plain
+   * "Not set"; omitted produces no fact for an unset value (the row never reserves space for what does not apply).
+   */
+  emptyFor?: "editor" | "viewer";
+  /** #2905: whether "Assign to me" may be offered (the viewer is an assignable member). */
+  canAssignToMe?: boolean;
+  /** #2905: an enforced weight limit exists (`hasActiveWeightLimit`); the Weight fact is produced only then. */
+  weightLimitActive?: boolean;
+}
+
+const PRIORITY_NAMES: Record<Card["priority"], string> = { low: "Low", medium: "Medium", high: "High", urgent: "Urgent" };
+
+/** A card's weight of 1 is the default, and the card face treats it as unset (CardItem shows weight above 1). */
+export function weightIsUnset(card: Pick<Card, "weight">): boolean {
+  return !(card.weight > 1);
+}
+
+/**
+ * The weight most cards on the board carry, for the "Suggested n" chip. Only weights above the default count, so the
+ * default does not win by being untouched; null when no card has chosen one. Ties go to the smaller weight.
+ */
+export function suggestedWeight(cards: Pick<Card, "weight" | "archived_at">[]): number | null {
+  const counts = new Map<number, number>();
+  for (const c of cards) if (!c.archived_at && c.weight > 1) counts.set(c.weight, (counts.get(c.weight) ?? 0) + 1);
+  let best: number | null = null;
+  for (const [w, n] of counts) if (best === null || n > counts.get(best)! || (n === counts.get(best) && w < best)) best = w;
+  return best;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -79,7 +112,7 @@ function firstName(user: NonNullable<Card["assignee"]>): string {
   return name.split(/\s+/)[0] || name;
 }
 
-export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now = new Date(), omitColumn = false }: KeyFactsInput): KeyFact[] {
+export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now = new Date(), omitColumn = false, emptyFor, canAssignToMe = false, weightLimitActive = false }: KeyFactsInput): KeyFact[] {
   const facts: KeyFact[] = [];
 
   // Column: always shown. The swimlane is appended only when it disambiguates.
@@ -117,6 +150,11 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   }
 
   const sections = resolveCardSections(board.card_sections);
+  if (!card.assignee && emptyFor === "editor" && canAssignToMe) {
+    facts.push({ key: "assignee", target: "assignee", text: "Assign to me", label: "Assign to me", staticLabel: "Assign to me", empty: "assign-me" });
+  } else if (!card.assignee && emptyFor) {
+    facts.push({ key: "assignee", target: "assignee", text: "Owner not set", label: "Owner not set. Go to Assignee", staticLabel: "Owner not set", tone: "quiet" });
+  }
   if (!sections.relations && card.blocker_count > 0) {
     // #2891: Relations off hides the relation list, never the signal. A card
     // blocked by another card still says Blocked (from `blocker_count`), with
@@ -144,6 +182,36 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
       label: `${info.label}${overdue ? ", overdue" : ""}, ${longDate(card.due_date)}. Go to Due date`,
       staticLabel: `${info.label}${overdue ? ", overdue" : ""}, ${longDate(card.due_date)}`,
       tone: overdue ? "danger" : undefined,
+    });
+  }
+
+  if (!card.due_date && emptyFor && sections.due_date) {
+    if (emptyFor === "editor") facts.push({ key: "due", target: "due", text: "Add due date", label: "Add due date", staticLabel: "Add due date", empty: "add-due" });
+    else facts.push({ key: "due", target: "due", text: "Due date not set", label: "Due date not set. Go to Due date", staticLabel: "Due date not set", tone: "quiet" });
+  }
+
+  // Weight (#2905): only while an enforced weight limit uses it, and only if the board's Weight switch is on.
+  if (weightLimitActive && sections.weight) {
+    if (!weightIsUnset(card)) {
+      facts.push({ key: "weight", target: "weight", text: `Weight ${card.weight}`, label: `Weight: ${card.weight}. Go to Weight`, staticLabel: `Weight: ${card.weight}` });
+    } else if (emptyFor === "editor") {
+      facts.push({ key: "weight", target: "weight", text: "Set weight", label: "Set weight", staticLabel: "Set weight", empty: "set-weight" });
+    } else if (emptyFor === "viewer") {
+      facts.push({ key: "weight", target: "weight", text: "Weight not set", label: "Weight not set. Go to Weight", staticLabel: "Weight not set", tone: "quiet" });
+    }
+  }
+
+  // Priority (#2905): every card has one and Medium is the default, so only a chosen priority is a fact; the
+  // row never spends space on the value nobody picked.
+  if (sections.priority && card.priority !== "medium") {
+    const name = PRIORITY_NAMES[card.priority] ?? card.priority;
+    facts.push({
+      key: "priority",
+      target: "priority",
+      text: `Priority ${name}`,
+      label: `Priority: ${name}. Go to Priority`,
+      staticLabel: `Priority: ${name}`,
+      tone: card.priority === "urgent" ? "danger" : card.priority === "high" ? "warning" : undefined,
     });
   }
 
