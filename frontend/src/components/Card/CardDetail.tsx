@@ -456,7 +456,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [connectedPanelError, setConnectedPanelError] = useState(false);
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
     if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null;
-    if (key === "progress") return checklistError !== null || timePerStageFailed;
+    if (key === "progress") return checklistError !== null || checklistLoadFailed || timePerStageFailed;
     // A failed or refused upload row is something to act on (Retry, Add as link), so it holds the section open.
     if (key === "links") return linksPanelError || cardUploads.rows.some((r) => r.status !== "queued" && r.status !== "uploading" && r.status !== "done");
     if (key === "connected") return connectedPanelError;
@@ -492,6 +492,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [loadError, setLoadError] = useState(false);
   // Checklist-only error slot for handleAddChecklistItem / handleBulkAdd.
   const [checklistError, setChecklistError] = useState<string | null>(null);
+  // #3305: a failed checklist READ (distinct from checklistError, which is a failed mutation).
+  // An unknown list must not read as an empty one, so it keeps the block and says so.
+  const [checklistLoadFailed, setChecklistLoadFailed] = useState(false);
   // #371 — expanded by default only when the card already has ≥1 populated
   // custom-field value; a board with fields defined but none filled in on
   // this card starts collapsed so an empty structure doesn't dominate the
@@ -862,7 +865,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     getChecklist(board.id, card.id).then((data) => {
       setChecklist(data);
       setChecklistOpen(data.length > 0);
-    }).catch(() => setLoadError(true)).finally(settle("checklist"));
+    }).catch(() => { setLoadError(true); setChecklistLoadFailed(true); }).finally(settle("checklist"));
   }, [board.id, card.id]);
 
   // Refetch comments/checklist/attachments when another session mutates this
@@ -878,7 +881,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     lastSignalRef.current = refreshSignal;
     getCardComments(board.id, card.id).then(setComments).catch(() => setLoadError(true));
     getCardAttachments(board.id, card.id).then((data) => { setAttachments(data); }).catch(() => setLoadError(true));
-    getChecklist(board.id, card.id).then(setChecklist).catch(() => setLoadError(true));
+    getChecklist(board.id, card.id).then((data) => { setChecklist(data); setChecklistLoadFailed(false); }).catch(() => setLoadError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally re-fetches only in response to refreshSignal; board.id/card.id are stable for this instance's lifetime (BoardView remounts CardDetail via `key={selectedCard.id}` on card change)
   }, [refreshSignal]);
   // Refetched on another session's change, on any saved edit (card.version),
@@ -2032,7 +2035,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   useEffect(() => { if (linksHasItems) setEmptyShown(withShownSection(card.id, "links")); }, [linksHasItems, card.id]);
   useEffect(() => { if (connectedHasItems) setEmptyShown(withShownSection(card.id, "connected")); }, [connectedHasItems, card.id]);
   const checklistCollapsed = cardSections.checklist && !pendingSections.checklist && !checklistHasItems
-    && checklistError === null && !showBulkAdd && !shownEmpty.has("checklist");
+    && checklistError === null && !checklistLoadFailed && !showBulkAdd && !shownEmpty.has("checklist");
   const linksCollapsed = linksCount === 0 && !forcedOpenSection("links") && cardUploads.rows.length === 0 && !shownEmpty.has("links");
   // A reader's panel renders nothing while loading or after a failed read, so for a reader an
   // unknown count is collapsed too (no heading that appears and then goes away).
@@ -3419,6 +3422,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 <HelpLink topic="checklist" />
                 </div>
                 {pendingSections.checklist && <SectionSkeleton rows={2} testId="checklist-skeleton" />}
+                {checklistLoadFailed && <p role="alert" className="text-xs text-danger mb-2">Failed to load the checklist.</p>}
                 {checklistOpen && checklist.length > 0 && ( // items and progress only when expanded
                   <>
                     <div className="flex items-center gap-3 mb-3">

@@ -5903,6 +5903,16 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
   const linksSection = () => document.querySelector('[data-card-section="links"]')
   const connectedSection = () => document.querySelector('[data-card-section="connected"]')
 
+  it('a failed checklist read keeps the Checklist block and says so; the Add row does not offer an empty Checklist (#3305)', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    expect(await screen.findByText('Failed to load the checklist.')).toBeInTheDocument()
+    expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Checklist/ })).toBeInTheDocument()
+    const row = await screen.findByTestId('card-add-row')
+    expect(within(row).queryByRole('button', { name: 'Checklist' })).toBeNull()
+  })
+
   it('an editor sees one Add row and no heading or empty line for each empty section', async () => {
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
     const row = await screen.findByRole('group', { name: 'Add to this card' })
