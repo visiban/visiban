@@ -69,6 +69,30 @@ describe('Board actions ⋮ phone sheet (#3126)', () => {
     await u.click(screen.getByRole('button', { name: 'Board actions' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+  it('with phoneScope="board" stays a popover at 600-639px and is a sheet only below 600px (#3253)', async () => {
+    const u = userEvent.setup()
+    const at = (matching: string[]) => {
+      window.matchMedia = ((query: string) => ({
+        matches: matching.includes(query), media: query, onchange: null,
+        addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia
+    }
+    at(['(max-width: 639px)'])
+    const first = render(<OverflowMenu items={items} phoneSheetTitle="Board actions" phoneScope="board" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
+    first.unmount()
+    // The default app scope is still a sheet at 639.
+    const second = render(<OverflowMenu items={items} phoneSheetTitle="Board actions" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.getByRole('dialog', { name: 'Board actions' })).toBeInTheDocument()
+    second.unmount()
+    at(['(max-width: 639px)', '(max-width: 599px)'])
+    render(<OverflowMenu items={items} phoneSheetTitle="Board actions" phoneScope="board" />)
+    await u.click(screen.getByRole('button', { name: 'Board actions' }))
+    expect(screen.getByRole('dialog', { name: 'Board actions' })).toBeInTheDocument()
+  })
 })
 
 const health = {

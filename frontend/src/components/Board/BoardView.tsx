@@ -5007,8 +5007,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #3122: attached to its trigger in the header (8px gap, notch, open tint), left-aligned.
         align="left"
         attached
-        // #3126: on a phone ⋮ opens the shared bottom sheet, with no shortcut hint in its footer.
+        // #3126: on a phone ⋮ opens the shared bottom sheet, with no shortcut hint in its footer. #3253: the sheet
+        // follows the board scope (below 600px), the same check as `isPhone` here, so its items and footer match it.
         phoneSheetTitle="Board actions"
+        phoneScope="board"
         triggerAriaKeyshortcuts={isPhone ? undefined : "."}
         footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />

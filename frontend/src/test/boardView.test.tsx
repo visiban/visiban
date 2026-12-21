@@ -393,6 +393,7 @@ import { startBoardPreview } from '../api/boards'
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
+import { BoardHeaderSlotContext, BoardHeaderPhoneSlotsContext } from '../components/Board/boardHeaderSlot'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
 const mockedGetCardStatus = vi.mocked(getCardStatus)
@@ -2691,6 +2692,43 @@ describe('BoardView', () => {
         expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
         expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
       } finally {
+        Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+      }
+    })
+
+    it('at 600-639px (app scope phone only) draws the desktop board: no PhoneBoard, no phone header split, ⋮ a popover (#3253)', async () => {
+      // The REAL useIsPhoneViewport: matchMedia is true only for the app scope's (max-width: 639px), so this pins
+      // BoardView's board scope (below 600px). Suites that mock the hook ignore the scope and cannot catch a revert.
+      setup()
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((q: string) => ({ matches: q === '(max-width: 639px)', addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+      })
+      const headerSlot = document.createElement('div')
+      const live = document.createElement('div')
+      const activity = document.createElement('div')
+      document.body.append(headerSlot, live, activity)
+      try {
+        render(
+          <BoardHeaderSlotContext.Provider value={headerSlot}>
+            <BoardHeaderPhoneSlotsContext.Provider value={{ live, activity }}>
+              <BoardView {...defaultProps()} />
+            </BoardHeaderPhoneSlotsContext.Provider>
+          </BoardHeaderSlotContext.Provider>,
+        )
+        await act(async () => {})
+        expect(screen.queryByTestId('phone-board')).toBeNull()
+        // No phoneSplit: Live and Activity stay in the one-row header slot, the phone line-2 slots stay empty.
+        expect(live).toBeEmptyDOMElement()
+        expect(activity).toBeEmptyDOMElement()
+        const trigger = within(headerSlot).getByRole('button', { name: 'Board actions' })
+        await act(async () => { fireEvent.click(trigger) })
+        // The ⋮ menu follows the board scope too (phoneScope="board"): a popover, not the phone sheet.
+        expect(screen.queryByRole('dialog', { name: 'Board actions' })).toBeNull()
+        expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
+      } finally {
+        headerSlot.remove(); live.remove(); activity.remove()
         Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
       }
     })
