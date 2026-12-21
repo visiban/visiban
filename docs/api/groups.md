@@ -673,7 +673,7 @@ Create, list, and revoke the links that let people join a group.
 
 **Why it matters:** a link grants its role to whoever redeems it.
 
-**Watch out:** a group has at most 5 active shareable links, plus up to 50 pending emailed ones. Both endpoints require group admin.
+**Watch out:** a group has at most 5 active shareable links, plus up to 50 pending emailed ones. Managing links requires group admin.
 
 A group can have up to 5 active shareable invite links. Each link has an independent name, role, and expiry. Links sent by email (`delivery: "email"`, below) are capped separately — up to 50 pending per group — and never count against the 5. A link whose role can never redeem (see `status`) counts against neither cap.
 
