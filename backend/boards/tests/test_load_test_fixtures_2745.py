@@ -6,6 +6,7 @@ Seeds ``--scale 2 --dimension-matrix-boards`` with the card counts shrunk (the r
 from io import StringIO
 from unittest import mock
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -26,6 +27,9 @@ from boards.models import (
 BIG, SMALL = 48, 24
 
 
+# #3307: seeds the scaled fixture in setUpTestData (~25-55 s on Postgres CI), past the ~10 s
+# `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DimensionMatrixFixtureTests(TestCase):
     @classmethod
     def setUpTestData(cls):

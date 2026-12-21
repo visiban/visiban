@@ -6,6 +6,7 @@ smallest scale that takes the load-test path.
 import datetime
 from io import StringIO
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -35,6 +36,9 @@ from boards.services.card_links import CHILDREN_PER_PARENT_LIMIT, link_allowed
 GENERATIONS = 2
 
 
+# #3307: seeds the scaled fixture in setUpTestData (~25-55 s on Postgres CI), past the ~10 s
+# `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class LoadTestFixtureTests(TestCase):
     @classmethod
     def setUpTestData(cls):
