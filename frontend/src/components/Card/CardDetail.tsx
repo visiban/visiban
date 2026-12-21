@@ -132,7 +132,7 @@ const withShownSection = (cardId: number, key: AddRowSection) =>
     const keys = prev.cardId === cardId ? prev.keys : NO_ADD_ROW_SECTIONS;
     return keys.has(key) && prev.cardId === cardId ? prev : { cardId, keys: new Set(keys).add(key) };
   };
-/** Dashed, text-labeled add button, the "+ Add relation" style (exempt from the boundary-token rule: its text names it). */
+/** Dashed, labeled-by-text add button, the "+ Add relation" style (exempt from the boundary-token rule: its text names it). */
 const ADD_ROW_BUTTON =
   "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 inline-flex items-center gap-1 text-xs text-fg-secondary hover:text-fg border border-dashed border-line-strong hover:border-line-emphasis rounded px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
