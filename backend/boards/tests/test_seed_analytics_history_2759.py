@@ -25,10 +25,13 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from boards.management.commands import seed_demo_data as seed_module
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
 from boards.models import Board, Card, SubColumn
 from boards.tests.test_sample_boards import MANIFEST, SAMPLE_DIR
-from boards.tests.test_seed_demo_data import _DEMO_SITE_SETTINGS, BOARD_NAME, _frozen_now, _seed
+from boards.tests.test_seed_demo_data import (
+    _DEMO_SITE_SETTINGS, BOARD_NAME, GALLERY_NAMES, _demo_site_without_gallery, _frozen_now, _seed,
+)
 from boards.views.import_export import BoardImportThrottle
 
 WINDOW = {"days": 90}
@@ -216,19 +219,37 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
             Board.objects.get(name="Sales Territory (Overlay)"), {"Validate", "Commercial"},
         )
 
-    def test_a_reseed_writes_the_same_history(self):
+    # Not named ``test_a_...`` (#3312): pytest runs a TestCase's tests in name
+    # order and the first one also pays the class seed in its setup, so that
+    # name put the class seed and this reseed in one test, against the 300 s
+    # faulthandler_timeout of backend-test-slow.
+    def test_same_day_reseed_writes_the_same_history(self):
+        history = Card.objects.filter(title__contains=HISTORY_TITLE_MARK)
+
         def snapshot():
-            return sorted(
-                Card.objects.filter(title__contains=HISTORY_TITLE_MARK).values_list(
-                    "board__name", "title", "created_at", "archived_at",
-                )
-            )
+            return sorted(history.values_list("board__name", "title", "created_at", "archived_at"))
 
         first = snapshot()
         self.assertTrue(first)
-        with _frozen_now(self.seeded_at):
+        # Every showcase board (the Trello import and the overlay's late gate
+        # passes included) and Team Board, the one-or-two-lane plan (#2774),
+        # but no other gallery board (#3312, as #3169 did for the board
+        # reseed): those are most of a demo seed's cost, run through the same
+        # writer as Team Board, and the sample drift check reseeds them.
+        keep = {"Team Board"}
+        reseeded = [
+            spec["name"] for spec in seed_module.DEMO_SITE_BOARDS
+            if spec["name"] not in GALLERY_NAMES or spec["name"] in keep
+        ]
+        before_ids = set(history.filter(board__name__in=reseeded).values_list("pk", flat=True))
+        with _frozen_now(self.seeded_at), _demo_site_without_gallery(keep=keep):
             _seed(demo_site=True, wipe=True)
-        # The anchor is the reset day, so a same-day reseed repeats every stamp.
+        # The wipe and reseed really ran: those boards' history cards are new rows.
+        after_ids = set(history.filter(board__name__in=reseeded).values_list("pk", flat=True))
+        self.assertTrue(after_ids)
+        self.assertFalse(before_ids & after_ids)
+        # The anchor is the reset day, so a same-day reseed repeats every stamp
+        # (and the gallery boards it left alone are unchanged).
         self.assertEqual(first, snapshot())
 
 
