@@ -97,6 +97,16 @@ export function InfoIcon(props: IconProps) {
   );
 }
 
+/** A clock: a circle with hands (#3304, the heatmap's per-column stale limit). */
+export function ClockIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="clock">
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 4.5V8l2.5 1.5" />
+    </Svg>
+  );
+}
+
 /** The mark for a limit refusal: hard is the barred circle, anything else the warning triangle. */
 export function LimitMark({ hard, ...rest }: IconProps & { hard: boolean }) {
   return hard ? <BlockedIcon {...rest} /> : <WarningIcon {...rest} />;

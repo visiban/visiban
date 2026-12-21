@@ -29,7 +29,7 @@ describe('heatmap cells open their cards (#3103)', () => {
     // The cell's own text still names it first: value, then where it goes.
     // #3132: the drawer is the cell's swimlane and column, and the hint and the name say so.
     expect(screen.getByText(/the cards behind it, in that swimlane and column/)).toBeInTheDocument()
-    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d OK\s*, open the cards in Doing in Lane 1$/))
+    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d\s*, open the cards in Doing in Lane 1$/))
     await user.click(cell)
     expect(open).toHaveBeenCalledWith('Doing', { id: 1, name: 'Lane 1' })
     cell.focus()
