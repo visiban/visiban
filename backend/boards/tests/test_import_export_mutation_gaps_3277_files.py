@@ -217,6 +217,7 @@ class ComputedValueRuleTests(SimpleTestCase):
 class _FakeArchive:
     def __init__(self, files):
         self.files = files
+        self.derived = set()
 
     def open_file(self, sha, content_type):
         fh = io.BytesIO(self.files[sha])
@@ -240,16 +241,16 @@ class PlanImportFilesTests(SimpleTestCase):
         card = {"attachments": [
             _file(content_sha256="0" * 64), _file(filename="run.exe"), _file(),
         ]}
-        plan, skipped, unsupported, stored = ie._plan_import_files([card], self.archive)
+        plan, skipped, unsupported, stored, _ = ie._plan_import_files([card], self.archive)
         self.assertEqual((skipped, unsupported, stored), (1, 1, len(PNG)))
-        self.assertEqual(plan, {id(card): [(card["attachments"][2], SHA, "shot.png")]})
+        self.assertEqual(plan, {id(card): [(card["attachments"][2], SHA, "shot.png", CardAttachment.Source.UPLOAD)]})
 
     def test_a_plain_json_import_skips_every_file(self):
         card = {"attachments": [_file(), _file()]}
-        self.assertEqual(ie._plan_import_files([card], None), ({}, 2, 0, 0))
+        self.assertEqual(ie._plan_import_files([card], None), ({}, 2, 0, 0, 0))
 
     def test_an_entry_without_a_filename_has_no_allowed_type(self):
-        plan, skipped, unsupported, _ = ie._plan_import_files(
+        plan, skipped, unsupported, _, _ = ie._plan_import_files(
             [{"attachments": [_file(filename=None)]}], self.archive
         )
         self.assertEqual((plan, skipped, unsupported), ({}, 0, 1))
