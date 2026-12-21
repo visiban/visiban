@@ -22,9 +22,13 @@ type FieldName = "startDate" | "startTime" | "endDate" | "endTime";
 type Problem = { group: "start" | "end"; field: FieldName; message: string };
 
 const inputCls = (bad: boolean) =>
-  `w-full min-w-0 max-sm:min-h-11 bg-surface border rounded px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 transition ${
+  `max-sm:min-h-11 bg-surface border rounded px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 transition ${
     bad ? "border-danger focus:ring-danger-emphasis" : "border-line-strong focus:ring-primary-emphasis"
   }`;
+// The pair wraps by its own width, not the viewport's: the settings column is narrow at 768px too.
+const pairCls = "flex flex-wrap gap-2";
+/** Wide enough that a full date, or a 12-hour time, clears its native picker icon. */
+const minWidthCls = { date: "flex-1 min-w-[8.75rem]", time: "flex-1 min-w-[7.5rem]" };
 const buttonCls =
   "self-start inline-flex items-center gap-2 max-sm:min-h-11 text-sm border border-line-strong text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
 
@@ -113,7 +117,7 @@ export default function MaintenanceSchedule({ startAt, endAt, user, busy, cancel
         }}
         aria-invalid={bad || undefined}
         aria-describedby={bad ? `maintenance-${group}-error` : undefined}
-        className={inputCls(bad)}
+        className={`${inputCls(bad)} ${minWidthCls[type]}`}
       />
     );
   };
@@ -134,7 +138,7 @@ export default function MaintenanceSchedule({ startAt, endAt, user, busy, cancel
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <fieldset className="min-w-0">
           <legend className="mb-1 text-sm font-medium text-fg-secondary">Start</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={pairCls}>
             {input("startDate", "date", "Start date", "start")}
             {input("startTime", "time", "Start time", "start")}
           </div>
@@ -142,7 +146,7 @@ export default function MaintenanceSchedule({ startAt, endAt, user, busy, cancel
         </fieldset>
         <fieldset className="min-w-0">
           <legend className="mb-1 text-sm font-medium text-fg-secondary">Expected end <span className="font-normal">(optional)</span></legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={pairCls}>
             {input("endDate", "date", "Expected end date", "end")}
             {input("endTime", "time", "Expected end time", "end")}
           </div>
