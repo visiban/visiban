@@ -25,7 +25,7 @@ export function useBoardNeedsReassignment(board: BoardSlice, enabled: boolean): 
   const signature = useMemo(
     () => enabled
       // Assigned cards and member roles only, sorted: a reorder or an unassigned card never re-reads.
-      ? `${board.cards.filter((c) => c.assignee).map((c) => `${c.id}:${c.assignee?.id}`).sort().join(",")}|${(board.members ?? []).map((m) => `${m.user.id}:${m.role}`).sort().join(",")}`
+      ? `${board.cards.filter((c) => c.assignee).map((c) => `${c.id}:${c.assignee?.id}`).sort((a, b) => a.localeCompare(b)).join(",")}|${(board.members ?? []).map((m) => `${m.user.id}:${m.role}`).sort((a, b) => a.localeCompare(b)).join(",")}`
       : "",
     [enabled, board.cards, board.members],
   );
