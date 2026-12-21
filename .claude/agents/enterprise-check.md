@@ -83,7 +83,7 @@ When evaluating whether existing extension points are adequate, verify **all thr
 
 State clearly:
 - **OSS** / **Enterprise** / **Split** (OSS base + enterprise extension)
-- One-paragraph rationale applying both questions of the guiding principle
+- One-paragraph rationale applying the four questions of the guiding principle
 - If enterprise: what OSS extension points are needed
 - If grey area: where the OSS/enterprise boundary sits and why
 - If the classification conflicts with the current plan: flag it explicitly and recommend reconsideration

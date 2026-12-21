@@ -84,3 +84,5 @@ Why A over B:
 - Done 2026-12-16; see the dated note.
 
 **Aside, true under either option:** `docs/administration/card-history-retention.md:44` said board exports were downloaded "before the card was deleted". Since #1796 a JSON export made after the delete also carries the deleted card's history, so the true wording is "before a purge". That docs-only fix is already on this branch.
+
+**Note (2026-12-21):** the [build-or-buy ruling](../architecture/open-core-boundary.md#build-maintain-and-pay) has since classified a basic movement history CSV as OSS, and keeps scheduled, branded client delivery reports Enterprise. Statements above that a plain movement CSV is unclassified or sits close to Enterprise are superseded. The decision on deleted-card history in the board CSV is not reopened.
