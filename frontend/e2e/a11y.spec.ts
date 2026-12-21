@@ -656,9 +656,18 @@ test.describe('a11y: dimension matrix sort button (#3308)', () => {
       await expect(header).toBeVisible({ timeout: 10_000 })
       await settleAnimations(page)
       const sort = header.locator('button[title^="Sort"]')
+      // A non-default view (grouping off) is what shows the "Reset view" button, so the scan covers it.
+      await page.getByRole('button', { name: 'Column, Group' }).click()
+      await page.getByRole('menuitemradio', { name: 'None' }).click()
+      await expect(page.getByRole('button', { name: /^Reset view/ })).toBeVisible()
       for (const label of ['Sort', 'Age ↓', 'State ↓']) {
         await expect(sort).toHaveText(label)
-        const results = await new AxeBuilder({ page }).include('[data-testid="matrix-header-11"]').withRules(['label-content-name-mismatch']).analyze()
+        // Experimental rule: withRules enables it explicitly. The toolbar is scanned too so the "Reset view" button
+        // (shown once the sort is not the default) is covered.
+        const results = await new AxeBuilder({ page })
+          .include('[data-testid="matrix-header-11"]')
+          .include('[role="toolbar"][aria-label="Matrix options"]')
+          .withRules(['label-content-name-mismatch']).analyze()
         expect(results.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
         await sort.click()
       }

@@ -392,7 +392,7 @@ export default function DimensionMatrixView({
           {keyVisible ? "Hide key" : "Show key"}
         </button>
         {viewCustom && (
-          <button type="button" className={QUIET} aria-label="Reset matrix view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
+          <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
         )}
         {segChips.map((c) => (
           <button

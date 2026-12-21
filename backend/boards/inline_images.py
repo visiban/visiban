@@ -317,7 +317,7 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
             chunks += _webp_anmf(body)
         elif fourcc in _WEBP_KEEP:
             chunks += data[i:i + 8 + length]
-        if fourcc in _WEBP_KEEP and length & 1:
+        if fourcc in _WEBP_KEEP and fourcc != b"ANMF" and length & 1:
             chunks += b"\x00"  # RIFF pads odd-length chunks; keep the pad even if the file omitted it
         i = end
     if size is None or not has_image or i < n:
@@ -384,9 +384,10 @@ def _gif_size(data: bytes) -> tuple[bytes, int, int]:
                         and end == body + 5 and data[body] == 3)
             else:
                 end = _gif_sub_blocks(data, i + 2)
-                # Allow-list: graphic control and plain text only; comments and
-                # unknown labels are dropped.
-                keep = label in (0xF9, 0x01)
+                # Allow-list: a graphic control extension that is exactly one
+                # 4-byte sub-block. Plain text (browsers do not render it),
+                # comments and unknown labels are dropped.
+                keep = label == 0xF9 and data[i + 2] == 4 and end == i + 8
             if keep:
                 out += data[i:end]
             i = end

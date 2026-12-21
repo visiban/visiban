@@ -208,6 +208,36 @@ class SanitizeInlineImageTests(TestCase):
         src = hdr + _gif_ext(0x99, [SECRET]) + bad_loop + rest
         self.assertEqual(sanitize_inline_image(src, "image/gif"), base)
 
+    def test_gif_drops_oversized_gce_and_plain_text_keeps_normal_gce_and_loop(self):
+        base = _gif(loop=True)
+        hdr = base[:base.index(GIF_LOOP)]
+        rest = base[base.index(GIF_LOOP):]
+        big_gce = _gif_ext(0xF9, [b"\x04\x00\x0a\x00"] + [SECRET] * 3)
+        wide_gce = _gif_ext(0xF9, [SECRET * 10])
+        plain = _gif_ext(0x01, [b"\x0c" + bytes(11), SECRET])
+        src = hdr + big_gce + wide_gce + plain + rest
+        out = sanitize_inline_image(src, "image/gif")
+        self.assertNotIn(SECRET, out)
+        self.assertEqual(out, base)
+        self.assertIn(GIF_GCE, out)
+        self.assertIn(b"NETSCAPE2.0", out)
+
+    def test_webp_odd_length_anmf_is_well_formed_riff(self):
+        garbage = b"\x99"
+        frame = bytes(16) + _webp_chunk(b"VP8L", b"\x2f" + bytes(7)) + garbage
+        self.assertEqual(len(frame) & 1, 1)
+        chunks = (_webp_chunk(b"VP8X", bytes((0x02, 0, 0, 0)) + bytes(6))
+                  + b"ANMF" + struct.pack("<I", len(frame)) + frame + b"\x00")
+        src = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WEBP" + chunks
+        out = sanitize_inline_image(src, "image/webp")
+        self.assertEqual(struct.unpack("<I", out[4:8])[0], len(out) - 8)
+        i = 12
+        while i < len(out):
+            (ln,) = struct.unpack("<I", out[i + 4:i + 8])
+            i += 8 + ln + (ln & 1)
+        self.assertEqual(i, len(out))
+        self.assertNotIn(garbage, out[out.index(b"ANMF") + 24:])
+
     def test_webp_anmf_nested_metadata_dropped(self):
         frame = bytes(16) + _webp_chunk(b"EXIF", SECRET) + _webp_chunk(b"VP8L", b"\x2f" + bytes(7))
         chunks = _webp_chunk(b"VP8X", bytes((0x02, 0, 0, 0)) + bytes(6)) + _webp_chunk(b"ANMF", frame)
