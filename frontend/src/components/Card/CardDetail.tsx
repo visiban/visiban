@@ -2846,7 +2846,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
             unknown, never shown as 0. */}
-        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneSheet ? "flex gap-2 overflow-x-auto border-b border-line px-3 py-2 text-sm" : "flex border-b border-line text-sm"}>
+        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-2 text-sm" : "flex border-b border-line text-sm"}>
           {visibleTabs.map((t) => {
             const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
@@ -2866,7 +2866,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 onKeyDown={handleTabKeyDown}
                 className={phoneSheet
                   // #2905 phone: an always-visible chip row (it scrolls sideways when the labels do not fit); the active chip is filled.
-                  ? `shrink-0 min-h-11 px-3 whitespace-nowrap rounded-full border font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${tab === t ? "border-info bg-info/10 text-info-on-tint" : "border-line text-fg-muted hover:text-fg-secondary"}`
+                  ? `shrink-0 min-h-11 px-2 whitespace-nowrap rounded-full border font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${tab === t ? "border-info bg-info/10 text-info-on-tint" : "border-line text-fg-muted hover:text-fg-secondary"}`
                   : `${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 whitespace-nowrap font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
                   tab === t ? "border-b-2 border-info text-info" : "text-fg-muted hover:text-fg-secondary"
                 }`}
