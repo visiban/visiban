@@ -446,6 +446,9 @@ each surface that delivers them:
 - `is_site_admin` on the same events, and `invite` on `member.added`, are shown
   to admin and site_admin recipients only (`site_admin_field_visible`,
   `invite_field_visible`);
+- the thresholds of an admin-only swimlane field on the four
+  `swimlane_custom_field.*` events that carry definitions are shown to admin and
+  site_admin recipients only (Rule 28);
 - `is_starred` (`ACTOR_SCOPED_FIELDS`) on `board.created`, `board.updated`,
   `group.created` and `group.updated` (`ACTOR_SCOPED_FIELD_EVENTS`) is the acting
   user's own value and is shown only to that user (`without_actor_scoped_fields`).
@@ -1419,6 +1422,45 @@ the description rules refuse is kept as written and left to the renderer's
 sanitizer (`rehype-sanitize` and `richUrlTransform`), as before 1.3.
 
 Tests: `boards/tests/test_comment_body_format.py`, `boards/tests/test_description_rich_rules_3268.py`, `boards/tests/test_import_description_refs_3268.py`.
+
+## Rule 28: An admin-only swimlane field's thresholds reach board admins only
+
+*Since 1.3 (#2217).* A swimlane custom field's definition (name, type, choices,
+the `is_admin_only` flag itself) reaches every board role: that is the 1.x
+contract. Its values, when `is_admin_only` is true, reach `admin` and
+`site_admin` only, and so does its threshold config (`threshold_direction`,
+`threshold_warn`, `threshold_alert`, `threshold_warn_days`,
+`threshold_alert_days`). Every other reader gets the five keys with their "off"
+values, so the response shape does not depend on the role. An unknown role
+redacts, and so does a definition that does not say `is_admin_only: false`.
+Why it is a rule: a threshold states what the admins consider a bad value for a
+field whose values they chose not to share, and one definition reaches readers
+on five transports, so a gate on one of them only moves the leak.
+
+The shared implementation is `boards/permissions.py`
+`without_admin_only_lane_thresholds` (one definition) and
+`without_admin_only_lane_threshold_config` (an event payload of either shape).
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST list, retrieve and write responses | `boards/views/swimlane_custom_fields.py` `SwimlaneCustomFieldDefinitionViewSet` | `SwimlaneCustomFieldDefinitionSerializer.to_representation` with `context["role"]`, set in `get_serializer_context`; writes are admin-only. The `reorder` response is the unfiltered event payload, after `_require_admin` |
+| REST list ordering | the same viewset's `ordering_fields` | The threshold fields are not listed: sorting by them would reveal their order |
+| REST full board | `boards/views/boards.py` `BoardViewSet.full` | The nested serializer, with the role the view puts in the context |
+| Board WebSocket | `boards/consumers.py` `BoardConsumer.board_event` | The event helper with the subscriber's re-resolved role, after the access re-check, on `LANE_FIELD_DEFINITION_EVENTS` (`swimlane_custom_field.created`, `.updated`, `.reordered`, `.bulk_updated`) |
+| Change feed | `boards/serializers.py` `BoardEventSerializer.to_representation` | The event helper with the reader's role and `shareable_swimlane_field_ids`: the field's current flag decides, so a row stored while the field was shared does not replay its thresholds |
+| Outbound webhooks | `webhooks/dispatch.py` `_deliver` | The change feed's serializer at the fixed `viewer` role |
+| Broadcast writers | `boards/views/swimlane_custom_fields.py` `perform_create`, `perform_update`, `reorder`; `boards/services/lane_field_tiers.py` `materialize` | Opt in to the unfiltered row with `BROADCAST_PAYLOAD_CONTEXT_KEY`, so admins' open tabs keep the config; the consumer and the feed redact it |
+| Board export | `boards/views/import_export.py` `BoardImportExportMixin.export` | An admin-only definition is left out of a non-admin's file whole |
+| Public share link | `boards/views/share.py` | Carries no swimlane field definitions |
+| MCP | `mcp_server/tools.py` | Returns no swimlane field definitions |
+
+A new surface that serializes a swimlane field definition (a bundle export, a
+template, a copy) resolves the reader's role and calls the shared helper, or
+leaves admin-only definitions out.
+
+Tests: `boards/tests/test_swimlane_field_thresholds_2217.py` (role matrix on
+every surface, absent role and absent flag) and `webhooks/tests/test_dispatch.py`
+`RedactionParityTests`.
 
 ## How to add a rule
 

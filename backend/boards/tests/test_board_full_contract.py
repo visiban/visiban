@@ -298,6 +298,11 @@ _SWIMLANE_CUSTOM_FIELD_DEFINITION_SPEC = {
     "number_suffix": _FieldSpec((str,)),
     "number_decimals": _FieldSpec((int,), nullable=True),
     "number_style": _FieldSpec((str,), enum={"plain", "percent", "currency"}),  # #3017
+    "threshold_direction": _FieldSpec((str,), enum={"", "above", "below"}),
+    "threshold_warn": _FieldSpec((float, int), nullable=True),
+    "threshold_alert": _FieldSpec((float, int), nullable=True),
+    "threshold_warn_days": _FieldSpec((int,), nullable=True),
+    "threshold_alert_days": _FieldSpec((int,), nullable=True),
     "created_at": _FieldSpec((str,)),
 }
 

@@ -3029,6 +3029,18 @@ class NumberStyle(models.TextChoices):
     CURRENCY = "currency", "Currency"
 
 
+#: The threshold-marking columns (#1122, #2217) and their "off" values, shared
+#: by both definition models, their serializers and the redaction in
+#: ``boards.permissions``.
+THRESHOLD_DEFAULTS = {
+    "threshold_direction": "",
+    "threshold_warn": None,
+    "threshold_alert": None,
+    "threshold_warn_days": None,
+    "threshold_alert_days": None,
+}
+
+
 class CustomFieldDefinition(models.Model):
     """A typed metadata field that every card on one board may carry (#371).
 
@@ -3484,6 +3496,21 @@ class SwimlaneCustomFieldDefinition(models.Model):
     choice_colors = models.JSONField(
         default=dict, blank=True, db_default=models.Value({}, output_field=models.JSONField()),
     )
+    # Threshold marking (#2217): same five columns, meaning and serializer-level
+    # rules as CustomFieldDefinition's (#1122); see the notes there. One rule is
+    # the lane model's own: on an ``is_admin_only`` field the config is for
+    # board admins, like the field's values, although the rest of the
+    # definition reaches every role. ``boards.permissions
+    # .without_admin_only_lane_thresholds`` applies it on every read surface.
+    ThresholdDirection = CustomFieldDefinition.ThresholdDirection
+    threshold_direction = models.CharField(
+        max_length=5, choices=CustomFieldDefinition.ThresholdDirection.choices, blank=True,
+        default="", db_default="",
+    )
+    threshold_warn = models.FloatField(null=True, blank=True)
+    threshold_alert = models.FloatField(null=True, blank=True)
+    threshold_warn_days = models.SmallIntegerField(null=True, blank=True)
+    threshold_alert_days = models.SmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

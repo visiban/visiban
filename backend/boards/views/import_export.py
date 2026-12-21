@@ -6453,6 +6453,14 @@ class BoardImportExportMixin:
                         "choice_colors": sf.choice_colors,
                         # #2439; null on a board whose tiers were never set.
                         "band_visibility": sf.band_visibility,
+                        # Threshold marking (#2217); see "custom_fields" above.
+                        # An admin-only field is absent from a non-admin's
+                        # file, so its thresholds are too.
+                        "threshold_direction": sf.threshold_direction,
+                        "threshold_warn": sf.threshold_warn,
+                        "threshold_alert": sf.threshold_alert,
+                        "threshold_warn_days": sf.threshold_warn_days,
+                        "threshold_alert_days": sf.threshold_alert_days,
                     }
                     for sf in swimlane_field_definitions
                 ],

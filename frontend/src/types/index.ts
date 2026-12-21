@@ -951,8 +951,8 @@ export interface FieldDefinitionShape {
   /** #1391 per-choice colors; optional here for the same reason as the number options. */
   choice_colors?: Record<string, string>;
   /**
-   * #1122 threshold marking. Optional here — only card-field definitions
-   * declare them (swimlane fields have no thresholds) — and absent means off.
+   * #1122 / #2217 threshold marking. Optional in this *shape* only, for the
+   * same reason as the number options: absent means off.
    */
   threshold_direction?: ThresholdDirection;
   threshold_warn?: number | null;
@@ -1017,6 +1017,17 @@ export interface SwimlaneCustomFieldDefinition {
    * absent reads exactly like `null`. The serializer always sends it.
    */
   band_visibility?: LaneTier | null;
+  /**
+   * Threshold marking (#2217): the same five fields and rules as
+   * `CustomFieldDefinition`'s (#1122), read through `thresholdLevel`. On an
+   * `is_admin_only` field the server sends anyone below board admin the "off"
+   * values (`""` and nulls), so "off" here never means "not configured".
+   */
+  threshold_direction: ThresholdDirection;
+  threshold_warn: number | null;
+  threshold_alert: number | null;
+  threshold_warn_days: number | null;
+  threshold_alert_days: number | null;
   created_at: string;
 }
 

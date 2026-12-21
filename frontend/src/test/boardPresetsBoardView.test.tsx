@@ -333,7 +333,7 @@ describe('BoardView — board presets (#1146)', () => {
     describe('swimlane band fields (#2271)', () => {
       const defs = Array.from({ length: 6 }, (_, i) => ({
         id: i + 1, uid: `sfuid00000${i + 1}`, name: `Pin${i + 1}`, field_type: 'text' as const, choices: [], position: i,
-        show_on_row: true, is_admin_only: false, is_required: false, help_text: '',
+        show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
         number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
       }))
       const pinnedBoard = (card_density: 'comfortable' | 'standard' | 'dense') => {

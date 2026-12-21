@@ -3428,7 +3428,7 @@ An optional `number_style` on a `"number"` definition, on card and swimlane cust
 
 > **Added in 1.3**
 
-Optional, **display-only** thresholds on a card custom field of type `"number"` or `"date"`. A client marks a card's value once it reaches a threshold; the value itself never changes. Swimlane (row) custom fields have no thresholds (#2217). These are new fields on an existing endpoint: they are **stable and additive**, and a client that ignores them is unaffected.
+Optional, **display-only** thresholds on a card custom field, or a [swimlane custom field](#swimlane-custom-fields-since-12) (#2217), of type `"number"` or `"date"`. A client marks a value once it reaches a threshold; the value itself never changes. The rules are the same for both, except that an admin-only swimlane field's thresholds are [shown to board admins only](#thresholds-on-admin-only-fields-since-13). These are new fields on an existing endpoint: they are **stable and additive**, and a client that ignores them is unaffected.
 
 ```json
 { "name": "Spend", "field_type": "number", "threshold_direction": "above", "threshold_warn": 5000, "threshold_alert": 6000 }
@@ -3754,7 +3754,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `choices` | string[] | no | Permitted values; required, non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_row` | boolean | no | Legacy pin flag; no effect on the board since 1.3 (the swimlane band shows fields by order). Max 8 per board |
-| `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition* — see [Swimlanes](#swimlanes) for the values visibility rule. |
+| `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition*, except its [thresholds](#thresholds-on-admin-only-fields-since-13) — see [Swimlanes](#swimlanes) for the values visibility rule. |
 | `is_required` | boolean | no | **Deprecated (#1433).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a swimlane write that leaves the field empty is accepted. Removed only in a future major release |
 | `help_text` | string | no | Hint shown next to the input |
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
@@ -3763,6 +3763,11 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `number_style` | string | no | *Since 1.3 (#3017).* Format preset: `"plain"` (default), `"percent"` or `"currency"`. Display-only; non-plain on `"number"` fields only, and it must agree with the prefix, suffix and decimals — see [Number format presets](#number-format-presets-since-13). Returned on every response; a create without it is `"plain"` |
 | `choice_colors` | object | no | *Since 1.2.* Display-only `{choice: color}` map, each color a palette key or a `#RRGGBB` hex (*hex since 1.3*); `{}` (default) for none. `"dropdown"` and `"multi_select"` fields only — see [Choice colors](#choice-colors) |
 | `band_visibility` | string \| null | no | *Since 1.3 (#2439).* Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position). See [Band visibility](#band-visibility-since-13) |
+| `threshold_direction` | string | no | *Since 1.3 (#2217).* `""` (default, off), `"above"` or `"below"`. `"number"` and `"date"` fields only. The five threshold fields follow [Threshold marking](#threshold-marking), and on an `is_admin_only` field a caller below `admin` reads them as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13) |
+| `threshold_warn` | number \| null | no | *Since 1.3 (#2217).* Warning threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_alert` | number \| null | no | *Since 1.3 (#2217).* Alert threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_warn_days` | integer \| null | no | *Since 1.3 (#2217).* Warning threshold as a signed day offset from today; `null` (default) for none. `"date"` fields only |
+| `threshold_alert_days` | integer \| null | no | *Since 1.3 (#2217).* Alert threshold as a signed day offset from today; `null` (default) for none. `"date"` fields only |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 
 #### Band visibility (since 1.3)
@@ -3784,14 +3789,23 @@ A create is a tier write: it materializes a board without tiers first (#2658), a
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
+#### Thresholds on admin-only fields (since 1.3)
+
+Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
+
+- **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websockets.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
+- **Change feed:** the field's **current** `is_admin_only` decides, so an event recorded while the field was shared no longer shows its thresholds once the field is admin-only or deleted.
+- **Sorting:** `?ordering=` ignores the threshold fields on this endpoint.
+
 ### `GET /api/v1/boards/{id}/swimlane-custom-fields/`
 List the board's swimlane custom field definitions, in `position` order. Available to **all
 board members, including viewers** — a reader needs the schema to make sense of the values
 they can already see. This lists the schema regardless of `is_admin_only`; it is the
-*values* that are withheld from non-admins, not the field's existence. Paginated with the
+*values* and [thresholds](#thresholds-on-admin-only-fields-since-13) that are withheld from
+non-admins, not the field's existence. Paginated with the
 project-wide offset pagination.
 
-**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `band_visibility`, `created_at`. Any other value is ignored and the default order applies.
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `band_visibility`, `created_at`. Any other value, the threshold fields included, is ignored and the default order applies.
 
 ### `GET /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Get a single definition. Available to all board members. A definition `id` belonging to
@@ -3821,7 +3835,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13))
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13)), `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days` (1.3+; see [Threshold marking](#threshold-marking))
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send. `PUT` requires `name`; any other writable field you leave out keeps its current value, it is not reset to its default. Every rule and error below applies to both.
 
@@ -3839,6 +3853,9 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
+- `400 Bad Request` keyed by the offending threshold field for a pair that breaks a
+  [threshold rule](#threshold-marking) (wrong type, direction without a value, alert not
+  beyond the warning).
 
 > Removing (or renaming) a choice on a dropdown or multi-select does **not** rewrite rows
 > that already hold it: the stored value keeps reading back. A dropdown value that is no
