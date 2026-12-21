@@ -4,7 +4,12 @@
 
 The OSS vs enterprise classification for every feature area where the boundary has been formally decided. This is the canonical reference — when a feature appears here, the ruling supersedes any informal discussion in issue comments.
 
-**Guiding principle:** "Can a small team work together effectively without this?" If no → OSS core. If yes → enterprise candidate.
+**Guiding principle:** two questions, in order.
+
+1. **"Can a small team work together effectively without this?"** If no → OSS core.
+2. **"Would a small team see this as a missing basic?"** If yes → OSS core, even though the team could get by without it.
+
+A feature is an enterprise candidate only when a small team can work without it and would not miss it as a basic: something an organization needs to control, prove or rely on across many teams. A convenience is never enterprise just because it is a convenience.
 
 **Why it matters:** this page records each feature's classification and its rulings. Check the [Classification table](#classification-table) before building or documenting anything that might be Enterprise.
 
@@ -55,34 +60,71 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | Dark/light mode theme toggle | OSS | Basic accessibility; per-user preference | #355 |
 | Org-enforced theme policy (white-label) | Enterprise | Org-level branding control | — |
 | Transactional email notifications (SMTP) | OSS | Core async-team collaboration; teams with absent members need email delivery | #356 |
-| External channel delivery (Slack, Teams) | Enterprise | Third-party service integrations | enterprise #34 |
-| Inbound card creation via email | Enterprise | Integration concern; teams can create cards directly | enterprise #1 |
+| External channel delivery (Slack, Teams) | OSS (not built yet) | A small team expects its board to reach its chat tool. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #34, #770 |
+| Inbound card creation via email | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #1, #773 |
 | PATs (user-tied, full-access) | OSS | Machine credentials for CI/CD | — |
 | Restricting a user-tied PAT to selected boards | OSS | Least privilege for a credential handed to CI or an agent | #1575 |
 | Service account tokens (not tied to a user) and org-level token policy | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17, enterprise #73 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
 | SCIM directory sync / JIT provisioning | Enterprise | Identity management at scale; invite links cover OSS onboarding | #714 |
-| Automation rules (if/then triggers) | Enterprise | Advanced automation; small teams work without it | enterprise #69 |
+| Automation rules at site, group and board level, with durable runs (if/then triggers) | OSS (not built yet) | A small team sees rules it can rely on as a missing basic. Reversed from Enterprise on 2026-12-20. See [Automation rules (split)](#automation-rules-split) | #3263, #463 |
+| Automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards) | Enterprise | Control and proof across many teams; OSS automation works without it. See [Automation rules (split)](#automation-rules-split) | #3263, enterprise #69 |
 | IP allowlisting | Enterprise | Organization-scale access control | enterprise #7 |
 | Custom RBAC roles | Enterprise | Granular permissions beyond admin/member/viewer | enterprise #6 |
 | SLA tracking and aging alerts | Enterprise | Advanced time-tracking; small teams use cycle time data in OSS | enterprise #10 |
-| Recurring cards | Enterprise | Automation concern | enterprise #11 |
+| Recurring cards | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #11 |
 | Scheduled report emails | Enterprise | Automated digest delivery. Includes scheduled analytics reports (see [Analytics (split)](#analytics-split)) | enterprise #13 |
 | Computed values and Summary widgets for one board (aggregates of a number field per swimlane, column or dropdown choice; #1851, #2664) | OSS | One team's totals over its own board; no cross-board rollup | #2664 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
-| Slack/Teams notifications | Enterprise | Third-party integrations | enterprise #16 |
+| Slack/Teams notifications | OSS (not built yet) | Same ruling as external channel delivery. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #16, #770 |
 | Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |
 | Data retention policies (auto-delete/archive) | Enterprise | Compliance/legal-hold tooling; manual archiving is OSS | enterprise #19 |
 | Multi-tenancy / organization management | Enterprise | Multiple groups under one billing entity | enterprise #21 |
 | Usage quotas and plan limits | Enterprise | SaaS tier management | enterprise #22 |
 | White-labeling | Enterprise | Custom branding | enterprise #23 |
 | Guided multi-source migration wizard (visual import-from-external-tools UI) | Enterprise | Migration tooling for onboarding at scale. The import endpoints and formats themselves (Trello, JSON, CSV) are OSS: see [Board import (OSS) vs migration wizard (Enterprise)](#board-import-oss-vs-migration-wizard-enterprise) | enterprise #24 |
-| Form engine for card intake | Enterprise | Borderline; revisit if intake teams are a common OSS persona | enterprise #32 |
-| Google Calendar integration | Enterprise | External service | enterprise #2 |
+| Form engine for card intake | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #32 |
+| Google Calendar integration | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #2 |
 
 ---
 
 ## Detailed rulings
+
+### Everyday conveniences (OSS)
+
+**Decision (2026-12-20).** Recurring cards, Slack and Teams messages, Google Calendar sync, creating cards by email, and intake forms are OSS. So are automation rules at every level, which have [their own ruling](#automation-rules-split). All were listed as Enterprise before.
+
+**Why:** a small team can work without each of them, so the first question alone let them through as Enterprise. But a small team sees them as missing basics, and charging for them would be a hassle rather than a fair trade. Being a third-party integration is not by itself a reason for a feature to be Enterprise.
+
+**Yes, but:** none of these is built, and this ruling schedules nothing. It says which edition each one belongs to when it is built. Each still goes through the normal design and security review.
+
+**What stays Enterprise** is the layer an organization needs across many teams, such as the [webhook operations layer](#outgoing-webhooks-oss-vs-webhook-operations-enterprise), service account tokens and compliance tooling.
+
+**Issue:** recorded with #3263. The original requests are still filed in the enterprise repo (enterprise #1, #2, #11, #16, #32, #34).
+
+---
+
+### Automation rules (split)
+
+**Decision (#3263, 2026-12-20).** When automation is built, it is OSS at every level: site, group and board, including people and access rules. Durable runs are part of the OSS engine, because rules that can silently fail are not something a team can rely on.
+
+**What is Enterprise** is the layer around it:
+
+- Cross-board actions: something on one board changes a card on another
+- Required or forbidden rules, and approval for new rules
+- Directory-driven automation (SCIM or identity-provider group sync as a trigger)
+- Long-term, exportable execution audit and SIEM export
+- Automation analytics across boards
+
+**What "durable" covers:** changes inside Visiban's own database. Messages to outside services are OSS with retries, so one can arrive twice. Guaranteed external delivery with replay stays Enterprise, as in the [webhook ruling](#outgoing-webhooks-oss-vs-webhook-operations-enterprise), which does not change.
+
+**Where entry requirements end and automation begins:** [entry requirements](../features/entry-requirements.md) only allow, warn about or refuse the move in progress. A configured rule that changes a card, or a person's access, without someone requesting that change is automation. So auto-assign, auto-fill and "move on when satisfied" do not belong in entry requirements, and notifications and outgoing webhooks are not automation, because they change neither.
+
+**Not decided here:** the exact triggers, conditions, actions and limits, which level ships in which release, and how durable runs are implemented. Run `enterprise-check` again before building, because a rule format and API shipped in OSS become a public contract.
+
+**Issue:** #3263. The OSS engine in #463; the Enterprise layer in enterprise #69.
+
+---
 
 ### OIDC authentication (OSS) vs SAML / SCIM (Enterprise)
 
@@ -237,7 +279,7 @@ The operations layer is Enterprise: guaranteed delivery on a durable queue, a de
 
 The earlier design, `post_card_created/moved/closed/updated` signals plus a `VISIBAN_WEBHOOK_BACKEND` setting, is **superseded and will not be built**. The change feed covers far more than four card events. For in-process card lifecycle reactions (such as automation), use `CARD_MUTATION_HOOKS`.
 
-**Issue:** OSS webhooks in #863. Enterprise operations layer in enterprise #44. Slack/Teams channel apps are separate — see [Transactional email notifications vs channel integrations](#transactional-email-notifications-oss-vs-channel-integrations-enterprise).
+**Issue:** OSS webhooks in #863. Enterprise operations layer in enterprise #44. Slack/Teams channel apps are separate and also OSS — see [Transactional email notifications and channel integrations](#transactional-email-notifications-and-channel-integrations-oss).
 
 ---
 
@@ -253,13 +295,15 @@ Enterprise service account tokens differ on the axis that actually separates the
 
 ---
 
-### Transactional email notifications (OSS) vs channel integrations (Enterprise)
+<a id="transactional-email-notifications-oss-vs-channel-integrations-enterprise"></a>
 
-SMTP delivery of in-app notification events (card assigned, @mention, due date, card moved) is OSS: teams with members who aren't watching the board all day need email. Slack/Teams channel delivery and other third-party integrations are enterprise.
+### Transactional email notifications and channel integrations (OSS)
 
-**OSS extension point:** `post_notification_created` (`boards/signals.py`), shipped in 1.2 lets enterprise subscribe additional delivery backends (Slack, Teams, richer email templates) without modifying OSS files. Every OSS notification creation path routes through `boards.services.notifications.create_notifications`, which makes the seam complete: three of the six creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have silently skipped them. A test in `boards/tests/test_extensibility.py` fails if a new creation site bypasses the funnel.
+SMTP delivery of in-app notification events (card assigned, @mention, due date, card moved) is OSS: teams with members who aren't watching the board all day need email. Slack/Teams channel delivery is OSS too, and not built yet: it was Enterprise until 2026-12-20 (see [Everyday conveniences](#everyday-conveniences-oss)).
 
-**Issue:** OSS transactional email tracked in #356. Enterprise channel delivery in enterprise #34.
+**OSS extension point:** `post_notification_created` (`boards/signals.py`), shipped in 1.2 lets any installed package, enterprise included, subscribe additional delivery backends without modifying OSS files. Every OSS notification creation path routes through `boards.services.notifications.create_notifications`, which makes the seam complete: three of the six creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have silently skipped them. A test in `boards/tests/test_extensibility.py` fails if a new creation site bypasses the funnel.
+
+**Issue:** OSS transactional email tracked in #356. Channel delivery in #770; the original request is enterprise #34.
 
 ---
 
@@ -309,12 +353,12 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
 | `VISIBAN_AUDIT_BACKEND` setting | Enterprise audit log | Not yet implemented — tracked in #367 |
 | `post_card_created/moved/closed/updated` signals (superseded) | — | Superseded, will not be built: card lifecycle is covered by `CARD_MUTATION_HOOKS` (below) and every board event by the change feed (#1114) |
 | `VISIBAN_WEBHOOK_BACKEND` setting (superseded) | — | Superseded, will not be built: webhooks are OSS (#863); the Enterprise operations layer (enterprise #44) consumes the change feed and `BOARD_EVENT_HOOKS` |
-| `CARD_MUTATION_HOOKS` list (`boards/hooks.py`) | Enterprise automation (enterprise #69) and any in-process reaction to card create/update/move/delete/archive/restore | ✅ Implemented — `boards/hooks.py`, fired on commit from `boards/services/cards.py` (handler exceptions are logged and swallowed; handlers cannot veto or roll back the write); pinned by `boards/tests/test_card_mutation_hooks.py` |
+| `CARD_MUTATION_HOOKS` list (`boards/hooks.py`) | Automation rules (#463, enterprise #69) and any in-process reaction to card create/update/move/delete/archive/restore | ✅ Implemented — `boards/hooks.py`, fired on commit from `boards/services/cards.py` (handler exceptions are logged and swallowed; handlers cannot veto or roll back the write); pinned by `boards/tests/test_card_mutation_hooks.py` |
 | Board change feed (`GET /api/v1/boards/{id}/events/`) | OSS webhooks (#863), Enterprise webhook operations (enterprise #44), any out-of-process consumer | ✅ Implemented — #1114, contract in [`docs/api/events.md`](../api/events.md) |
 | `BOARD_EVENT_HOOKS` list (`boards/hooks.py`) | Enterprise webhook operations (enterprise #44) — wake signal for a queue-backed dispatcher | ✅ Implemented — #863. **Stable for 1.x, append-only.** Signature `(board_id: int, event_type: str, event_id: int) -> None`; fired once per persisted change-feed row from `boards.broadcast.persist_board_event` via `transaction.on_commit(..., robust=True)`, never on rollback; handler exceptions are logged (name, ids, exception class) and swallowed; synchronous, so no blocking I/O; no ordering guarantee across rows (#2053). Readers use `boards.services.feed.feed_queryset` / `serialize_feed_rows`, never raw `BoardEvent.data`. OSS registers nothing. Pinned by `boards/tests/test_board_event_hooks.py` |
 | `boards.services.feed.feed_queryset` / `serialize_feed_rows` | Any reader of the change feed outside the REST view: the OSS webhook dispatcher, enterprise #44 | ✅ Implemented — #863. The change feed's two redaction layers (row exclusions, then per-reader field stripping) as one call each, shared with `GET /boards/{id}/events/`. Pass the reader's role and id; an external receiver reads as `role="viewer", reader_id=None` |
 | `webhooks.E001`–`E002` system checks (`webhooks/checks.py`) | Startup guard rails for outbound webhooks | ✅ Implemented — #863. **Stable IDs.** `E001` `WEBHOOKS_ENABLED` with `DEMO_MODE`; `E002` an unusable `WEBHOOK_ALLOWED_PRIVATE_TARGETS` entry (a `/0`, a public range, or a never-admitted address) |
-| `VISIBAN_AUTOMATION_BACKEND` setting | Enterprise automation (enterprise #69) | Not yet implemented |
+| `VISIBAN_AUTOMATION_BACKEND` setting (superseded) | — | Superseded, will not be built: automation uses `CARD_MUTATION_HOOKS` and the change feed (#3263) |
 | `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export (#342 enterprise) | ✅ Implemented — `boards/hooks.py`, called from `GET /boards/{id}/movements/?export=<format>` (#720): first registered backend only, after the export throttle and `export_min_role` gate, audited in `BoardExportLog`. Every row carries `imported_from_username` (#1675, #1701): `NULL` = recorded on this board, a string (`""` if the source named nobody) = imported, `moved_by` is the importer, show it as "imported, originally \<name\>". By default the queryset holds movements of live cards only (`card` is never `None`). Since 1.3 (#1796) a backend that sets `accepts_deleted_cards = True` on the callable also receives the retained history of hard-deleted cards (#1469), with `card=None` and the identity in `card_uid` / `card_title`; a backend without the attribute is unaffected |
 | `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise analytics panels (#1750) | ✅ Implemented — `boards/hooks.py`, consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`, #1770). Payload contract (additive-only): [`docs/api/boards.md`](../api/boards.md#extension-panel-payload). Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`); OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel, and an unset or invalid `min_role` means `admin` (fail closed, changed in 1.2, #1826). The callable signature `(board, request) -> dict` is unchanged |
 | `TEMPLATE_PROVIDERS` list (`boards/hooks.py`) | External board-template registration by installed packages (#1115; tracked further in #504) | ✅ Implemented — `boards/hooks.py` + `boards/template_sync.py`, synced via `post_migrate` in `BoardsConfig.ready()` |

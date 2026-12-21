@@ -278,7 +278,16 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       await routeBoard(page, {
         ...BOARD_FULL,
         current_user_role: 'member',
-        columns: BOARD_FULL.columns.map((c, i) => (i === 0 ? { ...c, policy, wip_limit: 4 } : c)),
+        // Two sub-columns keep the member's Stage section: it is left out of a plain column (#3289).
+        columns: BOARD_FULL.columns.map((c, i) => (i === 0
+          ? {
+              ...c, policy, wip_limit: 4,
+              sub_columns: [
+                { id: 901, uid: 'sub000000001', position: 0, name: 'Doing' },
+                { id: 902, uid: 'sub000000002', position: 1, name: 'Review' },
+              ],
+            }
+          : c)),
       } as unknown as typeof BOARD_FULL)
       await page.goto(`/boards/${BOARD_FULL.id}`)
       await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })

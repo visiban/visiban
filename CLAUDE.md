@@ -2,10 +2,7 @@
 
 ## Personas
 
-- **Maya** (Project Manager, mid-size team): plans sprints, monitors progress, needs at-a-glance status across multiple simultaneous workstreams. Values: speed and overview. Pain: too many context switches, can't see the whole picture in one place.
-- **Jordan** (Senior Engineer, power user): lives in the board all day, uses keyboard shortcuts, relies on the audit trail for incident retrospectives. Values: accuracy, keyboard nav, full history. Pain: anything that interrupts flow or hides information.
-- **Sam** (Designer, occasional user): checks in a few times a week to update card status and add notes. Values: intuitive UI that requires no training. Pain: features that assume daily familiarity.
-- **Alex** (IT Admin): provisions users, manages SSO, monitors usage, handles onboarding. Values: control, visibility, low maintenance. Pain: anything requiring manual intervention at scale.
+The persona roster, grounding tiers, tensions and scope guards live in [`.claude/personas.md`](.claude/personas.md). Core roles: Operations / Pipeline Manager, Process and Compliance Owner, IT / Security Admin, Overlay Specialist, Practitioner, Occasional Participant, Approver, Requester. Legacy names (Maya, Jordan, Sam, Alex) resolve through its alias table.
 
 ---
 
@@ -210,9 +207,9 @@ A small team should be able to use Visiban end-to-end without needing the enterp
 When evaluating whether a feature is OSS or enterprise, ask: **"Can a small team work together effectively without this?"**
 
 - If **no** → it should be in the OSS core (suggest this to the user)
-- If **yes** → it is a candidate for enterprise
+- If **yes** → ask a second question: **"Would a small team see this as a missing basic?"** If yes, it is still OSS. Only a feature an organization needs to control, prove or rely on across many teams is a candidate for enterprise
 
-Enterprise features are things like: SAML, SCIM (directory sync / JIT provisioning), audit logs, cross-period analytics comparison, scheduled analytics reports, forecasts across a set of boards and `ANALYTICS_EXTENSIONS` panels (per-board flow charts and per-board and per-card forecasting are OSS; see [`docs/architecture/open-core-boundary.md`](docs/architecture/open-core-boundary.md#analytics-split)), automation rules, integrations with external services, multi-tenancy, white-labeling, and compliance tooling. Generic OIDC (Keycloak, Okta, Authentik, any OIDC-compliant IdP) is **OSS** — it uses the same `django-allauth` stack as Google/GitHub/GitLab OAuth and requires no new dependency.
+Enterprise features are things like: SAML, SCIM (directory sync / JIT provisioning), audit logs, cross-period analytics comparison, scheduled analytics reports, forecasts across a set of boards and `ANALYTICS_EXTENSIONS` panels (per-board flow charts and per-board and per-card forecasting are OSS; see [`docs/architecture/open-core-boundary.md`](docs/architecture/open-core-boundary.md#analytics-split)), the automation operations layer (cross-board actions, required or forbidden rules and approvals, directory-driven automation, long-term execution audit export, analytics across boards), multi-tenancy, white-labeling, and compliance tooling. Generic OIDC (Keycloak, Okta, Authentik, any OIDC-compliant IdP) is **OSS** — it uses the same `django-allauth` stack as Google/GitHub/GitLab OAuth and requires no new dependency. Automation rules at site, group and board level (durable runs included), recurring cards, Slack/Teams messages, calendar sync, email-to-card and intake forms are also **OSS** when built (ruled 2026-12-20; see [`docs/architecture/open-core-boundary.md`](docs/architecture/open-core-boundary.md#everyday-conveniences-oss)).
 
 ### Rules
 

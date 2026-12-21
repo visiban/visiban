@@ -1176,6 +1176,9 @@ _DEMO_SITE_SETTINGS = dict(
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
     """#1034: what one ``--demo-site`` seed leaves behind, seeded once for the class.
 
@@ -1518,6 +1521,9 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
     """#1363: the showcase boards show off the product and do not read as all-stale."""
 
@@ -1726,6 +1732,9 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class SeedDemoSiteEntityBoardsTests(TestCase):
     """#1389: the swimlane-as-entity boards, as the visitor sees them."""
 
@@ -1970,6 +1979,8 @@ class DemoSiteRolloutBoardTests(TestCase):
             self.assertNotIn(word, text.lower())
 
     @override_settings(**_DEMO_SITE_SETTINGS)
+    # #3307: seeds the demo site (>= ~10 s on Postgres CI).
+    @pytest.mark.slow
     def test_seeded_board_counts_and_field_visibility(self):
         # No gallery boards (#3169): only the Rollout Waves board is asserted on.
         with _demo_site_without_gallery():
@@ -2020,6 +2031,8 @@ class DemoSiteRolloutBoardTests(TestCase):
                     self.assertLessEqual(due, offset, (lane, title))
 
     @override_settings(**_DEMO_SITE_SETTINGS)
+    # #3307: seeds the demo site (>= ~10 s on Postgres CI).
+    @pytest.mark.slow
     def test_a_reseed_writes_the_same_board(self):
         def snapshot():
             board = Board.objects.get(name="Rollout Waves")
@@ -2142,6 +2155,8 @@ class DemoSiteDataModuleTests(TestCase):
 
 @override_settings(**_DEMO_SITE_SETTINGS)
 class DemoSiteDoesNotPerturbDefaultSeedTests(TestCase):
+    # #3307: seeds the demo site (>= ~10 s on Postgres CI).
+    @pytest.mark.slow
     def test_generic_board_is_identical_with_and_without_demo_site(self):
         def snapshot():
             return list(
@@ -2288,6 +2303,9 @@ def _sample(slug):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteHistoryReconciliationTests(TestCase):
     """Every card on every board the hosted demo shows is explained by its history.
 
@@ -2466,6 +2484,9 @@ class DemoSiteHistoryReconciliationTests(TestCase):
                 self.assertGreater(shown, 0, f"24h: {in_day}, 7d: {in_week}")
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
     """The overlay board and the sales_overlay sample come from one spec (#1889, #2774)."""
 
@@ -2679,6 +2700,9 @@ class OverlayBoardUrlTests(TransactionTestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteSimpleBoardTests(TestCase):
     """#2600: a dead-simple first-run board: one swimlane, four columns, a few cards."""
 
@@ -2743,6 +2767,9 @@ class DemoSiteSimpleBoardTests(TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteTrelloBoardTests(TestCase):
     """#1908: a Trello-imported board, made by the real Trello importer."""
 
@@ -2864,6 +2891,9 @@ class SeedWipeChangeFeedTests(TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteFiltersAndDensityTests(TestCase):
     """#1889: the demo shows saved filters and the Dense layout."""
 
@@ -2913,6 +2943,9 @@ class DemoSiteFiltersAndDensityTests(TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteBoardStructureTests(TestCase):
     """#2597: the showcase boards show 1.3 structure in their own vocabulary."""
 
@@ -3213,6 +3246,9 @@ class DemoSiteSubsetSlowTests(_PinnedDemoSiteSeed, TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteConnectedBoardsTests(TestCase):
     """#2598: real parent and child boards, links, planned children and Children mode."""
 
@@ -3353,6 +3389,9 @@ class DemoSiteConnectedBoardsTests(TestCase):
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: the class seeds the demo site in setUpTestData (~45-135 s on Postgres CI), far past
+# the ~10 s `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class DemoSiteFlagshipOverlayTests(TestCase):
     """#2599: the overlay board is the largest, most complete showcase."""
 

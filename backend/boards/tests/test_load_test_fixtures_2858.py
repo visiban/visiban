@@ -6,6 +6,7 @@ Seeds ``--scale 2 --computed-values-board`` with the card count shrunk (the real
 from io import StringIO
 from unittest import mock
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -22,6 +23,9 @@ from boards.models import Board, BoardMembership, Card, ComputedValueDefinition,
 CARDS = 40
 
 
+# #3307: seeds the scaled fixture in setUpTestData (~25-55 s on Postgres CI), past the ~10 s
+# `slow` threshold, so backend-test and the per-push pg matrix skip it.
+@pytest.mark.slow
 class ComputedValuesFixtureTests(TestCase):
     @classmethod
     def setUpTestData(cls):

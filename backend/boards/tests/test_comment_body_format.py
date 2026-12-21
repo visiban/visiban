@@ -29,8 +29,9 @@ from boards.tests.conftest import (
 )
 
 
-def _attach(card):
-    return CardAttachment.objects.create(card=card, file="attachments/x.png", filename="x.png", size=1)
+def _attach(card, source="comment"):
+    # An inline-image upload by default: only those resolve inline (#3268).
+    return CardAttachment.objects.create(card=card, file="attachments/x.png", filename="x.png", size=1, source=source)
 
 
 class _Base(TestCase):
@@ -366,6 +367,24 @@ class AttachmentSameCardTests(_Base):
             foreign = foreign_attachment_ids(body, self.card)
         self.assertEqual(foreign, [self.mine.id + i for i in range(1, 5)])
 
+    def test_links_and_files_upload_is_never_an_inline_image(self):
+        # Only description and comment uploads had their metadata stripped and
+        # their pixels capped, so only they resolve inline (#3268).
+        for source in ("upload", "paste"):
+            with self.subTest(source=source):
+                listed = _attach(self.card, source=source)
+                self.assertEqual(foreign_attachment_ids(f"![a](attachment:{listed.id})", self.card), [listed.id])
+                resp = self._post(f"![a](attachment:{listed.id})")
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("body", resp.data)
+        described = _attach(self.card, source="description")
+        self.assertEqual(foreign_attachment_ids(f"![a](attachment:{described.id})", self.card), [])
+
+    def test_absent_card_makes_every_id_foreign(self):
+        # #1075: no card to match against fails closed, inline source or not.
+        body = f"![a](attachment:{self.mine.id}) ![b](attachment:missing)"
+        self.assertEqual(foreign_attachment_ids(body, None), [self.mine.id])
+
     def test_serializer_without_card_refuses_any_id(self):
         from boards.serializers import CardCommentSerializer
 
@@ -492,8 +511,11 @@ class DemoDescriptionTests(_Base):
         resp = self._patch("Just **words** and https://not-a-link-yet")
         self.assertEqual(resp.status_code, 200, resp.content)
 
-    def test_normal_install_accepts_all(self):
-        for body in self.BODIES:
+    def test_normal_install_accepts_safe_links_and_html(self):
+        # Outside the demo a description takes safe links (#3268); the
+        # unsafe forms in BODIES are refused for every install now, see
+        # test_description_rich_rules_3268.py.
+        for body in self.BODIES[:2]:
             with self.subTest(body=body):
                 resp = self._patch(body)
                 self.assertEqual(resp.status_code, 200, resp.content)

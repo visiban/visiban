@@ -148,6 +148,19 @@ data:
         }
         {{- end }}
 
+        # Board import (#2897): an export with files is a .zip of up to
+        # backend.settings.importArchiveMaxBytes (IMPORT_ARCHIVE_MAX_BYTES, ceiling
+        # 256 MiB) + 10 MB headroom. Only this exact path gets the larger limit.
+        location = /api/v1/boards/import/ {
+            client_max_body_size {{ include "visiban.archiveBodyLimitMB" . }}M;
+            proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_read_timeout 300s;
+        }
+
         # Proxy API and auth requests to the backend
         location /api/ {
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};

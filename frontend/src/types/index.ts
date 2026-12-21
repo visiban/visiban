@@ -2361,6 +2361,10 @@ export interface BoardExportLogEntry {
   export_format: string;
   row_count: number;
   created_at: string;
+  /** #2897: whether the export carried the card files (a .zip), how many and how many bytes. */
+  files_included: boolean;
+  file_count: number | null;
+  file_bytes: number | null;
 }
 
 export interface BoardFull {
@@ -3382,6 +3386,25 @@ export interface ImportSummary {
   inferred_field_types?: ImportInferredFieldType[];
   /** JSON import with `import_members: true` only (#1441). Absent otherwise. */
   members?: ImportMemberCounts;
+  /** Files and references (#2897). Present only for an archive import or a file that
+   *  lists files or references it could not keep; absent otherwise and on older servers. */
+  files?: ImportFilesSummary;
+}
+
+/** `import_summary.files` (#2897): what an import did with the file's attachments and references. */
+export interface ImportFilesSummary {
+  /** Files stored from the archive. */
+  imported: number;
+  /** Files the file listed but did not carry (a plain JSON export, or a file missing from the
+   *  archive); each inline place in a comment shows "File not included". */
+  skipped: number;
+  /** Files the archive carried whose type cannot be imported (the filename maps to no allowed
+   *  type); left out and shown like `skipped`. Absent from servers before it was added. */
+  unsupported?: number;
+  /** Bytes stored, counted against the importer's daily allowance. */
+  bytes: number;
+  /** References left out: a URL that is not http or https, or over the per-card limit. */
+  references_skipped: number;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.
@@ -3402,7 +3425,24 @@ export type ImportErrorCode =
   | 'invalid_name'
   | 'invalid_mode'
   | 'file_mismatch'
-  | 'invalid_import';
+  | 'invalid_import'
+  // Board archive import with files (#2897).
+  | 'archive_too_large'
+  | 'archive_too_many_entries'
+  | 'archive_file_too_large'
+  | 'archive_uncompressed_too_large'
+  | 'archive_compression_ratio'
+  | 'archive_board_json_too_large'
+  | 'archive_unsafe_entry'
+  | 'archive_checksum_mismatch'
+  | 'archive_invalid'
+  | 'archive_file_refused'
+  | 'import_busy'
+  | 'import_daily_limit'
+  // The archive's files would pass the board's or the site's storage budget
+  // (the same codes as the attachment upload).
+  | 'board_storage_quota_exceeded'
+  | 'instance_storage_quota_exceeded';
 
 /** Every 4xx body from the two import endpoints. Branch on `code`; `detail` may be reworded. */
 export interface ImportErrorResponse {

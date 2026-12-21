@@ -19,7 +19,7 @@ decision. Re-run only on a deliberate, material change of scope.
 Ported from Blueprint (`macrodream/blueprint`, `.claude/skills/dotplanning/`) and adapted:
 Visiban uses the scoped `release::committed` / `release::reserve` / `release::stretch`
 labels on every milestone (definitions in each label's GitLab description), has no
-`docs/specs/`, and keeps its personas inline in `CLAUDE.md`.
+`docs/specs/`, and keeps its personas in `.claude/personas.md`.
 
 ---
 
@@ -129,8 +129,9 @@ Count milestone contents with `issues?milestone=<title>&state=opened`, never
 > release" markers in code and `docs/`. Return the list so nothing silently drops.
 
 ### 1d. Personas — who each theme serves
-> Read the *Personas* section of the root `CLAUDE.md` (Maya, Jordan, Sam, Alex —
-> `.claude/personas.md` does not exist in this repo). Return each persona's primary goal
+> Read `.claude/personas.md` (the 8 core roles: Operations / Pipeline Manager,
+> Process and Compliance Owner, IT / Security Admin, Overlay Specialist, Practitioner,
+> Occasional Participant, Approver, Requester). Return each persona's primary goal
 > and top pain point, so features can be sequenced by whose journey they unblock.
 
 ### 1e. Existing surface — what already exists to build on
@@ -276,7 +277,7 @@ issue, no design, no decision).
 | Asset class | What "ready" means |
 |---|---|
 | **Screen / UI** | The page or component exists, or has a `ux-design` proposal |
-| **Flow / interaction** | The end-to-end path is designed: loading, empty, error, permission-denied, and keyboard path (Jordan) |
+| **Flow / interaction** | The end-to-end path is designed: loading, empty, error, permission-denied, and keyboard path (Practitioner) |
 | **API / endpoint** | The endpoint exists or has an `architect` design; any change to an existing serializer is additive only |
 | **Data model / migration** | Model and migration path defined: new columns nullable or `db_default`, indexes/constraints concurrent (`docs/development/database-migrations.md`), renames as add + copy + drop |
 | **Real-time / WebSocket** | Every board-scoped write has a `board_*` event in the `{event, data}` shape, broadcast via `broadcast_board_event()` under `transaction.on_commit()`, and a frontend socket handler |

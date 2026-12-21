@@ -8,6 +8,8 @@ import datetime
 import io
 from unittest import mock
 
+import pytest
+
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -29,6 +31,9 @@ ANCHOR = datetime.datetime(2020, 3, 15, tzinfo=datetime.timezone.utc)
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
+# #3307: both tests seed the demo site (~30 s each on Postgres CI), past the ~10 s `slow`
+# threshold, so backend-test and the per-push pg matrix skip them.
+@pytest.mark.slow
 class DemoSiteAnchorTests(TestCase):
     def test_a_spec_board_is_dated_from_the_given_anchor(self):
         # Logistics Exceptions carries both due dates and relative date fields.

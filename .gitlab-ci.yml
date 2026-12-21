@@ -991,11 +991,11 @@ backend-lint:
 # setUpTestData class landed on up to eight shards and each shard re-ran the
 # class's seed (a seed-command class paid up to 8 seeds of 20-60 s each). Keeping
 # a class on one shard pays its setUpTestData once per job (twice when a chunk
-# boundary falls inside the class). backend-test-slow keeps least_duration:
-# it splits DemoSiteAnalyticsFloorTests (setUpTestData, 6 slow tests) over the
-# shards, so that class seeds more than once, but the modeled shards are 530/530 s
-# (before the move to 3 shards, #3157) against 543/518 s with chunks. scripts/pg-matrix-check.sh also keeps
-# least_duration, so the one group a pipeline runs is a mix of the suite.
+# boundary falls inside the class). backend-test-slow uses it too (#3307): with
+# least_duration the slow set's setUpTestData classes (the demo-site seeds and
+# load-test fixtures) landed on every shard, so each shard re-ran their seeds.
+# scripts/pg-matrix-check.sh keeps least_duration, so the one group a pipeline
+# runs is a mix of the suite.
 # The shards skip migrations (--nomigrations -m "not migrations", #2490): the
 # test DB is built from the models, saving ~73 s of setup per shard. Tests that
 # need the real migration graph carry @pytest.mark.migrations and run, with the
@@ -1140,9 +1140,10 @@ backend-test-migrations:
     expire_in: 1 day
 
 # The slow tests (#2524): @pytest.mark.slow marks tests that cost >= ~10 s on
-# Postgres (the seed/sample command suites: 36 tests; duration: see the latest
-# pipeline, the #2759 floor tests add two full demo seeds).
-# backend-test deselects them; this job runs them in 3 shards (#2816, #3157), so the MR path keeps
+# Postgres (the seed/sample command suites and the heavy fixture classes: about 180 tests on
+# Postgres, `-m "slow and not migrations" --collect-only` for the current count;
+# duration: see the latest pipeline).
+# backend-test deselects them; this job runs them in 4 shards (#2816, #3157, #3307), so the MR path keeps
 # the cheap seed tests and pays for the expensive ones only where they can
 # change. It runs on:
 #   * the Nightly schedule (FUZZ_DEEP == "true") and default-branch pushes, so
@@ -1165,7 +1166,9 @@ backend-test-slow:
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  parallel: 3
+  # 4 shards (#3307): .test_durations understates real times by 1.2-1.5x, and 3 shards
+  # modeled at up to ~1,510 s against the 1,800 s timeout.
+  parallel: 4
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $FUZZ_DEEP == "true"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
@@ -1185,8 +1188,18 @@ backend-test-slow:
         - backend/boards/management/commands/export_sample_boards.py
         - docs/getting-started/sample-boards.md
         - backend/boards/services/flow_metrics.py
+        # #3307: these now carry the slow mark, so an MR that edits them runs them here.
+        - backend/boards/tests/test_load_test_fixtures_2430.py
+        - backend/boards/tests/test_load_test_fixtures_2745.py
+        - backend/boards/tests/test_load_test_fixtures_2858.py
+        - backend/boards/tests/test_load_test_fixtures_3054.py
+        - backend/boards/tests/test_demo_site_anchor_2774.py
+        - backend/boards/tests/test_flow_range_narrowing_2425.py
         - backend/boards/tests/test_container_delete_vs_card_entry_lock.py
         - backend/boards/tests/history_reconciliation.py
+        # #3307: the slow flow-range test is the only full equivalence check for the
+        # range/filter wiring in this module (_load_range_flow, _with_block_filter).
+        - backend/boards/views/analytics.py
         - backend/boards/views/import_export.py
         - backend/boards/import_schemas.py
         - backend/boards/import_errors.py
@@ -1212,13 +1225,14 @@ backend-test-slow:
   before_script: *backend-test-before-script
   script:
     - cd backend
-    # --nomigrations like the shards. Three pytest-split shards (#2816, #3157) because
+    # --nomigrations like the shards. Four pytest-split shards (#2816, #3157, #3307) because
     # this job was usually the last input backend-test-coverage waited on.
-    # Split from the same .test_durations as backend-test; pytest-split
+    # Split from the same .test_durations and algorithm as backend-test (a class's
+    # seed is paid on every shard it lands on, #3307); pytest-split
     # balances only what -m leaves selected. The `slow-` prefix keeps these
     # data and report files apart from backend-test's numbered ones.
     - coverage run --parallel --data-file=.coverage.slow-${CI_NODE_INDEX} -m pytest
-        --splitting-algorithm least_duration
+        --splitting-algorithm duration_based_chunks
         --durations-path .test_durations
         --group $CI_NODE_INDEX
         --splits $CI_NODE_TOTAL
@@ -2537,8 +2551,8 @@ backend-schema-fuzz-git-lens:
 # the baseline, and a single timed-out mutant costs minutes no split can remove.
 # A mutmut worker that dies (#2925, `database is locked`) no longer holds a shard to the timeout:
 # the driver kills a `mutmut run` that hangs without its worker, or re-runs one that exits
-# clean with mutants untested, restores the source and resumes (<= 2 retries, 125 min in all).
-# `timeout: 150m` is therefore headroom for those outliers (~5x the ~30 min
+# clean with mutants untested, restores the source and resumes (<= 2 retries, 140 min in all).
+# `timeout: 165m` (150m until #3277) is therefore headroom for those outliers (~5x the ~30 min
 # average shard), not a substitute for sharding. It was 90m until #2111: the
 # slowest shard (import_export 36/50) reached 82.1 min on 2026-10-28. It
 # deliberately exceeds the
@@ -2569,7 +2583,7 @@ backend-schema-fuzz-git-lens:
 # bump it deliberately and re-baseline. `backend-mutation-report` merges the
 # shard stats files into the one `mutmut-cicd-stats.json` artifact (30 days).
 backend-mutation:
-  interruptible: false  # scheduled-only, up to 150 min; a merge must not cancel it (#2421)
+  interruptible: false  # scheduled-only, up to 165 min; a merge must not cancel it (#2421)
   extends: .pip-cache
   stage: test
   needs: []
@@ -2577,7 +2591,11 @@ backend-mutation:
   # = sum of TARGETS' shard counts in backend/mutmut_config.py (checked by
   # `mutmut_config.py self-test --ci-file`, run in the mutation-score-selftest member of lint-selftests-python).
   parallel: 50
-  timeout: 150m
+  # 165m = the 140 min `RUN_BUDGET_S` in backend/mutmut_config.py plus 25 min for
+  # setup, `mutmut results` and the export; the two move together (#3277). The slowest
+  # import_export shard of 2026-12-20 used 113.5 of the former 125 min and the extended
+  # test list was estimated at about 126 min. No project runner caps the timeout.
+  timeout: 165m
   allow_failure: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $MUTATION_TEST == "true"'

@@ -43,7 +43,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 - **Command palette:** the single cross-route entry point. Off a board it searches boards, *(1.3+)* groups and actions ("Search boards and groups"; group results are listed first, and <kbd>Tab</kbd> shows only groups); on a board it also searches the board's cards ("Search cards, boards, actions…"). Its card search matches card titles only, not descriptions or custom-field values (the board search box does match custom-field values, 1.3+).
 - **`[`** opens the drawer from anywhere except a text field, an open menu or filter panel, or another dialog, which keep the key. With the drawer open, `[` (or Escape) closes it and returns focus to the menu button.
 - **Board presets** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Apply preset: Classic** and **Apply preset: Default** (not the one already in use), and **Reset to preset: …** when the active preset is modified. They do exactly what the toolbar [Preset dropdown](filtering.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens). They are not listed while the palette is acting on a card. No new shortcut key.
-- **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Show column rules** or **Hide column rules** (your own [View › Show column rules](board.md) switch; not listed for board admins, who always see the rules, and unavailable while the board's **Always show column rules** lock is on), and **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.
+- **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Show column rules** or **Hide column rules** (your own [View › Show column rules](board.md) switch; not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and unavailable while the board's **Always show column rules** lock is on), and **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.
 - **Empty query:** the default list starts with your starred boards (alphabetical), then your most recent visits, so a blank `⌘K` → `Enter` jumps into the workspace you care about most.
 - **Card actions:** on a board, the palette also lists commands for a card; see [Card actions in the command palette](#card-actions-in-the-command-palette).
 - **`G` then `U`** is a chord, not a combo: press and release `G`, then press `U` within one second, to open the [account menu](navigation.md) from anywhere in the authenticated app.
@@ -201,6 +201,8 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 
 ## Card Children tab
 
+The in-app overlay lists this section, **Children mode** and **Matrix** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [dimension field](dimension-fields.md). Its note on the arrow keys names only the modes the board offers.
+
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 | Shortcut | Action |
@@ -297,7 +299,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 15. The Matrix cell panel, while focus is inside it.
 16. The navigation drawer, connection status, and the bulk-delete confirmation.
 17. The activity drawer, then the History detail panel.
-18. A one-time "Moved here" note on Board actions or View (it is dismissed and nothing else happens).
+18. A "Moved here" note (shown on two visits, then gone) on Board actions or View (it is dismissed and nothing else happens).
 19. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
 20. Nothing open: go back.
 
@@ -305,21 +307,25 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Visiban claims a chord only while its page has focus. These are known default bindings. They have not been tested in each browser and operating system (tracked in [#2825](https://gitlab.com/visiban/visiban/-/issues/2825)), and an extension or OS shortcut can take a chord before Visiban sees it.
+Visiban claims a chord only while its page has focus. An extension or OS shortcut can take a chord before Visiban sees it. Each chord below was checked against vendor documentation, not by hand in each browser; the full result is still tracked in [#2825](https://gitlab.com/visiban/visiban/-/issues/2825).
 
-| Chord | Also used by | If it does not reach Visiban |
+**How this was checked.** On 2026-12-20 each chord was looked up in the shortcut lists published by [Chrome](https://support.google.com/chrome/answer/157179), [Edge](https://support.microsoft.com/en-us/microsoft-edge/keyboard-shortcuts-in-microsoft-edge-50d3edab-30d9-c7e4-21ce-37fe2713cfad), [Safari](https://support.apple.com/guide/safari/keyboard-and-other-shortcuts-cpsh003/mac), [macOS](https://support.apple.com/en-us/102650), [Windows](https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-windows-dcc61a57-8ff0-cffe-9796-cb9706c75eec) and the [Firefox DevTools](https://source.firefox.dev/docs/devtools-user/keyboard_shortcuts/). Nothing was tried in a real browser. Firefox's main shortcuts article could not be read, and the GNOME and KDE documents were not read, so every Firefox cell outside DevTools and every Linux-desktop cell is **not verified**. Chrome's list covers Windows and Linux together. Whether a chord still fires while focus is in a text field was not tested. Password managers and other extensions are not covered by vendor documents and are not listed.
+
+The status words: **bound** means the vendor lists the chord for that platform, **not listed** means the vendor's list does not mention it, **not verified** means it was not checked.
+
+| Chord | Also used by (per platform) | If it does not reach Visiban |
 |---|---|---|
-| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Browser search bar | Click the page first |
-| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use **Board settings** in the **Board actions ⋮** menu |
-| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Password manager autofill (for example 1Password) | Use the **Activity** button |
-| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
-| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use **Export board** in the **Board actions ⋮** menu |
-| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
-| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
-| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Scrolling the page (macOS Option+arrow); Visiban prevents that default while the card sheet has focus. No known browser default in Chrome, Firefox or Edge | Use the **Previous card** and **Next card** buttons in the sheet header |
-| <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | On Windows, <kbd>Alt+Shift</kbd> pressed and released alone switches the keyboard layout; with an arrow in between it does not | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
+| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Windows: **bound** by Chrome (search from anywhere on the page, also <kbd>Ctrl+E</kbd>) and Edge (search in the address bar). Linux: **bound** by Chrome. macOS: **not listed** by Chrome, Edge or Safari. Firefox: **not verified**. | Click the page first |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | macOS: **bound** by Chrome and Safari (open Settings), the usual app-level convention. Windows and Linux: **not listed** by Chrome or Edge. Edge on macOS: **not listed**. Firefox: **not verified**. | Use **Board settings** in the **Board actions ⋮** menu |
+| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | **Not listed** by Chrome, Safari, Windows or macOS. Edge uses it only inside a PDF, which is not a page conflict. Firefox: **not verified**. A password manager may use it; that is reported, not verified. | Use the **Activity** button |
+| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Windows: **bound** by Edge (paste and search / paste and go). Chrome: **not listed**. Safari: **not listed**. Firefox: only a DevTools console action (clear output), not a page binding. Linux desktops: **not verified**. | Use the **View** menu |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Edge: **bound** on Windows and macOS (search in the sidebar). Firefox: Network Monitor on Windows and Linux only, and only with DevTools; on macOS it is <kbd>⌘⌥E</kbd>. Chrome and Safari: **not listed**. Input-method use on Linux: **not verified**. | Use **Export board** in the **Board actions ⋮** menu |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | Chrome and Edge use <kbd>Ctrl+Enter</kbd> in the address bar only, and Safari uses it in the Smart Search field only. **Not listed** for page content. Behavior in a text box was not tested. | Use the form's button, or click the result |
+| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | **Not listed** by Chrome, Edge or Safari. Windows lists <kbd>Alt+↑</kbd> only for File Explorer (up one level), which does not apply inside a page. macOS lists <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd> (paragraph selection) but not plain <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>; text-cursor and scroll behavior there is observed, not documented. Firefox and Linux desktops: **not verified**. | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
+| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Same result as the row above. Visiban prevents the page scroll that Option+arrow causes on macOS (observed, not documented) while the card sheet has focus. | Use the **Previous card** and **Next card** buttons in the sheet header |
+| <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | **Not listed** by Chrome or Edge. macOS lists <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd> for paragraph selection in text, which does not apply on a focused handle. Windows keyboard-layout switching is not confirmed for this chord: the Windows list read names <kbd>Ctrl+Shift</kbd>, not <kbd>Alt+Shift</kbd>. Safari, Firefox and Linux desktops: **not verified**. | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
 
-<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>) are the lane reorder chords, which act only while focus is on a lane's reorder handle, and Previous / Next card, which acts only inside the open card sheet and never from a text field, a menu or a dialog opened from the sheet. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card; Edge on Windows lists it for the same purpose, and Chrome does not list it. The 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>) are the lane reorder chords, which act only while focus is on a lane's reorder handle, and Previous / Next card, which acts only inside the open card sheet and never from a text field, a menu or a dialog opened from the sheet. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page in Chrome (Windows and Linux) and Edge (Windows).
 
 ## Accessibility
 
