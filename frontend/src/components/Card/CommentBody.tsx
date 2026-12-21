@@ -52,9 +52,9 @@ const MARKDOWN_COMPONENTS: Components = {
   li: ({ children }) => <li>{withMentions(children)}</li>,
 };
 
-export default function CommentBody({ comment, attachments }: { comment: Pick<CardComment, "body" | "body_format">; attachments: CardAttachment[] }) {
+export default function CommentBody({ comment, attachments, hidden }: { comment: Pick<CardComment, "body" | "body_format">; attachments: CardAttachment[]; hidden?: ReadonlySet<string> }) {
   // Above the plain-body return so the hook order never changes.
-  const { context: imageContext, viewer } = useInlineImageViewer(attachments);
+  const { context: imageContext, viewer } = useInlineImageViewer(attachments, hidden);
   if (comment.body_format !== "markdown") {
     return (
       <div className="bg-surface-hover rounded-lg px-3 py-2 text-sm text-fg-secondary leading-relaxed">

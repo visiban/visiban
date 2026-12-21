@@ -87,8 +87,9 @@ export function sortItems(items: LinkItem[]): LinkItem[] {
  * The images the viewer steps through, in Links and files order (pinned first, then list order),
  * so a comment image and the Links and files row step through the same sequence (#3279).
  */
-export function viewerImages(attachments: CardAttachment[]): CardAttachment[] {
-  const items = attachments.filter((a) => isImage(a)).map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att }));
+export function viewerImages(attachments: CardAttachment[], hidden?: ReadonlySet<string>): CardAttachment[] {
+  // `hidden` is the rows pending removal (useLinkRemoval): both entry points skip them (#3280).
+  const items = attachments.filter((a) => isImage(a) && !hidden?.has(`a${a.id}`)).map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att }));
   return (sortItems(items) as typeof items).map((i) => i.att);
 }
 

@@ -441,7 +441,7 @@ export default function LinksAndFiles(props: Props) {
               <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover" data-testid="links-row"
                 onKeyDown={(e) => onRowKeyDown(e, item)}>
                 {openImage ? (
-                  <button type="button" onClick={openImage} aria-label={`View ${itemTitle(item)}`} className="rounded-md focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                  <button type="button" onClick={openImage} aria-label={`View ${itemTitle(item)}`} className="rounded-md cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                     <GlyphTile item={item} />
                   </button>
                 ) : <GlyphTile item={item} />}
@@ -456,7 +456,7 @@ export default function LinksAndFiles(props: Props) {
                         rel="noreferrer noopener"
                         {...(item.type === "attachment" ? { download: item.att.filename } : {})}
                         onClick={openImage ? (e) => { if (isPlainLeftClick(e)) { e.preventDefault(); e.currentTarget.focus(); openImage(); } } : undefined}
-                        className="text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                        className={`text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis${openImage ? " cursor-zoom-in" : ""}`}
                       >{itemTitle(item)}</a>
                     ) : itemTitle(item)}
                   </p>

@@ -5082,6 +5082,21 @@ describe('CardDetail — Links and files (#2890)', () => {
     expect(deleteCardAttachment).not.toHaveBeenCalled()
   })
 
+  it('the comment image viewer skips a Links and files row pending removal (#3280)', async () => {
+    const img = (id: number, filename: string) => ({ ...spec, id, filename, title: filename, url: `/media/${filename}`, source: 'comment' as const })
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([img(11, 'one.png'), img(12, 'two.png')])
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 1, author: fakeUser, body: '![one](attachment:11)', body_format: 'markdown', created_at: new Date().toISOString(), updated_at: '' },
+    ])
+    const user = userEvent.setup()
+    render(<CardDetail {...defaultProps()} />)
+    await user.click(await screen.findByRole('button', { name: 'More actions for two.png' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    await user.click(screen.getByRole('tab', { name: /Comments and history/ }))
+    await user.click(await screen.findByRole('link', { name: 'one' }))
+    expect(screen.getByTestId('image-viewer')).toHaveTextContent('1 of 1')
+  })
+
   it('Remove: no DELETE until the undo window ends, then exactly one even if Remove is clicked twice', async () => {
     const { deleteCardAttachment } = await import('../api/cards')
     const mockDel = deleteCardAttachment as ReturnType<typeof vi.fn>
