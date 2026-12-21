@@ -38,6 +38,35 @@ A native CSV import also caps distinct label names at 1,000, distinct `Assignee`
 - **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, plus 10 MB.
 - The application server (daphne) and the web client set no request timeout of their own.
 
+### Import with files
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+An [import with files](../features/export-import.md#export-with-files) (a `.zip`) is checked while it is read, before anything is stored, and runs inside the request. Each limit is refused with its own `code` (`400` unless noted), and the import creates nothing.
+
+| Variable | Description | Default | Hard ceiling | Refused with |
+|---|---|---|---|---|
+| **`IMPORT_ARCHIVE_MAX_BYTES`** | Largest `.zip`, in bytes | `268435456` (256 MiB) | 256 MiB | `archive_too_large` |
+| **`IMPORT_ARCHIVE_MAX_ENTRIES`** | Most entries in the zip | `5000` | 5,000 | `archive_too_many_entries` |
+| **`IMPORT_USER_DAILY_BYTES`** | File bytes one user may import in a rolling 24 hours; `0` turns it off | `1073741824` (1 GiB) | — | `import_daily_limit` |
+
+The hard ceiling is in code: a larger value is read as the ceiling. Fixed in code, not settings:
+
+| Limit | Value | Refused with |
+|---|---|---|
+| One file | `MAX_UPLOAD_SIZE_BYTES` (10 MB by default) | `archive_file_too_large` |
+| All files, uncompressed, counted while reading | 1 GiB | `archive_uncompressed_too_large` |
+| Compression ratio of any entry | 100:1 | `archive_compression_ratio` |
+| `board.json` | 64 MiB | `archive_board_json_too_large` |
+| Archive imports running at once, per site | 2 | `429 import_busy`, with `Retry-After: 60` |
+
+Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsafe_entry`), a file whose SHA-256 does not match the manifest (`archive_checksum_mismatch`), a missing or unreadable `board.json` or `manifest.json`, or a newer `format_version` (`archive_invalid`), and a file the upload type check refuses (`archive_file_refused`). The [attachment limits](#attachment-limits) per card, per board and per site apply to the whole archive, with their own codes, before any file is written. Files written by an import that then fails are removed in the same request.
+
+- **Memory and disk:** an import keeps each checked file until it is stored. At most 32 MiB of one import's files stay in memory (8 MiB for any one file); the rest go to temporary files on the backend's disk, so allow `IMPORT_ARCHIVE_MAX_BYTES` of temporary space per running import. Export with files is streamed and never holds the archive in memory.
+- Helm: `backend.settings.importArchiveMaxBytes`, `importArchiveMaxEntries`, `importUserDailyBytes`.
+- **Proxies:** the bundled nginx (Compose) allows `266M` on `/api/v1/boards/import/` only; every other path keeps `35M`. Helm derives the import path's limit (frontend nginx and the ingress `proxy-body-size`) from `importArchiveMaxBytes` plus 10 MB. Your own proxy must allow `IMPORT_ARCHIVE_MAX_BYTES` plus 10 MB on that path, and wait long enough: the bundled nginx allows 300 seconds there.
+- **Export with files** is capped at the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, so it can always be imported again; over the cap it is refused with `export_too_large`, never truncated. It has its own rate limit (`board_export_files`, 5 per hour per user).
+
 ## Attachment limits
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -69,6 +98,7 @@ Card attachments are capped per file, per card and per user, and optionally per 
 - The defaults are chosen so an existing install keeps working: few cards hold anywhere near 100 files. At the default 10 MB file size the count quota is reached before the byte quota, which starts to matter when you raise `MAX_UPLOAD_SIZE_BYTES`.
 - Plain-text and CSV uploads are scanned in full for HTML markup before they are stored, so raising `MAX_UPLOAD_SIZE_BYTES` far beyond the default also lengthens each such upload request.
 - Lowering a quota never deletes anything. A card already over it keeps its attachments and accepts new ones only once it is back under the quota.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> A JPEG, PNG or WebP image put inline in a comment (or uploaded inline for a description through the API) is stored without its location and camera metadata (Exif, XMP, IPTC, PNG text chunks); a GIF is only size-checked and keeps its metadata blocks. An image over 40 megapixels is refused with `400` `"code": "inline_image_rejected"`. An image the server cannot read well enough to remove that metadata is refused the same way rather than stored with it. An inline upload whose file name has an image extension but whose declared type is not the matching image type (`photo.jpg` sent as `text/plain`) is refused the same way. The 40-megapixel cap is fixed, not a setting. Removing the metadata holds the image in memory, so an inline upload peaks at about three to four times its file size (40 MiB for a 10 MiB upload) while it is processed; size the API workers' memory for `MAX_UPLOAD_SIZE` times your concurrent uploads accordingly. Files added under Links and files are stored unchanged, and are never shown inline: an image in a description or comment can only show a file uploaded there.
 - Comments and checklist items have their own per-card caps; see [Comment and checklist limits](#comment-and-checklist-limits).
 - The quota is checked while the card row is locked, so two uploads racing for a card's last slot cannot both succeed.
 

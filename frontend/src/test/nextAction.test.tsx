@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { BoardUser, CardChecklistItem, CardChildRow, CardChildrenRead } from "../types";
 import {
   NEXT_ACTION_RULE,
+  NEXT_ACTION_RULE_NO_CHILDREN,
   firstOpenChecklistItem,
   nextActionSourceLine,
   resolveNextAction,
@@ -102,6 +103,13 @@ describe("NextActionPanel (#2893)", () => {
     expect(screen.getByText("https://example.com").closest("a")).toBeNull();
     expect(screen.getByText(NEXT_ACTION_RULE)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("drops the child-card clause when the card cannot have children (#3287)", () => {
+    render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} withChildren={false} onSave={vi.fn()} />);
+    expect(screen.getByText(NEXT_ACTION_RULE_NO_CHILDREN)).toBeInTheDocument();
+    expect(screen.queryByText(/child card/)).toBeNull();
+    expect(NEXT_ACTION_RULE).toMatch(/first open child card/);
   });
 
   it("viewers see Not set and no controls", () => {

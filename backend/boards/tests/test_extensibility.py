@@ -79,9 +79,9 @@ class SettingsExtensionPointTests(TestCase):
 class NotificationDeliveryExtensionPointTests(TestCase):
     """``post_notification_created`` must stay attachable from outside OSS (#356).
 
-    Enterprise #34 adds Slack/Teams/webhook delivery by connecting to this
-    signal. Its name and kwargs are a 1.0+ commitment, and the receivers live in
-    a repo this one cannot grep — so the shape is pinned here rather than
+    An installed package adds a delivery channel by connecting to this signal.
+    Its name and kwargs are a 1.0+ commitment, and the receivers may live in a
+    repo this one cannot grep — so the shape is pinned here rather than
     discovered by a customer.
     """
 

@@ -80,13 +80,16 @@ export const getCardMovements = (boardId: number, cardId: number) =>
 export const getCardComments = (boardId: number, cardId: number) =>
   client.get<CardComment[]>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/`).then((r) => r.data);
 
-export const addCardComment = (boardId: number, cardId: number, body: string) =>
-  client.post<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/`, { body }).then((r) => r.data);
+/** `bodyFormat` (#2896): the rich composer sends `markdown`; omitted, the server stores `plain`. */
+export const addCardComment = (boardId: number, cardId: number, body: string, bodyFormat?: CardComment["body_format"]) =>
+  client
+    .post<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/`, bodyFormat ? { body, body_format: bodyFormat } : { body })
+    .then((r) => r.data);
 
 /** Edit your own comment (#3136); the server refuses anyone but its author. */
-export const editComment = (boardId: number, cardId: number, commentId: number, body: string) =>
+export const editComment = (boardId: number, cardId: number, commentId: number, body: string, bodyFormat?: CardComment["body_format"]) =>
   client
-    .patch<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/${commentId}/`, { body })
+    .patch<CardComment>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/${commentId}/`, bodyFormat ? { body, body_format: bodyFormat } : { body })
     .then((r) => r.data);
 
 export const deleteComment = (boardId: number, cardId: number, commentId: number) =>

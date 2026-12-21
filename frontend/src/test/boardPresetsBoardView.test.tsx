@@ -280,6 +280,9 @@ async function chooseOverlay(user: ReturnType<typeof userEvent.setup>, name: str
 // Tests
 // ---------------------------------------------------------------------------
 
+// #3285: the Matrix layout is offered only on a board with a dimension field.
+const MATRIX_DIM_3285 = { id: 7, uid: 'cfu7', name: 'Security review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }
+
 describe('BoardView — board presets (#1146)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
@@ -1104,13 +1107,13 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
   })
 
   it('the matrix applies an active Custom due range, so its note does not name it (#3075)', () => {
-    renderBoard(makeBoard(), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
+    renderBoard(makeBoard({ custom_field_definitions: [MATRIX_DIM_3285] as never }), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
     expect(screen.queryByTestId('matrix-ignored')?.textContent ?? '').not.toContain('due date')
   })
 
   // The contact email rule is admin-only: the grid drops it for a member, so the matrix must not count it either.
   it.each([['member', 'null'], ['admin', '[20]']] as const)('the matrix reads the lane rules the grid applies, for a %s (#3075)', (role, lanes) => {
-    const dim = { id: 7, uid: 'cfu7', name: 'Security review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }
+    const dim = MATRIX_DIM_3285
     const rule = encodeURIComponent('1.[{"f":"contact_email","o":"not_contains","v":"zzz"}]')
     renderBoard(makeBoard({ current_user_role: role, custom_field_definitions: [dim] as never }), `?layout=matrix&f_lanes=${rule}`)
     expect(screen.getByTestId('matrix-lanes')).toHaveTextContent(lanes)
@@ -1118,17 +1121,17 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
   })
 
   it('the matrix is not sent a label the board no longer has (#3075)', () => {
-    renderBoard(makeBoard(), '?layout=matrix&f_labels=999')
+    renderBoard(makeBoard({ custom_field_definitions: [MATRIX_DIM_3285] as never }), '?layout=matrix&f_labels=999')
     expect(screen.getByTestId('matrix-labels')).toHaveTextContent('[]')
   })
 
   it('the matrix applies Match any, so its note does not name it (#3075)', () => {
-    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
+    renderBoard(makeBoard({ custom_field_definitions: [MATRIX_DIM_3285] as never }), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
     expect(screen.queryByTestId('matrix-ignored')?.textContent ?? '').not.toContain('match any')
   })
 
   it('a matrix chip removal and the matrix Clear filters raise the Filter bar\'s one Undo toast (#2746, #2696)', async () => {
-    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1')
+    renderBoard(makeBoard({ custom_field_definitions: [MATRIX_DIM_3285] as never }), '?layout=matrix&f_assignees=1')
     fireEvent.click(screen.getByRole('button', { name: 'mock chip remove' }))
     expect(await screen.findByText('Security review: open removed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
@@ -1138,7 +1141,7 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
   })
 
   it('the matrix says nothing about Match any for one filter or for And (#1309)', () => {
-    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_join=or')
+    renderBoard(makeBoard({ custom_field_definitions: [MATRIX_DIM_3285] as never }), '?layout=matrix&f_assignees=1&f_join=or')
     expect(screen.getByTestId('matrix-ignored')).not.toHaveTextContent('match any')
   })
 

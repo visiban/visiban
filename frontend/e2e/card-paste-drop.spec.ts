@@ -111,7 +111,9 @@ test.describe('paste and drop onto an open card (#2895)', () => {
       return route.fulfill({ status: 204 })
     })
     await dispatch(page, 'dragenter', { files: ['a.png', 'b.png'] })
-    await expect(dialog.getByTestId('card-drop-overlay')).toHaveText('Drop 2 files to add them to Links and files')
+    // The overlay also carries a sub-line since #3268 (drop on a comment for an inline image).
+    await expect(dialog.getByTestId('card-drop-overlay').locator('p').first()).toHaveText('Drop 2 files to add them to Links and files')
+    await expect(dialog.getByTestId('card-drop-overlay-sub')).toHaveText('Drop on a comment to put an image there instead')
     await dispatch(page, 'drop', { files: ['a.png', 'b.png'] })
     await expect(dialog.getByTestId('card-drop-overlay')).toBeHidden()
     await expect.poll(() => posts).toEqual(['a.png', 'b.png'])

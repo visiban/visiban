@@ -56,7 +56,8 @@ async function openDescriptionEditor(page: Page) {
   await page.getByText(CARD.title).first().click()
   const dialog = page.locator('[role="dialog"]')
   await dialog.getByText(CARD.description).click()
-  await expect(dialog.locator('div[contenteditable="true"]')).toBeVisible({ timeout: 5_000 })
+  // The comment composer is a rich editor too since #3268: take the description's.
+  await expect(dialog.getByRole('region', { name: 'About' }).locator('div[contenteditable="true"]')).toBeVisible({ timeout: 5_000 })
   return dialog
 }
 

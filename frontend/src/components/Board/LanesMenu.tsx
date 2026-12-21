@@ -223,7 +223,6 @@ export default function LanesMenu(props: Props) {
           ref={triggerRef}
           type="button"
           data-testid="lanes-menu-trigger"
-          data-tour-step="lanes-menu"
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}

@@ -110,6 +110,9 @@ describe("helpers", () => {
     expect(metaSource({ key: "a", type: "attachment", att: att({ filename: "s.png", source: "paste", size: 412 * 1024 }) }))
       .toBe("Screenshot · PNG 412 KB");
     expect(metaSource({ key: "a", type: "attachment", att: att() })).toBe("File · 2 KB");
+    // Inline images say where they are shown (#3268).
+    expect(metaSource({ key: "a", type: "attachment", att: att({ source: "description" }) })).toBe("In description · 2 KB");
+    expect(metaSource({ key: "a", type: "attachment", att: att({ source: "comment" }) })).toBe("From a comment · 2 KB");
   });
 
   it("sorts pinned first by pin time, then the PR, links and files", () => {
@@ -652,5 +655,43 @@ describe("LinksAndFiles — paste, keyboard and phone paths (#2895)", () => {
     setup({ uploads: uploads(), uploadBlockedReason: "off" });
     fireEvent.click(await screen.findByTestId("links-phone-add"));
     expect(within(screen.getByTestId("card-add-sheet")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Link"]);
+  });
+});
+
+describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
+  beforeEach(() => { vi.mocked(api.getCardReferences).mockReset(); });
+
+  it("reports null while loading, then the pinned items in list order from the one read", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([
+      ref({ id: 1, title: "Later pin", pinned_at: "2026-12-04T00:00:00Z" }),
+      ref({ id: 2, title: "Earlier pin", pinned_at: "2026-12-03T00:00:00Z" }),
+      ref({ id: 3, title: "Loose", pinned_at: null }),
+    ]);
+    const onPinnedChange = vi.fn();
+    setup({ onPinnedChange });
+    expect(onPinnedChange.mock.calls[0][0]).toBeNull();
+    await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(2));
+    expect(onPinnedChange.mock.calls.at(-1)![0].map((i: { key: string }) => i.key)).toEqual(["r2", "r1"]);
+    expect(api.getCardReferences).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports null after a failed read, never an empty list", async () => {
+    vi.mocked(api.getCardReferences).mockRejectedValue(new Error("boom"));
+    const onPinnedChange = vi.fn();
+    setup({ onPinnedChange });
+    await screen.findByText(/Could not load links/i);
+    expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
+  });
+
+  it("reports null while attachments still load, even once the references have", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref({ id: 1, title: "Pin", pinned_at: "2026-12-04T00:00:00Z" })]);
+    const onPinnedChange = vi.fn();
+    const { props, rerender } = setup({ onPinnedChange, attachmentsLoading: true });
+    await waitFor(() => expect(api.getCardReferences).toHaveBeenCalled());
+    await act(async () => {});
+    expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
+    // The references had loaded: the pinned list arrives as soon as the attachments do.
+    rerender(<Host {...props} attachmentsLoading={false} />);
+    await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(1));
   });
 });

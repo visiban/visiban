@@ -139,6 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
+import { boardHasColumnRules } from "../../utils/columnRulesVisibility";
 import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
@@ -146,6 +147,7 @@ import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionFi
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
+import { hasEmptyAddableCell } from "./onboardingTourSteps";
 import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
 import LensView from "./Lens/LensView";
 import LensConnectionModal from "./LensConnectionModal";
@@ -315,7 +317,6 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
     <div
       ref={ref}
       onScroll={measure}
-      data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
       className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:min-w-20 max-sm:scroll-pe-6 ${
@@ -797,7 +798,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
-  const columnRules = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
+  const boardHasRules = useMemo(() => boardHasColumnRules(board.columns), [board.columns]);
+  const columnRules = useMemo(() => ({ ...columnRulesAll, switchProps: boardHasRules ? columnRulesAll.switchProps : undefined }), [columnRulesAll, boardHasRules]);
   const needsReassignmentRef = useRef(needsReassignment);
   needsReassignmentRef.current = needsReassignment;
   // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.
@@ -3377,10 +3381,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (childrenMode && view === "board") scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
   }, [board.id, childrenMode, view, scheduleChildrenRecheck]);
-  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
-  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
-  // phone for a board with no dimensions: there is nothing to show in it.
-  const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
+  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered only when the board has a
+  // dimension field, for every role and width (#3285): a board with none has nothing to show in it, and an admin
+  // finds the setup under Board settings > Card fields. A remembered or URL Matrix choice on such a board falls back
+  // to Cards without erasing the stored value.
+  const matrixAvailable = board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
   // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
@@ -5037,7 +5042,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         reconnectAttempt={socketReconnectAttempt}
         reconnectingLabel="Offline"
         onRefresh={silentReload}
-        tourStep="live-indicator"
         // The live region lives outside the tabs row, which is aria-hidden and inert while collapsed (#2927).
         liveRegionHost={liveRegionHost}
       />
@@ -5159,6 +5163,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         canOpenSettings={isAdmin}
         canExport={canExport}
         canSwitchShowAs={!isPhone && boardLayouts.length > 1}
+        hasChildrenMode={childrenModeAvailable}
+        hasMatrix={matrixAvailable}
       />
     )}
   
@@ -5680,7 +5686,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
       {/* Phone (#3126): equal-width tabs, then labeled Filters, Lanes and View (each a bottom sheet), the quick filters and the counts caption; Live, Activity and Board actions are in the two-line header. */}
       {/* Show as (Cards / Children / Matrix) lives in View (#3125), on a phone too (the View sheet, #3126). */}
-      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+      {/* #975: the tour's first step spotlights this whole row. */}
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" data-tour-step="toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         {isPhone ? (
@@ -5738,7 +5745,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               className={`min-h-12 [@media(pointer:coarse)]:min-h-14 flex items-center gap-x-2 gap-y-1 px-3 py-1.5 ${giveWayStep >= GIVE_WAY_LAST_STEP ? "flex-wrap" : "flex-nowrap"}${tabsOwnLine ? " border-t border-line" : ""}`}
             >
               {chromeCollapsed ? (
-                <div data-testid="board-toolbar-board-menu" data-tour-step="view-tabs" className="flex shrink-0">{boardMenu}</div>
+                <div data-testid="board-toolbar-board-menu" className="flex shrink-0">{boardMenu}</div>
               ) : !tabsOwnLine && (
                 <div ref={setChromeEl} data-testid="board-toolbar" className="flex items-center shrink-0">{tabStrip}</div>
               )}
@@ -6665,7 +6672,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
-            onOpenCardFields={isAdmin ? () => { setSettingsInitialTab("fields"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}
@@ -6721,6 +6727,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
           canMoveCards={roleCanEditCards(board.current_user_role)}
+          // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
+          // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).
+          canManageColumns={isAdmin}
+          mode={childrenMode ? "children" : matrixMode ? "matrix" : "cards"}
+          hasAddTarget={hasEmptyAddableCell({
+            canEdit,
+            phone: isPhone,
+            columns: board.columns,
+            laneIds: board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id),
+            cards: board.cards,
+            hiddenColumnIds,
+            collapsedColumnIds,
+            collapsedLaneIds: collapsedSwimlaneIds,
+          })}
           // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
           canComment={roleCanComment(board.current_user_role) && !demoMode}
           hasOpenCard={selectedCard != null && selectedCard.id !== tourCardId}

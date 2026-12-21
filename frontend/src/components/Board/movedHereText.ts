@@ -20,10 +20,10 @@ export function boardActionsMovedText(items: { id: string; label: string; shortc
     return [id === "board-settings" && item.shortcut && !phone ? `${item.label} (${item.shortcut})` : item.label];
   });
   if (names.length === 0) return null;
-  return `${listNames(names)} ${names.length === 1 ? "is" : "are"} in Board actions now. Shows once.`;
+  return `${listNames(names)} ${names.length === 1 ? "is" : "are"} in Board actions now.`;
 }
 
 /** The View note's sentence, naming the Show as modes this board really has; no key hint on a phone (#3127). */
 export function viewMovedText(modes: BoardShowMode[], phone: boolean): string {
-  return `${listNames(modes.map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${phone ? "" : " Press M to switch."} Visiban remembers your choice for each board. Shows once.`;
+  return `${listNames(modes.map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${phone ? "" : " Press M to switch."} Visiban remembers your choice for each board.`;
 }

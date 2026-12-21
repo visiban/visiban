@@ -11,9 +11,10 @@ import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { useCardSectionsOpenPref } from "../../hooks/useCardSectionsOpenPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
-import CardDimensionsSection, { CardDimensionsEmpty } from "./CardDimensionsSection";
+import CardDimensionsSection from "./CardDimensionsSection";
 import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
-import { buildKeyFacts } from "../../utils/cardKeyFacts";
+import { buildKeyFacts, suggestedWeight } from "../../utils/cardKeyFacts";
+import { columnLimitModes, hasActiveWeightLimit } from "../../utils/placementLimits";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -29,9 +30,17 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
+import CardPinnedStrip from "./CardPinnedStrip";
+import CardWeightPrompt from "./CardWeightPrompt";
+import type { LinkItem } from "./linksAndFilesItems";
 import type { LinksCommand } from "./LinksAndFiles";
 import { useCardUploads } from "./useCardUploads";
-import { dragFileCount, fieldName, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
+import { dragFileCount, fieldName, inlineUploadErrorCopy, isFileDrag, pasteTarget, readTransfer, routeDrop, routePaste, screenshotName } from "./cardPaste";
+import type { PasteTarget } from "./cardPaste";
+import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
+
+// The rich editors that take pasted and dropped images themselves (#3268).
+const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
 import { useLinkRemoval } from "./useLinkRemoval";
@@ -125,8 +134,6 @@ interface Props {
   card: Card;
   /** Opens Board settings → Field sets (#2570); omitted where the host has no settings modal. */
   onOpenBoardSettings?: () => void;
-  /** Opens Board settings → Card fields (#3223); passed to board admins only. It gates the "No dimensions on this board" empty state. */
-  onOpenCardFields?: () => void;
   board: BoardFull;
   onClose: () => void;
   onDeleted: (id: number) => void;
@@ -279,7 +286,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -308,6 +315,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const commentKey = commentDraftKey(currentUser?.id, card.id);
   const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
   useEffect(() => writeCommentDraft(commentKey, commentBody), [commentKey, commentBody]);
+  // #3268: inline images uploaded into the new-comment draft and not posted yet. Closing the sheet,
+  // or emptying the box, with any of them asks "Discard the draft and its N images?" as a comment
+  // edit does, and Discard deletes them, so no unposted "From a comment" file is left behind.
+  const composerUploads = useRef<number[]>([]);
+  const [composerDiscard, setComposerDiscard] = useState<{ proceed: () => void; keep: () => void } | null>(null);
+  // Read by the close paths, which are bound once: true when the close is held for the question.
+  const composerDraftBlocksRef = useRef<(proceed: () => void) => boolean>(() => false);
+  const composerDraftHeldRef = useRef<() => boolean>(() => false);
   useEffect(() => setJustPosted(null), [card.id]);
   useEffect(() => onCommentPosted((key, posted) => {
     if (key === commentKey) setCommentBody((body) => (body === posted ? "" : body));
@@ -366,6 +381,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   // not also as "Couldn't save", even after the reason is cleared by the next
   // +/- click during the debounce.
   const [weightLimitReason, setWeightLimitReason] = useState<string | null>(null);
+  const [weightPromptError, setWeightPromptError] = useState<string | null>(null);
   const [weightLimitRefused, setWeightLimitRefused] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"delete" | "archive" | null>(null);
   // In-flight + error state for the card delete/archive confirm modal (#1437).
@@ -399,6 +415,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
   // #3210: collapsed-heading summaries, reported by the panels that own the lists.
   const [linksSummary, setLinksSummary] = useState<string | null>(null);
+  // #2905: the pinned items LinksAndFiles reports (one read, no second fetch); null until its list has loaded.
+  const [pinnedItems, setPinnedItems] = useState<LinkItem[] | null>(null);
+  const [weightPromptOpen, setWeightPromptOpen] = useState(false);
+  const focusWeightPromptNext = useRef(false);
+  // The card whose Assign to me failed; per card, so a card swap does not carry the line over.
+  const [assignMeFailedFor, setAssignMeFailedFor] = useState<number | null>(null);
   const [connectedSummary, setConnectedSummary] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
@@ -507,6 +529,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   // description holds a changed draft, and closes only on Discard (#3128). Escape asks in the editor.
   const requestClose = useCallback(() => {
     if (descriptionDraftBlocks(() => onCloseRef.current())) return;
+    if (composerDraftBlocksRef.current(() => onCloseRef.current())) return;
     onCloseRef.current();
   }, []);
   useEffect(() => {
@@ -563,7 +586,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
       };
       // #3128: a changed description holds the close for its Discard prompt, and the press is
       // consumed so an outside control (a nav link) does not act either.
-      const held = p.closes && descriptionDraftBlocks(close);
+      const held = p.closes && (descriptionDraftBlocks(close) || composerDraftBlocksRef.current(close));
       if (p.consume || held) {
         e.preventDefault();
         e.stopPropagation();
@@ -576,7 +599,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     // action), or focus would not return to the card on close.
     // #3153: so is one the unsaved description will hold, outside controls included.
     const onMouseDown = (e: MouseEvent) => {
-      if (pending?.consume || keepFocus || (pending?.closes && descriptionDraftUnsaved())) e.preventDefault();
+      if (pending?.consume || keepFocus || (pending?.closes && (descriptionDraftUnsaved() || composerDraftHeldRef.current()))) e.preventDefault();
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("mousedown", onMouseDown);
@@ -1044,7 +1067,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current })));
     focusEnclosingDialog(input);
   }, 43);
-  useEscapeStack(onClose, 30);
+  // A new-comment draft with uploaded images holds Escape's close for its question too (#3268).
+  useEscapeStack(() => {
+    if (composerDraftBlocksRef.current(() => onCloseRef.current())) return;
+    onClose();
+  }, 30);
 
   // The title the field was last in sync with: seeded from the card, then the
   // server's title after this component's own saves. The blur check compares
@@ -1346,9 +1373,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     commentInFlight.current = true;
     setCommentError(null);
     try {
-      const c = await addCardComment(board.id, card.id, commentBody.trim());
+      const c = await addCardComment(board.id, card.id, commentBody.trim(), "markdown");
       // The sheet may have closed while this posted: the state reset below never reaches storage then.
       finishCommentPost(commentKey, commentBody, true);
+      // The posted comment shows its images now: none is left to discard.
+      composerUploads.current = [];
       setComments((prev) => [...prev, c]);
       setJustPosted(c);
       // Text typed while the post was in flight is a new draft and stays (#3135).
@@ -1792,7 +1821,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     !demoMode && c.author !== null && currentUser !== null && c.author.id === currentUser.id;
 
   const handleEditComment = async (commentId: number, body: string) => {
-    const updated = await editComment(board.id, card.id, commentId, body);
+    const updated = await editComment(board.id, card.id, commentId, body, "markdown");
     setComments((prev) => prev.map((x) => (x.id === commentId ? updated : x)));
     setEditingCommentId(null);
   };
@@ -2025,7 +2054,60 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     canEdit && !!onMoveCard,
   );
   const moveRules = useMemo(() => columnRulesById(board), [board]);
-  const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column });
+  // #2905: the Weight fact and its Set weight button exist only while an enforced limit uses weight.
+  const weightLimitActive = hasActiveWeightLimit(
+    { enforce_wip_limits: board.enforce_wip_limits, enforce_wip_hard: board.enforce_wip_hard, enforce_weight_limits: board.enforce_weight_limits },
+    board.columns,
+    board.swimlanes,
+  );
+  const canAssignToMe = canEditContent && currentUser != null && board.members.some((m) => m.user.id === currentUser.id && isAssignableMember(m));
+  const keyFacts = buildKeyFacts({
+    card: localCard, board, userTimezone, userDateFormat, omitColumn: moveAccess.kind === "can" && !!column,
+    emptyFor: canEditContent ? "editor" : "viewer", canAssignToMe, weightLimitActive,
+  });
+  const handleEmptyFactAction = (action: "assign-me" | "add-due" | "set-weight") => {
+    if (action === "set-weight") {
+      // The hint lives on the Card tab, so Set weight from another tab switches to it and opens (never toggles shut).
+      if (tab !== "details") {
+        if (!selectTab("details")) return;
+        focusWeightPromptNext.current = true;
+        setWeightPromptOpen(true);
+        return;
+      }
+      focusWeightPromptNext.current = !weightPromptOpen;
+      setWeightPromptOpen(!weightPromptOpen);
+      return;
+    }
+    // The chip is replaced by the assignee fact on success, so focus follows it. A failed save keeps
+    // the chip (and focus) and says so: a silent failure reads as a click that did nothing.
+    if (action === "assign-me" && currentUser) {
+      const failedId = localCard.id;
+      setAssignMeFailedFor(null);
+      save({ assignee_id: currentUser.id }).then(() => focusFact("assignee"), () => setAssignMeFailedFor(failedId));
+    }
+  };
+  // The opened hint is brought into view and focused, so a keyboard or screen-reader user lands in it,
+  // even when the Card tab body was scrolled down or Set weight was pressed from another tab.
+  useEffect(() => {
+    if (!weightPromptOpen || tab !== "details" || !focusWeightPromptNext.current) return;
+    focusWeightPromptNext.current = false;
+    const prompt = document.getElementById("card-weight-prompt");
+    if (prompt && typeof prompt.scrollIntoView === "function") {
+      prompt.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+    prompt?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  }, [weightPromptOpen, tab]);
+  // #2905: a set button that unmounts its own trigger hands focus to the fact that takes its place.
+  const focusFact = (key: string) => {
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-fact-key="${key}"] button`)?.focus());
+  };
+  const weightPromptStage = column ?? null;
+  // Counted as the column header and placementVerdict count it: this card included. Shown only while the
+  // column's own limits are enforced; a lane-only weight limit is not this column's limit.
+  const weightPromptUsage = weightPromptStage?.weight_limit != null && columnLimitModes(board).weight !== null
+    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)
+      + (localCard.column === weightPromptStage.id && !localCard.archived_at ? localCard.weight : 0)} of ${weightPromptStage.weight_limit}`
+    : null;
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
@@ -2068,7 +2150,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     return !!owner && owner !== panelRef.current;
   };
   // Paste and drop (#2895): one handler for the whole sheet, routed by where focus is (cardPaste.ts).
-  const pasteContext = { canAdd: canComment && !demoMode, demoMode, uploadsOff: currentUser?.uploads_enabled === false };
+  const pasteContext = {
+    canAdd: canComment && !demoMode, demoMode, uploadsOff: currentUser?.uploads_enabled === false,
+    inlineTargets: INLINE_PASTE_TARGETS,
+  };
   const showLinks = () => {
     if (tab !== "details") selectTab("details");
     revealSection("links");
@@ -2079,6 +2164,81 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
     setLinksCommand({ type, url, seq: linksSeq.current });
   };
   const pasteToastKey = `paste:${card.id}`;
+  // Inline images (#3268): a paste, drop or the Image button in the description or a comment
+  // uploads at once (owner ruling 2026-12-19, no confirm), and the toast's Undo deletes the row and
+  // the file at once, so it stops being served. The image then leaves the draft it was put in.
+  const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
+  // Ids whose inline upload was undone: the drafts drop those images (#3268).
+  const [removedInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
+  const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
+    try {
+      const att = await uploadAttachment(file, { source });
+      const name = att.title || att.filename;
+      // One toast per image, keyed by its id: a paste of several images keeps an Undo for each,
+      // where a shared key would leave only the last one undoable.
+      const undoKey = `${pasteToastKey}:inline:${att.id}`;
+      toast.notify({
+        key: undoKey,
+        variant: "success",
+        title: `Added ${name} · also in Links and files`,
+        durationMs: REMOVE_UNDO_MS,
+        action: { label: "Undo", undo: true, onAction: () => { void handleDeleteAttachment(att.id).then(() => setRemovedInlineIds((prev) => new Set(prev).add(att.id))).catch(() => toast.notify({ key: undoKey, variant: "danger", title: `Could not remove ${name}. Remove it from Links and files.` })); } },
+        testId: "card-paste-toast",
+      });
+      return att;
+    } catch (err) {
+      toast.notify({ key: pasteToastKey, variant: "danger", title: inlineUploadErrorCopy(err, file.name), testId: "card-paste-toast" });
+      return null;
+    }
+  };
+  const uploadListed = (files: File[]) => {
+    showLinks();
+    cardUploads.start(files, { source: "paste" });
+  };
+  const discardInline = (ids: number[]) => {
+    for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
+  };
+  // The new-comment draft's own uploads (#3268), minus any whose Undo already deleted them.
+  const composerImageIds = () => composerUploads.current.filter((id) => !removedInlineIds.has(id));
+  const composerHeld = () => composerImageIds().length > 0 && commentBody.trim() !== "";
+  composerDraftHeldRef.current = composerHeld;
+  composerDraftBlocksRef.current = (proceed) => {
+    if (!composerHeld()) return false;
+    // The question shows in the composer: on a tab without one, go to the Card tab's.
+    if (tab !== "details" && tab !== "comments") setTab("details");
+    setComposerDiscard({ proceed, keep: () => {} });
+    return true;
+  };
+  const uploadComposerImage = async (file: File): Promise<CardAttachment | null> => {
+    const att = await uploadInline("comment")(file);
+    if (att) composerUploads.current.push(att.id);
+    return att;
+  };
+  // Emptying a draft that uploaded images asks too; Keep editing puts the text back.
+  const changeComposer = (next: string) => {
+    const previous = commentBody;
+    setCommentBody(next);
+    if (next.trim() === "" && previous.trim() !== "" && composerImageIds().length) {
+      setComposerDiscard({ proceed: () => {}, keep: () => setCommentBody(previous) });
+    }
+  };
+  const discardComposerDraft = () => {
+    const ask = composerDiscard;
+    discardInline(composerImageIds());
+    composerUploads.current = [];
+    setComposerDiscard(null);
+    setCommentBody("");
+    // Written now: a close right after unmounts the sheet before the effect would store it.
+    writeCommentDraft(commentKey, "");
+    ask?.proceed();
+  };
+  const keepComposerDraft = () => {
+    composerDiscard?.keep();
+    setComposerDiscard(null);
+  };
+  const composerDiscardProps = composerDiscard
+    ? { discardImageCount: composerImageIds().length, onDiscardDraft: discardComposerDraft, onKeepEditing: keepComposerDraft }
+    : {};
   // `source` records a paste on the stored file (#2890); a drop is an ordinary upload.
   const runPasteAction = (action: PasteAction, e: { preventDefault: () => void }, source?: "paste") => {
     if (action.type === "default") return;
@@ -2127,16 +2287,21 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
   };
   const handleSheetDrop = (e: React.DragEvent<HTMLDivElement>) => {
     if (!isFileDrag(e.dataTransfer)) return;
+    // A rich editor took the drop itself (#3268): images inline, other files listed.
+    const handledInline = e.defaultPrevented;
     e.preventDefault();
     e.stopPropagation();
     dragDepth.current = 0;
     setDropCount(null);
-    if (fromOtherDialog(e.target)) return;
+    if (handledInline || fromOtherDialog(e.target)) return;
     runPasteAction(routeDrop(Array.from(e.dataTransfer.files ?? []), pasteContext), e);
   };
   const dropCopy = dropCount === 1
     ? "Drop 1 file to add it to Links and files"
     : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
+  // Only a comment editor takes a dropped image inline; the description has no drop target, so a
+  // file dropped there goes to Links and files like any other (#3268).
+  const dropSubCopy = "Drop on a comment to put an image there instead";
 
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
@@ -2155,7 +2320,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
         return (!owner || owner === panelRef.current) && !e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [data-move-popover]');
       })();
       if (key === "r" && inOwnPanel && tab === "details" && canComment) {
-        const box = panelRef.current?.querySelector<HTMLTextAreaElement>('[data-testid="comment-composer-pinned"] textarea');
+        // The rich composer is a contenteditable (#3268); a textarea stands in for it in unit tests.
+        const box = panelRef.current?.querySelector<HTMLElement>(
+          '[data-testid="comment-composer-pinned"] [contenteditable="true"], [data-testid="comment-composer-pinned"] textarea',
+        );
         if (box) {
           e.preventDefault();
           box.focus();
@@ -2351,8 +2519,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
         style={panelStyle}
         className={`fixed z-50 bg-surface outline-none ${panelModeClass}`}
       >
-        {/* Drop overlay (#2895). The sub-line about dropping on the description or a
-            comment comes with #2896, which adds those inline targets. */}
+        {/* Drop overlay (#2895). The sub-line about dropping on a comment, the one
+            inline drop target, came with #3268. */}
         {dropCount !== null && (
           <div aria-hidden="true" data-testid="card-drop-overlay"
             className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center">
@@ -2360,6 +2528,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             </svg>
             <p className="text-sm font-medium text-fg">{dropCopy}</p>
+            {/* Only when a drop there would put the image inline (#3268 ux-review). */}
+            {inlineUploadsOn && <p className="text-xs text-fg-muted" data-testid="card-drop-overlay-sub">{dropSubCopy}</p>}
           </div>
         )}
         {/* Notch (#1946): a speech-bubble tail on the sheet's outer edge. A
@@ -2491,7 +2661,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
-        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyboardUp && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />}
+        {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2543,6 +2714,28 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
 
+              {/* The hint sits at the top of the scrolling body, not the fixed header, so it never squeezes the body on a phone (#2905). */}
+              {weightPromptOpen && (
+                <CardWeightPrompt
+                  stageName={weightPromptStage?.name ?? null}
+                  usage={weightPromptUsage}
+                  suggested={suggestedWeight(board.cards)}
+                  error={weightPromptError}
+                  onAccept={(w) => {
+                    setLocalCard((c) => ({ ...c, weight: w }));
+                    setWeightPromptError(null);
+                    const saved = saveWeight(w);
+                    void weightRunSave(saved);
+                    // Closes only on success; on failure save() has rolled the weight back and the hint stays, showing why.
+                    saved.then(
+                      () => { setWeightPromptOpen(false); focusFact("weight"); },
+                      (err: unknown) => setWeightPromptError(limitBlockedMessage(err, board.custom_field_definitions, false) ?? "Couldn't save weight."),
+                    );
+                  }}
+                  onChoose={() => { setWeightPromptOpen(false); setWeightPromptError(null); jumpTo("weight"); }}
+                  onClose={() => { setWeightPromptOpen(false); setWeightPromptError(null); focusFact("weight"); }}
+                />
+              )}
               {demoMode && (
                 // Shared demo (frame 7): one note at the top of the body; each
                 // section that is off here still carries its own reason.
@@ -2594,6 +2787,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 canCheck={(id) => canEdit && checklist.some((i) => i.id === id && canModifyChecklistItem(i))}
                 loading={loading || childrenState.loading}
                 failed={childrenState.error}
+                withChildren={canHaveChildren}
                 onRetry={childrenState.reload}
                 onSave={(value) => save({ next_action: value })}
                 onCheckItem={canEdit ? (id) => {
@@ -2601,6 +2795,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                   if (item) void handleToggleChecklistItem(item);
                 } : undefined}
               />
+
+              {/* Pinned (#2905): up to two pinned items from Links and files; nothing when none is pinned. */}
+              <CardPinnedStrip pinned={pinnedItems} onMore={() => {
+                jumpToSection("links");
+                // Like a key-fact jump, focus lands on the target: the section's heading button.
+                document.getElementById(`card-section-links-${card.id}`)?.closest<HTMLElement>("button")?.focus({ preventScroll: true });
+              }} />
 
               {/* Assignee + Due date */}
               <div className="grid grid-cols-2 gap-4">
@@ -2764,6 +2965,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
                 <RichTextEditor
                   value={localCard.description ?? ""}
+                  attachments={attachments}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));
                     // void: runSave awaits the passed promise in its own
@@ -2785,7 +2987,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               {/* Priority */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
               {cardSections.priority && (
-              <div>
+              <div data-fact-section="priority" tabIndex={-1} className="focus:outline-none">
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Priority</p>
                 <div className="flex gap-1.5">
                   {PRIORITY_OPTIONS.map((opt) => (
@@ -2981,13 +3183,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
 
               {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
               {/* #2891: the board's Dimensions switch hides the section; values stay saved. */}
-              {/* #3223: a board admin on a board with none sees the empty state and a way to Card fields. */}
-              {cardSections.dimensions && onOpenCardFields && !board.custom_field_definitions.some((d) => d.is_dimension === true) && (
-                <>
-                  <div className="border-t border-line" />
-                  <CardDimensionsEmpty onOpenCardFields={onOpenCardFields} />
-                </>
-              )}
+              {/* #3286: no empty state either: a board with no dimension field shows no Dimensions block, heading included (an admin sets one up in Board settings > Card fields). */}
               {cardSections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true) && (
                 <>
                   <div className="border-t border-line" />
@@ -3010,7 +3206,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               {/* Weight */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
               {cardSections.weight && (
-              <div>
+              <div data-fact-section="weight" tabIndex={-1} className="focus:outline-none">
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Weight</p>
                 <div className="flex items-center gap-2">
                   <button type="button"
@@ -3320,6 +3516,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                 refreshSignal={refreshSignal}
                 onCountChange={setLinksCount}
                 onSummaryChange={setLinksSummary}
+                onPinnedChange={setPinnedItems}
                 onErrorChange={setLinksPanelError}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
                 headingHidden
@@ -3514,6 +3711,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                           {editingCommentId === c.id ? (
                             <CommentEditForm
                               initialBody={c.body}
+                              initialFormat={c.body_format}
+                              members={board.members}
+                              attachments={attachments}
+                              onUploadImage={inlineUploadsOn ? uploadInline("comment") : undefined}
+                              onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+                              onDiscardImages={discardInline}
+                              removedImageIds={removedInlineIds}
                               onSave={(body) => handleEditComment(c.id, body)}
                               onCancel={() => setEditingCommentId(null)}
                             />
@@ -3551,9 +3755,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
                     tourStep="comment-composer"
                     className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
                     value={commentBody}
-                    onChange={setCommentBody}
+                    onChange={changeComposer}
                     onSubmit={handleComment}
                     members={board.members}
+                    attachments={attachments}
+                    onUploadImage={inlineUploadsOn ? uploadComposerImage : undefined}
+                    {...composerDiscardProps}
+                    onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+                    removedImageIds={removedInlineIds}
                     error={commentError}
                     demoMode={demoMode}
                     demoReason={DEMO_COMMENT_REASON}
@@ -3603,9 +3812,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardFields, card
               idSuffix="pinned"
               compact
               value={commentBody}
-              onChange={setCommentBody}
+              onChange={changeComposer}
               onSubmit={handleComment}
               members={board.members}
+              attachments={attachments}
+              onUploadImage={inlineUploadsOn ? uploadComposerImage : undefined}
+              {...composerDiscardProps}
+              onUploadFiles={inlineUploadsOn ? uploadListed : undefined}
+              removedImageIds={removedInlineIds}
               error={commentError}
               demoMode={demoMode}
               demoReason={DEMO_COMMENT_REASON}

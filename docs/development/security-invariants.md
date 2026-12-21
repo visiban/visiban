@@ -39,7 +39,7 @@ Entry points use file and function names, not line numbers, so the table survive
 **What it doesn't enumerate.**
 
 - Rule 3: the revocation table is a review checklist.
-- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25 and Rule 26: review checklists, pinned by the tests named under each.
+- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25, Rule 26 and Rule 27: review checklists, pinned by the tests named under each.
 - Locking: the concurrent tests for each consume-once path cover it.
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
@@ -299,9 +299,14 @@ Imported history rows (JSON movement `moved_by`, activity `actor`) and imported
 comments (JSON comment `author`, Trello comment authors) aren't resolved at
 all, inside the pool or out of it: each row is recorded under the importer and
 keeps the source's name as text in `imported_from_username` (#1675, #1702),
-which the timeline, comment list, History view and exports display. A new import
-path that writes history rows or comments applies the same rule rather than
-linking them to accounts.
+which the timeline, comment list, History view and exports display. Since 1.3
+(#2897) the same holds for the file rows an import writes: a `CardAttachment`
+from an archive import (`uploaded_by`) and a `CardReference` from a JSON,
+archive or Trello import (`created_by`) are the importer's, with the file's name
+in `imported_from_username`, even when that name matches a visible user (pinned
+by `boards/tests/test_import_user_scope.py` `ImportFileRowsUserScope2897Tests`).
+A new import path that writes history rows, comments, attachments or references
+applies the same rule rather than linking them to accounts.
 
 Card assignees follow a separate scope (#1716). The assignable set for a board is its owner, users with `can_access_all_content`, and members whose resolved role isn't viewer. The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row alone (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member), and a group-inherited role (nearest ancestor group, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable. The effective member set used for notification recipients follows the same ladder, so an out-of-enum row grants no recipient status either. REST card create and update and the MCP `create_card` and `update_card` username lookup all use this set (`_get_assignable_member_ids`); so does Add child's server-chosen assignee (a swimlane's default team, #2211), through `boards/services/swimlane_team.py` `assignable_boards_by_member`, which applies the same ladder per member and re-checks that the member is active and a member of the board. The team is first filtered to people still listed as non-viewers on the parent (lane) board (`listed_team_ids`, the team write's own rule), because a stored team is not rewritten when a member is demoted or loses access without a removal, and because the JSON import (#2761) stores default-team rows for people it matched in the visible-user pool who are not (yet) on the new board; and a request's `expected_assignee_id` that no longer matches the pick creates the child unassigned, never assigned to someone else.
 
@@ -1211,7 +1216,8 @@ comments, import with files) each add a new surface.
 | Surface | Entry point | Enforcement |
 |---|---|---|
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `storage_budget.storage_budget_refusal(board.id, file.size)` after `lock_card_for_write` and `_attachment_quota_error`; a refusal is `400` with `StorageBudgetRefusal.as_body()` |
-| Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Stores no files today: imports create no `CardAttachment` rows. An import that stores files must call the helper per file |
+| Board import with files (archive) | `boards/views/import_export.py` `BoardImportExportMixin._import_archive` / `_import_json`, `boards/services/board_archive.py` | Since #2897: after the per-card quotas, `storage_budget_refusal(board.pk, stored_bytes)` once for the whole archive inside the import's `transaction.atomic()`, then `board_archive.charge_daily_allowance` (per-user rolling 24 h, its own advisory lock); a refusal stores nothing and the files already written are removed in `finally` |
+| Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Store no files: a JSON file's attachment entries without an archive are skipped, CSV and Trello create no `CardAttachment` rows |
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Exempt: site admins only (staff-only, loopback-by-default surface), like the per-card caps (#2007, #2376) |
 | Management commands | `boards/management/commands/seed_demo_data.py`, `benchmark.py` | Exempt: operator-run, no user-supplied bytes |
@@ -1378,6 +1384,40 @@ caller (#1075).
 | MCP | `mcp_server/tools.py` | Not enforced by code today: no preview tool exists, and every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor`, add a test, and update this row |
 
 Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, absent input, no notification, activity or event written, history admin-only, the shared column-rules case table).
+
+## Rule 27: Rich-text link and image rules hold on every writer
+
+*Since 1.3 (#2896, #3268).* A comment stored as `markdown` and every card
+`description` render links and images, so every writer holds them to the same
+rules: a link target is `http`, `https` or `mailto`; an image source is
+`attachment:<id>` naming an inline upload (`source` `description` or `comment`)
+of the same card, or `attachment:missing`; a comment refuses reference-style
+links and definitions, and a description accepts a definition only when its
+target is one a link may have (with no reference-style image beside one), so
+plain bracket text written through the API before 1.3 still saves; a comment
+holds no raw HTML outside code, and a
+description holds none of the tags that link to or load something. A writer
+that brings no files (an import) unmaps every `attachment:<id>` image to
+`attachment:missing`, so an id from another instance never comes to name a
+file uploaded here later. Why it is a rule: the renderer's sanitizer is the
+last line, and each new writer (an import format, an MCP tool) is a way around
+the serializer that the REST rules alone do not cover.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST comment create and edit | `boards/views/cards.py` `CardViewSet.comments`, `comment_detail` | `boards/rich_text.py` `comment_body_errors` (through `CardCommentSerializer.validate` and the edit path); `400` on `body` |
+| REST card create and update | `boards/views/cards.py` `CardViewSet` | `CardSerializer.validate_description` → `rich_text.description_body_errors`; an unchanged description is not re-checked |
+| MCP | `mcp_server/tools.py` `create_card`, `update_card` | The same `CardSerializer`; no MCP tool writes comments today |
+| JSON import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Comments: `rich_text.imported_comment` (unmaps ids; a body that breaks the rules is stored as `plain`). Descriptions: `rich_text.imported_description` (unmaps ids) |
+| CSV import | `boards/views/import_export.py` `BoardImportExportMixin.import_board` | Descriptions: `rich_text.imported_description`; CSV carries no comments |
+| Trello import | `boards/services/trello_import.py` plan builder, `import_trello` | Descriptions: `rich_text.imported_description` before the length cut; attachment links are written as `http(s)` Markdown links only |
+| Card copy and duplicate | None today: no endpoint or MCP tool copies or duplicates a card | A future copy path must not carry `attachment:<id>` images verbatim without this rule's review: an id names a file of the source card, which the renderer and the same-card check do not resolve on the copy |
+
+Imported descriptions are unmapped but not otherwise checked: a link or raw tag
+the description rules refuse is kept as written and left to the renderer's
+sanitizer (`rehype-sanitize` and `richUrlTransform`), as before 1.3.
+
+Tests: `boards/tests/test_comment_body_format.py`, `boards/tests/test_description_rich_rules_3268.py`, `boards/tests/test_import_description_refs_3268.py`.
 
 ## How to add a rule
 

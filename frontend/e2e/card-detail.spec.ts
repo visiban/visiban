@@ -228,6 +228,81 @@ test.describe('card detail', () => {
     await expect(page.locator('[data-move-popover]')).toBeVisible()
   })
 
+  for (const width of [320, 390, 768]) {
+    test(`first screen: Pinned strip and unset-fact buttons fit at ${width}px (#2905)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      const pin = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: `2026-12-0${id}T00:00:00Z`, position: id, created_by: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' })
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/references/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([pin(1, 'A rather long pinned document title for the strip'), pin(2, 'Design'), pin(3, 'Runbook')]) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.locator('[role="dialog"]')
+      await expect(dialog).toBeVisible({ timeout: 5_000 })
+
+      const facts = dialog.getByRole('list', { name: 'Key facts' })
+      await expect(facts.getByRole('button', { name: 'Assign to me' })).toBeVisible()
+      const strip = dialog.getByTestId('card-pinned-strip')
+      await expect(strip).toBeVisible()
+      await expect(strip.getByRole('link')).toHaveCount(2)
+      await expect(strip.getByRole('button', { name: '+1 more in Links and files' })).toBeVisible()
+      // The strip wraps inside the sheet and never overflows its width.
+      const box = await strip.boundingBox()
+      const sheet = await dialog.boundingBox()
+      expect(box && sheet && box.x + box.width <= sheet.x + sheet.width + 1).toBe(true)
+      // Phone touch targets: the "+N more" control is at least 44px tall below 640px.
+      if (width <= 640) {
+        const more = await strip.getByRole('button').boundingBox()
+        expect(more!.height).toBeGreaterThanOrEqual(44)
+      }
+    })
+  }
+
+  test('first screen: opening the Set weight hint does not shrink the body at 320x568 (#2905)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const board = { ...BOARD_FULL, enforce_weight_limits: true, columns: BOARD_FULL.columns.map((c) => ({ ...c, weight_limit: 20 })) } as unknown as typeof BOARD_FULL
+    await routeBoard(page, board)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.locator('[role="dialog"]')
+    await expect(dialog).toBeVisible({ timeout: 5_000 })
+    const panel = dialog.getByRole('tabpanel')
+    const before = (await panel.boundingBox())!
+    await dialog.getByRole('list', { name: 'Key facts' }).getByRole('button', { name: 'Set weight' }).click()
+    // The hint lives inside the scrolling body, so the fixed header (and the body's height) is unchanged.
+    await expect(panel.getByTestId('card-weight-prompt')).toBeVisible()
+    const after = (await panel.boundingBox())!
+    expect(after.height).toBeGreaterThanOrEqual(before.height - 1)
+  })
+
+  test.describe('first screen on a coarse-pointer tablet (#2905)', () => {
+    test.use({ hasTouch: true, isMobile: true })
+    test('first screen: Pinned strip chips and weight hint buttons are 44px at 768px', async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 1024 })
+      const board = { ...BOARD_FULL, enforce_weight_limits: true, columns: BOARD_FULL.columns.map((c) => ({ ...c, weight_limit: 20 })) } as unknown as typeof BOARD_FULL
+      await routeBoard(page, board)
+      const pin = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: `2026-12-0${id}T00:00:00Z`, position: id, created_by: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' })
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/references/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([pin(1, 'Spec'), pin(2, 'Design'), pin(3, 'Runbook')]) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.locator('[role="dialog"]')
+      await expect(dialog).toBeVisible({ timeout: 5_000 })
+      const strip = dialog.getByTestId('card-pinned-strip')
+      await expect(strip.getByRole('link')).toHaveCount(2)
+      for (const target of [...await strip.getByRole('link').all(), strip.getByRole('button', { name: '+1 more in Links and files' })]) {
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+      await dialog.getByRole('list', { name: 'Key facts' }).getByRole('button', { name: 'Set weight' }).click()
+      const prompt = dialog.getByTestId('card-weight-prompt')
+      await expect(prompt).toBeVisible()
+      for (const target of await prompt.getByRole('button').all()) {
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+    })
+  })
+
   test.describe('key facts row on a short window (#1916)', () => {
     // A short window is one whose anchored sheet is about 440px tall. The sheet starts below the board
     // chrome, which grew by tier 2's 49px row with the two-tier toolbar (#2763), so the window that gives
@@ -602,7 +677,7 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
       await box.fill('Ready for review')
       await dialog.getByRole('button', { name: 'Post' }).click()
       await expect(dialog.getByTestId('card-tab-composer-echo')).toContainText('Posted · You, just now')
-      await expect(box).toHaveValue('')
+      await expect(box).toHaveText('')
       expect(posted).toHaveLength(1)
       await expect(cardTab).toHaveAttribute('aria-selected', 'true')
     })
@@ -622,7 +697,7 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await expect(page.locator('[data-move-popover]')).toHaveCount(0)
     await expect(dialog.getByRole('tab', { name: 'Card', exact: true })).toHaveAttribute('aria-selected', 'true')
     expect(page.url()).toBe(urlBefore)
-    await expect(dialog.getByLabel('Add a comment')).toHaveValue('')
+    await expect(dialog.getByLabel('Add a comment')).toHaveText('')
     await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
     await page.keyboard.press('v')
     await expect(page.locator('[data-move-popover]')).toBeVisible()

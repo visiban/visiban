@@ -14,7 +14,7 @@ metadata:
     default of 1m it 413s every upload above 1 MB against an application cap ten
     times that. See visiban.transportBodyLimitMB in _helpers.tpl.
     */}}
-    nginx.ingress.kubernetes.io/proxy-body-size: {{ printf "%sm" (include "visiban.transportBodyLimitMB" .) | quote }}
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ printf "%sm" (include "visiban.archiveBodyLimitMB" .) | quote }}
     {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

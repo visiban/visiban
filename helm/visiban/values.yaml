@@ -186,6 +186,16 @@ backend:
     # maxUploadSizeBytes is larger. Wired to IMPORT_MAX_SIZE_BYTES. The transport limits
     # are derived from the LARGER of this and maxUploadSizeBytes.
     importMaxSizeBytes: 26214400
+    # Board import with files, a .zip (#2897, new in 1.3). Wired to
+    # IMPORT_ARCHIVE_MAX_BYTES, IMPORT_ARCHIVE_MAX_ENTRIES and
+    # IMPORT_USER_DAILY_BYTES. The backend clamps the first two to hard ceilings
+    # (256 MiB, 5,000 entries) that no value can raise. The import path's body
+    # limit (frontend nginx and ingress proxy-body-size) is derived from
+    # importArchiveMaxBytes; see visiban.archiveBodyLimitMB. importUserDailyBytes
+    # is a per-user rolling 24-hour allowance of imported file bytes; 0 = off.
+    importArchiveMaxBytes: 268435456
+    importArchiveMaxEntries: 5000
+    importUserDailyBytes: 1073741824
     # Per-card attachment quotas and the upload rate limit (#2007, new in 1.3).
     # Wired to ATTACHMENT_MAX_PER_CARD, ATTACHMENT_MAX_BYTES_PER_CARD and
     # ATTACHMENT_THROTTLE_UPLOAD_RATE. 0 turns a quota off; an empty rate keeps

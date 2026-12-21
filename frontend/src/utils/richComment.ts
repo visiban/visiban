@@ -16,3 +16,16 @@ export function richUrlTransform(url: string, key: string): string {
   if (key === "href") return LINK_SCHEME.test(url) ? defaultUrlTransform(url) : "";
   return "";
 }
+
+/**
+ * A `plain` comment body as Markdown that shows the same text (#3268): every character Markdown
+ * would read is escaped and each line is its own paragraph, so `*x*`, `# x` and `1.` stay literal
+ * when a plain comment is opened in the rich editor. Mentions survive: the server undoes the
+ * backslash escapes before matching `@name`.
+ */
+export function plainToMarkdown(body: string): string {
+  return body
+    .split(/\r\n?|\n/)
+    .map((line) => line.replace(/[\\`*_{}[\]()#+\-.!<>|~]/g, "\\$&"))
+    .join("\n\n");
+}

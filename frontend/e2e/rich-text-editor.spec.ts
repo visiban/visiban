@@ -121,7 +121,8 @@ async function openDescriptionEditor(page: Page) {
   // in the Tiptap editor.
   await dialog.getByText(CARD.description).click()
 
-  const editor = dialog.locator('div[contenteditable="true"]')
+  // The comment composer is a rich editor too since #3268: take the description's.
+  const editor = dialog.getByRole('region', { name: 'About' }).locator('div[contenteditable="true"]')
   await expect(editor).toBeVisible({ timeout: 5_000 })
   return { dialog, editor }
 }
@@ -278,8 +279,10 @@ test.describe('rich text editor', () => {
 
     await editor.click()
     await page.keyboard.press(END_OF_LINE)
-    // Room above the text, so the panel can scroll the caret's line down.
-    await page.addStyleTag({ content: '.ProseMirror { padding-top: 1000px !important; }' })
+    // Room above the text, so the panel can scroll the caret's line down. On the
+    // description editor only: the comment composer is a ProseMirror editor too
+    // since #3268, and padding it as well moves the panel's scroll range.
+    await editor.evaluate((el) => (el as HTMLElement).style.setProperty('padding-top', '1000px', 'important'))
     await page.keyboard.type(' @test')
 
     const popup = page.getByTestId('mention-popup')
@@ -333,7 +336,7 @@ test.describe('rich text editor', () => {
     await routeBoard(page, { ...BOARD_FULL, members: members as unknown as typeof BOARD_FULL.members })
     await routeCardWithPatchCapture(page, {})
     const { editor } = await openDescriptionEditor(page)
-    const pm = page.locator('.ProseMirror')
+    const pm = editor
     await expect(pm).toHaveAttribute('role', 'textbox')
 
     await editor.click()

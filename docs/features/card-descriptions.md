@@ -102,6 +102,8 @@ Type `@` plus a username or display name to mention a board member. An autocompl
 
 Outside edit mode, the description renders bold, italic, headings, lists, code, code blocks, blockquotes, and links.
 
+<span class="vb-version" title="Changed in 1.3">1.3+</span> Links in a description open only `http`, `https` and `mailto` addresses, and an image in a description can only show a file attached to the same card. Saving a description with any other kind of link or image shows the reason and keeps your draft. A description saved before 1.3 still shows as before and still saves when you edit the card's other fields.
+
 ## Permissions
 
 | Role | Can view | Can edit |

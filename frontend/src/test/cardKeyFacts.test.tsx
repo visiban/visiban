@@ -3,7 +3,10 @@ import { render, screen, waitFor, within, fireEvent, act } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import CardDetail from '../components/Card/CardDetail'
 import CardKeyFacts from '../components/Card/CardKeyFacts'
-import { buildKeyFacts } from '../utils/cardKeyFacts'
+import CardPinnedStrip from '../components/Card/CardPinnedStrip'
+import { fileHref } from '../components/Card/linksAndFilesItems'
+import type { LinkItem } from '../components/Card/linksAndFilesItems'
+import { buildKeyFacts, suggestedWeight, weightIsUnset } from '../utils/cardKeyFacts'
 import { dimensionsNeedingAttention } from '../utils/dimensionChips'
 import { setInstanceTimezone, instanceTimezone } from '../utils/instanceTimezone'
 import { todayInTimezone } from '../utils/date'
@@ -49,11 +52,25 @@ vi.mock('../components/Card/MentionTextarea', () => ({
     <textarea data-testid="mention-textarea" className={className} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }))
+// The rich comment editor (#3268) as the plain stand-in the composer tests were written against;
+// unmocked it imports named exports this file's RichTextEditor mock does not define.
+vi.mock('../components/Card/RichCommentEditor', () => ({
+  default: ({ value, onChange, placeholder, ariaLabel, className }: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string; className?: string }) => (
+    <textarea
+      data-testid="mention-textarea"
+      aria-label={ariaLabel}
+      className={className}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+    />
+  ),
+}))
 vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
 }))
 
-import { getCardAttachments, deleteCardAttachment, getCardComments, updateCard, addCardComment } from '../api/cards'
+import { getCardAttachments, deleteCardAttachment, getCardComments, updateCard, addCardComment, getCardReferences } from '../api/cards'
 
 const alex: User = {
   id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
@@ -373,9 +390,11 @@ describe('CardDetail key facts (#1916)', () => {
   const richBoard = (overrides: Partial<BoardFull> = {}) => makeBoard({ custom_field_definitions: [dealField], ...overrides })
   const facts = () => screen.getByRole('list', { name: 'Key facts' })
 
-  it('renders only the column fact for a bare card', () => {
+  it('renders the column fact and the unset owner and due date for a bare card', () => {
     render(<CardDetail {...baseProps()} onMoveCard={vi.fn()} />)
-    expect(within(facts()).getAllByRole('listitem')).toHaveLength(1)
+    // #2905: an unset owner and due date read as set buttons for an editor, never as nothing.
+    expect(within(facts()).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(facts()).getByRole('button', { name: 'Add due date' })).toBeInTheDocument()
     expect(within(facts()).getByRole('button', { name: /^Move card: in Review/ })).toBeInTheDocument()
   })
 
@@ -827,5 +846,259 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
     renderCard({ board: board('member') })
     expect(screen.queryByTestId('card-tab-composer')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('mention-textarea')).toHaveLength(1)
+  })
+})
+
+// #2905 W1: the first screen's Weight and Priority facts, empty-fact buttons and the Pinned strip.
+describe('first-screen facts and Pinned strip (#2905)', () => {
+  const limited = (over: Partial<BoardFull> = {}) => makeBoard({
+    enforce_weight_limits: true,
+    columns: [
+      { id: 10, uid: 'coluid000001', name: 'Review', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: 20, allow_card_creation: true, is_done: false, policy: null },
+      { id: 11, uid: 'coluid000002', name: 'Done', position: 1, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: true, policy: null },
+    ],
+    ...over,
+  })
+  const build = (card: Card, board: BoardFull, extra: Partial<Parameters<typeof buildKeyFacts>[0]> = {}) =>
+    buildKeyFacts({ card, board, userTimezone: 'UTC', userDateFormat: 'MM/DD/YYYY', ...extra })
+
+  it('shows Weight only with an active weight limit, and Priority only when chosen', () => {
+    const card = makeCard({ weight: 5, priority: 'high' })
+    expect(build(card, makeBoard()).map((f) => f.key)).toEqual(['column', 'priority'])
+    const withLimit = build(card, limited(), { weightLimitActive: true })
+    expect(withLimit.map((f) => f.key)).toEqual(['column', 'weight', 'priority'])
+    expect(withLimit[1]).toMatchObject({ text: 'Weight 5', label: 'Weight: 5. Go to Weight', target: 'weight' })
+    expect(withLimit[2]).toMatchObject({ text: 'Priority High', tone: 'warning', target: 'priority' })
+    expect(build(makeCard({ priority: 'urgent' }), makeBoard()).find((f) => f.key === 'priority')?.tone).toBe('danger')
+  })
+
+  it('leaves Weight and Priority out when their board switches are off', () => {
+    const board = limited({ card_sections: { priority: false, due_date: true, weight: false, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true } })
+    const keys = build(makeCard({ weight: 5, priority: 'high' }), board, { weightLimitActive: true }).map((f) => f.key)
+    expect(keys).toEqual(['column'])
+  })
+
+  it('gives editors dashed set buttons for an unset owner, due date and weight', () => {
+    const facts = build(makeCard(), limited(), { weightLimitActive: true, emptyFor: 'editor', canAssignToMe: true })
+    expect(facts.map((f) => [f.key, f.text, f.empty])).toEqual([
+      ['column', 'Review', undefined],
+      ['assignee', 'Assign to me', 'assign-me'],
+      ['due', 'Add due date', 'add-due'],
+      ['weight', 'Set weight', 'set-weight'],
+    ])
+  })
+
+  it('does not offer Assign to me to an editor who cannot be assigned, and shows Not set to viewers', () => {
+    const editor = build(makeCard(), limited(), { weightLimitActive: true, emptyFor: 'editor', canAssignToMe: false })
+    expect(editor.find((f) => f.key === 'assignee')).toMatchObject({ text: 'Owner not set' })
+    expect(editor.find((f) => f.key === 'assignee')?.empty).toBeUndefined()
+    const viewer = build(makeCard(), limited(), { weightLimitActive: true, emptyFor: 'viewer', canAssignToMe: true })
+    expect(viewer.map((f) => f.text)).toEqual(['Review', 'Owner not set', 'Due date not set', 'Weight not set'])
+    expect(viewer.every((f) => f.empty === undefined)).toBe(true)
+  })
+
+  it('suggests the most common chosen weight, ignoring the default and archived cards', () => {
+    const c = (weight: number, archived_at: string | null = null) => makeCard({ weight, archived_at })
+    expect(suggestedWeight([c(1), c(1), c(3), c(5), c(5), c(2, 'x'), c(2, 'x'), c(2, 'x')])).toBe(5)
+    expect(suggestedWeight([c(3), c(5)])).toBe(3)
+    expect(suggestedWeight([c(1)])).toBeNull()
+    expect(weightIsUnset({ weight: 1 })).toBe(true)
+    expect(weightIsUnset({ weight: 2 })).toBe(false)
+  })
+
+  describe('in the sheet', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      rememberCardDetailTab('details')
+      Element.prototype.scrollIntoView = vi.fn() as unknown as typeof Element.prototype.scrollIntoView
+    })
+    const props = (card: Card, board: BoardFull) => ({ card, board, currentUser: alex, onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn() })
+
+    it('Assign to me saves the viewer as assignee', async () => {
+      vi.mocked(updateCard).mockResolvedValue(makeCard({ assignee: alex, version: 2 }))
+      render(<CardDetail {...props(makeCard(), makeBoard())} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' }))
+      await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, expect.objectContaining({ assignee_id: 7 })))
+    })
+
+    it('Set weight opens the hint with the stage usage and a Suggested chip that saves only when pressed', async () => {
+      vi.mocked(updateCard).mockResolvedValue(makeCard({ weight: 3, version: 2 }))
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 }), makeCard({ id: 4, weight: 8 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other }))} />)
+      const btn = within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' })
+      expect(btn).toHaveAttribute('aria-expanded', 'false')
+      await userEvent.click(btn)
+      const prompt = screen.getByTestId('card-weight-prompt')
+      // This card's own weight (1) counts, as the column header and placementVerdict count it.
+      expect(prompt).toHaveTextContent('Review counts weight toward its limit (15 of 20 used).')
+      expect(prompt.contains(document.activeElement)).toBe(true)
+      expect(updateCard).not.toHaveBeenCalled()
+      await userEvent.click(within(prompt).getByRole('button', { name: /Suggested 3/ }))
+      await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 1, expect.objectContaining({ weight: 3 })))
+      expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('a refused Suggested save keeps the hint open and shows the limit reason in it', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce({ response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'Review', current_weight: 18, weight_limit: 20, card_weight: 3 } } })
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 }), makeCard({ id: 4, weight: 8 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other }))} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: /Suggested 3/ }))
+      const err = await screen.findByTestId('card-weight-prompt-error')
+      expect(err).toHaveTextContent(/Weight limit reached/)
+      expect(screen.getByTestId('card-weight-prompt')).toBeInTheDocument()
+    })
+
+    it('Escape closes only the weight hint, not the sheet', async () => {
+      const p = props(makeCard(), limited())
+      render(<CardDetail {...p} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      expect(p.onClose).not.toHaveBeenCalled()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('Assign to me and Suggested hand focus to the fact that replaces the button', async () => {
+      vi.mocked(updateCard)
+        .mockResolvedValueOnce(makeCard({ assignee: alex, version: 2 }))
+        .mockResolvedValueOnce(makeCard({ assignee: alex, weight: 3, version: 3 }))
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other }))} />)
+      const list = () => screen.getByRole('list', { name: 'Key facts' })
+      await userEvent.click(within(list()).getByRole('button', { name: 'Assign to me' }))
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="assignee"]')).not.toBeNull())
+      await userEvent.click(within(list()).getByRole('button', { name: 'Set weight' }))
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: /Suggested 3/ }))
+      await waitFor(() => expect(within(list()).getByRole('button', { name: /Weight: 3/ })).toBeInTheDocument())
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('a failed Assign to me says so and keeps the button', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce(new Error('boom'))
+      render(<CardDetail {...props(makeCard(), limited())} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't assign you.")
+      expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' })).toBeInTheDocument()
+    })
+
+    it('Set weight from another tab switches to the Card tab, scrolls the hint into view and focuses it', async () => {
+      render(<CardDetail {...props(makeCard(), limited())} />)
+      await userEvent.click(screen.getByRole('tab', { name: /^Comments and history/ }))
+      vi.mocked(Element.prototype.scrollIntoView).mockClear()
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
+      const prompt = await screen.findByTestId('card-weight-prompt')
+      await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true))
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(prompt)
+    })
+
+    it('names no column limit when only a lane weight limit is enforced', async () => {
+      const board = limited({
+        enforce_weight_limits: false,
+        swimlanes: [{ ...makeBoard().swimlanes[0], weight_limit: 10, limit_enforcement: 'block' }],
+      })
+      render(<CardDetail {...props(makeCard(), board)} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      const prompt = screen.getByTestId('card-weight-prompt')
+      expect(prompt).toHaveTextContent('How big this is compared with other cards.')
+      expect(prompt).not.toHaveTextContent(/counts weight toward its limit/)
+    })
+
+    it('the Priority and Weight facts jump to their sections', async () => {
+      const card = makeCard({ weight: 5, priority: 'high' })
+      render(<CardDetail {...props(card, limited())} />)
+      const list = screen.getByRole('list', { name: 'Key facts' })
+      await userEvent.click(within(list).getByRole('button', { name: /Go to Priority/ }))
+      await waitFor(() => expect((document.querySelector('[data-fact-section="priority"]') as HTMLElement).contains(document.activeElement)).toBe(true))
+      await userEvent.click(within(list).getByRole('button', { name: /Go to Weight/ }))
+      await waitFor(() => expect((document.querySelector('[data-fact-section="weight"]') as HTMLElement).contains(document.activeElement)).toBe(true))
+    })
+
+    it('Choose weight closes the hint and jumps to the Weight field; Close just closes it', async () => {
+      render(<CardDetail {...props(makeCard(), limited())} />)
+      const open = () => userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await open()
+      expect(within(screen.getByTestId('card-weight-prompt')).queryByRole('button', { name: /Suggested/ })).toBeNull()
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+      await open()
+      await userEvent.click(screen.getByRole('button', { name: 'Choose weight' }))
+      expect(screen.queryByTestId('card-weight-prompt')).toBeNull()
+      const section = document.querySelector('[data-fact-section="weight"]') as HTMLElement
+      await waitFor(() => expect(section.contains(document.activeElement)).toBe(true))
+    })
+
+    it('shows a viewer plain Not set facts and no set buttons', () => {
+      render(<CardDetail {...props(makeCard(), limited({ current_user_role: 'viewer' }))} />)
+      const list = screen.getByRole('list', { name: 'Key facts' })
+      expect(within(list).queryByRole('button', { name: 'Assign to me' })).toBeNull()
+      expect(within(list).queryByRole('button', { name: 'Set weight' })).toBeNull()
+      expect(within(list).getByText('Owner not set')).toBeInTheDocument()
+      expect(within(list).getByText('Weight not set')).toBeInTheDocument()
+    })
+
+    it('renders the Pinned strip from the one Links and files read, only when something is pinned', async () => {
+      const pin = (id: number, title: string) => ({ id, url: `https://example.com/${id}`, title, description: '', pinned_at: `2026-12-0${id}T00:00:00Z`, position: id, created_by: null, created_at: '', updated_at: '' })
+      vi.mocked(getCardReferences).mockResolvedValue([pin(1, 'Spec'), pin(2, 'Design'), pin(3, 'Runbook'), { ...pin(4, 'Loose'), pinned_at: null }] as never)
+      render(<CardDetail {...props(makeCard(), makeBoard())} />)
+      const strip = await screen.findByTestId('card-pinned-strip')
+      expect(within(strip).getByRole('link', { name: /Spec/ })).toHaveAttribute('href', 'https://example.com/1')
+      expect(within(strip).getByRole('link', { name: /Design/ })).toBeInTheDocument()
+      expect(within(strip).queryByText('Runbook')).toBeNull()
+      expect(within(strip).queryByText('Loose')).toBeNull()
+      expect(getCardReferences).toHaveBeenCalledTimes(1)
+      await userEvent.click(within(strip).getByRole('button', { name: '+1 more in Links and files' }))
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.some((el) => (el as HTMLElement).matches?.('[data-card-section="links"]'))).toBe(true)
+      // Like a key-fact jump, focus moves to the target section.
+      expect(document.activeElement?.closest('[data-card-section="links"]')).not.toBeNull()
+    })
+
+    it('renders no Pinned strip when nothing is pinned', async () => {
+      vi.mocked(getCardReferences).mockResolvedValue([])
+      render(<CardDetail {...props(makeCard(), makeBoard())} />)
+      await waitFor(() => expect(getCardReferences).toHaveBeenCalled())
+      expect(screen.queryByTestId('card-pinned-strip')).toBeNull()
+    })
+  })
+})
+
+describe('CardPinnedStrip (#2905)', () => {
+  const refItem = (key: string, url: string): LinkItem => ({
+    key, type: 'reference',
+    ref: { id: 1, url, title: `T-${key}`, description: '', pinned_at: '2026-12-01T00:00:00Z', position: 0, created_by: null, created_at: '', updated_at: '' } as never,
+  })
+
+  it('renders nothing for null or an empty list', () => {
+    const { container, rerender } = render(<CardPinnedStrip pinned={null} onMore={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
+    rerender(<CardPinnedStrip pinned={[]} onMore={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows plain text, not a link, for a URL that is not http(s)', () => {
+    render(<CardPinnedStrip pinned={[refItem('r1', 'javascript:alert(1)')]} onMore={vi.fn()} />)
+    expect(screen.getByText('T-r1')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('links an attachment by its file URL and a pull request by its URL', () => {
+    const attFile = { id: 9, filename: 'spec.pdf', title: 'Spec PDF', content_type: 'application/pdf', pinned_at: '2026-12-01T00:00:00Z' }
+    const att = { key: 'a1', type: 'attachment', att: attFile } as never as LinkItem
+    const ext = { key: 'e1', type: 'pull_request', ext: { id: 3, url: 'https://git.test/pr/3', title: 'PR three', pinned_at: '2026-12-01T00:00:00Z' } } as never as LinkItem
+    render(<CardPinnedStrip pinned={[att, ext]} onMore={vi.fn()} />)
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0].getAttribute('href')).toBe(fileHref(attFile as never))
+    expect(links[1]).toHaveAttribute('href', 'https://git.test/pr/3')
+  })
+
+  it('shows two items and no "more" button when exactly two are pinned', () => {
+    render(<CardPinnedStrip pinned={[refItem('r1', 'https://a.test/1'), refItem('r2', 'https://a.test/2')]} onMore={vi.fn()} />)
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

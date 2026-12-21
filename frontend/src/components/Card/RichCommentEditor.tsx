@@ -1,0 +1,320 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { useEditor, EditorContent, Extension, Node, mergeAttributes } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Placeholder } from "@tiptap/extensions";
+import { Markdown } from "tiptap-markdown";
+import type { CardAttachment, EffectiveBoardMember } from "../../types";
+import { buildMentionExtension, mentionSuggestionKey } from "./RichTextEditor";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { ATTACHMENT_SRC } from "../../utils/richComment";
+import { isImeComposing } from "../../utils/imeComposition";
+
+/**
+ * The rich comment editor (#2896, #3268): the composer and the edit form. Markdown out, with
+ * mentions (the description editor's autocomplete), links typed through the Link button (no
+ * autolinking, so text that looks like a URL stays text) and inline images that are card
+ * attachments, stored as `![alt](attachment:<id>)`.
+ *
+ * The paste parser holds the renderer's rules (threat model on #2887, item 3): an image is only
+ * kept when its source is `attachment:<id>`, so a pasted web page's `<img>` is dropped, and a link
+ * keeps its mark only for http, https and mailto.
+ */
+
+const LINK_SCHEME = /^(https?:|mailto:)/i;
+
+// eslint-disable-next-line react-refresh/only-export-components -- the link rule sits with the editor it governs; tests import it
+export function isAllowedLink(url: string): boolean {
+  return LINK_SCHEME.test(url.trim());
+}
+
+/** What the editor's image nodes show: the attachment's URL, or nothing until it is known. */
+export type ResolveAttachment = (src: string) => CardAttachment | undefined;
+
+/** `![alt](attachment:<id>)` as an inline node. Its node view shows the resolved file. */
+export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttachment } }>({
+  name: "image",
+  inline: true,
+  group: "inline",
+  // One unit: arrow keys select it whole (a visible ring), Backspace or Delete removes it (#3268).
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addOptions() {
+    return { resolveRef: { current: () => undefined } };
+  },
+  addAttributes() {
+    return { src: { default: null }, alt: { default: null } };
+  },
+  parseHTML() {
+    return [{
+      tag: "img[src]",
+      // The paste filter: anything but an attachment reference is not an image here.
+      getAttrs: (el) => (ATTACHMENT_SRC.test((el as HTMLElement).getAttribute("src") ?? "") ? null : false),
+    }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["img", mergeAttributes(HTMLAttributes)];
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("span");
+      // ProseMirror adds `ProseMirror-selectednode` when the image is selected: a ring shows it.
+      dom.className =
+        "inline-block align-middle h-24 max-w-[200px] mx-0.5 rounded [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-primary-emphasis";
+      dom.dataset.inlineImageEditor = String(node.attrs.src);
+      const att = this.options.resolveRef.current(String(node.attrs.src));
+      // A name for screen readers, which read the selected node by it.
+      dom.setAttribute("role", "img");
+      dom.setAttribute("aria-label", `Image: ${att ? att.title || att.filename : node.attrs.alt || "not found"}`);
+      if (att) {
+        const img = document.createElement("img");
+        img.src = att.url;
+        img.alt = node.attrs.alt || att.title || att.filename;
+        img.className = "h-full w-auto rounded border border-line object-contain";
+        img.setAttribute("aria-hidden", "true");
+        dom.appendChild(img);
+      } else {
+        dom.className += " rounded border border-dashed border-line-strong px-2 text-xs text-fg-muted break-words overflow-hidden";
+        dom.textContent = node.attrs.alt || "Image";
+      }
+      return { dom };
+    };
+  },
+});
+
+interface Props {
+  value: string;
+  onChange: (markdown: string) => void;
+  /** Enter (without Shift) calls this; Shift+Enter is a line break. */
+  onSubmit?: () => void;
+  onEscape?: () => void;
+  members?: EffectiveBoardMember[];
+  ariaLabel: string;
+  placeholder?: string;
+  attachments?: CardAttachment[];
+  /** Uploads one pasted, dropped or chosen image as an inline file; null when it was refused. */
+  onUploadImage?: (file: File) => Promise<CardAttachment | null>;
+  /** Files that are not images: added to Links and files, not inline. */
+  onUploadFiles?: (files: File[]) => void;
+  /** The public demo: no Link or Image buttons (links and images are refused there). */
+  demoMode?: boolean;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
+  removedIds?: ReadonlySet<number>;
+  autoFocus?: boolean;
+  className?: string;
+  /**
+   * The Card tab's pinned composer: Link and Image sit beside the editor instead of in a row under
+   * it, so on a short coarse-pointer sheet (844x390) the pinned box stays one row tall and does not
+   * cover the card body (a 44px toolbar row more than doubled it).
+   */
+  compact?: boolean;
+}
+
+const BUTTON =
+  "inline-flex items-center justify-center w-7 h-7 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
+
+export default function RichCommentEditor({
+  value, onChange, onSubmit, onEscape, members, ariaLabel, placeholder = "", attachments = [],
+  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds, compact = false,
+}: Props) {
+  const membersRef = useRef(members);
+  membersRef.current = members;
+  const mentionJustClosedRef = useRef(false);
+  // Uploaded in this editor but maybe not in `attachments` yet (the list refetches after).
+  const knownRef = useRef(new Map<number, CardAttachment>());
+  const resolveRef = useRef<ResolveAttachment>(() => undefined);
+  resolveRef.current = (src) => {
+    const m = ATTACHMENT_SRC.exec(src);
+    if (!m || m[1] === "missing") return undefined;
+    const id = Number(m[1]);
+    if (removedIds?.has(id)) return undefined;
+    return attachments.find((a) => a.id === id) ?? knownRef.current.get(id);
+  };
+  const submitRef = useRef(onSubmit);
+  submitRef.current = onSubmit;
+  // Escape that just closed the @-mention list is that list's alone: it must not also close the
+  // sheet (priority 43, the mention popup's tier in useEscapeStack; the editor's own keymap runs
+  // first, on the element, and sets the flag).
+  useEscapeStack(() => {
+    if (!mentionJustClosedRef.current) return false;
+  }, 43);
+  const escapeRef = useRef(onEscape);
+  escapeRef.current = onEscape;
+  const uploadRef = useRef({ onUploadImage, onUploadFiles });
+  uploadRef.current = { onUploadImage, onUploadFiles };
+  // The last Markdown this editor emitted: an outside `value` that differs (the other composer
+  // instance typed, or a post cleared the draft) replaces the content.
+  const emittedRef = useRef(value);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  // Shown after Apply, not while the address is still being typed (#3268 ux-review).
+  const [linkError, setLinkError] = useState(false);
+  const linkErrorId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const insertFiles = (files: File[]): boolean => {
+    const { onUploadImage: upImage, onUploadFiles: upFiles } = uploadRef.current;
+    if (!files.length || !upImage) return false;
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    const others = files.filter((f) => !f.type.startsWith("image/"));
+    if (others.length) upFiles?.(others);
+    for (const file of images) {
+      void upImage(file).then((att) => {
+        if (!att || !editor || editor.isDestroyed) return;
+        knownRef.current.set(att.id, att);
+        editor.chain().focus().insertContent({ type: "image", attrs: { src: `attachment:${att.id}`, alt: att.title || att.filename } }).run();
+      });
+    }
+    return true;
+  };
+  const insertFilesRef = useRef(insertFiles);
+  insertFilesRef.current = insertFiles;
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        underline: false,
+        // No autolink: a URL typed or pasted as text stays text; links come from the Link button.
+        link: { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
+      }),
+      Placeholder.configure({ placeholder }),
+      Markdown.configure({ html: false, transformPastedText: true, transformCopiedText: false }),
+      buildMentionExtension(membersRef, placeholder, mentionJustClosedRef),
+      AttachmentImage.configure({ resolveRef }),
+      // Above the core keymap, so Enter posts instead of starting a paragraph; while the mention
+      // list is open, Enter is left to it and picks a person.
+      Extension.create({
+        name: "commentKeys",
+        priority: 1000,
+        addKeyboardShortcuts() {
+          return {
+            Enter: ({ editor: ed }) => {
+              if (!submitRef.current || mentionSuggestionKey.getState(ed.state)?.active) return false;
+              submitRef.current();
+              return true;
+            },
+            Escape: () => {
+              if (mentionJustClosedRef.current || !escapeRef.current) return false;
+              escapeRef.current();
+              return true;
+            },
+          };
+        },
+      }),
+    ],
+    content: value,
+    editorProps: {
+      attributes: {
+        role: "textbox",
+        "aria-label": ariaLabel,
+        "aria-multiline": "true",
+        class: "prose prose-sm max-w-none min-h-[2.25rem] px-3 py-1.5 text-sm text-fg-secondary focus:outline-none break-words",
+      },
+      handlePaste: (_view, event) => insertFilesRef.current(Array.from(event.clipboardData?.files ?? [])),
+      // Returning true prevents the default, which tells the sheet's drop handler not to add them too.
+      handleDrop: (_view, event) => insertFilesRef.current(Array.from((event as DragEvent).dataTransfer?.files ?? [])),
+      handleKeyDown: (_view, event) => isImeComposing(event),
+    },
+    onUpdate: ({ editor: ed }) => {
+      const md: string = ed.storage.markdown?.getMarkdown() ?? "";
+      emittedRef.current = md;
+      onChange(md);
+    },
+    autofocus: autoFocus ? "end" : false,
+  });
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || value === emittedRef.current) return;
+    emittedRef.current = value;
+    editor.commands.setContent(value, { emitUpdate: false });
+  }, [editor, value]);
+
+  // Undo on an inline upload deletes the file (#3268): its image leaves the draft too, so the
+  // draft never shows a broken image and Post is not refused for a file that no longer exists.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !removedIds?.size) return;
+    for (const id of removedIds) knownRef.current.delete(id);
+    const ranges: Array<[number, number]> = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "image") return;
+      const m = ATTACHMENT_SRC.exec(String(node.attrs.src));
+      if (m && removedIds.has(Number(m[1]))) ranges.push([pos, pos + node.nodeSize]);
+    });
+    if (!ranges.length) return;
+    const tr = editor.state.tr;
+    for (const [from, to] of ranges.reverse()) tr.delete(from, to);
+    editor.view.dispatch(tr);
+  }, [editor, removedIds]);
+
+  const applyLink = () => {
+    const url = linkUrl.trim();
+    if (!isAllowedLink(url)) {
+      setLinkError(true);
+      return;
+    }
+    if (editor) {
+      const chain = editor.chain().focus();
+      if (editor.state.selection.empty) {
+        chain.insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
+      } else {
+        chain.extendMarkRange("link").setLink({ href: url }).run();
+      }
+    }
+    setLinkOpen(false);
+    setLinkUrl("");
+    setLinkError(false);
+  };
+
+  return (
+    <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${compact ? "flex flex-wrap items-center" : ""} ${className}`} data-rich-comment-editor="">
+      <div className={compact ? "min-w-0 flex-1 basis-32" : undefined}>
+        <EditorContent editor={editor} />
+      </div>
+      {!demoMode && (
+        <div className={compact ? "contents" : "flex items-center gap-1 border-t border-line px-1 py-0.5"}>
+          <button type="button" aria-label="Insert link" title="Insert link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-.9.9M11.5 8.5a3 3 0 00-4.2 0L4.7 11.1a3 3 0 004.2 4.2l.9-.9" /></svg>
+          </button>
+          {onUploadImage && (
+            <button type="button" aria-label="Insert image" title="Insert image" className={BUTTON} onClick={() => fileInputRef.current?.click()}>
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="3" y="4" width="14" height="12" rx="1.5" /><circle cx="7.5" cy="8.5" r="1.3" /><path d="M3.5 14l4-4 3 3 2-2 4 4" /></svg>
+            </button>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            data-testid="rich-comment-image-input"
+            onChange={(e) => {
+              insertFiles(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+          />
+          {linkOpen && (
+            <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-1 ${compact ? "order-last basis-full border-t border-line px-1 py-0.5" : ""}`}>
+              <input
+                type="url"
+                autoFocus
+                aria-label="Link address"
+                aria-invalid={linkError || undefined}
+                aria-describedby={linkError ? linkErrorId : undefined}
+                placeholder="https://"
+                value={linkUrl}
+                onChange={(e) => { setLinkUrl(e.target.value); setLinkError(false); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+                  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setLinkOpen(false); editor?.commands.focus(); }
+                }}
+                className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              />
+              <button type="button" onClick={applyLink} disabled={linkUrl.trim() === ""} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:bg-surface-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Apply</button>
+              {linkError && <span id={linkErrorId} role="alert" className="text-xs text-danger">Links must start with http://, https:// or mailto:</span>}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -38,6 +38,8 @@ The dump is **plain SQL**, so it restores with `psql`, not `pg_restore`. Compose
 
 **Permissions:** sets are created `0700` and their files `0600`. They hold every board, card and attachment. No password is printed or logged.
 
+**A board export is not a backup of the install.** An [export with files](../features/export-import.md#export-with-files) (1.3+) moves one board, with its attachments, to another instance; it is imported as a new board, under the importer's name, with new ids. It leaves out members' accounts, other boards and site settings. Use the backup sets on this page to recover an install, and an export with files to copy or hand over a single board.
+
 **Watch out: restore only sets you made.** A dump is SQL run as the database owner, so a set from an unknown source can run commands on the database server. The checksums prove a set is intact, not where it came from. If you need that proof, keep each set's `SHA256SUMS` somewhere the backups are not.
 
 ## Cadence and off-host copies

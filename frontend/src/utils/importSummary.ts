@@ -1,4 +1,5 @@
 import type { ImportSummary } from "../types";
+import { NOT_INCLUDED_COPY } from "./richComment";
 
 /** How long the post-import notice stays before dismissing itself. */
 export const IMPORT_SKIPPED_TOAST_MS = 8000;
@@ -43,9 +44,13 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
       ? "1 assignee didn't match a user and was left unassigned."
       : `${unmatched} assignees didn't match a user and were left unassigned.`
     : null;
-  if (parts.length === 0 && !assigneeSentence) return null;
+  const filesSentences = skippedFilesSentences(summary);
+  if (parts.length === 0 && !assigneeSentence && filesSentences.length === 0) return null;
   const sentences = ["Board imported."];
   if (assigneeSentence) sentences.push(assigneeSentence);
+  // Files the file listed but did not carry (#2897) get their own sentence for
+  // the same reason: nothing was opted out, and it must not fold into "and N more".
+  sentences.push(...filesSentences);
   if (parts.length > 0) {
     const listed = parts.slice(0, MAX_LISTED);
     const rest = parts.length - listed.length;
@@ -53,6 +58,49 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
     sentences.push(`Skipped: ${listed.join(", ")}.`);
   }
   return sentences.join(" ");
+}
+
+/**
+ * The files and references an import could not keep (#2897), from
+ * `import_summary.files`; 0 from servers and imports without the block.
+ */
+export function skippedFiles(
+  summary: ImportSummary | null | undefined,
+): { files: number; unsupported: number; references: number } {
+  const files = summary?.files;
+  return {
+    files: files?.skipped ?? 0,
+    unsupported: files?.unsupported ?? 0,
+    references: files?.references_skipped ?? 0,
+  };
+}
+
+/**
+ * "3 files were not in this export; their places show “File not included”.",
+ * "2 files had a type that cannot be imported; their places show “File not
+ * included”." and "1 link was left out.", only for non-zero counts. Files not
+ * in the export and files of a type that cannot be imported are separate
+ * sentences: the fix for each differs.
+ */
+function skippedFilesSentences(summary: ImportSummary | null | undefined): string[] {
+  const { files, unsupported, references } = skippedFiles(summary);
+  const out: string[] = [];
+  if (files > 0) {
+    out.push(files === 1
+      ? `1 file was not in this export; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
+      : `${files} files were not in this export; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);
+  }
+  if (unsupported > 0) {
+    out.push(unsupported === 1
+      ? `1 file had a type that cannot be imported; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
+      : `${unsupported} files had a type that cannot be imported; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);
+  }
+  if (references > 0) {
+    out.push(references === 1
+      ? "1 link was left out."
+      : `${references} links were left out.`);
+  }
+  return out;
 }
 
 /**

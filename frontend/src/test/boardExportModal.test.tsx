@@ -7,9 +7,11 @@ import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
 vi.mock('../api/boards', () => ({
   exportBoardJson: vi.fn(),
   exportBoardCsv: vi.fn(),
+  exportBoardZip: vi.fn(),
+  getBoardExportFilesEstimate: vi.fn(),
 }))
 
-import { exportBoardJson, exportBoardCsv } from '../api/boards'
+import { exportBoardJson, exportBoardCsv, exportBoardZip, getBoardExportFilesEstimate } from '../api/boards'
 
 const mockExportBoardJson = exportBoardJson as ReturnType<typeof vi.fn>
 const mockExportBoardCsv = exportBoardCsv as ReturnType<typeof vi.fn>
@@ -22,6 +24,10 @@ describe('BoardExportModal', () => {
     // Default: export functions succeed silently (they call window.open, return void)
     mockExportBoardJson.mockImplementation(() => undefined)
     mockExportBoardCsv.mockImplementation(() => undefined)
+    // #2897: no files on the board by default, so the files option stays hidden.
+    ;(getBoardExportFilesEstimate as ReturnType<typeof vi.fn>).mockResolvedValue({
+      file_count: 0, file_bytes: 0, max_bytes: 268435456,
+    })
   })
 
   afterEach(() => {
@@ -224,5 +230,45 @@ describe('BoardExportModal', () => {
     // accessibility tree and reachable by arrow keys
     expect(screen.getByRole('radio', { name: /json/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
+  })
+
+  describe('Include files (zip), #2897', () => {
+    const estimate = getBoardExportFilesEstimate as ReturnType<typeof vi.fn>
+
+    it('shows the option with the size estimate and downloads a zip when checked', async () => {
+      estimate.mockResolvedValue({ file_count: 3, file_bytes: 2 * 1024 * 1024, max_bytes: 268435456 })
+      render(<BoardExportModal {...defaultProps} />)
+      const box = await screen.findByRole('checkbox', { name: 'Include files (zip)' })
+      expect(screen.getByText('About 2.0 MB for 3 files')).toBeInTheDocument()
+      await userEvent.click(box)
+      await userEvent.click(screen.getByRole('button', { name: 'Export ZIP' }))
+      expect(exportBoardZip).toHaveBeenCalledWith(42)
+      expect(mockExportBoardJson).not.toHaveBeenCalled()
+    })
+
+    it('disables the option when the files are over the cap', async () => {
+      estimate.mockResolvedValue({ file_count: 1, file_bytes: 300, max_bytes: 200 })
+      render(<BoardExportModal {...defaultProps} />)
+      const box = await screen.findByRole('checkbox', { name: 'Include files (zip)' })
+      expect(box).toBeDisabled()
+      expect(screen.getByText(/over the 200 B an export with files may hold/)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Export JSON' }))
+      expect(mockExportBoardJson).toHaveBeenCalledWith(42)
+    })
+
+    it('hides the option when the estimate fails or the board has no files', async () => {
+      estimate.mockRejectedValue(new Error('403'))
+      render(<BoardExportModal {...defaultProps} />)
+      await act(async () => {})
+      expect(screen.queryByRole('checkbox', { name: 'Include files (zip)' })).not.toBeInTheDocument()
+    })
+
+    it('hides the option for CSV', async () => {
+      estimate.mockResolvedValue({ file_count: 2, file_bytes: 10, max_bytes: 200 })
+      render(<BoardExportModal {...defaultProps} />)
+      await screen.findByRole('checkbox', { name: 'Include files (zip)' })
+      await userEvent.click(screen.getByText('CSV'))
+      expect(screen.queryByRole('checkbox', { name: 'Include files (zip)' })).not.toBeInTheDocument()
+    })
   })
 })

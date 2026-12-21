@@ -374,15 +374,10 @@ test.describe('the onboarding tour stays inside the safe area (#3255)', () => {
         expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(c.w - c.insets.right + 0.5)
       }
       const tooltip = page.getByTestId('tour-tooltip')
-      const card = page.getByTestId('tour-fullscreen-card')
-      await expect(tooltip.or(card)).toBeVisible({ timeout: 10_000 })
+      // #975: every step is a spotlight tooltip (the full-screen pan step left the tour).
+      await expect(tooltip).toBeVisible({ timeout: 10_000 })
       let steps = 0
       for (let i = 0; i < 12; i++) {
-        if (await card.isVisible()) {
-          await inside((await card.boundingBox())!, 'full-screen step card')
-          steps++
-          break
-        }
         await expect(tooltip).toBeVisible()
         const counter = tooltip.getByText(/^Step \d+ of \d+$/)
         const before = await counter.textContent()
@@ -392,7 +387,7 @@ test.describe('the onboarding tour stays inside the safe area (#3255)', () => {
         const label = await primary.textContent()
         await primary.click()
         if (label === 'Done') break
-        await expect(counter.or(card).first()).not.toHaveText(before ?? '')
+        await expect(counter).not.toHaveText(before ?? '')
       }
       expect(steps).toBeGreaterThanOrEqual(4)
     })

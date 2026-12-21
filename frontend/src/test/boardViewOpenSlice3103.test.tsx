@@ -295,7 +295,7 @@ describe('BoardView opens on the slice being read (#3103)', () => {
     ['Children', 'show=children', 'children-mode-stub'],
     ['Matrix', 'layout=matrix', 'matrix-stub'],
   ])('focuses the board in %s mode too', async (_mode, query, stub) => {
-    mockBoardContextValue = defaultContext({ board: makeBoard({ cards_can_have_children: true }) })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards_can_have_children: true, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never }) })
     mount(`/boards/1?view=summary&${query}`)
     fireEvent.click(await screen.findByRole('button', { name: 'summary row' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus())

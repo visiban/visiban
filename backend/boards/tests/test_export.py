@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import (
     Board, BoardMembership, Card, CardActivity, CardChecklist, CardComment,
-    CardMovement, Column, CustomFieldDefinition, Label, SubColumn, Swimlane,
+    CardMovement, CardReference, Column, CustomFieldDefinition, Label, SubColumn, Swimlane,
 )
 
 
@@ -111,8 +111,8 @@ class ExportCsvSubColumnTests(TestCase):
         self._card("Plain", self.col)
 
         rows = list(csv.reader(io.StringIO(self._export())))
-        self.assertEqual(rows[0][-2:], ["Custom: Ref", "Sub-column"])
-        by_title = {row[1]: row[-1] for row in rows[1:]}
+        self.assertEqual(rows[0][-3:], ["Custom: Ref", "Sub-column", "References"])
+        by_title = {row[1]: row[-2] for row in rows[1:]}
         # The formula prefix is stripped like every other user-controlled cell.
         self.assertEqual(by_title, {"First": "Doing", "Second": "Ready", "Out of range": "Ready", "Plain": ""})
 
@@ -132,6 +132,69 @@ class ExportCsvSubColumnTests(TestCase):
         self.assertEqual(
             list(CustomFieldDefinition.objects.filter(board_id=resp.data["id"]).values_list("name", flat=True)), ["Ref"],
         )
+
+
+class ExportCsvReferences2897Tests(TestCase):
+    """#2897: the card CSV lists references in a last "References" column, the
+    CSV importer ignores it, and CSV descriptions go through the resolver."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner", password="pass")
+        self.board, self.col, self.swim = _make_board(self.owner)
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+
+    def _card(self, title, description=""):
+        return Card.objects.create(
+            board=self.board, column=self.col, swimlane=self.swim, title=title, description=description,
+            created_by=self.owner, position=Card.objects.count(),
+        )
+
+    def _export(self):
+        r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        return r.getvalue().decode("utf-8")
+
+    def test_references_column_is_last_in_panel_order_and_sanitized(self):
+        card = self._card("With refs")
+        CardReference.objects.create(card=card, url="https://b.example/", title="=Second", position=1)
+        CardReference.objects.create(card=card, url="https://a.example/", title="First", position=0)
+        self._card("No refs")
+        rows = list(csv.reader(io.StringIO(self._export())))
+        self.assertEqual(rows[0][-1], "References")
+        by_title = {row[1]: row[-1] for row in rows[1:]}
+        # A reference titled with its own URL (or untitled) is written once.
+        self.assertEqual(by_title["With refs"], "First <https://a.example/>; =Second <https://b.example/>")
+        self.assertEqual(by_title["No refs"], "")
+
+    def test_formula_prefix_on_the_first_reference_is_stripped(self):
+        card = self._card("Formula")
+        CardReference.objects.create(card=card, url="https://a.example/", title="@cmd", position=0)
+        CardReference.objects.create(card=card, url="https://u.example/", title="https://u.example/", position=1)
+        rows = list(csv.reader(io.StringIO(self._export())))
+        self.assertEqual(rows[1][-1], "cmd <https://a.example/>; https://u.example/")
+
+    def test_csv_import_ignores_the_references_column(self):
+        card = self._card("Refs")
+        CardReference.objects.create(card=card, url="https://a.example/", title="A", position=0)
+        f = io.BytesIO(self._export().encode("utf-8"))
+        f.name = "board.csv"
+        resp = self.client.post("/api/v1/boards/import/", {"file": f, "name": "Copy"}, format="multipart")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        copy = Card.objects.get(board_id=resp.data["id"], title="Refs")
+        self.assertFalse(CardReference.objects.filter(card=copy).exists())
+        self.assertFalse(CustomFieldDefinition.objects.filter(board_id=resp.data["id"]).exists())
+
+    def test_csv_import_unmaps_attachment_images(self):
+        # A CSV brings no files: an id from the source instance must never name
+        # a file here (threat model on #2887, item 4).
+        self._card("Pic", description="see ![shot](attachment:41) and ![x](attachment:missing)")
+        f = io.BytesIO(self._export().encode("utf-8"))
+        f.name = "board.csv"
+        resp = self.client.post("/api/v1/boards/import/", {"file": f, "name": "Copy"}, format="multipart")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+        copy = Card.objects.get(board_id=resp.data["id"], title="Pic")
+        self.assertEqual(copy.description, "see ![shot](attachment:missing) and ![x](attachment:missing)")
 
 
 class ExportJsonTests(TestCase):

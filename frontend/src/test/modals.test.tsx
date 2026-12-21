@@ -289,7 +289,7 @@ describe('ImportBoardModal', () => {
   it('renders modal with file input', () => {
     render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByText('Import Board')).toBeInTheDocument()
-    expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
     expect(screen.getByText('Import')).toBeDisabled()
   })
 
