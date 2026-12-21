@@ -5949,4 +5949,81 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
     expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
     expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Checklist' })).toBeNull()
   })
+
+  const attachment = { id: 7, filename: 'spec.pdf', size: 10, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Spec', description: '' }
+  const upRelation = { id: 5, relation_type: 'blocks', direction: 'blocks', card: { id: 9, uid: 'u9', title: 'Other', column: 10, archived: false }, created_at: '2026-01-01T00:00:00Z' }
+
+  it('a card swap starts the "stay shown" memory over: the next card collapses its empty checklist again', async () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} currentUser={fakeUser} />)
+    // Card 1: the Add row's Checklist opens the block, so it stays shown while empty.
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Checklist' }))
+    expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+    // Same instance, a different card (no key): its own empty checklist collapses again.
+    rerender(<CardDetail {...props} card={makeCard({ id: 2, uid: 'carduid00002' })} currentUser={fakeUser} />)
+    await waitFor(() => expect(within(screen.getByTestId('card-add-row')).getByRole('button', { name: 'Checklist' })).toBeInTheDocument())
+    expect(screen.queryByTestId('card-checklist-block')).toBeNull()
+  })
+
+  it('removing the last file keeps Links and files shown rather than collapsing it away', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveTextContent('(1)'))
+    if (screen.getByTestId('card-section-toggle-links').getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByTestId('card-section-toggle-links'))
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Spec' }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+      act(() => { vi.advanceTimersByTime(REMOVE_UNDO_MS) })
+    } finally {
+      vi.useRealTimers()
+    }
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText('Spec')).toBeNull())
+    expect(linksSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-links')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Link' })).toBeNull()
+  })
+
+  it('removing the last relation keeps Connected shown rather than collapsing it away', async () => {
+    const { deleteCardRelation } = await import('../api/cards')
+    ;(deleteCardRelation as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    mockGetCardRelations.mockResolvedValue([upRelation])
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-connected')).toBeInTheDocument())
+    if (screen.getByTestId('card-section-toggle-connected').getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByTestId('card-section-toggle-connected'))
+    const relationsToggle = await screen.findByRole('button', { name: /^Relations/ })
+    if (relationsToggle.getAttribute('aria-expanded') === 'false') fireEvent.click(relationsToggle)
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove relation to Other' }))
+    await waitFor(() => expect(screen.queryByText('Other')).toBeNull())
+    expect(connectedSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-connected')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Related card' })).toBeNull()
+  })
+
+  it('moves focus to the Links and files heading when the first upload row replaces the focused File or image button', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise(() => {}))
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    await screen.findByTestId('card-add-row')
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.change(screen.getByTestId('card-file-input'), { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } })
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveFocus())
+  })
+
+  it('with the checklist switched off for the board the Add row offers no Checklist', async () => {
+    const board = makeBoard({ card_sections: { checklist: false } } as unknown as Partial<BoardFull>)
+    render(<CardDetail {...defaultProps()} board={board} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    const row = await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['+Link', '+File or image', '+Related card']))
+  })
+
+  it('a failed Links and files read keeps its heading rather than collapsing into the Add row', async () => {
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    await waitFor(() => expect(linksSection()).not.toHaveAttribute('hidden'))
+    expect(screen.getByTestId('card-section-toggle-links')).toBeInTheDocument()
+  })
 })
