@@ -113,7 +113,7 @@ test.describe('touch long-press opens the read-only summary (#2920)', () => {
   })
 })
 
-// Below 640 px the phone layout passes `peekSuppressed` to every card (PhoneBoard) and BoardView gives the grid no drag
+// Below 600 px (the board phone scope, #3253) the phone layout passes `peekSuppressed` to every card (PhoneBoard) and BoardView gives the grid no drag
 // sensors, so a long press is not a summary gesture: the release's click opens the card, the same as a tap. The phone
 // path to the read-only summary is Summary in the card's actions menu (fix-diff re-check docs finding).
 const { defaultBrowserType: _ignoredPhone, ...pixel5 } = devices['Pixel 5']
