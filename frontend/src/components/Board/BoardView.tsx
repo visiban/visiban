@@ -1708,7 +1708,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // the board re-reads through the reconnect path when that cannot be proved
   // complete. A server without the cursor keeps the #1968 rule: re-read when
   // the gap was longer than FIRST_OPEN_RESYNC_MS; an unknown fetch time counts
-  // as long.
+  // as long. A slow first open also keeps that rule when a card here has a
+  // parent: the sibling-count forms of `card.parent_changed` have no feed row,
+  // so a replay cannot return them. The re-read then replaces the replay.
   // The re-read also has to refresh what `/full/` does not carry, as a reconnect does (below).
   const replayFallback = useCallback(() => {
     reconnectResync();
@@ -1724,13 +1726,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // A counts frame sent before the socket joined is lost (#2849): restart the one recheck from here.
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
     const cursor = boardRef.current?.event_cursor;
-    if (cursor !== undefined) {
-      void startReplay(cursor);
-      return;
-    }
     const fetchedAt = lastFullFetchAtRef.current?.() ?? null;
-    if (fetchedAt === null || Date.now() - fetchedAt > FIRST_OPEN_RESYNC_MS) reconnectResync();
-  }, [reconnectResync, scheduleChildrenRecheck, startReplay]);
+    const slow = fetchedAt === null || Date.now() - fetchedAt > FIRST_OPEN_RESYNC_MS;
+    if (cursor === undefined) {
+      if (slow) reconnectResync();
+    } else if (slow && boardRef.current?.cards.some((c) => c.parent)) {
+      replayFallback();
+    } else {
+      void startReplay(cursor);
+    }
+  }, [reconnectResync, replayFallback, scheduleChildrenRecheck, startReplay]);
   const onReconnected = useCallback(() => {
     reconnectResync();
     // After the re-read starts, so its response keeps the frames a dropped replay was holding.

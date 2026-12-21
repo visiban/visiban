@@ -37,8 +37,11 @@ The feed completes the [WebSocket API](websockets.md) rather than replacing it. 
    `held_back`, read again after a short delay. An event committed while the server was reading the board can
    be both in the snapshot and on the feed, so apply rows idempotently.
    `0` is a valid cursor (nothing you may see has happened yet).
-   `event_cursor` is `null` when a write to the board was still committing:
-   fetch `/full/` again after a short delay.
+   `event_cursor` is `null` when no safe position could be proved, usually
+   because a write to the board was still committing (two readers probing at
+   the same instant can also cause it): fetch `/full/` again after a short
+   delay. While a write is in flight, `/full/` probes up to 3 times, 20 ms
+   apart, adding up to 2 queries and about 40 ms.
 
    A server before 1.3 sends no `event_cursor`. There, bootstrap a cursor
    before you take the snapshot: page the feed to the end (`next_cursor: null`)
@@ -137,7 +140,7 @@ which match what the WebSocket sends that reader.
 | `redacted_at` | string / null | *Added in 1.3 (#1816).* ISO 8601 timestamp at which an operator's card-history purge redacted this row's card content, or `null` for a row that was never redacted. See [Redacted card events](#redacted-card-events). |
 | `next_cursor` | integer / null | Cursor for the following page, or `null` when the page was short: the caller is caught up unless `held_back` is `true`. `null` means "this page was short, so it was the last one"; a non-null value means "ask again with `after=<next_cursor>`". It is an integer, not an opaque string: it is the exclusive `id` cursor that `after` takes. |
 | `next` | integer / null | **Deprecated; use `next_cursor`.** Always identical to `next_cursor`. Kept through 1.x for clients written against 1.2.0-beta.1. |
-| `held_back` | boolean | *Added in 1.3 (#2089).* `true` when a write to the board was still committing, so the page is empty although newer events may exist: read again after a short delay with the same `after`. `false` when no write held the page back. A server before 1.3 does not send it. |
+| `held_back` | boolean | *Added in 1.3 (#2089).* `true` when a write to the board was still committing, so the page is empty although newer events may exist: read again after a short delay with the same `after`. `false` when no write held the page back. `true` does not always mean a write was committing: two readers probing the board at the same instant can also cause it. A server before 1.3 does not send it. |
 
 ### Paging
 

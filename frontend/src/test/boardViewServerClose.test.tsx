@@ -403,6 +403,32 @@ describe('BoardView first-open replay (#2089)', () => {
     expect(ctx.silentReload).not.toHaveBeenCalled()
   })
 
+  // Sibling-count `card.parent_changed` frames have no feed row, so a replay cannot return them.
+  it('re-reads instead of replaying on a slow first open when a card has a parent', async () => {
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    const child = { id: 5, uid: 'c5', title: 'Child', column: 10, swimlane: 20, position: 0, labels: [], parent: { id: 9 } }
+    ctx.board = { ...ctx.board!, event_cursor: 40, cards: [child as unknown as BoardFull['cards'][number]] }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    expect(getBoardEvents).not.toHaveBeenCalled()
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('replays on a prompt first open even when a card has a parent', async () => {
+    getBoardEvents.mockResolvedValue({ results: [], next_cursor: null, held_back: false })
+    const ctx = makeContext({ getLastFullFetchAt: () => Date.now() })
+    const child = { id: 5, uid: 'c5', title: 'Child', column: 10, swimlane: 20, position: 0, labels: [], parent: { id: 9 } }
+    ctx.board = { ...ctx.board!, event_cursor: 40, cards: [child as unknown as BoardFull['cards'][number]] }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    expect(getBoardEvents).toHaveBeenCalledTimes(1)
+    expect(ctx.silentReload).not.toHaveBeenCalled()
+  })
+
   it('re-reads once when the server gave no safe cursor', async () => {
     const ctx = await openWith(null)
     expect(getBoardEvents).not.toHaveBeenCalled()
