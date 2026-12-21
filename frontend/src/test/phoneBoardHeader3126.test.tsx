@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Navbar from '../components/Layout/Navbar'
 import NavDrawer from '../components/Layout/NavDrawer'
+import BoardSwitcher from '../components/Layout/BoardSwitcher'
 import { NavDrawerContext, ShellNavDataContext } from '../contexts/ShellNavContext'
 import type { ShellNavData } from '../contexts/ShellNavContext'
 import { ThemeProvider } from '../context/ThemeContext'
@@ -22,7 +23,7 @@ vi.mock('../api/notifications', () => ({
 }))
 
 const user = { id: 1, username: 'jdoe', email: 'j@example.com', display_name: 'Jane Doe', is_site_admin: false } as unknown as User
-const navData = { loading: false, groups: [], boards: [], starredBoards: [] } as unknown as ShellNavData
+const navData = { loading: false, groups: [], boards: [], starredBoards: [], recentBoards: [], flows: [] } as unknown as ShellNavData
 
 let phone = true
 // 600-639px: the app scope is phone, the board scope is not (#3253).
@@ -39,7 +40,7 @@ beforeEach(() => {
 })
 afterEach(() => { window.matchMedia = realMatchMedia })
 
-function Shell({ board = true, onLogout = vi.fn() }: { board?: boolean; onLogout?: () => void }) {
+function Shell({ board = true, onLogout = vi.fn(), switcher = false }: { board?: boolean; onLogout?: () => void; switcher?: boolean }) {
   const [open, setOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const drawer = useMemo(() => ({ open, setOpen, toggle: () => setOpen((v) => !v), menuButtonRef, registerHeader: () => () => {} }), [open])
@@ -54,7 +55,7 @@ function Shell({ board = true, onLogout = vi.fn() }: { board?: boolean; onLogout
               onUserUpdated={vi.fn()}
               afterBreadcrumb={board ? <div data-testid="board-header-actions"><button type="button">Board actions</button></div> : undefined}
               phoneHeaderSlots={board ? { live: <div data-testid="board-header-live"><span>Live</span></div>, activity: <div data-testid="board-header-activity"><button type="button">Activity</button></div> } : undefined}
-              breadcrumb={[{ label: 'Roadmap', suffix: <button type="button">Star board</button> }]}
+              breadcrumb={[{ label: 'Roadmap', suffix: <button type="button">Star board</button>, render: switcher ? <BoardSwitcher board={{ id: 1, name: 'Roadmap', group: null }} /> : undefined }]}
             />
             <NavDrawer user={user} onLogout={onLogout} />
           </ShellNavDataContext.Provider>
@@ -107,6 +108,49 @@ describe('phone board header (#3126)', () => {
     render(<Shell board={false} />)
     // Other pages stay on the app scope: still the phone one-row header at 639.
     expect(screen.getByRole('banner')).toHaveClass('max-sm:relative')
+  })
+
+  it('at 600-639px no part of a board header carries phone styling; a non-board page keeps max-sm (#3253)', async () => {
+    only639 = true
+    const u = userEvent.setup()
+    const board = render(<Shell switcher />)
+    const menu = screen.getByRole('button', { name: 'Open navigation' })
+    // Menu button: logo tile and border stay until 600px.
+    expect(menu.className).toMatch(/max-\[599px\]:border-transparent/)
+    expect(menu.className).not.toMatch(/max-sm:/)
+    expect(menu.querySelector('svg:last-child, [class*="w-[26px]"]')?.getAttribute('class') ?? '').not.toMatch(/max-sm:hidden/)
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(nav.className).not.toMatch(/flex-1/)
+    // Search and the bell: phone sizing and the full-width panel start below 600px.
+    const search = screen.getByRole('button', { name: /^Search/ })
+    expect(search.className).toMatch(/max-\[599px\]:border-transparent/)
+    expect(search.className).not.toMatch(/max-sm:/)
+    expect(screen.getByRole('button', { name: 'Notifications' }).className).not.toMatch(/max-sm:/)
+    // The board switcher: no phone styling on the name, and it opens as a popover, not the bottom sheet.
+    const name = screen.getByTestId('board-name-text')
+    expect(name.className).toMatch(/max-\[599px\]:line-clamp-2/)
+    expect(name.className).not.toMatch(/max-sm:/)
+    const trigger = within(screen.getByRole('heading', { level: 1 })).getByRole('button')
+    expect(trigger.className).not.toMatch(/max-sm:/)
+    await u.click(trigger)
+    expect(document.querySelector('[data-variant="popover"]')).not.toBeNull()
+    expect(document.querySelector('[data-variant="sheet"]')).toBeNull()
+    board.unmount()
+    // A non-board page is unchanged: the app scope's max-sm classes.
+    render(<Shell board={false} />)
+    const plainMenu = screen.getByRole('button', { name: 'Open navigation' })
+    expect(plainMenu.className).toMatch(/max-sm:border-transparent/)
+    expect(plainMenu.className).not.toMatch(/599px/)
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveClass('max-sm:flex-1')
+    expect(screen.getByRole('button', { name: /^Search/ }).className).toMatch(/max-sm:border-transparent/)
+    expect(screen.getByRole('button', { name: 'Notifications' }).className).toMatch(/max-sm:min-h-11/)
+  })
+
+  it('below 600px the board switcher opens as the bottom sheet (#3253)', async () => {
+    const u = userEvent.setup()
+    render(<Shell switcher />)
+    await u.click(within(screen.getByRole('heading', { level: 1 })).getByRole('button'))
+    expect(document.querySelector('[data-variant="sheet"]')).not.toBeNull()
   })
 
   it('a phone page without a board keeps its one-row header and account menu, anchoring the bell panel to the header', () => {
