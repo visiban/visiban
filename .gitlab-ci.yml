@@ -1185,6 +1185,9 @@ backend-test-slow:
         - backend/boards/management/commands/export_sample_boards.py
         - docs/getting-started/sample-boards.md
         - backend/boards/services/flow_metrics.py
+        # #3307: these now carry the slow mark, so an MR that edits them runs them here.
+        - backend/boards/tests/test_load_test_fixtures_*.py
+        - backend/boards/tests/test_flow_range_narrowing_2425.py
         - backend/boards/tests/test_container_delete_vs_card_entry_lock.py
         - backend/boards/tests/history_reconciliation.py
         - backend/boards/views/import_export.py
