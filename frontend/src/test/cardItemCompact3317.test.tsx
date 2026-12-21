@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { Profiler } from 'react'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import CardItem from '../components/Card/CardItem'
 import Avatar from '../components/Common/Avatar'
@@ -241,5 +242,33 @@ describe('Compact row drop plan in the component (#3317)', () => {
     expect(screen.getAllByTestId('card-compact-v2').every((el) => !el.className.includes('order-[10]'))).toBe(true)
     resize(260)
     expect(screen.getAllByTestId('card-compact-v2').every((el) => el.className.includes('order-[10]'))).toBe(true)
+  })
+
+  // Architect decision 10, the perf hard gate: about 1,000 Compact cards must not mean 1,000 observers, and a resize
+  // must cost each card at most one commit (one read pass, one plan, state only on change; never drop-and-remeasure).
+  it('perf gate: N cards hold ONE observer, and a resize commits each card at most once (0 when the plan is unchanged)', () => {
+    stubPointer(false)
+    ROW_W = 600
+    const N = 60
+    const commits = new Map<number, number>()
+    const count = (id: string) => commits.set(Number(id), (commits.get(Number(id)) ?? 0) + 1)
+    const cards = Array.from({ length: N }, (_v, i) => ({ ...fullDeal(), id: i + 1 }))
+    render(<>{cards.map((c) => (
+      <Profiler key={c.id} id={String(c.id)} onRender={count}>
+        <CardItem card={c} compact density="standard" customFieldDefinitions={DEFS} />
+      </Profiler>
+    ))}</>)
+    expect(observers).toHaveLength(1)
+    expect(observers[0].els).toHaveLength(N)
+    const commitsDuring = (w: number) => { commits.clear(); resize(w); return cards.map((c) => commits.get(c.id) ?? 0) }
+    // The first delivery at the mount width: no commit at all.
+    expect(commitsDuring(600)).toEqual(Array(N).fill(0))
+    // A resize that changes the plan (value 2 drops): exactly one commit per card.
+    expect(commitsDuring(260)).toEqual(Array(N).fill(1))
+    // A resize that leaves the plan as it was: no commit.
+    expect(commitsDuring(258)).toEqual(Array(N).fill(0))
+    // Back out: one commit each again, and still one observer.
+    expect(commitsDuring(600)).toEqual(Array(N).fill(1))
+    expect(observers).toHaveLength(1)
   })
 })
