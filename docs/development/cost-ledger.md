@@ -98,7 +98,7 @@ Blueprint recorded this decision as its ADR 0011; Visiban has no ADR directory, 
 Each item below is tracked in #2131, except the last (Sonar suppressions), which #2153 tracks.
 
 - **The off marker isn't checked against the project file.** Nothing in CI checks that an MR's `cost-ledger: off` line matches `.claude/cost-ledger.json` at the MR's base.
-- **A stale price table warns nobody.** It only omits the estimate. The shipped table (`checked` 2026-11-03) lapses on 2027-02-01, 90 days later; see [The price table](#the-price-table).
+- **A stale price table warns nobody.** It only omits the estimate. The shipped table (`checked` 2026-12-21) lapses on 2027-03-21, 90 days later; see [The price table](#the-price-table).
 - **No CI lint reads MR descriptions.** The cost-line rules run by hand; see [What isn't ported](#what-isnt-ported).
 - **Sonar suppressions on `scripts/post-mr-cost.py` await re-verification.** The scan ran and #2152 handled its findings: state and session paths are confined in code, and the rest carry narrow per-file ignore entries (`pythonsecurity:S8707`, `S2083`, `S8705`, `S6350`) because Sonar doesn't treat `scripts/_paths.py` `resolve_within` as a sanitizer. #2153 tracks re-checking them after the first nightly scan.
 
@@ -167,9 +167,9 @@ It prices the orchestrating session's own usage over `--since`/`--until` plus th
 
 `.claude/model-prices.json` holds full model ids as keys, USD per million tokens for `input`, `cache_write_5m`, `cache_write_1h`, `cache_read` and `output`, an optional `long_prompt` tier, a `checked` date and the `source` URL.
 
-**Watch out:** Visiban's table was **copied from Blueprint's table** (`checked` 2026-11-03, `source` the platform.claude.com pricing page), not re-copied from the source page. Prices are copied from that page by a person and checked in review, never invented.
+**Watch out:** Visiban's table was first copied from Blueprint's table; every row was compared with the `source` page (platform.claude.com pricing) on 2026-12-21. Prices are copied from that page by a person and checked in review, never invented.
 
-**Refresh it** (re-copy the source table and update `checked`) before it lapses on 2027-02-01, or when `/kaizen` excludes MRs as "a record with no USD total" (`no_usd`): a stale table only omits the estimate, it warns nobody (#2131).
+**Refresh it** (re-copy the source table and update `checked`) before it lapses on 2027-03-21, or when `/kaizen` excludes MRs as "a record with no USD total" (`no_usd`): a stale table only omits the estimate, it warns nobody (#2131).
 
 ## The cost comments
 <a id="the-cost-records"></a>
