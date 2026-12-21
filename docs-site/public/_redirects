@@ -106,6 +106,9 @@
 /next/audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
 /audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
 /v1.2/audits/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/index.md 302
+/next/audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
+/audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
+/v1.2/audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
 /next/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/container-image-retention.md 302
 /administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
 /v1.2/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
