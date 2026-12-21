@@ -42,8 +42,8 @@ Every column header also shows its stale count to everyone, in amber, while the 
 |---|---|
 | Stale after | Days for this column. Empty uses the board default. |
 | Never goes stale | Cards here are never flagged. The days you typed are kept, so unchecking restores them. |
-| Uses | Board default, Custom, Never, or Done |
-| Stale now | How many cards in the column are stale with the values on screen, before you save. "was N" shows the saved count when it differs. |
+| Uses | A tag (Board default, Custom, Never, or Done column) with a sentence saying what it means |
+| Stale now | How many cards in the column are stale with the values on screen, before you save. While an edit changes a column's days, "was N at X days" (or "was N while never stale") shows the saved count, unless both counts are zero. |
 
 A done column has a locked row. It keeps the board default, but its cards show no Stale badge on the board and are left out of the stale digest, board health and Needs attention. (The API's `is_stale` still follows the board default there.) A new column starts on the board default.
 
@@ -56,7 +56,7 @@ A done column has a locked row. It keeps the board default, but its cards show n
 - A value must be a whole number of days from 1 to 36500. An invalid value is reported under its field, and Save moves focus to the first one.
 - **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/boards.md#get-apiv1boardsidsetting-changes).
 
-You can also set one column from its header menu: **Column settings…**, then **Stale after** in **Limits & aging**. Members and viewers see the table as text, marked **View only**, and get **Column details** in the column menu instead.
+You can also set one column from its header menu: **Column settings…**, then **Stale after** in **Limits & aging**. Members and viewers see only **Column**, **Uses** and **Stale now**, as text marked **View only** (**Stale after** and **Never goes stale** are for board admins), and get **Column details** in the column menu instead.
 
 ## Board member management
 

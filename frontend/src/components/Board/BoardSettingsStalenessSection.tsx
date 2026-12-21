@@ -323,7 +323,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
         checked={v.never}
         disabled={saving}
         onChange={(e) => editColumn(c, { ...v, never: e.target.checked })}
-        className="w-4 h-4 rounded accent-primary"
+        className="w-4 h-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       />
     );
   };
@@ -418,11 +418,11 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       ) : (
         <p className="text-sm text-fg-secondary">Board default: {daysText(savedBoard)}</p>
       )}
-        <div className="min-w-[9rem] flex-1">
+        <p className="text-xs text-fg-muted sm:order-2 sm:ml-auto sm:max-w-32 sm:text-right">Columns on Board default follow this number.</p>
+        <div className="min-w-[9rem] flex-1 sm:order-1">
           <p className="text-xs font-medium text-fg-secondary">Card aging</p>
           <p className="text-xs text-fg-muted">{agingSummary(board.stale_warning_pct ?? 50)}</p>
         </div>
-        <p className="text-xs text-fg-muted sm:ml-auto sm:max-w-32 sm:text-right">Columns on Board default follow this number.</p>
       </div>
       <p className="text-xs text-fg-muted">{staleClockBoardNote()}</p>
 
