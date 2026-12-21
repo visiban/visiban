@@ -139,6 +139,7 @@ import {
   type CardActionContext, type CardActionDetail, type CardActionId, type CardTargetQueryDetail, type ReorderStep, type SubColumnStep, subColumnChoices,
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
+import { boardHasColumnRules } from "../../utils/columnRulesVisibility";
 import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
@@ -797,7 +798,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
-  const columnRules = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
+  // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
+  const boardHasRules = useMemo(() => boardHasColumnRules(board.columns), [board.columns]);
+  const columnRules = useMemo(() => ({ ...columnRulesAll, switchProps: boardHasRules ? columnRulesAll.switchProps : undefined }), [columnRulesAll, boardHasRules]);
   const needsReassignmentRef = useRef(needsReassignment);
   needsReassignmentRef.current = needsReassignment;
   // The flagged card opened from the board: its sheet opens on Details with focus on Assignee.
@@ -3377,10 +3381,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (childrenMode && view === "board") scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
   }, [board.id, childrenMode, view, scheduleChildrenRecheck]);
-  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
-  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
-  // phone for a board with no dimensions: there is nothing to show in it.
-  const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
+  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered only when the board has a
+  // dimension field, for every role and width (#3285): a board with none has nothing to show in it, and an admin
+  // finds the setup under Board settings > Card fields. A remembered or URL Matrix choice on such a board falls back
+  // to Cards without erasing the stored value.
+  const matrixAvailable = board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
   // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
@@ -5158,6 +5163,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         canOpenSettings={isAdmin}
         canExport={canExport}
         canSwitchShowAs={!isPhone && boardLayouts.length > 1}
+        hasChildrenMode={childrenModeAvailable}
+        hasMatrix={matrixAvailable}
       />
     )}
   
@@ -6665,7 +6672,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
-            onOpenCardFields={isAdmin ? () => { setSettingsInitialTab("fields"); setShowSettings(true); } : undefined}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}

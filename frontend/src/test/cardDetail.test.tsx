@@ -56,7 +56,7 @@ vi.mock('../api/boards', () => ({
 // The Next action panel (#2893) repeats the first open checklist item's text and
 // adds a checkbox for it, by design; these suites address checklist rows by text
 // and role, so the panel is stubbed here and covered in nextAction.test.tsx.
-vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: () => null }));
+vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: (p: { withChildren?: boolean }) => <span data-testid="next-action-probe" data-with-children={String(p.withChildren)} /> }));
 
 vi.mock('../components/Card/ActivityTabPanel', () => ({
   default: ({ focusFirstEntry, excludeGroups }: { focusFirstEntry?: boolean; excludeGroups?: readonly string[] }) => (
@@ -367,6 +367,12 @@ describe('CardDetail', () => {
       rerender(<CardDetail {...defaultProps()} card={withKids} board={makeBoard({ cards_can_have_children: false })} />)
       expect(screen.getByTestId('card-detail-parent-chip')).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: /Children/ })).toBeInTheDocument()
+    })
+
+    it('a card that already has children keeps the full with-children rule on a board with the switch off (#3287)', () => {
+      const rollup = { visible: true as const, total: 2, done: 0, doing: 1, todo: 1, blocked: 0, last_moved_at: null }
+      render(<CardDetail {...defaultProps()} card={makeCard({ children_rollup: rollup })} board={makeBoard({ cards_can_have_children: false })} />)
+      expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'true')
     })
 
     it('the Parent chip opens the Children tab (#2455)', async () => {
@@ -5573,30 +5579,44 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
   })
 })
 
-describe('CardDetail Dimensions empty state (#3223)', () => {
-  const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
-
-  it('shows "No dimensions on this board" with Open Board settings to an admin, and the button opens Card fields', async () => {
-    const onOpenCardFields = vi.fn()
-    render(<CardDetail {...defaultProps()} board={noDims()} onOpenCardFields={onOpenCardFields} />)
+describe('CardDetail Next action rule text (#3287)', () => {
+  it('leaves the child-card step out on a board whose cards cannot have children', async () => {
+    render(<CardDetail {...defaultProps()} board={makeBoard({ cards_can_have_children: false } as unknown as Partial<BoardFull>)} />)
     await waitForSheetLoaded()
-    const empty = screen.getByTestId('card-dimensions-empty')
-    expect(within(empty).getByText('No dimensions on this board')).toBeInTheDocument()
-    fireEvent.click(within(empty).getByRole('button', { name: 'Open Board settings' }))
-    expect(onOpenCardFields).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'false')
   })
 
-  it('shows a member nothing (no opener is passed to non-admins)', async () => {
+  it('keeps the child-card step where cards can have children', async () => {
+    render(<CardDetail {...defaultProps()} board={makeBoard({ cards_can_have_children: true } as unknown as Partial<BoardFull>)} />)
+    await waitForSheetLoaded()
+    expect(screen.getByTestId('next-action-probe')).toHaveAttribute('data-with-children', 'true')
+  })
+})
+
+describe('CardDetail Dimensions block on a board with no dimension field (#3223, #3286)', () => {
+  const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
+  const withDim = () => makeBoard({ card_sections: undefined, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] } as unknown as Partial<BoardFull>)
+
+  it('shows no Dimensions block, empty state or heading (the gate reads no role, so members see the same)', async () => {
     render(<CardDetail {...defaultProps()} board={noDims()} />)
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(screen.queryByText('No dimensions on this board')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Dimensions' })).toBeNull()
+  })
+
+  it('still shows the section once the board has a dimension field', async () => {
+    render(<CardDetail {...defaultProps()} board={withDim()} />)
+    await waitForSheetLoaded()
+    expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
+    expect(await screen.findByText('Review')).toBeInTheDocument()
   })
 
   it('stays hidden when the board turned the Dimensions section off', async () => {
     const board = makeBoard({ card_sections: { dimensions: false }, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
-    render(<CardDetail {...defaultProps()} board={board} onOpenCardFields={vi.fn()} />)
+    render(<CardDetail {...defaultProps()} board={board} />)
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
   })
+
 })

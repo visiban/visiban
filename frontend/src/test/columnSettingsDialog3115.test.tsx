@@ -317,6 +317,33 @@ describe('ColumnSettingsDialog (#3115)', () => {
 })
 
 describe('ColumnSettingsDialog read-only member form (#3115)', () => {
+  it('hides the Stage section from a member when the column has no sub-columns and no tracks (#3289)', () => {
+    render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
+    expect(screen.queryByRole('tab', { name: /Stage/ })).toBeNull()
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
+  })
+  it('keeps the Stage section for a member when the column has tracks (#3289)', () => {
+    const tracks = [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }]
+    render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks } as Partial<Column>) })} />)
+    expect(screen.getByRole('tab', { name: /Stage/ })).toBeInTheDocument()
+  })
+  it('opens on General when a deep link asks a member for a hidden Stage (#3289)', () => {
+    render(<ColumnSettingsDialog {...props({ readOnly: true, initialSection: 'stage', column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
+    expect(screen.getByRole('tab', { name: /General/ })).toHaveAttribute('aria-selected', 'true')
+  })
+  it('moves a member off Stage when a live update removes its last track (#3289)', async () => {
+    const tracks = [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }]
+    const user = userEvent.setup()
+    const { rerender } = render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks } as Partial<Column>) })} />)
+    await user.click(screen.getByRole('tab', { name: /Stage/ }))
+    rerender(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
+    expect(screen.queryByRole('tab', { name: /Stage/ })).toBeNull()
+    expect(screen.getByRole('tab', { name: /General/ })).toHaveAttribute('aria-selected', 'true')
+  })
+  it('an admin still sees Stage on a column with neither (#3289)', () => {
+    render(<ColumnSettingsDialog {...props({ column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
+    expect(screen.getByRole('tab', { name: /Stage/ })).toBeInTheDocument()
+  })
   it('shows values without edit controls, no Board settings link, no Save, and never asks for stage card counts', async () => {
     const user = userEvent.setup()
     render(<ColumnSettingsDialog {...props({ readOnly: true, onOpenBoardRules: vi.fn(), requirementsSummary: 'Warn, every swimlane' })} />)

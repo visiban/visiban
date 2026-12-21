@@ -56,3 +56,5 @@ The first time you open a board that has sub-columns, tracks or entry requiremen
 Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not. The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
 
 Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device. Using the concept retires its tip too: moving a card between a stage's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). In the public demo a dismissal lasts until the page reloads.
+
+In **Column details** (the read-only view members and collaborators get), the **Stage** section is listed only for a column that has sub-columns or tracks; board admins always see it.

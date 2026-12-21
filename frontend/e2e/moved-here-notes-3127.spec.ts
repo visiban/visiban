@@ -5,6 +5,9 @@ import { BOARD_FULL, USER } from './fixtures/board'
 // #3127 — the one-time "Moved here" notes, first-meet messages decided by #3201's useFirstMeetMessage. Geometry
 // (attached under the trigger, right-aligned on a phone) needs a real browser. Set MOVED_HERE_SHOTS_DIR to also write
 // the MR's side-by-side screenshots there, light and dark.
+// View's note names the Show as modes, so it needs a board that has more than Cards at every width (#3285: Matrix needs a
+// dimension field, so the board allows Children).
+const WITH_CHILDREN = { ...BOARD_FULL, cards_can_have_children: true }
 const SHOTS = process.env.MOVED_HERE_SHOTS_DIR
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
@@ -48,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test('Board actions note first, attached under the trigger; View on the next visit', async ({ page }) => {
-      const posts = await open(page, theme)
+      const posts = await open(page, theme, [], WITH_CHILDREN)
       const note = page.getByTestId('moved-here-moved_board_actions')
       await expect(note).toBeVisible({ timeout: 10_000 })
       await expect(page.getByTestId('moved-here-moved_view')).toHaveCount(0)
@@ -97,9 +100,6 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// View's note names the Show as modes, so it needs a board that has more than Cards at every width: on a phone an
-// admin gets no Matrix, so the board allows Children.
-const WITH_CHILDREN = { ...BOARD_FULL, cards_can_have_children: true }
 
 // The notes stay inside the viewport at every width, whatever the trigger's position (#3127).
 async function expectInside(page: Page, testId: string, width: number) {

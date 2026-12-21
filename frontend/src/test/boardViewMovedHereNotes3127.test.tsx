@@ -212,7 +212,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     id: 1, uid: 'boarduid0001', name: 'Test Board', description: '', group: null, group_name: null,
     archived_card_count: 0,
     columns: [
-      { id: 10, uid: 'coluid000001', name: 'To Do', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null },
+      { id: 10, uid: 'coluid000001', name: 'To Do', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null, staleness_threshold_days: 14, staleness_source: 'column' },
     ],
     swimlanes: [
       { id: 20, uid: 'laneuid00001', name: 'Customer A', contact_email: '', notes: '', position: 0, color: '#6B7280', is_collapsed: false, created_at: '2026-01-01', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null },
@@ -227,7 +227,8 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     is_starred: false,
     created_at: '', updated_at: '',
     current_user_role: 'admin',
-    custom_field_definitions: [],
+    // #3285: Show as (so the View note) needs a mode beyond Cards; Matrix is offered once the board has a dimension.
+    custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as unknown as BoardFull['custom_field_definitions'],
     swimlane_custom_field_definitions: [],
     owner: fakeUser,
     capabilities: { movement_export: false },

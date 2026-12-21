@@ -121,7 +121,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 *Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history. When nobody has typed one, the panel shows, first match wins:
 
 1. the first open checklist item, items assigned to the card's owner first, then by due date;
-2. the first open child card, on this board or a child board, by due date.
+2. the first open child card, on this board or a child board, by due date (only on a board whose cards can have children, or a card that already has some; elsewhere the rule text under the value leaves this step out).
 
 A line under the value says where it came from (for example "checklist item 4 of 7 · Jae · due Dec 4"). If the child cards are on a board you can't open, the panel reads "Linked card you can't open" and names nothing. Next actions planned per dimension stay in the dimension panel and are not part of this chain.
 

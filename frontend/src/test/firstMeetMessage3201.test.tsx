@@ -9,7 +9,7 @@ vi.mock("../api/auth", () => ({
   updateQuietDefaultsPrefs: (...a: unknown[]) => mockPrefs(...a),
 }));
 
-import { boardHasColumnRules, listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, UPGRADE_LINES_LIVE, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
+import { listNames, pickFirstMeetMessage, pickTip, useFirstMeetMessage, UPGRADE_LINES_LIVE, type FirstMeetInput } from "../hooks/useFirstMeetMessage";
 import { FirstMeetTip, UpgradeLine, UPGRADE_LINE_ADMIN_LINKED_TEXT, UPGRADE_LINE_ADMIN_TEXT, UPGRADE_LINE_MEMBER_TEXT, UPGRADE_LINE_MEMBER_PHONE_TEXT } from "../components/Board/FirstMeetMessage";
 import { changedTrackValue, movedIntoEntryColumn } from "../hooks/useFirstMeetMessage";
 import { markOnboardingTourRunning } from "../utils/onboardingTourRunning";
@@ -111,7 +111,6 @@ describe("pickFirstMeetMessage (#3201)", () => {
     expect(pickTip(board([review, tracked]), new Set(), { ...opts, collapsedColumnIds: new Set([2]) })?.key).toBe("tip_tracks");
     expect(pickTip(board([review, tracked]), new Set(), { ...opts, hiddenColumnIds: new Set([2, 3]) })).toBeNull();
     expect(listNames(["A", "B", "C"])).toBe("A, B and C");
-    expect(boardHasColumnRules(board([col(1)]))).toBe(false);
   });
 });
 
