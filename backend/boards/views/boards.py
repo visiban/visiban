@@ -141,6 +141,22 @@ def _board_owner_refusal():
     )
 
 
+def _recheck_board_access_on_group_change(board_id, old_group_id, new_group_id):
+    """Ask the board's sockets to re-check access now when its group changed (#3062).
+
+    Moving a board to another group (or out of one) ends the access of anyone
+    who reached it only through the old group's tree, and no
+    ``member.removed`` names them. Call it post-commit, first in the write's
+    callback, before the board-channel ``board.updated``: the re-check then
+    finishes before that frame is considered (see
+    ``boards.broadcast.request_access_recheck``). An unchanged group sends
+    nothing. Shared by ``move_group``, ``record_board_updated`` (PATCH) and
+    BoardAdmin, the writers that can change ``Board.group``.
+    """
+    if old_group_id != new_group_id:
+        _broadcast.request_access_recheck(board_ids=[board_id])
+
+
 def _broadcast_board_group_change(board_id, board_data, old_group_id, new_group_id, *, actor_id=None):
     """Group-channel half of a board write that may have changed its group.
 
@@ -1574,6 +1590,7 @@ class BoardViewSet(
                 bid=board_id, bd=board_data,
                 og=old_group_id, ng=new_group_id, eid=event_id, aid=request.user.id,
             ):
+                _recheck_board_access_on_group_change(bid, og, ng)
                 _broadcast.broadcast_board_event(
                     bid, _broadcast.EVT_BOARD_UPDATED, bd, event_id=eid, actor_id=aid,
                 )

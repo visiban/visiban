@@ -65,7 +65,9 @@ class _RecordingLayer:
         self.sent = []
 
     async def group_send(self, group, message):
-        self.sent.append((group, message))
+        # Access re-check requests (#3062) carry no frame data to check.
+        if message.get("type") != "access_recheck":
+            self.sent.append((group, message))
 
 
 class ActorScopedFieldRuleTests(TestCase):

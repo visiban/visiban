@@ -266,6 +266,21 @@ class GroupConsumer(AsyncWebsocketConsumer):
             payload = {**payload, "data": scoped}
         await self.send(text_data=json.dumps(payload))
 
+    async def access_recheck(self, event):
+        """Re-check access now, past the cache (#3062).
+
+        Same as ``BoardConsumer.access_recheck``: sent when a group move
+        commits, ahead of the move's ``group.updated`` frames on this channel,
+        so a subscriber whose access came only through the group's old parent
+        chain is closed (4003) before that frame arrives. Nothing is
+        forwarded. A kept grant draws a new window and drops the cached board
+        verdicts, as any re-check does.
+        """
+        self._access_verified_at = None
+        close_code = await self._access_close_code()
+        if close_code is not None:
+            await self.close(code=close_code)
+
     async def _board_visible(self, data):
         """True if the subscriber has a role on the board a board.* frame describes (#1829).
 

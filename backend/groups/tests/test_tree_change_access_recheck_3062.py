@@ -1,0 +1,492 @@
+"""Group moves, group deletes and board group moves re-check open sockets at once (#3062).
+
+A membership removal names its user in ``member.removed`` and the consumers
+close that user's sockets right away. Moving a group under another parent,
+deleting a group, and moving a board to another group can end inherited
+access for many users with no such frame, so each one asks every socket on
+the affected channels to re-check access now
+(``boards.broadcast.request_access_recheck``), before the write's own frames.
+
+1. ``request_access_recheck`` publishes one ``access_recheck`` message per
+   channel, capped and best-effort, and nothing when there is nothing to ask.
+2. The consumers' ``access_recheck`` handler closes a socket that lost access
+   (4003) and keeps one that did not, without forwarding anything.
+3. Each write asks the right channels, after commit and before its frames.
+4. Through the real ASGI stack: after a group move, a subscriber whose access
+   came only through the old parent is closed and never receives the move's
+   ``group.updated``; a subscriber who kept access receives it.
+"""
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from asgiref.sync import sync_to_async
+from channels.testing import WebsocketCommunicator
+from django.core.cache import cache
+from django.db import OperationalError, transaction
+from django.test import TestCase, TransactionTestCase
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from accounts.models import SiteSetting, User
+from accounts.tests.ws_helpers import bound_scope, handshake, session_ticket
+from boards import broadcast as board_broadcast
+from boards.consumers import BoardConsumer
+from boards.models import Board, BoardMembership
+from groups.consumers import GroupConsumer
+from groups.models import Group, GroupMembership
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def _rooms(group_send):
+    return [c.args[0] for c in group_send.call_args_list]
+
+
+# --------------------------------------------------------------------------
+# 1. The publish helper
+# --------------------------------------------------------------------------
+
+
+class RequestAccessRecheckTests(TestCase):
+    def _layer(self):
+        layer = MagicMock()
+        layer.group_send = AsyncMock()
+        return layer
+
+    def test_sends_one_message_per_board_and_group_channel(self):
+        layer = self._layer()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer):
+            board_broadcast.request_access_recheck(board_ids=[7, 3, 7], group_ids=[2])
+        self.assertEqual(_rooms(layer.group_send), ["board_3", "board_7", "group_2"])
+        for call in layer.group_send.call_args_list:
+            self.assertEqual(call.args[1], {"type": board_broadcast.ACCESS_RECHECK_MESSAGE_TYPE})
+
+    def test_no_ids_sends_nothing(self):
+        layer = self._layer()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer):
+            board_broadcast.request_access_recheck()
+            board_broadcast.request_access_recheck(board_ids=[], group_ids=[])
+        layer.group_send.assert_not_called()
+
+    def test_no_channel_layer_is_a_no_op(self):
+        with patch("boards.broadcast.get_channel_layer", return_value=None):
+            board_broadcast.request_access_recheck(board_ids=[1], group_ids=[1])
+
+    def test_fan_out_is_capped_lowest_ids_first_and_logged(self):
+        layer = self._layer()
+        cap = board_broadcast.ACCESS_RECHECK_FANOUT_MAX
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                self.assertLogs("boards.broadcast", level="WARNING") as logs:
+            board_broadcast.request_access_recheck(board_ids=range(cap + 3, 0, -1))
+        rooms = _rooms(layer.group_send)
+        self.assertEqual(len(rooms), cap)
+        self.assertEqual(rooms[0], "board_1")
+        self.assertEqual(rooms[-1], f"board_{cap}")
+        self.assertIn("capped", "\n".join(logs.output))
+
+    def test_a_failed_publish_is_logged_and_the_rest_still_sent(self):
+        layer = self._layer()
+        layer.group_send.side_effect = [ConnectionError("secret-layer-url"), None]
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                self.assertLogs("boards.broadcast", level="WARNING") as logs:
+            board_broadcast.request_access_recheck(board_ids=[1, 2])
+        self.assertEqual(_rooms(layer.group_send), ["board_1", "board_2"])
+        output = "\n".join(logs.output)
+        self.assertIn("ConnectionError", output)
+        self.assertNotIn("secret-layer-url", output)
+
+    def test_board_group_change_helper_sends_only_when_the_group_changed(self):
+        from boards.views.boards import _recheck_board_access_on_group_change
+
+        with patch("boards.broadcast.request_access_recheck") as recheck:
+            _recheck_board_access_on_group_change(5, 1, 1)
+            _recheck_board_access_on_group_change(5, None, None)
+            recheck.assert_not_called()
+            _recheck_board_access_on_group_change(5, 1, None)
+            _recheck_board_access_on_group_change(5, None, 2)
+            _recheck_board_access_on_group_change(5, 1, 2)
+        self.assertEqual([c.kwargs for c in recheck.call_args_list], [{"board_ids": [5]}] * 3)
+
+
+# --------------------------------------------------------------------------
+# 2. The consumer handlers
+# --------------------------------------------------------------------------
+
+
+class _ConsumerBase(TransactionTestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="rc_owner", password="pw")
+        self.old_parent = Group.objects.create(name="Old parent", owner=self.owner)
+        self.new_parent = Group.objects.create(name="New parent", owner=self.owner)
+        self.moved = Group.objects.create(name="Moved", owner=self.owner, parent=self.old_parent)
+        self.board = Board.objects.create(name="Board", owner=self.owner, group=self.moved)
+        # Access only through the old parent: lost when ``moved`` moves.
+        self.leaver = User.objects.create_user(username="rc_leaver", password="pw")
+        GroupMembership.objects.create(group=self.old_parent, user=self.leaver, role="member")
+        # A membership on the moved group itself: kept.
+        self.stayer = User.objects.create_user(username="rc_stayer", password="pw")
+        GroupMembership.objects.create(group=self.moved, user=self.stayer, role="member")
+        self.clock = _Clock()
+        for target in ("groups.consumers._now", "boards.consumers._now"):
+            p = patch(target, self.clock)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _move(self):
+        Group.objects.filter(pk=self.moved.pk).update(parent=self.new_parent)
+
+    def _scope(self, user, kwargs):
+        return {"url_route": {"kwargs": kwargs}, "user": User.objects.get(pk=user.pk), **bound_scope(user)}
+
+    def _group_consumer(self, user):
+        consumer = GroupConsumer()
+        consumer.group_id = self.moved.id
+        consumer.room = f"group_{self.moved.id}"
+        consumer.channel_name = "test-channel"
+        consumer.channel_layer = AsyncMock()
+        consumer.send = AsyncMock()
+        consumer.close = AsyncMock()
+        consumer.scope = self._scope(user, {"group_id": self.moved.id})
+        consumer._access_verified_at = self.clock()
+        return consumer
+
+    def _board_consumer(self, user):
+        consumer = BoardConsumer()
+        consumer.board_id = self.board.id
+        consumer.room = f"board_{self.board.id}"
+        consumer.channel_name = "test-channel"
+        consumer.channel_layer = AsyncMock()
+        consumer.send = AsyncMock()
+        consumer.close = AsyncMock()
+        consumer.scope = self._scope(user, {"board_id": self.board.id})
+        consumer._role = "member"
+        consumer._access_verified_at = self.clock()
+        return consumer
+
+
+class GroupConsumerAccessRecheckHandlerTests(_ConsumerBase):
+    def test_subscriber_who_lost_access_is_closed_and_gets_no_later_frame(self):
+        consumer = self._group_consumer(self.leaver)
+        self._move()
+        # The cached verdict is still fresh: without the handler the next
+        # frame would be forwarded on it.
+        asyncio.run(consumer.access_recheck({"type": "access_recheck"}))
+        consumer.close.assert_called_once_with(code=4003)
+        consumer.send.assert_not_called()
+
+        consumer.close.reset_mock()
+        asyncio.run(consumer.group_event({"payload": {"event": "group.updated", "data": {"id": self.moved.id}}}))
+        consumer.send.assert_not_called()
+        consumer.close.assert_called_once_with(code=4003)
+
+    def test_subscriber_who_kept_access_stays_open_and_still_gets_frames(self):
+        consumer = self._group_consumer(self.stayer)
+        consumer._board_verdicts = {self.board.id: False}
+        self._move()
+        self.clock.now += 1
+        asyncio.run(consumer.access_recheck({"type": "access_recheck"}))
+        consumer.close.assert_not_called()
+        consumer.send.assert_not_called()
+        self.assertEqual(consumer._access_verified_at, self.clock())
+        self.assertEqual(consumer._board_verdicts, {})
+
+        asyncio.run(consumer.group_event({"payload": {"event": "group.updated", "data": {"id": self.moved.id}}}))
+        consumer.send.assert_called_once()
+
+    def test_message_with_no_fields_still_rechecks(self):
+        """Absent input: the handler reads nothing from the message, so a bare
+        one still runs the check rather than skipping it (#1075)."""
+        consumer = self._group_consumer(self.leaver)
+        self._move()
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4003)
+
+    def test_failed_check_closes_with_4503_and_leaves_no_cached_verdict(self):
+        consumer = self._group_consumer(self.stayer)
+        consumer._refresh_access = AsyncMock(side_effect=OperationalError("db down"))
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4503)
+        self.assertIsNone(consumer._access_verified_at)
+
+
+class BoardConsumerAccessRecheckHandlerTests(_ConsumerBase):
+    def test_subscriber_who_lost_access_is_closed(self):
+        consumer = self._board_consumer(self.leaver)
+        self._move()
+        asyncio.run(consumer.access_recheck({"type": "access_recheck"}))
+        consumer.close.assert_called_once_with(code=4003)
+        consumer.send.assert_not_called()
+        self.assertIsNone(consumer._role)
+
+        consumer.close.reset_mock()
+        asyncio.run(consumer.board_event({"payload": {"event": "board.updated", "data": {"id": self.board.id}}}))
+        consumer.send.assert_not_called()
+
+    def test_subscriber_who_kept_access_stays_open_with_role_refreshed(self):
+        consumer = self._board_consumer(self.stayer)
+        consumer._role = "stale"
+        self._move()
+        asyncio.run(consumer.access_recheck({"type": "access_recheck"}))
+        consumer.close.assert_not_called()
+        consumer.send.assert_not_called()
+        self.assertEqual(consumer._role, "member")
+
+    def test_direct_board_member_keeps_access(self):
+        BoardMembership.objects.create(board=self.board, user=self.leaver, role="viewer")
+        consumer = self._board_consumer(self.leaver)
+        self._move()
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_not_called()
+
+    def test_message_with_no_fields_still_rechecks(self):
+        consumer = self._board_consumer(self.leaver)
+        self._move()
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4003)
+
+    def test_failed_check_closes_with_4503_and_leaves_no_cached_verdict(self):
+        consumer = self._board_consumer(self.stayer)
+        consumer._refresh_role = AsyncMock(side_effect=OperationalError("db down"))
+        asyncio.run(consumer.access_recheck({}))
+        consumer.close.assert_called_once_with(code=4503)
+        self.assertIsNone(consumer._access_verified_at)
+
+
+# --------------------------------------------------------------------------
+# 3. Each write asks the right channels, before its own frames
+# --------------------------------------------------------------------------
+
+
+class _WriteBase(TestCase):
+    def setUp(self):
+        SiteSetting.get()
+        self.owner = User.objects.create_user(username="rw_owner", password="pw")
+        self.old_parent = Group.objects.create(name="Old parent", owner=self.owner)
+        self.new_parent = Group.objects.create(name="New parent", owner=self.owner)
+        for g in (self.old_parent, self.new_parent):
+            GroupMembership.objects.create(group=g, user=self.owner, role="admin")
+        self.moved = Group.objects.create(name="Moved", owner=self.owner, parent=self.old_parent)
+        self.child = Group.objects.create(name="Child", owner=self.owner, parent=self.moved)
+        self.board = Board.objects.create(name="B1", owner=self.owner, group=self.moved)
+        self.child_board = Board.objects.create(name="B2", owner=self.owner, group=self.child)
+        self.outside = Board.objects.create(name="Outside", owner=self.owner, group=self.new_parent)
+        for b in (self.board, self.child_board, self.outside):
+            BoardMembership.objects.create(board=b, user=self.owner, role="admin")
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.calls = []
+
+    def _record(self):
+        """Patch the re-check and both frame publishers into one ordered log."""
+        calls = self.calls
+
+        def recheck(*, board_ids=(), group_ids=()):
+            calls.append(("recheck", frozenset(board_ids), frozenset(group_ids)))
+
+        def group_frame(gid, event, *_a, **_k):
+            calls.append(("group", gid, event))
+
+        def board_frame(bid, event, *_a, **_k):
+            calls.append(("board", bid, event))
+
+        return (
+            patch("boards.broadcast.request_access_recheck", side_effect=recheck),
+            patch("groups.broadcast.broadcast_group_event", side_effect=group_frame),
+            patch("boards.broadcast.broadcast_board_event", side_effect=board_frame),
+        )
+
+    def _run(self, fn):
+        a, b, c = self._record()
+        with a, b, c, self.captureOnCommitCallbacks(execute=True):
+            resp = fn()
+        return resp
+
+    def _first_index(self, kind):
+        return next(i for i, c in enumerate(self.calls) if c[0] == kind)
+
+
+class GroupMoveAsksTheSubtreeTests(_WriteBase):
+    def _assert_subtree_recheck_first(self):
+        rechecks = [c for c in self.calls if c[0] == "recheck"]
+        self.assertEqual(len(rechecks), 1)
+        _kind, boards, groups = rechecks[0]
+        self.assertEqual(boards, {self.board.pk, self.child_board.pk})
+        self.assertEqual(groups, {self.moved.pk, self.child.pk})
+        self.assertEqual(self._first_index("recheck"), 0)
+        moved_frames = [i for i, c in enumerate(self.calls) if c == ("group", self.moved.pk, "group.updated")]
+        self.assertTrue(moved_frames)
+        self.assertLess(self._first_index("recheck"), min(moved_frames))
+
+    def test_move_action(self):
+        resp = self._run(lambda: self.client.post(
+            f"/api/v1/groups/{self.moved.pk}/move/", {"parent": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_subtree_recheck_first()
+
+    def test_parent_patch(self):
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/groups/{self.moved.pk}/", {"parent": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_subtree_recheck_first()
+
+    def test_patch_without_a_parent_change_asks_nothing(self):
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/groups/{self.moved.pk}/", {"name": "Renamed"}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertNotIn("recheck", [c[0] for c in self.calls])
+
+    def test_failed_subtree_reread_falls_back_to_the_first_read(self):
+        from groups import moves
+
+        real = moves._subtree_member_ids
+        seen = []
+
+        def flaky(gid):
+            seen.append(gid)
+            if len(seen) > 1:
+                raise OperationalError("down")
+            return real(gid)
+
+        with patch("groups.moves._subtree_member_ids", side_effect=flaky), \
+                self.assertLogs("groups.moves", level="WARNING"):
+            resp = self._run(lambda: self.client.post(
+                f"/api/v1/groups/{self.moved.pk}/move/", {"parent": self.new_parent.pk}, format="json",
+            ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_subtree_recheck_first()
+
+
+class GroupDeleteAsksTheSubtreeBoardsTests(_WriteBase):
+    def test_board_channels_rechecked_before_board_updated(self):
+        # Deleting needs the owner's own admin row on the group.
+        GroupMembership.objects.create(group=self.moved, user=self.owner, role="admin")
+        resp = self._run(lambda: self.client.delete(f"/api/v1/groups/{self.moved.pk}/"))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT, resp.content)
+        rechecks = [c for c in self.calls if c[0] == "recheck"]
+        self.assertEqual(rechecks, [("recheck", frozenset({self.board.pk, self.child_board.pk}), frozenset())])
+        board_updates = [i for i, c in enumerate(self.calls) if c[0] == "board" and c[2] == "board.updated"]
+        self.assertEqual(len(board_updates), 2)
+        self.assertLess(self._first_index("recheck"), min(board_updates))
+
+
+class BoardMoveAsksTheBoardTests(_WriteBase):
+    def _assert_board_recheck_first(self):
+        self.assertEqual(self.calls[0], ("recheck", frozenset({self.board.pk}), frozenset()))
+        self.assertIn(("board", self.board.pk, "board.updated"), self.calls)
+
+    def test_move_group_action(self):
+        resp = self._run(lambda: self.client.post(
+            f"/api/v1/boards/{self.board.pk}/move-group/", {"group": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_board_recheck_first()
+
+    def test_patch_group(self):
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/", {"group": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self._assert_board_recheck_first()
+
+    def test_patch_without_a_group_change_asks_nothing(self):
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/", {"name": "Renamed"}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertNotIn("recheck", [c[0] for c in self.calls])
+        self.assertIn(("board", self.board.pk, "board.updated"), self.calls)
+
+    def test_admin_group_change(self):
+        from boards.admin import _record_board_update_event
+
+        def write():
+            with transaction.atomic():
+                _record_board_update_event(
+                    self.board.pk, self.moved.pk, self.new_parent.pk, {"id": self.board.pk}, actor_id=self.owner.pk,
+                )
+
+        self._run(write)
+        self._assert_board_recheck_first()
+
+
+# --------------------------------------------------------------------------
+# 4. End to end: a group move through the real ASGI stack
+# --------------------------------------------------------------------------
+
+
+class GroupMoveSocketE2ETests(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        SiteSetting.get()
+        self.owner = User.objects.create_user(username="e2e_owner", password="pw")
+        self.old_parent = Group.objects.create(name="Old parent", owner=self.owner)
+        self.new_parent = Group.objects.create(name="Destination", owner=self.owner)
+        for g in (self.old_parent, self.new_parent):
+            GroupMembership.objects.create(group=g, user=self.owner, role="admin")
+        self.moved = Group.objects.create(name="Moved", owner=self.owner, parent=self.old_parent)
+        self.board = Board.objects.create(name="Board", owner=self.owner, group=self.moved)
+        self.leaver = User.objects.create_user(username="e2e_leaver", password="pw")
+        GroupMembership.objects.create(group=self.old_parent, user=self.leaver, role="member")
+        self.stayer = User.objects.create_user(username="e2e_stayer", password="pw")
+        GroupMembership.objects.create(group=self.moved, user=self.stayer, role="member")
+
+    def _move(self):
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        return client.post(f"/api/v1/groups/{self.moved.pk}/move/", {"parent": self.new_parent.pk}, format="json")
+
+    def test_move_closes_lost_sockets_before_the_update_and_keeps_the_rest(self):
+        from visiban import asgi
+
+        async def open_socket(user, path):
+            ticket, _ = await sync_to_async(session_ticket)(user)
+            comm = WebsocketCommunicator(asgi.application, f"{path}?ticket={ticket}")
+            connected, _ = await handshake(comm)
+            self.assertTrue(connected)
+            return comm
+
+        async def frames_until_quiet(comm):
+            out = []
+            while not await comm.receive_nothing(timeout=0.3):
+                out.append(await comm.receive_output(timeout=1))
+            return out
+
+        async def run():
+            group_path = f"/ws/groups/{self.moved.pk}/"
+            board_path = f"/ws/boards/{self.board.pk}/"
+            leaver_group = await open_socket(self.leaver, group_path)
+            leaver_board = await open_socket(self.leaver, board_path)
+            stayer_group = await open_socket(self.stayer, group_path)
+            stayer_board = await open_socket(self.stayer, board_path)
+
+            # No clock advance: every socket's cached verdict is still fresh.
+            resp = await sync_to_async(self._move)()
+            self.assertEqual(resp.status_code, 200, resp.content)
+
+            for comm in (leaver_group, leaver_board):
+                out = await frames_until_quiet(comm)
+                # Closed by the re-check; a frame arriving before the close
+                # is processed is dropped with another close, never sent.
+                self.assertTrue(out, "socket was not closed")
+                for message in out:
+                    self.assertEqual(message, {"type": "websocket.close", "code": 4003})
+
+            stayer_out = await frames_until_quiet(stayer_group)
+            texts = [m.get("text", "") for m in stayer_out]
+            self.assertTrue(any('"group.updated"' in t and "Destination" in t for t in texts), stayer_out)
+            self.assertNotIn({"type": "websocket.close", "code": 4003}, stayer_out)
+            self.assertNotIn({"type": "websocket.close", "code": 4003}, await frames_until_quiet(stayer_board))
+
+            for comm in (stayer_group, stayer_board):
+                await comm.disconnect()
+
+        asyncio.run(run())

@@ -1406,6 +1406,14 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # parents are deleted too, so no parent channel outlives them.
                 for sub in subs:
                     broadcast_group_event(sub, _group_broadcast.EVT_GROUP_DELETED, {"id": sub})
+                # Whoever reached a board only through the deleted subtree has
+                # lost access, and no member.removed names them (#3062). Each
+                # socket on those board channels re-checks now, before the
+                # board.updated below, so that frame and every later one go
+                # only to subscribers who kept access. The group channels are
+                # not asked: group.deleted is all they get, and their pages
+                # need it to show the group is gone.
+                _board_broadcast.request_access_recheck(board_ids=[bid for bid, _bd, _eid in boards])
                 for bid, bd, eid in boards:
                     _board_broadcast.broadcast_board_event(
                         bid, _board_broadcast.EVT_BOARD_UPDATED, bd, event_id=eid, actor_id=aid,

@@ -47,7 +47,9 @@ from .services.errors import (
 from .views._helpers import (
     _refetched_card_data, blocked_peers_of, missing_limit_columns, publish_blocked_peers,
 )
-from .views.boards import GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change
+from .views.boards import (
+    GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change, _recheck_board_access_on_group_change,
+)
 
 
 def _record_board_and_group_event(board_id, group_id, event_type, payload, *, actor_id):
@@ -91,6 +93,8 @@ def _record_board_update_event(board_id, old_group_id, new_group_id, payload, *,
     )
 
     def _send(bid=board_id, pl=payload, og=old_group_id, ng=new_group_id, eid=event_id, aid=actor_id):
+        # A group change re-checks the board's sockets before its frame (#3062).
+        _recheck_board_access_on_group_change(bid, og, ng)
         _broadcast.broadcast_board_event(bid, _broadcast.EVT_BOARD_UPDATED, pl, event_id=eid, actor_id=aid)
         _broadcast_board_group_change(bid, pl, og, ng, actor_id=aid)
 

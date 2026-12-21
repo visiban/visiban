@@ -208,14 +208,49 @@ def _consume_undo(entry, group_id, actor):
     raise UndoRefused(UNDO_EXPIRED)
 
 
-def _subtree_counts(group_id):
-    """``(groups, boards)`` in the moved subtree, the group itself included."""
+def _subtree_member_ids(group_id):
+    """``(group ids, board ids)`` in the moved subtree, the group itself included.
+
+    The History row counts them; the post-commit access re-check (#3062)
+    sends to their channels.
+    """
     from boards.models import Board
 
     from .services import _subtree_ids
 
     ids = _subtree_ids(group_id)
-    return len(ids), Board.objects.filter(group_id__in=ids).count()
+    return set(ids), set(Board.objects.filter(group_id__in=ids).values_list("pk", flat=True))
+
+
+def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
+    """Ask the moved subtree's sockets to re-check access now (#3062). Post-commit.
+
+    A move ends the access of anyone who reached the subtree only through the
+    old parent chain, and no ``member.removed`` names them. Every socket on
+    the subtree's group and board channels re-checks instead (see
+    ``boards.broadcast.request_access_recheck``), before the move's own
+    ``group.updated`` frames go out on those channels.
+
+    The subtree is read twice and unioned, as the member-removal eviction
+    does (#2624): under the move's lock (``pre_*``), and again here after the
+    commit, so a board placed in or moved out of the subtree meanwhile is
+    still asked. A failed re-read falls back to the first read.
+    """
+    from boards.broadcast import request_access_recheck
+
+    try:
+        post_group_ids, post_board_ids = _subtree_member_ids(group_id)
+    except Exception as exc:  # noqa: BLE001 — best-effort re-read, see docstring
+        post_group_ids, post_board_ids = set(), set()
+        logger.warning(
+            "group move access re-check subtree re-read failed: group_id=%s error=%s",
+            group_id,
+            type(exc).__name__,
+        )
+    request_access_recheck(
+        board_ids=set(pre_board_ids) | post_board_ids,
+        group_ids=set(pre_group_ids) | post_group_ids,
+    )
 
 
 def _restore_unassigned_cards(entry, actor):
@@ -486,7 +521,8 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
 
         from .models import GroupHistoryEntry, GroupHistoryEvent
 
-        groups_moved, boards_moved = _subtree_counts(group.pk)
+        subtree_group_ids, subtree_board_ids = _subtree_member_ids(group.pk)
+        groups_moved, boards_moved = len(subtree_group_ids), len(subtree_board_ids)
         entry = GroupHistoryEntry.objects.create(
             group_id=group.pk,
             event=GroupHistoryEvent.MOVED,
@@ -521,6 +557,17 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # the moved subtree that has subgroups gets one too (#3149): the move
         # changes the inheritance chain, so the "Custom (+N direct)" counts it
         # lists for its own subgroups can change.
+        # Registered first, so the subtree's sockets re-check access before
+        # any group.updated of this move goes out on their channels: the one
+        # below and the caller's own frame for the moved group (#3062).
+        # robust: the move has committed, so a failure here must not answer
+        # 500 or skip the frames; the periodic re-check still closes sockets.
+        transaction.on_commit(
+            lambda gid=group.pk, gs=frozenset(subtree_group_ids), bs=frozenset(subtree_board_ids):
+                _request_subtree_access_recheck(gid, gs, bs),
+            robust=True,
+        )
+
         def _broadcast_parents(
             old=old_parent_id, new=new_parent_id, aid=getattr(actor, "pk", None), moved=group.pk,
         ):

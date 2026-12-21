@@ -21,7 +21,7 @@ def record_board_updated(board_id, board_data, *, old_group_id, new_group_id, ac
     """
     from .. import broadcast as _broadcast
     # Looked up at call time: tests patch boards.views.boards._broadcast_group_event.
-    from ..views.boards import _broadcast_board_group_change
+    from ..views.boards import _broadcast_board_group_change, _recheck_board_access_on_group_change
 
     event_id = _broadcast.persist_board_event(
         board_id, _broadcast.EVT_BOARD_UPDATED, board_data, actor_id=actor_id,
@@ -30,6 +30,8 @@ def record_board_updated(board_id, board_data, *, old_group_id, new_group_id, ac
     def _broadcast_updated(
         bid=board_id, bd=board_data, og=old_group_id, ng=new_group_id, eid=event_id, aid=actor_id,
     ):
+        # A group change re-checks the board's sockets before its frame (#3062).
+        _recheck_board_access_on_group_change(bid, og, ng)
         _broadcast.broadcast_board_event(
             bid, _broadcast.EVT_BOARD_UPDATED, bd, event_id=eid, actor_id=aid,
         )

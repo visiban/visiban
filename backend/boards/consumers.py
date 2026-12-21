@@ -368,6 +368,24 @@ class BoardConsumer(AsyncWebsocketConsumer):
             payload = {**payload, "data": scoped}
         await self.send(text_data=json.dumps(payload))
 
+    async def access_recheck(self, event):
+        """Re-check access now, past the cache (#3062).
+
+        Sent by ``boards.broadcast.request_access_recheck`` when a group move,
+        a group delete or a board's move to another group commits: those
+        writes can end inherited access for users with no ``member.removed``
+        frame to name them. Nothing is forwarded. A socket that kept access
+        stays open with its role refreshed; one that lost it closes with 4003,
+        or 4503 if the check itself fails, the frame path's codes. The cached
+        verdict is dropped first, so even a failed check leaves none for the
+        next frame to reuse.
+        """
+        self._access_verified_at = None
+        close_code = await self._access_close_code()
+        if close_code is not None:
+            self._role = None
+            await self.close(code=close_code)
+
     async def _access_close_code(self, *, force=False):
         """None if the subscriber may still receive this board's frames (#1477),
         otherwise the code to close the socket with.
