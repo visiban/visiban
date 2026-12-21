@@ -144,6 +144,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
   }
 })
 
+import { cardDraftBlocks } from '../components/Card/descriptionDraftGuard'
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { ToastContext } from '../contexts/useToast'
@@ -5760,6 +5761,24 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
     expect(deleteCardAttachment.mock.calls.map((c) => c[2]).sort()).toEqual([21, 22])
     expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('a card swap holds on a composer draft that uploaded images: proceed runs only after Discard (#3297)', async () => {
+    const { deleteCardAttachment } = await composerWithTwoImages()
+    const proceed = vi.fn()
+    let held = false
+    act(() => { held = cardDraftBlocks(proceed) })
+    expect(held).toBe(true)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Discard the draft and its 2 images?')
+    expect(proceed).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(proceed).not.toHaveBeenCalled()
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+    act(() => { held = cardDraftBlocks(proceed) })
+    expect(held).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(proceed).toHaveBeenCalledOnce())
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
   })
 
   it('emptying a new-comment draft that uploaded images asks; Keep editing puts the text back (#3268)', async () => {

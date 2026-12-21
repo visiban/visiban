@@ -4,7 +4,7 @@ import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testi
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
-import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
+import { registerComposerDraftGuard, registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
 import CustomFieldQuickEditPopover from '../components/Card/CustomFieldQuickEditPopover'
@@ -6737,6 +6737,22 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     discard()
     const update = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
     expect(update(new URLSearchParams()).get('view')).toBe('history')
+  })
+
+  it('holds a click on another card while the comment composer holds uploaded images, until Discard (#3297)', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    let release: (() => void) | null = null
+    let answered = false
+    const off = registerComposerDraftGuard((p) => { if (answered) return false; release = p; return true })
+    try {
+      fireEvent.click(screen.getAllByTestId('card-click-2')[0])
+      expect(release).not.toBeNull()
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+      act(() => { answered = true; release!() })
+      expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+    } finally { off() }
   })
 
   it('holds a click on another card until Discard', async () => {
