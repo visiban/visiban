@@ -395,6 +395,14 @@ class ChunkLengthTests(TestCase):
             with self.subTest(case=name):
                 self.assertEqual(sanitize_inline_image(_png_with(chunk), "image/png"), _png_with())
 
+    def test_png_only_the_first_iccp_is_unpacked(self):
+        bad = (b"iCCP", b"icc\x00\x00" + SECRET)
+        good = (b"iCCP", b"icc\x00\x00" + zlib.compress(ICC))
+        with patch.object(inline_images, "_png_iccp_ok", wraps=inline_images._png_iccp_ok) as check:
+            out = sanitize_inline_image(_png_with(bad, bad, good), "image/png")
+        self.assertEqual(check.call_count, 1)
+        self.assertEqual(out, _png_with())
+
     def test_png_frames_without_actl_are_dropped(self):
         src = _png_with((b"fcTL", bytes(26)), (b"fdAT", SECRET))
         self.assertEqual(sanitize_inline_image(src, "image/png"), _png_with())
@@ -418,6 +426,14 @@ class ChunkLengthTests(TestCase):
         frame = ANMF_HEADER + _webp_chunk(b"JUNK", b"") * 10_001
         with self.assertRaises(InlineImageError):
             sanitize_inline_image(_riff((b"VP8X", _vp8x(0x02)), (b"ANMF", frame)), "image/webp")
+
+    def test_webp_dropped_sub_chunks_across_frames_count_against_the_file_cap(self):
+        # Each frame is under the cap on its own; only the file-wide total is over it.
+        frame = ANMF_HEADER + _webp_chunk(b"JUNK", b"") * 4_000
+        head = (b"VP8X", _vp8x(0x02))
+        sanitize_inline_image(_riff(head, (b"ANMF", frame), (b"ANMF", frame)), "image/webp")
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(_riff(head, *[(b"ANMF", frame)] * 3), "image/webp")
 
     def test_webp_oversized_vp8x_and_anim_are_refused(self):
         cases = {

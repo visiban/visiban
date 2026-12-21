@@ -309,6 +309,9 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
                 and _png_length_ok(ctype, length, color_type, palette_entries))
         if ctype == b"iCCP":
             keep = keep and _png_iccp_ok(data[i + 8:i + 8 + length])
+            # Only the first is tried, pass or fail: each try can unpack up to
+            # _MAX_ICC_PROFILE_BYTES, so many bad copies would cost seconds of CPU.
+            seen.add(ctype)
         elif ctype in (b"fcTL", b"fdAT"):
             keep = keep and b"acTL" in seen  # without it no decoder reads them
         if keep:
@@ -460,6 +463,8 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
                 frame_chunk, dropped = _webp_anmf(body)
                 chunks += frame_chunk
                 walked += dropped
+                if walked > _MAX_SEGMENTS:  # the last frame has no next loop turn to check it
+                    raise InlineImageError(_UNREADABLE)
             else:
                 if fourcc == b"VP8X":
                     vp8x_at = len(chunks)
