@@ -387,7 +387,7 @@ export default function RichCommentEditor({
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
     pendingRef.current = [];
-  }, [editor, value]);
+  }, [editor, value, pendingRef]);
 
   useRemovedImageSync(editor, removedIds, knownRef);
 
