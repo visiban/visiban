@@ -1535,7 +1535,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // A selected card drops its bg-primary-emphasis/20 fill while an aging tint is shown:
       // the fill under the tint pulled the badge to 3.7:1 (#1841). The
       // selection ring alone still marks it.
-      className={`group group/card bg-surface rounded-md select-none transition-all border z-0
+      className={`group group/card bg-surface rounded-md select-none transition-[color,background-color,border-color,box-shadow,transform,outline-color] border z-0 motion-reduce:transition-none
         ${compact || menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
@@ -1590,7 +1590,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-label={`Select card ${card.title}`}
           aria-checked={selected}
           tabIndex={0}
-          className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+          className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition motion-reduce:transition-none z-10
             after:absolute after:-inset-y-1 after:-left-1 after:right-0 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}

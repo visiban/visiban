@@ -922,7 +922,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             return (
               <div key={col.id} className="contents">
                 {sep}
-                <div className={`w-10 shrink-0 flex items-center justify-center py-1${hasMatch ? " animate-pulse motion-reduce:animate-none bg-info/15" : ""}`}>
+                <div data-motion-column={col.id} className={`w-10 shrink-0 flex items-center justify-center py-1${hasMatch ? " animate-pulse motion-reduce:animate-none bg-info/15" : ""}`}>
                   {(hasMatch ? matchCount : cellCount) > 0 && (
                     <span className={`text-xs font-medium ${hasMatch ? "text-info" : "text-fg-tertiary"}`}>
                       {hasMatch ? matchCount : cellCount}
@@ -954,6 +954,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               <div key={col.id} className="contents">
                 {sep}
                 <div
+                  data-motion-column={col.id}
                   className={`min-w-0 flex flex-wrap content-center items-center gap-x-2 gap-y-1 rounded-lg bg-canvas px-3 py-2.5 min-h-10${hasMatch ? " animate-pulse motion-reduce:animate-none ring-1 ring-inset ring-info/50" : ""}`}
                   data-testid={`swimlane-strip-cell-${col.id}`}
                 >

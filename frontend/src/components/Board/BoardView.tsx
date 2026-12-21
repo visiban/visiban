@@ -53,6 +53,7 @@ import {
   closestCenter,
   useDroppable,
 } from "@dnd-kit/core";
+import { prefersReducedMotion, useCardSettle, useColumnToggleFade } from "../../hooks/useMotion";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import type { BoardMembership, BoardPreviewDescriptor, Card, ChildrenViewLane, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
@@ -1001,6 +1002,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Collapsed = explicitly listed in collapsedColumnIds. All other columns are expanded by default.
   const collapsedColumnIds = useMemo(() => new Set(viewPrefs.collapsedColumnIds), [viewPrefs.collapsedColumnIds]);
   const allColumnsExpanded = board.columns.every((c) => !collapsedColumnIds.has(c.id));
+  useColumnToggleFade(board.id, collapsedColumnIds);
   // Swimlane collapsed state — driven by useViewPrefs, seeded from board.swimlanes[*].is_collapsed on first load.
   const collapsedSwimlaneIds = useMemo(() => new Set(viewPrefs.collapsedSwimlaneIds), [viewPrefs.collapsedSwimlaneIds]);
   const allSwimlanesExpanded = board.swimlanes.every((s) => !collapsedSwimlaneIds.has(s.id));
@@ -4586,9 +4588,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     requestFocus(() => document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`));
   };
 
+  // #1219: a dropped card settles where it landed; DragOverlay's own fly-back would hide it for 250 ms.
+  const settleCard = useCardSettle((id) => `[data-board-cell] [data-card-id="${id}"]`);
+  // Kept after the drag ends: DragOverlay reads `dropAnimation` once the dragged item is already cleared.
+  const [draggingCard, setDraggingCard] = useState(false);
   const handleDragStart = (e: DragStartEvent) => {
     clearSelection();
     const id = String(e.active.id);
+    setDraggingCard(!id.startsWith("col:") && !id.startsWith("swim:"));
     if (id.startsWith("col:")) {
       const col = board.columns.find((c) => c.id === Number(id.slice(4))) ?? null;
       setActiveColumn(col);
@@ -4846,6 +4853,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return;
     }
     commitCardMove(card, targetColumnId, targetSwimlaneId, siblings.length, gatesPassed);
+    settleCard(cardId);
   };
 
   // A held drop goes stale when, over the socket, its card or target column
@@ -6533,7 +6541,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {activityDrawer}
         </div>{/* end flex-row wrapper */}
 
-        <DragOverlay>
+        <DragOverlay dropAnimation={draggingCard || prefersReducedMotion() ? null : { duration: 200, easing: "ease" }}>
           {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit && canEditCardContent(activeCard, currentUser?.id, canModifyOthers)} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} canConfigureColumns={isAdmin} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
           {activeColumn && (
             // No width of its own: DragOverlay sizes its wrapper from the dragged header
@@ -6817,6 +6825,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onConfirm={() => {
               setPendingPolicyMove(null);
               commitCardMove(card, columnId, swimlaneId, position, pendingPolicyMove.gatesPassed);
+              settleCard(card.id);
               focusCardSoon(cardId);
             }}
             onCancel={() => {

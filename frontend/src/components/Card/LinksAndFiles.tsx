@@ -433,7 +433,7 @@ export default function LinksAndFiles(props: Props) {
               ? () => setViewerIndex(images.findIndex((i) => i.key === item.key))
               : undefined;
             return (
-              <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover" data-testid="links-row"
+              <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover transition-colors motion-reduce:transition-none" data-testid="links-row"
                 onKeyDown={(e) => onRowKeyDown(e, item)}>
                 {openImage ? (
                   <button type="button" onClick={openImage} aria-label={`View ${itemTitle(item)}`} className="rounded-md cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-emphasis">

@@ -37,7 +37,7 @@ test('a hovered card scrolled under the sticky lane band does not cover it', asy
   const hoverY = Math.min(bandNow.y + bandNow.height + 2, cb.y + cb.height - 2)
   await page.mouse.move(cb.x + cb.width / 2, hoverY - 1)
   await page.mouse.move(cb.x + cb.width / 2, hoverY)
-  // `transition-all` animates z-index, so wait for the hover state to settle.
+  // Wait for the hover state to settle.
   await expect.poll(() => card.evaluate((el) => getComputedStyle(el).zIndex)).toBe('20')
 
   const hit = await page.evaluate(
