@@ -465,9 +465,13 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         if card_assignment is not None:
             from .access_diff import UNASSIGN_MAX_CARDS, compute_access_diff
 
-            diff = compute_access_diff(fresh, destination)
+            diff = compute_access_diff(
+                fresh, destination, reader=actor if getattr(actor, "pk", None) else None,
+            )
             if card_assignment == "unassign" and diff.unassign_card_count > UNASSIGN_MAX_CARDS:
-                raise TooManyToUnassign(diff.unassign_card_count, UNASSIGN_MAX_CARDS)
+                # The refusal follows what would be written; the number in it
+                # is the actor's view, as in the preview (#3271).
+                raise TooManyToUnassign(diff.reader_card_count, UNASSIGN_MAX_CARDS)
 
         Group.objects.filter(pk=group.pk).update(parent_id=new_parent_id)
 
@@ -497,7 +501,10 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             access_lost=len(diff.lost_user_ids) if diff else None,
             access_gained=len(diff.gained_user_ids) if diff else None,
             access_changed=len(diff.role_changed_user_ids) if diff else None,
-            cards_affected=diff.unassign_card_count if diff else None,
+            # History is read by every group admin, so the stored number has no
+            # single reader (#3271). "Unassign now" overwrites it below with the
+            # cards actually written.
+            cards_affected=diff.listed_card_count if diff else None,
         )
         cards_unassigned = 0
         if diff is not None and card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN and undo_of is None:

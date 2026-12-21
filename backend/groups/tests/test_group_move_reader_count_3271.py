@@ -1,0 +1,96 @@
+"""The group move's card counts follow the reader's role on each board (#3271).
+
+In this tree the full rule counts one card (``plat``'s). The member-list view
+counts three: it also counts the deactivated assignee and the assignee with
+instance-wide access, whose listed role goes away with the move.
+"""
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import TestCase
+
+from accounts.models import User
+from boards.models import BoardMembership
+from boards.tests.test_reassignment_3033 import _board, _card
+from groups import access_diff
+from groups.access_diff import compute_access_diff
+from groups.models import Group, GroupHistoryEntry, GroupMembership
+from groups.serializers import _PARENT_CHAIN_RELATED
+from groups.tests.test_group_move_ui_3031 import _Tree
+
+FULL = 1
+LISTED = 3
+
+
+class ReaderCountTests(_Tree, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.build()
+        self.inactive = User.objects.create_user(username="gone", password="pw", is_active=False)
+        self.wide = User.objects.create_user(username="wide", password="pw", can_access_all_content=True)
+        for user in (self.inactive, self.wide):
+            GroupMembership.objects.create(group=self.platform, user=user, role=GroupMembership.Role.MEMBER)
+            _card(self.board, user.username, assignee=user)
+        # Group admin whose explicit board row outranks the inherited admin role.
+        self.gadmin = User.objects.create_user(username="gadmin", password="pw")
+        GroupMembership.objects.create(group=self.root, user=self.gadmin, role=GroupMembership.Role.ADMIN)
+        self.row = BoardMembership.objects.create(
+            board=self.board, user=self.gadmin, role=BoardMembership.Role.MEMBER,
+        )
+
+    def count(self, user):
+        response = self.preview(self.backend.pk, user=user)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["cards_assigned_to_losers"]
+
+    def diff(self, **kwargs):
+        load = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get
+        return compute_access_diff(load(pk=self.team.pk), load(pk=self.backend.pk), **kwargs)
+
+    def test_non_admin_board_row_gets_the_member_list_count(self):
+        self.assertEqual(self.count(self.gadmin), LISTED)
+
+    def test_board_owner_and_board_admin_get_the_full_count(self):
+        self.assertEqual(self.count(self.mover), FULL)
+        self.row.role = BoardMembership.Role.ADMIN
+        self.row.save(update_fields=["role"])
+        self.assertEqual(self.count(self.gadmin), FULL)
+
+    def test_site_admin_gets_the_full_count(self):
+        self.gadmin.can_access_all_content = True
+        self.gadmin.save(update_fields=["can_access_all_content"])
+        self.assertEqual(self.count(self.gadmin), FULL)
+
+    def test_standing_is_judged_per_board(self):
+        other = _board("Second board", self.mover, group=self.team)
+        BoardMembership.objects.create(board=other, user=self.gadmin, role=BoardMembership.Role.ADMIN)
+        for user in (self.plat, self.inactive, self.wide):
+            _card(other, f"other {user.username}", assignee=user)
+        self.assertEqual(self.count(self.gadmin), LISTED + FULL)
+
+    def test_without_a_reader_the_full_rule_is_not_used(self):
+        diff = self.diff()
+        self.assertEqual(diff.reader_card_count, LISTED)
+        self.assertEqual(diff.listed_card_count, LISTED)
+        # The set the move writes is unchanged.
+        self.assertEqual(diff.unassign_card_count, FULL)
+        self.assertEqual(diff.unassign_card_ids, (self.plat_card.pk,))
+
+    def test_over_cap_refusal_reports_the_actors_count(self):
+        with mock.patch.object(access_diff, "UNASSIGN_MAX_CARDS", 0):
+            for user, expected in ((self.gadmin, LISTED), (self.mover, FULL)):
+                response = self.move(self.backend.pk, user=user, card_assignment="unassign")
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["count"], expected)
+
+    def test_stored_keep_flag_count_uses_the_member_list_for_any_actor(self):
+        response = self.move(self.backend.pk, user=self.mover, card_assignment="keep_flag")
+        self.assertEqual(response.status_code, 200, response.content)
+        entry = GroupHistoryEntry.objects.get(pk=response.json()["history_entry_id"])
+        self.assertEqual(entry.cards_affected, LISTED)
+
+    def test_unassign_writes_only_the_full_rule_set(self):
+        response = self.move(self.backend.pk, user=self.mover, card_assignment="unassign")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["cards_unassigned"], FULL)
+        self.assertEqual(self.board.cards.filter(assignee__in=(self.inactive, self.wide)).count(), 2)

@@ -287,8 +287,8 @@ class MoveActionTests(_Tree, TestCase):
 
         real = compute_access_diff
 
-        def padded(group, new_parent):
-            diff = real(group, new_parent)
+        def padded(group, new_parent, **kwargs):
+            diff = real(group, new_parent, **kwargs)
             return dataclasses.replace(diff, unassign_card_ids=(*diff.unassign_card_ids, self.member_card.pk))
 
         with mock.patch.object(access_diff, "compute_access_diff", side_effect=padded):

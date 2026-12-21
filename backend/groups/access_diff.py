@@ -32,7 +32,10 @@ from the old parent chain to the new one.
   with open assigned cards until the index and nightly scenario of #3148. The affected cards are
   then counted with one aggregate and their ids read up to
   ``UNASSIGN_MAX_CARDS + 1``: above the cap "Unassign now" is refused, so no
-  id past it is ever used.
+  id past it is ever used. The full rule drives that action. The counts that
+  are shown to someone use ``reason_for_reader()`` (#3271):
+  ``reader_card_count`` for the given reader's role on each board, and
+  ``listed_card_count`` (no reader) for a number that is stored and shared.
 - **Links.** An estimate of the invite and share links the move revokes: those
   in the subtree whose creator (or enabler) holds admin on the moved group
   only through the old chain and not after. The move's own revocation
@@ -41,13 +44,17 @@ from the old parent chain to the new one.
 Query count is fixed for a subtree (depth is capped at six levels): one query
 per subtree level, one membership read, one board read, one (board, assignee)
 pair read, the ``AccessSnapshot`` reads, one card count and one bounded id read
-when any pair is affected, one site-admin read and two link counts.
+when any pair is affected, one site-admin read and two link counts. A reader
+adds the two ``get_board_roles`` reads (none for a site admin); the listed and
+reader counts each add one card count when they differ from the full one.
 
 ``people_only=True`` (the "See who" list, #3080) computes only the people
 sets: no board, card, depth or link reads.
 """
 
 from dataclasses import dataclass
+
+from django.db.models import Q
 
 from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
 
@@ -65,6 +72,8 @@ class AccessDiff:
     unchanged_count: int
     unassign_card_ids: tuple
     unassign_card_count: int
+    reader_card_count: int
+    listed_card_count: int
     subgroups_at_max_depth: int
     invite_links_revoked: int
     share_links_revoked: int
@@ -113,7 +122,7 @@ def _nearest(chain_ids, roles_by_group, user_id):
     return None
 
 
-def compute_access_diff(group, new_parent, *, people_only=False):
+def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     """Return the ``AccessDiff`` of moving ``group`` under ``new_parent`` (None: top level).
 
     Both must be loaded with the ``parent`` chain (``_PARENT_CHAIN_RELATED``)
@@ -121,10 +130,12 @@ def compute_access_diff(group, new_parent, *, people_only=False):
     the people sets; the other fields are then zero or empty.
 
     ``unassign_card_ids`` holds at most ``UNASSIGN_MAX_CARDS + 1`` ids, in pk
-    order; ``unassign_card_count`` is the full count.
+    order; ``unassign_card_count`` is the full count. ``reader`` is the user
+    who will be shown ``reader_card_count``; without one it equals
+    ``listed_card_count`` (never the full rule).
     """
     from boards.models import Board, BoardMembership, Card
-    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles
     from boards.services.reassignment import AccessSnapshot
 
     from .services import GROUP_ROLE_RANK
@@ -178,6 +189,7 @@ def compute_access_diff(group, new_parent, *, people_only=False):
             lost_user_ids=frozenset(lost), gained_user_ids=frozenset(gained),
             role_changed_user_ids=frozenset(changed), unchanged_user_ids=frozenset(unchanged),
             unchanged_count=len(unchanged), unassign_card_ids=(), unassign_card_count=0,
+            reader_card_count=0, listed_card_count=0,
             subgroups_at_max_depth=0, invite_links_revoked=0, share_links_revoked=0,
             groups_moved=len(subtree_ids), boards_moved=0, direct_members_moved=0,
         )
@@ -185,7 +197,7 @@ def compute_access_diff(group, new_parent, *, people_only=False):
     # Cards: newly unassignable after the move, judged on predicted chains,
     # one (board, assignee) pair at a time (#3080).
     boards = list(Board.objects.filter(group_id__in=subtree_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED))
-    unassign, unassign_count = (), 0
+    unassign, unassign_count, reader_count, listed_count = (), 0, 0, 0
     if boards:
         open_assigned = Card.objects.filter(
             board_id__in=[b.pk for b in boards], archived_at__isnull=True, assignee_id__isnull=False,
@@ -199,21 +211,47 @@ def compute_access_diff(group, new_parent, *, people_only=False):
                 cut = actual.index(group.pk) + 1 if group.pk in actual else len(actual)
                 predicted[board.pk] = (actual[:cut] + new_chain)[:_GROUP_TRAVERSAL_MAX_DEPTH]
             after = snapshot.with_ancestors(predicted)
-            affected = {}
-            for board_id, assignee_id in pairs:
-                if snapshot.reason(board_id, assignee_id) is None and after.reason(board_id, assignee_id) is not None:
-                    affected.setdefault(board_id, set()).add(assignee_id)
-            if affected:
-                from django.db.models import Q
+            def judge(reason_before, reason_after):
+                found = {}
+                for board_id, assignee_id in pairs:
+                    if reason_before(board_id, assignee_id) is None and reason_after(board_id, assignee_id) is not None:
+                        found.setdefault(board_id, set()).add(assignee_id)
+                return found
 
+            def judge_for(roles):
+                return judge(
+                    lambda b, a: snapshot.reason_for_reader(b, a, roles.get(b)),
+                    lambda b, a: after.reason_for_reader(b, a, roles.get(b)),
+                )
+
+            def match_for(found):
                 match = Q()
-                for board_id, assignee_ids in sorted(affected.items()):
+                for board_id, assignee_ids in sorted(found.items()):
                     match |= Q(board_id=board_id, assignee_id__in=sorted(assignee_ids))
-                matched = open_assigned.filter(match)
+                return open_assigned.filter(match)
+
+            affected = judge(snapshot.reason, after.reason)
+            if affected:
+                matched = match_for(affected)
                 unassign_count = matched.count()
                 unassign = tuple(
                     matched.order_by("pk").values_list("pk", flat=True)[: UNASSIGN_MAX_CARDS + 1]
                 )
+
+            def shown_count(found):
+                if found == affected:
+                    return unassign_count
+                return match_for(found).count() if found else 0
+
+            # A count that is shown follows the role of whoever reads it on
+            # each board (#3271); the full rule above only drives the move.
+            listed = judge_for({})
+            listed_count = shown_count(listed)
+            reader_count = listed_count
+            if reader is not None:
+                seen = judge_for(get_board_roles(reader, boards))
+                if seen != listed:
+                    reader_count = shown_count(seen)
 
     # A subgroup on level six can have no children of its own.
     new_level = len(new_chain) + 1
@@ -258,6 +296,8 @@ def compute_access_diff(group, new_parent, *, people_only=False):
         unchanged_count=len(unchanged),
         unassign_card_ids=unassign,
         unassign_card_count=unassign_count,
+        reader_card_count=reader_count,
+        listed_card_count=listed_count,
         subgroups_at_max_depth=at_max,
         invite_links_revoked=invite_revoked,
         share_links_revoked=share_revoked,

@@ -85,7 +85,7 @@ describe("GroupHistoryTab", () => {
     api.getGroupHistory.mockResolvedValue({ results: [entry(), ROLE], has_more: false });
     render(<GroupHistoryTab groupId={7} />);
     expect(await screen.findByText(/moved this group and its 6 subgroups/)).toBeInTheDocument();
-    expect(screen.getByText("Access: 6 lost, 11 gained, 3 changed role · Cards: 12 flagged for reassignment")).toBeInTheDocument();
+    expect(screen.getByText("Access: 6 lost, 11 gained, 3 changed role · Cards: 12 assigned to people who lose access")).toBeInTheDocument();
     expect(screen.getByText("Just now")).toBeInTheDocument();
     expect(screen.getByText("2 days ago")).toBeInTheDocument();
     expect(screen.getByText(/a direct Admin role/)).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe("GroupHistoryTab", () => {
     api.getGroupHistory.mockResolvedValue({ results: [undoRow(2)], has_more: false });
     const { unmount } = render(<GroupHistoryTab groupId={7} />);
     expect(await screen.findByText("Cards: 2 restored")).toBeInTheDocument();
-    expect(screen.queryByText(/flagged for reassignment/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/assigned to people who lose access/)).not.toBeInTheDocument();
     unmount();
     api.getGroupHistory.mockResolvedValue({ results: [undoRow(0)], has_more: false });
     render(<GroupHistoryTab groupId={7} />);
