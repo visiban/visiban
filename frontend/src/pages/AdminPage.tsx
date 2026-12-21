@@ -21,6 +21,7 @@ import {
 import Avatar from "../components/Common/Avatar";
 import EmailInviteForm from "../components/Common/EmailInviteForm";
 import BoardInvitesTab from "../components/Admin/BoardInvitesTab";
+import MaintenanceSchedule, { type MaintenanceWindowPatch } from "../components/Admin/MaintenanceSchedule";
 import LegacyTokensTab from "../components/Admin/LegacyTokensTab";
 import EmailSettingsSection from "../components/Admin/EmailSettingsSection";
 import UserActionsSheet, { type SheetAction } from "../components/Admin/UserActionsSheet";
@@ -31,6 +32,7 @@ import { bulkSummary, useBulkUserActions, type BulkResult } from "../components/
 import { bulkSelectRefusal, canToggleActive as canToggleActiveFor, canToggleAdmin as canToggleAdminFor, isSuperuserOnlyRow as isSuperuserOnlyRowFor } from "../components/Admin/userRowGates";
 import SelectDropdown from "../components/Common/SelectDropdown";
 import { formatLastSignIn } from "../utils/lastSignIn";
+import { useNowAtBoundaries } from "../hooks/useNowAtBoundaries";
 import Navbar from "../components/Layout/Navbar";
 import OverflowMenu, { type OverflowItem } from "../components/Layout/OverflowMenu";
 import ModalWrapper from "../components/shared/ModalWrapper";
@@ -726,8 +728,13 @@ const MAINTENANCE_MESSAGE_MAX = 1000;
 // 90% of the cap, matching the 500/450 precedent in CreateGroupModal.
 const MAINTENANCE_MESSAGE_WARN = 900;
 const MAINTENANCE_SWITCH_ID = "maintenance-mode-switch";
+const CANCEL_SCHEDULE_ID = "maintenance-cancel-schedule";
+const MAINTENANCE_CONFIRM = {
+  enable: "Turn on maintenance mode? Everyone but admins becomes read-only right away.",
+  disable: "Turn off maintenance mode? This also cancels the scheduled window.",
+};
 
-function GeneralSection() {
+function GeneralSection({ currentUser }: { currentUser: User }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -741,17 +748,25 @@ function GeneralSection() {
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   // Turning maintenance mode ON is instance-wide and takes effect instantly for
   // every user, so it goes through the inline-confirmation pattern. Turning it
-  // OFF just restores normal service and needs no confirmation.
-  const [confirmingEnable, setConfirmingEnable] = useState(false);
-  // Cancel returns focus to the switch (#1367). Switch takes an id, not a ref, so look it up.
-  const [refocusSwitch, setRefocusSwitch] = useState(0);
+  // OFF just restores normal service and needs no confirmation, unless it would
+  // also cancel a scheduled window (#1128).
+  const [confirming, setConfirming] = useState<"enable" | "disable" | null>(null);
+  // Closing the confirm returns focus to the control that opened it (#1367): the switch, or Cancel
+  // schedule. Switch takes an id, not a ref, so look it up.
+  const confirmOpenerRef = useRef(MAINTENANCE_SWITCH_ID);
+  const [refocusOpener, setRefocusOpener] = useState(0);
   useEffect(() => {
-    if (refocusSwitch > 0) document.getElementById(MAINTENANCE_SWITCH_ID)?.focus();
-  }, [refocusSwitch]);
-  useConfirmAnnouncement(confirmingEnable ? "Turn on maintenance mode? Everyone but admins becomes read-only right away." : null);
+    if (refocusOpener > 0) (document.getElementById(confirmOpenerRef.current) ?? document.getElementById(MAINTENANCE_SWITCH_ID))?.focus();
+  }, [refocusOpener]);
+  const openConfirm = (which: "enable" | "disable", openerId: string) => {
+    confirmOpenerRef.current = openerId;
+    setConfirming(which);
+  };
+  const closeConfirm = () => { setConfirming(null); setRefocusOpener((n) => n + 1); };
+  useConfirmAnnouncement(confirming ? MAINTENANCE_CONFIRM[confirming] : null);
   // Escape cancels the open confirm before the page-level Escape-to-navigate handler (#1238).
   useEscapeStack(() => {
-    if (confirmingEnable) { setConfirmingEnable(false); setRefocusSwitch((n) => n + 1); return; }
+    if (confirming) { closeConfirm(); return; }
     return false;
   }, 40);
 
@@ -786,14 +801,23 @@ function GeneralSection() {
     setMaintenanceMessage(serverMaintenanceMessage);
   }
 
-  /** One optimistic PATCH: apply `optimistic`, save `patch`, roll back with `rollback` on failure. */
+  // A window can start while this page is open, so whether maintenance is on is the saved state or a
+  // start that has passed, as on the server (#1128). Older servers omit the dates.
+  const windowStart = settings?.maintenance_scheduled_start_at ?? null;
+  const windowEnd = settings?.maintenance_expected_end_at ?? null;
+  const windowStartMs = windowStart ? Date.parse(windowStart) : null;
+  const now = useNowAtBoundaries([windowStartMs]);
+  const windowActive = windowStartMs !== null && windowStartMs <= now;
+  const maintenanceOn = (settings?.maintenance_mode ?? false) || windowActive;
+
+  /** One optimistic PATCH: apply `patch`, save it, roll back with `rollback` on failure. True once saved. */
   const saveSetting = async (
     patch: Partial<SiteSettings>,
     rollback: (s: SiteSettings) => SiteSettings,
     failure: string,
     onRollback?: () => void,
-  ) => {
-    if (!settings || saving) return;
+  ): Promise<boolean> => {
+    if (!settings || saving) return false;
     setSettings((s) => (s ? { ...s, ...patch } : s));
     setSaving(true);
     setError(null);
@@ -807,13 +831,42 @@ function GeneralSection() {
       setSaved(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setSaved(false), 3000);
+      return true;
     } catch {
       setSettings((s) => (s ? rollback(s) : s));
       onRollback?.();
       setError(failure);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  // Not optimistic, unlike saveSetting: showing the window as saved and then rolling it back would
+  // re-seed the date fields and lose what the admin typed.
+  const saveSchedule = async (patch: MaintenanceWindowPatch): Promise<boolean> => {
+    if (!settings || saving) return false;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      setSettings(await patchAdminSettings(patch));
+      setSaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSaved(false), 3000);
+      return true;
+    } catch {
+      setError("Could not save the schedule. Try again.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelSchedule = async (): Promise<boolean> => {
+    // Once the window has started, canceling it is turning maintenance off.
+    if (windowActive) { openConfirm("disable", CANCEL_SCHEDULE_ID); return false; }
+    return saveSchedule({ maintenance_scheduled_start_at: null, maintenance_expected_end_at: null });
   };
 
   const handleChange = (mode: RegistrationMode) => {
@@ -840,13 +893,14 @@ function GeneralSection() {
 
   const handleMaintenanceToggleClick = (next: boolean) => {
     if (!next) {
-      handleMaintenanceToggle(false);
+      if (windowStart) openConfirm("disable", MAINTENANCE_SWITCH_ID);
+      else handleMaintenanceToggle(false);
       return;
     }
     // Deliberately does NOT flip the switch optimistically first: Cancel then
     // has nothing to revert, so the control never visibly flickers on and back
     // off for a change that was never made.
-    setConfirmingEnable(true);
+    openConfirm("enable", MAINTENANCE_SWITCH_ID);
   };
 
   const handleMaintenanceMessageBlur = () => {
@@ -882,7 +936,7 @@ function GeneralSection() {
         {saved && <span className="text-success">Settings saved.</span>}
       </p>
 
-      {settings?.maintenance_mode && (
+      {maintenanceOn && (
         <div role="status" className="rounded-[10px] border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-on-tint">
           Maintenance mode is on. Members see the notice and can't make changes.
         </div>
@@ -964,21 +1018,35 @@ function GeneralSection() {
               <p className="mt-0.5 text-sm text-fg-secondary">
                 Block writes for all non-admin users; reads keep working. Site admins are exempt and keep full read/write access.
               </p>
+              {windowActive && (
+                <p className="mt-0.5 text-sm text-fg-secondary">On because of a schedule. Turning it off cancels the window.</p>
+              )}
             </div>
             <MaintenanceSwitch
-              checked={settings?.maintenance_mode ?? false}
+              checked={maintenanceOn}
               onChange={handleMaintenanceToggleClick}
               busy={saving}
             />
           </div>
-          {confirmingEnable && (
+          {confirming && (
             <InlineConfirm
-              message="Turn on maintenance mode? Everyone but admins becomes read-only right away."
-              actionLabel="Turn on maintenance mode"
-              onConfirm={() => { setConfirmingEnable(false); handleMaintenanceToggle(true); }}
-              onCancel={() => { setConfirmingEnable(false); setRefocusSwitch((n) => n + 1); }}
+              key={confirming}
+              message={MAINTENANCE_CONFIRM[confirming]}
+              actionLabel={confirming === "enable" ? "Turn on maintenance mode" : "Turn off maintenance mode"}
+              onConfirm={() => { closeConfirm(); handleMaintenanceToggle(confirming === "enable"); }}
+              onCancel={closeConfirm}
             />
           )}
+
+          <MaintenanceSchedule
+            startAt={windowStart}
+            endAt={windowEnd}
+            user={currentUser}
+            busy={saving}
+            cancelButtonId={CANCEL_SCHEDULE_ID}
+            onSave={saveSchedule}
+            onCancelSchedule={handleCancelSchedule}
+          />
 
           <div className="pt-3 border-t border-line-subtle">
             <div className="flex items-center justify-between mb-1">
@@ -2262,8 +2330,8 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       id: "general",
       label: "General",
       group: "Instance",
-      keywords: ["registration", "uploads", "maintenance", "maintenance mode", "file uploads", "notice"],
-      render: () => <GeneralSection />,
+      keywords: ["registration", "uploads", "maintenance", "maintenance mode", "maintenance window", "schedule", "file uploads", "notice"],
+      render: () => <GeneralSection currentUser={user} />,
     },
     {
       id: "email",

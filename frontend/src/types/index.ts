@@ -97,6 +97,14 @@ export interface NeedsReassignmentAssignResult {
 }
 
 /** Public pre-login instance config from GET /api/v1/auth/site-config/. */
+/** A scheduled maintenance window (#1128), upcoming or active. */
+export interface MaintenanceWindow {
+  /** When writes stop, ISO 8601 UTC. */
+  starts_at: string;
+  /** An estimate, ISO 8601 UTC; it never ends maintenance. Null when the operator gave none. */
+  expected_end_at: string | null;
+}
+
 export interface SiteConfig {
   registration_open: boolean;
   registration_mode: "open" | "invite_only" | "closed";
@@ -145,6 +153,11 @@ export interface SiteConfig {
    * true, "" otherwise. Plain text: render as a text node, never as HTML.
    */
   maintenance_message: string;
+  /**
+   * The scheduled maintenance window, or null (#1128). Optional: absent from a
+   * server older than 1.3.
+   */
+  maintenance_window?: MaintenanceWindow | null;
 }
 
 /**
@@ -2693,10 +2706,14 @@ export type RegistrationMode = "open" | "invite_only" | "closed";
 export interface SiteSettings {
   registration_mode: RegistrationMode;
   uploads_enabled: boolean;
-  /** When true, non-admin writes are rejected instance-wide with 503. */
+  /** When true, non-admin writes are rejected instance-wide with 503. Also true while a scheduled window is active; writing false cancels the window. */
   maintenance_mode: boolean;
   /** Operator-supplied plain-text notice; blank means "use the built-in default". */
   maintenance_message: string;
+  /** 1.3+ (#1128). When maintenance begins by itself, ISO 8601 UTC; null = no window. */
+  maintenance_scheduled_start_at: string | null;
+  /** 1.3+ (#1128). Estimate of when the window is over, ISO 8601 UTC; it never ends anything. */
+  maintenance_expected_end_at: string | null;
   /** 1.3+ (#1572). Maximum lifetime of a new personal access token in days; null = no site maximum. */
   pat_max_lifetime_days: number | null;
   /** 1.3+ (#1572). Expiry the token form pre-fills, in days from today; null = none. Never above the max. */

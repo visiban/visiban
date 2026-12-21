@@ -131,6 +131,8 @@ const fakeSettings: SiteSettings = {
   uploads_enabled: true,
   maintenance_mode: false,
   maintenance_message: '',
+  maintenance_scheduled_start_at: null,
+  maintenance_expected_end_at: null,
   pat_max_lifetime_days: null,
   pat_default_lifetime_days: null,
   docs_base_url: null,
@@ -1403,6 +1405,83 @@ describe('admin API — api/auth.ts', () => {
 // ---------------------------------------------------------------------------
 // Tests: maintenance mode (#783)
 // ---------------------------------------------------------------------------
+
+describe('AdminPage — scheduled maintenance window (#1128)', () => {
+  const inHours = (h: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + h * 3_600_000).toISOString()
+  const withWindow = (start: string): SiteSettings => ({ ...fakeSettings, maintenance_scheduled_start_at: start })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetAdminSettings.mockResolvedValue(fakeSettings)
+    mockGetAdminUsers.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
+    mockGetAdminInviteLinks.mockResolvedValue([])
+    mockGetAdminEmailSettings.mockResolvedValue(fakeEmailSettings)
+  })
+
+  const typeStart = () => {
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2099-01-02' } })
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+  }
+
+  it('saves a window and reports it', async () => {
+    mockPatchAdminSettings.mockResolvedValue(withWindow(inHours(5)))
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Settings saved.')).toBeInTheDocument()
+    expect(mockPatchAdminSettings).toHaveBeenCalledWith({
+      maintenance_scheduled_start_at: expect.stringMatching(/^2099-01-0\dT/), maintenance_expected_end_at: null,
+    })
+    expect(screen.getByTestId('maintenance-schedule-state')).toHaveTextContent(/^Scheduled: /)
+    expect(screen.getByLabelText('Maintenance mode')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('keeps what was typed when the save fails', async () => {
+    mockPatchAdminSettings.mockRejectedValue(new Error('network'))
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Could not save the schedule. Try again.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Start date')).toHaveValue('2099-01-02')
+  })
+
+  it('cancels an upcoming window without a confirm', async () => {
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(5)))
+    mockPatchAdminSettings.mockResolvedValue(fakeSettings)
+    await renderAdminPageSettled(adminUser, 'general')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel schedule' }))
+    await waitFor(() => expect(mockPatchAdminSettings).toHaveBeenCalledWith({
+      maintenance_scheduled_start_at: null, maintenance_expected_end_at: null,
+    }))
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveFocus())
+  })
+
+  it('reads On during a window, and turning it off is confirmed', async () => {
+    // maintenance_mode false: loaded before the start, which has passed since.
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(-1)))
+    mockPatchAdminSettings.mockResolvedValue(fakeSettings)
+    await renderAdminPageSettled(adminUser, 'general')
+    const toggle = screen.getByLabelText('Maintenance mode')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('On because of a schedule. Turning it off cancels the window.')).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(screen.getByText('Turn off maintenance mode? This also cancels the scheduled window.')).toBeInTheDocument()
+    expect(mockPatchAdminSettings).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off maintenance mode' }))
+    await waitFor(() => expect(mockPatchAdminSettings).toHaveBeenCalledWith({ maintenance_mode: false }))
+    await waitFor(() => expect(screen.getByLabelText('Maintenance mode')).toHaveAttribute('aria-checked', 'false'))
+  })
+
+  it('canceling a window that has started asks first, and Escape returns focus to the button', async () => {
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(-1)))
+    await renderAdminPageSettled(adminUser, 'general')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel schedule' }))
+    expect(await screen.findByText(/^Turn off maintenance mode\?/)).toBeInTheDocument()
+    expect(mockPatchAdminSettings).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel schedule' })).toHaveFocus())
+  })
+})
 
 describe('AdminPage — maintenance mode', () => {
   beforeEach(() => {

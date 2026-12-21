@@ -35,7 +35,7 @@ import { BoardSkeleton, BoardLoadError } from "./components/Board/BoardStates";
 import ImportSkippedToast from "./components/Board/ImportSkippedToast";
 import GlobalCommandPalette from "./components/Common/GlobalCommandPalette";
 import HealthStatusControl from "./components/Common/HealthStatusControl";
-import MaintenanceBanner from "./components/Common/MaintenanceBanner";
+import MaintenanceNotice from "./components/Common/MaintenanceNotice";
 import DemoModeBar from "./components/Common/DemoModeBar";
 import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
@@ -59,6 +59,21 @@ import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
 import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
+
+const MAIN_CONTENT_ID = "main-content";
+
+/**
+ * Puts focus on the main landmark after a shell notice that held it is dismissed (#1128).
+ * Focusable only while focused: a permanent tabIndex would let any click on the page's empty space
+ * take focus.
+ */
+function focusMainContent() {
+  const main = document.getElementById(MAIN_CONTENT_ID);
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  main.focus({ preventScroll: true });
+}
 
 export default function App() {
   const { user, loading: authLoading, sessionUnavailable, logout, updateUser } = useAuth();
@@ -223,12 +238,7 @@ export default function App() {
                       mobile nav, outside any scroll container — it must never
                       scroll away. Spans the content column, not the viewport,
                       matching the other full-width banners. */}
-                  {flags.maintenance_mode && (
-                    <MaintenanceBanner
-                      message={flags.maintenance_message}
-                      isSiteAdmin={user.is_site_admin}
-                    />
-                  )}
+                  <MaintenanceNotice flags={flags} user={user} onDismissed={focusMainContent} />
                   {/* Hosted-demo bar (#1179). Same slot convention as the
                       maintenance notice; the two are mutually exclusive
                       deployment states (one Helm values file), so no guard. */}
@@ -261,7 +271,7 @@ export default function App() {
                       <span className="text-sm font-semibold text-fg">Visiban</span>
                     </div>
                   )}
-                  <main role="main" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                  <main role="main" id={MAIN_CONTENT_ID} className="flex-1 flex flex-col min-h-0 overflow-hidden focus:outline-none">
                     <AuthenticatedRoutes user={user} onLogout={logout} onUserUpdated={updateUser} onStarToggled={handleStarToggled} />
                   </main>
                 </div>
