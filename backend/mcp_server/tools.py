@@ -607,6 +607,8 @@ def _serialize_card(card):
         # from columns on the card row, so no extra query.
         "blocked_at": card.blocked_at.isoformat() if card.blocked_at else None,
         "blocked_reason": card.blocked_reason,
+        # "Waiting until" (#1842), additive: a column on the card row, no query.
+        "blocked_until": card.blocked_until.isoformat() if card.blocked_until else None,
         # Gated stages (#1102), additive: how many sub-columns of its stage
         # the card has passed (0 outside a stage). A card column on the row, so
         # no extra query; pair it with list_columns' sub_columns for the range.
@@ -1257,25 +1259,27 @@ def update_card(*, card_id, title=None, description=None, priority=None,
         return _error_payload(exc)
 
 
-def block_card(*, card_id, reason):
+def block_card(*, card_id, reason, until=None):
     """Mark a card manually blocked with a required reason (#1149).
 
     The same service as ``POST .../cards/{id}/block/``, so REST and MCP share
     the role and ownership gate, the ``CardBlock`` row, the activity, the
     version bump and the ``card.updated`` frame. The reason is validated by
     the REST request serializer: required, non-blank, at most 500 characters.
+    ``until`` (#1842) is REST's optional "Waiting until" date, checked by the
+    same serializer; ``""`` means no date, like ``target_date``.
     """
     user = get_current_user()
     try:
         board, role, _card = _resolve_board_for_card(user, card_id)
         # Role before argument validation, as on REST.
         card_services.require_mutation_role(actor=user, board=board, role=role)
-        body = BlockCardSerializer(data={"reason": reason})
+        body = BlockCardSerializer(data={"reason": reason, "until": until or None})
         body.is_valid(raise_exception=True)
         render = _BroadcastRender(board)
         card_services.block_card(
             actor=user, board=board, role=role, card_id=card_id,
-            reason=body.validated_data["reason"], render=render.card,
+            reason=body.validated_data["reason"], until=body.validated_data["until"], render=render.card,
         )
         return render.tool_card
     except (CardServiceError, ValidationFailed, _DRFValidationError) as exc:

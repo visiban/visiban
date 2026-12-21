@@ -169,7 +169,7 @@ EXPORTED = {
         "priority": "priority", "assignee": "assignee", "due_date": "due_date", "weight": "weight",
         "position": "position", "created_by": "created_by", "created_at": "created_at",
         "archived_at": "archived_at", "next_action": "next_action", "blocked_at": "blocked_at",
-        "blocked_reason": "blocked_reason", "gates_passed": "gates_passed", "labels": "labels",
+        "blocked_reason": "blocked_reason", "blocked_until": "blocked_until", "gates_passed": "gates_passed", "labels": "labels",
     },
     "CustomFieldValue": {"value": "custom_field_values", "value_changed_at": "custom_field_values_changed_at"},
     "CardDimensionPlan": {"owner": "owner", "next_action": "next_action", "target_date": "target_date"},

@@ -298,7 +298,7 @@ class ListCardsTests(CrudToolsTestCase):
                 "labels", "column", "swimlane", "due_date", "position", "created_at",
                 "updated_at",
                 # #1149, additive.
-                "blocked_at", "blocked_reason", "gates_passed",
+                "blocked_at", "blocked_reason", "blocked_until", "gates_passed",
                 # #2704, additive.
                 "dimension_plans",
             },
@@ -2335,6 +2335,24 @@ class BlockCardToolTests(CrudToolsTestCase):
         block = CardBlock.objects.get(card=card)
         self.assertEqual(block.resolution, "Back up")
         self.assertEqual(block.blocked_by, self.user)
+
+    def test_block_until_a_date(self):
+        # #1842: REST's serializer decides the range; "" means no date.
+        import datetime
+        from boards.card_signals import signal_today
+
+        card = _make_card(self.column, self.swimlane, title="Maintenance window")
+        until = (signal_today() + datetime.timedelta(days=10)).isoformat()
+        bad = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until="2020-01-01")
+        self.assertIn("until", bad["error"]["errors"])
+        result = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until=until)
+        self.assertEqual(result["blocked_until"], until)
+        (frame,) = self._events("card.updated")
+        self.assertEqual(frame["blocked_until"], until)
+        result = self._call("unblock_card", self.write_token, card_id=card.id)
+        self.assertIsNone(result["blocked_until"])
+        result = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until="")
+        self.assertIsNone(result["blocked_until"])
 
     def test_unblock_without_resolution(self):
         card = _make_card(self.column, self.swimlane, title="Stuck")

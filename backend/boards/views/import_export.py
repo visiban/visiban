@@ -56,6 +56,7 @@ from ..models import (
 from groups.health import valid_health_status
 
 from .. import broadcast as _broadcast
+from ..card_signals import signal_today, waiting_until_range
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.cards import active_wip_limit
@@ -3107,6 +3108,21 @@ def _imported_card_blocks(card_obj, card_data, column_map, importer, history_on)
     return rows
 
 
+def _imported_blocked_until(value):
+    """A card's "Waiting until" date from a file, already checked to be a date (#1842).
+
+    A date past the longest wait the API accepts is cut to it rather than
+    refused, so a file cannot pause a card's stale signal for good. A past date
+    is kept: it says the wait ended, and the card is judged on its real age.
+    """
+    if not value:
+        return None
+    from django.utils.dateparse import parse_date
+
+    _first, last = waiting_until_range(signal_today())
+    return min(parse_date(value), last)
+
+
 def _imported_block_category(entry):
     """The file's block ``category`` (#3020), or None (uncategorized).
 
@@ -3973,6 +3989,12 @@ class BoardImportExportMixin:
                     {"detail": f"Card at index {_ci}: invalid due_date: {_bounded_repr(_due)}"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            _until = _card.get("blocked_until")
+            if _timestamp_error(_until, _parse_date):
+                return Response(
+                    {"detail": f"Card at index {_ci}: invalid blocked_until: {_bounded_repr(_until)}"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             # #445: a checklist item's due date, same rule as the card's.
             for _ji, _entry in enumerate(_card.get("checklist", [])):
                 _v = _entry.get("due_date")
@@ -4491,6 +4513,7 @@ class BoardImportExportMixin:
                 if blocked_at is not None:
                     card_obj.blocked_at = blocked_at
                     card_obj.blocked_reason = card_data["blocked_reason"].strip()
+                    card_obj.blocked_until = _imported_blocked_until(card_data.get("blocked_until"))
 
                 cards_to_create.append(card_obj)
                 cards_raw.append(card_data)
@@ -6207,6 +6230,7 @@ class BoardImportExportMixin:
                     # history, oldest first, restored with the history option.
                     "blocked_at": card.blocked_at.isoformat() if card.blocked_at else None,
                     "blocked_reason": card.blocked_reason,
+                    "blocked_until": card.blocked_until.isoformat() if card.blocked_until else None,
                     "blocks": [
                         _block_export_entry(blk)
                         for blk in sorted(card.blocks.all(), key=lambda b: (b.blocked_at, b.pk))

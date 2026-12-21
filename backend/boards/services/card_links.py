@@ -41,6 +41,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from visiban.exceptions import CodedValidationError
 
 from .. import broadcast as _broadcast
+from ..card_signals import is_waiting, signal_today
 from ..models import (
     Board, BoardMembership, Card, CardActivity, CardMovement, CardParentLink, CardParentUnlink,
     CardRelation, Column, Label,
@@ -1457,6 +1458,8 @@ def children_for_viewer(parent, user, *, offset=0, limit=50):
             "assigned_by": c.assigned_by_id,
             "blocked": c.blocked_at is not None or len(c.active_blockers) > 0,
             "blocked_at": c.blocked_at.isoformat() if c.blocked_at else None,
+            # Since 1.3 (#1842): the block's "Waiting until" date.
+            "blocked_until": c.blocked_until.isoformat() if c.blocked_at and c.blocked_until else None,
             # Since 1.3 (#2209 full card anatomy): what the child board's own
             # card face shows next to the title, so the scoped card matches it.
             "priority": c.priority,
@@ -2027,6 +2030,8 @@ def _empty_rollup():
         # Since 1.3 (#2551): planned children, their stored dates and the
         # released-but-not-started warning. See :func:`rollups_for_viewer`.
         "planned": 0, "planned_due_dates": [], "needed_not_started": [],
+        # Since 1.3 (#1842): how many of ``blocked`` are waiting until a date.
+        "waiting": 0,
     }
 
 
@@ -2034,7 +2039,7 @@ def _empty_rollup():
 #: one join on the Needed column for its name, no extra query.
 _PLANNED_ROLLUP_EXTRA = (
     "needed_at_column_id", "planned_released_at", "needed_at_column__name",
-    "needed_at_column__position", "child__due_date",
+    "needed_at_column__position", "child__due_date", "child__blocked_until",
 )
 
 
@@ -2158,6 +2163,17 @@ def rollup_state(blocked_at, has_blocker, is_done, position, first_position):
     return "doing"
 
 
+def is_waiting_child(blocked_at, blocked_until, has_blocker, today):
+    """Whether a child counts as waiting in its parent's rollup (#1842).
+
+    Waiting children stay in ``blocked`` (``waiting`` is a subset of it) and
+    are left out of ``last_moved_at``, so "Work idle" describes work someone
+    could do. One that an open ``blocks`` relation also blocks is plain
+    blocked: the date says nothing about the blocking card.
+    """
+    return not has_blocker and is_waiting(blocked_at, blocked_until, today)
+
+
 def rollups_for_viewer(parent_ids, user):
     """The one parent-side child rollup for every transport (Rule 10). Per viewer.
 
@@ -2166,7 +2182,7 @@ def rollups_for_viewer(parent_ids, user):
     card face shows as "No children"). A rollup is either
 
     * ``{"visible": True, "total", "done", "doing", "todo", "blocked",
-      "last_moved_at", "planned", "planned_due_dates", "needed_not_started"}``
+      "waiting", "last_moved_at", "planned", "planned_due_dates", "needed_not_started"}``
       when ``user`` holds a role on the child board, or
     * ``{"visible": False, "total"}`` when it does not: the accepted count-only
       disclosure (owner sign-off 2026-11-17, decision B). No state, timestamp,
@@ -2216,6 +2232,7 @@ def rollups_for_viewer(parent_ids, user):
     rows = rollup_link_rows(CardParentLink.objects.filter(parent_id__in=ids), *_PLANNED_ROLLUP_EXTRA)
     if not rows:
         return out
+    today = signal_today()
     board_of = first_link_boards(rows)
     boards = rollup_child_boards(set(board_of.values()))
     first_position = {b.pk: b._first_position for b in boards}
@@ -2226,7 +2243,7 @@ def rollups_for_viewer(parent_ids, user):
     not_started = {}
     for (
         parent_id, child_board_id, blocked_at, has_blocker, is_done, position, moved,
-        needed_col, released, needed_name, needed_pos, due,
+        needed_col, released, needed_name, needed_pos, due, blocked_until,
     ) in rows:
         if board_of[parent_id] != child_board_id:
             continue
@@ -2239,6 +2256,10 @@ def rollups_for_viewer(parent_ids, user):
                 r["planned_due_dates"].append(due)
             continue
         r[state] += 1
+        if is_waiting_child(blocked_at, blocked_until, has_blocker, today):
+            # Still blocked, but not idle work (#1842): its moves say nothing about "Work idle".
+            r["waiting"] += 1
+            continue
         if moved is not None and (r["last_moved_at"] is None or moved > r["last_moved_at"]):
             r["last_moved_at"] = moved
         if (

@@ -1,0 +1,17 @@
+{
+  "_comment": "The one waiting rule (#1842), pinned on both sides: backend/boards/tests/test_waiting_until_1842.py (Python and SQL) and frontend/src/test/waitingRule1842.test.ts read this file. A card is waiting when it is manually blocked and today's date in the instance time zone (INSTANCE_TIMEZONE, UTC by default) is before its blocked_until date.",
+  "cases": [
+    {"name": "the day before the date", "now": "2026-03-09T12:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": true},
+    {"name": "the last second before the date", "now": "2026-03-09T23:59:59Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": true},
+    {"name": "the date itself is not waiting", "now": "2026-03-10T00:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "the day after the date", "now": "2026-03-11T12:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "blocked with no date", "now": "2026-03-09T12:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": null, "waiting": false},
+    {"name": "a date without a block means nothing", "now": "2026-03-09T12:00:00Z", "tz": "UTC", "blocked": false, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "Los Angeles, the day before", "now": "2026-03-10T03:00:00Z", "tz": "America/Los_Angeles", "blocked": true, "blocked_until": "2026-03-10", "waiting": true},
+    {"name": "the same instant in UTC is the date", "now": "2026-03-10T03:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "Los Angeles, the date itself", "now": "2026-03-10T12:00:00Z", "tz": "America/Los_Angeles", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "Los Angeles, the day after", "now": "2026-03-11T12:00:00Z", "tz": "America/Los_Angeles", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "Tokyo has already reached the date", "now": "2026-03-09T16:00:00Z", "tz": "Asia/Tokyo", "blocked": true, "blocked_until": "2026-03-10", "waiting": false},
+    {"name": "the same instant in UTC is the day before", "now": "2026-03-09T16:00:00Z", "tz": "UTC", "blocked": true, "blocked_until": "2026-03-10", "waiting": true}
+  ]
+}

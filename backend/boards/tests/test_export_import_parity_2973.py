@@ -186,7 +186,7 @@ BASE_PAYLOAD = {
             "title": "One", "column": "Doing", "swimlane": "Lane", "position": 0, "gates_passed": 1,
             "description": "Card body", "priority": "high", "assignee": _ME, "created_by": _ME,
             "due_date": "2026-12-01", "weight": 5, "next_action": "Ping the vendor",
-            "blocked_at": "2026-11-04T09:00:00+00:00", "blocked_reason": "Vendor", "labels": ["Risk"],
+            "blocked_at": "2026-11-04T09:00:00+00:00", "blocked_reason": "Vendor", "blocked_until": "2026-11-20", "labels": ["Risk"],
             "created_at": "2026-11-01T09:00:00+00:00",
             "custom_field_values": {"Estimate": "3", "Design review": "In review"},
             "custom_field_values_changed_at": {

@@ -10,7 +10,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 
 **How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics.md#why-cards-get-blocked)).
 
-**Yes, but:** blocking does not stop anyone from moving or editing the card, and it is never set or cleared automatically. Unblock it when the wait is over.
+**Yes, but:** blocking does not stop anyone from moving or editing the card, and it is never set or cleared automatically. Unblock it when the wait is over. If you know the date, set [Waiting until](#waiting-until) so the card does not turn stale before it.
 
 ---
 
@@ -44,6 +44,33 @@ The category does nothing on the board. It matters only in [Analytics](analytics
 
 The API takes an optional `category` on `POST .../cards/{id}/block/` and changes it with `PUT .../cards/{id}/block/category/`; each block in `GET .../cards/{id}/blocks/` and in a JSON export carries `category` (`internal`, `external` or `null`). A file without it, from any earlier version, imports as uncategorized.
 
+### Waiting until a date
+<a id="waiting-until"></a>
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+When you know when the wait ends (a customer's maintenance window, a vendor's delivery date), set **Waiting until** in the block form, under Reason. Until that date the card stays blocked but does not turn stale.
+
+**Why it matters:** a card that is waiting on purpose is not stuck. If it turns red anyway, people stop trusting the color.
+
+| Until the date | From the date on |
+|---|---|
+| The card shows a neutral **Waiting until Nov 3 · 41d idle** | The normal red blocked mark returns |
+| No aging tint, no stale label, and it is not counted as stale | It is judged on its real time in the column, so it can be stale at once |
+| Left out of the stale digest, automatic health, the Home counts and **Needs attention** | Counted in all of them again |
+
+What does not change: the card is still blocked, so the **Blocked** filter, the **Summary** view and blocked time still count it. It still shows as overdue or due soon. If another card also blocks it, it still counts as blocked everywhere.
+
+- **Pick a date** from tomorrow to 90 days ahead. To wait longer, set a new date when it comes.
+- **Change it** with **Change date** in the blocked banner, and say why. Clear the date there to end the wait and keep the block.
+- **When the date passes**, the banner says **Wait ended Nov 3** and offers **Set new date**. Nothing is unblocked for you, and no notification is sent for the date itself.
+- **Moving the card** keeps the block and the date. **Unblock** clears both.
+- **History** records each date with who set it and why, for example "Waiting until: Nov 3 → Nov 10: Customer moved the window".
+
+"Today" follows the instance's time zone (`INSTANCE_TIMEZONE`), like due dates. Automatic health is refreshed nightly, so it can lag a new or passed date by a day. Three figures ignore the date on purpose, because they measure time rather than ask someone to act: the Analytics heatmap colors, time in column, and the MCP `aging_cards` tool.
+
+Over the API, send `until` on `POST .../cards/{id}/block/` or use [`PUT .../cards/{id}/block/until/`](../api/cards.md#waiting-until-since-13). A JSON export carries the date.
+
 ## On the board
 
 A blocked card shows the blocked glyph (a filled circle with a bar) first in its metadata row at every card density, and at the card's left edge before the title in the compact layout, so blocked work stands out while you scan a column:
@@ -51,6 +78,7 @@ A blocked card shows the blocked glyph (a filled circle with a bar) first in its
 | Card is | Card face shows | Border |
 |---|---|---|
 | Blocked manually | Glyph and elapsed time, for example **⊘ 3d** | Red |
+| Blocked manually, [waiting until](#waiting-until) a later date | **Waiting until Nov 3** in a neutral color | Unchanged |
 | Blocked by another card ([relation](card-relations.md)) | Glyph only, with a count from 2 blockers up | Priority color, unchanged |
 | Both | Glyph and elapsed time | Red |
 

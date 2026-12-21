@@ -101,7 +101,7 @@ Once connected, Claude Desktop shows Visiban as an active MCP server with a gree
 | `move_card` | Move a card to a new column/swimlane/position; enforces WIP/weight limits and [entry requirements](entry-requirements.md) | admin, member | `mcp:read` + `mcp:write` |
 | `update_card` | Update title/description/priority/assignee/labels/due date | admin, member | `mcp:read` + `mcp:write` |
 | `archive_card` | Soft-delete a card (idempotent) | admin, member | `mcp:read` + `mcp:write` |
-| `block_card` | Mark a card blocked with a reason (*1.3*, see [Blocked cards](blocked-cards.md)) | admin, member | `mcp:read` + `mcp:write` |
+| `block_card` | Mark a card blocked with a reason and an optional waiting date (*1.3*, see [Blocked cards](blocked-cards.md)) | admin, member | `mcp:read` + `mcp:write` |
 | `unblock_card` | Clear a card's manual block, with an optional resolution (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 | `set_dimension_plan` | Set a card's plan for one dimension: owner, next action, target date (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 

@@ -1616,9 +1616,9 @@ TEAM_BOARD = {
         "Changelog writing guidelines for contributors": ("gitlab", "!317", "https://gitlab.example.com/acme/app/-/merge_requests/317"),
     },
     "blocks": [
-        ("Responsive board layout for tablet breakpoints", "jordan", "Needs access that has not been granted yet.", None),
+        ("Responsive board layout for tablet breakpoints", "jordan", "Needs access that has not been granted yet.", None, None, 45),  # waiting until a date (#1842)
         # External (#3020): the wait was on a vendor, so the gallery carries a block_category_changed row.
-        ("Test data factory for seed board generation", "maya", "Blocked on a vendor reply.", "Vendor replied with what we needed.", "external"),
+        ("Test data factory for seed board generation", "maya", "Blocked on a vendor reply.", "Vendor replied with what we needed.", "external", 30),
         ("Release notes template for minor and major versions", "admin", "Waiting on a decision from the stakeholder.", "Decision made; work resumed."),
     ],
     "overrides": [

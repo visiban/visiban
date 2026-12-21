@@ -42,6 +42,7 @@ from rest_framework.fields import DateTimeField
 
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 
+from ..card_signals import signal_today
 from ..models import Card, CardParentLink, CardRelation, Column, Swimlane
 from ..permissions import get_board_roles
 from . import card_links
@@ -159,7 +160,7 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
         raise NotFound()
     rows = card_links.rollup_link_rows(
         CardParentLink.objects.filter(parent__board_id=board.pk, parent__archived_at__isnull=True),
-        "parent__swimlane_id", "needed_at_column_id", "planned_released_at",
+        "parent__swimlane_id", "needed_at_column_id", "planned_released_at", "child__blocked_until",
     )
     board_of = card_links.first_link_boards(rows)
     child_boards = card_links.rollup_child_boards(set(board_of.values())) if board_of else []
@@ -167,8 +168,9 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
     absent = user is None or not getattr(user, "is_authenticated", False)
     roles = {} if absent or not child_boards else get_board_roles(user, child_boards)
 
+    today = signal_today()
     entries = {}
-    for parent_id, child_board_id, blocked_at, has_blocker, is_done, position, moved, lane, needed_col, released in rows:
+    for parent_id, child_board_id, blocked_at, has_blocker, is_done, position, moved, lane, needed_col, released, until in rows:
         if board_of[parent_id] != child_board_id:
             continue
         e = entries.get(parent_id)
@@ -176,7 +178,7 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
             e = entries[parent_id] = {
                 "id": parent_id, "swimlane_id": lane, "child_board_id": child_board_id,
                 "total": 0, "done": 0, "doing": 0, "todo": 0, "blocked": 0, "last_moved_at": None,
-                "planned": 0,
+                "planned": 0, "waiting": 0,
             }
         e["total"] += 1
         state = card_links.rollup_state(blocked_at, has_blocker, is_done, position, first_position.get(child_board_id))
@@ -185,6 +187,10 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
             e["planned"] += 1
             continue
         e[state] += 1
+        if card_links.is_waiting_child(blocked_at, until, has_blocker, today):
+            # As in the card's children_rollup (#1842): blocked, and not idle work.
+            e["waiting"] += 1
+            continue
         if moved is not None and (e["last_moved_at"] is None or moved > e["last_moved_at"]):
             e["last_moved_at"] = moved
 
@@ -318,6 +324,7 @@ def _page_rows(page, boards, roles, first_position, *, include_done):
                 "blocked_at": _datetime.to_representation(c.blocked_at) if c.blocked_at else None,
                 # A manual block's reason, for the card's accessible name (#2370 A13); additive, null otherwise.
                 "blocked_reason": (c.blocked_reason or None) if c.blocked_at else None,
+                "blocked_until": c.blocked_until.isoformat() if c.blocked_at and c.blocked_until else None,
                 "planned": card_links.is_planned_state(state, c._needed_at, c._released_at),
             })
     board_ids = sorted(set(visible.values()))
@@ -353,7 +360,7 @@ def _page_rows(page, boards, roles, first_position, *, include_done):
         if e["visible"]:
             rollup = {
                 "visible": True, "total": e["total"], "done": e["done"], "doing": e["doing"],
-                "todo": e["todo"], "blocked": e["blocked"],
+                "todo": e["todo"], "blocked": e["blocked"], "waiting": e["waiting"],
                 "last_moved_at": _datetime.to_representation(e["last_moved_at"]) if e["last_moved_at"] else None,
             }
         else:

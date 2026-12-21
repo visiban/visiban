@@ -153,6 +153,7 @@ Card
  ├── mentioned_user_ids (JSON — dedup guard for @mention notifications)
  ├── blocked_at (datetime, nullable — when the open manual block started; null = not manually blocked; 1.3+)
  ├── blocked_reason (str, max 500, default "" — the open block's reason; 1.3+)
+ ├── blocked_until (date, nullable — the open block's "Waiting until" date; the card is not stale before it; 1.3+)
  ├── CardMovement  (from/to column + swimlane FKs + UIDs + names, moved_by, moved_at, movement_type)
  ├── CardComment  (author, body)
  ├── CardActivity  (event_type, from_value, to_value, actor)

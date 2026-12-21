@@ -29,6 +29,7 @@
     "cards[].attachments[]",
     "cards[].blocked_at",
     "cards[].blocked_reason",
+    "cards[].blocked_until",
     "cards[].blocks[]",
     "cards[].blocks[].blocked_at",
     "cards[].blocks[].blocked_by",

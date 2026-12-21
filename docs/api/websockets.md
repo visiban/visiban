@@ -345,8 +345,10 @@ the event (or a definitions re-read) brings the definition up to it.
 !!! note "Manual blocked state rides on `card.updated` (since 1.3)"
 
     Blocking and unblocking a card (#1149) publish `card.updated`, not a new
-    event type. The card object carries three additive fields: `is_blocked`
-    (manual or relation block), `blocked_at` and `blocked_reason`. No field was
+    event type. The card object carries four additive fields: `is_blocked`
+    (manual or relation block), `blocked_at`, `blocked_reason` and
+    `blocked_until` (#1842, the waiting date; changing it publishes
+    `card.updated` too, but reaching it publishes nothing). No field was
     removed or renamed, so a client that does not know them keeps working and
     simply ignores them. The change feed records the same `card.updated` row.
 

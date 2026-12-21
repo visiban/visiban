@@ -1245,6 +1245,14 @@ class Card(models.Model):
         default="",
         db_default="",
     )
+    # "Waiting until" on a manual block (#1842): until this date the card does
+    # not read as stale. Set and cleared with the block by the same services;
+    # every reader decides through ``card_signals.is_waiting``, which needs an
+    # open block too, so a date alone means nothing. A plain date judged in
+    # INSTANCE_TIMEZONE, like ``due_date``. Expiry writes nothing: the card is
+    # then simply blocked again. Not on ``CardBlock``: the activity rows
+    # (``block_until_changed``) are the history of the date.
+    blocked_until = models.DateField(null=True, blank=True)
     # Gated stages (#1102): the index of the card's sub-column in its column,
     # i.e. how many of the stage's gates it has passed. 0 on a column with no
     # sub-columns. Written only by ``services.cards.move_card`` and the stage
@@ -1803,6 +1811,10 @@ class CardActivity(models.Model):
         # #3020: the open block's category set, changed or cleared. from/to are
         # the stored values ("internal", "external", "" = uncategorized).
         BLOCK_CATEGORY_CHANGED = "block_category_changed", "Block category changed"
+        # #1842: the block's "Waiting until" date was set, changed or cleared,
+        # on its own or with a block or unblock. from/to are ISO dates (blank =
+        # no date); ``item_text`` is the reason given for the change.
+        BLOCK_UNTIL_CHANGED = "block_until_changed", "Waiting date changed"
         # #1909 / #1921: any custom field value set, changed or cleared, on
         # every transport. ``item_text`` is the field's name at write time;
         # from/to are the stored values ("" = no value).
@@ -1885,7 +1897,8 @@ class CardActivity(models.Model):
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
-    # ``custom_field_changed``, the link or file title on the #2890 rows. The
+    # ``custom_field_changed``, the link or file title on the #2890 rows, the
+    # reason on ``block_until_changed`` (#1842). The
     # timeline endpoint sends ``item_text`` and
     # JSON import keeps it only for these; defined once so the copies can't drift.
     ITEM_TEXT_EVENT_TYPES = frozenset({
@@ -1897,6 +1910,7 @@ class CardActivity(models.Model):
         EventType.REFERENCE_ADDED,
         EventType.REFERENCE_REMOVED,
         EventType.REFERENCE_CHANGED,
+        EventType.BLOCK_UNTIL_CHANGED,
         EventType.CHECKLIST_ITEM_ASSIGNED,
         EventType.CHECKLIST_ITEM_DUE_CHANGED,
         EventType.CUSTOM_FIELD_CHANGED,

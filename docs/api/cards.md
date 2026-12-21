@@ -119,6 +119,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
       "due_date": "2026-12-18",
       "is_stale": false,
       "is_blocked": true,
+      "blocked_until": "2027-01-15",
       "board": { "id": 4, "uid": "b81f0c3a95d2e617", "name": "Website relaunch" },
       "column": { "id": 17, "name": "In review" }
     },
@@ -130,6 +131,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
       "due_date": null,
       "is_stale": true,
       "is_blocked": false,
+      "blocked_until": null,
       "board": { "id": 9, "uid": "e4a7c2105b8d9f31", "name": "Support" },
       "column": { "id": 52, "name": "Doing" }
     }
@@ -148,6 +150,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
 | `due_date` | string \| null | Due date as `YYYY-MM-DD`, or `null` when unset |
 | `is_stale` | boolean | The card has sat in its column past the board's staleness threshold, as on every other card surface |
 | `is_blocked` | boolean | The card is blocked, as on every other card surface |
+| `blocked_until` | string \| null | The manual block's [waiting date](#waiting-until-since-13) as `YYYY-MM-DD`, or `null` (#1842). Before that date `is_stale` is `false` |
 | `board` | object | `{id, uid, name}` of the card's board |
 | `column` | object | `{id, name}` of the card's current column |
 
@@ -290,6 +293,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `is_blocked` | boolean | yes | no | *Added in 1.3* (#1149). `true` when the card is blocked manually (`blocked_at` is set) or by at least one active `blocks` relation (`blocker_count` > 0). Derived; the one signal the card face and the board's **Blocked only** filter show. |
 | `blocked_at` | string / null | yes | no | *Added in 1.3* (#1149). When the card's open [manual block](#block-and-unblock-since-13) started, or `null` when it is not manually blocked. Changes only through the block and unblock endpoints; PATCH ignores it. |
 | `blocked_reason` | string | yes | no | *Added in 1.3* (#1149). The open manual block's reason; `""` when not manually blocked. Changes only through the block endpoint. |
+| `blocked_until` | string / null | yes | no | *Added in 1.3* (#1842). The open manual block's "Waiting until" date (`YYYY-MM-DD`), or `null`. Before that date `is_stale` is `false` and `is_blocked` stays `true`. It may be in the past: the wait ended and the card is still blocked. Changes only through the [block endpoints](#waiting-until-since-13); PATCH ignores it |
 | `entry_override_at` | string (ISO 8601) \| null | yes | no | *Added in 1.3* (#2656). When the card was last moved (or created, or restored) past the entry requirements of its **current** column with an override (`?force=true` on a Block column, by an admin or the card's eligible assignee; a Hard column refuses every role), during the current visit to its column, or `null`. Moving to another column clears it until an override is written there, and an override from an earlier visit to the same column does not count: a card moved out and back in without an override reads `null`. `null` also for an archived card (archiving ends the visit). The board shows "Overridden · N unmet" from it. Never on share-link payloads. |
 | `entry_override_reason` | string | yes | no | *Added in 1.3* (#2656). The reason recorded with that override; `""` when `entry_override_at` is `null`. Never on share-link payloads. |
 | `blocker_count` | integer | yes | no | Number of active cards blocking this one — see [Relations](#relations-since-12). Counts only the `blocks` relation type, only where this card is the blocked end, and only where the blocking card is not archived. `relates_to` never contributes. The relation list itself is not on the card payload; fetch it from the relations endpoint. |
@@ -339,6 +343,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "is_blocked": true,
   "blocked_at": null,
   "blocked_reason": "",
+  "blocked_until": null,
   "entry_override_at": null,
   "entry_override_reason": ""
 }
@@ -532,12 +537,13 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 |---|---|---|---|
 | `reason` | string | yes | Trimmed; then 1-500 characters. A missing or blank reason is `400` with `{"reason": ["Enter a reason to block this card."]}` |
 | `category` | string \| `null` | no | *Added in 1.3 (#3020).* `"internal"` (waiting on the team or another team in the organization) or `"external"` (waiting on someone outside, such as a customer). Absent or `null` leaves the block uncategorized. Any other value is `400` |
+| `until` | string \| `null` | no | *Added in 1.3 (#1842).* A [waiting date](#waiting-until-since-13), `YYYY-MM-DD`, from tomorrow to 90 days from today in the instance time zone. Absent or `null` sets none |
 
-**Response** — `200 OK`, the full card with `is_blocked: true` and `blocked_at` / `blocked_reason` set.
+**Response** — `200 OK`, the full card with `is_blocked: true` and `blocked_at` / `blocked_reason` (and `blocked_until`, when sent) set.
 
 | Status | When |
 |---|---|
-| `400` | `reason` missing, blank, over 500 characters, or contains a NUL character, or `category` is not `internal`, `external` or `null` |
+| `400` | `reason` missing, blank, over 500 characters, or contains a NUL character, `category` is not `internal`, `external` or `null`, or `until` is not a date or is out of range |
 | `403` | Viewer or collaborator, or a member blocking a card another user created |
 | `404` | No such card on this board, or the card is archived |
 | `409` | `{"code": "card_already_blocked", "detail": "This card is already blocked."}`: the card already has an open block |
@@ -563,6 +569,31 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 | `404` | No such card on this board, or the card is archived |
 | `409` | `{"code": "card_not_blocked", "detail": "This card is not blocked."}`: the card has no open block |
 
+### `PUT /api/v1/boards/{board_id}/cards/{id}/block/until/`
+<a id="waiting-until-since-13"></a>
+
+*Added in 1.3 (#1842).* Sets, changes or clears the "Waiting until" date of the card's open block. Same roles as block.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `until` | string \| `null` | yes | `YYYY-MM-DD`, from tomorrow to 90 days from today in the instance time zone (`INSTANCE_TIMEZONE`). `null` clears the date and keeps the block. The key must be present |
+| `reason` | string | with a date | Why the date changed; up to 500 characters. Optional when clearing |
+
+```json
+{ "until": "2027-01-22", "reason": "Customer moved the maintenance window" }
+```
+
+Before the date the card is **waiting**: `is_blocked` stays `true` and `is_stale` is `false`, and it is left out of the stale digest, automatic health, the board list's attention counts and `metrics/attention/`. An active `blocks` relation still counts there, and a waiting card is still overdue or due soon. On the date itself nothing is written and nothing is sent: the card is blocked as before, and `is_stale` is judged on its real age in the column, so it can be `true` at once. Set a later date to renew.
+
+**Response** — `200 OK`, the full card. Writes a `block_until_changed` activity (`from_value` / `to_value` are ISO dates or `""`, `item_text` is the reason), bumps `version` and broadcasts `card.updated` after commit. Sending the date the block already has is a no-op `200`. Blocking with `until`, and unblocking a card that has a date, write the same activity.
+
+| Status | When |
+|---|---|
+| `400` | `until` missing, not a date or out of range (`{"until": ["Pick a date from tomorrow to 2027-03-21."]}`), or a date without a `reason` (`{"reason": ["Enter a reason for changing the date."]}`) |
+| `403` | As for block |
+| `404` | As for block |
+| `409` | `{"code": "card_not_blocked", "detail": "This card is not blocked."}`: the card has no open block |
+
 ### `POST /api/v1/boards/{board_id}/cards/{id}/unblock/`
 
 The body is optional.
@@ -571,7 +602,7 @@ The body is optional.
 |---|---|---|---|
 | `resolution` | string | no | How the block was resolved; up to 500 characters. Default `""` |
 
-**Response** — `200 OK`, the full card with `blocked_at: null` and `blocked_reason: ""`. `is_blocked` stays `true` if a `blocks` relation still blocks the card: unblock clears the manual block only.
+**Response** — `200 OK`, the full card with `blocked_at: null`, `blocked_reason: ""` and `blocked_until: null`. `is_blocked` stays `true` if a `blocks` relation still blocks the card: unblock clears the manual block only.
 
 | Status | When |
 |---|---|
@@ -836,7 +867,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). Since 1.3 (#1831) each record also carries `card_deleted`: a boolean, never null, `true` when the card was hard-deleted. `card_uid` and `card_title` are then the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. Additive, and covered by the 1.0 compatibility promise. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
-Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`; and, since 1.3 (#3020), `block_category_changed` carries the old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`; and, since 1.3 (#3020), `block_category_changed` carries the old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized; and, since 1.3 (#1842), `block_until_changed` carries the old and new waiting date in `from_value` / `to_value` (ISO dates, `""` for none) and the reason in `item_text`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -893,7 +924,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` (#3136) and `comment_deleted` (#3137). Neither stores the comment text: `from_value` and `to_value` are `""` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `block_category_changed` (#3020), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `block_category_changed` (#3020), `block_until_changed` (#1842), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371), `relation_added` and `relation_removed` (#3137) |
@@ -1616,7 +1647,8 @@ and only `count` is given: no title, board, column or id, and no `board` key.
 
 *Since 1.3 (#2209):* each row also carries `position`, `assignee` (or `null`),
 `blocked` (a manual block or an active same-board blocking relation, the card
-face's predicate) and `blocked_at` (the manual block's start, else `null`). On
+face's predicate), `blocked_at` (the manual block's start, else `null`) and
+`blocked_until` (its waiting date, else `null`; #1842). On
 a visible read with children, `board` describes the child board for the
 Children tab: its `role` is **your** role there (it alone decides whether you
 may move a child), and each column's `card_count` counts the whole column,
@@ -1899,7 +1931,7 @@ On a board with `cards_can_have_children`, each card carries `children_rollup`
 ```json
 {"visible": true, "total": 5, "done": 2, "doing": 1, "todo": 1, "blocked": 1,
  "last_moved_at": "2026-11-19T14:02:00Z",
- "planned": 0, "planned_due_dates": [], "needed_not_started": []}
+ "planned": 0, "planned_due_dates": [], "needed_not_started": [], "waiting": 0}
 ```
 
 The states partition `total`: a child that is blocked (a manual block or an
@@ -1909,6 +1941,10 @@ when it is in the child board's first column, else `doing` (a planned child is
 its own bucket, below). Archived children
 are not counted. `last_moved_at` is the latest movement of any counted child,
 or `null`. A card with no children reads `total: 0`.
+
+*Since 1.3 (#1842).* `waiting` is how many of `blocked` are blocked only by a
+manual block whose [waiting date](#waiting-until-since-13) has not come. Their
+moves do not feed `last_moved_at`.
 
 *Since 1.3 (#2551).* A [planned child](#planned-children-since-13) that is not
 blocked or done counts in `planned`, not `todo`, and its moves never feed
