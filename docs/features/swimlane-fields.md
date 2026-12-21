@@ -8,28 +8,25 @@ Board admins define typed fields on rows in **Board Settings → Swimlane fields
 
 ## Swimlane (row) custom fields
 
-Swimlane fields are a separate per-board schema from [card fields](custom-fields.md). They use the same seven [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select swimlane field shows up to three of its picks on the band, with the rest as **+N**; the **Details** panel shows every pick.
+Swimlane fields are a separate per-board schema from [card fields](custom-fields.md), with the same seven [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select shows up to three picks on the band, then **+N**; **Details** shows all.
 
-**By the numbers:** up to **30 swimlane fields** (*changed in 1.3*). The lane band is one line (unless it shows [swimlane values](computed-values.md), which wrap onto extra lines when they do not fit): the name, then up to **2 to 6** Band fields as `Label value` pairs ([as many as fit](#band-fit)), **Details**, and the overdue and stale counts. Band fields that do not fit go first in the **Details** panel. A board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13) yet treats the first two as Band and the rest as Details.
+**By the numbers:** up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
 
-**Filtering:** every swimlane field type can hide lanes from the board, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value); see [Text operators and wildcards](filtering.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
+**Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](filtering.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
 
-**Yes, but:** `is_required` is deprecated and never enforced, and swimlane fields have no entry-requirement equivalent; see [Limitations](custom-fields.md#limitations-in-this-release).
+**Yes, but:** `is_required` is deprecated and never enforced, with no entry-requirement equivalent; see [Limitations](custom-fields.md#limitations-in-this-release).
 
 ### Managing swimlane fields (Board Settings → Swimlane fields)
 
-Open **Board Settings** and select **Swimlane fields**, beside **Card fields**. Only board admins can create, edit, reorder, or delete swimlane fields.
+Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under a lane's open details. Only board admins can create, edit, reorder, or delete fields; order and Show settings apply to every swimlane.
 
-**Shortcut:** when a swimlane's details are open, admins can choose **Manage swimlane fields** in the footer. It opens Board Settings on this tab. The order and the Show settings are shared by every swimlane on the board.
-
-- **List:** fields show in display order with the same glyph, name, and type label as the Card fields tab.
-- **Reorder:** drag the `⋮⋮` handle, or with the keyboard Tab to the handle, Space to pick up, arrow keys to move, Space to drop.
-- **Count:** the header shows, for example, `12 of 30`. At **28–29 fields**, a warning line shows how many are left; at **30 fields**, **+ Add field** is disabled with an inline explanation.
-- **Editor:** it matches the card field editor (name, type, help text, choices for dropdowns and multi-selects, [number format](custom-fields.md#number-formatting) for number fields, and [choice colors](custom-fields.md#choice-colors)). There is no pin toggle.
-- **Admin only:** a toggle, **on by default** for a new field. An admin-only field's values are withheld from every non-admin role entirely: members and viewers never receive the value over the API or the WebSocket. A padlock glyph marks the field in the settings list, beside its value in the swimlane band, and next to its input in the Edit Swimlane modal.
+- **Reorder:** drag the `⋮⋮` handle, or with the keyboard: Tab, Space, arrows, Space.
+- **Count:** the header shows, for example, `12 of 30`, warns at **28–29 fields**, and disables **+ Add field** at **30 fields**.
+- **Editor:** as for [card fields](custom-fields.md#adding-or-editing-a-field), including [number format](custom-fields.md#number-formatting) and [choice colors](custom-fields.md#choice-colors), but with no pin toggle.
+- **Admin only:** **on by default** for a new field. Members and viewers never receive an admin-only value over the API or WebSocket. A padlock marks it in the settings list, the band and the Edit Swimlane modal.
 
 !!! note "Field type is locked once a swimlane holds a value"
-    A swimlane field's **type cannot be changed once any swimlane on the board holds a value for it**, and the API enforces this. The field editor disables the other type buttons and explains why: add a new field of the type you want, then delete this one. Deleting a field permanently deletes all of its values; they can't be recovered. **Delete field** at the bottom left of the editor opens the same type-the-name confirmation as the row's ✕.
+    A swimlane field's **type cannot be changed once any swimlane on the board holds a value for it**, and the API enforces this. Add a new field, then delete this one. Deleting a field permanently deletes all of its values; you confirm by typing its name.
 
 ### Choosing where each field shows (Band, Details, Hidden)
 
@@ -37,33 +34,28 @@ Open **Board Settings** and select **Swimlane fields**, beside **Card fields**. 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each row of the Swimlane fields tab has a **Show** control with three options:
+Each field's **Show** control has three options:
 
 | Option | Where the field shows | Limit |
 |---|---|---|
-| **Band** | Beside the lane name on the band, as many as [fit](#band-fit); the rest first in the **Details** panel | Up to **6** fields |
-| **Details** | In the lane's **Details** panel, after any Band fields that did not fit | The **up to** value |
+| **Band** | Beside the lane name, as many as [fit](#band-fit); the rest first in **Details** | Up to **6** fields |
+| **Details** | In the lane's **Details** panel | The **up to** value |
 | **Hidden** | Under **Hidden on band**, last in the lane details | No limit |
 
 **Yes, but:**
 
-- **Band:** a board you have not changed has 2. When 6 are marked, **Band** is disabled on every other row ("The band holds 6 fields. Move one to Details first."). The band shows only [as many as fit](#band-fit); the rest are first in **Details**.
-- **Details:** the **In lane details** summary sets the limit with the **up to** select (4, 6, 9, 12 or 16; default 6). When the details are full, **Details** is disabled the same way. A limit below the number of fields already in Details can't be chosen.
-- **Hidden:** the field leaves the band and the details count, but everyone who can see it can still read it. Whatever its Show setting, every field can be searched and used in filters, and stays in exports.
-- **Admin-only fields** are left out of the band, the details, the Hidden on band group and every count for members and viewers.
+- **Band:** a board you have not changed has 2.
+- **Details:** the limit is the **up to** select in the **In lane details** summary (4, 6, 9, 12 or 16; default 6). It can't go below the number of fields already there.
+- **Hidden:** everyone who can see the field can still read, search, filter and export it.
+- **Admin-only fields** are left out of the band, details and every count for members and viewers.
 
-Two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full each tier is, **Find a field** narrows the list, and the **Preview** at the bottom shows the lane band built from the current settings (name, the Band fields that fit this screen, and **Details**; the rest are listed first under Details). Dragging sets the order within each tier and, once a board has explicit tiers, never moves a field between tiers.
+A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* a board whose fields have no Show setting still has these tiers:
-
-- The first two fields are Band and the rest Details, with the **Details** toggle, **Hidden on band**, the counts and the **Manage swimlane fields** link.
-- When the Details fields would not fit the details limit, the limit grows to the smallest choice that holds them (4, 6, 9, 12 or 16), and only fields past 2 + 16 go to Hidden. A limit an admin set higher is kept.
-- Tiers come from position here, so dragging can move a field between Band and Details.
-- The first change to a Show setting, the details limit or the field list records the setting for every field, and the grown limit, so the board looks the same before and after.
+*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them. The details limit grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 
 <a id="band-fit"></a>
 
-**How many Band fields fit.** The width of the board decides, and every lane shows the same number:
+**How many Band fields fit** depends on the board's width, the same for every lane:
 
 | Board width | Band fields shown |
 |---|---|
@@ -73,47 +65,32 @@ Two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full 
 | 1800px to 1959px | 5 |
 | 1960px and wider | 6 |
 
-Band fields that do not fit show first in the lane's **Details** panel, so none are left out. Nothing is changed or saved when this happens. A long name or value is shortened to fit the one-line band; hover it (the name also shows on focus) to read it in full.
+Nothing is saved when fields don't fit. A shortened name or value shows in full on hover.
 
 !!! note "Upgrades and mixed versions"
     An older Visiban server rejects a JSON import with 3 or more Band fields. During a rolling upgrade, a server still on the old version answers `400` to a Show change on a board that already has 3 or more. A browser tab opened before the upgrade shows only two Band fields until it is reloaded.
 
 ### Swimlane fields in the lane band
 
-A swimlane's header is a full-width [band](swimlanes.md#swimlanes) of one line (the one exception: a band showing [swimlane values](computed-values.md) grows when they wrap): the lane name, the Band fields (the first **two** by default, up to six on a wide board; see [how many fit](#band-fit)) as `Label value` pairs right after the name in the order set on the Swimlane fields tab, a **Details** toggle, and the overdue and stale counts and the rollup total. Apart from swimlane values, nothing on the band wraps; it stays pinned under the column headers, and long values are shortened and carry the full text in a tooltip.
+The [band](swimlanes.md#swimlanes) is one line, pinned under the column headers: lane name, `Label value` pairs, **Details**, the overdue and stale counts and the rollup total. Only [swimlane values](computed-values.md) wrap onto more lines.
 
-- **Details** opens the panel under the band; the toggle reads **Details** whether open or closed, and its state is announced to screen readers. The panel lists the Band fields that did not fit first, then the Details fields; a Band field that fits on the band is not listed again. **Details** appears only when there is something behind it.
-- **The details grid** opens in the panel under the band: one row per Details field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. Then comes the **Hidden on band** group. The grid always shows field names.
-- **Open,** a footer reads, for example, `4 in details · 2 hidden on band`. A zero count is left out (`4 in details` alone, or `2 hidden on band` alone), and with both at zero there is no count text.
-- **Admins** also get a **Manage swimlane fields** link under the open details.
-- **Screen readers** hear the button's expanded or collapsed state and "Not set" for an empty value.
-- **Density and layout:** the lane shows the same fields at every card density, under the Classic preset too, and keeps its band, with its Band fields, when the lane is collapsed. The phone layout shows the Band fields on the lane header and the rest in one column.
+- **Details** opens a panel: Band fields that did not fit, then one row per Details field (**—** when empty), then **Hidden on band**, and a footer such as `4 in details · 2 hidden on band`. It appears only when there is something to show. Admins also get **Manage swimlane fields**.
+- **Density:** every card density and the Classic preset show the same fields, collapsed lanes keep them, and the phone layout shows Band fields on the lane header and the rest in one column.
 
-*Changed in 1.3:* swimlane fields are not pinned. Each field's **Show** control chooses what is on the band. A field's `show_on_row` value is kept in the API but has no effect on the board.
+*Changed in 1.3:* swimlane fields are not pinned; **Show** decides the band. The API keeps `show_on_row`, which has no effect.
 
 #### Hiding field names on row chips
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-By default each field in the band shows its name before the value, for example `AD Diane Foster`. A board admin can turn that off with the **Show field names on row chips** switch at the top of **Board Settings → Swimlane fields**. The setting applies to the whole board, for everyone, and other people with the board open see the change straight away.
-
-With names hidden, a band field shows only its value (`Diane Foster`). The name is still available:
-
-- **On hover, keyboard focus or tap:** the value's tooltip reads `Field name: value`. On the one-line band each such value is a tab stop, so you can tab to it, or tap it on a touch device.
-- **For screen readers:** the name is still announced before the value.
-- **In Board Settings:** the Swimlane fields tab lists every field by name, in the order the band uses.
-
-**Checkbox fields always show their name,** because a bare **Yes** or **No** means nothing without it. Colored choice badges, multi-select chips, the admin-only padlock, and the dropdown color dot are unchanged. Chips on the card face always show the field name.
+The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live. The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.
 
 !!! tip
-    Hidden names work best when each field's values are recognizable on their own, like a person's name or a region. If two fields can hold similar values (two dates, two numbers, or two fields with the same choices), leave names on: viewers on a touch screen or reading a screenshot can't hover to tell them apart.
+    Hidden names suit values that are recognizable on their own, such as a person or region. If two fields can hold similar values, keep names on: touch and screenshot viewers can't hover.
 
 ### Editing values (Edit Swimlane modal)
 
-Set swimlane field values in the **Fields** section of the **Edit Swimlane modal**, which lists every field on the board (the section is absent if the board has none).
-
-- **Who:** editing a swimlane is admin-only, so **only board admins can set swimlane field values at all**. A field's Admin only toggle controls who can *read* a value, not who can *write* it.
-- **Saving:** edits are held in the modal and saved with the rest of the swimlane when you click **Save**. They do not autosave field by field, as card fields do.
+Set values in the modal's **Fields** section; they save together on **Save**, not field by field. Editing a swimlane is admin-only, so **only board admins can set swimlane values**. Admin only controls who *reads* a value, not who *writes* it.
 
 ## Field sets
 
@@ -121,47 +98,37 @@ Set swimlane field values in the **Fields** section of the **Edit Swimlane modal
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A **field set** groups some of a board's **card** fields into a named block on the card detail, so a board with many fields (a qualification framework such as MEDDIC, say) shows which group is complete. Sets only change how fields are displayed: they hold no values, do not count toward the 30-field limit, and do not block a card from moving.
+A **field set** groups **card** fields into a named block on the card, so a board with many fields (MEDDIC, say) shows which group is complete. Sets are display only: they hold no values, don't count toward the 30-field limit and never block a move.
 
 ### Managing field sets (Board Settings → Field sets)
 
-Board admins create, rename, reorder and delete sets; other roles see the list read-only. Admins can also open this section from a card with **Manage field sets**. A board can have up to **10** sets.
+Board admins create, rename, reorder and delete up to **10** sets (also via **Manage field sets** on a card); others see them read-only.
 
 | Setting | What it is |
 |---|---|
 | **Name** | The set's name |
-| **Description** | Optional text under the name on the card |
+| **Description** | Optional, up to 120 characters |
 | **Default size** | Collapsed, Summary or All fields |
 | **Shows on** | Every card, or only cards in chosen swimlanes |
 | **Fields** | The card fields in the set |
 
-**Yes, but:**
-
-- **Description:** up to 120 characters; the editor says so under the box, and a longer one is refused.
-- **Shows on:** with chosen swimlanes, a card in another lane that already has a value in one of the set's fields still shows the set, collapsed. The editor notes this.
-- **Fields:** a field is in at most one set. Adding a field from another set moves it, and the editor says so under the field list ("Fields from another set move out of it.").
-
-- **Picking:** choose fields in the **+ Add field** menu (listed as **Not in a set** or **In another set**) and click **Done**; choose swimlanes in the **Swimlanes** menu.
-- **Ordering:** drag the handle to reorder sets, or the fields inside a set (on a phone, use the arrow buttons). Set order saves at once. Field order saves with **Save field set** and is the board's field order, so the **Card fields** tab shows the new order too.
+- **Fields:** choose them in **+ Add field**, then **Done**. A field is in at most one set, so adding it moves it.
+- **Ordering:** drag sets or fields (arrow buttons on a phone). Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**.
 - **Unsaved changes:** leaving the section or closing Board settings asks before discarding them.
-- **Card fields tab:** it shows each field's set.
+- **Deleting a set** moves its fields to **Other fields**; no value is deleted.
 
-**Deleting a set** moves its fields to **Other fields**. No field and no value is deleted.
-
-**Copy from another board** opens **Copy a field set**, which copies a set from any board you can read. Each field either reuses this board's field of the same name and type (when that field is in no set) or is created, named "{name} (copied)" if the name is taken. The copy has no link to the source: later changes on either board do not carry over. Values are never copied.
+**Copy from another board** copies a set from any board you can read, without values or a link to the source. A field reuses this board's field of the same name and type if that one is in no set; otherwise it is created, named "{name} (copied)" if the name is taken.
 
 ### Field sets on the card
 
-When a board has at least one set, the card detail's Custom fields section becomes **Field sets**: one block per set in order, with fields in no set under **Other fields** last. A board with no sets shows the plain Custom fields section.
+The card's Custom fields section becomes **Field sets**: one block per set, then **Other fields**. Each block shows filled of total (checkbox and dimension fields are not counted) and a size:
 
-Each block shows its progress (filled of total; checkbox and dimension fields are not counted, so "missing" never means "No") and a size control:
+- **Collapsed:** header only.
+- **Summary:** one line of chips, missing fields first, then "+N".
+- **All fields:** every field.
+- **Maximize:** one set fills the card sheet; Previous / Next step through sets, and **Restore** or Escape returns.
 
-- **Collapsed** shows the header only.
-- **Summary** shows one line of chips, missing fields first, then "+N" for the rest.
-- **All fields** shows every field.
-- **Maximize** fills the card sheet with one set. Its header shows the progress and the set's place, for example "4 of 6 filled · 1 of 4 sets". Previous / Next step through the sets; **Restore** or Escape returns you to where you were.
-
-Your sizes are saved per card in this browser and are yours alone. **Collapse all** and **Reset** (back to each set's default) act on the current card. A set limited to other swimlanes is hidden, unless one of its fields holds a value on this card: then it shows collapsed with "Not used in {swimlane}", so a stored value is never hidden.
+Sizes are yours, saved per card in this browser; **Collapse all** and **Reset** act on the current card. A set limited to other swimlanes is hidden, unless a field holds a value on the card: then it shows collapsed with "Not used in {swimlane}".
 
 Field sets travel with JSON export and import.
 
@@ -175,4 +142,4 @@ Field sets travel with JSON export and import.
 
 ## Where lane fields show on the board
 
-Fields set to **Band** sit on the one-line band beside the lane name, as many as fit the board's width. Open **Details** to see the Band fields that did not fit first, then the **Details** fields and the fields hidden on the band.
+See [Swimlane fields in the lane band](#swimlane-fields-in-the-lane-band).
