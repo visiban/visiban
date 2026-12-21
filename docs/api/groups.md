@@ -279,7 +279,7 @@ Each row has the public user fields `id`, `username`, `display_name` and `avatar
 | Status | When |
 |---|---|
 | `400 Bad Request` | `parent` missing; `parent` names an unknown or not-administered group, the group itself or a subgroup, or would exceed 6 levels (same body as `PATCH parent`); `{"parent": ["This group is already there."]}`; invalid `card_assignment`. |
-| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign, and the web dialog leaves that comparison to the server; `count` (also quoted in `detail`) follows the caller's view, as in `cards_assigned_to_losers` on the preview, so it can be higher than that number. Nothing is saved. |
+| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign, and the web dialog leaves that comparison to the server; `count` (also quoted in `detail`) follows what the caller can see, as in `cards_assigned_to_losers` on the preview. Nothing is saved. |
 | `401 Unauthorized` | Unauthenticated. |
 | `403 Forbidden` | Not a group admin, or no authority over the group's place in the tree. |
 | `403 Forbidden` | `{"detail": "<reason>", "code": "group_move_refused"}` — an installed extension refused the move; nothing is saved. |

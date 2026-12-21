@@ -102,8 +102,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const oldParentName = group.parent === null ? "the top level" : byId.get(group.parent)?.name ?? "its old parent";
   const nowPath = pathWithSelf(group, byId).map((g) => g.name);
   const afterPath = [...(preview?.new_path.map((g) => g.name) ?? (target !== null && byId.get(target) ? pathWithSelf(byId.get(target)!, byId).map((g) => g.name) : [])), group.name];
-  // The count shown is the reader's own view, which can differ from the count the server applies its limit to,
-  // so the dialog shows the limit as a note and lets the server decide; its refusal renders in `moveError` (#3324).
+  // The count shown follows what you can see; the server decides the limit and its refusal is shown here. (#3324)
   const nearCap = !!preview && cards === "unassign" && preview.cards_assigned_to_losers > preview.unassign_max;
   const canMove = !!preview && !preview.guard_refusal && !saving;
 

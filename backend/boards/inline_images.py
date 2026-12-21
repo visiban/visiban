@@ -96,10 +96,8 @@ def inline_type_error(filename: str, declared_type: str) -> str | None:
     return None
 
 
-# How much parsing one import may spend on its inline images (#3327). A unit is
-# about a microsecond: a segment, chunk or block read, or the equivalent noted
-# where it is counted. Ordinary photos and screenshots take a few dozen units
-# each, so a full 5,000-entry export of them stays far below this.
+# How much parsing one import may spend on its inline images (#3327).
+# Counted in parsing steps; ordinary images take a few dozen each.
 MAX_IMPORT_CLEANING_UNITS = 2_000_000
 
 
@@ -385,7 +383,7 @@ def _strip_jpeg(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
             out.append(segment)
             continue
         if marker in _JPEG_TABLE_PARSERS:
-            work.units += len(body) // 64  # One segment can hold thousands of tables.
+            work.units += len(body) // 64  # Count tables, not only segments.
             defined = _JPEG_TABLE_PARSERS[marker](body)
             if defined is None:
                 raise InlineImageError(_UNREADABLE)
