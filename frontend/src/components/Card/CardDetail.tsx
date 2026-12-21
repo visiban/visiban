@@ -2145,19 +2145,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       sendLinksCommand(key === "link" ? "add-link" : "upload");
       return;
     }
-    const section = key === "checklist" ? "progress" : "connected";
-    if (key === "checklist") setChecklistOpen(true);
-    jumpToSection(section);
-    setTimeout(() => {
-      const root = sectionRefs.current[section];
-      if (key === "checklist") {
-        root?.querySelector<HTMLInputElement>('input[aria-label="Add checklist item"]')?.focus();
-        return;
-      }
-      const add = Array.from(root?.querySelectorAll("button") ?? []).find((b) => b.textContent?.includes("Add relation"));
-      if (add && add.getAttribute("aria-disabled") !== "true") add.click();
-      else add?.focus();
-    }, 0);
+    // Checklist and Related card reuse #3305's row handlers: they keep the emptied section shown
+    // (so it does not collapse under the focus) and open its own add control.
+    if (key === "checklist") addChecklistFromRow();
+    else addRelationFromRow();
+    jumpToSection(key === "checklist" ? "progress" : "connected");
   };
   // The phone bar's Comment (#2905): the composer on this tab, else the Comments and history tab's.
   const focusComposer = () => {

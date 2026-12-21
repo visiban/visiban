@@ -86,7 +86,7 @@ import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from ".
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
-import { cardDraftBlocks } from "../Card/descriptionDraftGuard";
+import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
