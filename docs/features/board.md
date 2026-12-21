@@ -167,7 +167,7 @@ Columns represent pipeline stages. Each column has:
 | Board admins | **Stale after 14 days** with the stale-card count, such as **Stale after 14 days · 2 stale cards** (clock) | **Never goes stale** (crossed clock) |
 | Everyone else | **Stale 14d** (clock) | **Never stale** (crossed clock) |
 
-- **Narrow headers:** below 322px the admin text drops all at once, leaving the icon. For others the word goes first (below 260px), then the number (below 200px); the icon stays. A phone shows only the icon, in the column's action row.
+- **Narrow headers:** below 322px the admin text shortens to **Stale 14d** (**Never stale** for a never-stale column), and below 215px only the icon is left. For others the word goes first (below 260px), then the number (below 200px); the icon stays. A phone shows only the icon, in the column's action row.
 - **Select the pill** to read what it means. Everyone gets **Show stale cards** (turns the Stale chip on); board admins also get **Change for** the column and **Edit all columns**.
 - **Hover** for a summary such as "Cards go stale after 14 days without movement (set on this column)". For board admins, a card's hover note and Status row use the same wording. Everyone else sees the fact first, in whole days ("Stale: 14 days in Review"), with the threshold and its source behind **Why is this stale?** on the Status row.
 - **Age** counts from when a card entered its column (moving between swimlanes or sub-columns does not restart it), or from the release date for a card released from planned, as its tooltip and Status row say.

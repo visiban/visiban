@@ -160,8 +160,13 @@ describe("stale wording helper (#3177)", () => {
       expect(staleHeaderPill(null)).toBe("Never goes stale");
       render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin staleCount={1} />);
       expect(screen.getByTestId("column-stale-pill")).toHaveAttribute("aria-label", "Stale after 14 days · 1 stale card, Review");
-      expect(screen.getByTestId("column-stale-pill")).toHaveTextContent(staleHeaderPill(14, 1));
-      expect(screen.getByTestId("column-stale-pill")).not.toHaveTextContent("Stale14d");
+      // jsdom has no container queries: both texts are in the DOM, the CSS picks one (e2e measures that).
+      expect(screen.getByTestId("column-stale-pill-text")).toHaveTextContent(staleHeaderPill(14, 1));
+      expect(screen.getByTestId("column-stale-pill-short")).toHaveTextContent("Stale 14d");
+      // #3303 breakpoints (header content box): short from 193px (a ~215px header), long from 300px (~322px).
+      expect(screen.getByTestId("column-stale-pill-short").className).toContain("[@container(min-width:193px)]:inline");
+      expect(screen.getByTestId("column-stale-pill-short").className).toContain("[@container(min-width:300px)]:hidden");
+      expect(screen.getByTestId("column-stale-pill-text").className).toContain("[@container(min-width:300px)]:inline");
     });
 
     it("routes the aging cue, Needs attention and the dwell cell through the builder", () => {
