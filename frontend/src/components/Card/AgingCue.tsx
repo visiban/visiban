@@ -48,7 +48,7 @@ const BARS = [
 
 // #3195: the accessible name is the shared stale string ("Stale: 14 days in Review"); the stage
 // (warning, 2x, 3x) is drawn by the bars, and the threshold stays out of it (a reader cannot configure it).
-function cueLabel(stage: AgingStage, idleDays: number, columnName?: string): string {
+export function cueLabel(stage: AgingStage, idleDays: number, columnName?: string): string {
   return staleCueLabel(stage !== "warning", idleDays, columnName);
 }
 

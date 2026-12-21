@@ -23,6 +23,8 @@ function hashUsername(username: string): number {
 
 const SIZE_CLASSES = {
   xs: "w-5 h-5 text-xs",
+  // #3317: the Compact card's owner, 18 px so the one-line row stays 26 px at Dense; same text size as xs.
+  card: "w-[18px] h-[18px] text-xs",
   sm: "w-6 h-6 text-xs",
   trigger: "w-7 h-7 text-xs",
   md: "w-8 h-8 text-sm",

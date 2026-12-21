@@ -63,8 +63,11 @@ describe('card cue', () => {
 
   it('uses the short word on a one-row (compact) face, full words stay in the name', () => {
     render(<CardItem card={flagged} compact />, { wrapper: withCue(cue) })
-    expect(screen.getByTestId('card-needs-reassignment')).toHaveTextContent(/^Reassign$/)
-    expect(document.body.textContent).toContain('needs reassignment, assignee no longer has access')
+    // #3317: the Compact chip is "⇄ Reassign", falling back to ⇄ (`card-reassign-short-form`) when the row is short.
+    expect(screen.getByTestId('card-needs-reassignment')).toHaveTextContent(/^⇄ Reassign$/)
+    expect(screen.getByTestId('card-needs-reassignment')).toHaveAttribute('data-reason', 'no_access')
+    expect(screen.getByTestId('card-reassign-short-form')).toHaveTextContent(/^⇄$/)
+    expect(document.body.textContent).toContain('needs reassignment: assignee no longer has access')
   })
 
   it('names the view-only reason', () => {

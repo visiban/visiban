@@ -77,9 +77,10 @@ describe('CardItem — urgency border tint (#977)', () => {
     expect(screen.getByTestId('card-priority-sr')).toHaveTextContent('Priority: high')
   })
 
-  it('compact layout keeps the overdue danger border', () => {
+  it('compact layout draws no overdue border: the flag at the left edge carries it (#3317, owner decision 2)', () => {
     render(<CardItem card={makeCard({ due_date: OVERDUE })} density="comfortable" compact />)
-    expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
+    expect(face().style.borderColor).toBe('')
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
   })
 
   it('current overdue card keeps its danger border, adds the primary ring, and still emits the priority suffix (#2892)', () => {

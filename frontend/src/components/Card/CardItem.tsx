@@ -18,7 +18,8 @@ import Avatar from "../Common/Avatar";
 import { getInitials } from "../Common/avatarText";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
 import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
-import AgingCue from "./AgingCue";
+import AgingCue, { cueLabel } from "./AgingCue";
+import CardCompactRow, { type CompactSignal, type CompactValue } from "./CardCompactRow";
 import { NEEDS_REASSIGNMENT_LABEL, needsReassignmentReasonText, useNeedsReassignment } from "../Board/needsReassignment";
 import UrgencyGlyph from "./UrgencyGlyph";
 import { buildCardStatusLine, buildPlannedStatusLine, type CardStatusKind } from "../../utils/cardStatusLine";
@@ -330,6 +331,8 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 // wraps an item that does not fit onto a second, clipped line, so items drop whole, last first. Inside the lead,
 // `flex-wrap h-4` (with the lead's `max-w-full`) does the same to the word (glyph stays, word drops; the word and its
 // sr-only twin stay in the DOM for the accessible name).
+// #3317: the Compact row's vertical padding per density, so the card is 36 / 30 / 26 px with its 1 px borders.
+const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, moveRefused = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
@@ -1365,6 +1368,69 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   const shownCounts = countNodes.filter((_, i) => keptCounts.has(i));
   const showFooterDue = fullFace && !!dueInfo && !dueAlreadyInUrgency;
 
+  // #3317: the Compact row's slots. One lead signal (the #2892 ladder): blocked, then overdue or due soon, then
+  // stale (the AgingCue meter), then a planned child's word. Archived cards carry no urgency signal.
+  const compactSignal: CompactSignal | null = !compact || card.archived_at ? null : lead?.kind === "blocked"
+    ? { glyph: <BlockedFilledIcon size={12} />, word: lead.shortText, toneClass: "text-danger", sr: blockedLabel }
+    : status && (status.kind === "overdue" || status.kind === "due-soon")
+    ? { glyph: <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : "due-soon-flag"} />, word: status.shortText, toneClass: statusToneClass, sr: status.text }
+    // The stale meter (and its hollow warning rung, #1863); the word ("41d") only once the card is stale.
+    : aging.stage !== "none"
+    ? { glyph: <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />, word: aging.stage === "warning" ? "" : `${aging.idleDays}d`, toneClass: staleBadgeToneClass(aging.stage), sr: cueLabel(aging.stage, aging.idleDays, staleColumn?.name) }
+    : planned
+    ? { glyph: null, word: planned.shortText, toneClass: planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary", sr: planned.text }
+    : null;
+  // Values (#3317): pinned fields with a value, by position, then labels. Numbers in compact form, a choice as its
+  // chip, a date as "Mar 4"; any other type (text, URL, checkbox, multi-select) is never drawn and goes to `+N`.
+  const compactValues: CompactValue[] = [];
+  const compactExtras: string[] = [];
+  let compactExtrasCount = 0;
+  if (compact) {
+    for (const def of pinnedFields) {
+      const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+      if (!entry || entry.value === "") continue;
+      const valid = isValidForType(def, entry.value);
+      const choice = valid && def.field_type === "dropdown" ? explicitChoiceColor(def, entry.value) : null;
+      const node = !valid ? null
+        : def.field_type === "number" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{formatNumberCompact(entry.value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })}</span>
+        : def.field_type === "dropdown" ? (choice
+          ? <ChoiceBadge colorKey={choice} className="shrink-0 whitespace-nowrap">{entry.value}</ChoiceBadge>
+          : <span className="rounded border border-line px-1.5 py-0.5 text-xs text-fg-secondary">{entry.value}</span>)
+        : def.field_type === "date" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{new Date(`${entry.value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+        : null;
+      if (node && compactValues.length < 2) compactValues.push({ key: `f${def.id}`, node, sr: pinnedChipText(def) });
+      else { compactExtras.push(pinnedChipText(def)); compactExtrasCount += 1; }
+    }
+    const moreLabels: string[] = [];
+    for (const label of card.labels) {
+      if (compactValues.length < 2) {
+        compactValues.push({
+          key: `l${label.id}`,
+          sr: `Label: ${label.name}`,
+          node: (
+            <span data-testid="card-label-chip" className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-xs leading-tight text-fg-secondary">
+              <span aria-hidden="true" data-testid="card-label-dot" className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
+              {label.name}
+            </span>
+          ),
+        });
+      } else moreLabels.push(label.name);
+    }
+    if (moreLabels.length > 0) { compactExtras.push(`Labels: ${moreLabels.join(", ")}`); compactExtrasCount += moreLabels.length; }
+  }
+  const ownerName = card.assignee ? card.assignee.display_name || card.assignee.username : "";
+  const compactOwner = card.assignee ? (
+    // #3317 (owner decision 4): the 18 px avatar, as in the Expanded footer; its words are the sr-only twin.
+    <span data-drop-fixed="" data-testid="card-owner" title={ownerName} className="inline-flex shrink-0">
+      <span aria-hidden="true" className="inline-flex"><Avatar user={card.assignee} size="card" /></span>
+      <span className="sr-only">{`, Assigned to ${ownerName}`}</span>
+    </span>
+  ) : (
+    <span data-drop-fixed="" data-testid="card-unassigned" className="inline-block w-[18px] h-[18px] rounded-full border border-dashed border-line-boundary shrink-0">
+      <span className="sr-only">, Unassigned</span>
+    </span>
+  );
+
   return (
     <>
     <div className="relative">
@@ -1463,8 +1529,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       className={`group group/card bg-surface rounded-md select-none transition-all border z-0
         ${menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
-        ${readOnly ? "cursor-default" : `cursor-pointer hover:-translate-y-px hover:z-20`}
-        ${!current && !isOverdueCard ? "border-line hover:border-line-strong" : ""}
+        ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
+        ${!current && (compact || !isOverdueCard) ? "border-line hover:border-line-strong" : ""}
+        ${compact && card.archived_at ? "!bg-sunken" : ""}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? "opacity-25 !shadow-none !translate-y-0" : ""}
         ${overlay ? "rotate-2 opacity-95 !-translate-y-1 shadow-2xl motion-reduce:rotate-0 motion-reduce:!translate-y-0" : ""}
@@ -1486,10 +1553,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         // The open card's border is the primary-emphasis class above (the -m-px offsets its
         // extra pixel so the card stack does not shift); an overdue open card keeps its danger
         // border and only adds the ring (ring outside, overdue border inside, #2892).
-        borderColor,
+        // #3317 (owner decision 2): no overdue border in Compact; the flag at the left edge carries it.
+        borderColor: compact ? undefined : borderColor,
         // The lifted copy takes the spec's deep shadow as the `shadow-2xl` token (#2326),
         // so it is left to the class here; an inline value would override it.
-        boxShadow: isDragging && !overlay
+        // #3317: Compact cards have no shadow and no lift; only the drag copy (overlay) keeps one.
+        boxShadow: (isDragging || compact) && !overlay
           ? "none"
           : overlay
           ? undefined
@@ -1499,7 +1568,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       }}
     >
       {keyHint && <span id={hintId} hidden>{keyHint}</span>}
-      {overlayClass && (
+      {/* #3317 (owner decision 2): no aging tint in Compact; the stale meter at the left edge carries it. */}
+      {overlayClass && !compact && (
         <div className={overlayClass} aria-hidden="true" />
       )}
       {/* top-[7px], not top-1: the grid cell is a 6px well (5px padding + 1px border, #2270), so the
@@ -1553,9 +1623,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
-      <div id={bodyId} ref={bodyRef} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
+      <div id={bodyId} ref={bodyRef} className={`relative ${compact ? `px-2 ${COMPACT_PY[density]} flex flex-col justify-center [@media(pointer:coarse)]:min-h-11` : "py-2 px-2.5"}${bodyOpacityClass && !compact ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
-        {arrived && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
+        {arrived && !compact && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
         {/* The title reserves room for the overlay controls at coarse pointers (always shown there) and, at fine pointers, on a selected or keyboard-focused card (selectionPad, #2923); hover and a mouse press never re-wrap it. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A
@@ -1579,6 +1649,29 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             )}
           </p>
         )}
+        {compact ? (
+          <CardCompactRow
+            title={card.title.trim() || "Untitled card"}
+            untitled={!card.title.trim()}
+            archived={!!card.archived_at}
+            dense={density === "dense"}
+            selectionPad={selectionPad}
+            signal={compactSignal}
+            alsoSr={secondaryWords.map((x) => secondaryLabel(x)).join(". ")}
+            reassign={reassignReason ? {
+              reason: reassignReason,
+              title: `${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`,
+              sr: `needs reassignment: ${needsReassignmentReasonText(reassignReason)}`,
+              toneClass: urgencyBadgeToneClass("warning", aging.stage),
+              word: "Reassign",
+              short: NEEDS_REASSIGNMENT_SHORT,
+            } : null}
+            values={compactValues}
+            extras={compactExtras}
+            extrasCount={compactExtrasCount}
+            owner={compactOwner}
+          />
+        ) : (
         <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row" } : {})}>
         <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           // #3314: at Dense the row's own `pr-11` (selectionPad) already clears the 44 px ⋯ at coarse pointers, and the
@@ -1709,6 +1802,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           </AvatarWrap>
         )}
         </RowWrap>
+        )}
 
         {/* Slot 3, attention (#2892): the one lead signal, glyph + word + reason; empty when nothing needs attention. Names and reasons wrap. */}
         {fullFace && lead && (
