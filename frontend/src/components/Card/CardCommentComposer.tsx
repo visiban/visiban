@@ -58,10 +58,12 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // #3297: a Post while an inline image is still uploading would post without it and drop the
   // image into the next draft, so it waits and says why.
   const [uploading, setUploading] = useState(0);
-  const [waitNotice, setWaitNotice] = useState(false);
-  useEffect(() => { if (uploading === 0) setWaitNotice(false); }, [uploading]);
+  const [waitNotice, setWaitNotice] = useState<null | "wait" | "ready">(null);
+  // The wait line turns into "ready" when the upload lands, so it never clears without a word.
+  useEffect(() => { if (uploading === 0) setWaitNotice((n) => (n === "wait" ? "ready" : n)); }, [uploading]);
   const submit = () => {
-    if (uploading > 0) { setWaitNotice(true); return; }
+    if (uploading > 0) { setWaitNotice("wait"); return; }
+    setWaitNotice(null);
     onSubmit();
   };
   const button = (
@@ -98,7 +100,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (
     <p role="status" aria-live="polite" aria-atomic="true" className={compact ? "text-xs" : "text-xs min-h-4"}>
-      {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">Wait for the image to finish uploading, then post.</span>}
+      {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">{waitNotice === "wait" ? "Wait for the image to finish uploading, then post." : "Image added. You can post now."}</span>}
     </p>
   );
   return (

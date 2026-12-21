@@ -2042,6 +2042,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const showConnectedHeading = !connectedCollapsed;
   // The Add row's buttons, each only for someone who could add there (the section's own rule).
   const addChecklistOn = checklistCollapsed && canComment;
+  // #3305: "File or image" unmounts its own button when the first upload row opens the section;
+  // focus would fall to the page, so it goes to the section's heading button instead.
+  const uploadRowCount = cardUploads.rows.length;
+  const prevUploadRowCount = useRef(uploadRowCount);
+  useEffect(() => {
+    const was = prevUploadRowCount.current;
+    prevUploadRowCount.current = uploadRowCount;
+    if (was === 0 && uploadRowCount > 0 && (!document.activeElement || document.activeElement === document.body)) {
+      document.querySelector<HTMLElement>('[data-testid="card-section-toggle-links"]')?.focus();
+    }
+  }, [uploadRowCount]);
   const addLinkOn = linksCollapsed && canComment && !demoMode;
   const addFileOn = addLinkOn && !uploadsBlockedReason;
   const addRelationOn = cardSections.relations && connectedCollapsed && canEdit && !demoMode;

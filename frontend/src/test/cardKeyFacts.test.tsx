@@ -531,7 +531,9 @@ describe('CardDetail section counts (#1916)', () => {
     render(<CardDetail {...baseProps()} />)
     expect(await screen.findByTestId('card-section-count-relations')).toHaveTextContent('0')
     // #445 owns the Checklist header: no count when there are no items.
-    expect(screen.getByText('Checklist').textContent).toBe('Checklist')
+    // An empty checklist collapses into the Add row (#3305); its header appears on add.
+    fireEvent.click(screen.getByRole('button', { name: 'Checklist' }))
+    expect((await screen.findByRole('button', { name: 'Checklist', expanded: true })).textContent).toBe('Checklist')
   })
 
   it('keeps the Comments and history tab count unknown while loading', async () => {

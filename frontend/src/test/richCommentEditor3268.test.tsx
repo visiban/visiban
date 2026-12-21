@@ -366,6 +366,8 @@ describe("inline uploads in flight and the discard question (#3297)", () => {
     expect(screen.getByText("Wait for the image to finish uploading, then post.")).toBeInTheDocument();
     await act(async () => { finish(SHOT); });
     expect(screen.queryByText("Wait for the image to finish uploading, then post.")).toBeNull();
+    expect(screen.getByText("Image added. You can post now.")).toBeInTheDocument();
+    expect(screen.getByTestId("rich-comment-uploading")).toHaveTextContent("Image added");
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });

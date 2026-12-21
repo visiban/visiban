@@ -105,6 +105,8 @@ export function useInlineMedia(
   const pendingRef = useRef<Array<{ pos: number }>>([]);
   const mappedEditorRef = useRef<Editor | null>(null);
   const [uploadingCount, setUploadingCount] = useState(0);
+  // The last upload's outcome, spoken once in the always-mounted status line (never silent on success).
+  const [uploadedNote, setUploadedNote] = useState("");
   const uploadingChangeRef = useRef(onUploadingChange);
   uploadingChangeRef.current = onUploadingChange;
   useEffect(() => { uploadingChangeRef.current?.(uploadingCount); }, [uploadingCount]);
@@ -130,12 +132,14 @@ export function useInlineMedia(
       const slot = { pos: at ?? ed?.state.selection.from ?? 0 };
       pendingRef.current.push(slot);
       setUploadingCount((n) => n + 1);
+      setUploadedNote("");
       void upImage(file).then((att) => {
         const live = pendingRef.current.includes(slot);
         pendingRef.current = pendingRef.current.filter((p) => p !== slot);
         const editor = editorRef.current;
         if (!att || !live || !editor || editor.isDestroyed) return;
         knownRef.current.set(att.id, att);
+        setUploadedNote("Image added");
         const pos = Math.min(slot.pos, editor.state.doc.content.size);
         editor.chain().insertContentAt(pos, { type: "image", attrs: { src: `attachment:${att.id}`, alt: att.title || att.filename } }).run();
       }).finally(() => setUploadingCount((n) => n - 1));
@@ -149,6 +153,7 @@ export function useInlineMedia(
     knownRef,
     pendingRef,
     uploadingCount,
+    uploadedNote,
     insertFiles,
     // Returning true prevents the default, which tells the sheet's drop handler not to add them too.
     handlePaste: (event: ClipboardEvent) => insertFilesRef.current(Array.from(event.clipboardData?.files ?? [])),
@@ -294,7 +299,7 @@ export default function RichCommentEditor({
   const membersRef = useRef(members);
   membersRef.current = members;
   const mentionJustClosedRef = useRef(false);
-  const { editorRef, knownRef, pendingRef, uploadingCount, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles, onUploadingChange);
+  const { editorRef, knownRef, pendingRef, uploadingCount, uploadedNote, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles, onUploadingChange);
   const resolveRef = useRef<ResolveAttachment>(() => undefined);
   resolveRef.current = (src) => {
     const m = ATTACHMENT_SRC.exec(src);
@@ -413,7 +418,7 @@ export default function RichCommentEditor({
       )}
       {/* #3297: an inline upload in flight shows here, always mounted so it is announced. */}
       <p role="status" aria-live="polite" data-testid="rich-comment-uploading" className={uploadingCount > 0 ? `text-xs text-fg-tertiary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
-        {uploadingCount > 0 ? (uploadingCount === 1 ? "Uploading image…" : `Uploading ${uploadingCount} images…`) : ""}
+        {uploadingCount > 0 ? (uploadingCount === 1 ? "Uploading image…" : `Uploading ${uploadingCount} images…`) : uploadedNote}
       </p>
     </div>
   );
