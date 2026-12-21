@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * The only two scripted animations (#1219, frontend/ui-conventions/controls-and-settings.md § Motion): a dropped card
+ * The two scripted board animations of #1219 (frontend/ui-conventions/controls-and-settings.md
+ * § Transitions: what may move): a dropped card
  * settling where it landed, and a collapsed or expanded column fading in. Both run on the element already in its final
  * place, so neither delays the result, and neither runs under `prefers-reduced-motion`.
  */

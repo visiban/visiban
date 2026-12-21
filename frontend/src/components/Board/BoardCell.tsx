@@ -321,7 +321,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
       // the dashed hover border reuses, so content never shifts); 56px tall when empty and
       // otherwise as tall as its cards. The empty cell shows a quiet plus and gains a dashed
       // edge and the "Add card" label on hover or focus.
-      className={`group/cell relative min-w-0 min-h-14 p-[5px] rounded-lg border transition-colors ${
+      className={`group/cell relative min-w-0 min-h-14 p-[5px] rounded-lg border transition-colors motion-reduce:transition-none ${
         blockedBy ? "bg-warning/20 border-dashed border-warning"
           : dropOpen ? "bg-primary/20 border-dashed border-info"
           // Will refuse (#2930): a quiet static fill, never dimmed (dimming reads as disabled).
@@ -445,7 +445,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           <div
             aria-hidden="true"
             data-testid={dropOpen ? "cell-drop-placeholder" : undefined}
-            className={`h-10 rounded-md border border-dashed transition-colors ${
+            className={`h-10 rounded-md border border-dashed transition-colors motion-reduce:transition-none ${
               blockedBy ? "border-warning" : dropOpen ? "border-info bg-primary/40" : "border-line-boundary"
             }`}
           />
@@ -492,13 +492,13 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           a card drag so the drop indicator owns the visual frame. */}
       {isEmptyAddable && !active && (
         <div
-          className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs text-fg-muted group-hover/cell:text-fg group-focus/cell:text-fg transition"
+          className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs text-fg-muted group-hover/cell:text-fg group-focus/cell:text-fg transition motion-reduce:transition-none"
           aria-hidden="true"
           data-testid="empty-cell-add-affordance"
         >
           {/* Inner pill gains a soft wash on hover/focus (#200) so the affordance reads as a
               button without ever being a second tab stop; the cell wrapper owns the action. */}
-          <span className="inline-flex items-center rounded px-2 py-1 transition-colors">
+          <span className="inline-flex items-center rounded px-2 py-1 transition-colors motion-reduce:transition-none">
             <span className="text-base leading-none">+</span>
             <span className="hidden group-hover/cell:inline group-focus/cell:inline ml-1.5">Add card</span>
           </span>
@@ -522,7 +522,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           // tint rather than on a card (#459). fg-secondary keeps at least 6:1 at /40.
           // The wash is `surface-active/50`: `surface-hover` equals `canvas` in light mode, so
           // the old wash was invisible there (#2320).
-          className={`group/addbtn flex-1 min-h-11 mt-1 w-full flex items-center justify-center text-xs rounded border border-transparent transition ${overlay && overlay.encoding.level > 0 ? "text-fg-secondary" : "text-fg-muted"} hover:text-fg hover:border-dashed hover:border-line-strong hover:bg-surface-active/50 focus:text-fg focus:border-dashed focus:border-line-strong focus:bg-surface-active/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${active ? "opacity-0 pointer-events-none" : ""}`}
+          className={`group/addbtn flex-1 min-h-11 mt-1 w-full flex items-center justify-center text-xs rounded border border-transparent transition motion-reduce:transition-none ${overlay && overlay.encoding.level > 0 ? "text-fg-secondary" : "text-fg-muted"} hover:text-fg hover:border-dashed hover:border-line-strong hover:bg-surface-active/50 focus:text-fg focus:border-dashed focus:border-line-strong focus:bg-surface-active/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${active ? "opacity-0 pointer-events-none" : ""}`}
         >
           <span aria-hidden="true" className="text-base leading-none">+</span>
           <span aria-hidden="true" className="hidden group-hover/addbtn:inline group-focus/addbtn:inline ml-1.5">Add card</span>

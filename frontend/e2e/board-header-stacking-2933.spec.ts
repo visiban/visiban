@@ -45,7 +45,7 @@ test('a hovered card scrolled under the header does not cover its labels', async
   await page.mouse.move(cb.x + cb.width / 2, clearY - 2)
   await page.mouse.move(cb.x + cb.width / 2, clearY)
 
-  // `transition-all` animates z-index, so wait for the hover state to settle before hit-testing.
+  // Wait for the hover state to settle before hit-testing.
   await expect.poll(() => card.evaluate((el) => getComputedStyle(el).zIndex)).toBe('20')
 
   // Every label (column counts, sub-column cells such as Discovery's "Tech", buttons) must hit-test the header.

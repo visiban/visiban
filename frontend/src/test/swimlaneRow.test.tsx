@@ -165,6 +165,14 @@ describe('SwimlaneRow', () => {
     expect(screen.getByTestId('swimlane-band')).not.toHaveTextContent(/\d+ cards?\b/)
   })
 
+  it('tags a collapsed column cell, expanded or strip, so the collapse fade reaches it (#1219)', () => {
+    for (const laneCollapsed of [false, true]) {
+      const { container } = render(<SwimlaneRow {...defaultProps()} collapsed={laneCollapsed} collapsedColumnIds={new Set([columns[0].id])} />)
+      expect(container.querySelector(`[data-motion-column="${columns[0].id}"]`)).not.toBeNull()
+      cleanup()
+    }
+  })
+
   it('tints the overflow trigger while its menu is open (#2353)', async () => {
     const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} isAdmin />)

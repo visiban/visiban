@@ -6541,7 +6541,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {activityDrawer}
         </div>{/* end flex-row wrapper */}
 
-        <DragOverlay dropAnimation={draggingCard || prefersReducedMotion() ? null : undefined}>
+        <DragOverlay dropAnimation={draggingCard || prefersReducedMotion() ? null : { duration: 200, easing: "ease" }}>
           {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit && canEditCardContent(activeCard, currentUser?.id, canModifyOthers)} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} canConfigureColumns={isAdmin} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
           {activeColumn && (
             // No width of its own: DragOverlay sizes its wrapper from the dragged header
@@ -6825,6 +6825,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onConfirm={() => {
               setPendingPolicyMove(null);
               commitCardMove(card, columnId, swimlaneId, position, pendingPolicyMove.gatesPassed);
+              settleCard(card.id);
               focusCardSoon(cardId);
             }}
             onCancel={() => {
