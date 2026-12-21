@@ -2172,6 +2172,10 @@ GROUP_PLACEMENT_PINS: dict[str, frozenset] = {
     # Trello import takes the group as an argument, so its entry point must
     # resolve it (execute_plan is allowlisted below on that basis).
     "boards.views.import_export.BoardImportExportMixin.import_trello": frozenset({"_resolve_import_group"}),
+    # JSON import passes the group on to _write_json_board (allowlisted below).
+    "boards.views.import_export.BoardImportExportMixin._import_json": frozenset(
+        {"_resolve_import_group", "_lock_import_group"}
+    ),
 }
 
 #: Functions that write a ``group`` or ``group_id`` attribute, or pass
@@ -2179,6 +2183,10 @@ GROUP_PLACEMENT_PINS: dict[str, frozenset] = {
 #: with the reason that is safe. Keyed by the function's qualified name. A stale
 #: entry fails ``test_group_placement_allowlist_has_no_stale_entries``.
 GROUP_PLACEMENT_ALLOWLIST: dict[str, str] = {
+    "boards.views.import_export._write_json_board": (
+        "Receives the group from _import_json, which resolves it through "
+        "_resolve_import_group and locks it with _lock_import_group (pinned in GROUP_PLACEMENT_PINS)."
+    ),
     "boards.services.trello_import.execute_plan": (
         "Receives the group from import_trello, which resolves it through "
         "_resolve_import_group (pinned in GROUP_PLACEMENT_PINS)."

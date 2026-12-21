@@ -551,7 +551,7 @@ AGENT_REVIEWED: dict[str, str] = {
         "JSON and CSV board import (#2125). The handler dispatches to "
         "_import_json / _import_csv through a local variable, which this call "
         "graph cannot follow, so it reads as reaching no emit. Both importers "
-        "do broadcast: each builds a plain-data _broadcast_created closure "
+        "do broadcast (JSON in _finish_json_board, #2972): each builds a plain-data _broadcast_created closure "
         "(board id and payload only, no ORM capture) and defers it with "
         "transaction.on_commit before returning, announcing the new board. "
         "Reviewed by hand, not by a broadcast-check agent run; "
@@ -573,7 +573,8 @@ AGENT_REVIEWED_GUARDS: dict[str, tuple[tuple[str, str, str], ...]] = {
     f"{_IMPORT}::{_MIXIN}::@action import_board [post]": (
         (_IMPORT, f"{_MIXIN}.import_board", "_import_json"),
         (_IMPORT, f"{_MIXIN}.import_board", "_import_csv"),
-        (_IMPORT, f"{_MIXIN}._import_json", "on_commit"),
+        (_IMPORT, f"{_MIXIN}._import_json", "_finish_json_board"),
+        (_IMPORT, "_finish_json_board", "on_commit"),
         (_IMPORT, f"{_MIXIN}._import_csv", "on_commit"),
     ),
 }
