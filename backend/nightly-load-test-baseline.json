@@ -1,13 +1,15 @@
 {
   "_readme": "Committed p95 latency budgets for the nightly-load-test CI job (#1082). See docs/development/nightly-load-test.md for the full contract: fixture size, budget-derivation rule, and how to re-derive this file at each release. DO NOT hand-edit budget_p95_ms to a round number — every value here must trace to a measured_p95_ms via the stated formula.",
   "status": "ci-derived",
-  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing from those issues is pending any more (the one exception is the dimension_matrix entry, pending #2745: not yet measured, since the nightly script has no scenario for it until #2745): the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and their pending_budget / pending_memory_budget keys are gone; only dimension_matrix still carried pending_budget after that pass (#2785 has since added nine unmeasured scenarios, each pending against it). Set later from a different run (2026-12-08, #2884): aged_flow_cumulative_flow_day, whose p95 and peak-RSS budgets use the same formula on job 18716420348 (2026-12-07 scheduled run, pipeline 3162338176); see its note. Set later: computed_values_results and computed_values_summary_results, from job 18907904887 (2026-12-12 scheduled run, pipeline 3188913364), see their notes (#2870). Set later: share_link_board, from job 19065334703 (2026-12-17 scheduled run, pipeline 3211196427, gitlab-runner-nuc-2-visiban), see its note (#3054). Also pending a NUC run: move_preview is pending #3148. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
+  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing from those issues is pending any more (the one exception is the dimension_matrix entry, pending #2745: not yet measured, since the nightly script has no scenario for it until #2745): the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and their pending_budget / pending_memory_budget keys are gone; only dimension_matrix still carried pending_budget after that pass (the nine #2785 scenarios, added later, and share_link_board were set on 2026-12-21 from job 19141221967, see their notes (#2993, #3237)). Set later from a different run (2026-12-08, #2884): aged_flow_cumulative_flow_day, whose p95 and peak-RSS budgets use the same formula on job 18716420348 (2026-12-07 scheduled run, pipeline 3162338176); see its note. Set later: computed_values_results and computed_values_summary_results, from job 18907904887 (2026-12-12 scheduled run, pipeline 3188913364), see their notes (#2870). share_link_board was first set from job 19065334703 (2026-12-17 scheduled run, pipeline 3211196427, gitlab-runner-nuc-2-visiban, #3054); job 19141221967 supersedes it (#3237), see its note. Also pending a NUC run: move_preview is pending #3148. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
   "measured_at": "2026-11-25T05:29:03.572181+00:00",
   "fixture": {
     "board_name": "Visiban Load Test Board",
     "seed_command": "manage.py seed_demo_data --force --scale 20 --extra-boards 199 --with-notifications --aged-generations 4 --linked-boards --computed-values-board --share-link-board --move-preview-group",
     "swimlane_count": 200,
     "card_count": 2388,
+    "movement_count": 24919,
+    "movement_depth_note": "#2039: movement_count is the load-test board's CardMovement total as job 19141221967 recorded it. --scale > 1 gives each card moved off the first column 10 extra moves (#1883), about 12-16 lifetime movements.",
     "notification_count": 60,
     "note": "--scale 20 replicates the 10-swimlane demo layout 20x (11-13 cards/swimlane, same distribution as the normal demo board) rather than picking an arbitrary target card count directly. The load-test board has 20 members (5 demo users + 15 loadtest* filler accounts, #1723).",
     "member_count": 20,
@@ -418,88 +420,88 @@
     "flow_overview_group_swimlane": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?days=90&limit=300&group_by=swimlane",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 560.1,
+      "measured_p99_ms": 560.1,
+      "budget_p95_ms": 785,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_overview_group_label": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?days=90&limit=300&group_by=label",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 535.6,
+      "measured_p99_ms": 535.6,
+      "budget_p95_ms": 750,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_overview_swimlane_filter": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?days=90&limit=300&swimlane_id=<id>",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 66.9,
+      "measured_p99_ms": 66.9,
+      "budget_p95_ms": 95,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_overview_label_filter": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?days=90&limit=300&label_id=<id>",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 172.7,
+      "measured_p99_ms": 172.7,
+      "budget_p95_ms": 245,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_overview_date_range": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?from_date=<60 days ago>&to_date=<30 days ago>&limit=300",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 365.4,
+      "measured_p99_ms": 365.4,
+      "budget_p95_ms": 515,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_overview_365": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/overview/?days=365&limit=300",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 418.9,
+      "measured_p99_ms": 418.9,
+      "budget_p95_ms": 590,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "flow_cumulative_flow_day": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/metrics/cumulative-flow/?date=<30 days ago>",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993",
-      "budget_peak_rss_mb": null,
-      "pending_memory_budget": "#2993"
+      "measured_p95_ms": 165.5,
+      "measured_p99_ms": 165.5,
+      "budget_p95_ms": 235,
+      "budget_peak_rss_mb": 300,
+      "measured_peak_rss_mb": 213.2,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076). n=10, so p95 is the slowest sample."
     },
     "board_movements_exclude_type": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/movements/?exclude_type=archived,unarchived",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993"
+      "measured_p95_ms": 69.5,
+      "measured_p99_ms": 78.2,
+      "budget_p95_ms": 100,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076)."
     },
     "board_movements_swimlane": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/movements/?swimlane_id=<id>",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2993"
+      "measured_p95_ms": 56.0,
+      "measured_p99_ms": 62.4,
+      "budget_p95_ms": 80,
+      "note": "#2993: from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076)."
     },
     "computed_values_results": {
       "method": "GET",
@@ -529,10 +531,10 @@
     "share_link_board": {
       "method": "GET",
       "path": "/api/share/{token}/",
-      "measured_p95_ms": 114.5,
-      "measured_p99_ms": 117.1,
-      "budget_p95_ms": 165,
-      "note": "The public share-link read (#3054) of the 500-card share-link board, with no credentials: every card sits in an open column and has a creation movement plus a transition into its column, so the per-card column-entry clock (_annotate_column_entered_at, #2917) is on the path. The view caches its body for 15 s, so the job sets SHARE_BOARD_CACHE_TTL_SECONDS=0 and every timed request builds it. The token is issued by POST boards/{id}/share/ at run time and revoked after. Budget set from job 19065334703 (the 2026-12-17 scheduled run, pipeline 3211196427, on gitlab-runner-nuc-2-visiban): p95 114.5 ms, p99 117.1 ms, n=40; the day before read p95 111.9 ms. The budget is ceil(114.5 * 1.4 / 5) * 5 = 165 ms. Since #3224 the fixture also carries a number field on every card and eight swimlane computed values opted into the share link (sum, average over open cards, count over a label, max), so every timed build evaluates them; the measured p95 above predates that and is refreshed from the first scheduled run after #3224 merges, tracked in #3237. The budget stays live: a red run against it is a regression to investigate, not a re-derive."
+      "measured_p95_ms": 127.5,
+      "measured_p99_ms": 128.8,
+      "budget_p95_ms": 180,
+      "note": "#3237: refreshed after #3224 put eight computed values in this fixture, from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1, remeasure.recovered empty; its only breach was card_search, #3076), the first scheduled run after #3224 merged. Was 165 ms from 114.5 ms (job 19065334703), measured without them."
     },
     "dimension_matrix": {
       "method": "GET",
@@ -568,7 +570,9 @@
       "measured_p99_ms": null,
       "budget_p95_ms": null,
       "pending_budget": "#3187",
-      "note": "Home's live stale and blocked counts (#3186), as demo3 over every board they can see (the 2,400-card load-test board and the 199 extra boards): one columns read and one aggregate over every open card, with the per-card column-entry subquery. Not memory-gated: it replays no history. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges (#3187)."
+      "note": "#3187: peak RSS from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1). p95 (252.3 ms in that run) stays pending: PostgreSQL JIT compilation dominated the query when its plan was checked locally; see docs/development/nightly-load-test.md.",
+      "budget_peak_rss_mb": 285,
+      "measured_peak_rss_mb": 200.1
     },
     "my_cards": {
       "method": "GET",
