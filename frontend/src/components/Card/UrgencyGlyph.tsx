@@ -34,10 +34,11 @@ export default function UrgencyGlyph({
           <path d="M8 4.5V8l2.25 1.5" />
         </>
       ) : (
-        // Flag: pole plus a filled pennant.
+        // Flag: pole plus a pennant, filled when overdue and outlined when due soon (#3317), so the two differ by
+        // shape and not by color alone (WCAG 1.4.1) wherever the word is hidden.
         <>
           <path d="M3.5 14V2" />
-          <path d="M3.5 2.75h8.5l-2 3 2 3H3.5" fill="currentColor" />
+          <path d="M3.5 2.75h8.5l-2 3 2 3H3.5" fill={kind === "overdue" ? "currentColor" : "none"} data-flag-fill={kind === "overdue" ? "filled" : "outlined"} />
         </>
       )}
     </svg>

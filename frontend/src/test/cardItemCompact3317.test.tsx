@@ -135,6 +135,14 @@ describe('Compact row content (#3317)', () => {
     expect(screen.getByTestId('card-compact-signal-word')).toHaveTextContent('Due soon')
   })
 
+  it('overdue and due soon draw different flag shapes: filled vs outlined, on every face', async () => {
+    const { default: UrgencyGlyph } = await import('../components/Card/UrgencyGlyph')
+    const { container } = render(<><UrgencyGlyph kind="overdue" /><UrgencyGlyph kind="due-soon-flag" /></>)
+    const [overdue, soon] = Array.from(container.querySelectorAll('svg')).map((svg) => svg.querySelectorAll('path')[1])
+    expect(overdue.getAttribute('fill')).toBe('currentColor')
+    expect(soon.getAttribute('fill')).toBe('none')
+  })
+
   it('an unassigned card ends with the dashed circle and "Unassigned"', () => {
     render(<CardItem card={makeCard({ assignee: null })} compact />)
     expect(screen.getByTestId('card-unassigned')).toHaveTextContent('Unassigned')
