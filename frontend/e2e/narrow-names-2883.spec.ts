@@ -5,7 +5,7 @@ import { BOARD_FULL, CARD, BOARD_USER } from './fixtures/board'
 
 // #2883 — a long unbroken name beside content-sized siblings must keep a readable width on a phone, not
 // stack one character per line. MEASURES the comment author and the Board settings card field and field set names at 320px
-// and 390px: before the fix they measured 0px wide.
+// and 390px: before the fix they measured under 30px (mostly 0px).
 const LONG = 'Extraordinarilylongunbrokennamethatkeepsgoingonandon'
 const field = (id: number, name: string) => ({
   id, uid: `cfuid00000${id}`, name, field_type: 'text', choices: [], position: id, show_on_card: true, show_on_row: false,
@@ -47,6 +47,7 @@ for (const width of [320, 390]) {
   test(`comment author name keeps its width at ${width}px (#2883)`, async ({ page }) => {
     await setup(page, width)
     await page.getByText(CARD.title).first().click()
+    await page.getByRole('dialog').getByRole('tab', { name: /Comments|Activity/ }).first().click()
     const row = page.locator('[data-comment-id="5"]')
     await expect(row).toBeVisible()
     await expectReadable(row.locator(`span[title="${LONG}"]`))
@@ -57,10 +58,12 @@ for (const width of [320, 390]) {
     await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     const select = dialog.getByLabel('Section')
-    await select.selectOption((await select.locator('option').filter({ hasText: /^Card fields/ }).getAttribute('value'))!)
+    const pick = async (section: RegExp) => select.selectOption((await select.locator('option').filter({ hasText: section }).getAttribute('value'))!)
+    await pick(/^Card fields/)
     await expectReadable(dialog.locator(`span[title="${LONG}"]`).first())
     // Expanding the field set shows its member list: the name sits beside the move and Remove buttons.
-    await dialog.getByRole('button', { name: new RegExp(`Set ${LONG}`) }).first().click()
+    await pick(/^Field sets/)
+    await dialog.locator(`button[aria-expanded][title^="Set ${LONG}"]`).click()
     await expectReadable(dialog.getByRole('listitem').locator(`span[title="${LONG}"]`).filter({ hasText: 'Text' }).last())
   })
 }
