@@ -30,6 +30,7 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
+import { InlineRenameContext, type InlineRename } from "./RichInline";
 import CardPinnedStrip from "./CardPinnedStrip";
 import CardWeightPrompt from "./CardWeightPrompt";
 import type { LinkItem } from "./linksAndFilesItems";
@@ -2195,6 +2196,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     showLinks();
     cardUploads.start(files, { source: "paste" });
   };
+  // Rename in an inline image's caption (#3268): the Links and files rule (a writer who owns the file,
+  // or may modify others'), through the same attachment title PATCH (#2890).
+  const inlineRename: InlineRename = {
+    canRename: (att) => canComment && !demoMode && (canModifyOthers || (att.uploaded_by?.id != null && att.uploaded_by.id === currentUser?.id)),
+    rename: async (att, title) => {
+      const next = await updateCardAttachment(board.id, localCard.id, att.id, { title });
+      setAttachments((prev) => prev.map((a) => (a.id === next.id ? next : a)));
+    },
+  };
+  // "Also remove the file from Links and files?" answered Remove (#3268): the list's own undoable removal.
+  const removeInlineFile = (att: CardAttachment) => linkRemoval.remove({ key: `a${att.id}`, type: "attachment", att });
   const discardInline = (ids: number[]) => {
     for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
   };
@@ -2299,9 +2311,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const dropCopy = dropCount === 1
     ? "Drop 1 file to add it to Links and files"
     : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
-  // Only a comment editor takes a dropped image inline; the description has no drop target, so a
-  // file dropped there goes to Links and files like any other (#3268).
-  const dropSubCopy = "Drop on a comment to put an image there instead";
+  // The description editor and a comment editor take a dropped image inline (#3268).
+  const dropSubCopy = "Drop on the description or a comment to put an image there instead";
 
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
@@ -2494,8 +2505,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   );
 
   return (
-    // `contents`: no box of its own, so each layer below positions itself;
-    // the wrapper only marks pointer events from this React tree as inside.
+    <InlineRenameContext.Provider value={inlineRename}>
+    {/* `contents`: no box of its own, so each layer below positions itself;
+        the wrapper only marks pointer events from this React tree as inside. */}
     <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} onKeyDown={handleSheetKeyDown} data-shortcut-scope="card-sheet"
       onPaste={handleSheetPaste} onDragEnter={handleSheetDragEnter} onDragOver={handleSheetDragOver} onDragLeave={handleSheetDragLeave} onDrop={handleSheetDrop}>
       {/* Docked only: a light dimming layer that is visual, not a click
@@ -2519,8 +2531,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         style={panelStyle}
         className={`fixed z-50 bg-surface outline-none ${panelModeClass}`}
       >
-        {/* Drop overlay (#2895). The sub-line about dropping on a comment, the one
-            inline drop target, came with #3268. */}
+        {/* Drop overlay (#2895). The sub-line about dropping on the description or a comment, the
+            inline drop targets, came with #3268. */}
         {dropCount !== null && (
           <div aria-hidden="true" data-testid="card-drop-overlay"
             className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center">
@@ -2966,6 +2978,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 <RichTextEditor
                   value={localCard.description ?? ""}
                   attachments={attachments}
+                  onUploadImage={inlineUploadsOn && canEditContent ? uploadInline("description") : undefined}
+                  onUploadFiles={inlineUploadsOn && canEditContent ? uploadListed : undefined}
+                  removedIds={removedInlineIds}
+                  onRemoveFile={canEditContent && !demoMode ? removeInlineFile : undefined}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));
                     // void: runSave awaits the passed promise in its own
@@ -4017,6 +4033,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         ) : null}
       </ModalWrapper>
     </div>
+    </InlineRenameContext.Provider>
   );
 }
 

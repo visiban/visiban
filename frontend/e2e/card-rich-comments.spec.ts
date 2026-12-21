@@ -111,6 +111,26 @@ test.describe('rich comments (#3268)', () => {
     await expect(links.getByText(/From a comment/)).toHaveCount(1)
   })
 
+  test('Pasted screenshot in the description edit mode goes inline with source description', async ({ page }) => {
+    const { uploads } = await routeCard(page)
+    const dialog = await openCard(page)
+    await dialog.getByRole('button', { name: 'Edit description' }).click()
+    const editor = dialog.locator('[data-paste-target="description"] .tiptap')
+    await expect(editor).toBeFocused()
+    await editor.evaluate((el, b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, PNG.toString('base64'))
+    await expect(dialog.locator(`[data-inline-image-editor="attachment:${SHOT_ID}"]`)).toBeVisible()
+    expect(uploads).toEqual(['description'])
+    await expect(page.getByTestId('card-paste-toast').first()).toContainText('Added shot.png · also in Links and files')
+    // Link and Image buttons are in the description toolbar.
+    await expect(dialog.getByRole('button', { name: 'Insert link' }).first()).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Insert image' }).first()).toBeVisible()
+  })
+
   test('Mentions still notify from rich comments', async ({ page }) => {
     const { posts } = await routeCard(page)
     const dialog = await openCard(page)

@@ -1,0 +1,281 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import RichTextEditor from "../components/Card/RichTextEditor";
+import { InlineImage, InlineImageContext, InlineRenameContext, type InlineRename } from "../components/Card/RichInline";
+import { DEFAULT_INSTANCE_FLAGS, InstanceFlagsContext } from "../contexts/InstanceFlagsContext";
+import { routePaste, type PasteContext } from "../components/Card/cardPaste";
+import type { CardAttachment } from "../types";
+
+// #3268: the description editor's Link and Image buttons, inline paste, the delete question and the
+// caption's Rename.
+const SHOT: CardAttachment = {
+  id: 42, filename: "shot.png", size: 10, url: "/media/attachments/shot.png",
+  uploaded_by: null, uploaded_at: "2026-12-01T00:00:00Z", source: "description",
+};
+const NEW_SHOT: CardAttachment = { ...SHOT, id: 77, filename: "new.png", url: "/media/attachments/new.png" };
+
+function renderEditor(props: Partial<React.ComponentProps<typeof RichTextEditor>> = {}, demo = false) {
+  const onSave = vi.fn();
+  const utils = render(
+    <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: demo }}>
+      <RichTextEditor value="" onSave={onSave} showActions attachments={[SHOT]} {...props} />
+    </InstanceFlagsContext.Provider>,
+  );
+  return { onSave, ...utils };
+}
+
+async function edit(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByTitle("Edit description"));
+  // Entering edit mode focuses the editor on the next tick.
+  await waitFor(() => expect(document.querySelector(".tiptap")).toHaveFocus());
+}
+
+describe("description editor, Link and Image buttons", () => {
+  it("shows icon-only Insert link and Insert image buttons while editing", async () => {
+    const user = userEvent.setup();
+    renderEditor({ onUploadImage: vi.fn() });
+    await edit(user);
+    const link = screen.getByRole("button", { name: "Insert link" });
+    const image = screen.getByRole("button", { name: "Insert image" });
+    expect(link.className).toContain("max-sm:min-h-11");
+    expect(image.className).toContain("max-sm:min-w-11");
+    expect(link.textContent).toBe("");
+  });
+
+  it("hides both on the demo and omits Image when uploads are off", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderEditor({ onUploadImage: vi.fn() }, true);
+    await edit(user);
+    expect(screen.queryByRole("button", { name: "Insert link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
+    unmount();
+    renderEditor({});
+    await edit(user);
+    expect(screen.getByRole("button", { name: "Insert link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
+  });
+
+  it("inserts a link through the Link field and refuses an unsafe scheme", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor();
+    await edit(user);
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
+    const field = screen.getByRole("textbox", { name: "Link address" });
+    await user.type(field, "javascript:alert(1)");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Links must start with http://, https:// or mailto:");
+    await user.clear(field);
+    await user.type(field, "https://x.example{Enter}");
+    expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith("<https://x.example>");
+  });
+
+  it("Escape in the Link field closes it without leaving the editor", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await edit(user);
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
+
+  it("uploads a chosen image and stores only attachment:<id>", async () => {
+    const user = userEvent.setup();
+    const onUploadImage = vi.fn().mockResolvedValue(NEW_SHOT);
+    const { onSave } = renderEditor({ onUploadImage, attachments: [SHOT, NEW_SHOT] });
+    await edit(user);
+    const file = new File(["x"], "new.png", { type: "image/png" });
+    fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files: [file] } });
+    await waitFor(() => expect(onUploadImage).toHaveBeenCalledWith(file));
+    await screen.findByRole("img", { name: "Image: new.png" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith("![new.png](attachment:77)");
+  });
+});
+
+describe("description editor, paste in edit mode", () => {
+  it("puts a pasted image inline and lists other files", async () => {
+    const user = userEvent.setup();
+    const onUploadImage = vi.fn().mockResolvedValue(NEW_SHOT);
+    const onUploadFiles = vi.fn();
+    renderEditor({ onUploadImage, onUploadFiles, attachments: [NEW_SHOT] });
+    await edit(user);
+    const box = document.querySelector<HTMLElement>(".tiptap")!;
+    const img = new File(["x"], "p.png", { type: "image/png" });
+    const pdf = new File(["x"], "a.pdf", { type: "application/pdf" });
+    fireEvent.paste(box, { clipboardData: { files: [img, pdf], getData: () => "", types: ["Files"] } });
+    expect(onUploadFiles).toHaveBeenCalledWith([pdf]);
+    await waitFor(() => expect(onUploadImage).toHaveBeenCalledWith(img));
+    await screen.findByRole("img", { name: "Image: new.png" });
+  });
+
+  it("leaves the paste to the browser when uploads are off or on the demo", async () => {
+    const user = userEvent.setup();
+    const onUploadImage = vi.fn();
+    renderEditor({ onUploadImage }, true);
+    await edit(user);
+    const box = document.querySelector<HTMLElement>(".tiptap")!;
+    const img = new File(["x"], "p.png", { type: "image/png" });
+    fireEvent.paste(box, { clipboardData: { files: [img], getData: () => "", types: ["Files"] } });
+    expect(onUploadImage).not.toHaveBeenCalled();
+  });
+
+  it("removes an image whose upload Undo deleted", async () => {
+    const user = userEvent.setup();
+    const onUploadImage = vi.fn().mockResolvedValue(NEW_SHOT);
+    const { rerender, onSave } = renderEditor({ onUploadImage, attachments: [NEW_SHOT] });
+    await edit(user);
+    fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files: [new File(["x"], "new.png", { type: "image/png" })] } });
+    await screen.findByRole("img", { name: "Image: new.png" });
+    rerender(
+      <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: false }}>
+        <RichTextEditor value="" onSave={onSave} showActions attachments={[]} onUploadImage={onUploadImage} removedIds={new Set([77])} />
+      </InstanceFlagsContext.Provider>,
+    );
+    await waitFor(() => expect(screen.queryByRole("img", { name: "Image: new.png" })).toBeNull());
+  });
+});
+
+describe("description editor, deleting an inline image asks about the file", () => {
+  async function deleteImage(props: Partial<React.ComponentProps<typeof RichTextEditor>> = {}) {
+    const user = userEvent.setup();
+    const onRemoveFile = vi.fn();
+    const utils = renderEditor({ value: "![shot](attachment:42)", onRemoveFile, ...props });
+    await edit(user);
+    await user.keyboard("{Control>}a{/Control}{Backspace}");
+    return { user, onRemoveFile, ...utils };
+  }
+
+  it("keeps the file by default: focus is on Keep file and the question names the file", async () => {
+    const { user, onRemoveFile } = await deleteImage();
+    expect(await screen.findByText("Also remove the file from Links and files?")).toBeInTheDocument();
+    expect(screen.getByText("shot.png")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep file" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Keep file" }));
+    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+  });
+
+  it("Escape answers keep", async () => {
+    const { user, onRemoveFile } = await deleteImage();
+    await screen.findByText("Also remove the file from Links and files?");
+    await user.keyboard("{Escape}");
+    expect(onRemoveFile).not.toHaveBeenCalled();
+    expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+    // The draft is still open: Escape answered the question, nothing else.
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
+
+  it("removes the file when asked to", async () => {
+    const { user, onRemoveFile } = await deleteImage();
+    await screen.findByText("Also remove the file from Links and files?");
+    await user.click(screen.getByRole("button", { name: "Remove file" }));
+    expect(onRemoveFile).toHaveBeenCalledWith(SHOT);
+    expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+  });
+
+  it("does not ask for a file that is not an inline upload, or without a remove handler", async () => {
+    const user = userEvent.setup();
+    const onRemoveFile = vi.fn();
+    const { unmount } = renderEditor({ value: "![shot](attachment:42)", onRemoveFile, attachments: [{ ...SHOT, source: "upload" }] });
+    await edit(user);
+    await user.keyboard("{Control>}a{/Control}{Backspace}");
+    expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+    unmount();
+    renderEditor({ value: "![shot](attachment:42)" });
+    await edit(user);
+    await user.keyboard("{Control>}a{/Control}{Backspace}");
+    expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
+  });
+});
+
+describe("inline image caption, Rename", () => {
+  function renderImage(rename: InlineRename | null) {
+    return render(
+      <InlineRenameContext.Provider value={rename}>
+        <InlineImageContext.Provider value={{ attachments: [SHOT], onOpen: vi.fn() }}>
+          <InlineImage src="attachment:42" alt="" />
+        </InlineImageContext.Provider>
+      </InlineRenameContext.Provider>,
+    );
+  }
+
+  it("shows '<name> · also in Links and files · Rename' only when the user may rename", () => {
+    renderImage({ canRename: () => true, rename: vi.fn() });
+    expect(screen.getByRole("button", { name: "Rename shot.png" })).toBeInTheDocument();
+    expect(document.querySelector("[data-inline-image]")?.textContent).toContain("shot.png · also in Links and files · Rename");
+  });
+
+  it("hides Rename when the user may not edit the file, and with no rename context", () => {
+    const { unmount } = renderImage({ canRename: () => false, rename: vi.fn() });
+    expect(screen.queryByRole("button", { name: /Rename/ })).toBeNull();
+    expect(screen.getByText("shot.png · also in Links and files")).toBeInTheDocument();
+    unmount();
+    renderImage(null);
+    expect(screen.queryByRole("button", { name: /Rename/ })).toBeNull();
+  });
+
+  it("renames the attachment title and returns focus to Rename", async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn().mockResolvedValue(undefined);
+    renderImage({ canRename: () => true, rename });
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    const field = screen.getByRole("textbox", { name: "Name of shot.png" });
+    expect(field).toHaveValue("shot.png");
+    await user.clear(field);
+    await user.type(field, "Login error{Enter}");
+    expect(rename).toHaveBeenCalledWith(SHOT, "Login error");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: /Name of/ })).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rename shot.png" })).toHaveFocus());
+  });
+
+  it("Escape and Cancel leave the title alone; an unchanged name sends nothing", async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn().mockResolvedValue(undefined);
+    renderImage({ canRename: () => true, rename });
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    await user.type(screen.getByRole("textbox", { name: "Name of shot.png" }), "x");
+    await user.keyboard("{Escape}");
+    expect(rename).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(rename).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: /Name of/ })).toBeNull();
+  });
+
+  it("reports a failed rename and keeps the field", async () => {
+    const user = userEvent.setup();
+    renderImage({ canRename: () => true, rename: vi.fn().mockRejectedValue(new Error("no")) });
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    await user.type(screen.getByRole("textbox", { name: "Name of shot.png" }), "2{Enter}");
+    expect(await screen.findByText("Could not rename shot.png. Try again.", { selector: "[role='alert']" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name of shot.png" })).toBeInTheDocument();
+  });
+
+  it("wraps a 60-character name", () => {
+    const long = "a".repeat(60) + ".png";
+    render(
+      <InlineRenameContext.Provider value={{ canRename: () => true, rename: vi.fn() }}>
+        <InlineImageContext.Provider value={{ attachments: [{ ...SHOT, title: long }], onOpen: vi.fn() }}>
+          <InlineImage src="attachment:42" alt="" />
+        </InlineImageContext.Provider>
+      </InlineRenameContext.Provider>,
+    );
+    expect(screen.getByText(/also in Links and files/).className).toContain("break-words");
+  });
+});
+
+describe("paste routing for the description", () => {
+  const ctx: PasteContext = { canAdd: true, demoMode: false, uploadsOff: false, inlineTargets: new Set(["description", "comment"]) };
+  const content = { files: [new File(["x"], "a.png", { type: "image/png" })], url: null, text: "", richWithImages: false };
+  it("leaves an image to the description editor, says why on the demo and when uploads are off", () => {
+    expect(routePaste(content, "description", ctx)).toEqual({ type: "default" });
+    expect(routePaste(content, "description", { ...ctx, demoMode: true }).type).toBe("notice");
+    expect(routePaste(content, "description", { ...ctx, uploadsOff: true }).type).toBe("notice");
+  });
+});

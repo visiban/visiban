@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { CardAttachment } from "../../types";
 import ImageViewer from "./ImageViewer";
@@ -23,6 +23,94 @@ export const InlineImageContext = createContext<{ attachments: CardAttachment[];
   attachments: [],
   onOpen: () => {},
 });
+
+/**
+ * What the caption's Rename needs from the card sheet (#3268): who may rename a file, and the
+ * existing attachment title PATCH (#2890). Absent (the default), no Rename shows, as in a read-only
+ * or demo view. Mirrors Links and files: the same `writable && ownsItem(...)` rule decides.
+ */
+export interface InlineRename {
+  canRename: (att: CardAttachment) => boolean;
+  rename: (att: CardAttachment, title: string) => Promise<void>;
+}
+// eslint-disable-next-line react-refresh/only-export-components -- shared with both rich renderers on purpose; a dev-only fast-refresh cost
+export const InlineRenameContext = createContext<InlineRename | null>(null);
+
+/** "<name> · also in Links and files · Rename": Rename swaps the line for a title field. */
+function InlineCaption({ att, name }: { att: CardAttachment; name: string }) {
+  const renameCtx = useContext(InlineRenameContext);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const renameRef = useRef<HTMLButtonElement>(null);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const close = () => {
+    setEditing(false);
+    setError(null);
+    // The button the form replaced is back on the next paint; focus returns to it.
+    setTimeout(() => renameRef.current?.focus(), 0);
+  };
+  const save = async () => {
+    const next = title.trim();
+    if (!renameCtx || !next || busy) return;
+    if (next === name) { close(); return; }
+    setBusy(true);
+    try {
+      await renameCtx.rename(att, next);
+      setEditing(false);
+      setError(null);
+      setTimeout(() => renameRef.current?.focus(), 0);
+    } catch {
+      setError(`Could not rename ${name}. Try again.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mayRename = !!renameCtx && renameCtx.canRename(att);
+  if (editing) {
+    return (
+      <span className="mt-0.5 flex flex-wrap items-center gap-1" onClick={stop} role="presentation">
+        <input
+          type="text"
+          autoFocus
+          aria-label={`Name of ${name}`}
+          aria-invalid={error ? true : undefined}
+          value={title}
+          maxLength={255}
+          onChange={(e) => { setTitle(e.target.value); setError(null); }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") { e.preventDefault(); void save(); }
+            if (e.key === "Escape") { e.preventDefault(); close(); }
+          }}
+          className="min-w-0 flex-1 bg-surface border border-line rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        />
+        <button type="button" disabled={busy || title.trim() === ""} onClick={() => void save()} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded bg-button-primary text-on-primary hover:bg-button-primary-hover disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Save</button>
+        <button type="button" onClick={close} className="text-xs px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+        {error && <span role="alert" className="basis-full text-xs text-danger break-words">{error}</span>}
+      </span>
+    );
+  }
+  return (
+    <span className="block text-xs text-fg-muted mt-0.5 break-words">
+      {name} · also in Links and files
+      {mayRename && (
+        <>
+          {" · "}
+          <button
+            ref={renameRef}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setTitle(name); setEditing(true); }}
+            className="inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline underline-offset-2 text-fg-secondary hover:text-fg rounded-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Rename<span className="sr-only"> {name}</span>
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
 
 /**
  * An `attachment:<id>` image, resolved only against THIS card's attachments. Anything else, or a
@@ -76,7 +164,7 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
           </a>
         ) : img}
       </span>
-      <span className="block text-xs text-fg-muted mt-0.5 break-words">{name} · also in Links and files</span>
+      <InlineCaption att={att} name={name} />
     </span>
   );
 }
