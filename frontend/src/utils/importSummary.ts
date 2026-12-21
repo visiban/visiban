@@ -127,7 +127,34 @@ export function importWarnings(summary: ImportSummary | null | undefined): strin
  * predate them.
  */
 export function importNotices(summary: ImportSummary | null | undefined): string[] {
-  return (summary?.notices ?? []).filter((n) => typeof n === "string" && n.trim() !== "");
+  const server = (summary?.notices ?? []).filter((n) => typeof n === "string" && n.trim() !== "");
+  return [...server, ...memberNotices(summary)];
+}
+
+const MEMBER_NAMES_SHOWN = 20;
+
+/**
+ * What an import with "Include board members" did (#1441), from
+ * `import_summary.members` (present only when the option was sent). Unmatched
+ * people are one count: the server does not say whether a name is unknown,
+ * inactive or outside the importer's pool, and neither do we.
+ */
+export function memberNotices(summary: ImportSummary | null | undefined): string[] {
+  const m = summary?.members;
+  if (!m) return [];
+  const notes: string[] = [];
+  const names = (m.added_members ?? []).map((a) => `${a.username} (${a.role})`);
+  const shown = names.slice(0, MEMBER_NAMES_SHOWN).join(", ");
+  const more = names.length > MEMBER_NAMES_SHOWN ? `, and ${names.length - MEMBER_NAMES_SHOWN} more` : "";
+  notes.push(
+    m.added > 0
+      ? `Members: ${m.added} of ${m.in_file} added and notified: ${shown}${more}.`
+      : `Members: none of the ${m.in_file} listed were added.`,
+  );
+  if (m.unmatched > 0) notes.push(`${m.unmatched} could not be matched to someone you can see and were skipped.`);
+  if (m.role_capped > 0) notes.push(`${m.role_capped} named as admin joined as a member.`);
+  if (m.skipped > 0) notes.push(`${m.skipped} skipped: repeated, already on the board, or not valid.`);
+  return notes;
 }
 
 /**

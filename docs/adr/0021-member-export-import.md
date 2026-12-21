@@ -30,7 +30,7 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 | File to import | **E** | A direct row outranks the group role, so a file could lower someone's access or add a row that changes nothing | No row when the person already holds that role or higher on the new board through its group, or has all-content access; the same rule as invite redemption (`_would_create_membership`) |
 | File to import | **I** | The summary counts could tell the importer which usernames exist on the instance | Not in the pool, inactive and nonexistent all count as `unmatched`, the same as assignees (Rule 7 shape) |
 | Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends (#2122), after the commit, except people who turned `notif_board_invite` off: they are added without a notice, the same as the members endpoint. The importer sees who was added in `import_summary.members.added_members` |
-| File to import | **S** | Usernames are local to one instance: a restore onto another instance, a deleted owner or a self-service rename can match a different person than the file's author meant | `added_members` (`{username, role}`, role after the cap) tells the importer exactly who got a row; it discloses nothing new, since the importer is the new board's admin and reads the roster anyway. The dialog toggle (not built yet, remains under #1441) should preview who will be added |
+| File to import | **S** | Usernames are local to one instance: a restore onto another instance, a deleted owner or a self-service rename can match a different person than the file's author meant | `added_members` (`{username, role}`, role after the cap) tells the importer exactly who got a row; it discloses nothing new, since the importer is the new board's admin and reads the roster anyway. The dialog toggle (built, #1441) cannot preview who will match, since matching is server-side and a preview would reveal who is in the pool; it says so in its helper text and the result note lists who was added |
 | API to database | **D** | A long member list | With `import_members` the list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`; off, nothing reads it); one pool query for every name in the file (assignees, plan owners, swimlane default team names and, with `import_members`, member names), and every one of those names counts toward the same 1000 distinct-username cap; the group-role lookup for the matched people is one query, not one per person |
 
 No existing board is read or written, and nothing here crosses the OSS/enterprise extension surface.
@@ -51,7 +51,7 @@ No existing board is read or written, and nothing here crosses the OSS/enterpris
 
 **Note for future guards:** both importers write `BoardMembership` with `bulk_create`, which sends no `post_save`, so any future board-member guard for directory-managed groups (#3063, open) must cover them explicitly.
 
-**Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and remains under #1441, which stays open.
+**Dialog:** the import dialog has an "Include board members" option (#1441), off by default and shown only when the JSON file lists members. It sends `import_members: true` only when ticked and reports `import_summary.members` as notes after the import (unmatched people as one count). A `.zip` archive is not read by the dialog, so it does not offer the option; the API still accepts it.
 
 ## If the owner approves
 

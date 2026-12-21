@@ -138,19 +138,22 @@ function localToday(): string {
  *  exactly as on the server, so the opt-out is offered whenever the server
  *  would shift. A file that is not parseable JSON shows none: the server
  *  reports its own error on submit. */
-function readDateAnchor(file: File): Promise<string | null> {
+function readDateAnchor(file: File): Promise<{ anchor: string | null; members: number }> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const data: unknown = JSON.parse(String(reader.result));
-        const anchor = (data as { date_anchor?: unknown } | null)?.date_anchor;
-        resolve(typeof anchor === "string" ? anchor : null);
+        const obj = data as { date_anchor?: unknown; members?: unknown } | null;
+        const anchor = obj?.date_anchor;
+        // #1441: the member option is offered only when the file lists members.
+        const members = Array.isArray(obj?.members) ? obj.members.length : 0;
+        resolve({ anchor: typeof anchor === "string" ? anchor : null, members });
       } catch {
-        resolve(null);
+        resolve({ anchor: null, members: 0 });
       }
     };
-    reader.onerror = () => resolve(null);
+    reader.onerror = () => resolve({ anchor: null, members: 0 });
     reader.readAsText(file);
   });
 }
@@ -166,6 +169,9 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   // sample's comes from the manifest instead). `shiftTo` is the "Adjust dates"
   // target; it is sent as shift_dates_to only when it differs from today.
   const [fileAnchor, setFileAnchor] = useState<string | null>(null);
+  // #1441: how many members the chosen JSON file lists, and whether to import them (off by default).
+  const [fileMembers, setFileMembers] = useState(0);
+  const [includeMembers, setIncludeMembers] = useState(false);
   const [shiftDates, setShiftDates] = useState(true);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [today, setToday] = useState(localToday);
@@ -263,6 +269,8 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     // pending read of the previous file's anchor is discarded.
     anchorRead.current += 1;
     setFileAnchor(null);
+    setFileMembers(0);
+    setIncludeMembers(false);
     setShiftDates(true);
     setAdjustOpen(false);
     const now = localToday();
@@ -280,8 +288,10 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     // An over-limit file is refused on submit; never parse one just to look for an anchor.
     if (selected && detectFormat(selected) === "JSON" && selected.size <= maxBytes) {
       const readId = anchorRead.current;
-      void readDateAnchor(selected).then((anchor) => {
-        if (anchorRead.current === readId) setFileAnchor(anchor);
+      void readDateAnchor(selected).then(({ anchor, members }) => {
+        if (anchorRead.current !== readId) return;
+        setFileAnchor(anchor);
+        setFileMembers(members);
       });
     }
   };
@@ -373,7 +383,9 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     try {
       const chosen = optionsPayload(include, format === "CSV");
       const dates = datesPayload();
-      const options: ImportOptions | undefined = chosen || dates ? { ...chosen, ...dates } : undefined;
+      const memberOption: ImportOptions | undefined = showMembers && includeMembers ? { import_members: true } : undefined;
+      const options: ImportOptions | undefined =
+        chosen || dates || memberOption ? { ...chosen, ...dates, ...memberOption } : undefined;
       // Two arguments for a default import, so callers (and their tests) see
       // exactly the pre-#119 call; the third only when something differs.
       // A fourth `meta` argument only for a sample, so the caller can leave the
@@ -395,6 +407,8 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   // A .zip carries a JSON export, so it takes the JSON options (#2897).
   const showInclude = format === "JSON" || format === "CSV" || format === "ZIP";
   const isCsv = format === "CSV";
+  // #1441: JSON files that list members; never CSV, never a sample.
+  const showMembers = format === "JSON" && !source && fileMembers > 0;
   // The Dates controls appear only when the import would shift: a sample, or a
   // JSON file that carries its own date_anchor.
   const anchor = source?.date_anchor ?? fileAnchor;
@@ -594,6 +608,29 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
                 {renderRow(CARDS_ROW, false)}
                 {!isCsv && DEPENDENT_ROWS.map((row) => renderRow(row, true))}
                 {renderRow(LABELS_ROW, false)}
+              </div>
+            </fieldset>
+          )}
+          {showMembers && (
+            <fieldset className="min-w-0">
+              <legend className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
+                People
+              </legend>
+              <div className="bg-sunken border border-line rounded-lg px-3 py-2.5">
+                <label className="flex items-center gap-2 min-h-11 sm:min-h-0 select-none cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeMembers}
+                    disabled={submitting}
+                    onChange={(e) => setIncludeMembers(e.target.checked)}
+                    aria-describedby="import-members-hint"
+                    className="w-4 h-4 rounded accent-primary"
+                  />
+                  <span className="text-sm text-fg-secondary">Include board members</span>
+                </label>
+                <p id="import-members-hint" className="text-xs text-fg-muted mt-0.5 ml-6">
+                  {`The file lists ${fileMembers} ${fileMembers === 1 ? "member" : "members"}. They are matched by username among people you can already see; anyone who does not match is skipped. Roles apply only to the people who match, and an admin joins as a member. Each person added is notified, unless they turned off board invite notifications. After the import, check who was added: a username can belong to a different person on this instance.`}
+                </p>
               </div>
             </fieldset>
           )}
