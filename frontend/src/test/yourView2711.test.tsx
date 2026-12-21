@@ -314,6 +314,16 @@ describe('Your view on the board (#2711)', () => {
     expect(params().get('show')).toBe('overdue')
   })
 
+  it('Show all cards clears filters and quick filters in one write, keeps the sort, and Undo restores both', async () => {
+    mount(inApp('?lsort=name&f_labels=9&show=overdue'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
+    await waitFor(() => expect(probe.loc.search).toBe('?lsort=name'))
+    expect(indicator()).toHaveTextContent('Your view:sorted by Name, A to Z')
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ lsort: 'name', f_labels: '9', show: 'overdue' }))
+    expect(await screen.findByText('Filters restored')).toBeInTheDocument()
+  })
+
   it('shows on a board with one lane, which has no lane order to carry it', () => {
     useBoard({ swimlanes: [lane(20, 'Only')] })
     mount(inApp('?f_labels=5'))

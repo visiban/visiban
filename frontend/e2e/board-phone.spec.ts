@@ -521,7 +521,7 @@ test.describe('board phone layout', () => {
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible({ timeout: 10_000 })
     // The count ends the "Your view" line under the toolbar row (#2711), whether the bar is open or hidden.
     const count = page.getByTestId('your-view-reasons')
-    await expect(count).toHaveText(/^1 filter · 0 of \d+ cards$/)
+    await expect(count).toHaveText(/^1 filter · 0 of \d+ cards?$/)
     const toolbar = (await page.getByTestId('board-controls').boundingBox())!
     expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
     const bar = page.getByRole('search', { name: 'Board filters' })

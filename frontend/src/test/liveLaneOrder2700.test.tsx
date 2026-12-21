@@ -380,6 +380,27 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     expect(setNoticeHeld).toHaveBeenLastCalledWith(false)
   })
 
+  it('a live message that arrives after "Your view" is the one line a phone shows (#2711, #2702)', () => {
+    const live = (notice: boolean) => ({
+      displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
+      notice: notice ? { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [], dismissible: true } : null,
+      orderNotice: null, announcement: '', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
+    }) as unknown as LiveLaneOrder
+    function Static({ notice }: { notice: boolean }) {
+      const [searchParams, setSearchParams] = useSearchParams()
+      const state = useLaneSort({ swimlanes: BEFORE, laneFieldDefs: [], cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} live={live(notice)} viewLine={<span>Your view</span>} />
+    }
+    const { container, rerender } = render(<MemoryRouter initialEntries={['/b/1?lsort=name']}><Static notice={false} /></MemoryRouter>)
+    const line = (key: string) => container.querySelector(`[data-status-line="${key}"]`)!
+    expect(line('view')).not.toHaveClass('max-[599px]:sr-only')
+    rerender(<MemoryRouter initialEntries={['/b/1?lsort=name']}><Static notice /></MemoryRouter>)
+    expect(line('live')).not.toHaveClass('max-[599px]:hidden')
+    expect(line('view')).toHaveClass('max-[599px]:sr-only')
+    act(() => { screen.getByRole('button', { name: '1 more status message' }).click() })
+    expect(line('view')).not.toHaveClass('max-[599px]:sr-only')
+  })
+
   it('a notice action whose button goes away moves focus to the Lanes control, not the page', () => {
     function Live() {
       const [searchParams, setSearchParams] = useSearchParams()
