@@ -206,7 +206,7 @@ export default function RelationCardPicker({
                   e.preventDefault();
                   commit(c);
                 }}
-                className={`max-sm:min-h-11 w-full text-left px-3 py-1.5 text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`max-sm:min-h-11 w-full text-left px-3 py-1.5 text-sm transition motion-reduce:transition-none flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${
                   i === activeIndex
                     ? "bg-surface-hover text-fg"
                     : "text-fg-secondary hover:bg-surface-hover"
