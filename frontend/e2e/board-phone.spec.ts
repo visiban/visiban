@@ -918,6 +918,9 @@ test.describe('phone card detail panel (#2377)', () => {
     await expect(panel.getByRole('radiogroup', { name: 'Relation type' })).toBeVisible()
     expect(await sweep()).toEqual([])
     await panel.getByRole('radiogroup', { name: 'Relation type' }).locator('xpath=following-sibling::button[last()]').tap()
+    // #3305: the PR/MR link lives in Links and files, collapsed into the Add row on this empty card; the Add row's Link opens it.
+    await panel.getByTestId('card-add-row').getByRole('button', { name: 'Link', exact: true }).tap()
+    await panel.getByTestId('add-link-form').getByRole('button', { name: 'Cancel' }).tap()
     await panel.getByRole('button', { name: '+ Link a pull or merge request' }).tap()
     expect(await sweep()).toEqual([])
     await page.keyboard.press('Escape')
