@@ -851,7 +851,7 @@ export interface CustomFieldDefinition {
   choice_colors: Record<string, string>;
   /**
    * Threshold marking (#1122): `""` = off. `"above"` marks a value at or over
-   * a threshold, `"below"` one at or under it. Card fields only; display-only.
+   * a threshold, `"below"` one at or under it. Display-only; swimlane fields carry the same five keys (#2217).
    */
   threshold_direction: ThresholdDirection;
   /** Number fields: warning / alert threshold (finite), `null` = unset. */
