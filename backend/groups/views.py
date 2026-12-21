@@ -480,6 +480,7 @@ def _revoke_lapsed_admin_invite_links(user, group=None):
 
     Must run inside the caller's ``transaction.atomic()``; the
     ``invite_link.revoked`` broadcasts are deferred to ``on_commit``.
+    Returns the ids of the groups it recorded one on.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH
 
@@ -500,13 +501,13 @@ def _revoke_lapsed_admin_invite_links(user, group=None):
 
         links = [lk for lk in links if _in_subtree(lk.group)]
     if not links:
-        return
+        return []
     # Revocation housekeeping only (#1517): this walk mirrors
     # sender_is_group_admin in bulk. Preview and join re-check through
     # visiban.authorization.invite_creator_is_valid, so drift here can leave a
     # link listed as active but cannot let it admit anyone.
     if user.is_active and getattr(user, "can_access_all_content", False):
-        return  # still passes _require_group_admin everywhere
+        return []  # still passes _require_group_admin everywhere
     admin_group_ids = set(
         GroupMembership.objects.filter(
             user=user, role=GroupMembership.Role.ADMIN,
@@ -524,7 +525,7 @@ def _revoke_lapsed_admin_invite_links(user, group=None):
 
     lapsed = [(lk.pk, lk.group_id) for lk in links if not (user.is_active and _still_admin(lk.group))]
     if not lapsed:
-        return
+        return []
     # used_at__isnull=True: a consumed single-use link keeps its history (#1445).
     GroupInviteLink.objects.filter(
         pk__in=[pk for pk, _ in lapsed], used_at__isnull=True,
@@ -536,6 +537,7 @@ def _revoke_lapsed_admin_invite_links(user, group=None):
             broadcast_group_event(group_id, _group_broadcast.EVT_INVITE_LINK_REVOKED, {"id": link_id})
 
     transaction.on_commit(_announce)
+    return [group_id for _, group_id in lapsed]
 
 
 def _subtree_board_ids(group_id):
@@ -553,12 +555,14 @@ def _revoke_lapsed_subtree_share_links(group_id):
     """Clear share links on the subtree's boards whose enabler lost admin standing (#1865).
 
     Called when the subtree moves under another parent: a group-derived admin
-    role comes from the ancestor chain, which the move replaced.
+    role comes from the ancestor chain, which the move replaced. Returns the
+    ids of the boards whose link it cleared (each recorded frames).
     """
     board_ids = _subtree_board_ids(group_id)
-    if board_ids:
-        from boards.services.share_links import revoke_lapsed_share_links
-        revoke_lapsed_share_links(board_ids=board_ids)
+    if not board_ids:
+        return []
+    from boards.services.share_links import revoke_lapsed_share_links
+    return revoke_lapsed_share_links(board_ids=board_ids)
 
 
 def _revoke_lapsed_subtree_invite_links(group):
@@ -568,7 +572,8 @@ def _revoke_lapsed_subtree_invite_links(group):
     creator who administered a link's group only through the old ancestor chain
     no longer does. Delegates per creator to ``_revoke_lapsed_admin_invite_links``
     so there is a single definition of "still administers". Must run inside the
-    caller's ``transaction.atomic()``.
+    caller's ``transaction.atomic()``. Returns the ids of the groups it recorded
+    an ``invite_link.revoked`` on.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH
 
@@ -592,8 +597,10 @@ def _revoke_lapsed_subtree_invite_links(group):
             is_active=True, used_at__isnull=True,
         )
     }
+    framed_group_ids = []
     for creator in creators.values():
-        _revoke_lapsed_admin_invite_links(creator, group)
+        framed_group_ids.extend(_revoke_lapsed_admin_invite_links(creator, group))
+    return framed_group_ids
 
 
 # ``get_queryset()`` reads ``starred`` by hand, so no filter backend publishes
@@ -1376,10 +1383,14 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # registration order. The group channels are not asked:
                 # group.deleted is all they get, and their pages need it to
                 # show the group is gone. robust: the delete has committed.
+                # Every one of these boards gets a board.updated below, so all
+                # are named first and the fan-out cap drops none of them.
                 from boards.broadcast import request_access_recheck
 
                 transaction.on_commit(
-                    lambda bids=tuple(subtree_board_ids): request_access_recheck(board_ids=bids),
+                    lambda bids=tuple(subtree_board_ids): request_access_recheck(
+                        board_ids=bids, first_board_ids=bids,
+                    ),
                     robust=True,
                 )
                 from boards.services.share_links import revoke_lapsed_share_links

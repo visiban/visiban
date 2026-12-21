@@ -31,9 +31,10 @@ from accounts.models import SiteSetting, User
 from accounts.tests.ws_helpers import bound_scope, handshake, session_ticket
 from boards import broadcast as board_broadcast
 from boards.consumers import BoardConsumer
-from boards.models import Board, BoardMembership
+from boards.models import Board, BoardMembership, SwimlaneCustomFieldDefinition
+from boards.services import lane_field_tiers
 from groups.consumers import GroupConsumer
-from groups.models import Group, GroupMembership
+from groups.models import Group, GroupInviteLink, GroupMembership
 from groups.tests.test_group_move_ui_3031 import _Tree
 
 
@@ -103,6 +104,21 @@ class RequestAccessRecheckTests(TestCase):
             _rooms(layer.group_send),
             ["board_1", "board_2", "board_5", "group_50", "group_40", "group_1"],
         )
+
+    def test_first_ids_are_never_capped_and_the_rest_fill_what_is_left(self):
+        layer = self._layer()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("boards.broadcast.ACCESS_RECHECK_FANOUT_MAX", 2), \
+                self.assertLogs("boards.broadcast", level="WARNING") as logs:
+            board_broadcast.request_access_recheck(
+                board_ids=[1, 2, 3, 7, 8, 9], first_board_ids=[9, 8, 7, 8],
+                group_ids=[4, 5], first_group_ids=[6],
+            )
+        self.assertEqual(
+            _rooms(layer.group_send),
+            ["board_9", "board_8", "board_7", "group_6", "group_4"],
+        )
+        self.assertIn("capped", "\n".join(logs.output))
 
     def test_a_failed_publish_is_logged_and_the_rest_still_sent(self):
         layer = self._layer()
@@ -370,7 +386,7 @@ class _WriteBase(TestCase):
         """Patch the re-check and both frame publishers into one ordered log."""
         calls = self.calls
 
-        def recheck(*, board_ids=(), group_ids=(), first_group_ids=()):
+        def recheck(*, board_ids=(), group_ids=(), first_board_ids=(), first_group_ids=()):
             calls.append(("recheck", frozenset(board_ids), frozenset(group_ids)))
 
         def group_frame(gid, event, *_a, **_k):
@@ -506,6 +522,45 @@ class GroupMoveCapKeepsFramedChannelsTests(_WriteBase):
         self.assertEqual([r for r in asked if r.startswith("group_")], [f"group_{top.pk}", f"group_{mid.pk}"])
 
 
+class FramedChannelsSurviveTheCapTests(_WriteBase):
+    """With the fan-out cap at zero, only the channels a write sends frames
+    to are asked, so each test lists exactly those channels."""
+
+    def _asked(self, fn):
+        layer = MagicMock()
+        layer.group_send = AsyncMock()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("boards.broadcast.ACCESS_RECHECK_FANOUT_MAX", 0), \
+                patch("groups.broadcast.broadcast_group_event"), \
+                patch("boards.broadcast.broadcast_board_event"), \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = fn()
+        rooms = [
+            c.args[0] for c in layer.group_send.call_args_list
+            if c.args[1] == {"type": board_broadcast.ACCESS_RECHECK_MESSAGE_TYPE}
+        ]
+        return resp, rooms
+
+    def test_group_delete_asks_every_board_it_sends_board_updated_to(self):
+        GroupMembership.objects.create(group=self.moved, user=self.owner, role="admin")
+        resp, rooms = self._asked(lambda: self.client.delete(f"/api/v1/groups/{self.moved.pk}/"))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT, resp.content)
+        self.assertEqual(sorted(rooms), sorted([f"board_{self.board.pk}", f"board_{self.child_board.pk}"]))
+
+    def test_group_move_asks_the_share_link_board_and_the_invite_link_group(self):
+        self._share_enabled_through_old_parent()
+        enabler = User.objects.get(username="rw_enabler")
+        GroupInviteLink.objects.create(group=self.child, created_by=enabler)
+        resp, rooms = self._asked(lambda: self.client.post(
+            f"/api/v1/groups/{self.moved.pk}/move/", {"parent": self.new_parent.pk}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        self.assertFalse(GroupInviteLink.objects.get(group=self.child).is_active)
+        self.assertEqual([r for r in rooms if r.startswith("board_")], [f"board_{self.board.pk}"])
+        self.assertIn(f"group_{self.moved.pk}", rooms)
+        self.assertIn(f"group_{self.child.pk}", rooms)
+
+
 class GroupDeleteAsksTheSubtreeBoardsTests(_WriteBase):
     def test_board_channels_rechecked_before_board_updated(self):
         # Deleting needs the owner's own admin row on the group.
@@ -569,6 +624,26 @@ class BoardMoveAsksTheBoardTests(_WriteBase):
         ))
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
         self._assert_recheck_precedes_every_frame()
+
+    def test_patch_group_and_lane_cap_rechecks_before_the_lane_frames(self):
+        """A lane cap change on a board with unset tiers records its frames
+        before save(); the re-check is still published ahead of them."""
+        for i in range(2):
+            SwimlaneCustomFieldDefinition.objects.create(
+                board=self.board, name=f"F{i}", position=i, band_visibility=None, is_admin_only=False,
+            )
+        current = Board.objects.get(pk=self.board.pk).lane_details_cap
+        new_cap = next(c for c in lane_field_tiers.LANE_DETAILS_CAP_OPTIONS if c != current and c >= 2)
+        resp = self._run(lambda: self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/",
+            {"group": self.new_parent.pk, "lane_details_cap": new_cap}, format="json",
+        ))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
+        lane_frames = [
+            c for c in self.calls if c[0] == "board" and c[2].startswith("swimlane_custom_field.")
+        ]
+        self.assertTrue(lane_frames, self.calls)
+        self._assert_board_recheck_first()
 
     def test_admin_group_change(self):
         from django.contrib.admin.sites import site
@@ -685,3 +760,21 @@ class GroupMoveUnassignOrderTests(_Tree, TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertIn(("board", "card.updated"), calls)
         self.assertEqual(calls[0], ("recheck",))
+
+    def test_unassigned_card_board_is_asked_under_a_zero_cap(self):
+        cache.clear()
+        self.build()
+        layer = MagicMock()
+        layer.group_send = AsyncMock()
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("boards.broadcast.ACCESS_RECHECK_FANOUT_MAX", 0), \
+                patch("boards.broadcast.broadcast_board_event"), \
+                patch("groups.broadcast.broadcast_group_event"), \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.move(self.backend.pk, card_assignment="unassign")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        rooms = [
+            c.args[0] for c in layer.group_send.call_args_list
+            if c.args[1] == {"type": board_broadcast.ACCESS_RECHECK_MESSAGE_TYPE}
+        ]
+        self.assertEqual([r for r in rooms if r.startswith("board_")], [f"board_{self.board.pk}"])

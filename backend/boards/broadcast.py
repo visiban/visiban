@@ -325,11 +325,12 @@ ACCESS_RECHECK_MESSAGE_TYPE = "access_recheck"
 # Most channels one write asks to re-check, like the member-removal eviction's
 # ``groups.views.BOARD_EVICTION_FANOUT_MAX``. Past it the remaining channels
 # (highest ids) are not asked; their sockets close at the consumer's periodic
-# access re-check instead. The skip is logged.
+# access re-check instead. The skip is logged. A channel the write sends a
+# frame to is never dropped (``first_board_ids`` / ``first_group_ids``).
 ACCESS_RECHECK_FANOUT_MAX = 500
 
 
-def request_access_recheck(*, board_ids=(), group_ids=(), first_group_ids=()) -> None:
+def request_access_recheck(*, board_ids=(), group_ids=(), first_board_ids=(), first_group_ids=()) -> None:
     """Ask every socket on these board and group channels to re-check access now (#3062).
 
     For writes that change who inherits access through the group tree without
@@ -354,28 +355,35 @@ def request_access_recheck(*, board_ids=(), group_ids=(), first_group_ids=()) ->
     periodic access re-check still closes a socket whose message was lost,
     including one the channel layer drops silently when a receiving
     process's queue is at capacity.
-    At most ``ACCESS_RECHECK_FANOUT_MAX`` channels per kind, lowest ids first,
-    except that ``first_group_ids`` (also asked, in the order given) come
-    ahead of the other group ids: a caller names there the channels its own
-    frames go to, so the cap never drops one of those for a channel that
-    gets no frame.
+    ``first_board_ids`` and ``first_group_ids`` name the channels the
+    caller's own write sends frames to. Each is asked, in the order given,
+    ahead of the other ids of its kind, and the cap never drops one: a write
+    already publishes at least one frame on each, so asking it first adds one
+    message per frame-carrying channel. The other ids fill what is left of
+    ``ACCESS_RECHECK_FANOUT_MAX`` per kind, lowest ids first; past it they
+    are not asked (logged), and their sockets close at the periodic re-check.
+    No frame of the write reaches a channel that was not asked first.
     """
     channel_layer = get_channel_layer()
     if channel_layer is None:
         return
     targets = []
-    first = list(dict.fromkeys(first_group_ids))
-    for prefix, ids, ahead in (("board", board_ids, []), ("group", group_ids, first)):
-        ids = ahead + sorted(set(ids) - set(ahead))
-        if len(ids) > ACCESS_RECHECK_FANOUT_MAX:
+    for prefix, ids, first in (
+        ("board", board_ids, first_board_ids),
+        ("group", group_ids, first_group_ids),
+    ):
+        ahead = list(dict.fromkeys(first))
+        rest = sorted(set(ids) - set(ahead))
+        room = max(ACCESS_RECHECK_FANOUT_MAX - len(ahead), 0)
+        if len(rest) > room:
             logger.warning(
                 "access re-check fan-out capped: kind=%s channels=%s sent=%s",
                 prefix,
-                len(ids),
-                ACCESS_RECHECK_FANOUT_MAX,
+                len(ahead) + len(rest),
+                len(ahead) + room,
             )
-            ids = ids[:ACCESS_RECHECK_FANOUT_MAX]
-        targets.extend(f"{prefix}_{pk}" for pk in ids)
+            rest = rest[:room]
+        targets.extend(f"{prefix}_{pk}" for pk in ahead + rest)
     send = async_to_sync(channel_layer.group_send)
     for room in targets:
         try:

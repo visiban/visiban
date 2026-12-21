@@ -222,7 +222,9 @@ def _subtree_member_ids(group_id):
     return set(ids), set(Board.objects.filter(group_id__in=ids).order_by().values_list("pk", flat=True))
 
 
-def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
+def _request_subtree_access_recheck(
+    group_id, pre_group_ids, pre_board_ids, framed_board_ids=(), framed_group_ids=(),
+):
     """Ask the moved subtree's sockets to re-check access now (#3062). Post-commit.
 
     A move ends the access of anyone who reached the subtree only through the
@@ -238,8 +240,11 @@ def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
 
     The channels that get one of the move's ``group.updated`` frames (the
     moved group, then each subtree group that has subgroups, by depth) are
-    asked first, so the fan-out cap on a very large subtree drops only
-    channels that get no such frame; the periodic re-check covers those.
+    asked first, and so are the board channels the move recorded frames on
+    (``framed_board_ids``: lapsed share links, cards unassigned or restored)
+    and the group channels that got an ``invite_link.revoked``
+    (``framed_group_ids``), so the fan-out cap on a very large subtree drops only channels that get
+    no frame from the move; the periodic re-check covers those.
     """
     from boards.broadcast import request_access_recheck
 
@@ -267,11 +272,12 @@ def _request_subtree_access_recheck(group_id, pre_group_ids, pre_board_ids):
     request_access_recheck(
         board_ids=set(pre_board_ids) | post_board_ids,
         group_ids=set(pre_group_ids) | post_group_ids,
-        first_group_ids=[group_id, *framed],
+        first_board_ids=framed_board_ids,
+        first_group_ids=[group_id, *framed, *framed_group_ids],
     )
 
 
-def _restore_unassigned_cards(entry, actor):
+def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
     """Give back the cards ``entry``'s move unassigned ("Unassign now"), where still safe.
 
     Compare-and-set, the same write the "Reassign" flow's per-card assign
@@ -305,6 +311,9 @@ def _restore_unassigned_cards(entry, actor):
     if not rows:
         return 0
     board_ids = sorted({card_boards[r.card_id] for r in rows})
+    if framed_board_ids is not None:
+        # The boards this restore can record card frames on (#3062).
+        framed_board_ids.extend(board_ids)
     for board_id in board_ids:
         card_services.lock_board_for_card_write(board_id)
     boards = {
@@ -363,7 +372,7 @@ def _restore_unassigned_cards(entry, actor):
     return restored
 
 
-def _unassign_cards(entry, card_ids, actor):
+def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
     """"Unassign now" (#3031): unassign ``card_ids`` and record each for undo.
 
     Runs after the parent write, under the group chain lock. Each card is
@@ -395,6 +404,9 @@ def _unassign_cards(entry, card_ids, actor):
     if not card_boards:
         return 0
     board_ids = sorted(set(card_boards.values()))
+    if framed_board_ids is not None:
+        # The boards this unassignment can record card frames on (#3062).
+        framed_board_ids.extend(board_ids)
     for board_id in board_ids:
         card_services.lock_board_for_card_write(board_id)
     boards = {
@@ -536,10 +548,14 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # registration order. robust: the move has committed when it runs,
         # so a failure must not answer 500 or skip the frames; the periodic
         # re-check still closes the sockets.
+        # framed_board_ids / framed_group_ids are filled below, before the
+        # commit, with every board and group channel this move records a
+        # frame on; the callback reads them after it.
         subtree_group_ids, subtree_board_ids = _subtree_member_ids(group.pk)
+        framed_board_ids, framed_group_ids = [], []
         transaction.on_commit(
-            lambda gid=group.pk, gs=frozenset(subtree_group_ids), bs=frozenset(subtree_board_ids):
-                _request_subtree_access_recheck(gid, gs, bs),
+            lambda gid=group.pk, gs=frozenset(subtree_group_ids), bs=frozenset(subtree_board_ids),
+            fb=framed_board_ids, fg=framed_group_ids: _request_subtree_access_recheck(gid, gs, bs, fb, fg),
             robust=True,
         )
 
@@ -549,8 +565,8 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # Imported here: the helpers live with the other views that call them.
         from .views import _revoke_lapsed_subtree_invite_links, _revoke_lapsed_subtree_share_links
 
-        _revoke_lapsed_subtree_invite_links(Group.objects.get(pk=group.pk))
-        _revoke_lapsed_subtree_share_links(group.pk)
+        framed_group_ids.extend(_revoke_lapsed_subtree_invite_links(Group.objects.get(pk=group.pk)))
+        framed_board_ids.extend(_revoke_lapsed_subtree_share_links(group.pk))
 
         from .models import GroupHistoryEntry, GroupHistoryEvent
 
@@ -576,10 +592,10 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         )
         cards_unassigned = 0
         if diff is not None and card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN and undo_of is None:
-            cards_unassigned = _unassign_cards(entry, diff.unassign_card_ids, actor)
+            cards_unassigned = _unassign_cards(entry, diff.unassign_card_ids, actor, framed_board_ids)
             GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=cards_unassigned)
         if undo_of is not None and undo_of.card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN:
-            restored = _restore_unassigned_cards(undo_of, actor)
+            restored = _restore_unassigned_cards(undo_of, actor, framed_board_ids)
             GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=restored)
 
         # The old and new parents' own pages list this group among their

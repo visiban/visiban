@@ -147,8 +147,9 @@ def _schedule_board_access_recheck(board_id, old_group_id, new_group_id):
     Moving a board to another group (or out of one) ends the access of anyone
     who reached it only through the old group's tree, and no
     ``member.removed`` names them. Call it inside the write's transaction,
-    right after the group write and before any helper that records frames
-    (share-link revocation, ``board.updated``): ``on_commit`` callbacks run in
+    once the old and new group are known and before any helper that records
+    frames (lane tiers, share-link revocation, ``board.updated``), which for
+    ``perform_update`` is before ``save()``: ``on_commit`` callbacks run in
     registration order, so the re-check is published before every frame the
     write sends on the board channel (see
     ``boards.broadcast.request_access_recheck``). ``robust``: the write has
@@ -701,6 +702,18 @@ class BoardViewSet(
             # The group rule was checked against the pre-lock snapshot; check
             # it again against the row as it is now (#1655).
             serializer.recheck_group_under_lock(board)
+            # Register the access re-check now (#3062), before any helper
+            # below records a frame on this board's channel: the lane tier
+            # materialization, the flag flip and the default child board all
+            # record theirs before save(). The old group is the locked row's;
+            # the new one is the group the write will store.
+            old_group_id = board.group_id
+            if "group" in serializer.validated_data:
+                new_group = serializer.validated_data["group"]
+                new_group_id = new_group.pk if new_group is not None else None
+            else:
+                new_group_id = old_group_id
+            _schedule_board_access_recheck(board.id, old_group_id, new_group_id)
             # Same for the rollup field (#2275): a field deleted or retyped
             # after validation is a 400 here, not an IntegrityError at commit.
             serializer.recheck_rollup_field_under_lock(board)
@@ -716,10 +729,9 @@ class BoardViewSet(
             # The default child board (#2208 part 2), judged on the locked
             # rows; turning the flag off clears it in this same write.
             serializer.recheck_default_child_board_under_lock(board)
-            # The group the board is in before this write, read from the
-            # locked, refreshed row (as move_group does): a PATCH/PUT that
-            # changes ``group`` is a group move to group subscribers (#1684).
-            old_group_id = board.group_id
+            # ``old_group_id`` (read above from the locked, refreshed row, as
+            # move_group does): a PATCH/PUT that changes ``group`` is a group
+            # move to group subscribers (#1684).
             # Read from the locked, refreshed row (#2242): a PATCH/PUT records
             # a history row only when the value changes, with no note. A
             # reconfirm or a note goes through POST health-status/.
@@ -736,8 +748,6 @@ class BoardViewSet(
             old_shown = {f: getattr(board, f) for f in card_links.CHILD_BOARD_SHOWN_FIELDS}
             serializer.save()
             board = serializer.instance
-            # First, before anything below records a frame (#3062).
-            _schedule_board_access_recheck(board.id, old_group_id, board.group_id)
             setting_changes.record_board_setting_changes(
                 board=board, actor=self.request.user, before=old_settings,
             )
