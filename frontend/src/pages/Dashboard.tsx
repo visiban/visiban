@@ -54,7 +54,7 @@ function HomeGroupRow({ group, starred = false }: { group: Group; starred?: bool
     <li className="border-b border-line">
       <Link
         to={`/groups/${group.id}`}
-        className="flex min-h-11 items-center gap-3 px-[18px] py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="flex min-h-11 items-center gap-3 px-[18px] py-2 hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         {/* Decorative: the Starred section label carries the meaning. */}
         {starred && <span className="shrink-0 text-warning"><StarGlyph filled /></span>}
@@ -743,7 +743,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                     <button
                       type="button"
                       onClick={() => navigate(`/boards/${b.id}`)}
-                      className="w-full h-full text-left bg-surface border border-line rounded-[10px] p-3 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="w-full h-full text-left bg-surface border border-line rounded-[10px] p-3 hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       <span className="flex items-start justify-between gap-2">
                         <span className="min-w-0">

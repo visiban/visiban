@@ -1878,7 +1878,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 <button
                   type="button"
                   onClick={() => navigate(`/groups/${sg.id}`)}
-                  className="w-full h-full bg-surface hover:bg-surface-hover border border-line rounded-[10px] p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className="w-full h-full bg-surface hover:bg-surface-hover border border-line rounded-[10px] p-4 text-left transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
                   <span className="flex items-center gap-2 mb-1">
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-fg-tertiary shrink-0" viewBox="0 0 20 20" fill="currentColor">

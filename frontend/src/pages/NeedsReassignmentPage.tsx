@@ -479,7 +479,7 @@ export function AssigneePickerDialog({ target, restoreFocusTo, onClose, onPick }
                   type="button"
                   disabled={busy}
                   onClick={() => void pick(p.id)}
-                  className="w-full flex items-center gap-2 rounded px-2 py-1.5 min-h-11 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
+                  className="w-full flex items-center gap-2 rounded px-2 py-1.5 min-h-11 text-left text-sm text-fg hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
                 >
                   <Avatar user={p} size="sm" />
                   <span className="min-w-0 break-words">{memberName(p)}</span>
