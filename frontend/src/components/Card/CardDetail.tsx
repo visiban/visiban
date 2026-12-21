@@ -30,6 +30,7 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
+import { InlineRenameContext, type InlineRename } from "./RichInline";
 import CardPinnedStrip from "./CardPinnedStrip";
 import CardWeightPrompt from "./CardWeightPrompt";
 import type { LinkItem } from "./linksAndFilesItems";
@@ -43,7 +44,7 @@ import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
 const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
-import { useLinkRemoval } from "./useLinkRemoval";
+import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
@@ -2169,7 +2170,21 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // the file at once, so it stops being served. The image then leaves the draft it was put in.
   const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
   // Ids whose inline upload was undone: the drafts drop those images (#3268).
-  const [removedInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [undoneInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
+  // An upload's Undo and a "Remove file" answer both take the image out of the drafts (#3268). Only
+  // ids that came through removeInlineFile count for the second: a plain Remove on a Links and files
+  // row also hides its `a<id>` key, but must not touch a draft. The id stays in the set only while
+  // the removal's hidden key does, so that removal's Undo brings it back out.
+  const [fileAnsweredIds, setFileAnsweredIds] = useState<ReadonlySet<number>>(() => new Set());
+  const removedInlineIds = useMemo(() => {
+    const out = new Set(undoneInlineIds);
+    for (const id of hiddenAttachmentIds(linkRemoval.hidden)) if (fileAnsweredIds.has(id)) out.add(id);
+    return out as ReadonlySet<number>;
+  }, [undoneInlineIds, fileAnsweredIds, linkRemoval.hidden]);
+  useEffect(() => {
+    const live = new Set(hiddenAttachmentIds(linkRemoval.hidden));
+    setFileAnsweredIds((prev) => (prev.size === 0 || [...prev].every((id) => live.has(id)) ? prev : new Set([...prev].filter((id) => live.has(id)))));
+  }, [linkRemoval.hidden]);
   const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
     try {
       const att = await uploadAttachment(file, { source });
@@ -2194,6 +2209,20 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const uploadListed = (files: File[]) => {
     showLinks();
     cardUploads.start(files, { source: "paste" });
+  };
+  // Rename in an inline image's caption (#3268): the Links and files rule (a writer who owns the file,
+  // or may modify others'), through the same attachment title PATCH (#2890).
+  const inlineRename: InlineRename = {
+    canRename: (att) => canComment && !demoMode && (canModifyOthers || (att.uploaded_by?.id != null && att.uploaded_by.id === currentUser?.id)),
+    rename: async (att, title) => {
+      const next = await updateCardAttachment(board.id, localCard.id, att.id, { title });
+      setAttachments((prev) => prev.map((a) => (a.id === next.id ? next : a)));
+    },
+  };
+  // "Also remove the file from Links and files?" answered Remove (#3268): the list's own undoable removal.
+  const removeInlineFile = (att: CardAttachment) => {
+    setFileAnsweredIds((prev) => new Set(prev).add(att.id));
+    linkRemoval.remove({ key: `a${att.id}`, type: "attachment", att });
   };
   const discardInline = (ids: number[]) => {
     for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
@@ -2299,9 +2328,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const dropCopy = dropCount === 1
     ? "Drop 1 file to add it to Links and files"
     : `Drop ${dropCount ? `${dropCount} ` : ""}files to add them to Links and files`;
-  // Only a comment editor takes a dropped image inline; the description has no drop target, so a
-  // file dropped there goes to Links and files like any other (#3268).
-  const dropSubCopy = "Drop on a comment to put an image there instead";
+  // The description editor and a comment editor take a dropped image inline (#3268).
+  const dropSubCopy = "Drop on the description or a comment to put an image there instead";
 
   const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Alt+L add link, Alt+U upload (#2895): only while no text field has focus.
@@ -2494,8 +2522,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   );
 
   return (
-    // `contents`: no box of its own, so each layer below positions itself;
-    // the wrapper only marks pointer events from this React tree as inside.
+    <InlineRenameContext.Provider value={inlineRename}>
+    {/* `contents`: no box of its own, so each layer below positions itself;
+        the wrapper only marks pointer events from this React tree as inside. */}
     <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} onKeyDown={handleSheetKeyDown} data-shortcut-scope="card-sheet"
       onPaste={handleSheetPaste} onDragEnter={handleSheetDragEnter} onDragOver={handleSheetDragOver} onDragLeave={handleSheetDragLeave} onDrop={handleSheetDrop}>
       {/* Docked only: a light dimming layer that is visual, not a click
@@ -2519,8 +2548,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         style={panelStyle}
         className={`fixed z-50 bg-surface outline-none ${panelModeClass}`}
       >
-        {/* Drop overlay (#2895). The sub-line about dropping on a comment, the one
-            inline drop target, came with #3268. */}
+        {/* Drop overlay (#2895). The sub-line about dropping on the description or a comment, the
+            inline drop targets, came with #3268. */}
         {dropCount !== null && (
           <div aria-hidden="true" data-testid="card-drop-overlay"
             className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center">
@@ -2966,6 +2995,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 <RichTextEditor
                   value={localCard.description ?? ""}
                   attachments={attachments}
+                  onUploadImage={inlineUploadsOn && canEditContent ? uploadInline("description") : undefined}
+                  onUploadFiles={inlineUploadsOn && canEditContent ? uploadListed : undefined}
+                  removedIds={removedInlineIds}
+                  hiddenKeys={linkRemoval.hidden}
+                  onRemoveFile={canEditContent && !demoMode ? removeInlineFile : undefined}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));
                     // void: runSave awaits the passed promise in its own
@@ -4017,6 +4051,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         ) : null}
       </ModalWrapper>
     </div>
+    </InlineRenameContext.Provider>
   );
 }
 

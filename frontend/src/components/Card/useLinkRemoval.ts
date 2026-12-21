@@ -29,6 +29,16 @@ export interface LinkRemoval {
   listener: React.RefObject<{ undone: (key: string) => void; settling: () => void } | null>;
 }
 
+/** The attachment ids among a removal's hidden keys (`a<id>`): the files a draft must stop pointing at (#3268). */
+export function hiddenAttachmentIds(hidden: ReadonlySet<string>): number[] {
+  const ids: number[] = [];
+  for (const key of hidden) {
+    const m = /^a(\d+)$/.exec(key);
+    if (m) ids.push(Number(m[1]));
+  }
+  return ids;
+}
+
 export function useLinkRemoval(
   boardId: number,
   cardId: number,

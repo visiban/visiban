@@ -43,7 +43,7 @@ async function routeCard(page: Page) {
       uploads.push(/name="source"\r\n\r\n(\w+)/.exec(form)?.[1] ?? '')
       const att = {
         id: SHOT_ID, filename: 'shot.png', size: PNG.length, url: `${new URL(route.request().url()).origin}/e2e-media/shot.png`,
-        uploaded_by: BOARD_USER, uploaded_at: '2026-12-20T00:00:00Z', title: '', description: '', pinned_at: null, source: 'comment',
+        uploaded_by: BOARD_USER, uploaded_at: '2026-12-20T00:00:00Z', title: '', description: '', pinned_at: null, source: uploads.at(-1) || 'comment',
       }
       attachments.push(att)
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(att) })
@@ -111,6 +111,30 @@ test.describe('rich comments (#3268)', () => {
     await expect(links.getByText(/From a comment/)).toHaveCount(1)
   })
 
+  test('Pasted screenshot in the description edit mode goes inline with source description', async ({ page }) => {
+    const { uploads } = await routeCard(page)
+    const dialog = await openCard(page)
+    await dialog.getByRole('button', { name: 'Edit description' }).click()
+    const editor = dialog.locator('[data-paste-target="description"] .tiptap')
+    await expect(editor).toBeFocused()
+    await editor.evaluate((el, b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, PNG.toString('base64'))
+    await expect(dialog.locator(`[data-inline-image-editor="attachment:${SHOT_ID}"]`)).toBeVisible()
+    expect(uploads).toEqual(['description'])
+    await expect(page.getByTestId('card-paste-toast').first()).toContainText('Added shot.png · also in Links and files')
+    // Once under Links and files, with its source named.
+    const links = dialog.getByTestId('links-and-files')
+    await expect(links.getByText('shot.png', { exact: true })).toHaveCount(1)
+    await expect(links.getByText(/In description/)).toHaveCount(1)
+    // Link and Image buttons are in the description toolbar.
+    await expect(dialog.getByRole('button', { name: 'Insert link' }).first()).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Insert image' }).first()).toBeVisible()
+  })
+
   test('Mentions still notify from rich comments', async ({ page }) => {
     const { posts } = await routeCard(page)
     const dialog = await openCard(page)
@@ -129,5 +153,49 @@ test.describe('rich comments (#3268)', () => {
     expect(posts[0].body).toContain(`@${BOARD_USER.username}`)
     await dialog.getByRole('tab', { name: /Comments/ }).click()
     await expect(dialog.getByText(`@${BOARD_USER.username}`, { exact: true }).last()).toHaveClass(/text-info/)
+  })
+})
+
+test.describe('inline image caption at 320 px (#3268)', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('the Rename row keeps its field, Save and Cancel inside the sheet', async ({ page }) => {
+    await routeCard(page)
+    const dialog = await openCard(page)
+    const box = dialog.getByRole('textbox', { name: 'Add a comment' })
+    await box.click()
+    await box.evaluate((el, b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, PNG.toString('base64'))
+    await expect(dialog.locator(`[data-inline-image-editor="attachment:${SHOT_ID}"]`)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Post' }).click()
+    await dialog.getByRole('tab', { name: /Comments/ }).click()
+    await dialog.getByRole('button', { name: 'Rename shot.png' }).click()
+    const field = dialog.getByRole('textbox', { name: 'Name of shot.png' })
+    // A long name is what overflows a row that cannot shrink.
+    await field.fill('a-very-long-screenshot-name-that-needs-to-wrap-or-shrink-on-a-phone.png')
+    const parts = [field, dialog.getByRole('button', { name: 'Save', exact: true }), dialog.getByRole('button', { name: 'Cancel', exact: true })]
+    const sheet = await dialog.boundingBox()
+    for (const part of parts) {
+      const r = await part.boundingBox()
+      expect(r!.x).toBeGreaterThanOrEqual(sheet!.x)
+      expect(r!.x + r!.width).toBeLessThanOrEqual(sheet!.x + sheet!.width)
+    }
+    // The app shell is overflow-hidden, so a page-level scrollWidth cannot fail: measure the sheet's
+    // nearest scrolling ancestor of the field, and the dialog itself.
+    const overflow = await field.evaluate((el) => {
+      let n: HTMLElement | null = el.parentElement
+      const out: number[] = []
+      while (n) {
+        out.push(n.scrollWidth - n.clientWidth)
+        if (n.getAttribute('role') === 'dialog') break
+        n = n.parentElement
+      }
+      return Math.max(...out)
+    })
+    expect(overflow).toBeLessThanOrEqual(0)
   })
 })

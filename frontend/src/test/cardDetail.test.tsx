@@ -97,30 +97,52 @@ vi.mock('../components/Card/RichCommentEditor', () => ({
     </>
   ),
 }))
-vi.mock('../components/Card/RichTextEditor', () => ({
-  default: ({ value, onSave, placeholder, readOnly, showActions }: { value: string; onSave: (v: string) => void; placeholder?: string; readOnly?: boolean; showActions?: boolean }) => (
-    <div>
-      <textarea
-        data-testid="rich-text-editor"
-        defaultValue={value}
-        placeholder={placeholder}
-        readOnly={readOnly}
-        onBlur={(e) => { if (!showActions) onSave(e.target.value); }}
-      />
-      {showActions && !readOnly && (
-        <button
-          data-testid="description-save"
-          onClick={() => {
-            const ta = document.querySelector<HTMLTextAreaElement>('[data-testid="rich-text-editor"]')
-            onSave(ta?.value ?? value)
-          }}
-        >
-          Save
-        </button>
-      )}
-    </div>
-  ),
-}))
+vi.mock('../components/Card/RichTextEditor', async () => {
+  const { InlineRenameContext } = await import('../components/Card/RichInline')
+  const { useContext } = await import('react')
+  return {
+    default: function MockRichTextEditor({ value, onSave, placeholder, readOnly, showActions, attachments, onUploadImage, onRemoveFile, removedIds }: {
+      value: string; onSave: (v: string) => void; placeholder?: string; readOnly?: boolean; showActions?: boolean
+      attachments?: { id: number; title?: string }[]; onUploadImage?: (file: File) => Promise<unknown>; onRemoveFile?: (att: never) => void; removedIds?: ReadonlySet<number>
+    }) {
+      const rename = useContext(InlineRenameContext)
+      const att = attachments?.[0]
+      return (
+        <div>
+          <textarea
+            data-testid="rich-text-editor"
+            data-removed={[...(removedIds ?? [])].join(',')}
+            defaultValue={value}
+            placeholder={placeholder}
+            readOnly={readOnly}
+            onBlur={(e) => { if (!showActions) onSave(e.target.value); }}
+          />
+          {onUploadImage && (
+            <button type="button" hidden data-testid="mock-desc-upload" onClick={() => { void onUploadImage(new File(['x'], 'shot.png', { type: 'image/png' })) }} />
+          )}
+          {onRemoveFile && att && <button type="button" hidden data-testid="mock-desc-remove" onClick={() => onRemoveFile(att as never)} />}
+          {rename && att && (
+            <>
+              <span data-testid="mock-can-rename">{String(rename.canRename(att as never))}</span>
+              <button type="button" hidden data-testid="mock-rename" onClick={() => { void rename.rename(att as never, 'New name') }} />
+            </>
+          )}
+          {showActions && !readOnly && (
+            <button
+              data-testid="description-save"
+              onClick={() => {
+                const ta = document.querySelector<HTMLTextAreaElement>('[data-testid="rich-text-editor"]')
+                onSave(ta?.value ?? value)
+              }}
+            >
+              Save
+            </button>
+          )}
+        </div>
+      )
+    },
+  }
+})
 
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
@@ -5591,6 +5613,77 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     })
   })
 
+  it('a description image uploads with source description, and Undo drops it from the draft (#3268)', async () => {
+    const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue({ ...stored, source: 'description' })
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    const { toast } = renderSheet()
+    await screen.findByText('Paste a link, drop a file, or choose one')
+    fireEvent.click(screen.getByTestId('mock-desc-upload'))
+    await waitFor(() => expect(uploadCardAttachment).toHaveBeenCalled())
+    expect((uploadCardAttachment as ReturnType<typeof vi.fn>).mock.calls.at(-1)![3]).toEqual({ source: 'description' })
+    await waitFor(() => expect(toast.notify.mock.calls.some((c) => String(c[0].title).startsWith('Added Screenshot'))).toBe(true))
+    const call = toast.notify.mock.calls.find((c) => String(c[0].title).startsWith('Added Screenshot'))![0]
+    act(() => { call.action.onAction() })
+    await waitFor(() => expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', '9'))
+  })
+
+  it('answering Remove file on a deleted description image uses the undoable list removal (#3268)', async () => {
+    const { getCardAttachments, deleteCardAttachment } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...stored, id: 31, title: 'Login error', source: 'description' }])
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    const { toast } = renderSheet()
+    fireEvent.click(await screen.findByTestId('mock-desc-remove'))
+    await waitFor(() => expect(toast.notify.mock.calls.some((c) => c[0].testId === 'links-remove-toast' && c[0].title === 'Removed Login error')).toBe(true))
+    // Undo is offered; nothing is deleted until the window ends.
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+  })
+
+  async function withDescriptionImage() {
+    const { getCardAttachments, deleteCardAttachment } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...stored, id: 31, title: 'Login error', source: 'description' }])
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    return renderSheet()
+  }
+
+  it('Remove file takes the image out of every draft, and the removal Undo puts it back in the set (#3268)', async () => {
+    await withDescriptionImage()
+    fireEvent.click(await screen.findByTestId('mock-desc-remove'))
+    await waitFor(() => expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', '31'))
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '31')
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    // The file is back, so a later undo in the editor must be free to restore the image.
+    await waitFor(() => expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', ''))
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+  })
+
+  it('a plain Remove on a Links and files row leaves every draft alone (#3268)', async () => {
+    await withDescriptionImage()
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Login error' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    expect(await screen.findByText('Removed Login error')).toBeInTheDocument()
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-removed', '')
+    for (const box of screen.getAllByTestId('mention-textarea')) expect(box).toHaveAttribute('data-removed', '')
+  })
+
+  it('Rename on an inline image caption is offered to the file owner and sends the title PATCH (#3268)', async () => {
+    const { getCardAttachments, updateCardAttachment } = await import('../api/cards')
+    const owned = { ...stored, id: 31, title: 'Login error', source: 'description' }
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([owned])
+    ;(updateCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue({ ...owned, title: 'New name' })
+    renderSheet()
+    expect(await screen.findByTestId('mock-can-rename')).toHaveTextContent('true')
+    fireEvent.click(screen.getByTestId('mock-rename'))
+    await waitFor(() => expect(updateCardAttachment).toHaveBeenCalledWith(expect.anything(), expect.anything(), 31, { title: 'New name' }))
+  })
+
+  it('Rename is not offered on the demo (#3268)', async () => {
+    const { getCardAttachments } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...stored, id: 31, source: 'description' }])
+    renderSheet({ demo_mode: true })
+    expect(await screen.findByTestId('mock-can-rename')).toHaveTextContent('false')
+  })
+
   async function composerWithTwoImages() {
     const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
     ;(uploadCardAttachment as ReturnType<typeof vi.fn>)
@@ -5668,8 +5761,8 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     const dt = { types: ['Files'], items: [{ kind: 'file' }], files: [] }
     fireEvent.dragEnter(dialog, { dataTransfer: dt })
     expect(screen.getByTestId('card-drop-overlay')).toHaveTextContent('Drop 1 file to add it to Links and files')
-    // Only a comment takes a dropped image inline; the description has no drop target (#3268).
-    expect(screen.getByTestId('card-drop-overlay-sub')).toHaveTextContent(/^Drop on a comment to put an image there instead$/)
+    // The description and a comment take a dropped image inline (#3268).
+    expect(screen.getByTestId('card-drop-overlay-sub')).toHaveTextContent(/^Drop on the description or a comment to put an image there instead$/)
     fireEvent.dragLeave(dialog, { dataTransfer: dt })
     expect(screen.queryByTestId('card-drop-overlay')).not.toBeInTheDocument()
   })

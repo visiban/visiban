@@ -19,7 +19,7 @@ import type { BoardUser, CardAttachment, EffectiveBoardMember } from "../../type
 import { userDisplayName } from "../../types";
 import MentionList from "./MentionList";
 import { InlineImage, InlineImageContext, RichLink, useInlineImageViewer } from "./RichInline";
-import { AttachmentImage, isAllowedLink, type ResolveAttachment } from "./RichCommentEditor";
+import { AttachmentImage, ImageFileInput, ImageIcon, LinkAddressForm, LinkIcon, isAllowedLink, useInlineMedia, useRemovedImageSync, type ResolveAttachment } from "./RichCommentEditor";
 import { ATTACHMENT_SRC, richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
@@ -127,6 +127,22 @@ interface Props {
    * only; without them every image shows the "Removed image" placeholder.
    */
   attachments?: CardAttachment[];
+  /**
+   * Inline images (#3268), the comment editor's code path: uploads one pasted, dropped or chosen
+   * image with `source=description`; null when it was refused. Absent: no Image button, no inline paste.
+   */
+  onUploadImage?: (file: File) => Promise<CardAttachment | null>;
+  /** Files that are not images: added to Links and files, not inline. */
+  onUploadFiles?: (files: File[]) => void;
+  /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
+  removedIds?: ReadonlySet<number>;
+  /** Links and files keys pending removal (`a<id>`): those images show as removed and skip the viewer, as in a comment. */
+  hiddenKeys?: ReadonlySet<string>;
+  /**
+   * Removes a file from Links and files (undoable there). When set, deleting an inline image from
+   * the draft asks "Also remove the file from Links and files?" with keep as the default.
+   */
+  onRemoveFile?: (att: CardAttachment) => void;
 }
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
@@ -150,10 +166,12 @@ function ToolbarButton({
   onClick,
   active,
   title,
+  action = false,
   children,
 }: {
   onClick: () => void;
   active?: boolean;
+  action?: boolean;
   title: string;
   children: React.ReactNode;
 }) {
@@ -165,9 +183,12 @@ function ToolbarButton({
         e.preventDefault();
         onClick();
       }}
+      // Keyboard activation fires click with detail 0; a mouse click already acted on mousedown.
+      onClick={(e) => { if (e.detail === 0) onClick(); }}
       title={title}
       aria-label={title}
-      aria-pressed={active ?? false}
+      // An action button (Insert image) is not a toggle: no pressed state.
+      aria-pressed={action ? undefined : active ?? false}
       className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 relative px-2 py-1 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         active
           ? "bg-surface-active text-fg"
@@ -648,9 +669,14 @@ export default function RichTextEditor({
   showActions = false,
   draftKey,
   attachments = NO_ATTACHMENTS,
+  onUploadImage,
+  onUploadFiles,
+  removedIds,
+  hiddenKeys,
+  onRemoveFile,
 }: Props) {
   const demoMode = useInstanceFlags().demo_mode;
-  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments);
+  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments, hiddenKeys);
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -685,12 +711,30 @@ export default function RichTextEditor({
   }, [members]);
 
   // The image node resolves `attachment:<id>` against the card's files, like the comment editor.
+  const { editorRef, knownRef, insertFiles, handlePaste, handleDrop } = useInlineMedia(demoMode ? undefined : onUploadImage, onUploadFiles);
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
+  const removedIdsRef = useRef(removedIds);
+  removedIdsRef.current = removedIds;
   const resolveRef = useRef<ResolveAttachment>(() => undefined);
   resolveRef.current = (src) => {
     const m = ATTACHMENT_SRC.exec(src);
     if (!m || m[1] === "missing") return undefined;
-    return attachments.find((a) => a.id === Number(m[1]));
+    const id = Number(m[1]);
+    if (removedIds?.has(id)) return undefined;
+    // Only a file uploaded inline previews, as in view mode (a Links and files upload shows nothing).
+    const found = attachments.find((a) => a.id === id);
+    if (found) return found.source === "description" || found.source === "comment" ? found : undefined;
+    return knownRef.current.get(id);
   };
+  const [linkOpen, setLinkOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Inline images in the draft, to see which one the user just deleted (#3268), and the deleted
+  // ones whose file is still in Links and files: each is asked about, one at a time.
+  const imageIdsRef = useRef<Set<number>>(new Set());
+  const onRemoveFileRef = useRef(onRemoveFile);
+  onRemoveFileRef.current = onRemoveFile;
+  const [askRemove, setAskRemove] = useState<CardAttachment[]>([]);
 
   const editor = useEditor({
     extensions: [
@@ -705,7 +749,7 @@ export default function RichTextEditor({
         underline: false,
         link: demoMode ? false : { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
       }),
-      // An `attachment:` image survives an edit (#3268); no toolbar button inserts one here.
+      // An `attachment:` image survives an edit, and the Image button and a paste put one there (#3268).
       AttachmentImage.configure({ resolveRef }),
       TextStyle,
       // Editing view shows each stored color through the same per-theme adjustment as
@@ -727,6 +771,28 @@ export default function RichTextEditor({
     ],
     content: value,
     editable: true,
+    editorProps: {
+      // The comment editor's own handlers: images inline, other files listed, rich text keeps its
+      // images. The parser's link and image filter is the marks' and the image node's (#3268).
+      handlePaste: (_view, event) => handlePaste(event),
+      handleDrop: (_view, event) => handleDrop(event as DragEvent),
+    },
+    onUpdate: ({ editor: ed }) => {
+      const now = new Set<number>();
+      ed.state.doc.descendants((node) => {
+        if (node.type.name !== "image") return;
+        const m = ATTACHMENT_SRC.exec(String(node.attrs.src));
+        if (m && m[1] !== "missing") now.add(Number(m[1]));
+      });
+      const gone = [...imageIdsRef.current].filter((id) => !now.has(id));
+      imageIdsRef.current = now;
+      // An image that is back (Undo in the editor) is no longer a question.
+      const asked = gone
+        .filter((id) => !removedIdsRef.current?.has(id))
+        .map((id) => attachmentsRef.current.find((a) => a.id === id))
+        .filter((a): a is CardAttachment => !!a && a.source === "description");
+      setAskRemove((prev) => [...prev.filter((a) => !now.has(a.id)), ...(onRemoveFileRef.current ? asked.filter((a) => !prev.some((p) => p.id === a.id)) : [])]);
+    },
     onBlur: ({ event }) => {
       // Don't save if focus moved to a toolbar button, color picker, or action button —
       // all of these are inside containerRef
@@ -739,6 +805,9 @@ export default function RichTextEditor({
       setIsEditing(false);
     },
   });
+
+  editorRef.current = editor;
+  useRemovedImageSync(editor, removedIds, knownRef);
 
   // Keep editor content in sync when the value prop changes externally
   useEffect(() => {
@@ -756,6 +825,11 @@ export default function RichTextEditor({
     // normalizes does not count as an unsaved change (#3096).
     baselineRef.current = editor?.storage.markdown?.getMarkdown() ?? value;
     setConfirmingDiscard(false);
+    setAskRemove([]);
+    setLinkOpen(false);
+    imageIdsRef.current = new Set(
+      [...value.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])),
+    );
     pendingExitRef.current = null;
     latestDraftRef.current = null;
     draftBaseRef.current = value;
@@ -879,6 +953,21 @@ export default function RichTextEditor({
     setRestoredOverChange(base !== null && base !== value);
   }, [draftKey, editor, readOnly, value]);
 
+  // "Also remove the file from Links and files?" (#3268): keep is the default and the Escape answer;
+  // Remove hands the file to the card's undoable removal, which leaves "Removed image" behind.
+  const keepFile = useCallback(() => {
+    setAskRemove((prev) => prev.slice(1));
+    editor?.commands.focus();
+  }, [editor]);
+  const removeFile = useCallback(() => {
+    const att = askRemove[0];
+    if (att) onRemoveFileRef.current?.(att);
+    setAskRemove((prev) => prev.slice(1));
+    editor?.commands.focus();
+  }, [askRemove, editor]);
+  const askedName = askRemove[0] ? askRemove[0].title || askRemove[0].filename : null;
+  useConfirmAnnouncement(isEditing && askedName ? `Also remove the file from Links and files? ${askedName}` : null);
+
   // Priority 31 — fires after ColorPicker (33) but before CardDetail panel-close (30).
   // With an unchanged draft, the first Escape cancels the edit and the second closes
   // the panel. With a changed draft, Escape alternates between asking to discard and
@@ -890,6 +979,8 @@ export default function RichTextEditor({
     if (!isEditing) return false; // not editing — pass to lower-priority handlers
     // A second Escape answers the prompt with its safe choice.
     if (confirmingDiscard) { keepEditing(); return; }
+    // The delete question's safe answer: keep the file (#3268).
+    if (askRemove.length) { keepFile(); return; }
     // #3096: Escape never drops a changed draft without asking. The Cancel button
     // is an explicit discard and does not ask.
     if (isDirty()) {
@@ -932,7 +1023,8 @@ export default function RichTextEditor({
       <div
         role="presentation"
         className={`group relative ${readOnly ? "" : "cursor-text"}`}
-        onClick={readOnly ? undefined : enterEdit}
+        // A click on an inline image's link opens the viewer (or a new tab): it is not a click-to-edit.
+        onClick={readOnly ? undefined : (e) => { if (!(e.target as HTMLElement).closest("[data-inline-image] a")) enterEdit(); }}
       >
         {/* Pencil icon — visible on hover when editable, per design system pattern */}
         {!readOnly && (
@@ -1063,6 +1155,29 @@ export default function RichTextEditor({
             }
           }}
         />
+        {/* Link and Image (#3268): icon-only, the comment editor's pair. Neither shows on the demo,
+            which refuses links and images in a description; Image also needs uploads on. */}
+        {!demoMode && (
+          <>
+            <div className="w-px h-4 bg-surface-active mx-0.5" />
+            <ToolbarButton onClick={() => setLinkOpen((o) => !o)} active={linkOpen} title="Insert link">
+              <LinkIcon />
+            </ToolbarButton>
+            {onUploadImage && (
+              <ToolbarButton onClick={() => fileInputRef.current?.click()} title="Insert image" action>
+                <ImageIcon />
+              </ToolbarButton>
+            )}
+            <ImageFileInput inputRef={fileInputRef} insertFiles={insertFiles} />
+          </>
+        )}
+        {linkOpen && !demoMode && (
+          <LinkAddressForm
+            editor={editor}
+            onClose={() => { setLinkOpen(false); editor?.commands.focus(); }}
+            className="basis-full border-t border-line px-1 py-0.5"
+          />
+        )}
       </div>
 
       {/* Editor area.
@@ -1120,6 +1235,19 @@ export default function RichTextEditor({
             cancelLabel="Keep editing"
             onConfirm={discard}
             onCancel={keepEditing}
+          />
+        </div>
+      )}
+
+      {askedName && !confirmingDiscard && (
+        // mousedown preventDefault: a press on the prompt's text must not move focus out of the editor's container.
+        <div key={askRemove[0].id} role="presentation" className="pt-1" onMouseDown={(e) => e.preventDefault()}>
+          <InlineConfirm
+            message={<>Also remove the file from Links and files?<span className="block text-xs text-fg-muted break-words">{askedName}</span></>}
+            actionLabel="Remove file"
+            cancelLabel="Keep file"
+            onConfirm={removeFile}
+            onCancel={keepFile}
           />
         </div>
       )}
