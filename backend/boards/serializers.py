@@ -6246,7 +6246,14 @@ STAGE_COUNTS_HELP = (
     "(#2483, since 1.3). One entry per column, including columns with no cards, so the first "
     "and last entries name the board's ends. A stage is a column: cards in a column's "
     "sub-columns count toward that column. Archived cards are left out, so the counts sum "
-    "to card_count. Columns have no archived state, so every column is listed."
+    "to card_count. Columns have no archived state, so every column is listed. `wip_limit` "
+    "(#471) is the column's own limit; null and 0 both mean no limit."
+)
+
+LAST_ACTIVITY_HELP = (
+    "When this board last changed (#471, since 1.3): the later of `updated_at`, which covers the "
+    "board's own settings only, and the newest edit of a card that is not archived. A snapshot "
+    "taken when the response or frame is built. Treat null like a missing field: use `updated_at`."
 )
 
 
@@ -6257,6 +6264,7 @@ class BoardStageCountSerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
     color = serializers.CharField(read_only=True)
     card_count = serializers.IntegerField(read_only=True, min_value=0)
+    wip_limit = serializers.IntegerField(read_only=True, allow_null=True)
 
 
 def stage_counts_for_boards(board_ids):
@@ -6278,7 +6286,7 @@ def stage_counts_for_boards(board_ids):
     rows = (
         Column.objects.filter(board_id__in=ids)
         .order_by("board_id", "position", "id")
-        .values("board_id", "uid", "name", "color")
+        .values("board_id", "uid", "name", "color", "wip_limit")
         .annotate(card_count=Count("cards", filter=Q(cards__archived_at__isnull=True)))
     )
     for row in rows:
@@ -6387,6 +6395,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     # #2483: additive, read-only. Lists prime one query for the whole page
     # (BoardListSerializer); see get_stage_counts.
     stage_counts = serializers.SerializerMethodField(help_text=STAGE_COUNTS_HELP)
+    # #471: additive, read-only. `updated_at` keeps its meaning (the board row).
+    last_activity_at = serializers.SerializerMethodField(help_text=LAST_ACTIVITY_HELP)
     # Not the model help_text (#1077): that one describes the intent, and the
     # schema has to describe what the server does — which is nothing yet.
     allowed_priorities = AllowedPrioritiesField(
@@ -6462,7 +6472,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
         read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -6970,6 +6980,26 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             return obj._archived_card_count
         note_fallback(self, "get_archived_card_count")
         return obj.cards.filter(archived_at__isnull=False).count()
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_last_activity_at(self, obj):
+        """The later of the board row's own edit and its newest live card's.
+
+        A card write does not touch ``Board.updated_at``, so that field alone
+        calls a busy board stale. Rendered through ``DateTimeField`` so the
+        value is the same string type as ``updated_at`` in a response and in a
+        broadcast payload, which cannot carry a ``datetime``.
+        """
+        if hasattr(obj, "_last_card_updated_at"):
+            newest_card = obj._last_card_updated_at
+        else:
+            note_fallback(self, "get_last_activity_at")
+            newest_card = (
+                obj.cards.filter(archived_at__isnull=True)
+                .order_by("-updated_at").values_list("updated_at", flat=True).first()
+            )
+        latest = max((t for t in (obj.updated_at, newest_card) if t is not None), default=None)
+        return None if latest is None else serializers.DateTimeField().to_representation(latest)
 
     def prime_stage_counts(self, items):
         """Load every listed board's stage counts in one query (BoardListSerializer)."""

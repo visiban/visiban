@@ -293,7 +293,7 @@ def _count_subquery(model, filt=None):
 
 
 def annotate_board_counts(qs):
-    """Annotate ``_member_count`` / ``_card_count`` / ``_archived_card_count``.
+    """Annotate ``_member_count`` / ``_card_count`` / ``_archived_card_count`` / ``_last_card_updated_at``.
 
     Correlated subqueries, not ``Count("memberships") + Count("cards")``: two
     multi-valued joins in one query multiply (members x cards rows per board
@@ -304,11 +304,19 @@ def annotate_board_counts(qs):
     ``Count("memberships")`` was annotated after the access filter on
     ``memberships__user`` and reused that filtered join, so a user who reached
     a board only via direct membership saw ``member_count`` 1.
+
+    ``_last_card_updated_at`` (#471) is the newest live card's ``updated_at``,
+    or null on a board with none: the first row of ``card_board_updated_idx``
+    per board, whose partial condition this filter matches.
     """
     return qs.annotate(
         _member_count=_count_subquery(BoardMembership),
         _card_count=_count_subquery(Card, Q(archived_at__isnull=True)),
         _archived_card_count=_count_subquery(Card, Q(archived_at__isnull=False)),
+        _last_card_updated_at=Subquery(
+            Card.objects.filter(board=OuterRef("pk"), archived_at__isnull=True)
+            .order_by("-updated_at").values("updated_at")[:1]
+        ),
     )
 
 

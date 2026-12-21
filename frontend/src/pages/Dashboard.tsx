@@ -32,9 +32,10 @@ import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewpor
 import StageBar from "../components/Dashboard/StageBar";
 import SideListToggle from "../components/Dashboard/SideListToggle";
 import MyCardsSection from "../components/Dashboard/MyCardsSection";
+import { LimitMark } from "../components/Common/StatusIcons";
 import {
   COUNTS_LOADING, EMPTY_COPY, boardProvenanceCaption, boardSignals, countsAsOf, filterBoards, homeCounts, type HomeCounts, filterCounts, firstName, greeting, needsAttention, openedAgo,
-  phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
+  lastActivityAt, phoneSummary, recentTiles, sortBoards, stagesOverWipLimit, summarize, summaryClauses, type BoardFilter,
   ATTENTION_COUNTS_MAX_IDS,
   SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList,
 } from "../components/Dashboard/homeModel";
@@ -86,30 +87,44 @@ function BoardStatusPill({ board }: { board: Board }) {
   return <StatusPill tone={status as StatusTone} label={HEALTH_STATUS_LABELS[status]} />;
 }
 
-/**
- * "5 stale · 3 blocked", live for every board (#3186). While the counts load, a placeholder the
- * height of the text line, so the row does not jump; if they failed, says so (the page line has
- * the Retry). A board the counts do not cover (added since they loaded) shows nothing.
- */
-function SignalsText({ board, counts, className = "", skeletonWidth = "w-[104px]" }: { board: Board; counts: HomeCounts; className?: string; skeletonWidth?: string }) {
-  if (counts.status === "loading") {
-    return (
-      // `flex`, not `inline-flex`: block-level like the phone line it stands in for, so it never sits
-      // in the name button's taller line box; a flex item already where the caller is a flex row.
-      <span aria-hidden="true" data-testid="signals-skeleton" className={`${className} flex h-4 items-center`}>
-        <span className={`h-3 ${skeletonWidth} rounded bg-surface-hover animate-pulse motion-reduce:animate-none`} />
-      </span>
-    );
-  }
-  if (counts.status === "error") {
-    return <span className={`text-fg-tertiary ${className}`}>Stale, blocked: couldn&apos;t load</span>;
-  }
-  const s = boardSignals(board.id, counts);
-  if (!s) return null;
+/** "2 stages over WIP limit" (#471), or nothing. Read from the board list, so it does not wait for the live counts. */
+function WipLine({ board, className = "" }: { board: Board; className?: string }) {
+  const over = stagesOverWipLimit(board);
+  if (over === 0) return null;
+  const hard = board.enforce_wip_hard;
   return (
-    <span className={`text-fg-secondary tabular-nums ${className}`}>
-      {/* Each count wraps whole, so a narrow phone breaks between them, never inside one. */}
-      <span className="whitespace-nowrap">{s.stale} stale</span><span aria-hidden="true"> · </span><span className="sr-only">, </span><span className="whitespace-nowrap">{s.blocked} blocked</span>
+    <span className={`flex items-center gap-1 font-semibold max-sm:items-start sm:whitespace-nowrap ${hard ? "text-danger-on-tint" : "text-warning-on-tint"} ${className}`}>
+      <span className="sr-only">, </span>
+      <LimitMark hard={hard} size={12} className="max-sm:mt-0.5" />
+      {over} {over === 1 ? "stage" : "stages"} over WIP limit
+      {hard && <span className="sr-only">, hard limit</span>}
+    </span>
+  );
+}
+
+/**
+ * "5 stale · 3 blocked", live for every board (#3186), over the WIP line when a stage is over its
+ * limit (#471). While the counts load, a placeholder the height of the text line, so the row does not
+ * jump; if they failed, says so (the page line has the Retry). A board the counts do not cover (added
+ * since they loaded) shows no counts.
+ */
+function SignalsText({ board, counts, className = "", wipClassName = "", skeletonWidth = "w-[104px]" }: { board: Board; counts: HomeCounts; className?: string; wipClassName?: string; skeletonWidth?: string }) {
+  const s = boardSignals(board.id, counts);
+  const pending = counts.status === "loading" || counts.status === "error";
+  if (!pending && !s && stagesOverWipLimit(board) === 0) return null;
+  return (
+    <span className={`block text-fg-secondary tabular-nums ${className}`}>
+      {counts.status === "loading" && (
+        <span aria-hidden="true" data-testid="signals-skeleton" className={`flex h-4 items-center ${wipClassName}`}>
+          <span className={`h-3 ${skeletonWidth} rounded bg-surface-hover animate-pulse motion-reduce:animate-none`} />
+        </span>
+      )}
+      {counts.status === "error" && <span className="text-fg-tertiary">Stale, blocked: couldn&apos;t load</span>}
+      {!pending && s && (
+        // Each count wraps whole, so a narrow phone breaks between them, never inside one.
+        <><span className="whitespace-nowrap">{s.stale} stale</span><span aria-hidden="true"> · </span><span className="sr-only">, </span><span className="whitespace-nowrap">{s.blocked} blocked</span></>
+      )}
+      <WipLine board={board} className={wipClassName} />
     </span>
   );
 }
@@ -486,7 +501,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </button>
           {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
               keep their natural widths: fixed ones squeeze the name to a few characters. */}
-          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right xl:justify-end text-xs" />}
+          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right text-xs" wipClassName="xl:justify-end" />}
           {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
               From xl the wrapper holds the column when a board has no stage bar. */}
           <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
@@ -495,7 +510,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
             <ProvenanceCaption board={b} className="block w-0 min-w-full text-fg-tertiary text-right break-words whitespace-normal" />
-            <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
+            <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(lastActivityAt(b))}</span>
           </div>
           <OverflowMenu
             ariaLabel={`More actions for ${b.name}`}

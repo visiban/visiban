@@ -3,6 +3,7 @@
  * per-board stale/blocked signals, the All boards filters and the Needs attention ranking. Kept
  * out of the page so each copy rule and ordering rule is unit-tested on its own.
  */
+import { activeWipLimit } from "../../utils/wipLimit";
 import type { Board, BoardAttentionCounts, BoardStageCount, Group, User } from "../../types";
 import { HEALTH_STATUS_LABELS } from "../../constants/healthStatus";
 import { healthReviewCue } from "../../utils/healthStatus";
@@ -165,11 +166,24 @@ export function filterCounts(boards: Board[]): Record<BoardFilter, number> {
   };
 }
 
-/** All boards order: starred first, then most recently updated. */
+/** When the board last changed, cards included (#471); an older server only knows the board's own edits. */
+export function lastActivityAt(board: Pick<Board, "last_activity_at" | "updated_at">): string {
+  return board.last_activity_at ?? board.updated_at;
+}
+
+/** Stages holding more cards than their WIP limit (#471). At the limit is not over it, as on the board's column headers. */
+export function stagesOverWipLimit(board: Pick<Board, "stage_counts">): number {
+  return (board.stage_counts ?? []).filter((s) => {
+    const limit = activeWipLimit(s.wip_limit);
+    return limit !== null && s.card_count > limit;
+  }).length;
+}
+
+/** All boards order: starred first, then most recently active. */
 export function sortBoards(boards: Board[]): Board[] {
   return boards.slice().sort((a, b) => {
     if (a.is_starred !== b.is_starred) return a.is_starred ? -1 : 1;
-    return (b.updated_at ?? "").localeCompare(a.updated_at ?? "") || a.name.localeCompare(b.name);
+    return (lastActivityAt(b) ?? "").localeCompare(lastActivityAt(a) ?? "") || a.name.localeCompare(b.name);
   });
 }
 

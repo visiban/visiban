@@ -61,9 +61,9 @@ class StageCountsListTests(TestCase):
         self.assertEqual(
             row["stage_counts"],
             [
-                {"uid": cols[1].uid, "name": "Doing", "color": "#112233", "card_count": 0},
-                {"uid": cols[2].uid, "name": "Done", "color": "#112233", "card_count": 3},
-                {"uid": cols[0].uid, "name": "Backlog", "color": "#112233", "card_count": 2},
+                {"uid": cols[1].uid, "name": "Doing", "color": "#112233", "card_count": 0, "wip_limit": None},
+                {"uid": cols[2].uid, "name": "Done", "color": "#112233", "card_count": 3, "wip_limit": None},
+                {"uid": cols[0].uid, "name": "Backlog", "color": "#112233", "card_count": 2, "wip_limit": None},
             ],
         )
         self.assertEqual(sum(s["card_count"] for s in row["stage_counts"]), row["card_count"])
