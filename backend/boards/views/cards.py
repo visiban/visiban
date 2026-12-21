@@ -2664,8 +2664,8 @@ class CardViewSet(viewsets.ModelViewSet):
                     "since 1.3; nothing is stored), or the board's or site's storage budget reached "
                     "(`code`: `board_storage_quota_exceeded` or `instance_storage_quota_exceeded`, since 1.3; "
                     "nothing is stored), or an inline image (`source` `description` or `comment`) over 40 "
-                    "megapixels or whose metadata could not be removed (`code`: `inline_image_rejected`, "
-                    "since 1.3; nothing is stored)."
+                    "megapixels or whose metadata could not be removed, or a non-image file with an inline "
+                    "`source` (`code`: `inline_image_rejected`, since 1.3; nothing is stored)."
                 ),
                 response=inline_serializer(
                     name="CardAttachmentUploadError",
@@ -2759,14 +2759,16 @@ class CardViewSet(viewsets.ModelViewSet):
             type_error = inline_images.inline_type_error(_sanitize_attachment_filename(file.name), declared_type)
             if type_error:
                 logger.warning(
-                    "Inline image upload rejected: declared_type=%s board=%s card=%s user=%s reason=type_mismatch",
+                    "Inline image upload rejected: declared_type=%s board=%s card=%s user=%s reason=type",
                     declared_type, board.id, card.id, request.user.id,
                 )
                 return Response(
                     {"code": "inline_image_rejected", "detail": type_error},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        if source in inline_images.INLINE_SOURCES and declared_type in inline_images.INLINE_IMAGE_TYPES:
+        # Only inline image types get here for an inline source; the sanitizer
+        # refuses any other, so nothing is stored unstripped (#3310).
+        if source in inline_images.INLINE_SOURCES:
             file.seek(0)
             try:
                 cleaned = inline_images.sanitize_inline_image(file.read(), declared_type)
