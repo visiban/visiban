@@ -43,7 +43,7 @@ interface Props extends HealthFields, Partial<HealthAttribution> {
   className?: string;
   /** #3122: the board header's health menu opens attached to its trigger (8px gap, notch). */
   attachedMenu?: boolean;
-  /** #3126: below 640px the popover opens as the shared phone bottom sheet (the board header's pill). */
+  /** #3126: below the `phoneScope` width (640px; 600px for "board") the popover opens as the shared phone bottom sheet (the board header's pill). */
   phoneSheet?: boolean;
   /** #3253: which phone width opens the sheet: `"app"` (default, below 640px) or `"board"` (below 600px, a board page's header). */
   phoneScope?: "app" | "board";

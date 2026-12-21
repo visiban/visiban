@@ -41,7 +41,7 @@ export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAt
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   /** #3122: the board header's health menu, attached to its trigger: 8px below it with a notch. */
   attached?: boolean;
-  /** #3126: below 640px open as the shared phone bottom sheet (the board header's health pill). */
+  /** #3126: below the `phoneScope` width (640px; 600px for "board") open as the shared phone bottom sheet (the board header's health pill). */
   phoneSheet?: boolean;
   /** #3253: which phone width opens the sheet: `"app"` (default, below 640px) or `"board"` (below 600px). */
   phoneScope?: "app" | "board";

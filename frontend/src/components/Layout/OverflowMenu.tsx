@@ -86,7 +86,7 @@ interface OverflowMenuProps {
   /** #3122/#3043: a 44px trigger on coarse pointers at every width (the default trigger is 44px on phones only). */
   coarseTarget?: boolean;
   /**
-   * #3126: below 640px, open as the shared phone bottom sheet with this title (Board actions ⋮ in the board header).
+   * #3126: below the `phoneScope` width (640px; 600px for "board"), open as the shared phone bottom sheet with this title (Board actions ⋮ in the board header).
    * Unset, the menu is a popover at every width.
    */
   phoneSheetTitle?: string;
