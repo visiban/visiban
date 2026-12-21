@@ -18,6 +18,7 @@ import { test, expect, type Locator, type Page, type Route } from '@playwright/t
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { BoardAttentionCounts, BoardFlows } from '../../src/types'
 import {
   ADMIN_INVITE_LINKS,
   ADMIN_USERS,
@@ -110,6 +111,28 @@ async function mockApi(page: Page): Promise<void> {
     // Boards
     if (p === '/api/v1/boards/') {
       return json(route, page_(q.get('starred') === 'true' ? BOARDS.filter((b) => b.is_starred) : BOARDS))
+    }
+    // Home's stale/blocked chips (#3186) and the board-to-board flow links (#2643). The onboarding
+    // board's counts match its attention list (one blocked card, one stale); the others are plausible.
+    if (p === '/api/v1/boards/attention-counts/') {
+      const counts: Record<number, { stale: number; blocked: number }> = {
+        [BOARD_ID]: { stale: 1, blocked: 1 },
+        [PIPELINE_ID]: { stale: 2, blocked: 1 },
+        102: { stale: 3, blocked: 0 },
+        103: { stale: 1, blocked: 2 },
+        104: { stale: 0, blocked: 1 },
+        105: { stale: 2, blocked: 0 },
+        106: { stale: 1, blocked: 0 },
+      }
+      const body: BoardAttentionCounts = {
+        computed_at: CLOCK.toISOString(),
+        results: (q.get('ids') ?? '').split(',').map(Number).filter((id) => counts[id]).map((id) => ({ board: id, ...counts[id] })),
+      }
+      return json(route, body)
+    }
+    if (p === '/api/v1/boards/flows/') {
+      const body: BoardFlows = { links: [{ upstream: PIPELINE_ID, downstream: BOARD_ID }] }
+      return json(route, body)
     }
     if (p === `/api/v1/boards/${BOARD_ID}/full/`) return json(route, BOARD_FULL)
     if (p === `/api/v1/boards/${BOARD_ID}/`) return json(route, BOARDS[0])

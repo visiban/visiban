@@ -630,7 +630,7 @@ const groupItem = (id: number, name: string, description: string, extra: Partial
   parent: null,
   parent_name: null,
   member_count: 5,
-  board_count: 2,
+  board_count: 1,
   subgroup_count: 0,
   created_at: ago(150 * DAY),
   default_board_member_role: 'member',
@@ -644,7 +644,8 @@ const groupItem = (id: number, name: string, description: string, extra: Partial
 
 export const GROUPS: Group[] = [
   groupItem(1, 'Client Delivery', 'Everything the delivery team runs for customer accounts.', {
-    board_count: 2,
+    // Boards 101, 201 and 102 (derived from BOARDS so it cannot drift again).
+    board_count: BOARDS.filter((b) => b.group === 1).length,
     subgroup_count: 1,
     is_starred: true,
     shared_labels: [
@@ -943,7 +944,7 @@ const flowCardOf = (c: Card): FlowCard => ({
   swimlane: { id: c.swimlane, name: (SWIMLANES.find((s) => s.id === c.swimlane) as Swimlane).name },
 })
 
-/** Finished projects, oldest first; archived once live, as the board's archive count says. */
+/** Finished projects, oldest first; the analytics window reads them as finished history (the board's own archive count, 4, is only what is still on its archive page). */
 const FINISHED = Array.from({ length: 38 }, (_, n) => {
   const laneRow = SWIMLANES[(n * 3) % SWIMLANES.length]
   const id = 500 + n
@@ -991,7 +992,8 @@ const attentionItem = (c: Card, reasons: FlowAttentionItem['reasons']): FlowAtte
   }
 }
 
-const WEEKS = 12
+// 13 windows: the oldest finishes (~85-87 days ago) sit in the first one, so the bars sum to all 38.
+const WEEKS = 13
 const weekStart = (i: number) => (WEEKS - i) * 7 + 1
 
 export const FLOW_OVERVIEW: FlowOverview = (() => {
@@ -1024,7 +1026,7 @@ export const FLOW_OVERVIEW: FlowOverview = (() => {
         [uid(1)]: 3 + (n % 4 === 0 ? 1 : 0),
         [uid(2)]: 3 - (n % 9 === 0 ? 1 : 0),
         [uid(3)]: 4 + (n % 6 < 2 ? 1 : 0),
-        [uid(4)]: 1 + Math.floor(n / 30),
+        [uid(4)]: Math.min(2, 1 + Math.floor(n / 30)),
         [uid(5)]: 12 + finishedBefore,
       },
     }
@@ -1131,7 +1133,7 @@ export const FLOW_OVERVIEW: FlowOverview = (() => {
       cycle_time_percentiles: CYCLE_PCT,
       items: [
         attentionItem(CARDS[7], ['past_p85', 'stalled']),
-        attentionItem(CARDS[2], ['blocked']),
+        attentionItem(CARDS[2], ['blocked', 'past_p85']),
       ],
       cards: [flowCardOf(CARDS[7]), flowCardOf(CARDS[2])],
     },
