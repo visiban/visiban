@@ -159,8 +159,16 @@ test.describe(`paste and drop on a ${width} px phone (#2895)`, () => {
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
     }
+    // #3305: an empty Links and files is the Add row's Link; close its form to reach the empty zone.
     const toggle = dialog.getByTestId('card-section-toggle-links')
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    const addLink = dialog.getByTestId('card-add-row').getByRole('button', { name: 'Link' })
+    await expect(toggle.or(addLink)).toBeVisible({ timeout: 10_000 })
+    if (await toggle.isVisible()) {
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    } else {
+      await addLink.tap()
+      await dialog.getByTestId('links-and-files').getByRole('button', { name: 'Cancel' }).tap()
+    }
     await dialog.getByTestId('links-phone-add').tap()
     const sheet = page.getByTestId('card-add-sheet')
     await expect(sheet).toBeVisible()
@@ -196,8 +204,16 @@ test.describe('paste and drop on a 768 px touch tablet (#2895)', () => {
 
   test('shows Add link and Upload, not the phone Add button', async ({ page }) => {
     const dialog = await openCard(page)
+    // #3305: an empty Links and files is the Add row's Link; close its form to reach the empty zone.
     const toggle = dialog.getByTestId('card-section-toggle-links')
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    const addLink = dialog.getByTestId('card-add-row').getByRole('button', { name: 'Link' })
+    await expect(toggle.or(addLink)).toBeVisible({ timeout: 10_000 })
+    if (await toggle.isVisible()) {
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap()
+    } else {
+      await addLink.tap()
+      await dialog.getByTestId('links-and-files').getByRole('button', { name: 'Cancel' }).tap()
+    }
     await expect(dialog.getByTestId('links-phone-add')).toBeHidden()
     await expect(dialog.getByRole('button', { name: 'Add link' }).first()).toBeVisible()
     await expect(dialog.getByRole('button', { name: /^Upload/ }).first()).toBeVisible()

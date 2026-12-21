@@ -2,7 +2,7 @@
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Open a card and expand **Links and files** (collapsed by default). It lists the card's links, its uploaded files and its [pull or merge request](card-links.md) in one place.
+Open a card and expand **Links and files**. On a card with nothing there yet, press **Link** or **File or image** in the **Add to this card** row first. It lists the card's links, its uploaded files and its [pull or merge request](card-links.md) in one place.
 
 **Why it matters:** the spec, the tracking sheet and the screenshot sit with the work, named so others know what they are, instead of buried in the description or the comments.
 
@@ -17,7 +17,7 @@ Only `http` and `https` links are accepted.
 
 ## Upload a file
 
-Click **Upload** (or **Upload file** in an empty list). A file can then get a title and description with **Edit**. **Replace file** (in the row's **⋯** menu, or in **Edit**) uploads the new file first and only then removes the old one, keeping its title, description and pin; if the upload is refused, the old file stays.
+Click **Upload** (or **File or image** in the **Add to this card** row on a card with no files yet). A file can then get a title and description with **Edit**. **Replace file** (in the row's **⋯** menu, or in **Edit**) uploads the new file first and only then removes the old one, keeping its title, description and pin; if the upload is refused, the old file stays.
 
 ## Paste or drop onto the card
 

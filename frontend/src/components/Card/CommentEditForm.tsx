@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CardAttachment, CardComment, EffectiveBoardMember } from "../../types";
 import RichCommentEditor from "./RichCommentEditor";
+import DiscardDraftQuestion from "./DiscardDraftQuestion";
 import { plainToMarkdown } from "../../utils/richComment";
 
 interface CommentEditFormProps {
@@ -41,6 +42,10 @@ export default function CommentEditForm({
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const uploaded = useRef<number[]>([]);
+  // #3297: uploads still in flight. They count in the discard question, Save waits for them, and
+  // one that lands after Discard is deleted, never left orphaned in Links and files.
+  const [inFlight, setInFlight] = useState(0);
+  const discarded = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const wasConfirming = useRef(false);
   // "Keep editing" (button or Escape) returns focus to the editor, where the person was typing.
@@ -52,10 +57,12 @@ export default function CommentEditForm({
   }, [confirmDiscard]);
 
   const blank = draft.trim() === "";
+  const uploading = inFlight > 0;
+  const waitId = useId();
 
   const save = async () => {
     // Re-entry guard: a double Ctrl+Enter sends one PATCH.
-    if (saving || blank) return;
+    if (saving || blank || uploading) return;
     setSaving(true);
     setError(null);
     try {
@@ -67,18 +74,19 @@ export default function CommentEditForm({
     }
   };
   const cancel = () => {
-    if (uploaded.current.length && !confirmDiscard) {
+    if ((uploaded.current.length || uploading) && !confirmDiscard) {
       setConfirmDiscard(true);
       return;
     }
     onCancel();
   };
   const discard = () => {
+    discarded.current = true;
     onDiscardImages?.(uploaded.current);
     uploaded.current = [];
     onCancel();
   };
-  const count = uploaded.current.length;
+  const count = uploaded.current.length + inFlight;
 
   return (
     <div
@@ -107,27 +115,35 @@ export default function CommentEditForm({
         attachments={attachments}
         removedIds={removedImageIds}
         onUploadImage={onUploadImage ? async (file) => {
-          const att = await onUploadImage(file);
-          if (att) uploaded.current.push(att.id);
-          return att;
+          setInFlight((n) => n + 1);
+          try {
+            const att = await onUploadImage(file);
+            if (att && discarded.current) {
+              onDiscardImages?.([att.id]);
+              return null;
+            }
+            if (att) uploaded.current.push(att.id);
+            return att;
+          } finally {
+            setInFlight((n) => n - 1);
+          }
         } : undefined}
         onUploadFiles={onUploadFiles}
         ariaLabel="Edit comment"
         autoFocus
       />
       {confirmDiscard ? (
-        <div role="alertdialog" aria-label="Discard draft" className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-fg-secondary">{`Discard the draft and its ${count} ${count === 1 ? "image" : "images"}?`}</span>
-          <button type="button" autoFocus onClick={discard} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2.5 py-1 rounded bg-danger-bg hover:bg-danger-bg-hover text-on-danger font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Discard</button>
-          <button type="button" onClick={() => setConfirmDiscard(false)} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep editing</button>
-        </div>
+        <DiscardDraftQuestion count={count} onDiscard={discard} onKeep={() => setConfirmDiscard(false)} />
       ) : (
         <div className="flex items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => void save()}
             disabled={saving || blank}
-            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            // A wait, not a refusal: Save stays focusable and says why in the line below (#3297 ux-review).
+            aria-disabled={uploading || undefined}
+            aria-describedby={uploading ? waitId : undefined}
+            className={`max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-2.5 py-1 rounded bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${uploading ? "opacity-40 cursor-not-allowed" : ""}`}
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -140,6 +156,7 @@ export default function CommentEditForm({
             Cancel
           </button>
           <p role="status" aria-live="polite" aria-atomic="true" className={error ? "text-danger" : "sr-only"}>{error}</p>
+          <p id={waitId} role="status" aria-live="polite" className={uploading ? "text-fg-secondary" : "sr-only"}>{uploading ? "Wait for the image to finish uploading, then save." : ""}</p>
         </div>
       )}
     </div>

@@ -92,25 +92,57 @@ export const AttachmentImage = Node.create<{ resolveRef: { current: ResolveAttac
 export function useInlineMedia(
   onUploadImage?: (file: File) => Promise<CardAttachment | null>,
   onUploadFiles?: (files: File[]) => void,
+  onUploadingChange?: (count: number) => void,
 ) {
   const editorRef = useRef<Editor | null>(null);
   // Uploaded in this editor but maybe not in `attachments` yet (the list refetches after).
   const knownRef = useRef(new Map<number, CardAttachment>());
   const uploadRef = useRef({ onUploadImage, onUploadFiles });
   uploadRef.current = { onUploadImage, onUploadFiles };
-  const insertFiles = (files: File[]): boolean => {
+  // #3297: each image still uploading, with where it goes: the drop point, or the cursor when it
+  // started, mapped through every edit since. A draft replaced from outside (a post clears it)
+  // empties the list, so a late upload never lands in the next draft; its file stays in Links and files.
+  const pendingRef = useRef<Array<{ pos: number }>>([]);
+  const mappedEditorRef = useRef<Editor | null>(null);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  // The last upload's outcome, spoken once in the always-mounted status line (never silent on success).
+  const [uploadedNote, setUploadedNote] = useState("");
+  const uploadingChangeRef = useRef(onUploadingChange);
+  uploadingChangeRef.current = onUploadingChange;
+  useEffect(() => { uploadingChangeRef.current?.(uploadingCount); }, [uploadingCount]);
+  // Keeps each pending image's place as the text around it changes; bound once per editor, on the
+  // first upload, so the editor needs no extra wiring.
+  const trackEdits = (editor: Editor) => {
+    if (mappedEditorRef.current === editor) return;
+    mappedEditorRef.current = editor;
+    editor.on("transaction", ({ transaction }) => {
+      // eslint-disable-next-line unicorn/no-array-callback-reference -- ProseMirror Mapping.map(pos), not Array.prototype.map
+      for (const slot of pendingRef.current) slot.pos = transaction.mapping.map(slot.pos);
+    });
+  };
+  const insertFiles = (files: File[], at?: number): boolean => {
     const { onUploadImage: upImage, onUploadFiles: upFiles } = uploadRef.current;
     if (!files.length || !upImage) return false;
     const images = files.filter((f) => f.type.startsWith("image/"));
     const others = files.filter((f) => !f.type.startsWith("image/"));
     if (others.length) upFiles?.(others);
     for (const file of images) {
+      const ed = editorRef.current;
+      if (ed && !ed.isDestroyed) trackEdits(ed);
+      const slot = { pos: at ?? ed?.state.selection.from ?? 0 };
+      pendingRef.current.push(slot);
+      setUploadingCount((n) => n + 1);
+      setUploadedNote("");
       void upImage(file).then((att) => {
+        const live = pendingRef.current.includes(slot);
+        pendingRef.current = pendingRef.current.filter((p) => p !== slot);
         const editor = editorRef.current;
-        if (!att || !editor || editor.isDestroyed) return;
+        if (!att || !live || !editor || editor.isDestroyed) return;
         knownRef.current.set(att.id, att);
-        editor.chain().focus().insertContent({ type: "image", attrs: { src: `attachment:${att.id}`, alt: att.title || att.filename } }).run();
-      });
+        setUploadedNote("Image added");
+        const pos = Math.min(slot.pos, editor.state.doc.content.size);
+        editor.chain().insertContentAt(pos, { type: "image", attrs: { src: `attachment:${att.id}`, alt: att.title || att.filename } }).run();
+      }).finally(() => setUploadingCount((n) => n - 1));
     }
     return true;
   };
@@ -119,10 +151,13 @@ export function useInlineMedia(
   return {
     editorRef,
     knownRef,
+    pendingRef,
+    uploadingCount,
+    uploadedNote,
     insertFiles,
     // Returning true prevents the default, which tells the sheet's drop handler not to add them too.
     handlePaste: (event: ClipboardEvent) => insertFilesRef.current(Array.from(event.clipboardData?.files ?? [])),
-    handleDrop: (event: DragEvent) => insertFilesRef.current(Array.from(event.dataTransfer?.files ?? [])),
+    handleDrop: (event: DragEvent, at?: number) => insertFilesRef.current(Array.from(event.dataTransfer?.files ?? []), at),
   };
 }
 
@@ -250,6 +285,8 @@ interface Props {
    * cover the card body (a 44px toolbar row more than doubled it).
    */
   compact?: boolean;
+  /** How many inline images are still uploading (#3297): the host holds Post or Save meanwhile. */
+  onUploadingChange?: (count: number) => void;
 }
 
 const BUTTON =
@@ -257,12 +294,12 @@ const BUTTON =
 
 export default function RichCommentEditor({
   value, onChange, onSubmit, onEscape, members, ariaLabel, placeholder = "", attachments = [],
-  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds, compact = false,
+  onUploadImage, onUploadFiles, demoMode = false, autoFocus = false, className = "", removedIds, compact = false, onUploadingChange,
 }: Props) {
   const membersRef = useRef(members);
   membersRef.current = members;
   const mentionJustClosedRef = useRef(false);
-  const { editorRef, knownRef, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles);
+  const { editorRef, knownRef, pendingRef, uploadingCount, uploadedNote, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles, onUploadingChange);
   const resolveRef = useRef<ResolveAttachment>(() => undefined);
   resolveRef.current = (src) => {
     const m = ATTACHMENT_SRC.exec(src);
@@ -328,7 +365,11 @@ export default function RichCommentEditor({
         class: "prose prose-sm max-w-none min-h-[2.25rem] px-3 py-1.5 text-sm text-fg-secondary focus:outline-none break-words",
       },
       handlePaste: (_view, event) => handlePaste(event),
-      handleDrop: (_view, event) => handleDrop(event as DragEvent),
+      // #3297: the image goes where it was dropped, not at the cursor.
+      handleDrop: (view, event) => {
+        const drag = event as DragEvent;
+        return handleDrop(drag, view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos);
+      },
       handleKeyDown: (_view, event) => isImeComposing(event),
     },
     onUpdate: ({ editor: ed }) => {
@@ -345,7 +386,8 @@ export default function RichCommentEditor({
     if (!editor || editor.isDestroyed || value === emittedRef.current) return;
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
-  }, [editor, value]);
+    pendingRef.current = [];
+  }, [editor, value, pendingRef]);
 
   useRemovedImageSync(editor, removedIds, knownRef);
 
@@ -374,6 +416,10 @@ export default function RichCommentEditor({
           )}
         </div>
       )}
+      {/* #3297: an inline upload in flight shows here, always mounted so it is announced. */}
+      <p role="status" aria-live="polite" data-testid="rich-comment-uploading" className={uploadingCount > 0 ? `text-xs text-fg-tertiary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
+        {uploadingCount > 0 ? (uploadingCount === 1 ? "Uploading image…" : `Uploading ${uploadingCount} images…`) : uploadedNote}
+      </p>
     </div>
   );
 }

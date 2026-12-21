@@ -100,6 +100,37 @@ describe("RichCommentEditor", () => {
     expect(onUploadImage).toHaveBeenCalledWith(file);
   });
 
+  // #3297: an image goes where it was dropped, and keeps its place while the text around it changes.
+  type PmBox = HTMLElement & { editor: { view: { posAtCoords: unknown }; commands: { insertContentAt: (pos: number, text: string) => boolean } } };
+  const dropAt = (pos: number, file: File) => {
+    const box = screen.getByRole("textbox", { name: "Add a comment" }) as PmBox;
+    box.editor.view.posAtCoords = () => ({ pos, inside: -1 });
+    fireEvent.drop(box, { clientX: 5, clientY: 5, dataTransfer: { files: [file], types: ["Files"], getData: () => "" } });
+    return box;
+  };
+
+  it("a dropped image lands at the drop point, not at the cursor", async () => {
+    const onChange = vi.fn();
+    let finish: (a: CardAttachment) => void = () => {};
+    const onUploadImage = vi.fn().mockImplementation(() => new Promise<CardAttachment>((r) => { finish = r; }));
+    render(<Harness initial="abcdef" onChange={onChange} onUploadImage={onUploadImage} />);
+    dropAt(3, new File(["x"], "shot.png", { type: "image/png" }));
+    expect(onUploadImage).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(SHOT); });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("ab![shot.png](attachment:42)cdef"));
+  });
+
+  it("a pending image keeps its place as text is typed before it", async () => {
+    const onChange = vi.fn();
+    let finish: (a: CardAttachment) => void = () => {};
+    const onUploadImage = vi.fn().mockImplementation(() => new Promise<CardAttachment>((r) => { finish = r; }));
+    render(<Harness initial="abcdef" onChange={onChange} onUploadImage={onUploadImage} />);
+    const box = dropAt(3, new File(["x"], "shot.png", { type: "image/png" }));
+    act(() => { box.editor.commands.insertContentAt(1, "XX"); });
+    await act(async () => { finish(SHOT); });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("XXab![shot.png](attachment:42)cdef"));
+  });
+
   it("pasting an image uploads it inline and other files to the list", async () => {
     const onUploadImage = vi.fn().mockResolvedValue(null);
     const onUploadFiles = vi.fn();
@@ -309,5 +340,76 @@ describe("CardCommentComposer discard question", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Add a comment" })).toHaveFocus());
     expect(onDiscard).not.toHaveBeenCalled();
+  });
+});
+
+describe("inline uploads in flight and the discard question (#3297)", () => {
+  const pick = (files: File[]) => fireEvent.change(screen.getByTestId("rich-comment-image-input"), { target: { files } });
+  const png = (n: string) => new File(["x"], n, { type: "image/png" });
+
+  it("the edit form says an upload is in flight, holds Save, and counts it in the discard question", async () => {
+    let finish: (a: CardAttachment) => void = () => {};
+    const onUploadImage = vi.fn().mockReturnValue(new Promise<CardAttachment>((r) => { finish = r; }));
+    const onDiscardImages = vi.fn();
+    const onCancel = vi.fn();
+    render(<CommentEditForm initialBody="Old" onSave={vi.fn()} onCancel={onCancel} onUploadImage={onUploadImage} onDiscardImages={onDiscardImages} attachments={[SHOT]} />);
+    await act(async () => { pick([png("a.png")]); });
+    expect(screen.getByTestId("rich-comment-uploading")).toHaveTextContent("Uploading image…");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription("Wait for the image to finish uploading, then save.");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("alertdialog", { name: "Discard draft" })).toHaveAccessibleDescription("Discard the draft and its 1 image?");
+    // Keep editing is the default here too, as in the new-comment composer.
+    expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onCancel).toHaveBeenCalled();
+    // The upload that lands after Discard is deleted, not left behind.
+    await act(async () => { finish(SHOT); });
+    expect(onDiscardImages).toHaveBeenLastCalledWith([SHOT.id]);
+  });
+
+  it("the question keeps Tab and Shift+Tab on its two buttons", async () => {
+    const onUploadImage = vi.fn().mockResolvedValue(SHOT);
+    const user = userEvent.setup();
+    render(<CommentEditForm initialBody="Old" onSave={vi.fn()} onCancel={vi.fn()} onUploadImage={onUploadImage} attachments={[SHOT]} />);
+    await act(async () => { pick([png("a.png")]); });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Edit comment" }).querySelector("img")).not.toBeNull(), { timeout: 5000 });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus(), { timeout: 5000 });
+    const keep = screen.getByRole("button", { name: "Keep editing" });
+    const discard = screen.getByRole("button", { name: "Discard" });
+    expect(keep).toHaveFocus();
+    await user.tab();
+    expect(discard).toHaveFocus();
+    await user.tab();
+    expect(keep).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(discard).toHaveFocus();
+  });
+
+  it("the composer waits to post while an image uploads, and says why", async () => {
+    let finish: (a: CardAttachment) => void = () => {};
+    const onSubmit = vi.fn();
+    render(<CardCommentComposer value="Hi" onChange={vi.fn()} onSubmit={onSubmit} members={[]} attachments={[SHOT]} onUploadImage={vi.fn().mockReturnValue(new Promise<CardAttachment>((r) => { finish = r; }))} error={null} demoMode={false} demoReason="" idSuffix="t" buttonLabel="Post" />);
+    await act(async () => { pick([png("a.png")]); });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("Wait for the image to finish uploading, then post.")).toBeInTheDocument();
+    await act(async () => { finish(SHOT); });
+    expect(screen.queryByText("Wait for the image to finish uploading, then post.")).toBeNull();
+    expect(screen.getByText("Image added. You can post now.")).toBeInTheDocument();
+    expect(screen.getByTestId("rich-comment-uploading")).toHaveTextContent("Image added");
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("an image whose draft was replaced (posted) while it uploaded never lands in the next draft", async () => {
+    let finish: (a: CardAttachment) => void = () => {};
+    const onChange = vi.fn();
+    const { rerender } = render(<RichCommentEditor value="Hi" onChange={onChange} ariaLabel="Add a comment" attachments={[SHOT]} onUploadImage={vi.fn().mockReturnValue(new Promise<CardAttachment>((r) => { finish = r; }))} />);
+    await act(async () => { pick([png("a.png")]); });
+    rerender(<RichCommentEditor value="" onChange={onChange} ariaLabel="Add a comment" attachments={[SHOT]} onUploadImage={vi.fn()} />);
+    await act(async () => { finish(SHOT); });
+    expect(screen.getByRole("textbox", { name: "Add a comment" }).querySelector("img")).toBeNull();
   });
 });

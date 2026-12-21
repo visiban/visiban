@@ -871,7 +871,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
       const progress = dialog.getByTestId('card-section-toggle-progress')
       await expect(about).toHaveAttribute('aria-expanded', 'true', { timeout: 5_000 })
       await expect(progress).toHaveAttribute('aria-expanded', 'false')
-      await expect(dialog.getByTestId('card-section-toggle-links')).toHaveAttribute('aria-expanded', 'false')
+      // #3305: this card has no files, so Links and files is not a collapsed section but an Add row button.
+      await expect(dialog.getByTestId('card-section-toggle-links')).toHaveCount(0)
+      await expect(dialog.getByTestId('card-add-row').getByRole('button', { name: 'Link' })).toBeVisible()
       await expect(dialog.getByTestId('card-time-per-stage')).toBeHidden()
       // The heading is a level-3 heading holding the disclosure button.
       await expect(dialog.getByRole('heading', { level: 3, name: /^Progress/ }).getByRole('button')).toHaveAttribute('aria-controls', /card-section-progress-body-/)

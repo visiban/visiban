@@ -69,7 +69,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
 }))
 
-import { getChecklist } from '../api/cards'
+import { getChecklist, uploadCardAttachment } from '../api/cards'
 
 const alex: User = {
   id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
@@ -416,9 +416,10 @@ describe('Collapsed headings carry a summary (#3210)', () => {
     expect(toggle('connected')).toHaveAccessibleName('Connected (2)')
   })
 
-  it('an empty section shows its count alone', async () => {
+  it('an empty section has no heading or summary: it collapses into the Add row (#3305)', async () => {
     render(<CardDetail {...baseProps()} currentUser={alex} />)
-    await waitFor(() => expect(toggle('links')).toHaveTextContent('Links and files (0)'))
+    await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(screen.queryByTestId('card-section-toggle-links')).toBeNull())
     expect(screen.queryByTestId('card-section-summary-links')).toBeNull()
     expect(screen.queryByTestId('card-section-summary-connected')).toBeNull()
   })
@@ -553,5 +554,17 @@ describe('Status row wording follows the role (#3194)', () => {
     expect(row()).not.toHaveTextContent('Never goes stale')
     fireEvent.click(screen.getByRole('button', { name: 'Why is this stale?', hidden: true }))
     expect(row()).toHaveTextContent('Cards in Review never go stale.')
+  })
+})
+
+describe('Card tab sections: Rule A holds Links and files open on a failed upload row (#3305)', () => {
+  it('a failed upload on an empty card shows the section open even though the default is collapsed', async () => {
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('boom'))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    await screen.findByTestId('card-add-row')
+    fireEvent.change(screen.getByTestId('card-file-input'), { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } })
+    await waitFor(() => expect(toggle('links')).toBeInTheDocument())
+    expect(toggle('links')).toHaveAttribute('aria-expanded', 'true')
+    expect(body('links')).toBeVisible()
   })
 })

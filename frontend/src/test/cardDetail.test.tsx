@@ -144,6 +144,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
   }
 })
 
+import { cardDraftBlocks } from '../components/Card/descriptionDraftGuard'
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { ToastContext } from '../contexts/useToast'
@@ -254,6 +255,13 @@ const defaultProps = () => ({
   onUpdated: vi.fn(),
   onArchived: vi.fn(),
 })
+
+
+/** #3305: an empty checklist is the Add row's Checklist button until pressed; press it if it is there. */
+async function revealChecklist() {
+  const add = await waitFor(() => within(screen.getByTestId('card-add-row')).getByRole('button', { name: 'Checklist' })).catch(() => null)
+  if (add) fireEvent.click(add)
+}
 
 describe('CardDetail', () => {
   beforeEach(() => {
@@ -1045,6 +1053,8 @@ describe('CardDetail', () => {
 
   it('renders the relations in the Connected section, after Progress (#449, #2905)', async () => {
     render(<CardDetail {...defaultProps()} />)
+    // #3305: an editor's empty Connected is the Add row's Related card until pressed.
+    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
     const relations = await screen.findByRole('button', { name: /Relations/ })
     expect(relations).toBeInTheDocument()
 
@@ -1053,7 +1063,7 @@ describe('CardDetail', () => {
     // Compare DOM position rather than trusting the JSX.
     const connected = screen.getByRole('region', { name: 'Connected' })
     expect(connected).toContainElement(relations)
-    const checklist = screen.getByText('Checklist')
+    const checklist = screen.getByRole('region', { name: 'Progress' })
     expect(
       checklist.compareDocumentPosition(relations) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
@@ -1517,7 +1527,7 @@ describe('CardDetail', () => {
 
   it('clicking Bulk shows bulk add modal', async () => {
     render(<CardDetail {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByText('Bulk'))
+    await userEvent.setup().click((await revealChecklist(), screen.getByText('Bulk')))
     expect(screen.getByText('Add checklist items')).toBeInTheDocument()
     expect(screen.getByText('One item per line')).toBeInTheDocument()
   })
@@ -1661,7 +1671,7 @@ describe('CardDetail', () => {
     const props = defaultProps()
     const user = userEvent.setup()
     render(<CardDetail {...props} />)
-    await user.click(screen.getByText('Bulk'))
+    await user.click((await revealChecklist(), screen.getByText('Bulk')))
     expect(screen.getByText('Add checklist items')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByText('Add checklist items')).not.toBeInTheDocument()
@@ -1675,7 +1685,7 @@ describe('CardDetail', () => {
     const user = userEvent.setup()
     render(<CardDetail {...props} />)
     for (const name of ['Cancel', 'Add items']) {
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       const btn = screen.getByRole('button', { name })
       btn.focus()
       expect(btn).toHaveFocus()
@@ -1691,7 +1701,7 @@ describe('CardDetail', () => {
     mockAddChecklistItem.mockRejectedValueOnce(new Error('server error'))
     render(<CardDetail {...defaultProps()} />)
     const user = userEvent.setup()
-    await user.click(screen.getByText('Bulk'))
+    await user.click((await revealChecklist(), screen.getByText('Bulk')))
     await user.type(screen.getByPlaceholderText(/Buy milk/), 'One')
     await user.click(screen.getByRole('button', { name: 'Add items' }))
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
@@ -1887,26 +1897,30 @@ describe('CardDetail', () => {
       await waitFor(() => expect(mockUpdateChecklistItem).toHaveBeenCalledWith(props.board.id, props.card.id, 1, { due_date: '2026-11-20' }))
     })
 
-    it('shows the empty state and an expandable header with aria-expanded', async () => {
+    it('collapses an empty checklist into the Add row; its Checklist button opens the block and focuses the input (#3305)', async () => {
       ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
       render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
-      // An empty checklist loads collapsed; expanding shows the empty state.
-      const header = screen.getByRole('button', { name: /^Checklist/ })
-      await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'))
+      // While the read is pending the block shows (loading is never empty).
+      expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+      const row = await screen.findByTestId('card-add-row')
+      expect(screen.queryByTestId('card-checklist-block')).toBeNull()
+      expect(screen.queryByRole('textbox', { name: 'Add checklist item' })).toBeNull()
+      fireEvent.click(within(row).getByRole('button', { name: 'Checklist' }))
+      const input = (await revealChecklist(), screen.getByRole('textbox', { name: 'Add checklist item' }))
+      expect(input).toHaveFocus()
+      expect(screen.getByRole('button', { name: /^Checklist/, expanded: true })).toBeInTheDocument()
       expect(screen.queryByText('No checklist items yet.')).toBeNull()
-      fireEvent.click(header)
-      expect(header).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.getByText('No checklist items yet.')).toBeInTheDocument()
+      expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Checklist' })).toBeNull()
     })
 
     // #2542: a static hint at the point of choice between a checklist item and a child card.
     it('describes the add input with a hint that does not mention children when the card cannot have them', async () => {
       ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
       render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
-      const input = screen.getByRole('textbox', { name: 'Add checklist item' })
+      const input = (await revealChecklist(), screen.getByRole('textbox', { name: 'Add checklist item' }))
       const hint = screen.getByTestId('checklist-hint')
       expect(hint).toHaveTextContent(/^Steps for this card only\.$/)
-      expect(hint).toHaveClass('text-xs', 'text-fg-muted')
+      expect(hint.parentElement).toHaveClass('text-xs', 'text-fg-muted')
       expect(input).toHaveAttribute('aria-describedby', hint.id)
       expect(input).toHaveAccessibleDescription('Steps for this card only.')
       // Static text: no link or button inside it, so it adds no tab stop.
@@ -1918,7 +1932,7 @@ describe('CardDetail', () => {
       const props = memberProps()
       props.board = { ...props.board, cards_can_have_children: true }
       render(<CardDetail {...props} currentUser={fakeUser} />)
-      const input = screen.getByRole('textbox', { name: 'Add checklist item' })
+      const input = (await revealChecklist(), screen.getByRole('textbox', { name: 'Add checklist item' }))
       expect(input).toHaveAccessibleDescription('Steps for this card only. For work with its own workflow on another board, use the Children tab.')
     })
 
@@ -1991,7 +2005,7 @@ describe('CardDetail', () => {
     render(<CardDetail {...defaultProps()} />)
     // The checklist items list is not shown (empty) — add-item input is still present
     await waitFor(() => expect(screen.queryByText('1/1')).not.toBeInTheDocument())
-    expect(screen.getByPlaceholderText('Add item (Enter)…')).toBeInTheDocument()
+    expect((await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…'))).toBeInTheDocument()
   })
 
   it('renders mention highlights in comments', async () => {
@@ -2147,7 +2161,7 @@ describe('CardDetail', () => {
       mockAddChecklistItem.mockRejectedValueOnce(new Error('server error'))
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      const input = screen.getByPlaceholderText('Add item (Enter)…')
+      const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…'))
       await user.type(input, 'New task')
       await user.keyboard('{Enter}')
 
@@ -2162,7 +2176,7 @@ describe('CardDetail', () => {
       })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      const input = screen.getByPlaceholderText('Add item (Enter)…') as HTMLInputElement
+      const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…')) as HTMLInputElement
       await user.type(input, 'New task')
       await user.keyboard('{Enter}')
 
@@ -2175,7 +2189,7 @@ describe('CardDetail', () => {
       mockAddChecklistItem.mockRejectedValueOnce({ response: { status: 400, data: { text: ['This field may not be blank.'] } } })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.type(screen.getByPlaceholderText('Add item (Enter)…'), 'New task')
+      await user.type((await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…')), 'New task')
       await user.keyboard('{Enter}')
       expect(await screen.findByText('Could not add item.')).toBeInTheDocument()
     })
@@ -2187,7 +2201,7 @@ describe('CardDetail', () => {
         .mockRejectedValueOnce({ response: { status: 400, data: { code: 'checklist_quota_exceeded', detail } } })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       const textarea = screen.getByPlaceholderText(/Buy milk/) as HTMLTextAreaElement
       await user.type(textarea, 'One\nTwo')
       await user.click(screen.getByRole('button', { name: 'Add items' }))
@@ -2200,7 +2214,7 @@ describe('CardDetail', () => {
       mockAddChecklistItem.mockRejectedValueOnce({ response: { status: 400, data: { code: 'checklist_quota_exceeded', detail } } })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       await user.type(screen.getByPlaceholderText(/Buy milk/), 'One')
       await user.click(screen.getByRole('button', { name: 'Add items' }))
       expect(await screen.findByText(detail)).toBeInTheDocument()
@@ -2210,7 +2224,7 @@ describe('CardDetail', () => {
       mockAddChecklistItem.mockResolvedValueOnce({ id: 99, text: 'New task', is_checked: false, position: 0 })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      const input = screen.getByPlaceholderText('Add item (Enter)…') as HTMLInputElement
+      const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…')) as HTMLInputElement
       await user.type(input, 'New task')
       await user.keyboard('{Enter}')
 
@@ -2225,7 +2239,7 @@ describe('CardDetail', () => {
         .mockRejectedValueOnce(new Error('server error'))
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       const textarea = screen.getByPlaceholderText(/Buy milk/) as HTMLTextAreaElement
       await user.type(textarea, 'One\nTwo')
       await user.click(screen.getByRole('button', { name: 'Add items' }))
@@ -2248,7 +2262,7 @@ describe('CardDetail', () => {
         .mockResolvedValueOnce({ id: 2, text: 'Two', is_checked: false, position: 1 })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       const textarea = screen.getByPlaceholderText(/Buy milk/) as HTMLTextAreaElement
       await user.type(textarea, 'One\nTwo')
       await user.click(screen.getByRole('button', { name: 'Add items' }))
@@ -2273,7 +2287,7 @@ describe('CardDetail', () => {
         .mockResolvedValueOnce({ id: 2, text: 'Two', is_checked: false, position: 1 })
       render(<CardDetail {...defaultProps()} />)
       const user = userEvent.setup()
-      await user.click(screen.getByText('Bulk'))
+      await user.click((await revealChecklist(), screen.getByText('Bulk')))
       await user.type(screen.getByPlaceholderText(/Buy milk/), 'One\nTwo')
       await user.click(screen.getByRole('button', { name: 'Add items' }))
 
@@ -4013,6 +4027,8 @@ describe('CardDetail — MR/PR link section (#352)', () => {
   it('saves a pasted link through updateCard as a full external_ref object', async () => {
     const props = defaultProps()
     render(<CardDetail {...props} />)
+    // #3305: the PR/MR field sits in Links and files, which an empty card shows from the Add row's Link.
+    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Link' }))
     await userEvent.click(screen.getByRole('button', { name: '+ Link a pull or merge request' }))
     await userEvent.click(screen.getByLabelText('URL'))
     await userEvent.paste('https://github.com/acme/web/pull/12')
@@ -4377,7 +4393,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       let resolve!: (v: unknown) => void
       mockAddChecklistItem.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
       render(<CardDetail {...defaultProps()} />)
-      const input = screen.getByPlaceholderText('Add item (Enter)…')
+      const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…'))
       fireEvent.change(input, { target: { value: 'New task' } })
       act(() => {
         fireEvent.keyDown(input, { key: 'Enter' })
@@ -4393,7 +4409,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       mockAddChecklistItem.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
       mockAddChecklistItem.mockResolvedValueOnce({ id: 6, text: 'Two', is_checked: false, position: 1 })
       render(<CardDetail {...defaultProps()} />)
-      fireEvent.click(screen.getByText('Bulk'))
+      fireEvent.click((await revealChecklist(), screen.getByText('Bulk')))
       fireEvent.change(screen.getByPlaceholderText(/Buy milk/), { target: { value: 'One\nTwo' } })
       const btn = screen.getByRole('button', { name: 'Add items' })
       act(() => {
@@ -4497,7 +4513,7 @@ describe('CardDetail focus trap (#1732)', () => {
   it('bulk-add overlay is a labelled modal dialog, traps Tab, and returns focus to Bulk on close', async () => {
     const user = userEvent.setup()
     render(<CardDetail {...defaultProps()} />)
-    const bulk = screen.getByText('Bulk')
+    const bulk = (await revealChecklist(), screen.getByText('Bulk'))
     bulk.focus()
     await user.click(bulk)
     const overlay = screen.getByRole('dialog', { name: 'Add checklist items' })
@@ -4619,7 +4635,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
     const props = defaultProps()
     const { rerender } = render(<CardDetail {...props} />)
     rerender(<CardDetail {...props} card={{ ...renamed(), checklist_total: 2 }} />)
-    const input = screen.getByPlaceholderText('Add item (Enter)…')
+    const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…'))
     fireEvent.change(input, { target: { value: 'New task' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
@@ -4635,7 +4651,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
     const props = defaultProps()
     const { rerender } = render(<CardDetail {...props} />)
     rerender(<CardDetail {...props} card={renamed()} />)
-    fireEvent.click(screen.getByText('Bulk'))
+    fireEvent.click((await revealChecklist(), screen.getByText('Bulk')))
     fireEvent.change(screen.getByPlaceholderText(/Buy milk/), { target: { value: 'A\nB' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add items' }))
     await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
@@ -4681,7 +4697,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
       mockAddChecklistItem.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
       const props = defaultProps()
       const { rerender } = render(<CardDetail {...props} />)
-      const input = screen.getByPlaceholderText('Add item (Enter)…')
+      const input = (await revealChecklist(), screen.getByPlaceholderText('Add item (Enter)…'))
       fireEvent.change(input, { target: { value: 'New task' } })
       fireEvent.keyDown(input, { key: 'Enter' })
       rerender(<CardDetail {...props} card={renamed()} />)
@@ -4696,7 +4712,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
       mockAddChecklistItem.mockResolvedValueOnce({ id: 6, text: 'B', is_checked: false, position: 1 })
       const props = defaultProps()
       const { rerender } = render(<CardDetail {...props} />)
-      fireEvent.click(screen.getByText('Bulk'))
+      fireEvent.click((await revealChecklist(), screen.getByText('Bulk')))
       fireEvent.change(screen.getByPlaceholderText(/Buy milk/), { target: { value: 'A\nB' } })
       fireEvent.click(screen.getByRole('button', { name: 'Add items' }))
       rerender(<CardDetail {...props} card={renamed()} />)
@@ -5006,6 +5022,7 @@ describe('CardDetail extension sections (#2212)', () => {
       sections: [{ id: 'deal', title: 'Deal', fields: [{ key: 'stage', label: 'Stage', type: 'text', value: 'Open' }] }],
     })
     render(<CardDetail {...defaultProps()} />)
+    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
     const region = await screen.findByRole('region', { name: 'Deal' })
     const weight = screen.getByText('Weight')
     expect(weight.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -5033,14 +5050,13 @@ describe('CardDetail track hint (#2542)', () => {
     expect(screen.getByRole('link', { name: /Where tracks are set about where a track is set, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-track'))
   })
 
-  it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the empty state (#2592)', async () => {
+  it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the hint (#2592, #3305)', async () => {
     render(<CardDetail {...defaultProps()} />)
+    await revealChecklist()
     const link = await screen.findByRole('link', { name: 'Learn more about the checklist, opens docs' })
     expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
-    // An empty checklist loads collapsed; the Which tool? link lives in the expanded empty state.
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Checklist/ })).toHaveAttribute('aria-expanded', 'false'))
-    await userEvent.click(screen.getByRole('button', { name: /^Checklist/ }))
+    // #3305 dropped the empty line; the Which tool? link moved to the hint under the add box.
     const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a track and a child card, opens docs/ })
     expect(which).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool'))
   })
@@ -5074,10 +5090,21 @@ describe('CardDetail — Links and files (#2890)', () => {
     mockGetCardRelations.mockResolvedValue([])
   })
 
-  it('shows a skeleton until the list loads, then the empty state with Add link and Upload file', async () => {
+  it('shows a skeleton until the list loads, then collapses into the Add row; Link shows the section and its form (#3305)', async () => {
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
     expect(within(screen.getByTestId('links-and-files')).getByText('Links and files')).toBeInTheDocument()
     expect(screen.getByTestId('links-skeleton')).toBeInTheDocument()
+    // Loading is never empty: the heading shows until the count is known.
+    expect(document.querySelector('[data-card-section="links"]')).not.toHaveAttribute('hidden')
+    const row = await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(document.querySelector('[data-card-section="links"]')).toHaveAttribute('hidden'))
+    expect(screen.queryByTestId('card-section-chip-links')).toBeNull()
+    expect(within(row).getByRole('button', { name: 'File or image' })).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'Link' }))
+    expect(document.querySelector('[data-card-section="links"]')).not.toHaveAttribute('hidden')
+    // The open form replaces the empty zone; its submit is the only Add link.
+    expect(await screen.findByRole('button', { name: 'Add link' })).toHaveAttribute('type', 'submit')
+    fireEvent.click(within(screen.getByTestId('links-and-files')).getByRole('button', { name: 'Cancel' }))
     expect(await screen.findByText('Paste a link, drop a file, or choose one')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument()
     const upload = screen.getByRole('button', { name: 'Upload file' })
@@ -5312,13 +5339,18 @@ describe('CardDetail reads the card section switches (#2891 "Off means")', () =>
   })
 })
 
+const CHIP_FILE = { id: 71, filename: 'spec.pdf', size: 10, url: '/f/71', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Spec', description: '' }
+const CHIP_RELATION = { id: 81, relation_type: 'relates_to', direction: 'relates_to', created_at: '2026-01-01', card: { id: 2, title: 'Docs pass', column: 1, archived: false } }
+
 describe('CardDetail — section chips (#2905)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
-    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    // #3305: an empty Links and files or Connected collapses into the Add row and has no chip,
+    // so each holds one item here.
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([CHIP_FILE])
     ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
-    mockGetCardRelations.mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([CHIP_RELATION])
     // The chip row is only on a card taller than the body (#3175): every element overflows here.
     scrollHeightSpy = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1200)
     clientHeightSpy = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300)
@@ -5346,10 +5378,10 @@ describe('CardDetail — section chips (#2905)', () => {
       { id: 3, text: 'Three', is_checked: false, position: 2 },
     ]) })
     await waitFor(() => expect(chip('progress')).toHaveTextContent('Progress 1/3'))
-    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 0'))
-    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
+    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 1'))
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 1'))
     expect(within(chipBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(
-      ['About', 'Progress 1/3', 'Links and files 0', 'Connected 0'],
+      ['About', 'Progress 1/3', 'Links and files 1', 'Connected 1'],
     )
     // One tab stop: only the current chip is in the tab order.
     expect(chip('about')).toHaveAttribute('tabindex', '0')
@@ -5457,7 +5489,7 @@ describe('CardDetail — section chips (#2905)', () => {
     const props = defaultProps()
     props.board = makeBoard({ card_sections: { relations: false } as BoardFull['card_sections'] })
     render(<CardDetail {...props} />)
-    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 0'))
+    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 1'))
     expect(screen.queryByTestId('card-section-chip-connected')).not.toBeInTheDocument()
     expect(document.querySelector('[data-card-section="connected"]')).toBeNull()
   })
@@ -5471,7 +5503,7 @@ describe('CardDetail — section chips (#2905)', () => {
     render(<CardDetail {...props} />)
     // Wait for every read, so a missing count is the switch and not a load in flight.
     await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false'))
-    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 1'))
     expect(chip('progress')).toHaveTextContent(/^Progress$/)
   })
 })
@@ -5731,6 +5763,24 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     expect(props.onClose).toHaveBeenCalledOnce()
   })
 
+  it('a card swap holds on a composer draft that uploaded images: proceed runs only after Discard (#3297)', async () => {
+    const { deleteCardAttachment } = await composerWithTwoImages()
+    const proceed = vi.fn()
+    let held = false
+    act(() => { held = cardDraftBlocks(proceed) })
+    expect(held).toBe(true)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Discard the draft and its 2 images?')
+    expect(proceed).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(proceed).not.toHaveBeenCalled()
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+    act(() => { held = cardDraftBlocks(proceed) })
+    expect(held).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(proceed).toHaveBeenCalledOnce())
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
+  })
+
   it('emptying a new-comment draft that uploaded images asks; Keep editing puts the text back (#3268)', async () => {
     const { props, deleteCardAttachment } = await composerWithTwoImages()
     const box = () => within(screen.getByTestId('comment-composer-pinned')).getByTestId('mention-textarea')
@@ -5840,4 +5890,169 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
   })
 
+})
+
+describe('CardDetail — empty sections collapse into the Add row (#3305)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([])
+  })
+  const linksSection = () => document.querySelector('[data-card-section="links"]')
+  const connectedSection = () => document.querySelector('[data-card-section="connected"]')
+
+  it('a failed checklist read keeps the Checklist block and says so; the Add row does not offer an empty Checklist (#3305)', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    expect(await screen.findByText('Failed to load the checklist.')).toBeInTheDocument()
+    expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Checklist/ })).toBeInTheDocument()
+    const row = await screen.findByTestId('card-add-row')
+    expect(within(row).queryByRole('button', { name: 'Checklist' })).toBeNull()
+  })
+
+  it('an editor sees one Add row and no heading or empty line for each empty section', async () => {
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    const row = await screen.findByRole('group', { name: 'Add to this card' })
+    await waitFor(() => expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['+Checklist', '+Link', '+File or image', '+Related card']))
+    expect(linksSection()).toHaveAttribute('hidden')
+    expect(connectedSection()).toHaveAttribute('hidden')
+    expect(screen.queryByTestId('card-checklist-block')).toBeNull()
+    expect(screen.queryByText('No relations yet.')).toBeNull()
+    expect(screen.queryByText('No links or files yet.')).toBeNull()
+    expect(screen.queryByText('No checklist items yet.')).toBeNull()
+  })
+
+  it('a viewer sees no Add row and nothing for the empty sections', async () => {
+    const props = defaultProps()
+    props.board = makeBoard({ current_user_role: 'viewer' })
+    render(<CardDetail {...props} />)
+    await waitFor(() => expect(linksSection()).toHaveAttribute('hidden'))
+    await waitFor(() => expect(screen.queryByTestId('card-checklist-block')).toBeNull())
+    expect(screen.queryByTestId('card-add-row')).toBeNull()
+    expect(connectedSection()).toHaveAttribute('hidden')
+  })
+
+  it('the demo keeps Checklist and drops Link, File or image and Related card (fenced writes)', async () => {
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />, { wrapper: flagsWrapper({ demo_mode: true }) })
+    const row = await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['+Checklist']))
+  })
+
+  it('a failed relations read keeps the Connected heading and offers no Related card', async () => {
+    mockGetCardRelations.mockRejectedValue(new Error('boom'))
+    render(<CardDetail {...defaultProps()} />)
+    const row = await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(within(row).getAllByRole('button').length).toBeGreaterThan(0))
+    expect(within(row).queryByRole('button', { name: 'Related card' })).toBeNull()
+    expect(connectedSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-connected')).toBeInTheDocument()
+  })
+
+  it('Related card shows Connected with its picker open', async () => {
+    render(<CardDetail {...defaultProps()} />)
+    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
+    expect(connectedSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-connected')).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => expect(screen.queryByRole('button', { name: '+ Add relation' })).toBeNull())
+  })
+
+  it('File or image opens the file chooser and leaves the section collapsed until an upload shows', async () => {
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    const input = screen.getByTestId('card-file-input') as HTMLInputElement
+    const click = vi.spyOn(input, 'click')
+    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'File or image' }))
+    expect(click).toHaveBeenCalled()
+    expect(linksSection()).toHaveAttribute('hidden')
+  })
+
+  it('removing the last checklist item keeps the block shown (no section pulled from under focus)', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([{ id: 1, text: 'Only', is_checked: false, position: 0, created_by: fakeUser }])
+    mockDeleteChecklistItem.mockResolvedValue(undefined)
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    await screen.findByText('Only')
+    fireEvent.click(screen.getByTitle('Remove item'))
+    await waitFor(() => expect(screen.queryByText('Only')).toBeNull())
+    expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Checklist' })).toBeNull()
+  })
+
+  const attachment = { id: 7, filename: 'spec.pdf', size: 10, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Spec', description: '' }
+  const upRelation = { id: 5, relation_type: 'blocks', direction: 'blocks', card: { id: 9, uid: 'u9', title: 'Other', column: 10, archived: false }, created_at: '2026-01-01T00:00:00Z' }
+
+  it('a card swap starts the "stay shown" memory over: the next card collapses its empty checklist again', async () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} currentUser={fakeUser} />)
+    // Card 1: the Add row's Checklist opens the block, so it stays shown while empty.
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Checklist' }))
+    expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
+    // Same instance, a different card (no key): its own empty checklist collapses again.
+    rerender(<CardDetail {...props} card={makeCard({ id: 2, uid: 'carduid00002' })} currentUser={fakeUser} />)
+    await waitFor(() => expect(within(screen.getByTestId('card-add-row')).getByRole('button', { name: 'Checklist' })).toBeInTheDocument())
+    expect(screen.queryByTestId('card-checklist-block')).toBeNull()
+  })
+
+  it('removing the last file keeps Links and files shown rather than collapsing it away', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveTextContent('(1)'))
+    if (screen.getByTestId('card-section-toggle-links').getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByTestId('card-section-toggle-links'))
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Spec' }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+      act(() => { vi.advanceTimersByTime(REMOVE_UNDO_MS) })
+    } finally {
+      vi.useRealTimers()
+    }
+    await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText('Spec')).toBeNull())
+    expect(linksSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-links')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Link' })).toBeNull()
+  })
+
+  it('removing the last relation keeps Connected shown rather than collapsing it away', async () => {
+    const { deleteCardRelation } = await import('../api/cards')
+    ;(deleteCardRelation as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+    mockGetCardRelations.mockResolvedValue([upRelation])
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-connected')).toBeInTheDocument())
+    if (screen.getByTestId('card-section-toggle-connected').getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByTestId('card-section-toggle-connected'))
+    const relationsToggle = await screen.findByRole('button', { name: /^Relations/ })
+    if (relationsToggle.getAttribute('aria-expanded') === 'false') fireEvent.click(relationsToggle)
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove relation to Other' }))
+    await waitFor(() => expect(screen.queryByText('Other')).toBeNull())
+    expect(connectedSection()).not.toHaveAttribute('hidden')
+    expect(screen.getByTestId('card-section-toggle-connected')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-add-row')).queryByRole('button', { name: 'Related card' })).toBeNull()
+  })
+
+  it('moves focus to the Links and files heading when the first upload row replaces the focused File or image button', async () => {
+    const { uploadCardAttachment } = await import('../api/cards')
+    ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise(() => {}))
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    await screen.findByTestId('card-add-row')
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.change(screen.getByTestId('card-file-input'), { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } })
+    await waitFor(() => expect(screen.getByTestId('card-section-toggle-links')).toHaveFocus())
+  })
+
+  it('with the checklist switched off for the board the Add row offers no Checklist', async () => {
+    const board = makeBoard({ card_sections: { checklist: false } } as unknown as Partial<BoardFull>)
+    render(<CardDetail {...defaultProps()} board={board} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    const row = await screen.findByTestId('card-add-row')
+    await waitFor(() => expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['+Link', '+File or image', '+Related card']))
+  })
+
+  it('a failed Links and files read keeps its heading rather than collapsing into the Add row', async () => {
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    await waitFor(() => expect(linksSection()).not.toHaveAttribute('hidden'))
+    expect(screen.getByTestId('card-section-toggle-links')).toBeInTheDocument()
+  })
 })

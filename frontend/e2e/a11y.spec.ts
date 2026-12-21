@@ -235,6 +235,11 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
           const toggle = dialog.getByTestId(`card-section-toggle-${key}`)
           if (await toggle.count()) await toggle.click()
         }
+        // #3305: an empty Links and files or Connected has no toggle; the Add row opens it, so those sections are scanned too.
+        for (const name of ['Link', 'Related card']) {
+          const add = dialog.getByTestId('card-add-row').getByRole('button', { name, exact: true })
+          if (await add.count()) await add.click()
+        }
         await expect(dialog.getByRole('toolbar', { name: 'Jump to section' })).toBeVisible({ timeout: 5_000 })
         await expect(dialog.getByTestId('card-time-per-stage').getByRole('img')).toBeVisible()
         await scan(page, 'card detail sections')
