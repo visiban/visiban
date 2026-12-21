@@ -21,13 +21,14 @@ function deferred<T>() {
 }
 
 /** Records applies and resyncs in one list, so their order can be asserted. */
-function setup(boardId = 1) {
+function setup(boardId = 1, recountArchived?: () => void) {
   const log: (number | string)[] = []
   const hook = renderHook(
     ({ id }) => useFirstOpenReplay({
       boardId: id,
       apply: (e) => log.push(e.event_id ?? e.event),
       resync: () => log.push('resync'),
+      recountArchived,
     }),
     { initialProps: { id: boardId } },
   )
@@ -54,6 +55,23 @@ describe('useFirstOpenReplay (#2089)', () => {
     await act(() => result.current.start(7))
     expect(getBoardEvents).toHaveBeenCalledWith(1, { after: 7, limit: 100 }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(log).toEqual([8])
+  })
+
+  it.each(['card.archived', 'card.unarchived', 'card.deleted'])('re-reads the archived count after replaying %s', async (event) => {
+    getBoardEvents.mockResolvedValue(page([row(8, event)]))
+    const recount = vi.fn()
+    const { result, log } = setup(1, recount)
+    await act(() => result.current.start(7))
+    expect(log).toEqual([8])
+    expect(recount).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the archived count alone when no replayed row can change it', async () => {
+    getBoardEvents.mockResolvedValue(page([row(8)]))
+    const recount = vi.fn()
+    const { result } = setup(1, recount)
+    await act(() => result.current.start(7))
+    expect(recount).not.toHaveBeenCalled()
   })
 
   it('treats 0 as a cursor, not as a missing one', async () => {

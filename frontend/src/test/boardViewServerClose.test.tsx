@@ -55,6 +55,17 @@ vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
+const { rollupKeys, listComputedValues } = vi.hoisted(() => ({ rollupKeys: [] as number[], listComputedValues: vi.fn((): Promise<never[]> => Promise.resolve([])) }))
+vi.mock('../api/computedValues', () => ({ listComputedValues }))
+vi.mock('../hooks/useChildrenLaneCounts', () => {
+  const counts = new Map<number, number>()
+  const lanes: never[] = []
+  return {
+    useChildrenLaneRollups: (_b: number, _e: boolean, _l: number | null, key = 0) => { rollupKeys.push(key); return lanes },
+    useChildrenLaneCounts: () => counts,
+    useChildrenLaneCountsFrom: () => counts,
+  }
+})
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
@@ -367,6 +378,8 @@ describe('BoardView first-open replay (#2089)', () => {
     sockets = []
     vi.stubGlobal('WebSocket', FakeWebSocket)
     getBoardEvents.mockReset()
+    listComputedValues.mockClear()
+    rollupKeys.length = 0
   })
   afterEach(() => { vi.unstubAllGlobals() })
 
@@ -394,6 +407,24 @@ describe('BoardView first-open replay (#2089)', () => {
     const ctx = await openWith(null)
     expect(getBoardEvents).not.toHaveBeenCalled()
     expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes what /full/ does not carry when the replay falls back to a re-read', async () => {
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    ctx.board = { ...ctx.board!, event_cursor: null, cards_can_have_children: true }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    expect(listComputedValues).toHaveBeenCalledTimes(1)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await act(async () => { sockets[0].onopen?.() })
+      act(() => { vi.advanceTimersByTime(1000) })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(listComputedValues).toHaveBeenCalledTimes(2)
+    expect(rollupKeys.at(-1)).toBe(1)
   })
 
   it('re-reads once when the socket reconnects during the replay', async () => {

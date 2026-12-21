@@ -15,7 +15,11 @@ interface Options {
   apply: (event: BoardEvent) => void;
   /** The full re-read (drag-deferred) used whenever the replay cannot prove it is complete. */
   resync: () => void;
+  /** Re-reads the archived-card count, which replayed card rows cannot keep exact. */
+  recountArchived?: () => void;
 }
+
+const ARCHIVE_COUNT_EVENTS = new Set(["card.archived", "card.unarchived", "card.deleted"]);
 
 /** One replay in progress: the frames it holds and what must stop when it ends or is dropped. */
 interface Run {
@@ -59,11 +63,13 @@ export function mergeReplay(rows: BoardEvent[], held: BoardEvent[]): BoardEvent[
  * `onEvent` replaces the frame handler; `start(cursor)` runs on the first open;
  * `giveUp()` is for a reconnect, whose own resync covers everything.
  */
-export function useFirstOpenReplay({ boardId, apply, resync }: Options) {
+export function useFirstOpenReplay({ boardId, apply, resync, recountArchived }: Options) {
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const resyncRef = useRef(resync);
   resyncRef.current = resync;
+  const recountRef = useRef(recountArchived);
+  recountRef.current = recountArchived;
   const boardIdRef = useRef(boardId);
   boardIdRef.current = boardId;
   // The replay in progress, or null. Its identity is the guard against a late
@@ -116,7 +122,10 @@ export function useFirstOpenReplay({ boardId, apply, resync }: Options) {
       return;
     }
     activeRef.current = null;
-    mergeReplay(rows, run.held).forEach((event) => applyRef.current(event));
+    const events = mergeReplay(rows, run.held);
+    events.forEach((event) => applyRef.current(event));
+    // The snapshot counted archived cards before it read the cards, so these rows can leave the count low.
+    if (events.some((event) => ARCHIVE_COUNT_EVENTS.has(event.event))) recountRef.current?.();
   }, [boardId, giveUp]);
 
   // The held frames belong to the board being left, so they are dropped, not applied.

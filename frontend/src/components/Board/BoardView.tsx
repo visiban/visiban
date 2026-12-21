@@ -577,6 +577,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     applyCardChildrenRollups,
     silentReload: silentReloadFromContext,
     getLastFullFetchAt,
+    recountArchivedCards,
   } = useBoardContext();
   // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
   // changes: the live lane order holds them, and never applies them over a frozen order.
@@ -1708,8 +1709,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // complete. A server without the cursor keeps the #1968 rule: re-read when
   // the gap was longer than FIRST_OPEN_RESYNC_MS; an unknown fetch time counts
   // as long.
+  // The re-read also has to refresh what `/full/` does not carry, as a reconnect does (below).
+  const replayFallback = useCallback(() => {
+    reconnectResync();
+    setSocketReconnectSeq((n) => n + 1);
+    bumpChildrenView();
+  }, [reconnectResync, bumpChildrenView]);
   const { onEvent: onSocketFrame, start: startReplay, giveUp: giveUpReplay } = useFirstOpenReplay({
-    boardId: board.id, apply: combinedSocketHandler, resync: reconnectResync,
+    boardId: board.id, apply: combinedSocketHandler, resync: replayFallback, recountArchived: recountArchivedCards,
   });
   const lastFullFetchAtRef = useRef(getLastFullFetchAt);
   lastFullFetchAtRef.current = getLastFullFetchAt;
