@@ -102,15 +102,15 @@ A **Preset** choice comes first:
 | Preset | Options it shows | What it sets |
 |---|---|---|
 | **Number** | Prefix, Suffix, Decimals | Anything you type |
-| **Percent** | Decimals | Suffix `%`; `25` shows `25%` |
+| **Percent** | Decimals | Suffix `%`; `25` (stored as `25`, not `0.25`) shows `25%` |
 | **Currency (USD)** | *Whole dollars* or *Dollars and cents* | Prefix `$`, 0 or 2 decimals |
 
 Switching presets never rescales stored values. A field set up before presets opens as **Number**. The API name is `number_style` (`plain`, `percent` or `currency`); see [Number format presets](../api/boards.md#number-format-presets-since-13).
 
 - **Prefix and Suffix:** up to 10 characters each, spaces kept.
 - **Decimals:** 0–10. Set, the value is rounded to exactly that many places. Empty, digits show as typed, and a value written like `+5` or `1e3` stays as entered. Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`).
-- **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`. Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point). Up and Down step by 1 (10 with Shift). Filter boxes and the entry-requirement value box work the same. Unformatted fields are never grouped while typing, so a year stays `2026`.
-- **Card face:** pinned numbers of 1,000 or more are shortened (`$33k`, `$1.2M`); hover for the full value.
+- **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`; other text is refused with a message. Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point). Up and Down step by 1 (10 with Shift). Filter boxes and the entry-requirement value box work the same. Unformatted fields are never grouped while typing, so a year stays `2026`.
+- **Card face:** pinned numbers of 1,000 or more are shortened to at most one decimal (`$33k`, `$1.2M`); hover for the full value. Elsewhere they show in full.
 - **Negative numbers:** the minus sign precedes the prefix; a value that rounds to zero has none (`$0.00`).
 - **Separators:** always US; the **Number format** profile preference does not apply, and there is no currency conversion.
 - **Exports and filters stay raw:** CSV and JSON hold the stored number (JSON also lists `number_prefix`, `number_suffix`, `number_decimals` and `number_style`), and you filter on `1234.5`, not the formatted text.
@@ -137,10 +137,10 @@ A number or date card field can mark values past a threshold, such as an over-bu
 | **Above** | Marks large numbers | Reads **On or after**: marks dates far ahead |
 | **Below** | Marks small numbers | Reads **On or before**: marks dates that are close or past |
 
-- **Both values:** the alert must lie beyond the warning.
+- **Both values:** the alert must lie beyond the warning in the chosen direction, or the editor refuses to save.
 - **Boundaries count:** **Above** `5000` marks `5000`.
 - **Dates use days from today** in your profile timezone (UTC if unset): `0` is today, `3` three days ahead, `-2` two days ago. **On or before** with **Warn at** `14` and **Alert at** `0` warns two weeks ahead and alerts from the day itself.
-- **Marking:** on the card face, bold text and one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below**; no color, which already means priority and urgency. The [hover peek](#hover-peek), detail panel and screen readers spell it out (`Alert: at or above $6,000`).
+- **Marking:** on the card face, bold text and one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below**; no red or amber, which already mean priority and urgency. The [hover peek](#hover-peek), detail panel and screen readers spell it out (`Alert: at or above $6,000`).
 - **Card fields only:** swimlane fields, filter chips and Summary show no marks. Invalid values are never marked.
 - **Changing the type** clears them.
 
@@ -156,7 +156,7 @@ A URL field holds one web address as a link. Unlike a card's single [pull / merg
 
 A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices. The whole selection saves once, when the list closes (**Done**, Escape, Tab, or a click outside); a failed save restores the previous value. Unchecking everything unsets the field.
 
-With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together.
+With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together; a longer selection is refused, not shortened.
 
 #### Renaming or removing a choice
 
@@ -216,9 +216,9 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 - **Date ranges:** **before** and **after** exclude the picked day; **between** includes both, and either may be blank. A start after the end warns and matches nothing.
 - **In a period:** **overdue** (before today), **today**, **next 7 days** (today and six more, the same window as **Due this week**) or **last 30 days** (today and the 29 before), in the instance time zone. **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
 - **Text:** **is exactly** and **starts with** ignore case; **is exactly** also ignores surrounding spaces.
-- **No value:** matches only **is empty**, **is none of** and **has none of**. For "empty or Gold" across two fields, set **Match filters with** to **Or**.
+- **No value:** matches only **is empty**, **is none of** and **has none of**. For "empty or Gold", set **Match filters with** to **Or** across two fields, or use two saved filters.
 - **Switching operators** keeps what you typed where it fits.
-- **Filter bar:** its control sets the plain operator; with another in use it is read-only there.
+- **Filter bar:** its control sets the plain operator; with another in use it is read-only there (change it in the Filter panel, click it to open its editor, or remove its chip).
 - **Saved filters** keep the operator. A release before 1.3 ignores it and filters nothing on that field.
 
 ### Number filter operators
@@ -227,10 +227,10 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 
 A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**, **between**, **at least**, **at most**, **is empty** and **has a value**.
 
-- **between** is inclusive; a blank end leaves the range open, and two blanks are no filter. A minimum above the maximum warns and matches nothing.
+- **between** is inclusive; a blank end leaves the range open, and two blanks are no filter. A minimum above the maximum warns and matches nothing; the filter is kept so you can fix it. Switching **equals** to **between** makes your number the minimum, and back.
 - A card with no value matches only **is empty**. Values compare unrounded.
 - Chips read `Estimate: 3–8`, `Estimate: ≥ 13`, `Estimate: ≤ 2`, `Estimate: empty` or `Estimate: has a value`.
-- The filter bar's box sets **equals** only; with another operator it is read-only.
+- The filter bar's box sets **equals** only; with another operator it is read-only (change it in the Filter panel, click it to open its editor, or remove its chip).
 - Saved filters keep the operator. A release before 1.3 ignores a range, **is empty** or **has a value**, but keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces it with **equals**.
 
 ## API and real-time events
@@ -253,7 +253,7 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 
 **Yes, but:**
 
-- **`is_required`:** not enforced anywhere in 1.x, though the API still accepts and returns it. An entry requirement with the *is filled* condition can warn or block per column; swimlane fields have no equivalent.
+- **`is_required`:** not enforced anywhere in 1.x and no screen sets or shows it, though the API still accepts and returns it. An entry requirement with the *is filled* condition can warn or block per column; swimlane fields have no equivalent.
 - **Totals:** define up to 8 [computed values](computed-values.md) per board (**Board settings → Swimlane values**) for totals, averages, minimums, maximums and counts per swimlane, and up to 8 [Summary widgets](computed-values.md#summary-widgets) for rollups per column, swimlane or choice.
 
 **Extension points:** `CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` let an extension add validators for card and swimlane values ([open-core boundary](../architecture/open-core-boundary.md)).

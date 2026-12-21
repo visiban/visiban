@@ -93,7 +93,7 @@ The **activity trail** (old and new field values, checklist and block events) is
 A [JSON import](export-import.md#import) with **Card history** included brings the file's movements and activity entries, with their original timestamps. Each is recorded under the person who ran the import (`moved_by` / `actor`). The file's username is kept as plain text in `imported_from_username`, never matched to an account.
 
 - The **Comments and history** tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
-- History imported before 1.2 has `imported_from_username: null`.
+- Entries recorded after an import, and history imported before 1.2, have `imported_from_username: null`.
 - Comments from a JSON or [Trello import](trello-import.md#comment-authors) work the same way.
 - A re-import keeps the first source name. CSV export notes it in **Movement History**: `…|Kelly (imported, originally alice)`.
 
@@ -130,7 +130,7 @@ Color is never the only signal:
 - Card text fades with age, and the darkest step adds an inner outline.
 - A stale card's status line reads `Stale: 41 days in Review` (`41d` at Dense; `Stale 41d` when less than 180 px is left after the due date).
 - Hovering a tinted card shows board admins the idle days, threshold, multiple and blockers; other members see `Stale: 41 days in Review · Age counts from when the card entered the column` (no `Stale:` on a yellow card), plus any blockers on a stale one.
-- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step.
+- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. The meter never makes a card taller; a long title is shortened a little sooner.
 - Screen readers hear the status-line wording, or "9 days in Review, approaching stale" on the yellow step.
 
 The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold. Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.

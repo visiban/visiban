@@ -29,7 +29,7 @@ You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-an
 
 ### When a value last changed
 
-Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/cards.md)); re-saving the same value doesn't count. Values set before 1.3 take the time from card history where possible. Values written by CSV import or the seed and demo commands record no time and read as unknown. A cleared dimension ages from when the card entered its column. JSON export and import carry the time.
+Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/cards.md)); re-saving the same value doesn't count. Values set before 1.3 take the time from card history where it has the change, and otherwise read as unknown. Values written by CSV import or the seed and demo commands record no time and read as unknown. A cleared dimension ages from when the card entered its column. JSON export and import carry the time.
 
 ## Turn a dimension off
 
@@ -57,7 +57,7 @@ In the [Filter panel](filtering.md#filter-panel), a dimension filters by where i
 - **Resolution** follows the choice mapping: unmapped, removed or renamed values are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
 - **Stale** counts from [the last value change](#when-a-value-last-changed), or from column entry if cleared or unknown. A card with neither time is never stale.
 - **Combining:** resolutions and exact states are **or**-ed, then **Unassigned** and **Stale** narrow them. Different fields are **and**-ed.
-- **Chips:** one per part (`Security review: open, not set`, `Budget: unassigned`, `Legal: stale`). The filter bar's control is read-only meanwhile.
+- **Chips:** one per part (`Security review: open, not set`, `Budget: unassigned`, `Legal: stale`); removing one keeps the others. The filter bar's control is read-only meanwhile: change it in the Filter panel, click it to open its editor, or remove its chip.
 - **Saved filters** keep them; a release before 1.3 shows only the exact states, or no filter if none are picked.
 
 ## Dimension chips on the card face
@@ -89,6 +89,6 @@ Each block shows the state, the value with **Change value** (or **Set value**), 
 - **History:** the block shows who last updated the plan, the last value change and **Value history (n)** (5 most recent). Plan edits are in the card's History.
 - **Load error:** "Dimensions didn't load." with **Retry** (also retried on reconnect); blocks still show the card's values.
 - **No edit right** (viewers, or members on others' cards): plain text. A refused save says "Only the card's creator or an admin can edit this. Your change was not saved." and keeps your text, with no retry.
-- **Not applicable in a lane:** the chip reads "Not applicable in {lane}", never needs attention, keeps the value, and leaves the plan editable.
+- **Not applicable in a lane:** the chip reads "Not applicable in {lane}", never needs attention, keeps the value, and leaves the plan editable but collapsed.
 
 The card's hover peek and phone sheet have a **Dimensions** row: the count, up to two lines naming what needs attention, then "and N more open".
