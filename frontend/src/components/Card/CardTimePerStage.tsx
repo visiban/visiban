@@ -178,7 +178,7 @@ function VisitRow({ visit: v, userPrefs, showLane, archived }: { visit: StageVis
         {v.restored && <p>Restored from archive</p>}
         <p>{dates}</p>
         {showLane && !laneChange && v.lane && <p>Lane: {v.lane}</p>}
-        {v.repeat && <p>Visit {v.repeat.n} of {v.repeat.of}, {daysLabel(v.repeat.totalMs)} in total</p>}
+        {v.repeat && <p>Visit {v.repeat.n} of {v.repeat.of}{v.repeat.totalMs !== null && `, ${daysLabel(v.repeat.totalMs)} in total`}</p>}
         {v.blocked.map((b) => (
           <p key={b.from} className="flex items-start gap-1">
             <BlockedFilledIcon className="mt-0.5 h-3 w-3 shrink-0 text-danger" />

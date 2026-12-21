@@ -32,7 +32,7 @@ export interface StageVisit {
   /** The card came back from the archive into this visit. */
   restored: boolean;
   /** Set on the first row of a run when the card has been in this column more than once. */
-  repeat: { n: number; of: number; totalMs: number } | null;
+  repeat: { n: number; of: number; totalMs: number | null } | null;
   blocked: BlockedPart[];
 }
 
@@ -48,13 +48,14 @@ const time = (iso: string) => new Date(iso).getTime();
  */
 export function buildStageVisits(history: CardStageHistory, columns: Column[], now: number): StageVisit[] {
   const { segments } = history;
-  const runs = new Map<string, { of: number; totalMs: number }>();
+  // totalMs is null once any stay in the column is unmeasured: a partial sum would read as the total.
+  const runs = new Map<string, { of: number; totalMs: number | null }>();
   const lengths = segments.map((s) =>
     s.measured && s.entered_at !== null ? Math.max(0, (s.left_at !== null ? time(s.left_at) : now) - time(s.entered_at)) : null);
   const startsRun = segments.map((s, i) => i === 0 || columnKey(segments[i - 1]) !== columnKey(s));
   segments.forEach((s, i) => {
     const run = runs.get(columnKey(s)) ?? { of: 0, totalMs: 0 };
-    runs.set(columnKey(s), { of: run.of + (startsRun[i] ? 1 : 0), totalMs: run.totalMs + (lengths[i] ?? 0) });
+    runs.set(columnKey(s), { of: run.of + (startsRun[i] ? 1 : 0), totalMs: run.totalMs === null || lengths[i] === null ? null : run.totalMs + lengths[i] });
   });
 
   const seen = new Map<string, number>();
@@ -82,14 +83,14 @@ export function buildStageVisits(history: CardStageHistory, columns: Column[], n
       // Touching the last visit in the same column and lane: a restore with no archive on record.
       restored: gap || (sameColumn && touching && !otherLane),
       repeat: startsRun[i] && run.of > 1 ? { n: seen.get(key)!, of: run.of, totalMs: run.totalMs } : null,
-      blocked: s.left_at === null && !last ? [] : blockedParts(history, s, previous, now),
+      blocked: s.left_at === null && !last ? [] : blockedParts(history, s, segments.slice(0, i), now),
     };
   });
 }
 
-/** The card's blocked time inside one visit. A visit with no entry time starts no earlier than the last one's end. */
-function blockedParts(history: CardStageHistory, s: CardStageSegment, previous: CardStageSegment | undefined, now: number): BlockedPart[] {
-  const since = s.entered_at ?? previous?.left_at ?? null;
+/** The card's blocked time inside one visit. A visit with no entry time starts no earlier than the last time known before it. */
+function blockedParts(history: CardStageHistory, s: CardStageSegment, earlier: CardStageSegment[], now: number): BlockedPart[] {
+  const since = s.entered_at ?? earlier.flatMap((e) => [e.entered_at, e.left_at]).filter((t) => t !== null).at(-1) ?? null;
   const start = since !== null ? time(since) : -Infinity;
   const end = s.left_at !== null ? time(s.left_at) : now;
   const length = end - start;

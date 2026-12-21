@@ -108,6 +108,20 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(strips.map((s) => [s.style.left, s.style.width])).toEqual([['25%', '25%'], ['75%', '25%']])
   })
 
+  it('lists a block once when the current stay and the one before it have no known times', async () => {
+    const unknown = { measured: false }
+    await show(history([seg(1, 0, 10), seg(2, 10, null, unknown), seg(3, null, null, unknown)], [[5, 8]]))
+    expect(screen.getAllByText(/blocked/i)).toHaveLength(1)
+    expect(within(screen.getAllByTestId('time-per-stage-visit')[0]).getByText(/blocked/i)).toBeInTheDocument()
+  })
+
+  it('gives no repeat total when a stay in that column is unmeasured', async () => {
+    await show(history([seg(2, 0, 3, { measured: false }), seg(1, 3, 4), seg(2, 4, null)]))
+    expect(screen.getByText('Visit 1 of 2')).toBeInTheDocument()
+    expect(screen.getByText('Visit 2 of 2')).toBeInTheDocument()
+    expect(screen.queryByText(/in total/)).not.toBeInTheDocument()
+  })
+
   it('draws no blocked strip for a card that was never blocked', async () => {
     await show(history([seg(2, 0, null)]))
     expect(segments()[0].children).toHaveLength(1)
