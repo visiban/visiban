@@ -12,7 +12,7 @@ vi.mock('../api/client', () => ({
 import client from '../api/client'
 import {
   createCard, updateCard, deleteCard, moveCard,
-  getCardMovements, getCardComments, addCardComment, deleteComment,
+  getCardStageHistory, getCardComments, addCardComment, deleteComment,
   getCardActivities, getCardAttachments, uploadCardAttachment,
   deleteCardAttachment, getChecklist, addChecklistItem,
   updateChecklistItem, deleteChecklistItem,
@@ -86,12 +86,12 @@ describe('cards API', () => {
     expect(result).toEqual(response)
   })
 
-  it('getCardMovements fetches movements', async () => {
-    const movements = [{ id: 1 }]
-    mockClient.get.mockResolvedValue({ data: movements })
-    const result = await getCardMovements(5, 1)
-    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/5/cards/1/movements/')
-    expect(result).toEqual(movements)
+  it('getCardStageHistory fetches the stays per stage (#1388)', async () => {
+    const history = { segments: [], blocked_spans: [] }
+    mockClient.get.mockResolvedValue({ data: history })
+    const result = await getCardStageHistory(5, 1)
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/5/cards/1/stage-history/')
+    expect(result).toEqual(history)
   })
 
   it('getCardComments fetches comments', async () => {

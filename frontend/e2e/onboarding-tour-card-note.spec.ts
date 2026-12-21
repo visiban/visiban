@@ -22,6 +22,7 @@ async function setUp(page: Page, role: 'member' | 'viewer' = 'member') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) })
     }
     if (url.pathname.endsWith(`/cards/${CARD.id}/`)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CARD) })
+    if (url.pathname.endsWith('/stage-history/')) return route.fallback()
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
   })
   return completions

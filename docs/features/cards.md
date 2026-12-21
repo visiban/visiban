@@ -174,7 +174,15 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 
 **Section chips <span class="vb-version" title="Added in 1.3">1.3+</span>:** on a **Card** tab taller than the panel, a chip row stays at the top of the body (a card that fits has none): **About**, **Progress** (checklist done and total), **Links and files** (item count) and **Connected** (relation count). Click a chip to scroll to its section, opening it if collapsed; the section you are reading is highlighted. The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last. A loading count shows no number. A section with nothing in it has no chip (see below).
 
-**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** shows how long the card has spent in each column, as one bar split by column and a list of days, the current column in bold. A card with no recorded moves counts from its creation. It updates when the card moves, including a move by someone else. If it fails to load it says so, with **Retry**. The move-by-move history is on the **Comments and history** tab.
+**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion. The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column.
+
+- **Lanes:** a move to another swimlane in the same column is its own line, **Lane change: East to West**, marked on the bar by a thin line instead of a gap.
+- **Blocked time:** each block is listed under the stay it happened in, and drawn in red under the bar.
+- **Archived cards** stop at the date they were archived. A restored card starts a new line, **Restored from archive**; the time in the archive is not counted.
+- **Not measured** means the card's history does not say how long that stay was, for example after a change made in the Django admin.
+- A card with no recorded moves counts from its creation. A card with more than eight stays shows the latest eight, with a button for the earlier ones.
+
+It updates when the card moves, is archived or is blocked, including by someone else. If it fails to load it says so, with **Retry**. Who made each move is on the **Comments and history** tab.
 
 Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
 

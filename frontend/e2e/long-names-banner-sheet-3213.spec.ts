@@ -78,11 +78,37 @@ for (const width of [320, 390, 768]) {
     expect(close.y + close.height / 2, 'Close on the back link row').toBeGreaterThanOrEqual(backBox.y - 1)
     expect(close.y + close.height / 2, 'Close on the back link row').toBeLessThanOrEqual(backBox.y + backBox.height + 1)
     // The back link keeps vertical room around a title that wraps to many lines (no text against the box edge).
+    // #3219: the title takes two lines at rest, however long it is, and all of its lines while the link has keyboard focus.
+    const line = await back.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    expect(backBox.height, 'back link height at rest').toBeLessThanOrEqual(Math.max(44, 2 * line + 8) + 1)
+    await page.keyboard.press('Shift+Tab')
+    await back.focus()
+    expect((await back.boundingBox())!.height, 'back link height with keyboard focus').toBeGreaterThan(backBox.height + line)
+    await expectContained(back, sheet, 'focused back link')
     const pad = await back.evaluate((el) => parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom))
     expect(pad).toBeGreaterThanOrEqual(8)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 }
+
+// #3219: on touch there is no focus to reveal the clipped back link, so the full parent title must be on the sheet itself.
+test('the Parent row shows the whole parent title when the back link clips it at 390px (#3219)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await routeAuth(page)
+  // A child board: only a card that is not itself on a parent board has a Parent row.
+  await routeBoard(page, { ...BOARD, cards_can_have_children: false, cards: [{ ...CHILD, children_rollup: undefined }] } as unknown as typeof BOARD_FULL)
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.goto(`/boards/${BOARD_FULL.id}?card=${CHILD.id}&from_parent=${PARENT.id}`)
+  const sheet = page.getByRole('dialog').first()
+  const back = page.getByTestId('back-to-parent')
+  await expect(back).toBeVisible({ timeout: 10_000 })
+  const clipped = await back.locator('span').last().evaluate((el) => el.scrollHeight - el.clientHeight)
+  expect(clipped, 'the back link clips this title').toBeGreaterThan(1)
+  const full = sheet.getByRole('tabpanel').getByRole('link', { name: PARENT.title })
+  await expect(full).toBeVisible()
+  expect(await full.evaluate((el) => el.scrollHeight - el.clientHeight), 'the Parent row does not clip').toBeLessThanOrEqual(1)
+})
 
 // Tablet touch (#3213 item 2): a coarse pointer gets a 44px back link, parent chip and breadcrumb buttons at 768px,
 // not only on the phone sheet. Short names and the default singular keep each control on one line (about 24-28px

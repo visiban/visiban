@@ -835,6 +835,61 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 ### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
 Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). Since 1.3 (#1831) each record also carries `card_deleted`: a boolean, never null, `true` when the card was hard-deleted. `card_uid` and `card_title` are then the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. Additive, and covered by the 1.0 compatibility promise. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
+### `GET /api/v1/boards/{board_id}/cards/{id}/stage-history/`
+*Added in 1.3* (#1388). Every stay of the card in a column, oldest first, split where its swimlane changed, plus the times it was manually blocked. **Minimum role: any board member (viewer and above).** No query parameters; not paginated. Archived cards are included.
+
+Stays come from the same history replay as the board's [flow metrics](../features/flow-metrics.md). The figures can differ: this endpoint also lists a stay the movement log has no row for (before the first recorded move, or a current column nothing records the card entering), and it does not start a [planned child](../features/child-cards.md#planned-children)'s time at its release.
+
+```json
+{
+  "segments": [
+    {
+      "column_uid": "9f2c4a7b1d3e8c05",
+      "column_name": "In Progress",
+      "swimlane_id": 1,
+      "swimlane_name": "Acme Corp",
+      "entered_at": "2026-04-02T09:00:00Z",
+      "left_at": "2026-04-10T14:22:00Z",
+      "measured": true
+    },
+    {
+      "column_uid": "4b7e1a9c2f6d0853",
+      "column_name": "Review",
+      "swimlane_id": 1,
+      "swimlane_name": "Acme Corp",
+      "entered_at": "2026-04-10T14:22:00Z",
+      "left_at": null,
+      "measured": true
+    }
+  ],
+  "blocked_spans": [
+    { "started_at": "2026-04-11T08:00:00Z", "ended_at": null }
+  ]
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `segments[].column_uid` | string \| `null` | `null` once the column is deleted (`column_name` keeps its last name) or when the record names no column (`column_name` is `""`) |
+| `segments[].column_name` | string | The current name, or the last recorded one of a deleted column; `""` when unknown |
+| `segments[].swimlane_id` | integer \| `null` | `null` when the swimlane was deleted (`swimlane_name` keeps its name) or when the history does not say which lane it was (`swimlane_name` is `""`) |
+| `segments[].swimlane_name` | string | The current name, or the recorded one of a deleted swimlane; `""` when unknown |
+| `segments[].entered_at` | string \| `null` | `null` only on a current stay with no recorded entry: the card was moved or restored without a movement record (a direct database or Django admin edit). `left_at` is then also `null` and `measured` is `false` |
+| `segments[].left_at` | string \| `null` | `null` while the card is still there. After an unrecorded move, the earlier stay is also left `null`, with `measured` `false`: the card is in the column of the **last** segment. An archived card's last stay ends when it was archived; time in the archive belongs to no segment |
+| `segments[].measured` | boolean | `false` when the history does not say how long the stay was. Do not compute a duration from it |
+| `blocked_spans[].started_at` | string | Manual blocks only, not [blocks relations](#relations-since-12). The reasons are in `blocks/` |
+| `blocked_spans[].ended_at` | string \| `null` | `null` while the card is still blocked. On an archived card an open block ends at the archive |
+
+A card with no recorded moves has one segment, from its `created_at`. Two segments in the same column, where one's `left_at` equals the next one's `entered_at` and the swimlane differs, are a lane change, not a return.
+
+**Errors:** `401` without authentication. `404` for a board you cannot open, a card that is not on it, or a deleted card. `422` when the card has more movements than the server's `ANALYTICS_MAX_MOVEMENTS`:
+
+```json
+{ "code": "analytics_too_large", "detail": "This board has more history than this server is set up to analyze in one request. Ask your administrator to raise the server's analytics limit." }
+```
+
+Reading a history that large can also hit `ANALYTICS_MAX_SECONDS` (`503` `analytics_timeout`). This endpoint takes no analytics slot, so it never answers `analytics_busy`. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
+
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
 Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`; and, since 1.3 (#3020), `block_category_changed` carries the old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
 
