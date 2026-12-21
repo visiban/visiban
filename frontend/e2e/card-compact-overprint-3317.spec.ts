@@ -33,13 +33,13 @@ const FIELDS = [
 ]
 type Page = import('@playwright/test').Page
 
-async function openCompact(page: Page, opts: { width: number; height?: number; density?: string; columns?: number; cards?: Record<string, unknown>[] }) {
+async function openCompact(page: Page, opts: { width: number; height?: number; density?: string; columns?: number; cards?: Record<string, unknown>[]; reassign?: boolean }) {
   await page.setViewportSize({ width: opts.width, height: opts.height ?? 900 })
   await page.addInitScript(() => localStorage.setItem('user:prefs:card-layout', 'compact'))
   await routeAuth(page)
   const cards = opts.cards ?? [DEAL]
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
-    route.fulfill({ json: { board: BOARD_FULL.id, count: cards.length, cards: cards.map((c) => ({ card_id: c.id, reason: 'no_access' })) } }))
+    route.fulfill({ json: { board: BOARD_FULL.id, count: opts.reassign === false ? 0 : cards.length, cards: (opts.reassign === false ? [] : cards).map((c) => ({ card_id: c.id, reason: 'no_access' })) } }))
   const extraCount = Math.max(0, (opts.columns ?? BOARD_FULL.columns.length) - BOARD_FULL.columns.length)
   const extra = Array.from({ length: extraCount }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
   const columns = opts.columns && opts.columns < BOARD_FULL.columns.length ? BOARD_FULL.columns.slice(0, opts.columns) : [...BOARD_FULL.columns, ...extra]
@@ -55,8 +55,10 @@ async function setWidth(card: import('@playwright/test').Locator, w: number) {
 // The title's floor yields only to the flag, ⇄ and owner (about 70 px with gaps) and the row's padding (18 px; touch 64 more).
 const floorAt = (w: number, floor: number, touch: boolean) => Math.max(0, Math.min(floor, w - 18 - (touch ? 64 : 0) - 70))
 const CASES = [
-  ...[108, 168, 248, 280, 357].map((w) => ({ density: 'standard', w, floor: 120, height: 30 })),
+  ...[108, 168, 248, 280, 320, 357].map((w) => ({ density: 'standard', w, floor: 120, height: 30 })),
   ...[192, 214, 236].map((w) => ({ density: 'dense', w, floor: 104, height: 26 })),
+  // Comfortable's row is 36 px tall (it was never asserted before).
+  ...[320, 357].map((w) => ({ density: 'comfortable', w, floor: 120, height: 36 })),
 ]
 
 for (const touch of [false, true]) {
@@ -64,6 +66,7 @@ for (const touch of [false, true]) {
     if (touch) test.use({ hasTouch: true, isMobile: true })
     // On touch the row reserves pl-5 and pr-11, so a 108 px card's 26 px content box cannot hold the flag, ⇄ and
     // owner at all; touch adds 4rem to every minimum card width, so only a sub-column could be that narrow there.
+    // Touch at 108 px is deferred, see the follow-up issue.
     for (const c of CASES.filter((x) => !touch || x.w >= 168)) {
       test(`${c.density} ${c.w} px: one line, no overlap, owner last and inside, title floor`, async ({ page }) => {
         await openCompact(page, { width: 1440, density: c.density })
@@ -75,11 +78,28 @@ for (const touch of [false, true]) {
         // The glyph, ⇄ and owner never drop.
         expect(res.shown).toEqual(expect.arrayContaining(['card-compact-signal-glyph', 'card-compact-title', 'card-owner']))
         expect(res.shown.some((id) => id === 'card-needs-reassignment' || id === 'card-reassign-short-form')).toBe(true)
-        if (res.hiddenValue && c.w - (touch ? 64 : 0) >= 226) expect(res.more).toBe(true)
+        // +N must show once a value is hidden and the row can hold it beside the floor, the never-dropping flag, ⇄ and owner
+        // (the planner's numbers: floor + 70 + the 22 px `+N` and its gap) inside the card's padding (18, touch 64 more).
+        if (res.hiddenValue && c.w - 18 - (touch ? 64 : 0) >= c.floor + 70 + 22) expect(res.more).toBe(true)
         if (touch) expect(res.cardHeight).toBeGreaterThanOrEqual(46)
         else expect(Math.round(res.cardHeight)).toBe(c.height)
       })
     }
+  })
+}
+
+// Owner decision 1: from 320 px a card with at most one signal keeps two values (the word gives way first).
+for (const density of ['standard', 'dense'] as const) {
+  test(`${density} 320 px, one signal (Overdue only): two value chips stay visible`, async ({ page }) => {
+    const ONE = { ...DEAL, is_stale: false, last_moved_at: new Date().toISOString(), updated_at: new Date().toISOString() }
+    await openCompact(page, { width: 1440, density, cards: [ONE], reassign: false })
+    const card = page.locator(`[data-card-id="${DEAL.id}"]`)
+    await expect(card.getByTestId('card-compact-row')).toBeVisible({ timeout: 10_000 })
+    await setWidth(card, 320)
+    const res = await card.getByTestId('card-compact-row').evaluate(measureCompact, 0)
+    expect(res.issues).toEqual([])
+    expect(res.shown).toEqual(expect.arrayContaining(['card-compact-signal-glyph', 'card-compact-v1', 'card-compact-v2']))
+    expect(res.shown).not.toContain('card-compact-signal-word')
   })
 }
 

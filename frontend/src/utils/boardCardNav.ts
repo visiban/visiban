@@ -12,8 +12,9 @@ import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "./stages";
  * hidden or collapsed lanes have no face on the board, so no key lands on them. Inside a
  * cell, cards are in `position` order (the order the cell renders them).
  *
- * Each cell lays its cards out `across` to a row: 1 in the standard layout, 2 in the compact
- * layout (BoardCell's `grid-cols-2`, in every stack, sub-columns included). The keys follow
+ * Each cell lays its cards out `across` to a row: 1 in the standard layout, and in the compact
+ * layout as many as the cell's grid has tracks at the density's card width (`compactGrid.ts`; each cell and each
+ * sub-column counts its own). The keys follow
  * what is on screen:
  * - ↑ / ↓: the card above or below in the same stack, crossing into the same stack of the
  *   previous or next drawn lane (at the same place in its row). They never change column, so

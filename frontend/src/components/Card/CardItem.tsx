@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
 import { staleClock, staleWhyText } from "../../utils/staleClock";
-import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort } from "../../utils/staleness";
+import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort, staleCueLabel } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
@@ -17,7 +17,7 @@ import {
 import Avatar from "../Common/Avatar";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
 import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
-import AgingCue, { cueLabel } from "./AgingCue";
+import AgingCue from "./AgingCue";
 import CardCompactRow, { type CompactSignal, type CompactValue } from "./CardCompactRow";
 import { NEEDS_REASSIGNMENT_LABEL, needsReassignmentReasonText, useNeedsReassignment } from "../Board/needsReassignment";
 import UrgencyGlyph from "./UrgencyGlyph";
@@ -1368,7 +1368,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     ? { glyph: <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : "due-soon-flag"} />, word: status.shortText, toneClass: statusToneClass, sr: status.text }
     // The stale meter (and its hollow warning rung, #1863); the word ("41d") only once the card is stale.
     : aging.stage !== "none"
-    ? { glyph: <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />, word: aging.stage === "warning" ? "" : `${aging.idleDays}d`, toneClass: staleBadgeToneClass(aging.stage), sr: cueLabel(aging.stage, aging.idleDays, staleColumn?.name) }
+    ? { glyph: <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />, word: aging.stage === "warning" ? "" : `${aging.idleDays}d`, toneClass: staleBadgeToneClass(aging.stage), sr: staleCueLabel(aging.stage !== "warning", aging.idleDays, staleColumn?.name) }
     : planned
     ? { glyph: null, word: planned.shortText, toneClass: planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary", sr: planned.text }
     : null;
@@ -1386,8 +1386,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       const node = !valid ? null
         : def.field_type === "number" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{formatNumberCompact(entry.value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })}</span>
         : def.field_type === "dropdown" ? (choice
-          ? <ChoiceBadge colorKey={choice} className="shrink-0 whitespace-nowrap">{entry.value}</ChoiceBadge>
-          : <span className="rounded border border-line px-1.5 py-0.5 text-xs text-fg-secondary">{entry.value}</span>)
+          ? <ChoiceBadge colorKey={choice} className="shrink-0 whitespace-nowrap !py-0 leading-4">{entry.value}</ChoiceBadge>
+          : <span className="rounded border border-line px-1.5 py-0 text-xs leading-4 text-fg-secondary">{entry.value}</span>)
         : def.field_type === "date" ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{new Date(`${entry.value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
         : null;
       if (node && compactValues.length < 2) compactValues.push({ key: `f${def.id}`, node, sr: pinnedChipText(def) });
@@ -1410,6 +1410,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     }
     if (moreLabels.length > 0) { compactExtras.push(`Labels: ${moreLabels.join(", ")}`); compactExtrasCount += moreLabels.length; }
   }
+  // Weight (#3316 drew it on the old compact row) has no slot: it is one more on-card item, counted in `+N` and spoken
+  // after the values.
+  if (compact && showWeight) { compactExtras.push(`Weight: ${card.weight}`); compactExtrasCount += 1; }
+  // Signals for the two-values guarantee: blocked, overdue or due soon, stale (the aging meter) and needs reassignment.
+  // A planned child's word is not one. Archived cards carry none.
+  const compactSignalCount = !compact ? 0
+    : (card.archived_at ? 0 : (isCardBlocked(card) ? 1 : 0) + (status && (status.kind === "overdue" || status.kind === "due-soon") ? 1 : 0) + (aging.stage !== "none" ? 1 : 0))
+      + (reassignReason ? 1 : 0);
   const ownerName = card.assignee ? card.assignee.display_name || card.assignee.username : "";
   const compactOwner = card.assignee ? (
     // #3317 (owner decision 4): the 18 px avatar, as in the Expanded footer; its words are the sr-only twin.
@@ -1664,6 +1672,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             values={compactValues}
             extras={compactExtras}
             extrasCount={compactExtrasCount}
+            signalCount={compactSignalCount}
             owner={compactOwner}
           />
         ) : (

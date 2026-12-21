@@ -45,6 +45,8 @@ export interface CardCompactRowProps {
   /** What `+N` always stands for (beyond value 2, or never drawn), in full. */
   extras: string[];
   extrasCount: number;
+  /** Signals on the card (overdue, due soon, stale, blocked, needs reassignment): at most one keeps two values from 320 px. */
+  signalCount: number;
   owner: React.ReactNode;
   /** The drag source (#3317 state matrix): a dashed slot that shows only the title; the overlay copy carries the rest. */
   dragSource?: boolean;
@@ -72,7 +74,7 @@ const ITEM = "shrink-0 whitespace-nowrap";
 const DROPPED = "order-[10]";
 const GAP_PX = 6;
 
-export default function CardCompactRow({ title, untitled, archived, dense, selectionPad, signal, alsoSr, reassign, values, extras, extrasCount, owner, dragSource = false }: CardCompactRowProps) {
+export default function CardCompactRow({ title, untitled, archived, dense, selectionPad, signal, alsoSr, reassign, values, extras, extrasCount, signalCount, owner, dragSource = false }: CardCompactRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const coarse = useCoarsePointer();
   const [v1, v2] = values;
@@ -83,7 +85,8 @@ export default function CardCompactRow({ title, untitled, archived, dense, selec
     titleFloorPx: dense ? 104 : 120,
     gapPx: GAP_PX,
     alwaysHidden: extrasCount,
-    signature: [title, signal?.word ?? "", reassign ? 1 : 0, ...values.map((v) => v.key), extrasCount, dense ? 1 : 0, selectionPad].join("|"),
+    signalCount,
+    signature: [title, signal?.word ?? "", reassign ? 1 : 0, ...values.map((v) => v.key), extrasCount, signalCount, dense ? 1 : 0, selectionPad].join("|"),
   });
   // Before the first plan (and in jsdom, where nothing is laid out): draw everything, Reassign in its word form.
   const shown = (id: RowDropId) => (plan ? plan.shown.includes(id) : id !== "more" || extrasCount > 0);

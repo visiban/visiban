@@ -82,3 +82,49 @@ describe('planRowDrop (#3317)', () => {
     expect(samePlan(null, null)).toBe(true)
   })
 })
+
+// Owner decision 1: from 320 px, a card with at most one signal keeps two values; the signal WORD drops first.
+describe('planRowDrop two-values guarantee (#3317)', () => {
+  const plain = (cardPx: number, o: { signalCount: number; word?: boolean; reassign?: boolean; touch?: boolean; more?: boolean }) => planRowDrop({
+    items: [
+      ...(o.word ? [{ id: 'signalWord' as const, width: 48 }] : []),
+      ...(o.reassign ? [{ id: 'reassign' as const, width: 74, shortWidth: 18 }] : []),
+      { id: 'v1', width: 36 }, { id: 'v2', width: 56 }, { id: 'more', width: 16 },
+    ],
+    fixed: o.word ? [12, 18] : o.reassign ? [18] : [18],
+    available: cardPx - 18 - (o.touch ? 64 : 0),
+    gap: 6, titleFloor: 120, order: o.touch ? TOUCH_ORDER : MOUSE_ORDER,
+    alwaysHidden: o.more ? 2 : 0, signalCount: o.signalCount, cardWidth: cardPx,
+  })
+
+  it('an Overdue-only card at 320 px drops the word and keeps both values (+N carries the rest)', () => {
+    const plan = plain(320, { signalCount: 1, word: true, more: true })
+    expect(plan.shown).toEqual(['v1', 'v2', 'more'])
+    expect(plan.hiddenValueCount).toBe(2)
+  })
+  it('the same card at 357 px with extras still shows both values', () => {
+    expect(plain(357, { signalCount: 1, word: true, more: true }).shown).toEqual(expect.arrayContaining(['v1', 'v2']))
+  })
+  it('a Reassign-only card at 320 px keeps both values (its word falls back to the short form first)', () => {
+    const plan = plain(320, { signalCount: 1, reassign: true, more: true })
+    expect(plan.shown).toEqual(expect.arrayContaining(['v1', 'v2']))
+  })
+  it('a plain card with 2+ values keeps two at 320 px', () => {
+    expect(plain(320, { signalCount: 0, more: true }).shown).toEqual(['v1', 'v2', 'more'])
+  })
+  it('at 319 px the guarantee is off: value 2 drops into +N, counted', () => {
+    const plan = plain(319, { signalCount: 1, word: true, more: true })
+    expect(plan.shown).not.toContain('v2')
+    expect(plan.hiddenValueCount).toBe(3)
+  })
+  it('two signals: the guarantee does not apply (the deal at 340 px keeps one value)', () => {
+    expect(deal(340)).toEqual({ shown: ['signalWord', 'reassign', 'v1', 'more'], short: true, hiddenValueCount: 3 })
+    const two = planRowDrop({ items: [{ id: 'signalWord', width: 48 }, { id: 'v1', width: 36 }, { id: 'v2', width: 56 }], fixed: [12, 18], available: 270, gap: 6, titleFloor: 120, order: MOUSE_ORDER, signalCount: 2, cardWidth: 320 })
+    expect(two.shown).not.toContain('v2')
+  })
+  it('touch keeps its order: the Reassign word outranks values, the signal word still drops first', () => {
+    const plan = plain(390, { signalCount: 1, reassign: true, touch: true, more: true })
+    expect(plan.shown).toContain('reassign')
+    expect(plan.short).toBe(false)
+  })
+})

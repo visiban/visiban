@@ -6,6 +6,7 @@ import CardItem from '../components/Card/CardItem'
 import Avatar from '../components/Common/Avatar'
 import { NeedsReassignmentContext } from '../components/Board/needsReassignment'
 import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
+import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import type { Card, CustomFieldDefinition } from '../types'
 
 // #3317: the Compact row. jsdom has no layout, so the layout tests stub widths by `data-drop-id`.
@@ -229,6 +230,76 @@ describe('Compact row drop plan in the component (#3317)', () => {
     renderDeal(fullDeal())
     expect(dropped('card-needs-reassignment')).toBe(false)
     expect(dropped('card-compact-v1')).toBe(true)
+  })
+
+  // Owner decision 1: from 320 px a card with at most one signal keeps two values; below that `+N` spells them out.
+  // The card is the row plus 18 px, so a 320 px card has a 302 px row.
+  const twoValues = (extra: Partial<Card> = {}) => makeCard({
+    labels: LABELS.slice(0, 2), last_moved_at: new Date().toISOString(),
+    ...extra,
+  })
+  const hidden = (id: string) => screen.getByTestId(id).className.includes('order-[10]')
+
+  it('320 px, Overdue only: the word drops, both values stay', () => {
+    stubPointer(false)
+    ROW_W = 302
+    render(<CardItem card={twoValues({ due_date: PAST })} compact density="standard" customFieldDefinitions={DEFS} />)
+    expect(hidden('card-compact-signal-word')).toBe(true)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+    expect(screen.getByTestId('card-compact-signal-glyph')).toBeInTheDocument()
+  })
+
+  it('320 px, Reassign only: both values stay', () => {
+    stubPointer(false)
+    ROW_W = 302
+    const card = twoValues()
+    render(<NeedsReassignmentContext.Provider value={new Map([[card.id, 'no_access' as const]])}><CardItem card={card} compact density="standard" customFieldDefinitions={DEFS} /></NeedsReassignmentContext.Provider>)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+  })
+
+  it('320 px, a plain card with two values and extras: both values stay', () => {
+    stubPointer(false)
+    ROW_W = 302
+    render(<CardItem card={twoValues({ labels: LABELS })} compact density="standard" customFieldDefinitions={DEFS} />)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+    expect(screen.getByTestId('card-compact-more')).toHaveTextContent('+1')
+  })
+
+  it('357 px with extras, Overdue only: both values stay', () => {
+    stubPointer(false)
+    ROW_W = 339
+    render(<CardItem card={twoValues({ due_date: PAST, labels: LABELS })} compact density="standard" customFieldDefinitions={DEFS} />)
+    expect(hidden('card-compact-v1')).toBe(false)
+    expect(hidden('card-compact-v2')).toBe(false)
+  })
+
+  it('319 px: the fallback is +N, with the dropped value spelled out in its title and sr-only text', () => {
+    stubPointer(false)
+    ROW_W = 301
+    const { container } = render(<CardItem card={twoValues({ due_date: PAST })} compact density="standard" customFieldDefinitions={DEFS} />)
+    expect(hidden('card-compact-v2')).toBe(true)
+    expect(screen.getByTestId('card-compact-more')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-compact-more').getAttribute('title')).toContain('Label: Renewal')
+    expect(container.textContent).toContain('Label: Renewal')
+  })
+
+  it('weight (#3316 drew it on the old row) has no slot: it is in +N, its title and the accessible name after the values', () => {
+    stubPointer(false)
+    ROW_W = 600
+    render(
+      <WeightLimitActiveContext.Provider value={true}>
+        <CardItem card={twoValues({ weight: 3, labels: LABELS.slice(0, 1) })} compact density="standard" customFieldDefinitions={DEFS} />
+      </WeightLimitActiveContext.Provider>,
+    )
+    expect(screen.queryByTestId('card-weight')).toBeNull()
+    expect(screen.getByTestId('card-compact-more')).toHaveTextContent('+1')
+    expect(screen.getByTestId('card-compact-more').getAttribute('title')).toContain('Weight: 3')
+    const name = computeAccessibleName(screen.getByRole('group')).replace(/\s+,/g, ',')
+    expect(name.indexOf('Weight: 3')).toBeGreaterThan(name.indexOf('Label: Enterprise'))
+    expect(name.indexOf('Weight: 3')).toBeLessThan(name.indexOf('Assigned to'))
   })
 
   it('one shared ResizeObserver for N cards, and at most one plan commit per card per resize', () => {

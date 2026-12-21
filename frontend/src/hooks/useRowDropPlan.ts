@@ -11,9 +11,12 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
  * Items are found by `data-drop-id` (droppable; Reassign's short form is `data-drop-id="reassign-short"`) and
  * `data-drop-fixed` (never drops). `signature` is anything that changes what the row holds (text, density, pointer).
  */
+/** The card's own padding around the row (9 px a side): the card is the row plus this. */
+const CARD_ROW_INSET = 18;
+
 export function useRowDropPlan(
   rowRef: React.RefObject<HTMLElement | null>,
-  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signature }: { enabled: boolean; order: readonly RowDropId[]; titleFloorPx: number; gapPx: number; alwaysHidden: number; signature: string },
+  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, signature }: { enabled: boolean; order: readonly RowDropId[]; titleFloorPx: number; gapPx: number; alwaysHidden: number; signalCount: number; signature: string },
 ): RowDropPlan | null {
   const [plan, setPlan] = useState<RowDropPlan | null>(null);
   const planRef = useRef<RowDropPlan | null>(null);
@@ -40,12 +43,12 @@ export function useRowDropPlan(
       if (!widths.has(id)) continue;
       items.push(id === "reassign" ? { id, width: widths.get(id)!, shortWidth: widths.get("reassign-short") } : { id, width: widths.get(id)! });
     }
-    const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden });
+    const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden, signalCount, cardWidth: rowPx + CARD_ROW_INSET });
     if (!samePlan(planRef.current, next)) {
       planRef.current = next;
       setPlan(next);
     }
-  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden]);
+  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount]);
   // `signature` stands for the row's content, which `measure` reads from the DOM: a change re-measures.
   useLayoutEffect(measure, [measure, signature]);
   useSharedResizeObserver(rowRef, measure, enabled);

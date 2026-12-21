@@ -33,6 +33,10 @@ export interface RowDropInput {
   order: readonly RowDropId[];
   /** Values that are hidden whatever the width (beyond value 2, or never drawn, like a text field). */
   alwaysHidden?: number;
+  /** Signals on the card (overdue, due soon, stale, blocked, needs reassignment). */
+  signalCount?: number;
+  /** The card's width, in px: the two-values guarantee applies from `GUARANTEE_CARD_WIDTH`. */
+  cardWidth?: number;
 }
 
 export interface RowDropPlan {
@@ -51,7 +55,20 @@ export const MOUSE_ORDER: readonly RowDropId[] = ["v2", "reassign", "signalWord"
 /** Coarse pointer: the Reassign word outranks the values (a bare `⇄` is unexplained on touch). */
 export const TOUCH_ORDER: readonly RowDropId[] = ["v2", "signalWord", "v1", "reassign", "more"];
 
-export function planRowDrop({ items, fixed = [], available, gap, titleFloor, order, alwaysHidden = 0 }: RowDropInput): RowDropPlan {
+/** Owner decision 1: from this card width, a card with at most one signal keeps both values. */
+export const GUARANTEE_CARD_WIDTH = 320;
+/** The guarantee's orders: the signal WORD drops first (its glyph never drops), then the rest as above. */
+export const GUARANTEED_MOUSE_ORDER: readonly RowDropId[] = ["signalWord", "reassign", "v2", "v1", "more"];
+export const GUARANTEED_TOUCH_ORDER: readonly RowDropId[] = ["signalWord", "v2", "v1", "reassign", "more"];
+
+function guaranteedOrder(order: readonly RowDropId[]): readonly RowDropId[] {
+  if (order === MOUSE_ORDER) return GUARANTEED_MOUSE_ORDER;
+  if (order === TOUCH_ORDER) return GUARANTEED_TOUCH_ORDER;
+  return ["signalWord", ...order.filter((id) => id !== "signalWord")];
+}
+
+export function planRowDrop({ items, fixed = [], available, gap, titleFloor, order: baseOrder, alwaysHidden = 0, signalCount, cardWidth }: RowDropInput): RowDropPlan {
+  const order = signalCount !== undefined && signalCount <= 1 && cardWidth !== undefined && cardWidth >= GUARANTEE_CARD_WIDTH ? guaranteedOrder(baseOrder) : baseOrder;
   const byId = new Map(items.map((i) => [i.id, i]));
   const shown = new Set<RowDropId>(items.filter((i) => i.id !== "more").map((i) => i.id));
   let short = false;
