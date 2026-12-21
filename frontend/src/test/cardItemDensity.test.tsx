@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSections'
 import { WeightLimitActiveContext } from '../components/Board/cardSections'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
 import type { Card } from '../types'
@@ -307,6 +307,144 @@ describe('CardItem — card_density (#961)', () => {
       expect(screen.queryByTitle('1/3 checklist items')).toBeNull()
       expect(container.querySelector('[title="Recently moved"]')).toBeNull()
       expect(screen.queryByTitle(`Due ${FAR}`)).toBeNull()
+    })
+
+    // #3314: jsdom has no layout, so the geometry is e2e/card-dense-overprint-3314.spec.ts; this pins the classes that make it hold.
+    it('Dense one-row face: metadata items drop whole (nowrap, no shrink), the title keeps a minimum, the owner stays in the shrinkable wrapper (#3314)', () => {
+      const { container } = render(
+        <CardItem card={makeCard({ due_date: FIVE_DAYS_AGO, weight: 5 })} density="dense" />,
+      )
+      const row = container.querySelector('[data-testid="card-dense-row"]') as HTMLElement
+      const meta = row.querySelector('[data-testid="card-metadata-row"]') as HTMLElement
+      expect(meta.className).toContain('flex-wrap')
+      expect(meta.className).toContain('overflow-hidden')
+      // No pinned slot drawn: at most one text line (1rem), the same box as before #3314, so a plain Dense card keeps
+      // its height (the linux Dense baselines); the 22 px / 44 px row is only for a drawn chip.
+      expect(meta.className).toContain('max-h-4')
+      expect(meta.className).not.toContain('h-[1.375rem]')
+      expect(meta.className).not.toContain('pointer:coarse)]:h-11')
+      expect(meta.className).not.toContain('gap-y-1 ')
+      // 8ch, or less only when the row cannot hold 8ch beside the owner (and weight, Reassign): the owner stays whole.
+      expect(row.querySelector('p')!.className).toMatch(/min-w-\[min\(8ch,calc\(100cqw-[0-9.]+rem\)\)\]/)
+      // A dropped (wrapped-away) pinned chip must not scroll the clipped row to itself.
+      meta.scrollTop = 9
+      fireEvent.scroll(meta)
+      expect(meta.scrollTop).toBe(0)
+      const lead = row.querySelector('[data-testid="card-status-line"]') as HTMLElement
+      expect(lead.className).toContain('shrink-0')
+      expect(lead.className).toContain('whitespace-nowrap')
+      // The word stays in the DOM when it is clipped away, so the accessible name never loses it.
+      expect(lead.textContent).toBe('Overdue')
+      // The right-hand wrapper may shrink (min-w-0) but never below its owner: the owner is a shrink-0 sibling.
+      const wrap = meta.parentElement as HTMLElement
+      expect(wrap.className).toContain('min-w-0')
+      expect(wrap.className).not.toContain('shrink-0')
+      expect(wrap.contains(screen.getByTestId('avatar'))).toBe(true) // the owner closes the same wrapper
+    })
+
+    describe('Dense pinned slot wrap measure (#3314)', () => {
+      const def = { id: 2, uid: 'cf2', name: 'Account', field_type: 'text' as const, choices: [], position: 0, show_on_card: true,
+        is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
+        choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null,
+        threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z' }
+      const card = () => makeCard({ due_date: FIVE_DAYS_AGO, custom_field_values: [{ field_definition: 2, value: 'Acme' }] })
+      // jsdom has no layout: give every visible item a 16 px box on line 1 (top 0) except the ids listed, at top 30.
+      const layout = (wrappedIds: string[]) => {
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sr-only') ? 0 : 40 })
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16)
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return wrappedIds.includes(this.dataset.testid ?? '') ? 30 : 0 })
+      }
+      afterEach(() => { vi.restoreAllMocks() })
+
+      it('a drawn slot keeps the chip-height row (rem) and the 44 px touch row', () => {
+        const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+        expect(meta.className).toContain('h-[1.375rem]')
+        expect(meta.className).toContain('[@media(pointer:coarse)]:h-11')
+        expect(meta.className).not.toContain('max-h-4')
+      })
+
+      it('a slot measured below the lead (wrapped away) becomes the visible +1, and the row drops the chip height', () => {
+        layout(['card-dense-field'])
+        const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.queryByTestId('card-dense-field')).toBeNull()
+        expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+        expect(meta.className).toContain('max-h-4')
+        expect(meta.className).not.toContain('pointer:coarse)]:h-11')
+        expect(meta.className).not.toContain(':order-1')
+      })
+
+      it('a +1 that is itself wrapped away moves ahead of the age and the glyphs (they drop first)', () => {
+        layout(['card-dense-field', 'card-dense-field-more'])
+        const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+        expect(meta.className).toContain('[&>[data-testid=card-stale-callout]]:order-1')
+        expect(meta.className).toContain('[&>[data-testid^=card-secondary-]]:order-1')
+      })
+
+      it('an unset pinned field (the "—" slot) is measured too: wrapped away, it is a +1', () => {
+        layout(['card-dense-field'])
+        render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.queryByTestId('card-dense-field')).toBeNull()
+        expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+      })
+
+      it('on a line with the lead, the slot stays drawn (no false +1)', () => {
+        layout([])
+        render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+        expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
+      })
+
+      it('re-measures when the row width changes, ignores a no-op resize, and disconnects on unmount', () => {
+        const Original = globalThis.ResizeObserver
+        let fire: () => void = () => {}
+        const disconnect = vi.fn()
+        globalThis.ResizeObserver = class {
+          constructor(cb: ResizeObserverCallback) { fire = () => cb([], this as unknown as ResizeObserver) }
+          observe() {} unobserve() {} disconnect() { disconnect() }
+        } as unknown as typeof ResizeObserver
+        // The row is 200 px wide, then narrows so the slot wraps away: the observer must trigger the re-measure.
+        let width = 200
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sr-only') ? 0 : 40 })
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16)
+        let slotTop = 0
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'card-dense-field' ? slotTop : 0 })
+        try {
+          const { unmount } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+          act(() => fire()) // same width: no epoch bump, nothing changes
+          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+          width = 90
+          slotTop = 30
+          act(() => fire())
+          expect(screen.queryByTestId('card-dense-field')).toBeNull()
+          expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+          unmount()
+          expect(disconnect).toHaveBeenCalled()
+        } finally {
+          globalThis.ResizeObserver = Original
+        }
+      })
+    })
+
+    it('at Dense the title takes no coarse-pointer menu reserve (the row pr-11 clears the ⋯); Standard keeps it (#3314)', () => {
+      const { container, unmount } = render(<CardItem card={makeCard({})} density="dense" selected onOpenMenu={() => {}} />)
+      expect(container.querySelector('[data-testid="card-dense-row"] p')!.className).not.toContain('pr-28')
+      expect(container.querySelector('[data-testid="card-dense-row"]')!.className).toContain('[@media(pointer:coarse)]:pr-11')
+      unmount()
+      const std = render(<CardItem card={makeCard({})} density="standard" selected onOpenMenu={() => {}} />)
+      expect(std.container.innerHTML).toContain('[@media(pointer:coarse)]:pr-28')
+    })
+
+    it('the Comfortable and Standard faces do not take the Dense drop classes (#3314)', () => {
+      const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="standard" />)
+      expect(container.querySelector('[data-testid="card-dense-row"]')).toBeNull()
+      expect(container.querySelector('[data-testid="card-status-line"]')!.className).not.toContain('whitespace-nowrap')
     })
 
     it('renders no second row for a dense card with only a title (just the unassigned marker)', () => {
