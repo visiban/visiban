@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 import CardPhoneBar from '../components/Card/CardPhoneBar'
+
+const Tier = ({ fn, priority }: { fn: () => boolean | void; priority: number }) => { useEscapeStack(fn, priority); return null }
 
 // #2905 W3: the phone sheet's Move / Add / Comment bar.
 describe('CardPhoneBar', () => {
@@ -46,6 +49,30 @@ describe('CardPhoneBar', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('group', { name: 'Add to this card' })).toBeNull()
     expect(add).toHaveFocus()
+  })
+
+  it('Escape goes through the escape stack: a focused toast (61) takes it first, then the list, then the sheet (30)', async () => {
+    const sheet = vi.fn()
+    let toastFocused = true
+    const toast = vi.fn(() => { if (!toastFocused) return false })
+    render(<><Tier fn={sheet} priority={30} /><Tier fn={toast} priority={61} /><CardPhoneBar addActions={['link']} onAdd={vi.fn()} /></>)
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.keyboard('{Escape}')
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('group', { name: 'Add to this card' })).toBeInTheDocument()
+    toastFocused = false
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('group', { name: 'Add to this card' })).toBeNull()
+    expect(sheet).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(sheet).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape that cancels an IME composition leaves the list open', async () => {
+    render(<CardPhoneBar addActions={['link']} onAdd={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    act(() => { fireEvent.keyDown(document, { key: 'Escape', isComposing: true }) })
+    expect(screen.getByRole('group', { name: 'Add to this card' })).toBeInTheDocument()
   })
 
   it('an outside tap closes the list, and the list goes when its actions do', async () => {

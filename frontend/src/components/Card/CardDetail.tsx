@@ -56,7 +56,8 @@ import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 import ActivityTabPanel from "./ActivityTabPanel";
-import { ALL_TOGGLES, type HistoryToggle } from "./historyToggles";
+import { ALL_TOGGLES, historyToggleOf, type HistoryToggle } from "./historyToggles";
+import SectionLoadFailure from "./SectionLoadFailure";
 import CommentEditForm from "./CommentEditForm";
 import CommentBody from "./CommentBody";
 import { NextActionPanel } from "./NextActionPanel";
@@ -141,6 +142,9 @@ const withShownSection = (cardId: number, key: AddRowSection) =>
 /** Dashed, labeled-by-text add button, the "+ Add relation" style (exempt from the boundary-token rule: its text names it). */
 const ADD_ROW_BUTTON =
   "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 inline-flex items-center gap-1 text-xs text-fg-secondary hover:text-fg border border-dashed border-line-strong hover:border-line-emphasis rounded px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
+/** The sections CardDetail reads itself (Links and files and Relations read their own lists). */
+type SheetRead = "comments" | "attachments" | "checklist";
 
 function checklistFaceFields(items: CardChecklistItem[]) {
   const open = items.filter((i) => !i.is_checked);
@@ -396,6 +400,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // remounts per card).
   const [historyShownTypes, setHistoryShownTypes] = useState<readonly HistoryToggle[]>(ALL_TOGGLES);
   const threadShown = historyShownTypes.includes("comment");
+  /** Turns a toggle back on before a jump to something it may be hiding; the others keep their setting. */
+  const showHistoryType = (type: HistoryToggle) =>
+    setHistoryShownTypes((prev) => (prev.includes(type) ? prev : ALL_TOGGLES.filter((t) => t === type || prev.includes(t))));
   const [historyCounts, setHistoryCounts] = useState<TimelineCounts | null>(null);
   const [historyReload, setHistoryReload] = useState(0);
   const [focusFirstHistoryEntry, setFocusFirstHistoryEntry] = useState(false);
@@ -473,9 +480,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const [connectedPanelError, setConnectedPanelError] = useState(false);
   // Extension sections (#2212), fetched once and placed by their `group` (#2905). A failed read shows its line in About.
   const { sections: extensionSections, failed: extensionsFailed, retry: retryExtensions } = useCardExtensionSections(board.id, localCard.id);
+  // #2891: the board's card section switches (display only; a missing map is all on).
+  const cardSections = useResolvedCardSections(board.card_sections);
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
     if (key === "about") return (entryRequiredFor?.fieldIds.size ?? 0) > 0 || labelError !== null || extensionsFailed;
-    if (key === "progress") return checklistError !== null || checklistLoadFailed || timePerStageFailed;
+    if (key === "progress") return checklistError !== null || (checklistLoadFailed && cardSections.checklist) || timePerStageFailed;
     // A failed or refused upload row is something to act on (Retry, Add as link), so it holds the section open.
     if (key === "links") return linksPanelError || cardUploads.rows.some((r) => r.status !== "queued" && r.status !== "uploading" && r.status !== "done");
     if (key === "connected") return connectedPanelError;
@@ -504,16 +513,15 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
-  // Surfaces a failure in the comments/checklist/attachments load effects
-  // below — previously silent (#1375): the panel just stayed on whatever it
-  // had before (empty on first mount), with nothing telling the user a
-  // section failed to load.
-  const [loadError, setLoadError] = useState(false);
+  // Failed reads in a row per section, back to 0 on success (#1375, #2905). A failed section shows its own
+  // failure with Retry, never its empty state or a 0; the failure stays while a retry runs.
+  const [readFailures, setReadFailures] = useState<Record<SheetRead, number>>({ comments: 0, attachments: 0, checklist: 0 });
+  const commentsLoadFailed = readFailures.comments > 0;
   // Checklist-only error slot for handleAddChecklistItem / handleBulkAdd.
   const [checklistError, setChecklistError] = useState<string | null>(null);
   // #3305: a failed checklist READ (distinct from checklistError, which is a failed mutation).
   // An unknown list must not read as an empty one, so it keeps the block and says so.
-  const [checklistLoadFailed, setChecklistLoadFailed] = useState(false);
+  const checklistLoadFailed = readFailures.checklist > 0;
   // #371 — expanded by default only when the card already has ≥1 populated
   // custom-field value; a board with fields defined but none filled in on
   // this card starts collapsed so an empty structure doesn't dominate the
@@ -871,21 +879,44 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setLoadingAnnouncement(loading ? "Loading card details" : "");
   }, [loading]);
 
-  useEffect(() => {
-    // Each fetch keeps its own .catch() rather than a single Promise.all/try-
-    // catch wrapper, so a slow section's failure doesn't block the other two
-    // from populating as soon as they resolve (unchanged success-path timing).
-    const settle = (section: keyof typeof pendingSections) => () =>
+  // One section's read, for the mount, a refresh and Retry (#2905). Each section settles on its own, so a slow or
+  // failed one never holds back the other two. Only the newest read of a section lands: an older overlapping one
+  // must not put back a stale list, or a failure a later read already cleared.
+  const readSeq = useRef<Record<SheetRead, number>>({ comments: 0, attachments: 0, checklist: 0 });
+  const readSection = useCallback((section: SheetRead, first = false) => {
+    const seq = ++readSeq.current[section];
+    const land = (apply: () => void, failures: (n: number) => number) => {
+      if (seq !== readSeq.current[section]) return;
+      apply();
+      setReadFailures((p) => (failures(p[section]) === p[section] ? p : { ...p, [section]: failures(p[section]) }));
       setPendingSections((p) => (p[section] ? { ...p, [section]: false } : p));
-    getCardComments(board.id, card.id).then(setComments).catch(() => setLoadError(true)).finally(settle("comments"));
-    getCardAttachments(board.id, card.id).then((data) => {
-      setAttachments(data);
-    }).catch(() => setLoadError(true)).finally(settle("attachments"));
-    getChecklist(board.id, card.id).then((data) => {
+    };
+    const run = <T,>(read: Promise<T>, apply: (data: T) => void) => {
+      read.then((data) => land(() => apply(data), () => 0)).catch(() => land(() => {}, (n) => n + 1));
+    };
+    if (section === "comments") run(getCardComments(board.id, card.id), setComments);
+    else if (section === "attachments") run(getCardAttachments(board.id, card.id), setAttachments);
+    else run(getChecklist(board.id, card.id), (data) => {
       setChecklist(data);
-      setChecklistOpen(data.length > 0);
-    }).catch(() => { setLoadError(true); setChecklistLoadFailed(true); }).finally(settle("checklist"));
+      // Not on a later read: a background refresh never snaps a collapsed list back open.
+      if (first) setChecklistOpen(data.length > 0);
+    });
   }, [board.id, card.id]);
+  const retriedRead = useRef(false);
+  const checklistToggleRef = useRef<HTMLButtonElement>(null);
+  /** Retry on a failed section: the caller has moved focus off the button, which a success removes. */
+  const retryRead = (section: SheetRead) => {
+    retriedRead.current = true;
+    readSection(section);
+  };
+  const commentsFailure = (
+    <SectionLoadFailure what="comments" attempt={readFailures.comments} onRetry={() => { tabRefs.current[tab]?.focus({ preventScroll: true }); retryRead("comments"); }} />
+  );
+  useEffect(() => {
+    readSection("comments", true);
+    readSection("attachments", true);
+    readSection("checklist", true);
+  }, [readSection]);
 
   // Refetch comments/checklist/attachments when another session mutates this
   // card while the panel is open (#1310 — none of these live-update without a
@@ -898,9 +929,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   useEffect(() => {
     if (lastSignalRef.current === refreshSignal) return;
     lastSignalRef.current = refreshSignal;
-    getCardComments(board.id, card.id).then(setComments).catch(() => setLoadError(true));
-    getCardAttachments(board.id, card.id).then((data) => { setAttachments(data); }).catch(() => setLoadError(true));
-    getChecklist(board.id, card.id).then((data) => { setChecklist(data); setChecklistLoadFailed(false); }).catch(() => setLoadError(true));
+    readSection("comments");
+    readSection("attachments");
+    readSection("checklist");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally re-fetches only in response to refreshSignal; board.id/card.id are stable for this instance's lifetime (BoardView remounts CardDetail via `key={selectedCard.id}` on card change)
   }, [refreshSignal]);
   // Refetched on another session's change, on any saved edit (card.version),
@@ -1426,6 +1457,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       composerUploads.current = [];
       setComments((prev) => [...prev, c]);
       setJustPosted(c);
+      // A comment posted with the Comments toggle off would land in the hidden thread.
+      showHistoryType("comment");
       // Text typed while the post was in flight is a new draft and stays (#3135).
       setCommentBody((body) => (body === commentBody ? "" : body));
       setHistoryReload((n) => n + 1);
@@ -2045,8 +2078,6 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     };
   }, [showMovePopover]);
 
-  // #2891: the board's card section switches (display only; a missing map is all on).
-  const cardSections = useResolvedCardSections(board.card_sections);
   // #3305: empty sections collapse into the "Add to this card" row, for every role. Loading
   // (an unknown count) and a failed read are never empty: they keep their heading and state line.
   // The collapsed panels stay mounted (hidden) so their counts, uploads and commands still arrive.
@@ -2059,12 +2090,19 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const checklistCollapsed = cardSections.checklist && !pendingSections.checklist && !checklistHasItems
     && checklistError === null && !checklistLoadFailed && !showBulkAdd && !shownEmpty.has("checklist");
   const linksCollapsed = linksCount === 0 && !forcedOpenSection("links") && cardUploads.rows.length === 0 && !shownEmpty.has("links");
-  // A reader's panel renders nothing while loading or after a failed read, so for a reader an
-  // unknown count is collapsed too (no heading that appears and then goes away).
+  // A reader's panel renders nothing while loading, so for a reader an unknown count is collapsed
+  // too (no heading that appears and then goes away), unless the read failed: that is shown (#2905).
   const connectedCollapsed = canEdit
     ? connectedCount === 0 && !forcedOpenSection("connected") && !shownEmpty.has("connected")
-    : !connectedHasItems;
+    : !connectedHasItems && !connectedPanelError;
   const showConnectedHeading = !connectedCollapsed;
+  // #2905: Retry leaves focus on a section heading. A read that comes back empty collapses that section into the
+  // Add row, heading and all, so focus goes to the sheet rather than the page.
+  useEffect(() => {
+    if (!retriedRead.current) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest("[hidden]")) panelRef.current?.focus({ preventScroll: true });
+  }, [checklistCollapsed, linksCollapsed, connectedCollapsed]);
   // The Add row's buttons, each only for someone who could add there (the section's own rule).
   const addChecklistOn = checklistCollapsed && canComment;
   // #3305: "File or image" unmounts its own button when the first upload row opens the section;
@@ -2278,7 +2316,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     </button>
   ) : null;
 
-  const commentCount = pendingSections.comments ? undefined : comments.length;
+  const commentCount = pendingSections.comments || commentsLoadFailed ? undefined : comments.length;
   const historyCount = historyCounts ? Object.values(historyCounts).reduce((a, b) => a + b, 0) : undefined;
   // The Comments and history tab's number (#2905): the timeline's total, with its comment count swapped
   // for the thread's live length so a comment posted here counts at once. Unknown until both are known.
@@ -2535,15 +2573,18 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // line's jump focuses that comment in the thread; otherwise the newest entry the timeline shows.
   const [focusNewestComment, setFocusNewestComment] = useState(false);
   const goToLatestHistory = () => {
-    if (!selectTab("comments")) return;
-    if (lastHistoryEntry?.event_type === "comment") setFocusNewestComment(true);
+    if (!lastHistoryEntry || !selectTab("comments")) return;
+    const type = historyToggleOf(lastHistoryEntry);
+    showHistoryType(type);
+    if (type === "comment") setFocusNewestComment(true);
     else setFocusFirstHistoryEntry(true);
   };
   useEffect(() => {
     if (!focusNewestComment || tab !== "comments" || pendingSections.comments) return;
     const newest = comments.reduce<CardComment | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
     const el = newest ? panelRef.current?.querySelector<HTMLElement>(`[data-comment-id="${newest.id}"]`) : null;
-    el?.focus();
+    // No comment to land on (the read failed, or the newest activity deleted the only one): the tab keeps focus.
+    (el ?? tabRefs.current.comments)?.focus();
     setFocusNewestComment(false);
   }, [focusNewestComment, tab, comments, pendingSections.comments]);
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -2887,11 +2928,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
           })}
         </div>
 
-        {loadError && (
-          <p role="alert" className="px-5 pt-2 text-xs text-danger">
-            Some card details failed to load — try reopening the card.
-          </p>
-        )}
+        {/* The comments read is the sheet's own, but its thread is on one tab: the other tabs say it failed here (#2905). */}
+        {commentsLoadFailed && tab !== "comments" && <div className="px-5 pt-2">{commentsFailure}</div>}
 
         {/* Always mounted, so the one-time "Loading card details" text lands in an existing live region. */}
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
@@ -3398,7 +3436,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
                     onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
-                    onOpenHistory={() => selectTab("comments")}
+                    // Value changes and plan edits are field changes: the jump must not land on a History that hides them.
+                    onOpenHistory={() => { if (selectTab("comments")) showHistoryType("fields"); }}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
                     // Plans only: a re-read must not replace a title or description being typed.
                     onPlansRead={(read) => setLocalCard((c) => ({ ...c, dimension_plans: read.dimension_plans, dimension_states: read.dimension_states }))}
@@ -3499,6 +3538,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 {/* #2592: the help link is a sibling of the toggle, never inside it (no nested interactive). */}
                 <div className="flex items-center gap-1.5 mb-2">
                 <button
+                  ref={checklistToggleRef}
                   type="button"
                   className="max-sm:min-h-11 flex items-center gap-1.5 min-w-0 group/cl rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   aria-expanded={checklistOpen}
@@ -3517,7 +3557,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 <HelpLink topic="checklist" />
                 </div>
                 {pendingSections.checklist && <SectionSkeleton rows={2} testId="checklist-skeleton" />}
-                {checklistLoadFailed && <p role="alert" className="text-xs text-danger mb-2">Failed to load the checklist.</p>}
+                {checklistLoadFailed && (
+                  <div className="mb-2">
+                    <SectionLoadFailure what="the checklist" attempt={readFailures.checklist} onRetry={() => { checklistToggleRef.current?.focus({ preventScroll: true }); retryRead("checklist"); }} />
+                  </div>
+                )}
                 {checklistOpen && checklist.length > 0 && ( // items and progress only when expanded
                   <>
                     <div className="flex items-center gap-3 mb-3">
@@ -3604,7 +3648,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     </div>
                   </>
                 )}
-                {canComment && (
+                {/* Not after a failed read: adding to an unknown list would show one item as the whole of it (#2905). */}
+                {canComment && !checklistLoadFailed && (
                   <div className="flex gap-2">
                     <input
                       ref={checklistInputRef}
@@ -3625,7 +3670,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     </button>
                   </div>
                 )}
-                {canComment && (
+                {canComment && !checklistLoadFailed && (
                   // #2542: static hint at the point of choice; it names the Children tab only where this card can have children.
                   <p className="mt-1 text-xs text-fg-muted">
                     <span id={checklistHintId} data-testid="checklist-hint">
@@ -3718,6 +3763,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 externalRef={localCard.external_ref ?? null}
                 attachments={attachments}
                 attachmentsLoading={pendingSections.attachments}
+                attachmentsFailures={readFailures.attachments}
+                onRetryLoad={() => {
+                  retriedRead.current = true;
+                  panelRef.current?.querySelector<HTMLElement>('[data-testid="card-section-toggle-links"]')?.focus({ preventScroll: true });
+                  if (readFailures.attachments > 0) retryRead("attachments");
+                }}
                 onAttachmentsChange={setAttachments}
                 removal={linkRemoval}
                 onReplaceFile={handleReplaceAttachment}
@@ -3783,6 +3834,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 onCountChange={setConnectedCount}
                 onSummaryChange={setConnectedSummary}
                 onErrorChange={setConnectedPanelError}
+                onRetryLoad={() => { retriedRead.current = true; }}
                 addRequest={relationAddRequest}
               />}
 
@@ -3797,14 +3849,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               {/* With Relations off there is no Connected section, and an empty one is hidden whole (#3305), so its extension sections stand alone here. */}
               {(!cardSections.relations || connectedCollapsed) && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
 
-              {/* The "Add to this card" row itself belongs to #3305 (owner ruling 2026-12-20): this
-                  branch renders none, and the phone bar's Add list below reads `addActions`. */}
-
               {/* "Hidden on this board" (#2905): values kept in switched-off sections; Turn back on for board admins. */}
               <CardHiddenValuesRow card={localCard} sections={cardSections} dimensionIds={dimensionIds} userDateFormat={userDateFormat} onTurnBackOn={onOpenCardSections} />
 
-              {/* #3305 (#2893): the empty sections, as one row of add buttons. Someone who cannot add
-                  anywhere here (a viewer, the demo's link and relation fences) sees no row. */}
+              {/* #3305 (#2893): the empty sections, as one row of add buttons, last after the hidden-values
+                  line. Someone who cannot add anywhere here (a viewer, the demo's link and relation
+                  fences) sees no row. The phone bar's Add list offers the same set, from `addActions`. */}
               {(addChecklistOn || addLinkOn || addFileOn || addRelationOn) && (
                 <div
                   role="group"
@@ -3862,10 +3912,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
             />
           ) : tab === "comments" ? (
             <div>
+                {/* Outside the thread, so the Comments toggle never hides a failure. */}
+                {commentsLoadFailed && <div className="mb-3">{commentsFailure}</div>}
                 {/* The Comments toggle in History (#2905) hides the thread without unmounting it, so an edit in progress survives. */}
                 <div hidden={!threadShown} data-testid="comment-thread">
                 {pendingSections.comments && <SectionSkeleton rows={2} testId="comments-skeleton" />}
-                {!pendingSections.comments && comments.length === 0 && (
+                {!pendingSections.comments && !commentsLoadFailed && comments.length === 0 && (
                   <p className="text-xs text-fg-muted italic mb-3">No comments yet.</p>
                 )}
                 <div className="flex flex-col gap-3 mb-3">
@@ -4037,8 +4089,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         </div>
 
         {/* The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
-            draft as Comments and history. R focuses it. While the on-screen keyboard is up it is the only thing
-            left under the title, with the chip row and key facts hidden. */}
+            draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
+            the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
         {tab === "details" && canComment && (
           <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
             <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
@@ -4049,8 +4101,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     <span className="shrink-0">Posted · You, just now:</span>
                     <span className="min-w-0 truncate">{justPosted.body}</span>
                     <span className="shrink-0" aria-hidden="true">·</span>
-                    <button type="button" onClick={() => { selectTab("comments"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-                      All {comments.length} {comments.length === 1 ? "comment" : "comments"}
+                    <button type="button" onClick={() => { if (selectTab("comments")) showHistoryType("comment"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                      {commentCount === undefined ? "All comments" : `All ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
                     </button>
                   </>
                 ) : latestComment ? (

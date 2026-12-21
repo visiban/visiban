@@ -597,7 +597,7 @@ describe('CardDetail', () => {
       const at = new Date(Date.now() - 3600_000).toISOString()
       timeline().mockResolvedValue({ count: 1, next: null, previous: null, counts: COUNTS, results: [{
         id: 9, kind: 'activity', ts: at, actor: { id: 2, username: 'jordan', display_name: 'Jordan', avatar_url: '' },
-        event_type: 'comment', imported_from_username: null, data: { body: 'hello' },
+        event_type: 'comment_added', imported_from_username: null, data: { body: 'hello' },
       }] })
       ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
         { id: 11, author: fakeUser, body: 'old', created_at: '2026-01-01T00:00:00Z', updated_at: '' },
@@ -5918,7 +5918,7 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
   it('a failed checklist read keeps the Checklist block and says so; the Add row does not offer an empty Checklist (#3305)', async () => {
     ;(getChecklist as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'))
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
-    expect(await screen.findByText('Failed to load the checklist.')).toBeInTheDocument()
+    expect(await screen.findByText('Failed to load the checklist. Please try again.')).toBeInTheDocument()
     expect(screen.getByTestId('card-checklist-block')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Checklist/ })).toBeInTheDocument()
     const row = await screen.findByTestId('card-add-row')

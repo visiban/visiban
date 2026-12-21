@@ -28,6 +28,7 @@ import OverflowMenu from "../Layout/OverflowMenu";
 import type { LinkRemoval } from "./useLinkRemoval";
 import type { CardUploads } from "./useCardUploads";
 import CardUploadRows from "./CardUploadRows";
+import SectionLoadFailure from "./SectionLoadFailure";
 import CardAddSheet from "./CardAddSheet";
 import ImageViewer from "./ImageViewer";
 import { shouldIgnoreShortcut } from "../../utils/keyboard";
@@ -105,6 +106,13 @@ interface Props {
   externalRef: CardExternalRef | null;
   attachments: CardAttachment[];
   attachmentsLoading?: boolean;
+  /**
+   * Failed reads of `attachments` in a row, 0 once one succeeds (#2905). The host owns that read; a failure here is a
+   * failure of the list, like a failed links read: no count, no empty state, one failure line with Retry.
+   */
+  attachmentsFailures?: number;
+  /** Retry was pressed: the host moves focus off the button and reads `attachments` again if they failed. */
+  onRetryLoad?: () => void;
   onAttachmentsChange: (next: CardAttachment[] | ((prev: CardAttachment[]) => CardAttachment[])) => void;
   /** The undo window, owned by the sheet. */
   removal: LinkRemoval;
@@ -149,7 +157,7 @@ interface Props {
 
 export default function LinksAndFiles(props: Props) {
   const {
-    boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
+    boardId, cardId, externalRef, attachments, attachmentsLoading, attachmentsFailures = 0, onRetryLoad, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
     demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onPinnedChange, onErrorChange, headingHidden = false,
     uploads, command, onCommandHandled,
@@ -158,7 +166,9 @@ export default function LinksAndFiles(props: Props) {
   const [addKey, setAddKey] = useState(0);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [references, setReferences] = useState<CardReference[]>([]);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [referencesFailures, setReferencesFailures] = useState(0);
+  const loadFailures = referencesFailures + attachmentsFailures;
+  const loadFailed = loadFailures > 0;
   const [referencesLoaded, setReferencesLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -178,8 +188,8 @@ export default function LinksAndFiles(props: Props) {
   const loadReferences = useCallback(() => {
     const seq = ++loadSeq.current;
     getCardReferences(boardId, cardId)
-      .then((data) => { if (seq === loadSeq.current) { setReferences(data); setLoadFailed(false); } })
-      .catch(() => { if (seq === loadSeq.current) setLoadFailed(true); })
+      .then((data) => { if (seq === loadSeq.current) { setReferences(data); setReferencesFailures(0); } })
+      .catch(() => { if (seq === loadSeq.current) setReferencesFailures((n) => n + 1); })
       .finally(() => { if (seq === loadSeq.current) setReferencesLoaded(true); });
   }, [boardId, cardId]);
   // Mount load plus a refetch on a remote card.updated (refreshSignal, #1310).
@@ -338,8 +348,11 @@ export default function LinksAndFiles(props: Props) {
   const errorShown = loadFailed || !!removal.error;
   useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 
-  const message = status || removal.error || uploadError
-    || (loadFailed ? "Could not load links. Reopen the card to try again." : null);
+  const message = status || removal.error || uploadError || null;
+  const retryLoad = () => {
+    onRetryLoad?.();
+    if (referencesFailures > 0) loadReferences();
+  };
 
   return (
     <section ref={sectionRef} aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
@@ -387,6 +400,7 @@ export default function LinksAndFiles(props: Props) {
           <button type="button" data-focus="undo" className={BUTTON_SECONDARY} onClick={removal.undo}>Undo</button>
         </div>
       )}
+      {loadFailed && <div className="mb-2"><SectionLoadFailure what="links and files" attempt={loadFailures} onRetry={retryLoad} /></div>}
       {loading ? (
         <div className="h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
       ) : items.length === 0 ? (

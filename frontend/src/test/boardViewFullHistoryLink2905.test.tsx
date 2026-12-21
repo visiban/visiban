@@ -1,5 +1,6 @@
 /**
- * BoardView's wiring of the card sheet's "Open the board's full history" link (#2905): it closes the sheet and
+ * BoardView's wiring of the card sheet's ways out to the board (#2905), in both hosts (the board and the Analytics
+ * view): "Turn back on" opens Board settings on the Cards tab, and "Open the board's full history" closes the sheet and
  * switches to the `?view=history` view (the same entry as the H key), not the Recent activity drawer.
  * Mock setup mirrors boardViewArrivalWiring2922.test.tsx.
  */
@@ -80,7 +81,7 @@ vi.mock('../components/Board/SummaryView', () => ({
   default: () => <div data-testid="summary-view">Summary</div>,
 }))
 vi.mock('../components/Board/AnalyticsView', () => ({
-  default: () => <div data-testid="analytics-view">Analytics</div>,
+  default: ({ onOpenCard }: { onOpenCard?: (id: number) => void }) => <button data-testid="analytics-view" onClick={() => onOpenCard?.(1)}>open from Analytics</button>,
 }))
 vi.mock('../components/Board/ColumnHeader', () => ({
   default: ({ column }: { column: { id: number; name: string } }) => (
@@ -104,8 +105,11 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onOpenBoardHistory }: { card: { title: string }; onOpenBoardHistory?: () => void }) => (
-    <div data-testid="card-detail">{card.title}<button onClick={onOpenBoardHistory}>Open the board's full history</button></div>
+  default: ({ card, onOpenBoardHistory, onOpenCardSections }: { card: { title: string }; onOpenBoardHistory?: () => void; onOpenCardSections?: () => void }) => (
+    <div data-testid="card-detail">{card.title}
+      {onOpenBoardHistory && <button onClick={onOpenBoardHistory}>Open the board's full history</button>}
+      {onOpenCardSections && <button onClick={onOpenCardSections}>Turn back on</button>}
+    </div>
   ),
 }))
 vi.mock('../components/Board/AddColumnModal', () => ({
@@ -115,7 +119,7 @@ vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
   default: () => <div data-testid="add-swimlane-modal" />,
 }))
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: () => <div data-testid="settings-modal" />,
+  default: ({ initialTab }: { initialTab?: string }) => <div data-testid="settings-modal" data-tab={initialTab} />,
 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
@@ -282,6 +286,39 @@ describe('BoardView full-history link from the card sheet (#2905)', () => {
     const set = mockSetSearchParams.mock.calls.map(([next]) => (typeof next === 'function' ? next(new URLSearchParams()) : next) as URLSearchParams)
     expect(set.some((p) => p.get('view') === 'history')).toBe(true)
     expect(screen.queryByText(/most recent activities/)).toBeNull()
+  })
+
+  // Both hosts of the sheet: a card opened on the board, and one opened from the Analytics view.
+  describe.each([
+    ['the board', '', 'open Card 1'],
+    ['Analytics', 'view=analytics', 'open from Analytics'],
+  ])('a card opened from %s', (_host, query, opener) => {
+    const openCard = async () => {
+      mockSearchParams = new URLSearchParams(query)
+      render(<BoardView currentUser={fakeUser} />)
+      // AnalyticsView is loaded lazily.
+      fireEvent.click(await screen.findByText(opener))
+      expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+    }
+
+    it('"Turn back on" opens Board settings on the Cards tab', async () => {
+      await openCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Turn back on' }))
+      expect(screen.getByTestId('settings-modal')).toHaveAttribute('data-tab', 'cards')
+    })
+
+    it('someone who is not a board admin gets no "Turn back on"', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(1, 10, 20)], current_user_role: 'member' }) })
+      await openCard()
+      expect(screen.queryByRole('button', { name: 'Turn back on' })).toBeNull()
+    })
+
+    it('the full-history link closes the sheet and opens the history view', async () => {
+      await openCard()
+      fireEvent.click(screen.getByRole('button', { name: "Open the board's full history" }))
+      expect(screen.getByTestId('movement-history-view')).toBeInTheDocument()
+      expect(screen.queryByTestId('card-detail')).toBeNull()
+    })
   })
 
   it('holds the link while a description draft is unsaved, then opens history on Discard', () => {

@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { CARD_ADD_ACTION_LABELS, type CardAddActionKey } from "./cardSectionPresence";
+
+/** Above the sheet's close (30), below its 34.5+ row controls and 35+ confirms; the registry is in useEscapeStack.ts. */
+const PHONE_ADD_LIST_ESCAPE_PRIORITY = 34.3;
 
 interface Props {
   /** Omitted when the viewer cannot move this card (or moves are paused): the button is not offered. */
@@ -29,17 +33,15 @@ export default function CardPhoneBar({ onMove, addActions, onAdd, onComment }: P
   useEffect(() => { if (!canAdd) setOpen(false); }, [canAdd]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      addRef.current?.focus();
-    };
     const onDown = (e: Event) => { if (e.target instanceof Node && !rootRef.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onDown);
-    return () => { document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onDown); };
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
+  useEscapeStack(() => {
+    if (!open || !canAdd) return false;
+    setOpen(false);
+    addRef.current?.focus();
+  }, PHONE_ADD_LIST_ESCAPE_PRIORITY);
 
   if (!onMove && !canAdd && !onComment) return null;
   const btn = "flex-1 min-h-11 rounded border border-line-strong text-sm font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";

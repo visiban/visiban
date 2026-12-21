@@ -28,7 +28,7 @@ Some entries say more:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Three toggles above the timeline choose what the tab shows: **Comments** (the thread above History), **Moves** (column and sub-column moves) and **Field changes** (field edits plus checklist, attachment and system events), each with the card's count; the **Comments** number is the same one the tab counts. All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back. They are the only timeline filter; a saved **Show full history** choice is ignored.
+Three toggles above the timeline choose what the tab shows: **Comments** (the thread above History), **Moves** (column and sub-column moves) and **Field changes** (field edits plus checklist, attachment and system events), each with the card's count; the **Comments** number is the same one the tab counts. All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back. Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
 
 **Open the board's full history** closes the card and opens the board's [Full history](#board-level-movement-history) view (the same as <kbd>H</kbd>). If only **Comments** is on, the History area says it is hidden: turn on **Moves** or **Field changes**, or choose **Show all types**.
 

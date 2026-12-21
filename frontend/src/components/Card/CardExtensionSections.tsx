@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { CardExtensionField, CardExtensionGroup, CardExtensionSection } from "../../types";
 import { formatDateStr } from "../../utils/date";
+import SectionLoadFailure from "./SectionLoadFailure";
 import { useCardExtensionSections } from "./useCardExtensionSections";
 
 interface Props {
@@ -64,18 +65,7 @@ export function CardExtensionSectionList({ sections, group, userDateFormat = "MM
  * belong to is unknown. Fixed copy, because the error text may carry extension content.
  */
 export function CardExtensionFailure({ onRetry }: { onRetry: () => void }) {
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-xs">
-      <span role="alert" className="text-danger">Failed to load extension details. Please try again.</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
-      >
-        Retry
-      </button>
-    </p>
-  );
+  return <SectionLoadFailure what="extension details" onRetry={onRetry} />;
 }
 
 /**

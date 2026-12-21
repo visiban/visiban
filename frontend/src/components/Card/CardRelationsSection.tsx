@@ -8,6 +8,7 @@ import type {
   CardRelationDirection,
 } from "../../types";
 import RelationCardPicker from "./RelationCardPicker";
+import SectionLoadFailure from "./SectionLoadFailure";
 import { namesSummary } from "./cardSectionSummary";
 import { DEMO_ADD_RELATION_REASON } from "../../constants/demoCopy";
 
@@ -57,10 +58,12 @@ interface Props {
   /** #3210: the first related card titles, in the panel's group order, for the collapsed heading; null while unknown or empty. */
   onSummaryChange?: (summary: string | null) => void;
   /**
-   * Whether a failure is on screen (a failed read with the rows shown, or a
-   * failed add or remove), so CardDetail holds Connected open (#3175 Rule A).
+   * Whether a failure is on screen (a failed read, or a failed add or remove),
+   * so CardDetail shows Connected and holds it open (#3175 Rule A).
    */
   onErrorChange?: (hasError: boolean) => void;
+  /** Retry was pressed on a failed read (#2905): the list may come back empty and take this panel away, focus with it. */
+  onRetryLoad?: () => void;
 }
 
 /** Rendered top to bottom: what blocks me, what I block, loose associations. */
@@ -105,11 +108,14 @@ export default function CardRelationsSection({
   onCountChange,
   onSummaryChange,
   onErrorChange,
+  onRetryLoad,
   addRequest = 0,
 }: Props) {
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  // Failed reads in a row; back to 0 only on success, so a running retry keeps the failure shown (#2905).
+  const [loadFailures, setLoadFailures] = useState(0);
+  const loadError = loadFailures > 0;
   // True once a fetch has succeeded. A refetch keeps the last known count on
   // screen instead of flickering the label; a failed first fetch never shows 0.
   const [loaded, setLoaded] = useState(false);
@@ -128,16 +134,16 @@ export default function CardRelationsSection({
 
   const load = useCallback(() => {
     setLoading(true);
-    setLoadError(false);
     getCardRelations(board.id, card.id)
       .then((data) => {
         setRelations(data);
         setLoaded(true);
+        setLoadFailures(0);
         setOpen(data.length > 0);
         setLoading(false);
       })
       .catch(() => {
-        setLoadError(true);
+        setLoadFailures((n) => n + 1);
         setLoading(false);
       });
   }, [board.id, card.id]);
@@ -151,9 +157,8 @@ export default function CardRelationsSection({
   // Blocked by, then Blocks, then Related: the order the open section lists them.
   const summary = loaded ? namesSummary(GROUPS.flatMap(({ direction }) => relations.filter((r) => r.direction === direction).map((r) => r.card.title))) : null;
   useEffect(() => { onSummaryChange?.(summary); }, [onSummaryChange, summary]);
-  // Only what a reader would see: a reader gets no panel, and the read failure
-  // shows only while the Relations rows are expanded.
-  const errorShown = canEdit && (loadError ? open : actionError !== null);
+  // A failed read is shown to everyone, whether or not the rows are expanded (#2905).
+  const errorShown = loadError || (canEdit && actionError !== null);
   useEffect(() => { onErrorChange?.(errorShown); }, [onErrorChange, errorShown]);
 
   // Refetch when another session adds/removes a relation on this card while
@@ -236,8 +241,9 @@ export default function CardRelationsSection({
 
   // A reader with nothing to read gets no section at all — not a header, not a
   // divider. Rendering a header while a fetch resolves and then removing it is
-  // worse than a section that appears late.
-  if (!canEdit && (loading || loadError || relations.length === 0)) return null;
+  // worse than a section that appears late. A failed read is not "nothing to
+  // read": it says so, with Retry (#2905).
+  if (!canEdit && !loadError && (loading || relations.length === 0)) return null;
 
   return (
     <>
@@ -275,22 +281,17 @@ export default function CardRelationsSection({
               to create the first relation would be to expand an empty section
               first — the same reason the Checklist add row sits outside its own
               open gate. */}
+          {loadError && (
+            <SectionLoadFailure
+              what="relations"
+              attempt={loadFailures}
+              // The reload can remove this button: the section toggle takes focus first (#2575).
+              onRetry={() => { toggleRef.current?.focus(); onRetryLoad?.(); load(); }}
+            />
+          )}
           {open && (
             <>
-              {loading && <p className="text-sm text-fg-tertiary">Loading relations…</p>}
-
-              {loadError && (
-                <p className="text-sm text-danger">
-                  Failed to load relations.
-                  <button
-                    // The reload removes this button: the section toggle takes focus first (#2575).
-                    onClick={() => { toggleRef.current?.focus(); load(); }}
-                    className="max-sm:min-h-11 max-sm:min-w-11 text-xs text-info hover:underline font-medium ml-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
-                  >
-                    Retry
-                  </button>
-                </p>
-              )}
+              {loading && !loadError && <p className="text-sm text-fg-tertiary">Loading relations…</p>}
 
               {!loading && !loadError && (
                 <>

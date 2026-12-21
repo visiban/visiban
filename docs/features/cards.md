@@ -176,7 +176,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 
 **Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** shows how long the card has spent in each column, as one bar split by column and a list of days, the current column in bold. A card with no recorded moves counts from its creation. It updates when the card moves, including a move by someone else. If it fails to load it says so, with **Retry**. The move-by-move history is on the **Comments and history** tab.
 
-Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. The Checklist heading is unchanged.
+Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
 
 While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card. Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
 

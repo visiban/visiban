@@ -5263,6 +5263,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )
       : createPortal(tierOneControls, boardHeaderSlot)
     : tierOneControls;
+  // The card sheet's ways out to the board (#2905), shared by both of its hosts (the Analytics view and the board).
+  const openCardSections = isAdmin ? () => { setSettingsInitialTab("cards"); setShowSettings(true); } : undefined;
+  const openBoardHistory = () => {
+    // The full history is the `?view=history` view, the same entry as the H key (showHistory); it unmounts the sheet, so a held description asks first.
+    const openHistory = () => { setSelectedCard(null); setViewRef.current("history"); };
+    if (descriptionDraftBlocks(openHistory)) return;
+    openHistory();
+  };
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
@@ -5411,6 +5419,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             key={selectedCard.id}
             card={liveSelectedCard ?? selectedCard}
             board={board}
+            onOpenCardSections={openCardSections}
+            onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}
@@ -6737,13 +6747,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
-            onOpenCardSections={isAdmin ? () => { setSettingsInitialTab("cards"); setShowSettings(true); } : undefined}
-            onOpenBoardHistory={() => {
-              // #2905: the full history is the `?view=history` view, the same entry as the H key (showHistory); it unmounts the sheet, so a held description asks first.
-              const openHistory = () => { setSelectedCard(null); setViewRef.current("history"); };
-              if (descriptionDraftBlocks(openHistory)) return;
-              openHistory();
-            }}
+            onOpenCardSections={openCardSections}
+            onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}
