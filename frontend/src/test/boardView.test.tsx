@@ -1679,6 +1679,8 @@ describe('BoardView', () => {
 
   describe('#2459 — hide control on the filter row', () => {
     const filtersTrigger = () => document.querySelector('[data-filters-trigger]') as HTMLElement
+    // A hook, not a `finally` in a test body: see the #3202 saved-filter tests.
+    afterEach(() => { mockSavedFilters = [] })
 
     it('shows the chevron only while the row is shown; click hides it and returns focus to the Filters trigger', async () => {
       render(<BoardView {...defaultProps()} />)
@@ -1823,19 +1825,15 @@ describe('BoardView', () => {
 
     it('F with focus on a saved-filter tab pill hands focus to the Filters trigger', async () => {
       mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
-      try {
-        render(<BoardView {...defaultProps()} />)
-        fireEvent.keyDown(document, { key: 'f' })
-        await new Promise((r) => setTimeout(r, 10))
-        const pill = screen.getByRole('button', { name: 'High only' })
-        pill.focus()
-        expect(document.activeElement).toBe(pill)
-        fireEvent.keyDown(document, { key: 'f' })
-        expect(screen.queryByRole('button', { name: 'High only' })).not.toBeInTheDocument()
-        await waitFor(() => expect(document.activeElement).toBe(filtersTrigger()))
-      } finally {
-        mockSavedFilters = []
-      }
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      await new Promise((r) => setTimeout(r, 10))
+      const pill = screen.getByRole('button', { name: 'High only' })
+      pill.focus()
+      expect(document.activeElement).toBe(pill)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByRole('button', { name: 'High only' })).not.toBeInTheDocument()
+      await waitFor(() => expect(document.activeElement).toBe(filtersTrigger()))
     })
 
     it('F with focus outside the row hides it without stealing focus to the Filters trigger', async () => {
@@ -5276,41 +5274,61 @@ describe('BoardView card actions (#2059)', () => {
     expect(forceMoveCardTo).not.toHaveBeenCalled()
   })
 
-  it("a preview leaves the admin's own saved filters alone and tells the page it is on (#3202)", async () => {
-    vi.mocked(startBoardPreview).mockResolvedValue({
-      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
-      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+  describe("the admin's own saved filters and a preview (#3202)", () => {
+    beforeEach(() => {
+      vi.mocked(startBoardPreview).mockResolvedValue({
+        subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+        show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+      })
+      mockSaveFilter.mockReset().mockResolvedValue({})
+      mockRemoveFilter.mockReset().mockResolvedValue(undefined)
+      mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
     })
-    mockSaveFilter.mockReset().mockResolvedValue({})
-    mockRemoveFilter.mockReset().mockResolvedValue(undefined)
-    mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
-    mockSearchParams = new URLSearchParams('f_labels=100')
-    mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
-    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }) })
-    const onPreviewingChange = vi.fn()
-    const user = userEvent.setup()
-    try {
+    // Reset in a hook, never in a `finally` in the test body: a timed-out attempt
+    // keeps running, and its cleanup would then wipe this state during the retry.
+    afterEach(() => {
+      mockSavedFilters = []
+      mockSearchParams = new URLSearchParams()
+    })
+
+    const renderWithFilterBar = async () => {
+      const onPreviewingChange = vi.fn()
       const { unmount } = render(<ToastProvider><BoardView currentUser={fakeUser} onPreviewingChange={onPreviewingChange} /></ToastProvider>)
       expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
       fireEvent.keyDown(document, { key: 'f' })
       const bar = within(await screen.findByRole('search', { name: 'Board filters' }))
+      return { bar, onPreviewingChange, unmount }
+    }
+    // One change event, not a keystroke at a time: each keystroke re-renders the
+    // whole BoardView, which pushed this past the test timeout on a slow runner.
+    const nameFilter = (value: string) => {
+      fireEvent.change(screen.getByPlaceholderText(/filter name/i), { target: { value } })
+    }
 
-      // Outside a preview the admin saves and deletes as usual.
+    it('outside a preview the admin saves and deletes as usual', async () => {
+      const user = userEvent.setup()
+      const { bar } = await renderWithFilterBar()
       await user.click(bar.getByRole('button', { name: /saved filters/i }))
       await user.click(screen.getByRole('button', { name: 'Delete saved filter "High only"' }))
       expect(mockRemoveFilter).toHaveBeenCalledWith(5)
       await user.click(screen.getByText(/save current filters/i))
-      await user.type(screen.getByPlaceholderText(/filter name/i), 'Mine')
+      nameFilter('Mine')
       await user.click(screen.getByRole('button', { name: /^save$/i }))
       await waitFor(() => expect(mockSaveFilter).toHaveBeenCalledTimes(1))
       expect(mockSaveFilter.mock.calls[0][0]).toBe('Mine')
-      mockSaveFilter.mockClear()
-      mockRemoveFilter.mockClear()
+    })
+
+    it('a preview leaves them alone and tells the page it is on', async () => {
+      const user = userEvent.setup()
+      const { bar, onPreviewingChange, unmount } = await renderWithFilterBar()
 
       // A save form left open when the preview starts (fireEvent sends no mousedown, so the menu stays open).
       await user.click(bar.getByRole('button', { name: /saved filters/i }))
       await user.click(screen.getByText(/save current filters/i))
-      await user.type(screen.getByPlaceholderText(/filter name/i), 'During preview')
+      nameFilter('During preview')
       fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
       fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
       fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
@@ -5335,10 +5353,7 @@ describe('BoardView card actions (#2059)', () => {
       await user.click(screen.getByRole('button', { name: 'Exit preview' }))
       expect(onPreviewingChange).toHaveBeenLastCalledWith(false)
       unmount()
-    } finally {
-      mockSavedFilters = []
-      mockSearchParams = new URLSearchParams()
-    }
+    })
   })
 
   it('unmounting WHILE previewing tells the page the preview is over (a board switch) (#3202)', async () => {
@@ -6708,6 +6723,8 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
   const hold = () => { discarded = false; unregister = registerDescriptionDraftGuard((p) => { if (discarded) return false; proceed = p; return true }, () => true) }
   const discard = () => act(() => { discarded = true; proceed!() })
   afterEach(() => { unregister?.(); unregister = null; proceed = null })
+  // A hook, not a `finally` in a test body: see the #3202 saved-filter tests.
+  afterEach(() => { mockSearchParams = new URLSearchParams() })
   const openCardEvent = (cardId: number, via?: string) => act(() => {
     window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId, via } }))
   })
@@ -6806,20 +6823,16 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
 
   it('holds the Analytics open-card callback until Discard', async () => {
     mockSearchParams = new URLSearchParams('view=analytics')
-    try {
-      render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
-      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
-      openCardEvent(2)
-      expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
-      hold()
-      // The Analytics mock always opens card 1.
-      fireEvent.click(screen.getByTestId('open-card-btn'))
-      expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
-      discard()
-      expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
-    } finally {
-      mockSearchParams = new URLSearchParams()
-    }
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    openCardEvent(2)
+    expect(await screen.findByTestId('card-detail')).toHaveTextContent('Second card')
+    hold()
+    // The Analytics mock always opens card 1.
+    fireEvent.click(screen.getByTestId('open-card-btn'))
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Second card')
+    discard()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
   })
 
   it.each(['open', 'block'])('holds the command palette "%s" action on another card until Discard', async (action) => {
