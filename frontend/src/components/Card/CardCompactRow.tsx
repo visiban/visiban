@@ -49,20 +49,20 @@ export interface CardCompactRowProps {
 }
 
 // The title's floor yields to what never drops (#3317, owner decision 6): the owner and its gap (1.5rem), the
-// signal glyph and its gap (1.125rem), the short `⇄` and its gap (1.5rem). `cqw` is the row's own container.
+// signal glyph and its gap (1.125rem), the short `⇄` (about 21 px with its border) and its gap (1.75rem). `cqw` is the row's own container.
 // Literal strings so Tailwind generates each one.
 const TITLE_FLOOR: Record<"std" | "dense", Record<"none" | "glyph" | "reassign" | "both", string>> = {
   std: {
     none: "min-w-[min(7.5rem,calc(100cqw-1.5rem))]",
     glyph: "min-w-[min(7.5rem,calc(100cqw-2.625rem))]",
-    reassign: "min-w-[min(7.5rem,calc(100cqw-3rem))]",
-    both: "min-w-[min(7.5rem,calc(100cqw-4.125rem))]",
+    reassign: "min-w-[min(7.5rem,calc(100cqw-3.25rem))]",
+    both: "min-w-[min(7.5rem,calc(100cqw-4.375rem))]",
   },
   dense: {
     none: "min-w-[min(6.5rem,calc(100cqw-1.5rem))]",
     glyph: "min-w-[min(6.5rem,calc(100cqw-2.625rem))]",
-    reassign: "min-w-[min(6.5rem,calc(100cqw-3rem))]",
-    both: "min-w-[min(6.5rem,calc(100cqw-4.125rem))]",
+    reassign: "min-w-[min(6.5rem,calc(100cqw-3.25rem))]",
+    both: "min-w-[min(6.5rem,calc(100cqw-4.375rem))]",
   },
 };
 const ITEM = "shrink-0 whitespace-nowrap";

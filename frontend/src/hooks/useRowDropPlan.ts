@@ -21,15 +21,19 @@ export function useRowDropPlan(
     const row = rowRef.current;
     if (!enabled || !row) return;
     const style = getComputedStyle(row);
-    const available = row.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    // Fractional widths, rounded against the row: offsetWidth rounds each item to the nearest pixel, and half a pixel
+    // short on each of five items is enough to push the owner (last on the line) onto the clipped second line.
+    const rowPx = Math.floor(row.getBoundingClientRect().width) || row.clientWidth;
+    const available = rowPx - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const px = (el: HTMLElement) => Math.max(el.offsetWidth, Math.ceil(el.getBoundingClientRect().width));
     // 0 = not laid out (jsdom, a hidden column): plan nothing, draw everything.
     if (available <= 0) return;
     const widths = new Map<string, number>();
     const fixed: number[] = [];
     for (const el of Array.from(row.children) as HTMLElement[]) {
       const id = el.dataset.dropId;
-      if (id) widths.set(id, el.offsetWidth);
-      else if (el.dataset.dropFixed !== undefined) fixed.push(el.offsetWidth);
+      if (id) widths.set(id, px(el));
+      else if (el.dataset.dropFixed !== undefined) fixed.push(px(el));
     }
     const items: RowDropItem[] = [];
     for (const id of ["signalWord", "reassign", "v1", "v2", "more"] as const) {

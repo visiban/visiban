@@ -81,7 +81,7 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
-import { BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
+import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
 import { cardDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
@@ -522,6 +522,18 @@ const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 // Lanes are fixed rows during a lane drag (#2885): no neighbor shifts, the drop line says where the
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
 const fixedRowsStrategy = () => null;
+
+
+/**
+ * #3317: cards per row in a Compact cell, read at keypress time from the cell's grid (as many across as fit, no cap):
+ * the number of tracks in its resolved `grid-template-columns`. 1 when the cell is not drawn.
+ */
+function compactCellAcross(cell: CardNavCell): number {
+  const grid = findBoardCardElement(cell.firstCardId)?.closest<HTMLElement>("[data-compact-grid]");
+  if (!grid) return 1;
+  const tracks = getComputedStyle(grid).gridTemplateColumns.trim();
+  return tracks && tracks !== "none" ? tracks.split(/\s+/).length : 1;
+}
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
@@ -4337,7 +4349,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (e.shiftKey || !BOARD_CARD_NAV_KEYS.has(e.key)) return;
     // Always claimed, even at an edge: otherwise the scroll box would scroll by the same key.
     e.preventDefault();
-    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn, cardLayout === "compact" ? 2 : 1);
+    const targetId = boardCardNavTarget(board.cards, board.columns, renderedLanes, card, e.key as BoardCardNavKey, filteredCardIds, cardStepDrawn, cardLayout === "compact" ? compactCellAcross : 1);
     if (targetId == null) return;
     const next = findBoardCardElement(targetId);
     if (!next) return;

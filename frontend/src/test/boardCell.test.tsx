@@ -131,7 +131,7 @@ describe('BoardCell', () => {
     const { container } = render(<BoardCell {...defaultProps()} />)
     const cell = container.querySelector('[data-board-cell]') as HTMLElement
     expect(cell).not.toHaveClass('h-full')
-    const stacks = cell.querySelectorAll('.flex-col, .grid-cols-2')
+    const stacks = cell.querySelectorAll('.flex-col, [data-compact-grid]')
     expect(stacks.length).toBeGreaterThan(0)
     stacks.forEach((el) => {
       // One assertion per class: a negated multi-class toHaveClass only fails when the element has ALL of them.
@@ -795,16 +795,29 @@ describe("BoardCell hands the lane's not-applicable marks to its cards (#3092)",
 describe('BoardCell sub-column well in Compact layout (#3131)', () => {
   const split: Column = { ...column, sub_columns: [{ id: 1, uid: 's1', position: 0, name: 'Doing' }, { id: 2, uid: 's2', position: 1, name: 'Ready' }] }
 
-  it('spans both Compact grid tracks and lays each sub-column two across', () => {
+  it('spans every Compact grid track and lays each sub-column out by its own width (#3317)', () => {
     render(<BoardCell {...defaultProps()} column={split} cards={[makeCard()]} compact />)
-    expect(screen.getByTestId('cell-sub-columns')).toHaveClass('col-span-2')
-    for (const sub of screen.getAllByRole('group', { name: /^To Do:/ })) expect(sub).toHaveClass('grid', 'grid-cols-2')
-    expect(screen.getByTestId('sub-column-empty')).toHaveClass('col-span-2')
+    expect(screen.getByTestId('cell-sub-columns')).toHaveClass('col-span-full')
+    for (const sub of screen.getAllByRole('group', { name: /^To Do:/ })) {
+      expect(sub).toHaveClass('grid')
+      expect(sub).toHaveAttribute('data-compact-grid')
+      expect(sub.className).not.toContain('grid-cols-2')
+    }
+    expect(screen.getByTestId('sub-column-empty')).toHaveClass('col-span-full')
   })
+
+  it.each([['comfortable', '20rem', '24rem'], ['standard', '17.5rem', '21.5rem'], ['dense', '12rem', '16rem']] as const)(
+    'a Compact %s cell fits as many cards across as keep %s (%s at a coarse pointer), no cap (#3317)', (density, min, coarse) => {
+      const { container } = render(<BoardCell {...defaultProps()} cards={[makeCard()]} compact density={density} />)
+      const grid = container.querySelector('[data-compact-grid]') as HTMLElement
+      expect(grid.className).toContain('[grid-template-columns:repeat(auto-fill,minmax(min(var(--compact-card-min),100%),1fr))]')
+      expect(grid.className).toContain(`[--compact-card-min:${min}]`)
+      expect(grid.className).toContain(`[@media(pointer:coarse)]:[--compact-card-min:${coarse}]`)
+    })
 
   it('stacks cards in a sub-column in Expanded layout', () => {
     render(<BoardCell {...defaultProps()} column={split} cards={[makeCard()]} />)
-    expect(screen.getByTestId('cell-sub-columns')).not.toHaveClass('col-span-2')
+    expect(screen.getByTestId('cell-sub-columns')).not.toHaveClass('col-span-full')
     for (const sub of screen.getAllByRole('group', { name: /^To Do:/ })) expect(sub).toHaveClass('flex', 'flex-col')
   })
 })

@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, memo } from "react";
+import { COMPACT_CARD_MIN, COMPACT_GRID } from "./compactGrid";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
@@ -404,11 +405,11 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
       <SortableContext items={cards.map((c) => c.id)} strategy={compact ? rectSortingStrategy : verticalListSortingStrategy}>
         {/* `relative` so the card stack paints above the overlay tint layer, which is
             absolutely positioned and would otherwise cover in-flow siblings. */}
-        <div className={`relative ${compact ? "grid grid-cols-2 gap-1.5" : "flex flex-col gap-1.5"}`}>
+        <div data-compact-grid={compact ? "" : undefined} className={`relative ${compact ? `${COMPACT_GRID} ${COMPACT_CARD_MIN[density ?? "comfortable"]}` : "flex flex-col gap-1.5"}`}>
           {!split && visibleCards.map((card) => renderCard(card))}
           {split && (
             // One well, a dashed vertical divider between sub-columns (spec § Cells).
-            <div data-testid="cell-sub-columns" className={`grid gap-0 ${compact ? "col-span-2" : ""}`} style={{ gridTemplateColumns: `repeat(${subColumns.length}, minmax(0, 1fr))` }}>
+            <div data-testid="cell-sub-columns" className={`grid gap-0 ${compact ? "col-span-full" : ""}`} style={{ gridTemplateColumns: `repeat(${subColumns.length}, minmax(0, 1fr))` }}>
               {subColumns.map((sub, i) => (
                 <SubColumnDrop
                   key={sub.id}
@@ -423,7 +424,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
                 >
                   {(bySub[i] ?? []).map((card) => renderCard(card))}
                   {/* A quiet marker so an empty sub-column reads as empty, not missing, and names itself (#2531). aria-hidden: the group's aria-label already names it. */}
-                  {(bySub[i]?.length ?? 0) === 0 && cards.length > 0 && <p data-testid="sub-column-empty" title={sub.name} aria-hidden="true" className={`px-1 py-2 text-xs text-fg-muted truncate ${compact ? "col-span-2" : ""}`}>{sub.name}</p>}
+                  {(bySub[i]?.length ?? 0) === 0 && cards.length > 0 && <p data-testid="sub-column-empty" title={sub.name} aria-hidden="true" className={`px-1 py-2 text-xs text-fg-muted truncate ${compact ? "col-span-full" : ""}`}>{sub.name}</p>}
                 </SubColumnDrop>
               ))}
             </div>
@@ -585,7 +586,8 @@ function SubColumnDrop({ id, label, name, first, dragging, over, namePill, compa
       // The card detail and peek sheets anchor to this sub-column's edges on a split cell (#2540); renaming breaks placement.
       data-sub-column-drop={id}
       // A sub-column is one column wide, so Compact keeps its two across here too (#3131).
-      className={`relative min-w-0 min-h-10 gap-1.5 rounded-md ${compact ? "grid grid-cols-2 content-start" : "flex flex-col"} ${first ? "pr-1" : "border-l border-dashed border-line-boundary pl-1"} ${
+      data-compact-grid={compact ? "" : undefined}
+      className={`relative min-w-0 min-h-10 rounded-md ${compact ? COMPACT_GRID : "flex flex-col gap-1.5"} ${first ? "pr-1" : "border-l border-dashed border-line-boundary pl-1"} ${
         dragging && isOver ? "bg-primary/20 outline-dashed outline-1 outline-info" : ""
       }`}
     >
