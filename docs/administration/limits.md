@@ -148,9 +148,10 @@ Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/
 
 `ANALYTICS_MAX_SECONDS` counts from when a request gets its slot. A request that runs past it is stopped and refused with `503` `analytics_timeout` (no `Retry-After`), and its slot is freed for the next request.
 
-- **How it is enforced:** each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself). The row loops check it as they read, the computation after the last query checks it once per card and between the sections of a response, and a request that finishes past the limit is refused rather than answered late. On the REST endpoints the response is encoded while the request still holds its slot, so encoding counts against both `ANALYTICS_MAX_CONCURRENT` and this limit. The MCP flow tools return their result to the MCP server, which encodes it after the slot is released, so that encoding is not counted; their results are size-capped.
+- **How it is enforced:** each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself). The row loops check it as they read, the computation after the last query checks it once per card and between the sections of a response, and a request that finishes past the limit is refused rather than answered late. On the REST endpoints the response is encoded while the request still holds its slot, so encoding counts against both `ANALYTICS_MAX_CONCURRENT` and this limit. The MCP flow tools' results are encoded after the slot is released, so that encoding is not counted (see **MCP results** below).
 - **Proxy timeouts:** keep the slot wait (8 seconds) plus this limit under your proxy's read timeout, so a slow request gets this refusal rather than a proxy `504`. The default gives 53 seconds, under both bundled proxies. The Compose stack's nginx allows 90 seconds for `/api/`. The Helm chart's frontend nginx sets no read timeout for `/api/`, so nginx's own 60-second default applies, and a value above 51 there lets a slow request reach the proxy limit first.
-- **Disconnects:** a client that disconnects does not stop its request at once (the server notices a disconnect only when it writes the response), so this bound is also how long an abandoned request can keep its slot.
+- **Disconnects:** a REST request whose client disconnects (a closed tab, a proxy that gave up) is stopped at its next check, the same checks the time limit uses, and its slot is freed. A query already running finishes first, or meets its `statement_timeout`. A request still waiting for a slot leaves the queue within about half a second. Your proxy must pass the disconnect on; nginx does by default (`proxy_ignore_client_abort off`). Where nothing reports the disconnect, `ANALYTICS_MAX_SECONDS` is the bound. It is the only one for the MCP flow tools: in MCP's Streamable HTTP transport, a dropped connection does not by itself cancel a call.
+- **MCP results:** the MCP server library encodes a tool's result itself, after the tool has returned and given its slot back. Visiban keeps it that way: encoding inside the slot would be extra work on top of the library's own, not instead of it. The results are small: at most 100 cards for `aging_cards` and `needs_attention`, and for `board_flow_metrics` at most a year of weekly counts plus totals per column, swimlane and blocked reason.
 - **Connection poolers:** the `statement_timeout` is a per-session setting, so behind a pooler use session pooling (PgBouncer `pool_mode = session`), not transaction pooling. The deadline checks between queries and row reads apply either way.
 
 ### Sizing analytics for your pod
@@ -195,7 +196,7 @@ Each Analytics computation (REST or MCP), served or refused by these limits, wri
 analytics.replay user_id=7 board_id=3 endpoint=metrics_overview movements=1200 streamed=0 duration_ms=840 outcome=ok
 ```
 
-A served request logs at `INFO`; every other outcome logs at `WARNING`. `duration_ms` includes any wait for a slot.
+A served request and a `disconnected` one log at `INFO`; every other outcome logs at `WARNING`. `duration_ms` includes any wait for a slot.
 
 | `outcome` | What happened | What to tune |
 |---|---|---|
@@ -203,6 +204,7 @@ A served request logs at `INFO`; every other outcome logs at `WARNING`. `duratio
 | `busy` | Refused with `503` `analytics_busy` | `ANALYTICS_MAX_CONCURRENT`, with the CPU and memory to match |
 | `too_large` | Refused with `422` `analytics_too_large` | `ANALYTICS_MAX_MOVEMENTS`, with the pod's memory limit |
 | `timeout` | Stopped with `503` `analytics_timeout` | `ANALYTICS_MAX_SECONDS` |
+| `disconnected` | Stopped because its client had gone; no response was sent | Nothing |
 | `error` | Any other exception ended the request | Not a limit |
 
 **Yes, but:**
@@ -211,6 +213,7 @@ A served request logs at `INFO`; every other outcome logs at `WARNING`. `duratio
 - **`busy`:** no slot became free, 4 requests were already waiting, or this user already had 2 running or waiting (both fixed).
 - **`too_large`:** the request passed the row limit.
 - **`timeout`:** the request ran too long.
+- **`disconnected`:** normal when people close or reload the page. Many of them with a `duration_ms` near your proxy's read timeout mean the proxy gives up first: see **Proxy timeouts** above.
 - **`error`:** look for the matching error in the server log.
 
 ## Comment and checklist limits
