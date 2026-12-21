@@ -3,7 +3,9 @@
 Owner rulings 7 and 8 on the #2887 threat model. An image uploaded with
 ``source=description`` or ``source=comment`` loses its Exif/XMP/text metadata
 before it is stored, and is refused when the stripper cannot read it or when
-it is over 40 megapixels. Other sources and non-image files are unchanged.
+it is over 40 megapixels. A non-image file with an inline source is refused
+(#3310), and each kept chunk is held to its specified length (#3311). Other
+sources are unchanged.
 """
 import struct
 import zlib
@@ -303,6 +305,184 @@ class SanitizeInlineImageTests(TestCase):
                 sanitize_inline_image(_png(), ctype)
 
 
+# --- unit: chunk lengths (#3311) -----------------------------------------------
+
+def _png_with(*extra, color_type=2, ihdr=None, iend=b"", palette=None):
+    out = b"\x89PNG\r\n\x1a\n"
+    out += _png_chunk(b"IHDR", ihdr if ihdr is not None else
+                      struct.pack(">II", 4, 3) + bytes((8, color_type, 0, 0, 0)))
+    if palette is not None:
+        out += _png_chunk(b"PLTE", palette)
+    for ctype, body in extra:
+        out += _png_chunk(ctype, body)
+    return out + _png_chunk(b"IDAT", zlib.compress(bytes(39))) + _png_chunk(b"IEND", iend)
+
+
+def _riff(*chunks):
+    body = b"".join(_webp_chunk(f, b) for f, b in chunks)
+    return b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WEBP" + body
+
+
+def _vp8x(flags=0, width=4, height=3):
+    return bytes((flags, 0, 0, 0)) + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+
+
+VP8 = b"\x00\x00\x00\x9d\x01\x2a" + struct.pack("<HH", 4, 3)
+VP8L = b"\x2f" + (3 | (2 << 14)).to_bytes(4, "little") + bytes(3)
+ICC = (132).to_bytes(4, "big") + bytes(128)
+ANMF_HEADER = bytes(6) + (3).to_bytes(3, "little") + (2).to_bytes(3, "little") + bytes(4)
+ALPH_RAW = b"\x00" + bytes(12)  # 4 x 3, uncompressed
+
+
+class ChunkLengthTests(TestCase):
+    def test_png_oversized_optional_chunk_is_dropped(self):
+        cases = (
+            (b"gAMA", 4, 2), (b"cHRM", 32, 2), (b"sRGB", 1, 2), (b"pHYs", 9, 2), (b"cICP", 4, 2),
+            (b"sBIT", 1, 0), (b"sBIT", 3, 2), (b"sBIT", 3, 3), (b"sBIT", 2, 4), (b"sBIT", 4, 6),
+            (b"bKGD", 2, 0), (b"bKGD", 6, 2), (b"bKGD", 1, 3), (b"bKGD", 2, 4), (b"bKGD", 6, 6),
+            (b"tRNS", 2, 0), (b"tRNS", 6, 2), (b"tRNS", 2, 3),
+        )
+        for ctype, length, color_type in cases:
+            palette = bytes(6) if color_type == 3 else None
+            with self.subTest(ctype=ctype, color_type=color_type):
+                good = _png_with((ctype, bytes(length)), color_type=color_type, palette=palette)
+                self.assertEqual(sanitize_inline_image(good, "image/png"), good)
+                bad = _png_with((ctype, bytes(length) + SECRET), color_type=color_type, palette=palette)
+                self.assertEqual(sanitize_inline_image(bad, "image/png"),
+                                 _png_with(color_type=color_type, palette=palette))
+
+    def test_png_trns_without_a_valid_color_type_is_dropped(self):
+        for color_type in (3, 4, 6):  # 3 with no palette, and types that take no tRNS
+            with self.subTest(color_type=color_type):
+                out = sanitize_inline_image(_png_with((b"tRNS", SECRET), color_type=color_type), "image/png")
+                self.assertNotIn(SECRET, out)
+
+    def test_png_oversized_required_chunk_is_refused(self):
+        cases = {
+            "IHDR": _png_with(ihdr=struct.pack(">II", 4, 3) + bytes((8, 2, 0, 0, 0)) + SECRET),
+            "IEND": _png_with(iend=SECRET),
+            "acTL": _png_with((b"acTL", bytes(8) + SECRET)),
+            "fcTL": _png_with((b"fcTL", bytes(26) + SECRET)),
+            "PLTE": _png_with(color_type=3, palette=bytes(771)),
+            "PLTE not triples": _png_with(color_type=3, palette=bytes(4)),
+            "second IHDR": _png_with((b"IHDR", bytes(13))),
+        }
+        for name, data in cases.items():
+            with self.subTest(chunk=name), self.assertRaises(InlineImageError):
+                sanitize_inline_image(data, "image/png")
+
+    def test_png_animation_chunks_of_the_right_length_are_kept(self):
+        data = _png_with((b"acTL", bytes(8)), (b"fcTL", bytes(26)), (b"fcTL", bytes(26)))
+        self.assertEqual(sanitize_inline_image(data, "image/png"), data)
+
+    def test_png_second_copy_of_a_single_chunk_is_dropped(self):
+        data = _png_with((b"gAMA", bytes(4)), (b"gAMA", b"SECR"))
+        self.assertEqual(sanitize_inline_image(data, "image/png"), _png_with((b"gAMA", bytes(4))))
+
+    def test_png_iccp_holding_anything_but_one_profile_is_dropped(self):
+        def iccp(payload):
+            return (b"iCCP", b"icc\x00\x00" + payload)
+
+        good = _png_with(iccp(zlib.compress(ICC)))
+        self.assertEqual(sanitize_inline_image(good, "image/png"), good)
+        for name, chunk in (
+            ("not zlib", iccp(SECRET)),
+            ("bytes after stream", iccp(zlib.compress(ICC) + SECRET)),
+            ("wrong profile size", iccp(zlib.compress(ICC + SECRET))),
+            ("truncated stream", iccp(zlib.compress(ICC)[:-4])),
+            ("no name", (b"iCCP", SECRET)),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(sanitize_inline_image(_png_with(chunk), "image/png"), _png_with())
+
+    def test_png_only_the_first_iccp_is_unpacked(self):
+        bad = (b"iCCP", b"icc\x00\x00" + SECRET)
+        good = (b"iCCP", b"icc\x00\x00" + zlib.compress(ICC))
+        with patch.object(inline_images, "_png_iccp_ok", wraps=inline_images._png_iccp_ok) as check:
+            out = sanitize_inline_image(_png_with(bad, bad, good), "image/png")
+        self.assertEqual(check.call_count, 1)
+        self.assertEqual(out, _png_with())
+
+    def test_png_frames_without_actl_are_dropped(self):
+        src = _png_with((b"fcTL", bytes(26)), (b"fdAT", SECRET))
+        self.assertEqual(sanitize_inline_image(src, "image/png"), _png_with())
+
+    def test_webp_extra_image_and_animation_chunks_in_a_still_are_dropped(self):
+        clean = _riff((b"VP8X", _vp8x()), (b"VP8 ", VP8))
+        for fourcc, body in ((b"VP8 ", SECRET), (b"VP8L", SECRET), (b"ANMF", ANMF_HEADER + SECRET),
+                             (b"ANIM", b"SECRET"), (b"ALPH", ALPH_RAW)):
+            with self.subTest(fourcc=fourcc):
+                src = _riff((b"VP8X", _vp8x()), (b"VP8 ", VP8), (fourcc, body))
+                self.assertEqual(sanitize_inline_image(src, "image/webp"), clean)
+
+    def test_webp_extra_image_chunks_in_an_animation_are_dropped(self):
+        frame = ANMF_HEADER + _webp_chunk(b"VP8 ", VP8)
+        head = ((b"VP8X", _vp8x(0x02)), (b"ANIM", bytes(6)))
+        src = _riff(*head, (b"VP8 ", SECRET),
+                    (b"ANMF", frame + _webp_chunk(b"VP8 ", SECRET) + _webp_chunk(b"VP8L", SECRET)))
+        self.assertEqual(sanitize_inline_image(src, "image/webp"), _riff(*head, (b"ANMF", frame)))
+
+    def test_webp_flood_of_dropped_frame_sub_chunks_is_refused(self):
+        frame = ANMF_HEADER + _webp_chunk(b"JUNK", b"") * 10_001
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(_riff((b"VP8X", _vp8x(0x02)), (b"ANMF", frame)), "image/webp")
+
+    def test_webp_dropped_sub_chunks_across_frames_count_against_the_file_cap(self):
+        # Each frame is under the cap on its own; only the file-wide total is over it.
+        frame = ANMF_HEADER + _webp_chunk(b"JUNK", b"") * 4_000
+        head = (b"VP8X", _vp8x(0x02))
+        sanitize_inline_image(_riff(head, (b"ANMF", frame), (b"ANMF", frame)), "image/webp")
+        with self.assertRaises(InlineImageError):
+            sanitize_inline_image(_riff(head, *[(b"ANMF", frame)] * 3), "image/webp")
+
+    def test_webp_oversized_vp8x_and_anim_are_refused(self):
+        cases = {
+            "VP8X": _riff((b"VP8X", _vp8x() + SECRET), (b"VP8L", VP8L)),
+            "ANIM": _riff((b"VP8X", _vp8x(0x02)), (b"ANIM", bytes(6) + SECRET), (b"ANMF", ANMF_HEADER)),
+        }
+        for name, data in cases.items():
+            with self.subTest(chunk=name), self.assertRaises(InlineImageError):
+                sanitize_inline_image(data, "image/webp")
+
+    def test_webp_valid_alph_anim_iccp_and_frames_are_unchanged(self):
+        cases = (
+            _riff((b"VP8X", _vp8x(0x30)), (b"ICCP", ICC), (b"ALPH", ALPH_RAW), (b"VP8 ", VP8)),
+            _riff((b"VP8X", _vp8x(0x10)), (b"ALPH", b"\x01" + bytes(40)), (b"VP8 ", VP8)),
+            _riff((b"VP8X", _vp8x(0x12)), (b"ANIM", bytes(6)),
+                  (b"ANMF", ANMF_HEADER + _webp_chunk(b"ALPH", ALPH_RAW) + _webp_chunk(b"VP8 ", VP8))),
+        )
+        for data in cases:
+            with self.subTest(size=len(data)):
+                self.assertEqual(sanitize_inline_image(data, "image/webp"), data)
+
+    def test_webp_oversized_alph_is_dropped(self):
+        clean = _riff((b"VP8X", _vp8x(0x10)), (b"VP8 ", VP8))
+        for alph in (ALPH_RAW + SECRET, b"\x01" + SECRET * 60, b"\x02" + SECRET):
+            with self.subTest(size=len(alph)):
+                src = _riff((b"VP8X", _vp8x(0x10)), (b"ALPH", alph), (b"VP8 ", VP8))
+                self.assertEqual(sanitize_inline_image(src, "image/webp"), clean)
+                framed = _riff((b"VP8X", _vp8x(0x12)),
+                               (b"ANMF", ANMF_HEADER + _webp_chunk(b"ALPH", alph) + _webp_chunk(b"VP8 ", VP8)))
+                out = sanitize_inline_image(framed, "image/webp")
+                self.assertNotIn(SECRET, out)
+                self.assertNotIn(b"ALPH", out)
+                self.assertIn(b"VP8 ", out)
+
+    def test_webp_alph_without_a_known_size_is_dropped(self):
+        out = sanitize_inline_image(_riff((b"ALPH", ALPH_RAW), (b"VP8 ", VP8)), "image/webp")
+        self.assertNotIn(b"ALPH", out)
+
+    def test_webp_oversized_iccp_is_dropped_and_its_flag_cleared(self):
+        src = _riff((b"VP8X", _vp8x(0x20)), (b"ICCP", ICC + SECRET), (b"VP8L", VP8L))
+        self.assertEqual(sanitize_inline_image(src, "image/webp"),
+                         _riff((b"VP8X", _vp8x(0)), (b"VP8L", VP8L)))
+
+    def test_webp_second_copy_of_a_single_chunk_is_dropped(self):
+        first = ((b"VP8X", _vp8x(0x20)), (b"ICCP", ICC))
+        src = _riff(*first, (b"ICCP", ICC), (b"VP8X", _vp8x(0)), (b"VP8L", VP8L))
+        self.assertEqual(sanitize_inline_image(src, "image/webp"), _riff(*first, (b"VP8L", VP8L)))
+
+
 # --- view: the upload endpoint -----------------------------------------------
 
 class InlineImageUploadViewTests(TestCase):
@@ -350,12 +530,33 @@ class InlineImageUploadViewTests(TestCase):
                 _, stored = self._stored(res.data["id"])
                 self.assertIn(SECRET, stored)
 
-    def test_non_image_file_on_inline_source_is_unchanged(self):
+    def test_non_image_file_on_inline_source_is_refused_and_nothing_stored(self):
+        cases = (
+            (b"%PDF-1.4\n" + SECRET, "application/pdf", "notes.pdf"),
+            (SECRET, "text/plain", "notes.txt"),
+            (SECRET, "text/csv", "rows.csv"),
+            (b"PK\x03\x04" + SECRET, "application/zip", "bundle.zip"),
+        )
+        for source in ("description", "comment"):
+            for data, ctype, name in cases:
+                with self.subTest(source=source, ctype=ctype):
+                    res = self._upload(data, ctype, source, name=name)
+                    self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+                    self.assertEqual(res.data["code"], "inline_image_rejected")
+                    self.assertIn("Links and files", res.data["detail"])
+        self.assertFalse(CardAttachment.objects.exists())
+
+    def test_non_image_file_on_other_sources_is_unchanged(self):
         pdf = b"%PDF-1.4\n" + SECRET
-        res = self._upload(pdf, "application/pdf", "description", name="notes.pdf")
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        _, stored = self._stored(res.data["id"])
-        self.assertEqual(stored, pdf)
+        for source in (None, "upload", "paste"):
+            with self.subTest(source=source):
+                res = self._upload(pdf, "application/pdf", source, name="notes.pdf")
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+                self.assertEqual(self._stored(res.data["id"])[1], pdf)
+
+    def test_inline_type_check_refuses_an_absent_type(self):
+        # Absent-input guard (#1075).
+        self.assertIsNotNone(inline_images.inline_type_error("notes", ""))
 
     def test_oversized_inline_image_is_refused_and_nothing_stored(self):
         res = self._upload(_png(8000, 5001, text=False), "image/png", "comment")
@@ -407,8 +608,6 @@ class InlineImageUploadViewTests(TestCase):
                     self.assertNotIn(SECRET, self._stored(res.data["id"])[1])
         # The type check is for inline sources only: Links and files is unchanged.
         res = self._upload(b"plain words", "text/plain", "upload", name="notes.txt")
-        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        res = self._upload(b"plain words", "text/plain", "comment", name="notes.txt")
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
 
     def test_oversized_plain_upload_is_still_accepted(self):

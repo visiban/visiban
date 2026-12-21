@@ -108,7 +108,8 @@ function clearMentionCombobox(dom: HTMLElement, snapshot: ComboboxSnapshot) {
 
 interface Props {
   value: string;
-  onSave: (value: string) => void;
+  /** Return the save's promise where there is one: a file answered "Remove file" waits for it (#3309). */
+  onSave: (value: string) => void | Promise<unknown>;
   readOnly?: boolean;
   placeholder?: string;
   members?: EffectiveBoardMember[];
@@ -139,10 +140,11 @@ interface Props {
   /** Links and files keys pending removal (`a<id>`): those images show as removed and skip the viewer, as in a comment. */
   hiddenKeys?: ReadonlySet<string>;
   /**
-   * Removes a file from Links and files (undoable there). When set, deleting an inline image from
-   * the draft asks "Also remove the file from Links and files?" with keep as the default.
+   * Removes files from Links and files (undoable there). When set, deleting an inline image from
+   * the draft asks "Also remove the file from Links and files?" with keep as the default. Called only
+   * after the save of a text that no longer references them succeeds, never on Cancel (#3309).
    */
-  onRemoveFile?: (att: CardAttachment) => void;
+  onRemoveFiles?: (atts: CardAttachment[]) => void;
 }
 
 // A small set of text color presets (dark-theme values; view mode adjusts them per theme, #2097).
@@ -673,7 +675,7 @@ export default function RichTextEditor({
   onUploadFiles,
   removedIds,
   hiddenKeys,
-  onRemoveFile,
+  onRemoveFiles,
 }: Props) {
   const demoMode = useInstanceFlags().demo_mode;
   const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments, hiddenKeys);
@@ -732,8 +734,13 @@ export default function RichTextEditor({
   // Inline images in the draft, to see which one the user just deleted (#3268), and the deleted
   // ones whose file is still in Links and files: each is asked about, one at a time.
   const imageIdsRef = useRef<Set<number>>(new Set());
-  const onRemoveFileRef = useRef(onRemoveFile);
-  onRemoveFileRef.current = onRemoveFile;
+  const onRemoveFilesRef = useRef(onRemoveFiles);
+  onRemoveFilesRef.current = onRemoveFiles;
+  // Files answered "Remove file" in this draft, removed only once a save without them succeeds (#3309).
+  const markedRef = useRef<Set<number>>(new Set());
+  const lastSavedRef = useRef("");
+  const hiddenKeysRef = useRef(hiddenKeys);
+  hiddenKeysRef.current = hiddenKeys;
   const [askRemove, setAskRemove] = useState<CardAttachment[]>([]);
 
   const editor = useEditor({
@@ -791,7 +798,9 @@ export default function RichTextEditor({
         .filter((id) => !removedIdsRef.current?.has(id))
         .map((id) => attachmentsRef.current.find((a) => a.id === id))
         .filter((a): a is CardAttachment => !!a && a.source === "description");
-      setAskRemove((prev) => [...prev.filter((a) => !now.has(a.id)), ...(onRemoveFileRef.current ? asked.filter((a) => !prev.some((p) => p.id === a.id)) : [])]);
+      // Asked again (restored, then deleted again): the new answer replaces the old one.
+      for (const a of asked) markedRef.current.delete(a.id);
+      setAskRemove((prev) => [...prev.filter((a) => !now.has(a.id)), ...(onRemoveFilesRef.current ? asked.filter((a) => !prev.some((p) => p.id === a.id)) : [])]);
     },
     onBlur: ({ event }) => {
       // Don't save if focus moved to a toolbar button, color picker, or action button —
@@ -801,10 +810,26 @@ export default function RichTextEditor({
       if (showActions) return;
       if (exitingRef.current) return;
       const md = editor?.storage.markdown?.getMarkdown() ?? "";
-      onSave(md);
+      commitSave(md);
       setIsEditing(false);
     },
   });
+
+  // Every save goes through here (#3309). The text being saved decides which marked files go: one it
+  // still references (Ctrl+Z, a second copy) stays, and a failed save keeps them all. A later save
+  // that brings the reference back before this one settles keeps the file too.
+  function commitSave(md: string) {
+    const marked = [...markedRef.current];
+    markedRef.current.clear();
+    lastSavedRef.current = md;
+    const saved = onSave(md);
+    if (!marked.length) return;
+    void Promise.resolve(saved).then(() => {
+      const referenced = new Set([...lastSavedRef.current.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])));
+      const files = attachmentsRef.current.filter((a) => marked.includes(a.id) && !referenced.has(a.id) && !removedIdsRef.current?.has(a.id) && !hiddenKeysRef.current?.has(`a${a.id}`));
+      if (files.length) onRemoveFilesRef.current?.(files);
+    }, () => {});
+  }
 
   editorRef.current = editor;
   useRemovedImageSync(editor, removedIds, knownRef);
@@ -826,6 +851,7 @@ export default function RichTextEditor({
     baselineRef.current = editor?.storage.markdown?.getMarkdown() ?? value;
     setConfirmingDiscard(false);
     setAskRemove([]);
+    markedRef.current.clear();
     setLinkOpen(false);
     imageIdsRef.current = new Set(
       [...value.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])),
@@ -850,13 +876,13 @@ export default function RichTextEditor({
     setIsEditing(false);
   }, []);
 
-  const handleSave = useCallback(() => {
-    const md = editor?.storage.markdown?.getMarkdown() ?? "";
-    onSave(md);
+  const handleSave = () => {
+    commitSave(editor?.storage.markdown?.getMarkdown() ?? "");
     exitEdit();
-  }, [editor, onSave, exitEdit]);
+  };
 
   const handleCancel = useCallback(() => {
+    markedRef.current.clear();
     editor?.commands.setContent(originalValueRef.current);
     exitEdit();
   }, [editor, exitEdit]);
@@ -923,7 +949,7 @@ export default function RichTextEditor({
     return () => {
       const draft = latestDraftRef.current;
       if (!isEditingRef.current || exitingRef.current || draft === null || draft === baselineRef.current) return;
-      try { sessionStorage.setItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey, encodeKeptDraft(draft, draftBaseRef.current)); } catch { /* storage full or blocked: nothing more to do */ }
+      try { sessionStorage.setItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey, encodeKeptDraft(draft, draftBaseRef.current, [...markedRef.current])); } catch { /* storage full or blocked: nothing more to do */ }
     };
   }, [draftKey]);
 
@@ -938,7 +964,7 @@ export default function RichTextEditor({
       sessionStorage.removeItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey);
     } catch { return; }
     if (raw === null) return;
-    const { draft, base } = decodeKeptDraft(raw);
+    const { draft, base, remove } = decodeKeptDraft(raw);
     originalValueRef.current = value;
     // An unknown base (a draft kept in the earlier format) shows no warning. A known one is carried
     // forward, so a draft kept again after this restore still compares with where it began.
@@ -947,6 +973,7 @@ export default function RichTextEditor({
     if (draft === baselineRef.current) return;
     editor.commands.setContent(draft);
     latestDraftRef.current = draft;
+    markedRef.current = new Set(remove);
     exitingRef.current = false;
     setIsEditing(true);
     setRestoredDraft(true);
@@ -954,14 +981,14 @@ export default function RichTextEditor({
   }, [draftKey, editor, readOnly, value]);
 
   // "Also remove the file from Links and files?" (#3268): keep is the default and the Escape answer;
-  // Remove hands the file to the card's undoable removal, which leaves "Removed image" behind.
+  // Remove only marks the file: the card's undoable removal runs after the save (#3309).
   const keepFile = useCallback(() => {
     setAskRemove((prev) => prev.slice(1));
     editor?.commands.focus();
   }, [editor]);
   const removeFile = useCallback(() => {
     const att = askRemove[0];
-    if (att) onRemoveFileRef.current?.(att);
+    if (att) markedRef.current.add(att.id);
     setAskRemove((prev) => prev.slice(1));
     editor?.commands.focus();
   }, [askRemove, editor]);
@@ -1003,12 +1030,12 @@ export default function RichTextEditor({
 
   // Same as the editor's onBlur save, for a press outside the editor while the custom
   // color panel (which holds focus) is open: onBlur cannot fire then (#2097).
-  const blurSave = useCallback(() => {
+  const blurSave = () => {
     if (showActions || exitingRef.current) return;
-    onSave(editor?.storage.markdown?.getMarkdown() ?? "");
+    commitSave(editor?.storage.markdown?.getMarkdown() ?? "");
     setConfirmingDiscard(false);
     setIsEditing(false);
-  }, [editor, onSave, showActions]);
+  };
 
   // A parsed span may carry `rgb(r, g, b)`: normalize to hex so the swatch compare and the
   // custom panel seed see one form.

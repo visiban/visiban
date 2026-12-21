@@ -82,20 +82,24 @@ export function clearDescriptionDrafts(): void {
 /**
  * The kept value: the draft and the server description it was started from (`base`), so a restore
  * can tell the user when the description changed elsewhere since. A plain string is the earlier
- * format (draft only): its base is unknown and no warning is shown.
+ * format (draft only): its base is unknown and no warning is shown. `remove` holds the files the
+ * user answered "Remove file" for, which are removed only when the draft is saved (#3309).
  */
-export interface KeptDescriptionDraft { draft: string; base: string | null }
+export interface KeptDescriptionDraft { draft: string; base: string | null; remove?: number[] }
 
-export function encodeKeptDraft(draft: string, base: string): string {
-  return JSON.stringify({ v: 2, draft, base });
+export function encodeKeptDraft(draft: string, base: string, remove: number[] = []): string {
+  return JSON.stringify({ v: 2, draft, base, ...(remove.length ? { remove } : {}) });
 }
 
 export function decodeKeptDraft(raw: string): KeptDescriptionDraft {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === "object") {
-      const { v, draft, base } = parsed as { v?: unknown; draft?: unknown; base?: unknown };
-      if (v === 2 && typeof draft === "string") return { draft, base: typeof base === "string" ? base : null };
+      const { v, draft, base, remove } = parsed as { v?: unknown; draft?: unknown; base?: unknown; remove?: unknown };
+      if (v === 2 && typeof draft === "string") {
+        const ids = Array.isArray(remove) ? remove.filter((id): id is number => typeof id === "number") : [];
+        return { draft, base: typeof base === "string" ? base : null, ...(ids.length ? { remove: ids } : {}) };
+      }
     }
   } catch { /* not JSON: the earlier plain-string format */ }
   return { draft: raw, base: null };

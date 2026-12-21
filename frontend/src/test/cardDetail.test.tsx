@@ -97,13 +97,16 @@ vi.mock('../components/Card/RichCommentEditor', () => ({
     </>
   ),
 }))
+// What the description's onSave returned, per Save press (#3309).
+const descriptionSaves = vi.hoisted(() => [] as unknown[])
+
 vi.mock('../components/Card/RichTextEditor', async () => {
   const { InlineRenameContext } = await import('../components/Card/RichInline')
   const { useContext } = await import('react')
   return {
-    default: function MockRichTextEditor({ value, onSave, placeholder, readOnly, showActions, attachments, onUploadImage, onRemoveFile, removedIds }: {
+    default: function MockRichTextEditor({ value, onSave, placeholder, readOnly, showActions, attachments, onUploadImage, onRemoveFiles, removedIds }: {
       value: string; onSave: (v: string) => void; placeholder?: string; readOnly?: boolean; showActions?: boolean
-      attachments?: { id: number; title?: string }[]; onUploadImage?: (file: File) => Promise<unknown>; onRemoveFile?: (att: never) => void; removedIds?: ReadonlySet<number>
+      attachments?: { id: number; title?: string }[]; onUploadImage?: (file: File) => Promise<unknown>; onRemoveFiles?: (atts: never[]) => void; removedIds?: ReadonlySet<number>
     }) {
       const rename = useContext(InlineRenameContext)
       const att = attachments?.[0]
@@ -120,7 +123,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
           {onUploadImage && (
             <button type="button" hidden data-testid="mock-desc-upload" onClick={() => { void onUploadImage(new File(['x'], 'shot.png', { type: 'image/png' })) }} />
           )}
-          {onRemoveFile && att && <button type="button" hidden data-testid="mock-desc-remove" onClick={() => onRemoveFile(att as never)} />}
+          {onRemoveFiles && att && <button type="button" hidden data-testid="mock-desc-remove" onClick={() => onRemoveFiles([att as never])} />}
           {rename && att && (
             <>
               <span data-testid="mock-can-rename">{String(rename.canRename(att as never))}</span>
@@ -132,7 +135,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
               data-testid="description-save"
               onClick={() => {
                 const ta = document.querySelector<HTMLTextAreaElement>('[data-testid="rich-text-editor"]')
-                onSave(ta?.value ?? value)
+                descriptionSaves.push(onSave(ta?.value ?? value))
               }}
             >
               Save
@@ -750,6 +753,15 @@ describe('CardDetail', () => {
     await waitFor(() => {
       expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { description: 'A test card updated' })
     })
+  })
+
+  // #3309: the editor removes "Remove file" images only when this promise resolves.
+  it('the description save hands the editor a promise that rejects when the save fails', async () => {
+    mockUpdateCard.mockRejectedValueOnce(new Error('no'))
+    render(<CardDetail {...defaultProps()} />)
+    descriptionSaves.length = 0
+    await userEvent.setup().click(screen.getByTestId('description-save'))
+    await expect(descriptionSaves[0] as Promise<unknown>).rejects.toThrow('no')
   })
 
   it('renders assignee select with board members', async () => {
@@ -5953,7 +5965,7 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
 
   it('Related card shows Connected with its picker open', async () => {
     render(<CardDetail {...defaultProps()} />)
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Related card' }))
     expect(connectedSection()).not.toHaveAttribute('hidden')
     expect(screen.getByTestId('card-section-toggle-connected')).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(screen.queryByRole('button', { name: '+ Add relation' })).toBeNull())

@@ -11,19 +11,22 @@ import { REMOVE_UNDO_MS, itemTitle } from "./linksAndFilesItems";
 import type { LinkItem } from "./linksAndFilesItems";
 
 interface Pending {
-  item: LinkItem;
+  items: LinkItem[];
   timer: ReturnType<typeof setTimeout>;
 }
 
 export interface LinkRemoval {
-  /** The removal that can still be undone. */
+  /** The removal that can still be undone (the first item of a batch). */
   pending: LinkItem | null;
+  /** What it removed, for "Removed …": the item's title, or "N files". */
+  pendingLabel: string;
   /** Keys to leave out of the list: undoable, being deleted, or deleted. */
   hidden: ReadonlySet<string>;
   /** The message of the last failed DELETE. */
   error: string | null;
   clearError: () => void;
-  remove: (item: LinkItem) => void;
+  /** Several items are one removal: one Undo restores them all (a save removing images, #3309). */
+  remove: (...items: LinkItem[]) => void;
   undo: () => void;
   /** The mounted list's focus hooks: after Undo, and before the Undo row unmounts. */
   listener: React.RefObject<{ undone: (key: string) => void; settling: () => void } | null>;
@@ -46,7 +49,7 @@ export function useLinkRemoval(
   onRemoveAttachment: (id: number) => Promise<void>,
 ): LinkRemoval {
   const toast = useToast();
-  const [pending, setPending] = useState<LinkItem | null>(null);
+  const [pendingItems, setPendingItems] = useState<LinkItem[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const current = useRef<Pending | null>(null);
@@ -54,6 +57,8 @@ export function useLinkRemoval(
   const removeAttachmentRef = useRef(onRemoveAttachment);
   removeAttachmentRef.current = onRemoveAttachment;
   const toastKey = `links-remove:${cardId}`;
+  const label = (items: LinkItem[]) => (items.length > 1 ? `${items.length} files` : items.length ? itemTitle(items[0]) : "");
+  const mounted = useRef(true);
 
   const unhide = (key: string) => setHidden((prev) => new Set([...prev].filter((k) => k !== key)));
   const send = (item: LinkItem): Promise<unknown> => {
@@ -63,18 +68,20 @@ export function useLinkRemoval(
   };
   const failure = (item: LinkItem) => `Failed to remove ${itemTitle(item)}. Please try again.`;
 
-  const commit = async (item: LinkItem) => {
-    if (current.current?.item.key === item.key) {
+  const commit = async (items: LinkItem[]) => {
+    if (current.current?.items === items) {
       listener.current?.settling();
       current.current = null;
-      setPending(null);
+      setPendingItems([]);
     }
-    try {
-      await send(item);
-    } catch {
-      unhide(item.key);
-      setError(failure(item));
-    }
+    await Promise.all(items.map(async (item) => {
+      try {
+        await send(item);
+      } catch {
+        unhide(item.key);
+        setError(failure(item));
+      }
+    }));
   };
 
   const undo = () => {
@@ -82,32 +89,40 @@ export function useLinkRemoval(
     if (!p) return;
     clearTimeout(p.timer);
     current.current = null;
-    setPending(null);
-    unhide(p.item.key);
+    setPendingItems([]);
+    for (const item of p.items) unhide(item.key);
     toast.dismiss(toastKey);
-    listener.current?.undone(p.item.key);
+    listener.current?.undone(p.items[0].key);
   };
 
-  const remove = (item: LinkItem) => {
+  // No sheet left to offer Undo on: send now, and report a failure as a toast.
+  const sendNow = (items: LinkItem[]) => {
+    for (const item of items) void send(item).catch(() => toast.notify({ variant: "danger", title: failure(item) }));
+  };
+
+  const remove = (...items: LinkItem[]) => {
+    if (!items.length) return;
+    // A save that outlived the sheet (#3309): a removal still pending at close is committed, so is this.
+    if (!mounted.current) { sendNow(items); return; }
     // One undoable removal at a time: a second one commits the first now.
     const previous = current.current;
     if (previous) {
       clearTimeout(previous.timer);
       current.current = null;
-      void commit(previous.item);
+      void commit(previous.items);
     }
     setError(null);
     const timer = setTimeout(() => {
       toast.dismiss(toastKey);
-      void commit(item);
+      void commit(items);
     }, REMOVE_UNDO_MS);
-    current.current = { item, timer };
-    setPending(item);
-    setHidden((prev) => new Set(prev).add(item.key));
+    current.current = { items, timer };
+    setPendingItems(items);
+    setHidden((prev) => new Set([...prev, ...items.map((i) => i.key)]));
     toast.notify({
       key: toastKey,
       variant: "info",
-      title: `Removed ${itemTitle(item)}`,
+      title: `Removed ${label(items)}`,
       durationMs: REMOVE_UNDO_MS,
       announce: false,
       action: { label: "Undo", undo: true, onAction: undo },
@@ -116,17 +131,21 @@ export function useLinkRemoval(
   };
 
   // A removal still pending when the sheet closes is committed, not dropped.
-  useEffect(() => () => {
-    const p = current.current;
-    if (!p) return;
-    current.current = null;
-    clearTimeout(p.timer);
-    // The removal commits now, so its Undo toast must not outlive the sheet.
-    toast.dismiss(toastKey);
-    void send(p.item).catch(() => toast.notify({ variant: "danger", title: failure(p.item) }));
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const p = current.current;
+      if (!p) return;
+      current.current = null;
+      clearTimeout(p.timer);
+      // The removal commits now, so its Undo toast must not outlive the sheet.
+      toast.dismiss(toastKey);
+      sendNow(p.items);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount only; ids are stable for this sheet's lifetime
   }, []);
 
   const clearError = useCallback(() => setError(null), []);
-  return { pending, hidden, error, clearError, remove, undo, listener };
+  return { pending: pendingItems[0] ?? null, pendingLabel: label(pendingItems), hidden, error, clearError, remove, undo, listener };
 }
