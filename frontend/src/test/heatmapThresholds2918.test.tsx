@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import DwellTable from "../components/Board/flowMetrics/DwellTable";
+import FlowSection from "../components/Board/flowMetrics/FlowSection";
 import { columnThreshold, thresholdChangesNote, type AnalyticsData } from "../components/Board/flowMetrics/heatmap";
 
 const lane = (ages: Record<string, number | null>) => ({
@@ -46,7 +47,7 @@ describe("heatmap column thresholds (#2918)", () => {
     expect(note.sentences).toEqual([
       "Commit's threshold changed from the board default to 14 days on Jun 3, inside this date range.",
       "The board default changed from 10 days to 1 day on May 20, inside this date range.",
-      "Parked's threshold changed from never stale to 7 days (board default) on May 1, inside this date range.",
+      "Parked's threshold changed from never stale to the board default on May 1, inside this date range.",
     ]);
     expect(note.more).toBe(2);
     expect(note.closing).toContain("The days themselves are unchanged.");
@@ -100,13 +101,35 @@ describe("heatmap column thresholds (#2918)", () => {
     expect(limits.map((e) => e.querySelector("[data-status-icon='clock']") !== null)).toEqual([true, true, false, true]);
   });
 
-  it("offers admins the column thresholds", () => {
+  it("offers admins the column thresholds at the right of the panel header, in the Table view only (#3304)", () => {
     const edit = vi.fn();
-    render(<DwellTable data={data()} mode="age" days={30} onEditThresholds={edit} />);
+    const panel = (view: "chart" | "table", onEditThresholds?: () => void) => (
+      <FlowSection
+        analytics={{ data: data() }} cumulative={undefined} dwell={undefined} wipAge={undefined} throughput={undefined}
+        columns={[]} mode="age" onModeChange={() => {}} view={view} onViewChange={() => {}}
+        filters={{ days: 30, swimlaneId: null, labelId: null }} settled onOpenColumn={() => {}} onEditThresholds={onEditThresholds}
+      />
+    );
+    const { rerender } = render(panel("table", edit));
     const button = screen.getByRole("button", { name: "Edit column thresholds" });
-    // In the panel header, before the table and the legend (#3304).
+    const header = screen.getByRole("heading", { name: "How work flows" }).closest("div.flex.items-center.justify-between")!;
+    expect(header).toContainElement(button);
+    // After the title, before the Chart | Table switch, and ahead of the table itself.
+    const heading = screen.getByRole("heading", { name: "How work flows" });
+    expect(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button.compareDocumentPosition(screen.getByRole("table"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     fireEvent.click(button);
     expect(edit).toHaveBeenCalled();
+    rerender(panel("chart", edit));
+    expect(screen.queryByRole("button", { name: "Edit column thresholds" })).not.toBeInTheDocument();
+    rerender(panel("table"));
+    expect(screen.queryByRole("button", { name: "Edit column thresholds" })).not.toBeInTheDocument();
+  });
+
+  it("has no Near legend entry when the warning band starts at the threshold (#3304)", () => {
+    render(<DwellTable data={data({ stale_warning_pct: 100 })} mode="age" days={30} />);
+    const legend = screen.getByRole("list", { name: "Heatmap legend" });
+    expect(legend).not.toHaveTextContent("Near:");
+    expect(legend).toHaveTextContent("Stale:");
   });
 });

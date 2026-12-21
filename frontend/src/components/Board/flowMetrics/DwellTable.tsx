@@ -115,7 +115,7 @@ function CellContent({ open, col, lane, children }: { open: (() => void) | null;
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (#3132: its column's drawer, scoped to the row's swimlane); null for a column with no drawer. */ onOpenCell?: ((col: string, lane: { id: number; name: string }) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+export default function DwellTable({ data, mode, days, canExport = false, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (#3132: its column's drawer, scoped to the row's swimlane); null for a column with no drawer. */ onOpenCell?: ((col: string, lane: { id: number; name: string }) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
   const period = periodPhrase(days, fromDate, toDate);
   const { stale_warning_pct: warningPct } = data;
 
@@ -170,12 +170,6 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
               ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
               : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see the cards behind it, in that swimlane and column"}</span>}
           </p>
-          {/* #3304: at the right of the panel header (artboard 5), not below the legend. */}
-          {onEditThresholds && (
-            <button type="button" onClick={onEditThresholds} className="shrink-0 text-xs text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-              Edit column thresholds
-            </button>
-          )}
         </div>
 
         {/* A capped response says so above the rows it cut (#2548). */}

@@ -145,9 +145,9 @@ export function columnThreshold(data: AnalyticsData, column: string): number | n
 
 const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-/** One side of a change in words (#3304). `""` is the board default, `never*` is "never stale". */
-function thresholdValueWords(value: string, boardDefaultDays: number): string {
-  if (value === "") return `${plural(boardDefaultDays)} (board default)`;
+/** One side of a change in words (#3304). `""` is the board default (no number: its value then is not in the payload), `never*` is "never stale". */
+function thresholdValueWords(value: string): string {
+  if (value === "") return "the board default";
   return value.startsWith("never") ? "never stale" : plural(Number(value));
 }
 
@@ -163,7 +163,7 @@ export interface ThresholdChangeNote {
 /**
  * The footnote naming threshold changes inside the range (#2913 AC-11, restyled to artboard 5 in #3304),
  * dated in the board's zone (#2051); null when there are none. Newest first is enforced here, not trusted
- * to the server. A change from the board default names no old number: the default's value then is not in
+ * to the server. The board default is named without a number on either side: its value at the time is not in
  * the payload, and today's would be a guess.
  */
 export function thresholdChangesNote(data: AnalyticsData, timeZone = "UTC"): ThresholdChangeNote | null {
@@ -172,8 +172,8 @@ export function thresholdChangesNote(data: AnalyticsData, timeZone = "UTC"): Thr
   if (changes.length === 0) return null;
   const sentences = changes.map((c) => {
     const subject = c.column_name === null ? "The board default" : `${c.column_name}'s threshold`;
-    const from = c.old_value === "" ? "the board default" : thresholdValueWords(c.old_value, data.staleness_threshold_days);
-    const to = thresholdValueWords(c.new_value, data.staleness_threshold_days);
+    const from = thresholdValueWords(c.old_value);
+    const to = thresholdValueWords(c.new_value);
     return `${subject} changed from ${from} to ${to} on ${formatDate(c.changed_at, timeZone)}, inside this date range.`;
   });
   const more = Math.max(0, (data.threshold_changes_total ?? changes.length) - changes.length);

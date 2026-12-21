@@ -296,19 +296,28 @@ test.describe('flow metrics dashboard', () => {
 test.describe('dwell heatmap at 390px (#3304)', () => {
   test('the panel does not overflow, Edit column thresholds shows, and a tier cell keeps its days and word on one line', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
+    const COLS = ['Discovery', 'Qualification', 'Proposal', 'Negotiation', 'Legal review', 'Commit']
     await openAnalytics(page)
-    // Registered after openAnalytics, so it wins: 8 days against the 7-day threshold is a Stale cell.
+    // Registered after openAnalytics, so it wins: 123.4 days against the 7-day threshold is a Stale cell.
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/analytics/**`, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          days: 90, columns: ['Doing'], done_columns: [], board_medians: {},
+          // Six columns of wide values, so the cells have to compete for width at 390px; the changes and
+          // per-column map put the info card and the clock headings on screen.
+          days: 90, columns: COLS, done_columns: [], board_medians: {},
           swimlanes: [{
-            id: BOARD_FULL.swimlanes[0].id, name: 'Lane', avg_days_per_column: { Doing: 8 }, is_outlier: {},
-            age_avg_days_per_column: { Doing: 8 }, deal_velocity_days: 5, stalled_cards: [],
+            id: BOARD_FULL.swimlanes[0].id, name: 'Lane', avg_days_per_column: Object.fromEntries(COLS.map((c) => [c, 123.4])), is_outlier: {},
+            age_avg_days_per_column: Object.fromEntries(COLS.map((c) => [c, 123.4])), deal_velocity_days: 5, stalled_cards: [],
           }],
           stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50,
+          column_stale_threshold_days: Object.fromEntries(COLS.map((c) => [c, 7])),
+          threshold_changes: [
+            { column_name: 'Discovery', changed_at: '2026-06-03T12:00:00Z', old_value: '', new_value: '14' },
+            { column_name: null, changed_at: '2026-05-20T12:00:00Z', old_value: '10', new_value: '7' },
+          ],
+          threshold_changes_total: 2,
         }),
       }),
     )
@@ -316,14 +325,25 @@ test.describe('dwell heatmap at 390px (#3304)', () => {
     await panel.getByRole('button', { name: 'table' }).click()
     const scroller = page.getByTestId('dwell-scroller')
     await expect(scroller).toBeVisible()
+    // At the right of the panel header, beside Chart | Table, and still on screen at 390px.
     const edit = page.getByRole('button', { name: 'Edit column thresholds' })
     await expect(edit).toBeVisible()
+    const header = panel.getByRole('heading', { name: 'How work flows' }).locator('xpath=ancestor::div[contains(@class,"justify-between")][1]')
+    const [headerBox, editBox, titleBox] = [await header.boundingBox(), await edit.boundingBox(), await panel.getByRole('heading', { name: 'How work flows' }).boundingBox()]
+    expect(editBox!.x).toBeGreaterThan(titleBox!.x)
+    expect(editBox!.x + editBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1)
+    // The footnote card renders and fits inside the panel's own box.
+    const card = page.getByTestId('dwell-threshold-changes')
+    await expect(card).toBeVisible()
+    const [cardBox, panelBox] = [await card.boundingBox(), await panel.boundingBox()]
+    expect(cardBox!.x).toBeGreaterThanOrEqual(panelBox!.x - 1)
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width + 1)
     // The panel's own box, not the page: the app shell is overflow-hidden, so a page-level check cannot fail.
     const fits = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
     expect(fits).toBe(true)
-    const cell = scroller.getByTestId('dwell-cell-open').filter({ hasText: 'Stale' }).first()
+    const cell = scroller.locator('td').filter({ hasText: 'Stale' }).first()
     await expect(cell).toBeVisible()
-    await expect(cell).toContainText(/8d/)
+    await expect(cell).toContainText(/123\.4d/)
     // Every visible fragment (glyph, days, word; the sr-only suffix is out of flow) shares one line.
     const tops = await cell.evaluate((el) => {
       const range = document.createRange()
