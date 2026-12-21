@@ -3,6 +3,7 @@ import React from 'react'
 import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { getPageActions } from '../utils/pageActions'
 import BoardView from '../components/Board/BoardView'
 import { registerComposerDraftGuard, registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
@@ -2629,59 +2630,83 @@ describe('BoardView', () => {
       return vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
     }
 
-    it('the toolbar "+ Column" button is a real button that appends', async () => {
+    // #3336 — the toolbar button is gone; Board actions and ⌘K carry "Add column…".
+    const openBoardActions = async () => {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Board actions' })) })
+    }
+    const published = () => getPageActions().map((a) => a.id)
+    async function expectNoEntries() {
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: /Full history/ })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: 'Add column…' })).not.toBeInTheDocument()
+      expect(published()).toEqual([])
+    }
+
+    it('Board actions "Add column…" appends; the toolbar has no Add column', async () => {
       const ctx = setup()
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      const btn = screen.getByRole('button', { name: 'Add column' })
-      expect(btn).toHaveAttribute('type', 'button')
-      expect(btn).not.toHaveAttribute('title') // the shared Tooltip names it (#3041)
-      expect(btn).toHaveTextContent('Column')
-      // #3123: the plus is a stroke SVG, not a text "+".
-      expect(within(btn).getByTestId('add-column-plus')).toBeInTheDocument()
-      // In tier 2 of the board toolbar, after View, never in the column grid.
-      expect(screen.getByTestId('board-controls')).toContainElement(btn)
-      expect(screen.getByTestId('board-header-row')).not.toContainElement(btn)
-      const user = userEvent.setup()
-      await user.click(btn)
-      // Append (insertPosition null) is the no-reorder path: the API already places it last.
-      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
-      await user.click(screen.getByText('Confirm Add'))
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Add column…' }))
+      await userEvent.setup().click(screen.getByText('Confirm Add'))
       expect(ctx.reorderColumns).not.toHaveBeenCalled()
     })
 
-    it('the toolbar button is hidden in Matrix mode', async () => {
-      setup({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] })
-      mockSearchParams = new URLSearchParams('layout=matrix')
-      render(<BoardView {...defaultProps()} />)
+    it('publishes "Add column…" and "Add swimlane…" for ⌘K, each opening its dialog, and withdraws them on unmount', async () => {
+      setup()
+      const view = render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      expect(published()).toEqual(['add-column', 'add-swimlane'])
+      act(() => { getPageActions()[0].run() })
+      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+      act(() => { getPageActions()[1].run() })
+      expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
+      view.unmount()
+      expect(published()).toEqual([])
     })
 
-    it('the toolbar button is hidden in Children mode', async () => {
-      setup({ cards_can_have_children: true })
-      mockSearchParams = new URLSearchParams('show=children')
-      render(<BoardView {...defaultProps()} />)
-      await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
-    })
-
-    it('a board with no columns keeps only the empty state\'s "+ Add column"', async () => {
+    it('a board with no columns offers the empty state\'s "+ Add column" and "Add column…"', async () => {
       setup({ columns: [] })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
       expect(screen.getByRole('button', { name: '+ Add column' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: 'Add column…' })).toBeInTheDocument()
     })
 
-    it('the toolbar button is hidden while maintenance mode makes the board read-only', async () => {
+    it('Matrix mode offers neither entry', async () => {
+      setup({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] })
+      mockSearchParams = new URLSearchParams('layout=matrix')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('Children mode offers neither entry', async () => {
+      setup({ cards_can_have_children: true })
+      mockSearchParams = new URLSearchParams('show=children')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('maintenance mode offers neither entry', async () => {
       setup()
       render(<BoardView currentUser={{ ...fakeUser, is_site_admin: false }} />, { wrapper: flagsWrapper({ maintenance_mode: true }) })
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await expectNoEntries()
     })
 
-    it('on a phone the action row ends with a 44px "+" named Add column (#3126)', async () => {
+    it.each(['member', undefined])('role %s offers neither entry (#1075)', async (role) => {
+      setup({ current_user_role: role })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('on a phone the action row has no "+", and the Board actions sheet offers "Add column…" (#3336)', async () => {
       setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2690,9 +2715,21 @@ describe('BoardView', () => {
       })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
-      expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
-      expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
+      expect(screen.queryByTestId('toolbar-add-column')).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: 'Add column…' })).toBeInTheDocument()
+    })
+
+    it('consecutive inserts advance the position, so columns land in the order entered (#3336)', async () => {
+      const ctx = setup()
+      const first = makeBoard().columns[0]
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${first.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(0)
+      // The dialog stays open ("Add and add another"): the next one goes after the one just added.
+      expect((await confirm(ctx)).indexOf(99)).toBe(1)
+      expect((await confirm(ctx)).filter((id) => id === 99)).toHaveLength(1)
     })
 
     it('at 600-639px (app scope phone only) draws the desktop board: no PhoneBoard, no phone header split, ⋮ a popover (#3253)', async () => {
@@ -2753,11 +2790,10 @@ describe('BoardView', () => {
       expect((await confirm(ctx)).indexOf(99)).toBe(2)
     })
 
-    it('non-admins get neither entry point', async () => {
+    it('non-admins get no insert entries on the column headers', async () => {
       setup({ current_user_role: 'member' })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Add (left|right) of/ })).not.toBeInTheDocument()
     })
   })
@@ -4121,8 +4157,8 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(5)
-      ;['Board settings', 'Export board', 'Preview as a member…', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
+      expect(items).toHaveLength(6)
+      ;['Add column…', 'Board settings', 'Export board', 'Preview as a member…', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
@@ -4134,7 +4170,7 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} onRenameBoard={onRenameBoard} />)
       await user.click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(6)
+      expect(items).toHaveLength(7)
       expect(items[0].startsWith('Rename board')).toBe(true)
       expect(screen.getByTestId('overflow-menu-footer')).toHaveTextContent('Opens with . from anywhere on the board.')
       await user.click(screen.getByRole('menuitem', { name: /^Rename board/ }))

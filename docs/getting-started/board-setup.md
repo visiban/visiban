@@ -19,7 +19,7 @@ Click **+ New board**. The Create Board modal offers 11 templates:
 
 Columns are the stages in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
 
-- **Add a column:** click **+ Column** in the board toolbar (after **View**) to add one at the end, or open a column header's **`⋮`** menu and choose **Insert column left** or **Insert column right** to insert one beside it. Both work from the keyboard. As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it inserts a column there. Only board admins can add columns.
+- **Add a column:** choose **Add column…** in **Board actions ⋮** or in the command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) to add one at the end (**Add and add another** in the dialog keeps it open for the next), or open a column header's **`⋮`** menu and choose **Insert column left** or **Insert column right** to insert one beside it. Both work from the keyboard. As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it inserts a column there. Only board admins can add columns.
 - **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
 - **Everything else:** open the header's **`⋮`** menu and choose **Column settings…**: General, Limits & aging, Entering this column, Completion and Stage.
 

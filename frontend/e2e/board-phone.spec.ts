@@ -1448,7 +1448,9 @@ for (const width of [390, 320]) {
       }
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
       const row = page.getByTestId('board-controls')
-      const actions = [row.getByRole('button', { name: /^Filters/ }), row.getByTestId('lanes-menu-trigger'), row.getByTestId('view-menu-trigger'), row.getByRole('button', { name: 'Add column' })]
+      const actions = [row.getByRole('button', { name: /^Filters/ }), row.getByTestId('lanes-menu-trigger'), row.getByTestId('view-menu-trigger')]
+      // #3336: Add column is in the Board actions sheet, not in this row.
+      await expect(row.getByRole('button', { name: 'Add column' })).toHaveCount(0)
       const first = (await actions[0].boundingBox())!
       for (const [i, l] of actions.entries()) {
         await expect(l).toBeVisible()
@@ -1471,6 +1473,34 @@ for (const width of [390, 320]) {
       // The old phone lane row is gone: Go to lane and sorting live in the Lanes sheet.
       await expect(page.getByTestId('phone-lanes-row')).toHaveCount(0)
       expect(await toolbar.evaluate((el) => Array.from(el.querySelectorAll("*")).filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 && c.getBoundingClientRect().width > 0).map((c) => `${c.tagName}.${c.getAttribute("data-testid") ?? ""} ${(c.textContent ?? "").trim().slice(0, 20)}`))).toEqual([])
+    })
+
+    test('Board actions offers Add column… with 44px targets, and add-another keeps the dialog inside the screen (#3336)', async ({ page }) => {
+      await page.route('**/api/v1/boards/*/columns/', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        const { name, color } = JSON.parse(route.request().postData() ?? '{}') as { name: string; color: string }
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL.columns[0], id: 9001, uid: 'col00009001x', name, color, position: 99 }) })
+      })
+      const actions = page.getByRole('banner').getByRole('button', { name: 'Board actions' })
+      await actions.click()
+      const item = page.getByRole('dialog', { name: 'Board actions' }).getByRole('menuitem', { name: 'Add column…' })
+      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await item.click()
+      const dialog = page.getByRole('dialog', { name: 'Add Column' })
+      await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
+      const addAnother = dialog.getByRole('button', { name: 'Add and add another' })
+      for (const button of [dialog.getByRole('button', { name: 'Cancel' }), addAnother, dialog.getByRole('button', { name: 'Add Column', exact: true })]) {
+        const b = (await button.boundingBox())!
+        expect(b.height).toBeGreaterThanOrEqual(43.5)
+        expect(b.x).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width).toBeLessThanOrEqual(width)
+      }
+      await addAnother.click()
+      await expect(dialog.getByRole('status')).toHaveText('Added “Review”. 1 column added.')
+      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveValue('')
+      await dialog.getByRole('button', { name: 'Done' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(actions).toBeFocused()
     })
 
     test('Lanes, View, Filters, the switcher, health and ⋮ open bottom sheets with a handle, their title and a 44px Close', async ({ page }) => {
