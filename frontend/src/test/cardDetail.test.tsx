@@ -5083,7 +5083,7 @@ describe('CardDetail — Links and files (#2890)', () => {
   })
 
   it('the comment image viewer skips a Links and files row pending removal (#3280)', async () => {
-    const img = (id: number, filename: string) => ({ ...spec, id, filename, title: filename, url: `/media/${filename}` })
+    const img = (id: number, filename: string) => ({ ...spec, id, filename, title: filename, url: `/media/${filename}`, source: 'comment' as const })
     ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([img(11, 'one.png'), img(12, 'two.png')])
     ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([
       { id: 1, author: fakeUser, body: '![one](attachment:11)', body_format: 'markdown', created_at: new Date().toISOString(), updated_at: '' },
