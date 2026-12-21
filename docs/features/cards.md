@@ -174,13 +174,13 @@ The same reasons appear in the card's **Move to** menu (on a phone, where cards 
 
 To move a card without dragging, open it and tap **Move** next to the column name at the top of the panel. On touch screens this button is larger and shows its label. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
 
-On a phone (below 640 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
+On a phone (below 600 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
 
 ### Phone layout
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Below 640px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
+Below 600px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
 
 The limit line shows the card count against the WIP limit (a blocked icon when a hard limit is exceeded) and, over a weight budget, **Weight** total/budget. A column with a policy shows a **Policy** button for everyone; board admins can edit the policy from there.
 

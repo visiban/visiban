@@ -72,7 +72,7 @@ export interface DimensionMatrixViewProps {
   userDateFormat?: string;
   /** Epoch ms "now"; tests pin it. */
   now?: number;
-  /** Below 640 px the matrix is a list with one dimension in focus (#1924 "Phone"). */
+  /** Below 600 px the matrix is a list with one dimension in focus (#1924 "Phone"). */
   phone?: boolean;
 }
 
