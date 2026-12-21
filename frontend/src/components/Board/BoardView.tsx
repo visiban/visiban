@@ -5874,7 +5874,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 </div>
               </BoardTabsRowReveal>
             )}
-            {/* #3123: one row, "what I see, then create": the tabs (or Board ▾ in the same spot while the #2927 scroll
+            {/* #3123: one row, "what I see": the tabs (or Board ▾ in the same spot while the #2927 scroll
                 rule folds them), quick filters, Filters, the lane controls, View, then the counts after a
                 spacer. DOM order is drawn order and tab order. It never wraps by breakpoint: on measured overflow the
                 controls give way one step at a time (useToolbarGiveWay), and only past the last step may it wrap. */}
@@ -6566,7 +6566,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 );
               })()}
               {/* #3026 — the always-visible, focusable way to add a lane once one exists (the separators' "+" is
-                  mouse-only). Admin-only like #3025's + Column; PhoneBoard has its own button. Pinned to the left
+                  mouse-only). Admin-only; PhoneBoard has its own button. Pinned to the left
                   edge so it stays in view when the board scrolls sideways. */}
               {addSwimlaneShown && (
                 <div className="sticky left-4 w-fit py-2">

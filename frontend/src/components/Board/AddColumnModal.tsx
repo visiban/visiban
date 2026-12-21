@@ -136,7 +136,7 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
         )}
       </div>
 
-      {/* The messages have their own lines: three buttons leave no room beside them at max-w-sm. */}
+      {/* The messages have their own lines, so their text never competes with the three buttons for width. */}
       <p role="status" className="text-xs text-fg-secondary mt-3 empty:mt-0 break-words">
         {added.count > 0 ? `Added “${added.name}”.${added.count > 1 ? ` ${added.count} columns added.` : ""}` : ""}
       </p>
