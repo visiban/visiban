@@ -707,7 +707,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               data-testid="lane-children-action"
               className={`inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${LANE_REVEAL} transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
-              Children
+              Children{" "}
               {childrenAction.inProgress != null && (
                 <span className="rounded-full bg-surface-active px-1.5 text-xs text-fg">{inProgressChip(childrenAction.inProgress)}</span>
               )}

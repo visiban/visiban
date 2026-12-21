@@ -755,7 +755,7 @@ export default function PhoneBoard({
                       return (
                         <button type="button" className={ACTION_BTN} data-testid="phone-lane-children-action" onClick={() => childrenAction.onOpen(lane.id)}
                           aria-label={`Children${n != null ? ` ${inProgressChip(n)}` : ""}, ${lane.name}`}>
-                          Children
+                          Children{" "}
                           {n != null && <span className="ml-1.5 rounded-full bg-surface-active px-1.5 text-xs text-fg">{inProgressChip(n)}</span>}
                         </button>
                       );

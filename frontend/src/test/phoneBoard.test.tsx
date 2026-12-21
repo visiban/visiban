@@ -1129,6 +1129,8 @@ describe('PhoneBoard Children lane action (#2370 way in 1, item 12)', () => {
     setup({ canEdit: false, childrenAction: { counts: new Map([[1, 12]]), onOpen } })
     const north = screen.getByRole('button', { name: 'Children 12 in progress, North' })
     expect(north).toHaveClass('min-h-11')
+    // The visible text is inside the accessible name (axe label-content-name-mismatch, #3306): a space between the words.
+    expect(north.textContent).toContain('Children 12 in progress')
     // No count yet for APAC: the action shows without one.
     expect(screen.getByRole('button', { name: 'Children, APAC' })).toBeInTheDocument()
     await userEvent.click(north)

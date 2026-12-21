@@ -1043,7 +1043,7 @@ describe('SwimlaneRow: the Children lane action (#2370 way in 1)', () => {
     const onOpen = vi.fn()
     render(<SwimlaneRow {...defaultProps()} isAdmin={false} childrenAction={{ inProgress: 12, onOpen }} />)
     const btn = screen.getByTestId('lane-children-action')
-    expect(btn).toHaveTextContent('Children12 in progress')
+    expect(btn).toHaveTextContent('Children 12 in progress') // the space keeps the visible text inside the accessible name (#3306)
     expect(btn.getAttribute('aria-label')).toMatch(/^Children 12 in progress, /)
     // Like the other lane actions: hidden until hover or focus, always shown on touch.
     expect(btn.className).toContain('group-hover:opacity-100')
