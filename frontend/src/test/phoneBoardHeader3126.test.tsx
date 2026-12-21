@@ -25,11 +25,14 @@ const user = { id: 1, username: 'jdoe', email: 'j@example.com', display_name: 'J
 const navData = { loading: false, groups: [], boards: [], starredBoards: [] } as unknown as ShellNavData
 
 let phone = true
+// 600-639px: the app scope is phone, the board scope is not (#3253).
+let only639 = false
 const realMatchMedia = window.matchMedia
 beforeEach(() => {
   phone = true
+  only639 = false
   window.matchMedia = ((query: string) => ({
-    matches: /^\(max-width: (599|639)px\)$/.test(query) ? phone : false,
+    matches: only639 ? query === '(max-width: 639px)' : /^\(max-width: (599|639)px\)$/.test(query) ? phone : false,
     media: query, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
@@ -92,6 +95,18 @@ describe('phone board header (#3126)', () => {
     expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-line')
     expect(screen.queryByTestId('board-header-line1')).toBeNull()
     expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
+  })
+
+  it('at 600-639px a board page keeps the one-line header and a non-board page the two-line phone one (#3253)', () => {
+    only639 = true
+    const board = render(<Shell />)
+    expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-line')
+    expect(screen.queryByTestId('board-header-line1')).toBeNull()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: /Account menu/ })).toBeInTheDocument()
+    board.unmount()
+    render(<Shell board={false} />)
+    // Other pages stay on the app scope: still the phone one-row header at 639.
+    expect(screen.getByRole('banner')).toHaveClass('max-sm:relative')
   })
 
   it('a phone page without a board keeps its one-row header and account menu, anchoring the bell panel to the header', () => {

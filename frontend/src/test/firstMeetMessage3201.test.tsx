@@ -220,6 +220,17 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
     }
   });
 
+  it("the member line still names View at 600-639px, where the board toolbar is the desktop one (#3253)", () => {
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 639px)", media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    try {
+      render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
+      expect(screen.getByText(UPGRADE_LINE_MEMBER_TEXT)).toHaveTextContent("View › Show column rules");
+    } finally {
+      window.matchMedia = orig;
+    }
+  });
+
   it("the member line offers Show everything; the admin line does not", () => {
     const onShow = vi.fn();
     const { unmount } = render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={onShow} />);

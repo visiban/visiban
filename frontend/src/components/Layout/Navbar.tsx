@@ -54,8 +54,11 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const bellRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const searchLabel = useNavbarSearchLabel(searchBoardsOnly);
-  // #3126: below 640px a board page draws the two-line header, with no account menu (it is in the drawer).
-  const phoneBoard = useIsPhoneViewport() && !!afterBreadcrumb;
+  // #3126: on a phone a board page draws the two-line header, with no account menu (it is in the drawer).
+  // A board page (`afterBreadcrumb` is the slot BoardView fills) uses the board scope, below 600px, so the header
+  // flips at the same width as the toolbar and BoardView's `phoneSplit`; other pages keep the app scope (640px).
+  const boardPhone = useIsPhoneViewport("board");
+  const phoneBoard = !!afterBreadcrumb && boardPhone;
   const phoneBoardRef = useRef(phoneBoard);
   phoneBoardRef.current = phoneBoard;
   // The header carries the drawer's menu button (#2473); the shell shows its

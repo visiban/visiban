@@ -266,6 +266,15 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     } finally {
       window.matchMedia = orig
     }
+    // 600-639px: the app scope is phone but the board toolbar is not, so View still holds the switch (#3253).
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
+    try {
+      const mid = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
+      expect(mid.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
+      mid.unmount()
+    } finally {
+      window.matchMedia = orig
+    }
     await act(async () => { fireEvent.click(box) })
     expect(save).toHaveBeenCalledWith(true)
     await act(async () => { fireEvent.click(box) })
