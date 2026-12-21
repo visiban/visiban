@@ -114,6 +114,8 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
 `docs-site/package.json` has `overrides` that force `css-what` to `^8.1.0`, and `svgo`'s `css-select` to `^7.0.0` (the line built for `css-what` 8), for GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff. Remove both once `svgo` (through `astro`) ships `css-what` 8.1.0 or later.
 
+A third override forces `parse5` to 8.1.1 for GHSA-wp8c-jm64-5g84, because `hast-util-raw` and `hast-util-from-html` declare `^7.0.0`. Remove it once both accept a fixed `parse5`. `frontend/package.json` carries the same override.
+
 ## Deploy
 
 `docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, the first step of `docs-build` is the release lookup, `node scripts/release-lookup.mjs`. It asks two questions through `scripts/resolve-docs-version.sh --require-tag`: is the newest listed version's release published, and is the release that `.env.example` names (`APP_VERSION`) published? It runs before the dependencies are installed, reads `GITLAB_API_TOKEN`, and writes the answers to `.stage/release-lookup.json`. The job then unsets that variable, so the install, the build and the checks run in a minimal environment and read the file instead of asking again. A `main` build with no lookup file, or with one written for another version list or `APP_VERSION`, fails.

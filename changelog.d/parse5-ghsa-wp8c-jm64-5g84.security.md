@@ -1,0 +1,1 @@
+Pinned the transitive `parse5` dependency to 8.1.1 to clear GHSA-wp8c-jm64-5g84 (denial of service through incorrect low-surrogate pairing). `parse5` parses HTML in the web UI's card description rendering (through `rehype-raw`), in the docs site build and in frontend tests; no intended API or UI behavior changes.
