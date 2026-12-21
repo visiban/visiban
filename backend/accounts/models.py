@@ -127,7 +127,13 @@ def validate_docs_base_url(value):
             code="query",
         )
 
+# The pre-1.3 key. It holds a 2-tuple ``(active, message)`` that 1.2 pods unpack,
+# so during a rolling upgrade nothing here may ever write another shape to it (an
+# old pod would answer every request with a 500). This release only evicts it, so
+# an old pod still sees a change at once.
 MAINTENANCE_CACHE_KEY = "site_setting_maintenance"
+# The raw stored facts (#1128): ``(mode, message, scheduled_start, expected_end)``.
+MAINTENANCE_FACTS_CACHE_KEY = "site_setting_maintenance_facts"
 MAINTENANCE_CACHE_TTL = 60  # seconds
 
 # Shown to users when maintenance mode is on and the operator left the message
@@ -199,6 +205,33 @@ def invalidate_uploads_enabled_cache():
     cache.delete(UPLOADS_ENABLED_CACHE_KEY)
 
 
+def maintenance_active(mode, start, now) -> bool:
+    """Whether writes are blocked at ``now``: turned on by hand, or a window has begun.
+
+    The one definition of "in maintenance" (#1128). A scheduled window activates by
+    this comparison alone; nothing writes a flag at the start time, so there is no
+    job that can fail to run. The expected end is not an input on purpose: it is an
+    estimate shown to people, and only an operator ends maintenance.
+    """
+    return bool(mode) or (start is not None and start <= now)
+
+
+def maintenance_window_errors(start, end, *, previous_start, now) -> dict:
+    """Field errors for a window that would be stored, empty when it is valid (#1128).
+
+    ``previous_start`` is the stored start. Only a start that differs from it has to
+    be in the future, so the expected end of a window already under way can still be
+    changed. Shared by the admin API and the Django admin form.
+    """
+    if start is not None and start != previous_start and start <= now:
+        return {"maintenance_scheduled_start_at": "Start must be in the future."}
+    if end is not None and start is None:
+        return {"maintenance_expected_end_at": "An expected end needs a scheduled start."}
+    if end is not None and end <= start:
+        return {"maintenance_expected_end_at": "End must be after the start."}
+    return {}
+
+
 def get_maintenance_state() -> tuple[bool, str]:
     """Return ``(active, message)`` for instance-wide maintenance mode.
 
@@ -214,14 +247,23 @@ def get_maintenance_state() -> tuple[bool, str]:
 
     The tuple is cached as a unit rather than as two keys so a reader can never
     observe a half-updated state (mode flipped on, message still the old one).
+
+    What is cached is the stored facts, never the answer (#1128): ``active`` is
+    worked out against the clock on every call, so a scheduled window begins at its
+    start time and not when an entry cached before it expires.
     """
-    cached = _cached_site_setting_read(MAINTENANCE_CACHE_KEY)
-    if cached is not None:
-        return cached
-    setting = SiteSetting.get()
-    value = (setting.maintenance_mode, setting.maintenance_message)
-    _cache_site_setting_value(MAINTENANCE_CACHE_KEY, value, MAINTENANCE_CACHE_TTL)
-    return value
+    facts = _cached_site_setting_read(MAINTENANCE_FACTS_CACHE_KEY)
+    if facts is None:
+        setting = SiteSetting.get()
+        facts = (
+            setting.maintenance_mode,
+            setting.maintenance_message,
+            setting.maintenance_scheduled_start_at,
+            setting.maintenance_expected_end_at,
+        )
+        _cache_site_setting_value(MAINTENANCE_FACTS_CACHE_KEY, facts, MAINTENANCE_CACHE_TTL)
+    mode, message, start, _expected_end = facts
+    return maintenance_active(mode, start, timezone.now()), message
 
 
 def get_maintenance_message(message: str = "") -> str:
@@ -230,7 +272,11 @@ def get_maintenance_message(message: str = "") -> str:
 
 
 def invalidate_maintenance_mode_cache():
-    """Evict the cached maintenance state so the next read hits the DB."""
+    """Evict the cached maintenance state so the next read hits the DB.
+
+    Both keys: the older one is what 1.2 pods still read during a rolling upgrade.
+    """
+    cache.delete(MAINTENANCE_FACTS_CACHE_KEY)
     cache.delete(MAINTENANCE_CACHE_KEY)
 
 
@@ -341,6 +387,28 @@ class SiteSetting(models.Model):
         validators=[MaxLengthValidator(MAINTENANCE_MESSAGE_MAX_LENGTH)],
         help_text="Plain-text notice shown to users while maintenance mode is active. Blank uses the built-in default.",
     )
+    # A maintenance window announced in advance (#1128). ``maintenance_mode`` above
+    # keeps meaning "turned on by hand"; whether maintenance is in effect is
+    # maintenance_active(). Named for what was planned, not for what happened: there
+    # is no "started at" column, because the start time passing IS the start. Both
+    # nullable with no index: a zero-downtime AddField.
+    maintenance_scheduled_start_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When a scheduled maintenance window begins and non-admin writes stop (UTC). While a "
+            "window is active the maintenance mode box stays unticked; clear this start to end "
+            "it. Blank means no window."
+        ),
+    )
+    maintenance_expected_end_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When the scheduled window is expected to be over (UTC). An estimate shown to people: "
+            "it never turns maintenance off. Needs a scheduled start."
+        ),
+    )
     # Personal access token lifetime policy (#1572). Both nullable, and null is
     # today's behavior: no site maximum (a token may omit expires_at and never
     # expire; the built-in PAT_HARD_MAX_LIFETIME_DAYS cap still applies to an
@@ -419,6 +487,31 @@ class SiteSetting(models.Model):
             raise ValidationError({
                 "pat_default_lifetime_days": "The default expiry cannot be longer than the maximum lifetime.",
             })
+
+    def maintenance_in_effect(self, now=None) -> bool:
+        """Whether this row says writes are blocked at ``now`` (default: the current time)."""
+        return maintenance_active(
+            self.maintenance_mode,
+            self.maintenance_scheduled_start_at,
+            timezone.now() if now is None else now,
+        )
+
+    def end_maintenance(self) -> list[str]:
+        """Turn maintenance off and drop any window; return the fields to save (#1128).
+
+        The one "off" for the admin API, the management command and Django admin.
+        Clearing ``maintenance_mode`` alone would leave an active window blocking
+        writes, and a future one would switch maintenance back on later, after an
+        operator had said "off".
+        """
+        self.maintenance_mode = False
+        self.maintenance_scheduled_start_at = None
+        self.maintenance_expected_end_at = None
+        return [
+            "maintenance_mode",
+            "maintenance_scheduled_start_at",
+            "maintenance_expected_end_at",
+        ]
 
     def save(self, *args, **kwargs):
         # Enforce singleton: the row always has pk=1.
@@ -1159,6 +1252,8 @@ class InviteLinkRedemption(models.Model):
 AUDITED_SITE_SETTING_FIELDS = (
     "maintenance_mode",
     "maintenance_message",
+    "maintenance_scheduled_start_at",
+    "maintenance_expected_end_at",
     "registration_mode",
     "uploads_enabled",
     "pat_max_lifetime_days",
@@ -1269,6 +1364,12 @@ class AdminActionLog(models.Model):
         MAINTENANCE_MODE_ENABLED = "maintenance_mode.enabled", "Maintenance mode enabled"
         MAINTENANCE_MODE_DISABLED = "maintenance_mode.disabled", "Maintenance mode disabled"
         MAINTENANCE_MESSAGE_CHANGED = "maintenance_message.changed", "Maintenance notice changed"
+        # A maintenance window planned in advance (#1128): the same instance
+        # toggle, set ahead of time. Nothing is recorded when a window starts by
+        # itself, since no one acts then; the later "disabled" row names the start.
+        MAINTENANCE_WINDOW_SCHEDULED = "maintenance_window.scheduled", "Maintenance window scheduled"
+        MAINTENANCE_WINDOW_CHANGED = "maintenance_window.changed", "Maintenance window changed"
+        MAINTENANCE_WINDOW_CANCELED = "maintenance_window.canceled", "Maintenance window canceled"
         REGISTRATION_MODE_CHANGED = "registration_mode.changed", "Registration mode changed"
         UPLOADS_ENABLED = "uploads_enabled.enabled", "File uploads enabled"
         UPLOADS_DISABLED = "uploads_enabled.disabled", "File uploads disabled"
@@ -1562,7 +1663,15 @@ def record_legacy_token_revoked(token, *, actor, source) -> "AdminActionLog":
     )
 
 
-def record_site_setting_changes(*, before: dict, after, actor, source) -> list:
+def _maintenance_window_metadata(start, end) -> dict:
+    """A window's dates as ISO 8601 UTC strings, for an audit row's metadata."""
+    return {
+        "scheduled_start_at": start.isoformat() if start else None,
+        "expected_end_at": end.isoformat() if end else None,
+    }
+
+
+def record_site_setting_changes(*, before: dict, after, actor, source, now=None) -> list:
     """Append an audit row for each audited SiteSetting field that actually changed.
 
     ``before`` is a :func:`snapshot_site_setting` dict taken before mutation;
@@ -1577,12 +1686,24 @@ def record_site_setting_changes(*, before: dict, after, actor, source) -> list:
 
     Callers must invoke this inside the same transaction as the save, so a
     rolled-back change cannot leave behind a row claiming it happened.
+
+    ``now`` is the moment the change was judged at (default: the current time). The
+    maintenance rows compare what was in EFFECT on each side (#1128), and one clock
+    reading for both sides is what keeps a window that begins during the save from
+    looking like a transition somebody made.
     """
     Action = AdminActionLog.Action
     pending: list[tuple[str, dict]] = []
+    now = timezone.now() if now is None else now
 
-    if before["maintenance_mode"] != after.maintenance_mode:
-        enabling = after.maintenance_mode
+    # Effective state, not the stored flag: ending a window that began by itself
+    # leaves maintenance_mode False on both sides, and would otherwise log nothing.
+    start_before = before["maintenance_scheduled_start_at"]
+    end_before = before["maintenance_expected_end_at"]
+    active_before = maintenance_active(before["maintenance_mode"], start_before, now)
+    active_after = after.maintenance_in_effect(now)
+    if active_before != active_after:
+        enabling = active_after
         # The notice users actually saw, so a retro can read it off this row
         # without correlating with a separate message.changed row.
         #
@@ -1593,10 +1714,31 @@ def record_site_setting_changes(*, before: dict, after, actor, source) -> list:
         # notice and switches maintenance off would otherwise record the
         # disable with an empty message and lose what was displayed.
         message = after.maintenance_message if enabling else before["maintenance_message"]
+        metadata = {"message": (message or "")[:MAINTENANCE_MESSAGE_MAX_LENGTH]}
+        if not enabling and start_before is not None and start_before <= now:
+            # A window started without an "enabled" row, so this row is the only
+            # place the beginning of the freeze is recorded.
+            metadata["scheduled_start_at"] = start_before.isoformat()
         pending.append((
             Action.MAINTENANCE_MODE_ENABLED if enabling else Action.MAINTENANCE_MODE_DISABLED,
-            {"message": (message or "")[:MAINTENANCE_MESSAGE_MAX_LENGTH]},
+            metadata,
         ))
+
+    # Dates only, so safe to persist verbatim.
+    window_before = _maintenance_window_metadata(start_before, end_before)
+    window_after = _maintenance_window_metadata(
+        after.maintenance_scheduled_start_at, after.maintenance_expected_end_at
+    )
+    if window_before != window_after:
+        if start_before is None:
+            pending.append((Action.MAINTENANCE_WINDOW_SCHEDULED, window_after))
+        elif after.maintenance_scheduled_start_at is None:
+            pending.append((Action.MAINTENANCE_WINDOW_CANCELED, window_before))
+        else:
+            pending.append((
+                Action.MAINTENANCE_WINDOW_CHANGED,
+                {"from": window_before, "to": window_after},
+            ))
 
     if before["maintenance_message"] != after.maintenance_message:
         pending.append((

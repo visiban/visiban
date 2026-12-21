@@ -5,6 +5,7 @@ below (McpTestCase/McpRequest/_parse_sse) are imported from there rather than
 duplicated, so the two files cannot drift apart on how a request is driven.
 """
 import json
+from datetime import timedelta
 
 import pytest
 from django.conf import settings
@@ -1975,6 +1976,20 @@ class MaintenanceModeTests(CrudToolsTestCase):
         )
         self.assertEqual(result["error"]["code"], "maintenance_mode")
         self.assertEqual(result["error"]["detail"], "Migrating the database.")
+        self.assertFalse(Card.objects.filter(title="Should not exist").exists())
+
+    def test_write_blocked_inside_a_scheduled_window(self):
+        """#1128: a window that began by itself, with the stored flag still off."""
+        s = SiteSetting.get()
+        s.maintenance_scheduled_start_at = timezone.now() - timedelta(seconds=1)
+        s.maintenance_expected_end_at = None
+        s.save()
+        result = self._call(
+            "create_card", self.write_token, board_id=self.board.id,
+            column_id=self.column.id, swimlane_id=self.swimlane.id,
+            title="Should not exist",
+        )
+        self.assertEqual(result["error"]["code"], "maintenance_mode")
         self.assertFalse(Card.objects.filter(title="Should not exist").exists())
 
     def test_every_write_tool_is_gated(self):

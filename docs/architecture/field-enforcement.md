@@ -64,6 +64,8 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 | `SiteSetting.registration_mode` | `RegistrationAdapter` and `SocialRegistrationAdapter.is_open_for_signup` in `accounts/adapter.py` | Covers password and social signup |
 | `SiteSetting.uploads_enabled` | Card attachment upload (`boards/views/cards.py`) | Scoped to attachments, as its description says. Board import (JSON, CSV, Trello) also takes a multipart file and does not consult it |
 | `SiteSetting.maintenance_mode` | `MaintenanceModeMiddleware`, plus `_require_maintenance_off()` for `/mcp` | — |
+| `SiteSetting.maintenance_scheduled_start_at` | The same two, through `get_maintenance_state()` | Since 1.3 (#1128) |
+| `SiteSetting.maintenance_expected_end_at` | None | Display only: an estimate, which never ends maintenance |
 | `User.is_site_admin` | `IsSiteAdmin` in `accounts/permissions.py`, which gates `/api/admin/*`; also exempts the user from the maintenance-mode write block | Binding only for the admin surface. It does **not** grant board or group access (`boards/permissions.py` `get_board_role`); that is `can_access_all_content` |
 | `User.is_superuser`, `User.is_staff` | Django built-ins. `is_staff` is not exposed by any API serializer; `is_superuser` is read-only on the admin users API (`AdminUserSerializer`) and on the caller's own `/auth/me/` and `/auth/user/` (`CurrentUserSerializer`) | `is_staff` gates only the Django admin site. `is_superuser`, `is_site_admin` and `can_access_all_content` are kept consistent when superuser status changes: granting superuser sets both derived flags, and removing it clears both (`accounts/signals.py`) |
 | `User.can_access_all_content` | Board and group access helpers, WebSocket consumer, MCP tools | — |

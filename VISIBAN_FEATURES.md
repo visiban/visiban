@@ -290,7 +290,7 @@ Group admin role cascades to board-admin on all boards in the group (handled by 
 - File uploads toggle — enable or disable attachment uploads instance-wide; existing attachments remain accessible when uploads are disabled
 - Invite links — admins can create site-wide invite links with optional TTL (1d / 7d / 30d) and single-use flag; "Invite Links" tab shows status badges and supports inline revocation
 - Invite link auto-join — authenticated users are joined automatically on arrival; OAuth users are joined immediately after provider redirect; invite-token registration works even when registration is globally closed
-- **Maintenance mode** — a read-only instance toggle; non-admin writes get a `503` with a `maintenance_mode` error code while it's on, admins are exempt
+- **Maintenance mode** — a read-only instance toggle; non-admin writes get a `503` with a `maintenance_mode` error code while it's on, admins are exempt; a window can be scheduled in advance and is announced to everyone before it starts
 - **Admin-configurable SMTP** — Admin → Settings → Email lets an admin set SMTP credentials from the UI (encrypted at rest) with a test-send action, instead of env vars only
 - **Site-wide admin action log** — records who changed maintenance mode, registration mode, or the file-uploads toggle, and when (distinct from the per-card field-change activity log, and from the board-level admin audit log, which is not yet implemented — see Known gaps)
 

@@ -41,6 +41,8 @@ Return the current instance-wide settings.
   "uploads_enabled": true,
   "maintenance_mode": false,
   "maintenance_message": "",
+  "maintenance_scheduled_start_at": null,
+  "maintenance_expected_end_at": null,
   "pat_max_lifetime_days": null,
   "pat_default_lifetime_days": null,
   "docs_base_url": null
@@ -51,8 +53,10 @@ Return the current instance-wide settings.
 |---|---|---|
 | `registration_mode` | `"open"` / `"invite_only"` / `"closed"` | Controls who can self-register |
 | `uploads_enabled` | boolean | When `false`, attachment uploads are blocked for all users |
-| `maintenance_mode` | boolean | When `true`, non-admin write requests are rejected with `503`. Defaults to `false`. Added in 1.2. |
+| `maintenance_mode` | boolean | When `true`, non-admin write requests are rejected with `503`. Defaults to `false`. Since 1.3 it is also `true` while a scheduled window is active. Setting it to `false` cancels a scheduled window, active or future. Added in 1.2. |
 | `maintenance_message` | string | Plain-text notice shown while maintenance mode is active. Max 1000 characters. Blank means "use the built-in default". Added in 1.2. |
+| `maintenance_scheduled_start_at` | string\|null | *(1.3+, #1128)* ISO 8601 time at which maintenance begins by itself. A new value must be in the future. `null` (the default) means no window; sending `null` also clears `maintenance_expected_end_at`. See [Scheduled window](#scheduled-window). |
+| `maintenance_expected_end_at` | string\|null | *(1.3+, #1128)* ISO 8601 estimate of when the window is over, shown to people. It never turns maintenance off. Needs a start and must be after it. |
 | `pat_max_lifetime_days` | integer\|null | *(1.3+, #1572)* Maximum lifetime of a new personal access token, in days (1-365). When set, [token creation](authentication.md#post-apiv1authtokens) requires an `expires_at` on or before the UTC date this many days from now. `null` (the default) means no site maximum. Existing tokens are not affected. |
 | `pat_default_lifetime_days` | integer\|null | *(1.3+, #1572)* Expiry the token form pre-fills, in days from today (1-365). Must not be greater than `pat_max_lifetime_days` when both are set. `null` (the default) pre-fills nothing. The API does not apply it to a create that omits `expires_at`. |
 | `docs_base_url` | string\|null | *(1.3+, #2604)* Base address the in-app help links open, at most 500 characters. Must be `http://` or `https://` with a host, and must not contain a user name or password, a query (`?`) or a fragment (`#`); anything else returns `400` keyed by the field. `null` (the default) means unset: the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`. Published to anonymous callers on [`GET /api/v1/auth/site-config/`](authentication.md#site-configuration). |
@@ -74,7 +78,7 @@ A `PATCH` that sends `null` for `pat_max_lifetime_days`, `pat_default_lifetime_d
 Out-of-range values (below 1, above 365) return `400` keyed by the field.
 
 Every change to `registration_mode`, `uploads_enabled`, `maintenance_mode`,
-`maintenance_message`, `pat_max_lifetime_days`, `pat_default_lifetime_days` and `docs_base_url` is recorded in the [action log](#action-log). Submitting a field with
+`maintenance_message`, `maintenance_scheduled_start_at`, `maintenance_expected_end_at`, `pat_max_lifetime_days`, `pat_default_lifetime_days` and `docs_base_url` is recorded in the [action log](#action-log). Submitting a field with
 the value it already holds is not a change and records nothing.
 
 ---
@@ -144,8 +148,11 @@ and an audit log an admin can edit is not evidence of anything.
 | `action` | `metadata` |
 |---|---|
 | `maintenance_mode.enabled` | `{"message": "<the notice users will now see>"}` |
-| `maintenance_mode.disabled` | `{"message": "<the notice users saw during the window>"}` |
+| `maintenance_mode.disabled` | `{"message": "<the notice users saw during the window>"}`, plus `"scheduled_start_at": "<ISO 8601>"` when it ends a scheduled window that had begun *(1.3+)* |
 | `maintenance_message.changed` | `{"from": "...", "to": "..."}` |
+| `maintenance_window.scheduled` | `{"scheduled_start_at": "<ISO 8601>", "expected_end_at": "<ISO 8601>"}` *(1.3+; `expected_end_at` is `null` when not given)* |
+| `maintenance_window.changed` | `{"from": {…}, "to": {…}}`, each with the two dates above *(1.3+)* |
+| `maintenance_window.canceled` | The two dates of the window that was canceled *(1.3+)* |
 | `registration_mode.changed` | `{"from": "open", "to": "closed"}` |
 | `uploads_enabled.enabled` | `{}` |
 | `uploads_enabled.disabled` | `{}` |
@@ -521,6 +528,37 @@ While it is active:
     the recovery path: a maintenance mode you cannot switch off is an outage. Self-registration,
     profile updates and token creation are likewise **not** exempt and are blocked like any other
     write.
+
+### Scheduled window
+
+> **Added in 1.3** (#1128)
+
+`PATCH /api/v1/admin/settings/` with a future start makes maintenance begin by itself:
+
+```json
+{
+  "maintenance_scheduled_start_at": "2027-11-03T14:00:00Z",
+  "maintenance_expected_end_at": "2027-11-03T16:00:00Z"
+}
+```
+
+- From the start time on, everything above applies, and `maintenance_mode` reads `true` on every
+  endpoint that reports it. Nothing has to run at that time.
+- The expected end is an estimate. Maintenance stays on until `{"maintenance_mode": false}`,
+  which also clears both dates.
+- An upcoming or active window is public as `maintenance_window` on
+  [`site-config`](authentication.md#get-apiv1authsite-config). `maintenance_message` stays `""`
+  there until the window starts.
+- No `maintenance_mode.enabled` entry is logged when a window starts, since nobody acted. The
+  later `maintenance_mode.disabled` entry carries `scheduled_start_at`.
+
+These requests return `400`, keyed by the field:
+
+| Request | Field |
+|---|---|
+| A new start that is not in the future | `maintenance_scheduled_start_at` |
+| An expected end with no start, or not after the start | `maintenance_expected_end_at` |
+| `maintenance_mode: false` together with a date | `maintenance_mode` |
 
 The state is stored on the `SiteSetting` singleton, so it survives a restart, and the cache is
 invalidated on save, so a change reaches every worker immediately rather than after the 60s TTL.

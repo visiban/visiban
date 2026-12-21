@@ -55,6 +55,7 @@ SiteSetting  (accounts app — singleton, pk=1)
  ├── uploads_enabled (bool, default true)
  ├── maintenance_mode (bool, default false)
  ├── maintenance_message (text, max 1000 chars)
+ ├── maintenance_scheduled_start_at / maintenance_expected_end_at (datetimes or null — a planned window; 1.3+, #1128)
  └── quiet_defaults_upgraded_at (datetime or null — when the install upgraded to 1.3's quiet defaults; set by migration only; 1.3+, #3174)
 
 SiteEmailSetting  (accounts app — singleton, pk=1)
@@ -237,14 +238,14 @@ Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, 
 
 Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log (the SMTP password) cannot live next to values that always do.
 
-- `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. Both are read on nearly every request through a 60-second cache invalidated on write.
+- `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. *(1.3+)* Maintenance is in effect when `maintenance_mode` is set (turned on by hand) or `maintenance_scheduled_start_at` has passed; the second is worked out on read, never written back. `maintenance_expected_end_at` is display only. Both are read on nearly every request through a 60-second cache invalidated on write.
 - `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
 
 ### AdminActionLog
 
 Append-only record of a fixed set of instance-wide admin actions (#1126):
 
-- maintenance mode toggled, the maintenance notice changed
+- maintenance mode toggled, the maintenance notice changed, *(1.3+)* a maintenance window scheduled, changed or canceled
 - registration mode changed, uploads toggled
 - outbound-email configuration changes
 - password events: set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands (source `cli`)
