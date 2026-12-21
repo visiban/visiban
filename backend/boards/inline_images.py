@@ -264,6 +264,25 @@ def _webp_size(fourcc: bytes, body: bytes) -> tuple[int, int] | None:
     return None
 
 
+_ANMF_KEEP = frozenset({b"ALPH", b"VP8 ", b"VP8L"})
+
+
+def _webp_anmf(body: bytes) -> bytes:
+    """Rebuild an ANMF chunk keeping only its frame header and image sub-chunks."""
+    if len(body) < 16:
+        raise InlineImageError(_UNREADABLE)
+    inner = bytearray(body[:16])
+    j = 16
+    while j + 8 <= len(body):
+        (ln,) = struct.unpack("<I", body[j + 4:j + 8])
+        if j + 8 + ln > len(body):
+            raise InlineImageError(_UNREADABLE)
+        if body[j:j + 4] in _ANMF_KEEP:
+            inner += body[j:j + 8 + ln] + (b"\x00" if ln & 1 else b"")
+        j += 8 + ln + (ln & 1)
+    return b"ANMF" + struct.pack("<I", len(inner)) + bytes(inner) + (b"\x00" if len(inner) & 1 else b"")
+
+
 def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise InlineImageError(_UNREADABLE)
@@ -294,6 +313,8 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
         if fourcc == b"VP8X" and len(body) >= 1:
             flags = body[0] & ~(_VP8X_EXIF_FLAG | _VP8X_XMP_FLAG) & 0xFF
             chunks += data[i:i + 8] + bytes((flags,)) + data[i + 9:i + 8 + length]
+        elif fourcc == b"ANMF":
+            chunks += _webp_anmf(body)
         elif fourcc in _WEBP_KEEP:
             chunks += data[i:i + 8 + length]
         if fourcc in _WEBP_KEEP and length & 1:
@@ -356,10 +377,16 @@ def _gif_size(data: bytes) -> tuple[bytes, int, int]:
                 first = data[i + 2]
                 ident = data[i + 3:i + 3 + first]
                 end = _gif_sub_blocks(data, i + 2)
-                keep = len(ident) == first and ident in _GIF_KEEP_APPS
+                # A looping extension is exactly one 3-byte sub-block; any other
+                # payload could smuggle data under an allowed name.
+                body = i + 3 + first
+                keep = (len(ident) == first and ident in _GIF_KEEP_APPS
+                        and end == body + 5 and data[body] == 3)
             else:
                 end = _gif_sub_blocks(data, i + 2)
-                keep = label != 0xFE
+                # Allow-list: graphic control and plain text only; comments and
+                # unknown labels are dropped.
+                keep = label in (0xF9, 0x01)
             if keep:
                 out += data[i:end]
             i = end

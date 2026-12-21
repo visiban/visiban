@@ -200,6 +200,25 @@ class SanitizeInlineImageTests(TestCase):
         self.assertIn(b"NETSCAPE2.0", out)
         self.assertEqual(out, _gif(loop=True))
 
+    def test_gif_drops_unknown_extension_and_loop_with_payload(self):
+        base = _gif()
+        hdr = base[:base.index(GIF_GCE)]
+        rest = base[base.index(GIF_GCE):]
+        bad_loop = _gif_ext(0xFF, [b"NETSCAPE2.0", b"\x01" + SECRET])
+        src = hdr + _gif_ext(0x99, [SECRET]) + bad_loop + rest
+        self.assertEqual(sanitize_inline_image(src, "image/gif"), base)
+
+    def test_webp_anmf_nested_metadata_dropped(self):
+        frame = bytes(16) + _webp_chunk(b"EXIF", SECRET) + _webp_chunk(b"VP8L", b"\x2f" + bytes(7))
+        chunks = _webp_chunk(b"VP8X", bytes((0x02, 0, 0, 0)) + bytes(6)) + _webp_chunk(b"ANMF", frame)
+        src = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WEBP" + chunks
+        out = sanitize_inline_image(src, "image/webp")
+        self.assertNotIn(SECRET, out)
+        self.assertNotIn(b"EXIF", out)
+        self.assertIn(b"ANMF", out)
+        self.assertIn(b"VP8L", out)
+        self.assertEqual(struct.unpack("<I", out[4:8])[0], len(out) - 8)
+
     def test_gif_without_extensions_is_unchanged(self):
         data = _gif()
         self.assertEqual(sanitize_inline_image(data, "image/gif"), data)
