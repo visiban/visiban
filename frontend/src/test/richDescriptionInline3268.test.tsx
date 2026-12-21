@@ -1,5 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { EditorView } from "@tiptap/pm/view";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { useEffect } from "react";
+import { ToastProvider, ToastRegionSlot } from "../contexts/ToastContext";
+import { useLinkRemoval, hiddenAttachmentIds, type LinkRemoval } from "../components/Card/useLinkRemoval";
+import type { LinkItem } from "../components/Card/linksAndFilesItems";
 import userEvent from "@testing-library/user-event";
 import RichTextEditor from "../components/Card/RichTextEditor";
 import { InlineImage, InlineImageContext, InlineRenameContext, type InlineRename } from "../components/Card/RichInline";
@@ -212,6 +217,14 @@ describe("description editor, deleting an inline image asks about the file", () 
     expect(screen.queryByText("Also remove the file from Links and files?")).toBeNull();
   });
 
+  it("Save with the question still open keeps the file", async () => {
+    const { user, onRemoveFile, onSave } = await deleteImage();
+    await screen.findByText("Also remove the file from Links and files?");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalled();
+    expect(onRemoveFile).not.toHaveBeenCalled();
+  });
+
   it("does not ask for a file that is not an inline upload, or without a remove handler", async () => {
     const user = userEvent.setup();
     const onRemoveFile = vi.fn();
@@ -227,7 +240,111 @@ describe("description editor, deleting an inline image asks about the file", () 
   });
 });
 
+describe("description editor, drop", () => {
+  // jsdom has no layout, so posAtCoords is stubbed: ProseMirror resolves a drop position before it
+  // asks the editor's own handleDrop, which is the code under test.
+  const drop = (files: File[]) => {
+    const box = document.querySelector<HTMLElement>(".tiptap")!;
+    return fireEvent.drop(box, { dataTransfer: { files, getData: () => "", types: files.length ? ["Files"] : [] } });
+  };
+  async function openEditor() {
+    vi.spyOn(EditorView.prototype, "posAtCoords").mockReturnValue({ pos: 1, inside: -1 });
+    const user = userEvent.setup();
+    const onUploadImage = vi.fn().mockResolvedValue(NEW_SHOT);
+    renderEditor({ onUploadImage, onUploadFiles: vi.fn(), attachments: [NEW_SHOT] });
+    await edit(user);
+    return { onUploadImage };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("uploads a dropped image and takes the drop over (default prevented)", async () => {
+    const { onUploadImage } = await openEditor();
+    const img = new File(["x"], "d.png", { type: "image/png" });
+    expect(drop([img])).toBe(false); // false = preventDefault was called, the editor handled it
+    await waitFor(() => expect(onUploadImage).toHaveBeenCalledWith(img));
+  });
+
+  it("an in-editor move (no files) neither uploads nor takes the drop", async () => {
+    const { onUploadImage } = await openEditor();
+    drop([]);
+    expect(onUploadImage).not.toHaveBeenCalled();
+  });
+});
+
+describe("description editor, Remove file feeds the removed-id sync", () => {
+  const att = { type: "attachment", key: "a42", att: SHOT } as unknown as LinkItem;
+  const live: { removal: LinkRemoval | null } = { removal: null };
+  function Probe() {
+    const removal = useLinkRemoval(1, 3, () => Promise.resolve());
+    useEffect(() => { live.removal = removal; });
+    return <span data-testid="ids">{hiddenAttachmentIds(removal.hidden).join(",")}</span>;
+  }
+
+  it("takes only attachment keys", () => {
+    expect(hiddenAttachmentIds(new Set(["a42", "r5", "a7"]))).toEqual([42, 7]);
+  });
+
+  it("holds the id while the removal is pending and drops it when its Undo restores the file", () => {
+    render(<ToastProvider><Probe /><ToastRegionSlot /></ToastProvider>);
+    expect(screen.getByTestId("ids")).toHaveTextContent("");
+    act(() => live.removal!.remove(att));
+    expect(screen.getByTestId("ids")).toHaveTextContent("42");
+    act(() => live.removal!.undo());
+    expect(screen.getByTestId("ids")).toHaveTextContent("");
+  });
+
+  it("the draft drops the image of a file pending removal", async () => {
+    const user = userEvent.setup();
+    const { rerender, onSave } = renderEditor({ value: "![shot](attachment:42)" });
+    await edit(user);
+    expect(screen.getByRole("img", { name: "Image: shot.png" })).toBeInTheDocument();
+    rerender(
+      <InstanceFlagsContext.Provider value={{ ...DEFAULT_INSTANCE_FLAGS, demo_mode: false }}>
+        <RichTextEditor value="![shot](attachment:42)" onSave={onSave} showActions attachments={[SHOT]} removedIds={new Set([42])} />
+      </InstanceFlagsContext.Provider>,
+    );
+    await waitFor(() => expect(screen.queryByRole("img", { name: "Image: shot.png" })).toBeNull());
+  });
+});
+
+describe("description view, pending removal parity with a comment (#3280)", () => {
+  const md = "![shot](attachment:42)";
+  it("a file pending removal has no zoom cursor and opens no viewer", () => {
+    renderEditor({ value: md, hiddenKeys: new Set(["a42"]) });
+    const link = screen.getByRole("link", { name: "shot" });
+    expect(link).not.toHaveClass("cursor-zoom-in");
+    expect(fireEvent.click(link)).toBe(true);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  it("the viewer skips a file pending removal", () => {
+    const other = { ...SHOT, id: 43, filename: "other.png", url: "/media/attachments/other.png" };
+    renderEditor({ value: md, attachments: [SHOT, other], hiddenKeys: new Set(["a43"]) });
+    const link = screen.getByRole("link", { name: "shot" });
+    expect(link).toHaveClass("cursor-zoom-in");
+    fireEvent.click(link);
+    expect(screen.getByTestId("image-viewer")).toHaveTextContent("1 of 1");
+  });
+});
+
 describe("inline image caption, Rename", () => {
+  it("uses 44 px targets and a wrapping row at 320 px (classes)", async () => {
+    const user = userEvent.setup();
+    render(
+      <InlineRenameContext.Provider value={{ canRename: () => true, rename: vi.fn() }}>
+        <InlineImageContext.Provider value={{ attachments: [SHOT], onOpen: vi.fn() }}>
+          <InlineImage src="attachment:42" alt="" />
+        </InlineImageContext.Provider>
+      </InlineRenameContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Rename shot.png" }));
+    const input = screen.getByRole("textbox", { name: "Name of shot.png" });
+    expect(input.className).toContain("min-w-0");
+    expect(input.className).toContain("max-sm:min-h-11");
+    expect(input.parentElement!.className).toContain("flex-wrap");
+    for (const name of ["Save", "Cancel"]) expect(screen.getByRole("button", { name }).className).toContain("max-sm:min-h-11");
+  });
+
   function renderImage(rename: InlineRename | null) {
     return render(
       <InlineRenameContext.Provider value={rename}>

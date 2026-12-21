@@ -126,6 +126,9 @@ test.describe('rich comments (#3268)', () => {
     await expect(dialog.locator(`[data-inline-image-editor="attachment:${SHOT_ID}"]`)).toBeVisible()
     expect(uploads).toEqual(['description'])
     await expect(page.getByTestId('card-paste-toast').first()).toContainText('Added shot.png · also in Links and files')
+    // Once under Links and files, with its source named.
+    const links = dialog.getByTestId('links-and-files')
+    await expect(links.getByText('shot.png', { exact: true })).toHaveCount(1)
     // Link and Image buttons are in the description toolbar.
     await expect(dialog.getByRole('button', { name: 'Insert link' }).first()).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Insert image' }).first()).toBeVisible()

@@ -44,7 +44,7 @@ import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
 const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
-import { useLinkRemoval } from "./useLinkRemoval";
+import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
@@ -2170,7 +2170,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // the file at once, so it stops being served. The image then leaves the draft it was put in.
   const inlineUploadsOn = pasteContext.canAdd && !pasteContext.uploadsOff;
   // Ids whose inline upload was undone: the drafts drop those images (#3268).
-  const [removedInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [undoneInlineIds, setRemovedInlineIds] = useState<ReadonlySet<number>>(() => new Set());
+  // An upload's Undo and a "Remove file" answer both take the image out of the drafts (#3268). The
+  // second rides the list's own removal: its hidden key `a<id>` is gone again once that removal's
+  // Undo restores the file, so the id leaves the set the same way.
+  const removedInlineIds = useMemo(() => new Set([...undoneInlineIds, ...hiddenAttachmentIds(linkRemoval.hidden)]) as ReadonlySet<number>, [undoneInlineIds, linkRemoval.hidden]);
   const uploadInline = (source: "description" | "comment") => async (file: File): Promise<CardAttachment | null> => {
     try {
       const att = await uploadAttachment(file, { source });
@@ -2981,6 +2985,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   onUploadImage={inlineUploadsOn && canEditContent ? uploadInline("description") : undefined}
                   onUploadFiles={inlineUploadsOn && canEditContent ? uploadListed : undefined}
                   removedIds={removedInlineIds}
+                  hiddenKeys={linkRemoval.hidden}
                   onRemoveFile={canEditContent && !demoMode ? removeInlineFile : undefined}
                   onSave={(md) => {
                     setLocalCard((c) => ({ ...c, description: md }));

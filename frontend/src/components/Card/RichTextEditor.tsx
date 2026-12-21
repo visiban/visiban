@@ -136,6 +136,8 @@ interface Props {
   onUploadFiles?: (files: File[]) => void;
   /** Attachment ids deleted since (an upload's Undo): their images leave the draft. */
   removedIds?: ReadonlySet<number>;
+  /** Links and files keys pending removal (`a<id>`): those images show as removed and skip the viewer, as in a comment. */
+  hiddenKeys?: ReadonlySet<string>;
   /**
    * Removes a file from Links and files (undoable there). When set, deleting an inline image from
    * the draft asks "Also remove the file from Links and files?" with keep as the default.
@@ -670,10 +672,11 @@ export default function RichTextEditor({
   onUploadImage,
   onUploadFiles,
   removedIds,
+  hiddenKeys,
   onRemoveFile,
 }: Props) {
   const demoMode = useInstanceFlags().demo_mode;
-  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments);
+  const { context: imageContext, viewer: imageViewer } = useInlineImageViewer(attachments, hiddenKeys);
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -1020,7 +1023,8 @@ export default function RichTextEditor({
       <div
         role="presentation"
         className={`group relative ${readOnly ? "" : "cursor-text"}`}
-        onClick={readOnly ? undefined : enterEdit}
+        // A click on an inline image's link opens the viewer (or a new tab): it is not a click-to-edit.
+        onClick={readOnly ? undefined : (e) => { if (!(e.target as HTMLElement).closest("[data-inline-image] a")) enterEdit(); }}
       >
         {/* Pencil icon — visible on hover when editable, per design system pattern */}
         {!readOnly && (
