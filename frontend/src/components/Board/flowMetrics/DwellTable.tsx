@@ -301,7 +301,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                     return (
                       <Fragment key={col}>
                         <td
-                          className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
+                          className={`py-1.5 px-3 text-center rounded text-xs whitespace-nowrap ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
                           <CellContent open={openerFor(col, sw, avg)} col={col} lane={sw.name}>
