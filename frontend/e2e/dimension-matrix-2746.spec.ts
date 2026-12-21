@@ -142,7 +142,7 @@ test.describe('Show as offers Matrix only with a dimension field (#3285)', () =>
     await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)
     await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible()
     // The View menu exists at this width; it just has no Show as.
-    await page.locator('[data-tour-step="view-menu"]').first().click()
+    await page.getByTestId('view-menu-trigger').first().click()
     // The panel is open before its absences count for anything.
     await expect(page.getByTestId('view-menu-panel')).toBeVisible()
     await expect(page.getByTestId('show-mode')).toHaveCount(0)
@@ -153,7 +153,7 @@ test.describe('Show as offers Matrix only with a dimension field (#3285)', () =>
     await routeAuth(page)
     await routeBoard(page, board)
     await page.goto(`/boards/${BOARD_FULL.id}`)
-    await page.locator('[data-tour-step="view-menu"]').click()
+    await page.getByTestId('view-menu-trigger').click()
     await expect(page.getByTestId('show-mode')).toContainText('Matrix')
   })
 })
