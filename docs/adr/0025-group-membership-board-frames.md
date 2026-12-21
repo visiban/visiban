@@ -118,3 +118,5 @@ The web app's rows upsert by `user.id` (`useBoard.ts`), so every path converges 
 **Docs:** the second Watch out note under [Member events](../api/websockets.md#member-events) in `docs/api/websockets.md` carries the table for API clients. The lists of changes that publish no board-channel frame (in the `is_moderator` note and in Access re-check and eviction) are unchanged: they already name a board moved to another group. On sign-off, change this status to Accepted.
 
 **2026-12-16:** owner accepted the recommended option (B); #2625 closed.
+
+**2026-12-21 (#3062):** the roster decision above is unchanged. Separately, all three writes now re-check the access of every open socket on the affected channels at once, before their own frames, so a user who no longer has access is closed right away rather than at the periodic re-check. The lists of changes that take effect at the periodic re-check in `docs/api/websockets.md` therefore no longer name a board moved to another group; [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction) describes the new behavior.

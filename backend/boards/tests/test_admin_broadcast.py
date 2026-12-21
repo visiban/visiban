@@ -465,6 +465,7 @@ class BoardAdminGroupChangeTests(TestCase):
         self.admin = BoardAdmin(Board, AdminSite())
 
     def _save(self, board, group, form=None):
+        stored_group_id = Board.objects.filter(pk=board.pk).values_list("group_id", flat=True).first()
         board.group = group
         with patch("boards.broadcast.broadcast_board_event") as mock_board, \
              patch("boards.views.boards._broadcast_group_event") as mock_group, \
@@ -475,7 +476,10 @@ class BoardAdminGroupChangeTests(TestCase):
                 )
         # Every group send on a change goes through the shared helper.
         mock_admin_group.assert_not_called()
-        self.assertEqual(len(callbacks), 1)
+        # One callback for the frames; a group change also registers the
+        # board's access re-check first (#3062).
+        changed = stored_group_id != (group.pk if group else None)
+        self.assertEqual(len(callbacks), 2 if changed else 1)
         self.assertEqual([c.args[1] for c in mock_board.call_args_list], ["board.updated"])
         payload = mock_board.call_args.args[2]
         return [c.args for c in mock_group.call_args_list], payload

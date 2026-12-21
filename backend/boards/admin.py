@@ -47,7 +47,9 @@ from .services.errors import (
 from .views._helpers import (
     _refetched_card_data, blocked_peers_of, missing_limit_columns, publish_blocked_peers,
 )
-from .views.boards import GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change
+from .views.boards import (
+    GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change, _schedule_board_access_recheck,
+)
 
 
 def _record_board_and_group_event(board_id, group_id, event_type, payload, *, actor_id):
@@ -1704,6 +1706,9 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             if change else None
         )
         super().save_model(request, obj, form, change)
+        if change:
+            # First, before anything below records a frame (#3062).
+            _schedule_board_access_recheck(obj.pk, old_group_id, obj.group_id)
         if old_settings is not None:
             setting_changes.record_board_setting_changes(
                 board=obj, actor=request.user, before=old_settings,

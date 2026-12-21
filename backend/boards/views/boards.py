@@ -141,6 +141,29 @@ def _board_owner_refusal():
     )
 
 
+def _schedule_board_access_recheck(board_id, old_group_id, new_group_id):
+    """Schedule a re-check of the board's open sockets when its group changed (#3062).
+
+    Moving a board to another group (or out of one) ends the access of anyone
+    who reached it only through the old group's tree, and no
+    ``member.removed`` names them. Call it inside the write's transaction,
+    once the old and new group are known and before any helper that records
+    frames (lane tiers, share-link revocation, ``board.updated``), which for
+    ``perform_update`` is before ``save()``: ``on_commit`` callbacks run in
+    registration order, so the re-check is published before every frame the
+    write sends on the board channel (see
+    ``boards.broadcast.request_access_recheck``). ``robust``: the write has
+    committed when it runs. An unchanged group schedules nothing. Called by
+    ``move_group``, ``perform_update`` (PATCH/PUT) and BoardAdmin, the
+    writers that can change ``Board.group``.
+    """
+    if old_group_id != new_group_id:
+        transaction.on_commit(
+            lambda bid=board_id: _broadcast.request_access_recheck(board_ids=[bid]),
+            robust=True,
+        )
+
+
 def _broadcast_board_group_change(board_id, board_data, old_group_id, new_group_id, *, actor_id=None):
     """Group-channel half of a board write that may have changed its group.
 
@@ -679,6 +702,18 @@ class BoardViewSet(
             # The group rule was checked against the pre-lock snapshot; check
             # it again against the row as it is now (#1655).
             serializer.recheck_group_under_lock(board)
+            # Register the access re-check now (#3062), before any helper
+            # below records a frame on this board's channel: the lane tier
+            # materialization, the flag flip and the default child board all
+            # record theirs before save(). The old group is the locked row's;
+            # the new one is the group the write will store.
+            old_group_id = board.group_id
+            if "group" in serializer.validated_data:
+                new_group = serializer.validated_data["group"]
+                new_group_id = new_group.pk if new_group is not None else None
+            else:
+                new_group_id = old_group_id
+            _schedule_board_access_recheck(board.id, old_group_id, new_group_id)
             # Same for the rollup field (#2275): a field deleted or retyped
             # after validation is a 400 here, not an IntegrityError at commit.
             serializer.recheck_rollup_field_under_lock(board)
@@ -694,10 +729,9 @@ class BoardViewSet(
             # The default child board (#2208 part 2), judged on the locked
             # rows; turning the flag off clears it in this same write.
             serializer.recheck_default_child_board_under_lock(board)
-            # The group the board is in before this write, read from the
-            # locked, refreshed row (as move_group does): a PATCH/PUT that
-            # changes ``group`` is a group move to group subscribers (#1684).
-            old_group_id = board.group_id
+            # ``old_group_id`` (read above from the locked, refreshed row, as
+            # move_group does): a PATCH/PUT that changes ``group`` is a group
+            # move to group subscribers (#1684).
             # Read from the locked, refreshed row (#2242): a PATCH/PUT records
             # a history row only when the value changes, with no note. A
             # reconfirm or a note goes through POST health-status/.
@@ -1555,6 +1589,8 @@ class BoardViewSet(
                 require_group_admin_to_leave(request.user, old_group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
+            # Before the revocation below records any frame (#3062).
+            _schedule_board_access_recheck(board_id, old_group_id, board.group_id)
             # A group-derived admin role can end with the move; a share link
             # enabled through it ends with it (#1865).
             from ..services.share_links import revoke_lapsed_share_links

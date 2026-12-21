@@ -26,7 +26,9 @@ def _capture_layer():
     sent = []
 
     async def _group_send(group, message):
-        sent.append((group, message))
+        # Access re-check requests (#3062) carry no frame data to check.
+        if message.get("type") != "access_recheck":
+            sent.append((group, message))
 
     layer = types.SimpleNamespace(group_send=_group_send)
     with patch("boards.broadcast.get_channel_layer", return_value=layer), \

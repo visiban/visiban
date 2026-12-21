@@ -315,6 +315,83 @@ def _json_safe(payload: dict) -> dict:
     return json.loads(JSONRenderer().render(payload))
 
 
+# Channel-layer message type that asks every socket on a channel to drop its
+# cached access verdict and check access again at once (#3062). Routed to the
+# ``access_recheck`` handler of ``BoardConsumer`` and ``GroupConsumer``. It is
+# never forwarded to a client, so it is not an ``{event, data}`` event and adds
+# nothing to the WebSocket schema.
+ACCESS_RECHECK_MESSAGE_TYPE = "access_recheck"
+
+# Most channels one write asks to re-check, like the member-removal eviction's
+# ``groups.views.BOARD_EVICTION_FANOUT_MAX``. Past it the remaining channels
+# (highest ids) are not asked; their sockets close at the consumer's periodic
+# access re-check instead. The skip is logged. A channel the write sends a
+# frame to is never dropped (``first_board_ids`` / ``first_group_ids``).
+ACCESS_RECHECK_FANOUT_MAX = 500
+
+
+def request_access_recheck(*, board_ids=(), group_ids=(), first_board_ids=(), first_group_ids=()) -> None:
+    """Ask every socket on these board and group channels to re-check access now (#3062).
+
+    For writes that change who inherits access through the group tree without
+    removing one named membership: moving a group under another parent,
+    deleting a group, and moving a board to another group. A membership
+    removal can name its user in ``member.removed``; these writes can end
+    access for many users at once, so instead of working out every one of
+    them, each open socket re-runs its own access check, the same check its
+    handshake ran. A socket that kept access stays open and has its role
+    refreshed; one that lost it closes with 4003, as at the periodic re-check.
+
+    **Register it with ``on_commit`` right after the write, before any helper
+    that records frames on those channels**, so it is published first.
+    The channel layer delivers one channel's messages in the order they were
+    published, and a consumer handles its messages one at a time, so the
+    re-check has finished before the write's next frame (a ``group.updated``
+    or ``board.updated``) reaches the consumer, and that frame is never
+    forwarded on a verdict cached before the write.
+
+    Best-effort like ``broadcast_board_event``: a failed publish is logged
+    (channel and exception class only) and the rest are still sent. The
+    periodic access re-check still closes a socket whose message was lost,
+    including one the channel layer drops silently when a receiving
+    process's queue is at capacity.
+    ``first_board_ids`` and ``first_group_ids`` name the channels the
+    caller's own write sends frames to. Each is asked, in the order given,
+    ahead of the other ids of its kind, and the cap never drops one: a write
+    already publishes at least one frame on each, so asking it first adds one
+    message per frame-carrying channel. The other ids fill what is left of
+    ``ACCESS_RECHECK_FANOUT_MAX`` per kind, lowest ids first; past it they
+    are not asked (logged), and their sockets close at the periodic re-check.
+    No frame of the write reaches a channel that was not asked first.
+    """
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    targets = []
+    for prefix, ids, first in (
+        ("board", board_ids, first_board_ids),
+        ("group", group_ids, first_group_ids),
+    ):
+        ahead = list(dict.fromkeys(first))
+        rest = sorted(set(ids) - set(ahead))
+        room = max(ACCESS_RECHECK_FANOUT_MAX - len(ahead), 0)
+        if len(rest) > room:
+            logger.warning(
+                "access re-check fan-out capped: kind=%s channels=%s sent=%s",
+                prefix,
+                len(ahead) + len(rest),
+                len(ahead) + room,
+            )
+            rest = rest[:room]
+        targets.extend(f"{prefix}_{pk}" for pk in ahead + rest)
+    send = async_to_sync(channel_layer.group_send)
+    for room in targets:
+        try:
+            send(room, {"type": ACCESS_RECHECK_MESSAGE_TYPE})
+        except Exception as exc:  # noqa: BLE001 — best-effort publish, see docstring
+            logger.warning("access re-check dropped: channel=%s error=%s", room, type(exc).__name__)
+
+
 def broadcast_board_event(
     board_id: int,
     event_type: str,
