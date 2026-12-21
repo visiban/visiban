@@ -591,6 +591,20 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     })
   })
 
+  // #3306: the phone board's column tabs name themselves "To Do, 1 card" while showing "To Do 1";
+  // axe label-content-name-mismatch (WCAG 2.5.3) needs the visible text, in order, inside the name.
+  for (const theme of ['light', 'dark'] as const) {
+    test(`phone board column tabs keep their visible text in the name, ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await openBoard(page)
+      await expect(page.getByTestId('phone-column-switcher')).toBeVisible()
+      await settleAnimations(page)
+      const results = await new AxeBuilder({ page }).include('[data-testid="phone-column-switcher"]').withRules(['label-content-name-mismatch']).analyze()
+      expect(results.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
+    })
+  }
+
   test.describe('narrow viewport', () => {
     test.use({ viewport: { width: 375, height: 720 } })
 

@@ -90,6 +90,22 @@ describe('PhoneBoard (#2277)', () => {
     expect(screen.queryByText('Card 1')).not.toBeInTheDocument()
   })
 
+  it('column tabs: the visible "name count" sits inside the accessible name (label-in-name, #3306)', () => {
+    setup()
+    const tab = screen.getByRole('tab', { name: /^Prospect, 3 cards, over limit/ })
+    // A real space separates the name from the count, so axe reads "Prospect 3", not "Prospect3".
+    expect(tab.textContent).toBe('Prospect 3')
+    // axe ignores punctuation, so the name's "Prospect, 3 cards" holds the visible words in order.
+    expect(tab.getAttribute('aria-label')?.replace(/,/g, '')).toContain(tab.textContent as string)
+    expect(screen.getByRole('tab', { name: 'Qualified, 1 card' }).textContent).toBe('Qualified 1')
+  })
+
+  it('column tabs: the commitment glyph adds no text between name and count (#3306)', () => {
+    setup({ commitmentColumnId: 2 } as Partial<React.ComponentProps<typeof PhoneBoard>>)
+    const tab = screen.getByRole('tab', { name: /^Qualified, 1 card, commitment point/ })
+    expect(tab.textContent).toBe('Qualified 1')
+  })
+
   it('the sticky column strip stacks above a hovered card (z-20) (#2933)', () => {
     setup()
     expect(screen.getByTestId('phone-column-switcher')).toHaveClass('z-[25]')

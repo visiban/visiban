@@ -438,6 +438,8 @@ export default function PhoneBoard({
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full color-dot" style={{ backgroundColor: col.color }} />
               <span className="whitespace-nowrap">{col.name}</span>
               {isCommitment && <CommitmentGlyph size={12} className="shrink-0 text-primary dark:text-primary-emphasis" />}
+              {/* #3306: a real space before the count, so the visible text reads "To Do 2" and sits inside the aria-label (label-in-name; margins and gap are invisible to name matching). */}
+              {" "}
               <span className={colOver ? "text-warning-on-tint font-semibold" : ""}>{n}</span>
               {/* #2952: the grid's edge bar, in the 8px gap before the chip (4px out, 2px wide); it adds no layout. */}
               {isCommitment && <span aria-hidden="true" data-testid="phone-commitment-bar" className="absolute -left-[5px] top-0 bottom-0 w-0.5 rounded-full bg-primary pointer-events-none" />}
