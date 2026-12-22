@@ -72,7 +72,6 @@ function rowControls(page: Page, withTabs: boolean) {
       // The trigger, by its test id: with a child-board hint its name is its visible content, "View · 4 child boards" (#3125).
       controls.getByTestId('view-menu-trigger'),
       controls.getByTestId('board-count'),
-      controls.getByRole('button', { name: 'Add column', exact: true }),
     ],
   }
 }
@@ -111,7 +110,7 @@ test.describe('board header row (#3122)', () => {
     await expect(nav.getByRole('button', { name: /^Settings/ })).toHaveCount(0)
     await kebab.click()
     const menu = page.getByRole('menu', { name: 'Board actions' })
-    await expect(menu.getByRole('menuitem')).toHaveText([/Rename board/, /Board settings/, /Export board/, /Preview as a member/, /Full history/, /Keyboard shortcuts/])
+    await expect(menu.getByRole('menuitem')).toHaveText([/Rename board/, /Add column/, /Board settings/, /Export board/, /Preview as a member/, /Full history/, /Keyboard shortcuts/])
     await expect(menu.getByTestId('overflow-menu-footer')).toHaveText('Opens with . from anywhere on the board.')
     // Rename board turns the header name into the inline field.
     await menu.getByRole('menuitem', { name: /Rename board/ }).click()
@@ -120,7 +119,7 @@ test.describe('board header row (#3122)', () => {
 })
 
 test.describe('board toolbar give-way (#3123)', () => {
-  // The design: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440, now that
+  // The design: tabs, quick filters, Filters, Lanes, View, counts on one row at 1280 and 1440, now that
   // the lane controls (#3124, the Lanes menu) and Cards / Children / Matrix (#3125, View › Show as) left the row. With
   // the child-board hint too, the View button's widest form.
   for (const width of [1280, 1440]) {
@@ -223,8 +222,8 @@ test.describe('board toolbar give-way (#3123)', () => {
       // Step 4: the tabs leave the row for their own line above it.
       await expect(controls.getByTestId('board-toolbar')).toHaveCount(step >= 4 ? 0 : 1)
       if (step >= 4) expect(await centerY(page.getByTestId('board-toolbar'))).toBeLessThan(await centerY(controls.locator('[data-filters-trigger]')))
-      const columnWord = controls.getByTestId('toolbar-add-column').locator('span', { hasText: /^Column$/ })
-      await expect(columnWord).toHaveClass(step >= 5 ? /sr-only/ : /^(?!.*sr-only).*$/)
+      // #3336: no Add column in the toolbar at any give-way step.
+      await expect(controls.getByRole('button', { name: 'Add column' })).toHaveCount(0)
     }
     // Monotonic: a narrower viewport never takes back a step.
     for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1])
@@ -278,7 +277,9 @@ test.describe('View button name matches its visible label (#3252)', () => {
         await openBoard(page, { childBoards: true, perLane: [...perLane] })
         const trigger = page.getByTestId('view-menu-trigger')
         await expect(trigger).toBeVisible()
-        await expect(trigger).toHaveAccessibleName(name)
+        // 1024 is the give-way boundary: with Add column out of the toolbar (#3336) the hint is the full form or the badge
+        // depending on font metrics (CI's Linux fonts keep the full form), so there either name is right; axe below proves the label match.
+        await expect(trigger).toHaveAccessibleName(width === 1024 ? new RegExp(`^(${full}|${badge})$`) : name)
         const results = await new AxeBuilder({ page }).include('[data-testid="view-menu-trigger"]').withRules(['label-content-name-mismatch']).analyze()
         expect(results.violations).toEqual([])
       })
