@@ -14,8 +14,8 @@ import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   blockCard: vi.fn(),
@@ -816,6 +816,20 @@ describe('CardDetail Card tab composer, R, V and the move control (#3198)', () =
     // Handled by the sheet (focus moved), reaching the document already prevented.
     expect(screen.getByTestId('mention-textarea')).toHaveFocus()
     expect(seen).toHaveBeenCalledWith(true)
+  })
+
+  it('a comment\'s age keeps ticking while the open card sits idle (#3375)', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-01-02T00:00:30Z') })
+    try {
+      vi.mocked(getCardComments).mockResolvedValueOnce([{ id: 2, body: 'newest', author: alex, created_at: '2026-01-02T00:00:00Z', updated_at: '', imported_from_username: null }] as never)
+      const { unmount } = render(<CardDetail {...baseProps()} />)
+      await act(async () => { fireEvent.click(screen.getByRole('tab', { name: /Comments/ })) })
+      const age = () => document.querySelector('[data-comment-id="2"]')
+      await waitFor(() => expect(age()).toHaveTextContent('just now'))
+      act(() => { vi.advanceTimersByTime(5 * 60_000) })
+      expect(age()).toHaveTextContent('5m ago')
+      unmount()
+    } finally { vi.useRealTimers() }
   })
 
   it('one draft, two boxes: text typed on the Card tab shows in Comments and history', async () => {

@@ -29,7 +29,10 @@ NOT be added here, because ``site-config`` serves this dict to anyone.
 """
 from __future__ import annotations
 
+from datetime import timezone as dt_timezone
+
 from django.conf import settings
+from rest_framework.serializers import DateTimeField
 
 from visiban.demo import demo_next_reset_at_iso
 
@@ -61,6 +64,22 @@ def maintenance_notice() -> tuple[bool, str]:
     """
     active, message = get_maintenance_state()
     return active, (get_maintenance_message(message) if active else "")
+
+
+def maintenance_window(setting) -> dict | None:
+    """The scheduled maintenance window on ``setting`` as ``site-config`` serves it (#1128).
+
+    On ``site-config`` only: the ``/auth/user/`` instance flags are frozen (#1664).
+    Safe there for the same reason as the notice: it is a property of the instance, and
+    a window is scheduled in order to be announced. It carries dates and nothing else,
+    and the operator's notice stays hidden until the window is active.
+    """
+    start = setting.maintenance_scheduled_start_at
+    if start is None:
+        return None
+    as_utc = DateTimeField(default_timezone=dt_timezone.utc).to_representation
+    end = setting.maintenance_expected_end_at
+    return {"starts_at": as_utc(start), "expected_end_at": as_utc(end) if end else None}
 
 
 def instance_flags() -> dict:

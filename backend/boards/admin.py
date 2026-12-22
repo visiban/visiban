@@ -438,7 +438,8 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
     # the two disagreeing.
     # gates_passed (#1102) is the card's sub-column index in its stage and
     # changes only through the gate/move services, which write its history.
-    readonly_fields = ("version", "blocked_at", "blocked_reason", "gates_passed", "assigned_by")
+    # blocked_until (#1842) belongs to the block and is written with it.
+    readonly_fields = ("version", "blocked_at", "blocked_reason", "blocked_until", "gates_passed", "assigned_by")
 
     def save_model(self, request, obj, form, change):
         peers = {}
@@ -473,6 +474,7 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                 # constraint error.
                 obj.blocked_at = stored.blocked_at
                 obj.blocked_reason = stored.blocked_reason
+                obj.blocked_until = stored.blocked_until
                 # gates_passed is read-only here (same stale-``obj`` reason),
                 # and a card that lands in another column or board starts at
                 # its first sub-column, as move_card resets it (#1102).

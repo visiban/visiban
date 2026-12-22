@@ -157,6 +157,8 @@ class CardQuerySerializer(serializers.ModelSerializer):
             "dimension_plans", "dimension_states", "blocker_count", "external_ref",
             # Manual blocked state (#1149), as on CardSerializer.
             "is_blocked", "blocked_at", "blocked_reason",
+            # The block's "Waiting until" date (#1842), as on CardSerializer.
+            "blocked_until",
             # Sub-column index in a gated stage (#1102), as on CardSerializer.
             "gates_passed",
             # Entry-requirements override (#2656), as on CardSerializer.

@@ -351,6 +351,10 @@ COMPONENT_MAP = {
     "CardChecklist": "CardChecklistItem",
     "CardComment": "CardComment",
     "CardMovement": "CardMovement",
+    # A card's stays per stage (#1388).
+    "CardStageHistory": "CardStageHistory",
+    "CardStageSegment": "CardStageSegment",
+    "CardBlockedSpan": "CardBlockedSpan",
     # Computed values (#1851) and their Summary-widget groups (#2664).
     "ComputedValueDefinition": "ComputedValueDefinition",
     "ComputedValueLaneResult": "ComputedValueLaneResult",

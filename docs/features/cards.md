@@ -43,10 +43,11 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 **Pinned fields never show a cut-off value.** In a narrow column the field's name shortens first. If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips; hover `+N` to read every hidden field in full (screen readers hear them too). At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`. In a narrow column the `+1` drops too, so a narrow Dense card can show no field mark at all; the value is still in the card's name for screen readers, and in the card summary and detail panel.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card that is on track has none.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 
 - At Comfortable and Standard it is the one lead line under the title. A stale card reads *Stale: 14 days in Review* (whole days since it entered the column, or since it was released from planned, whichever is later; the short *Stale 14d* only when less than 180 px is left after the due date).
 - At Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*).
+- <span class="vb-version" title="Added in 1.3">1.3+</span> A blocked card can carry a **Waiting until** date. Until then it stays blocked, but its status line is the neutral *Waiting until Nov 3 · 41d idle* and it is not stale; see [Waiting until a date](blocked-cards.md#waiting-until).
 - When a card 2× or more past the stale threshold leads with Overdue, Due soon or Blocked, the idle days join the same line: *Due in 2 days · Stale 43d* (Dense: *Due soon · 43d*).
 - A stale card never gets a red border, however long it has been idle. The card face has no "Just moved" badge.
 
@@ -174,7 +175,15 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 
 **Section chips <span class="vb-version" title="Added in 1.3">1.3+</span>:** on a **Card** tab taller than the panel, a chip row stays at the top of the body (a card that fits has none): **About**, **Progress** (checklist done and total), **Links and files** (item count) and **Connected** (relation count). Click a chip to scroll to its section, opening it if collapsed; the section you are reading is highlighted. The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last. A loading count shows no number. A section with nothing in it has no chip (see below).
 
-**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** shows how long the card has spent in each column, as one bar split by column and a list of days, the current column in bold. A card with no recorded moves counts from its creation. It updates when the card moves, including a move by someone else. If it fails to load it says so, with **Retry**. The move-by-move history is on the **Comments and history** tab.
+**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion. The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column. The total is left out when any stay in that column was not measured.
+
+- **Lanes:** a move to another swimlane in the same column is its own line, **Lane change: East to West**, marked on the bar by a thin line instead of a gap.
+- **Blocked time:** each block is listed under the stay it happened in, and drawn in red under the bar.
+- **Archived cards** stop at the date they were archived. A restored card starts a new line, **Restored from archive**; the time in the archive is not counted.
+- **Not measured** means the card's history does not say how long that stay was, for example after a change made in the Django admin.
+- A card with no recorded moves counts from its creation. A card with more than eight stays shows the latest eight, with a button for the earlier ones.
+
+It updates when the card moves, is archived or is blocked, including by someone else. If it fails to load it says so, with **Retry**. Who made each move is on the **Comments and history** tab.
 
 Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
 
@@ -185,6 +194,8 @@ The panel contains all editable fields in two tabs (three on a card that can hav
 - **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, dimensions, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per stage**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.
     - <span class="vb-version" title="Added in 1.3">1.3+</span> An empty checklist, **Links and files** or **Connected** shows no heading; one **Add to this card** row has a button for each (**Checklist**, **Link**, **File or image**, **Related card**) that shows the section ready to add to. You only see buttons for what you can add (a viewer sees no row; the public demo shows only **Checklist**). A section still loading or failed to load keeps its heading, and one you emptied stays until you open another card.
 - **Comments and history** — the card's discussion thread, then the movement and activity timeline under it. See [Card History](card-history.md).
+
+**Edits by other people:** the open card follows their changes to the title, description, priority, assignee, due date, Next action and pull or merge request link. If you are editing one of the title, description, Next action or link when it changes, your text is kept and a note says it changed elsewhere: saving replaces it, **Use theirs** (title, Next action), **Escape** (title, Next action), or **Cancel** (description, link), takes theirs.
 
 **Who can edit:** members can edit the content of cards they created: title, typed Next action, due date, description, priority, labels, custom fields, dimensions and their plans, weight, and the pull or merge request link. On someone else's card these are read-only and a note says "Only the card's creator or an admin can edit this card's details." Board owners, admins and moderators can edit any card. Moving, commenting and the checklist have their own [role rules](rbac/roles.md).
 
@@ -246,7 +257,7 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
 | **Compact** | One-line cards, as many across in each cell as the column fits at the density's card width (sub-columns use their own width). See [Card aging tint](card-history.md#card-aging-tint) |
 
-**Compact line, left to right:** the most urgent signal as a glyph (filled flag overdue, outlined flag due soon, bars stale, or the blocked glyph), the title, a short word ("Overdue", "Due soon", "41d", "3d"), **⇄ Reassign** when the card needs a new owner (just **⇄** when narrow), up to two values (pinned fields with a value, then labels), **+N** for the rest, and the owner's avatar.
+**Compact line, left to right:** the most urgent signal as a glyph (filled flag overdue, outlined flag due soon, bars stale, or the blocked glyph; a waiting card never shows the stale bars until its date, unless a blocking relation blocks it), the title, a short word ("Overdue", "Due soon", "41d", "3d"), **⇄ Reassign** when the card needs a new owner (just **⇄** when narrow), up to two values (pinned fields with a value, then labels), **+N** for the rest, and the owner's avatar.
 
 - When narrow, the least important items give way first and **+N** counts what is hidden. Board card weight counts in **+N** ("Weight: 3"); hover **+N** to see each hidden item.
 - With a mouse or trackpad, a card 320 px wide or more with at most one mark always keeps both values (the word after the title gives way first). On touch, **⇄ Reassign** keeps its word ahead of the values, so a narrow card needing a new owner may show one value.

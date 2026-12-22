@@ -11,6 +11,7 @@ import { claimDeparture, departSheet, dropOwnDeparture, playTransition } from ".
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import type { BoardFull, Card } from "../../types";
 import { formatDateStr, formatRelativeTime } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
@@ -34,6 +35,7 @@ import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
+import { isWaiting, waitingLine, waitingOn } from "../../utils/cardWaiting";
 import { markCardSheetKey } from "../../utils/keyboard";
 import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -106,6 +108,7 @@ export const PEEK_WIDTH = 400;
  * the opener, else the card's face, else the board region.
  */
 export default function CardSummary({ card, board, canEdit, onClose, onCardUpdated, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+  useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   // #2891: the board's card section switches (display only; a missing map is all on).
   const sections = useResolvedCardSections(board.card_sections);
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
@@ -363,10 +366,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const idleDays = agingRef
     ? Math.floor((Date.now() - new Date(agingRef).getTime()) / 86_400_000)
     : 0;
+  // #1842: a waiting card is not stale; its own neutral line says until when, and what it waits on.
+  const waiting = isWaiting(card);
   // #2891: with Due date off the banner keeps the overdue signal but not the date.
   const banner = overdue && card.due_date
     ? (sections.due_date ? `Was due ${formatDateStr(card.due_date, userDateFormat)}` : "Overdue")
-    : card.is_stale
+    : card.is_stale && !waiting
       ? `In ${board.columns.find((c) => c.id === card.column)?.name ?? "this column"} for ${idleDays} days`
       : null;
 
@@ -641,6 +646,14 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           <p data-testid="card-summary-banner" className="rounded-md bg-warning/15 px-3 py-2 text-sm font-medium text-warning-on-tint">
             {banner}
           </p>
+        )}
+        {waiting && card.blocked_until && (
+          <div data-testid="card-summary-waiting" className="rounded-md border border-line-strong bg-surface-hover px-3 py-2 text-sm text-fg break-words">
+            <p className="font-medium">{waitingLine(card.blocked_until, board.columns.find((c) => c.id === card.column)?.is_done ? 0 : idleDays)}</p>
+            {waitingOn(card) && (
+              <p className="mt-0.5 text-xs"><span className="text-fg-secondary">Waiting on</span> {waitingOn(card)}</p>
+            )}
+          </div>
         )}
 
         <section aria-labelledby="peek-status">

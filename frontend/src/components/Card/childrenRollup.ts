@@ -62,6 +62,10 @@ export function movementLine(r: CardChildrenRollupVisible, stalenessDays: number
       tone: "success", idle: false,
     };
   }
+  // #1842: waiting children are not idle work, and their moves are not in `last_moved_at`.
+  if ((r.waiting ?? 0) > 0 && r.total - r.done - (r.waiting ?? 0) <= 0) {
+    return { text: "Open work is waiting", spoken: "open work is waiting", tone: "neutral", idle: false };
+  }
   if (r.todo === r.total) return { text: "No work started", spoken: "none started", tone: "neutral", idle: false };
   if (r.last_moved_at) {
     const days = Math.floor((now - new Date(r.last_moved_at).getTime()) / DAY_MS);
@@ -116,6 +120,9 @@ export function plannedPrefix(planned: number, movement: Movement | null): strin
   return `${planned} planned · ${movement.text.charAt(0).toLowerCase()}${movement.text.slice(1)}`;
 }
 
+/** " (1 waiting)" after a blocked count, or "" when no blocked child waits until a date (#1842). */
+export const waitingSuffix = (waiting: number | undefined): string => (waiting ? ` (${waiting} waiting)` : "");
+
 /** The footer's one accessible sentence; always begins "Children: " (#2210 § Accessibility). */
 export function rollupSentence(r: Rollup, movement: Movement | null, warnings: RollupWarning[] = []): string {
   if (!r.visible) {
@@ -125,11 +132,11 @@ export function rollupSentence(r: Rollup, movement: Movement | null, warnings: R
   const planned = r.planned ?? 0;
   if (r.done === r.total) return `Children: all ${r.total} done${movement ? `, ${movement.spoken}` : ""}`;
   const head = r.blocked === r.total
-    ? `Children: all ${r.total} blocked`
+    ? `Children: all ${r.total} blocked${waitingSuffix(r.waiting)}`
     : [
         `Children: ${r.done} of ${r.total} done`,
         r.doing ? `${r.doing} doing` : null,
-        r.blocked ? `${r.blocked} blocked` : "none blocked",
+        r.blocked ? `${r.blocked} blocked${waitingSuffix(r.waiting)}` : "none blocked",
         r.todo ? `${r.todo} to do` : null,
         planned ? `${planned} planned for later columns` : null,
       ].filter(Boolean).join(", ");

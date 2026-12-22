@@ -11,6 +11,7 @@ import type { HealthHistory } from "../../types";
 import HealthStatusPill, { HealthReviewCueBadge } from "./HealthStatusPill";
 import HealthStatusPopover from "./HealthStatusPopover";
 import Tooltip from "./Tooltip";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 
 interface Props extends HealthFields, Partial<HealthAttribution> {
   entityKind: HealthEntityKind;
@@ -116,6 +117,7 @@ export default function HealthStatusControl({
   health_status_changed_at = null, health_status_changed_by = null, health_status_note = null,
   health_review_due_at = null, health_status_origin, auto = null, onRecompute,
 }: Props) {
+  useSharedMinuteClock(); // "Set 3h ago" in the caption and the tooltip keeps ticking (#3375)
   const demoMode = useInstanceFlags().demo_mode;
   const fields: HealthFields = { health_status, effective_health_status, health_status_source, health_status_origin };
   const isLane = entityKind === "swimlane";

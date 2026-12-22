@@ -42,6 +42,16 @@ function setup(over: Partial<Parameters<typeof CardSummary>[0]> = {}) {
 }
 
 describe('CardSummary', () => {
+  it('keeps "Last moved" ticking on a quiet board (#3375)', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      setup({ card: { ...card, last_moved_at: new Date().toISOString() } as Card })
+      expect(screen.getByText('just now')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(5 * 60_000) })
+      expect(screen.getByText('5m ago')).toBeInTheDocument()
+    } finally { cleanup(); vi.useRealTimers() }
+  })
+
   it('is docked at the right edge by default in jsdom (no card element to anchor to), with the dock toggle', () => {
     setup()
     const sheet = screen.getByTestId('card-summary')
@@ -66,6 +76,15 @@ describe('CardSummary', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('says until when a waiting card waits and on what, instead of the stale banner (#1842)', () => {
+    const until = `${new Date().getUTCFullYear() + 1}-01-15`
+    setup({ card: { ...card, blocked_at: iso(5), blocked_reason: 'Legal review', blocked_until: until } })
+    expect(screen.queryByTestId('card-summary-banner')).toBeNull()
+    const line = screen.getByTestId('card-summary-waiting')
+    expect(line).toHaveTextContent(/^Waiting until Jan 15, \d{4} · 39d idle/)
+    expect(line).toHaveTextContent('Waiting on Legal review')
   })
 
   it('shows lane, title, banner, status strip, every field with Not set, and the pinned note', async () => {

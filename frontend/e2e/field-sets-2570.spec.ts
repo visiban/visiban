@@ -29,7 +29,7 @@ async function openCard(page: Page, role = 'admin') {
   await routeBoard(page, board as unknown as typeof BOARD_FULL)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/**`, (route) => {
     const url = route.request().url()
-    const body = url.endsWith(`/cards/${CARD.id}/`) ? card : url.includes('/timeline/') ? { count: 0, next: null, previous: null, results: [] } : []
+    const body = url.endsWith(`/cards/${CARD.id}/`) ? card : url.includes('/timeline/') ? { count: 0, next: null, previous: null, results: [] } : url.includes('/stage-history/') ? { segments: [], blocked_spans: [] } : []
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
   await page.goto(`/boards/${BOARD_FULL.id}`)

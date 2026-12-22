@@ -73,8 +73,16 @@ EXEMPT_MODELS = {
         "carried by the ?format=zip archive, not the JSON this parity test imports; the archive round trip is "
         "tested in test_import_archive.py (design: docs/features/export-import.md)",
     ),
-    "CardParentLink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
-    "CardParentUnlink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
+    "CardParentLink": (
+        EXCLUDED,
+        "a link joins two boards, so a single-board file never carries one; a group export does "
+        "(design: docs/adr/0020-parent-links-export-import.md; test_group_bundle_2972.py)",
+    ),
+    "CardParentUnlink": (
+        EXCLUDED,
+        "never exported or imported, by a group export either: it is the only exception to "
+        "'no new child under an archived parent' (design: docs/adr/0020-parent-links-export-import.md, constraint 5)",
+    ),
 }
 
 # Models of OTHER apps with a concrete FK or OneToOne to Board or Card, keyed
@@ -140,6 +148,9 @@ EXPORTED = {
         "band_visibility": "band_visibility", "help_text": "help_text", "number_prefix": "number_prefix",
         "number_suffix": "number_suffix", "number_decimals": "number_decimals", "choice_colors": "choice_colors",
         "number_style": "number_style",
+        "threshold_direction": "threshold_direction", "threshold_warn": "threshold_warn",
+        "threshold_alert": "threshold_alert", "threshold_warn_days": "threshold_warn_days",
+        "threshold_alert_days": "threshold_alert_days",
     },
     "SwimlaneCustomFieldValue": {"value": "custom_field_values"},
     "Label": {"name": "name", "color": "color"},
@@ -169,7 +180,7 @@ EXPORTED = {
         "priority": "priority", "assignee": "assignee", "due_date": "due_date", "weight": "weight",
         "position": "position", "created_by": "created_by", "created_at": "created_at",
         "archived_at": "archived_at", "next_action": "next_action", "blocked_at": "blocked_at",
-        "blocked_reason": "blocked_reason", "gates_passed": "gates_passed", "labels": "labels",
+        "blocked_reason": "blocked_reason", "blocked_until": "blocked_until", "gates_passed": "gates_passed", "labels": "labels",
     },
     "CustomFieldValue": {"value": "custom_field_values", "value_changed_at": "custom_field_values_changed_at"},
     "CardDimensionPlan": {"owner": "owner", "next_action": "next_action", "target_date": "target_date"},
@@ -246,7 +257,9 @@ EXEMPT = {
     ("Board", "computed_health_status"): (DERIVED, "recomputed by the health job"),
     ("Board", "health_computed_at"): (DERIVED, "recomputed by the health job"),
     ("Board", "health_computed_counts"): (DERIVED, "recomputed by the health job"),
-    ("Board", "default_child_board"): (PENDING, "names another board of this server: SUPPRESSED-UNTIL(#2972)"),
+    ("Board", "default_child_board"): (
+        EXCLUDED, "names another board, so only a group export carries it (design: docs/adr/0020-parent-links-export-import.md; test_group_bundle_2972.py)",
+    ),
     ("Board", "created_at"): _CREATED,
     ("Board", "updated_at"): _CREATED,
     ("Column", "uid"): _UID,

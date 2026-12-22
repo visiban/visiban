@@ -213,7 +213,7 @@ Two consequences worth knowing:
 
 - **Blocking is a `card.updated` row (since 1.3).** Blocking or unblocking a
   card records `card.updated` with the full card, whose additive `is_blocked`,
-  `blocked_at` and `blocked_reason` fields carry the new state (#1149). There
+  `blocked_at`, `blocked_reason` and `blocked_until` (#1842) fields carry the new state (#1149). There
   is no `card.blocked` event type.
 - **A rolled-back mutation appears nowhere.** The feed row is written inside the
   same database transaction as the mutation it describes, and the broadcast is
@@ -320,6 +320,9 @@ Two consequences worth knowing:
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
   `site_admin` readers only, with no self-row exception, matching the WebSocket
   consumer (#1677). An unknown reader role strips it.
+- On `swimlane_custom_field.created`, `.updated`, `.reordered` and `.bulk_updated` rows,
+  the five `threshold_*` keys of a field that is admin-only now (or deleted)
+  read as off for every reader below admin; admins keep them (#2217).
 - `custom_field_values` on `swimlane.created`, `swimlane.updated` and
   `swimlane.reordered` rows is re-filtered on every read against the board's
   **current** swimlane field definitions (#1677). A stored row keeps the values

@@ -119,11 +119,14 @@ export function agingTint(
   lastMovedAt: string | null,
   thresholdDays: number,
   warningPct: number,
-  now: number = Date.now()
+  now: number = Date.now(),
+  // #1842: a card waiting until a date is not aging: no stage and no ratio, but its idle days are still told.
+  paused = false,
 ): AgingTint {
   if (!lastMovedAt) return { stage: "none", ratio: 0, idleDays: 0, ...AGING_STAGE_CLASSES.none };
   const days = Math.max(1, thresholdDays); // prevent division by zero
   const idleMs = Math.max(0, now - new Date(lastMovedAt).getTime());
+  if (paused) return { stage: "none", ratio: 0, idleDays: Math.floor(idleMs / DAY_MS), ...AGING_STAGE_CLASSES.none };
   const ratio = idleMs / (days * DAY_MS);
   const stage = agingStage(ratio, warningPct);
   return { stage, ratio, idleDays: Math.floor(idleMs / DAY_MS), ...AGING_STAGE_CLASSES[stage] };

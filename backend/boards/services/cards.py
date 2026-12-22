@@ -3173,7 +3173,21 @@ def _bump_version(card):
     card.refresh_from_db(fields=["version"])
 
 
-def block_card(*, actor, board, card_id, reason, render, role=None, category=None):
+def _record_block_until_change(*, card, actor, previous, until, reason):
+    """The ``block_until_changed`` history row of one change of the date (#1842).
+
+    One writer for the three paths (block, change, unblock), so every date a
+    block ever held can be read from the card's history.
+    """
+    CardActivity.objects.create(
+        card=card, event_type=CardActivity.EventType.BLOCK_UNTIL_CHANGED,
+        from_value=previous.isoformat() if previous else "",
+        to_value=until.isoformat() if until else "",
+        item_text=reason, actor=actor,
+    )
+
+
+def block_card(*, actor, board, card_id, reason, render, role=None, category=None, until=None):
     """Mark a card manually blocked, with a reason (#1149).
 
     Member+ role and the ownership gate, the same boundary as editing the card
@@ -3182,6 +3196,8 @@ def block_card(*, actor, board, card_id, reason, render, role=None, category=Non
     serializer; it is stored verbatim. ``category`` (#3020) is a
     ``BlockCategory`` value or None (uncategorized), also validated by the
     caller; when set, a ``block_category_changed`` activity records it.
+    ``until`` (#1842) is the "Waiting until" date or None, range-checked by the
+    caller; when set, a ``block_until_changed`` activity records it.
 
     Writes, in one transaction under the card lock: an open ``CardBlock`` row
     (who, when, why, and the column the card is in), the denormalized
@@ -3232,8 +3248,9 @@ def block_card(*, actor, board, card_id, reason, render, role=None, category=Non
         )
         card.blocked_at = now
         card.blocked_reason = reason
+        card.blocked_until = until
         # updated_at is listed so auto_now stamps it: a block is an edit.
-        card.save(update_fields=["blocked_at", "blocked_reason", "updated_at"])
+        card.save(update_fields=["blocked_at", "blocked_reason", "blocked_until", "updated_at"])
         _bump_version(card)
         CardActivity.objects.create(
             card=card, event_type=CardActivity.EventType.BLOCKED,
@@ -3246,6 +3263,8 @@ def block_card(*, actor, board, card_id, reason, render, role=None, category=Non
                 card=card, event_type=CardActivity.EventType.BLOCK_CATEGORY_CHANGED,
                 from_value="", to_value=category, actor=actor,
             )
+        if until is not None:
+            _record_block_until_change(card=card, actor=actor, previous=None, until=until, reason=reason)
         payload = render(card)
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
         # Blocked is a rollup state on the parent (#2210): ping its board, ids only.
@@ -3284,6 +3303,7 @@ def unblock_card(*, actor, board, card_id, render, resolution="", role=None):
             raise CardNotBlocked()
         now = timezone.now()
         reason = card.blocked_reason
+        waited_until = card.blocked_until
         # Closes the open row only; closed blocks are never rewritten. Both
         # writes of a block share one transaction, so the open row exists
         # whenever blocked_at is set, but the card fields are cleared either
@@ -3293,12 +3313,18 @@ def unblock_card(*, actor, board, card_id, render, resolution="", role=None):
         )
         card.blocked_at = None
         card.blocked_reason = ""
-        card.save(update_fields=["blocked_at", "blocked_reason", "updated_at"])
+        card.blocked_until = None
+        card.save(update_fields=["blocked_at", "blocked_reason", "blocked_until", "updated_at"])
         _bump_version(card)
         CardActivity.objects.create(
             card=card, event_type=CardActivity.EventType.UNBLOCKED,
             from_value=reason, to_value=resolution, actor=actor,
         )
+        if waited_until is not None:
+            # The date goes with the block, passed or not (#1842).
+            _record_block_until_change(
+                card=card, actor=actor, previous=waited_until, until=None, reason=resolution,
+            )
         payload = render(card)
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
         # Blocked is a rollup state on the parent (#2210): ping its board, ids only.
@@ -3357,6 +3383,52 @@ def set_block_category(*, actor, board, card_id, category, render, role=None):
         )
         payload = render(card)
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
+        _fire_hooks("card.updated", card.id, board_id, actor.id)
+    return CardMutationResult(card=card, payload=payload)
+
+
+def set_block_until(*, actor, board, card_id, until, render, reason="", role=None):
+    """Set, change or clear the "Waiting until" date of a card's open block (#1842).
+
+    Same role and ownership gate as ``block_card``. ``until`` is a date in the
+    allowed range or None (no date), and ``reason`` is required with a date;
+    both are validated by the caller's serializer. Clearing the date keeps the
+    block: only the pause of the stale signal ends.
+
+    A change writes a ``block_until_changed`` ``CardActivity`` (from/to: ISO
+    dates, item_text: the reason), bumps the version and broadcasts
+    ``card.updated``; staleness is derived, so nothing else is written, now or
+    when the date passes. Repeating the current date writes nothing. A card
+    with no open block raises ``CardNotBlocked`` (409), decided under the card
+    lock, so a date can never be left on a card that is not blocked.
+    """
+    role = _resolve_role(actor, board, role)
+    _require_mutation_role(role)
+    card = _fetch_for_block(card_id, board)
+    _require_own_content(
+        board, role, actor, card, denial="You can only change blocks on cards you created.",
+    )
+
+    board_id = card.board_id
+    with transaction.atomic():
+        locked = lock_card_for_write(card.pk)
+        _adopt_locked_state(card, locked)
+        if card.archived_at is not None:
+            raise CardNotFound()
+        if card.blocked_at is None:
+            raise CardNotBlocked()
+        previous = card.blocked_until
+        if previous == until:
+            return CardMutationResult(card=card, payload=render(card))
+        card.blocked_until = until
+        card.save(update_fields=["blocked_until", "updated_at"])
+        _bump_version(card)
+        _record_block_until_change(card=card, actor=actor, previous=previous, until=until, reason=reason)
+        payload = render(card)
+        _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
+        # The parent's rollup counts waiting children (#1842): ping its board, ids only.
+        from .card_links import announce_children_changed
+        announce_children_changed([card.pk], board=board, actor_id=actor.id)
         _fire_hooks("card.updated", card.id, board_id, actor.id)
     return CardMutationResult(card=card, payload=payload)
 

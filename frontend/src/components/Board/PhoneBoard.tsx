@@ -2,7 +2,7 @@ import { LaneTierDetails } from "./LaneFieldGrid";
 import { FirstMeetTip } from "./FirstMeetMessage";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { inProgressChip } from "../../utils/childrenMode";
-import { useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { memo, useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { cardSubColumnIndex, getTrackStates, stageSubColumns } from "../../utils/stages";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, CardDensity, Column, CustomFieldDefinition, EffectiveBoardMember, Swimlane, SwimlaneCustomFieldDefinition } from "../../types";
@@ -20,7 +20,7 @@ import { laneRollup } from "../../utils/laneRollup";
 import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
-import CardItem from "../Card/CardItem";
+import BoardCardItem from "../Card/BoardCardItem";
 import { canEditCardContent } from "../../utils/cardContentAccess";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
@@ -216,6 +216,75 @@ function PhoneLaneHealth({ lane, boardId, isAdmin, autoEnabled, onSwimlaneUpdate
 }
 
 const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
+interface PhoneLaneCardsProps extends Pick<Props,
+  "boardId" | "canEdit" | "canModifyOthers" | "isAdmin" | "selectedCardIds" | "highlightedCardId" | "currentCardId" | "contextTargetCardId" |
+  "onCardClick" | "onToggleCardSelection" | "onOpenCardMenu" | "onCardUpdated" | "density" | "userTimezone" | "currentUserId" | "userDateFormat" |
+  "staleness_threshold_days" | "stale_warning_pct" | "customFieldDefinitions" | "entryUnmetByCard" | "moveRefusedIds"> {
+  /** The lane's cards to draw, in order. */
+  cards: Card[];
+  emptyText: string;
+  column: Column;
+  lane: Swimlane;
+  /** The split stage's sub-column names when it draws as one list (#2535), else null. */
+  gateNames: string[] | null;
+}
+
+/** By identity, except the two arrays PhoneBoard derives on each render, which compare by their items. */
+function samePhoneLane(prev: PhoneLaneCardsProps, next: PhoneLaneCardsProps): boolean {
+  const sameItems = (a: unknown, b: unknown) =>
+    a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
+  return (Object.keys({ ...prev, ...next }) as (keyof PhoneLaneCardsProps)[])
+    .every((k) => (k === "cards" || k === "gateNames" ? sameItems(prev[k], next[k]) : prev[k] === next[k]));
+}
+
+/** One lane's card list, memoized (#3375): PhoneBoard re-renders with every board update, its lanes only when theirs changed. */
+const PhoneLaneCards = memo(function PhoneLaneCards({
+  cards, emptyText, column, lane, gateNames, boardId, canEdit, canModifyOthers = false, isAdmin, selectedCardIds, highlightedCardId, currentCardId,
+  contextTargetCardId, onCardClick, onToggleCardSelection, onOpenCardMenu, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
+  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds,
+}: PhoneLaneCardsProps) {
+  return (
+    <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+      {/* 44px card face at phone width (#2277): the face is the tap target that opens the detail panel. */}
+      <div className="flex flex-col gap-1.5 [&_[data-card-id]]:min-h-[46px]">
+        {cards.length === 0 && <p className="text-xs text-fg-tertiary px-1 min-w-0 break-words" data-testid="phone-lane-empty">{emptyText}</p>}
+        {cards.map((card) => (
+          <BoardCardItem
+            key={card.id}
+            card={card}
+            onCardClick={onCardClick}
+            selected={selectedCardIds.has(card.id)}
+            highlighted={highlightedCardId === card.id}
+            current={currentCardId === card.id}
+            peekSuppressed
+            onToggleSelection={canEdit && currentCardId == null ? onToggleCardSelection : undefined}
+            density={density}
+            userTimezone={userTimezone}
+            currentUserId={currentUserId}
+            userDateFormat={userDateFormat}
+            staleness_threshold_days={staleness_threshold_days}
+            stale_warning_pct={stale_warning_pct}
+            canConfigureColumns={isAdmin}
+            staleColumn={column}
+            inDoneColumn={column.is_done}
+            customFieldDefinitions={customFieldDefinitions}
+            boardId={boardId}
+            onCardUpdated={canEdit && canEditCardContent(card, currentUserId, canModifyOthers) ? onCardUpdated : undefined}
+            onOpenMenu={onOpenCardMenu}
+            contextTarget={contextTargetCardId === card.id}
+            trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
+            trackStatesSpelledOut
+            laneNotApplicableIds={lane.not_applicable_field_ids}
+            gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
+            entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
+            moveRefused={moveRefusedIds?.has(card.id) ?? false}
+          />
+        ))}
+      </div>
+    </SortableContext>
+  );
+}, samePhoneLane);
 
 /**
  * Phone layout of the board (#2277, board-redesign.md § Phone width): one column
@@ -672,7 +741,7 @@ export default function PhoneBoard({
           const laneActionsOpen = openLaneActions.has(lane.id);
           const hasActions = canAdd || hasLaneMenu || !!childrenAction || lanePillVisible(lane, healthAutoEnabled);
           const renderField = ({ def, value }: LaneBandField) => (
-            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} full />
+            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} userTimezone={userTimezone} full />
           );
           return (
             <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" className="flex flex-col gap-2">
@@ -731,7 +800,7 @@ export default function PhoneBoard({
                       </span>
                     )}
                     {fieldsOpen && (
-                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
+                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
                     )}
                   </div>
                 )}
@@ -846,45 +915,35 @@ export default function PhoneBoard({
                 </div>
               )}
               {!collapsed && (
-                <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-                  {/* 44px card face at phone width (#2277): the face is the tap target that opens the detail panel. */}
-                  <div className="flex flex-col gap-1.5 [&_[data-card-id]]:min-h-[46px]">
-                    {/* #2345: while a filter or chip is active an empty lane reads as the artboard's "No matching cards in <column>."; unfiltered it is simply empty (#2278: or empty in the active sub-column). */}
-                    {shown.length === 0 && <p className="text-xs text-fg-tertiary px-1 min-w-0 break-words" data-testid="phone-lane-empty">{filteredCardIds ? `No matching cards in ${activeSub >= 0 ? subs[activeSub].name : column.name}.` : activeSub >= 0 ? `Empty in ${subs[activeSub].name}` : "No cards here"}</p>}
-                    {shown.map((card) => (
-                      <CardItem
-                        key={card.id}
-                        card={card}
-                        onClick={(opts) => onCardClick(card, opts)}
-                        selected={selectedCardIds.has(card.id)}
-                        highlighted={highlightedCardId === card.id}
-                        current={currentCardId === card.id}
-                        peekSuppressed
-                        onSelect={canEdit && currentCardId == null ? () => onToggleCardSelection(card.id) : undefined}
-                        density={density}
-                        userTimezone={userTimezone}
-                        currentUserId={currentUserId}
-                        userDateFormat={userDateFormat}
-                        staleness_threshold_days={staleness_threshold_days}
-                        stale_warning_pct={stale_warning_pct}
-                        canConfigureColumns={isAdmin}
-                        staleColumn={column}
-                        inDoneColumn={column.is_done}
-                        customFieldDefinitions={customFieldDefinitions}
-                        boardId={boardId}
-                        onCardUpdated={canEdit && canEditCardContent(card, currentUserId, canModifyOthers) ? onCardUpdated : undefined}
-                        onOpenMenu={onOpenCardMenu}
-                        contextTarget={contextTargetCardId === card.id}
-                        trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
-                        trackStatesSpelledOut
-                        laneNotApplicableIds={lane.not_applicable_field_ids}
-                        gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
-                        entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
-                        moveRefused={moveRefusedIds?.has(card.id) ?? false}
-                      />
-                    ))}
-                  </div>
-                </SortableContext>
+                <PhoneLaneCards
+                  cards={shown}
+                  // #2345: while a filter or chip is active an empty lane reads as the artboard's "No matching cards in <column>."; unfiltered it is simply empty (#2278: or empty in the active sub-column).
+                  emptyText={filteredCardIds ? `No matching cards in ${activeSub >= 0 ? subs[activeSub].name : column.name}.` : activeSub >= 0 ? `Empty in ${subs[activeSub].name}` : "No cards here"}
+                  column={column}
+                  lane={lane}
+                  gateNames={gateNames}
+                  boardId={boardId}
+                  canEdit={canEdit}
+                  canModifyOthers={canModifyOthers}
+                  isAdmin={isAdmin}
+                  selectedCardIds={selectedCardIds}
+                  highlightedCardId={highlightedCardId}
+                  currentCardId={currentCardId}
+                  contextTargetCardId={contextTargetCardId}
+                  onCardClick={onCardClick}
+                  onToggleCardSelection={onToggleCardSelection}
+                  onOpenCardMenu={onOpenCardMenu}
+                  onCardUpdated={onCardUpdated}
+                  density={density}
+                  userTimezone={userTimezone}
+                  currentUserId={currentUserId}
+                  userDateFormat={userDateFormat}
+                  staleness_threshold_days={staleness_threshold_days}
+                  stale_warning_pct={stale_warning_pct}
+                  customFieldDefinitions={customFieldDefinitions}
+                  entryUnmetByCard={entryUnmetByCard}
+                  moveRefusedIds={moveRefusedIds}
+                />
               )}
             </section>
           );
@@ -913,6 +972,7 @@ export default function PhoneBoard({
           onClose={() => setEditingLane(null)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
           userDateFormat={userDateFormat}
+          userTimezone={userTimezone}
         />
       )}
       {policy && policyRect && (

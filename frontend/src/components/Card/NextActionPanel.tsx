@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { buttonClasses } from "../Page/buttonClasses";
 import { NEXT_ACTION_LABEL, NEXT_ACTION_RULE, NEXT_ACTION_RULE_NO_CHILDREN, nextActionSourceLine, type NextAction } from "./nextAction";
 
 export const NEXT_ACTION_MAX = 200;
@@ -38,6 +39,18 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(typed);
   const [error, setError] = useState<string | null>(null);
+  const [seen, setSeen] = useState(typed);
+  const [conflict, setConflict] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // #3361: a value saved elsewhere mid-edit replaces an untouched draft; a typed one is kept and flagged.
+  if (typed !== seen) {
+    setSeen(typed);
+    if (editing) {
+      if (draft === seen) setDraft(typed);
+      setConflict(draft !== seen);
+    }
+  }
+  const changedElsewhere = conflict && draft.trim() !== typed;
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const errorId = useId();
@@ -66,7 +79,10 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
     return true;
   }, NEXT_ACTION_ESCAPE_PRIORITY);
 
-  const commit = async () => {
+  const commit = async (e?: React.FocusEvent) => {
+    // Moving to "Use theirs" (or back into the field) must not save the typed value first.
+    const next = e?.relatedTarget as HTMLElement | null | undefined;
+    if (next && (next === inputRef.current || next.dataset.nextActionTheirs !== undefined)) return;
     const value = draft.trim();
     if (value === typed) {
       close();
@@ -91,6 +107,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
       {editing ? (
         <>
           <input
+            ref={inputRef}
             autoFocus
             aria-label={NEXT_ACTION_LABEL}
             aria-describedby={error ? errorId : undefined}
@@ -100,7 +117,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
               setDraft(e.target.value);
               setError(null);
             }}
-            onBlur={() => void commit()}
+            onBlur={(e) => void commit(e)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -111,6 +128,21 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
             className="mt-1 w-full rounded border border-line bg-surface px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent max-sm:min-h-11"
           />
           {error && <p id={errorId} role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+          <p role="status" className={changedElsewhere ? "mt-1 break-words text-xs text-warning-on-tint" : "sr-only"}>
+            {changedElsewhere ? `${typed ? `Changed elsewhere to "${typed}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
+          </p>
+          {changedElsewhere && (
+            <button
+              type="button"
+              data-next-action-theirs=""
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setDraft(typed); setConflict(false); inputRef.current?.focus(); }}
+              onBlur={(e) => void commit(e)}
+              className={buttonClasses("quiet")}
+            >
+              Use theirs
+            </button>
+          )}
         </>
       ) : (
         <div className="mt-1 flex items-start gap-2">
@@ -154,7 +186,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
               ref={editButtonRef}
               type="button"
               aria-label={typed ? "Edit next action" : "Add next action"}
-              onClick={() => setEditing(true)}
+              onClick={() => { setConflict(false); setEditing(true); }}
               className="shrink-0 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
             >
               {typed ? "Edit" : "Add"}

@@ -177,6 +177,43 @@ describe('per-lane row store (#2370 fix A1, A5)', () => {
 describe('ChildrenModeView', () => {
   beforeEach(() => { getChildrenView.mockReset(); localStorage.clear() })
 
+  it('keeps the danger color for children that need attention, not those waiting until a date (#1842)', async () => {
+    const future = '2999-01-01'
+    const kids = [child({ id: 1, title: 'Waits', column_id: 30, blocked: true, blocked_at: '2026-11-16T00:00:00Z', blocked_until: future, state: 'blocked' })]
+    const mount = async (rollup: ChildrenViewRow['rollup']) => {
+      getChildrenView.mockResolvedValueOnce(view({ rows: [row({ rollup, children: kids })] }))
+      const r = render(<ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} />)
+      await screen.findByRole('region', { name: 'Acme Corp lane' })
+      return r
+    }
+    const base = { visible: true as const, total: 3, done: 0, doing: 1, todo: 1, last_moved_at: null }
+    let r = await mount({ ...base, blocked: 2, waiting: 2 })
+    const allWaiting = screen.getByText('2 waiting')
+    expect(allWaiting).toHaveClass('text-fg-secondary')
+    expect(allWaiting.parentElement?.querySelector('.text-danger')).toBeNull()
+    // No red left accent on the lane when every blocked child waits.
+    expect(r.container.querySelector('.border-l-danger')).toBeNull()
+    const marker = screen.getByRole('link', { name: /Waits/ }).querySelector('span[aria-hidden="true"]')?.parentElement
+    expect(marker).toHaveClass('text-fg-secondary')
+    expect(marker).not.toHaveClass('text-danger')
+    r.unmount()
+    r = await mount({ ...base, blocked: 3, waiting: 1 })
+    expect(screen.getByText('2 blocked')).toHaveClass('text-danger')
+    expect(screen.getByText('(1 waiting)')).toHaveClass('text-fg-secondary')
+    expect(r.container.querySelector('.border-l-danger')).not.toBeNull()
+    r.unmount()
+  })
+
+  it('is neutral in the lane band and the one-line row when every blocked child waits (#1842)', async () => {
+    const waitingRollup = { visible: true as const, total: 3, done: 0, doing: 1, todo: 1, blocked: 2, waiting: 2, last_moved_at: null }
+    getChildrenView.mockResolvedValueOnce(view({ lanes: [lane({ blocked: 2, waiting: 2 })], rows: [row({ rollup: waitingRollup })] }))
+    render(<ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} />)
+    const region = await screen.findByRole('region', { name: 'Acme Corp lane' })
+    expect(region.querySelector('.text-danger:not([data-segment]), .text-danger-on-tint, .border-l-danger')).toBeNull()
+    const label = screen.getByText(/blocked.*2 waiting|All blocked/)
+    expect(label).toHaveClass('text-fg-secondary')
+  })
+
   it('draws bands, rows, planned fold, locked row, lane fold and paging, with ARIA names', async () => {
     getChildrenView.mockResolvedValue(view())
     const onOptions = vi.fn()

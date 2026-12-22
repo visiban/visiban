@@ -54,6 +54,7 @@ Put the whole instance into **read-only mode** during an upgrade or migration. I
 |---|---|
 | **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
 | **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. |
+| **Schedule** *(1.3+)* | A start time at which maintenance begins by itself, and an optional expected end shown to people. Only an admin ends it. See [Scheduling a window in advance](maintenance-mode.md#scheduling-a-window-in-advance). |
 
 **How it works:** site admins are exempt and keep full read/write access (signed in through the browser or using a personal access token), but still see the notice. The setting lives in the database, so it survives a restart, and it takes effect immediately for every worker.
 

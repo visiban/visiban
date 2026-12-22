@@ -13,8 +13,8 @@ import { useCardSectionsOpenPref, cardSectionsOpenKey } from '../hooks/useCardSe
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   blockCard: vi.fn(),
@@ -332,8 +332,8 @@ describe('Rule A: a state to act on opens its section for this card only (#3175)
   })
 
   it('opens Progress when Time per stage fails to load, and keeps it open after a Retry that succeeds', async () => {
-    const { getCardMovements } = await import('../api/cards')
-    ;(getCardMovements as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
+    const { getCardStageHistory } = await import('../api/cards')
+    ;(getCardStageHistory as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('nope'))
     localStorage.setItem(cardSectionsOpenKey(alex.id), JSON.stringify(['about']))
     render(<CardDetail {...baseProps()} currentUser={alex} />)
     await waitFor(() => expect(toggle('progress')).toHaveAttribute('aria-expanded', 'true'))

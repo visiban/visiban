@@ -161,7 +161,7 @@ def materialize(board, *, cap: int | None = None, actor_id=None) -> list:
     """
     from boards import broadcast as _broadcast
     from boards.models import Board, SwimlaneCustomFieldDefinition
-    from boards.serializers import SwimlaneCustomFieldDefinitionSerializer
+    from boards.serializers import BROADCAST_PAYLOAD_CONTEXT_KEY, SwimlaneCustomFieldDefinitionSerializer
 
     defs = list(SwimlaneCustomFieldDefinition.objects.filter(board=board))
     if not any(d.band_visibility is None for d in defs):
@@ -193,12 +193,16 @@ def materialize(board, *, cap: int | None = None, actor_id=None) -> list:
             d.band_visibility = tiers[d.id]
             changed.append(d)
     SwimlaneCustomFieldDefinition.objects.bulk_update(changed, ["band_visibility"])
-    rows = [SwimlaneCustomFieldDefinitionSerializer(d).data for d in _ordered(changed)]
+    # Unfiltered on purpose (#2217): the consumer and the feed reset an
+    # admin-only field's thresholds per reader.
+    rows = SwimlaneCustomFieldDefinitionSerializer(
+        _ordered(changed), many=True, context={BROADCAST_PAYLOAD_CONTEXT_KEY: True},
+    ).data
     # Step 2: the whole change in one frame, ahead of the per-row frames (step 3).
     _broadcast.record_board_event(
         board.id,
         _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
-        {"swimlane_custom_fields": rows},
+        {"swimlane_custom_fields": list(rows)},
         actor_id=actor_id,
     )
     for row in rows:

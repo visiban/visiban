@@ -221,7 +221,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Commitment point (#2931)** — A 2px `bg-primary` bar in the separator left of the commitment column, every row, never interactive. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
-- **Add-column entry points (#3025)** — Admin "+ Column" in the board toolbar (after View; never a grid track) and the kebab's "Insert column left / right". → `frontend/ui-conventions/board-grid.md`
+- **Add-column entry points (#3025, #3336)** — No toolbar button (overrides the canvas). Board actions, ⌘K, column menu; the dialog has Add and add another. → `frontend/ui-conventions/board-grid.md`
 
 ### Card face — `frontend/ui-conventions/cards.md`
 
@@ -235,10 +235,10 @@ Card density, system signals, card-face chips and links, thresholds, bulk action
 - **Number custom-field formatting (#1391, #3017)** — Every read-only number value goes through `formatCustomFieldValue` → `formatNumberValue`; the Format block's Preset chips set `number_style`, which drives the editor only. → `frontend/ui-conventions/cards.md`
 - **Custom-field choice color picker (#1391)** — `ChoiceColorPicker` is one control per dropdown/multi-select choice row in both field-editor tabs. → `frontend/ui-conventions/cards.md`
 - **Card metadata row coexistence** — Two metadata items for one datum in `CardItem` need a mutual-exclusion rule. → `frontend/ui-conventions/cards.md`
-- **Card-face external links (#352)** — A card may carry one nested link, the MR/PR badge, following the lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
+- **Card-face external links (#352)** — One nested link, the MR/PR badge: lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
 - **URL custom-field links (#1390)** — `CustomFieldLink` is the one renderer for a URL custom-field value. → `frontend/ui-conventions/cards.md`
 - **Threshold and status encoding** — A color-tinted element without its own visible label also carries a glyph and text (WCAG 1.4.1). → `frontend/ui-conventions/cards.md`
-- **Threshold marks on custom fields (#1122)** — Threshold marks use shape and weight, never hue, on the card face (`ThresholdMark`). → `frontend/ui-conventions/cards.md`
+- **Threshold marks on custom fields (#1122, #2217, #2221)** — Shape and weight, never hue. → `frontend/ui-conventions/cards.md`
 - **Bulk operations (#1733)** — Bulk operations report partial failure and keep the selection. → `frontend/ui-conventions/cards.md`
 - **Card context menu (#2059)** — `CardContextMenu` acts on a card without opening it; `BoardView` owns its state and executor. → `frontend/ui-conventions/cards.md`
 
@@ -249,19 +249,20 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Rich text editor** — `RichTextEditor` is the only editor; view mode uses `react-markdown`, never `dangerouslySetInnerHTML`. → `frontend/ui-conventions/card-detail.md`
 - **Swapping the open card (#449)** — Open a different card from `CardDetail` only via the `visiban:open-card` event. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet placement (#1914)** — Card detail sheet placement rules, including peek suppression while the sheet is open. → `frontend/ui-conventions/card-detail.md`
+- **Waiting until on a block (#1842)** — `isWaiting()`. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
 - **Card tab sections, section chips and Time per stage (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per stage in Progress. → `frontend/ui-conventions/card-detail.md`
 - **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
-- **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — A destructive editor action sits far left in the footer; form error slot; locked attributes. → `frontend/ui-conventions/card-detail.md`
-- **Card detail key-facts row and section counts (#1916)** — The key-facts row is header row 3 of the card detail sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
-- **Checklist item trailing controls (#445)** — Checklist item assignee and due controls are always visible, never hover-revealed. → `frontend/ui-conventions/card-detail.md`
-- **Card-detail extension sections and parent-item naming (#2212)** — Card-detail extension sections render plain text only; parent-item naming. → `frontend/ui-conventions/card-detail.md`
+- **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — The destructive action sits far left. → `frontend/ui-conventions/card-detail.md`
+- **Card detail key-facts row and section counts (#1916)** — Header row 3 of the sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
+- **Checklist item trailing controls (#445)** — Assignee and due controls are always visible, never hover-revealed. → `frontend/ui-conventions/card-detail.md`
+- **Card-detail extension sections and parent-item naming (#2212)** — Extension sections render plain text only. → `frontend/ui-conventions/card-detail.md`
 - **One child board per parent, never split (#2208, #2206)** — A parent's children all live on one board; no UI path may split them. → `frontend/ui-conventions/card-detail.md`
 - **Child progress footer — segment key (#2210)** — A parent card's child progress footer: one segment per child, with its key. → `frontend/ui-conventions/card-detail.md`
-- **Phone bottom-sheet selects and inactive-date helpers (#2549, #2552)** — Phone bottom-sheet selects opt in with `SelectDropdown phoneSheet`; inactive-date helpers. → `frontend/ui-conventions/card-detail.md`
+- **Phone bottom-sheet selects and inactive-date helpers (#2549, #2552)** — Opt in with `SelectDropdown phoneSheet`. → `frontend/ui-conventions/card-detail.md`
 - **Children tab and its lens (#2209)** — Children tab layout thresholds are measured on their own container, never an outer width. → `frontend/ui-conventions/card-detail.md`
-- **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Child progress live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
+- **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
 - **Field sets (#2570)** — Field set size toggles use `aria-pressed`; progress excludes some field types. → `frontend/ui-conventions/card-detail.md`
 - **Links and files (#2890)** — One list of links, files and the PR/MR row; names wrap; Remove is a delayed DELETE with Undo; Replace file is upload-then-delete. → `frontend/ui-conventions/card-detail.md`
 - **Paste and drop (#2895)** — One handler at the sheet routes by focus (`cardPaste.ts`); http(s) links only, never fetched; uploads via `useCardUploads` with spec copy; Undo DELETEs at once; Alt+L/U/P and F2 by `e.code`; phone Add sheet; demo adds nothing. → `frontend/ui-conventions/card-detail.md`
@@ -269,6 +270,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **First-screen empty facts and the Pinned strip (#2905)** — Editors get dashed set buttons, viewers "… not set"; focus returns to the replacing fact; strip reads onPinnedChange, never fetches. → `frontend/ui-conventions/card-detail.md`
 - **Card detail comments, history and phone layout (#2905)** — Three History toggles (Comments hides the thread), full-history link, View only line; phone chip row, 48px key-fact rows, Move/Add/Comment bar. → `frontend/ui-conventions/card-detail.md`
 - **Card tab composer, Review ▾ and the move rules line (#3198)** — One comment draft rendered twice (Card tab and Comments); R focuses it, V opens Move; Review ▾ replaces the Move icon; Move to… shows each column's rules. → `frontend/ui-conventions/card-detail.md`
+- **Changed elsewhere (#3361)** — Keep the typed value, say so, offer theirs by pointer and touch. → `frontend/ui-conventions/card-detail.md`
 
 ### Modals, menus and toasts — `frontend/ui-conventions/overlays-and-menus.md`
 
@@ -313,6 +315,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 
 - **Admin table row overflow menu (#1291)** — Fold low-frequency admin table row actions into a row overflow menu before the cell overflows. → `frontend/ui-conventions/controls-and-settings.md`
 - **Feature parity between self-service and admin-initiated equivalents** — Self-service and admin-initiated equivalents share one component and copy (e.g. `EmailInviteForm`). → `frontend/ui-conventions/controls-and-settings.md`
+- **Maintenance schedule form (#1128)** — Pairs wrap. → `frontend/ui-conventions/controls-and-settings.md`
 - **Links (#3066)** — No `link` color; `text-info` plus underline. → `frontend/ui-conventions/controls-and-settings.md`
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
@@ -349,7 +352,8 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Locked member rows and assignee pickers (#2164, #1905)** — Locked membership rows drop the role picker and Remove from the DOM; assignee picker rules. → `frontend/ui-conventions/controls-and-settings.md`
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
-- **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin page tabs (Overview, Access, History, Settings, #3032) under one shared header and width (#3229); History tab and undo toast; settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin tabs (Overview, Access, History, Settings, #3032), one header and width (#3229); undo toast. → `frontend/ui-conventions/controls-and-settings.md`
+- **Group export and import (#2972)** — Group bundle dialogs. → `frontend/ui-conventions/controls-and-settings.md`
 - **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 - **Formatted number inputs (#3014, #3018)** — Number value boxes use `GroupedNumberInput`, never `type="number"`; grouped only for formatted fields. → `frontend/ui-conventions/controls-and-settings.md`
 - **Transitions: what may move (#1219)** — Only card drop settle, column collapse/expand and existing hover changes; at most 200ms, never delaying a result, off under reduced motion → `frontend/ui-conventions/controls-and-settings.md`
