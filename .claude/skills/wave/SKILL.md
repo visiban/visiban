@@ -125,7 +125,7 @@ scripts/wt new <issue>      # branch + worktree off latest origin/main, claims s
 check-out comment, so a second `/wave` run or a parallel session sees the issue as taken.
 If it refuses an already-checked-out issue, drop that issue from the wave and say so in
 the report — `--force` is the user's call, not yours. The label is released by
-`scripts/wt remove` and `scripts/wt prune`; `scripts/wt release <issue>` clears it by hand.
+`scripts/wt remove` and `scripts/wt prune`; `scripts/wt release <issue>` clears it by hand. `wt prune` also sweeps it off every closed issue.
 
 - The WIP cap is 10 (`WT_CAP`, default in `scripts/wt`). If the wave would
   exceed it, run `scripts/wt prune` first (it reaps worktrees whose MRs already merged),

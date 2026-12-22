@@ -592,6 +592,8 @@ The script (`scripts/check-added-files-covered.mjs`) ships a `--self-test` mode,
 
 Every `glab`/`gh` call in `scripts/wt` is bounded by `WT_FORGE_TIMEOUT` (a positive integer, default 20 seconds). A stalled call degrades to a warning instead of hanging, and `scripts/wt release <issue>` clears a lock left behind. `scripts/tests/wt-forge-timeout.test.sh` covers this.
 
+`scripts/wt prune` ends with a sweep that removes `status::wip` from every closed issue still carrying it (a bare `wt claim`, a branch that closed several issues, a worktree removed another way). It lists them through the REST API (`glab api ... --paginate`), never touches an open issue, posts no comment, and warns "sweep skipped" (exit 0) when the listing fails. A release that fails (for example a 403) is reported by issue number with `scripts/wt release N` as the retry and is not counted. `scripts/tests/wt-sweep.test.sh` covers this.
+
 ## Git hooks
 
 Run `scripts/setup-hooks.sh` once per clone to install the push-time collision check, the pre-commit secret scan and the `prepare-commit-msg` session trailers.
