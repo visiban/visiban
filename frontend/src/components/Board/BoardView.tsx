@@ -42,8 +42,8 @@ import { BoardPreviewBanner } from "./BoardPreviewBanner";
 import { PreviewAsDialog } from "./PreviewAsDialog";
 import { PREVIEW_READ_ONLY_REASON, previewBoard } from "../../utils/boardPreview";
 import { noColumnsSentence, noMatchLine } from "./boardStateCopy";
-import ConnectionStatus from "../Common/ConnectionStatus";
-import { useIsStale } from "../../hooks/useIsStale";
+import BoardConnectionStatus from "./BoardConnectionStatus";
+import { useIsBoardSocketStale } from "../../hooks/useBoardLastEvent";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
 import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
 import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from "../../hooks/useToolbarGiveWay";
@@ -1751,7 +1751,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // A counts window already open sends this viewer nothing more (#2849).
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
   }, [reconnectResync, giveUpReplay, bumpChildrenView, scheduleChildrenRecheck]);
-  const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
+  const { status: socketStatus, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
   // Re-read the board over REST so a revoked or deleted board swaps in the
@@ -3355,7 +3355,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarNavRef = useRef<HTMLElement>(null);
   const [liveRegionHost, setLiveRegionHost] = useState<HTMLDivElement | null>(null);
   // Board ▾ only ever shows a connected, fresh socket: anything else (or stale) keeps the row, and its status, shown.
-  const isStale = useIsStale(socketStatus, socketLastEventAt);
+  const isStale = useIsBoardSocketStale(board.id, socketStatus);
   const chromeCollapse = useBoardChromeCollapse({
     scrollEl,
     chromeEl,
@@ -5142,7 +5142,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </>
   );
   const liveStatus = (
-      <ConnectionStatus
+      <BoardConnectionStatus
+        boardId={board.id}
         hideWhenHealthyOnPhone
         // #3126: in the phone header's line 2, Live is always drawn, dot and word.
         keepHealthyOnPhone={actionsInHeader}
@@ -5151,7 +5152,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
         className={actionsInHeader ? "min-[600px]:mr-1" : "min-[600px]:mr-1 max-[599px]:contents"}
         status={socketStatus}
-        lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
         reconnectingLabel="Offline"
         onRefresh={silentReload}

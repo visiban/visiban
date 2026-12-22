@@ -61,10 +61,18 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
   MemoryRouter: ({ children }: { children: React.ReactNode }) => children,
 }))
-vi.mock('../hooks/useBoardSocket', () => ({
-  useBoardSocket: () => ({ connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }),
-}))
-vi.mock('../hooks/useBoardPan', () => ({ useBoardPan: () => {} }))
+// `socket.real` runs the real hook over a stubbed WebSocket (#3375); set before a test's first render.
+const socket = vi.hoisted(() => ({ real: false }))
+vi.mock('../hooks/useBoardSocket', async (orig) => {
+  const mod = await orig<typeof import('../hooks/useBoardSocket')>()
+  return {
+    useBoardSocket: (...args: Parameters<typeof mod.useBoardSocket>) =>
+      socket.real ? mod.useBoardSocket(...args) : { connected: true, status: 'connected', reconnectAttempt: 0 },
+  }
+})
+// BoardView calls this once per render.
+const boardRenders = vi.hoisted(() => ({ n: 0 }))
+vi.mock('../hooks/useBoardPan', () => ({ useBoardPan: () => { boardRenders.n += 1 } }))
 let mockBoardContextValue: BoardContextType
 vi.mock('../contexts/BoardContext', () => ({ useBoardContext: () => mockBoardContextValue }))
 vi.mock('../api/boards', () => ({ exportBoardCsv: vi.fn(), exportBoardJson: vi.fn(), updateSwimlane: vi.fn() }))
@@ -335,5 +343,25 @@ describe('BoardView re-renders only the card faces that changed (#3371, real Boa
     event(rerender, (cards) => cards.filter((c) => c.id !== 2))
     expect(cellRenders).toEqual({ '105:200': 1 })
     expect(faceRenders).toEqual({})
+  })
+})
+
+describe('BoardView and the socket (#3375)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
+  afterEach(() => { cleanup(); socket.real = false; vi.unstubAllGlobals() })
+
+  it('a keepalive ping updates the connection indicator and re-renders nothing else', async () => {
+    let ws: { onopen?: () => void; onmessage?: (e: { data: string }) => void } = {}
+    vi.stubGlobal('WebSocket', class { close = vi.fn(); constructor() { ws = this as typeof ws } })
+    socket.real = true
+    renderBoard()
+    await act(async () => { ws.onopen?.(); await settle() })
+    fireEvent.click(screen.getByTestId('connection-status'))
+    expect(screen.queryByText(/Last update/)).not.toBeInTheDocument()
+    clearCells()
+    boardRenders.n = 0
+    act(() => { ws.onmessage?.({ data: JSON.stringify({ event: 'ping' }) }) })
+    expect(screen.getByText(/Last update/)).toBeInTheDocument()
+    expect(boardRenders.n).toBe(0)
+    expect(cellRenders).toEqual({})
   })
 })
