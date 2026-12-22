@@ -521,7 +521,8 @@ export const importBoard = (file: File, name?: string, groupId?: number, options
   // what it did before the field existed. Any date-shift key (#1452, #1949:
   // shift_dates, shift_dates_from, shift_dates_to) is a real request and is sent.
   const dateShift = options?.shift_dates !== undefined || !!options?.shift_dates_from || !!options?.shift_dates_to;
-  if (options && (Object.values(options).some((v) => v === false) || dateShift)) {
+  // `import_members: true` (#1441) is the opt-in, so it is a real request too.
+  if (options && (Object.values(options).some((v) => v === false) || dateShift || options.import_members === true)) {
     formData.append('options', JSON.stringify(options));
   }
   return client.post<ImportBoardResponse>('/api/v1/boards/import/', formData).then((r) => r.data);

@@ -67,6 +67,18 @@ function renderPicker(props: Partial<Parameters<typeof LaneJumpPicker>[0]> = {})
 }
 
 describe('LaneJumpPicker (#2928)', () => {
+  it('finds one lane among 45 and jumps to it (#2714)', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 45 }, (_, i) => entry(i + 1, `Lane ${String(i + 1).padStart(2, '0')}`, { collapsed: true }))
+    const { onJump } = renderPicker({ entries: many, currentLaneId: () => 1 })
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(45)
+    await user.type(screen.getByRole('combobox'), 'lane 43')
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1)
+    await user.keyboard('{Enter}')
+    expect(onJump).toHaveBeenCalledWith(43)
+  })
+
   it('keyboard focus shows the shared tooltip with the J / K hint, and there is no native title (#3041)', async () => {
     renderPicker()
     const trigger = screen.getByRole('button', { name: 'Go to lane' })

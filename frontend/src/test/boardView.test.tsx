@@ -5919,10 +5919,13 @@ describe('BoardView lane filters (#2205)', () => {
       render(<BoardView {...defaultProps()} />)
       const panel = await openPanel(user)
       await user.click(within(panel).getByRole('button', { name: 'High only' }))
-      expect(screen.getByRole('group', { name: 'Saved filter High only' }).textContent).toBe('High only')
+      if (device === 'desktop') expect(screen.getByRole('group', { name: 'Saved filter High only' }).textContent).toBe('High only')
+      // #2711: on a phone "Your view" is where the preset is named; there are no matching-card numbers to give.
+      expect(screen.getByRole('group', { name: 'Your view' })).toHaveTextContent('High only · 1 lane rule')
+      expect(screen.getByTestId('your-view-reasons')).not.toHaveTextContent(/cards?$/)
     })
 
-    it('on a phone a chip opens the sheet, not a popover, and the count line names the preset (#2741, #2706)', async () => {
+    it('on a phone a chip opens the sheet, not a popover, and Your view names the preset and the count (#2741, #2711)', async () => {
       asPhone()
       const user = userEvent.setup()
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: priorityCards() }) })
@@ -5930,7 +5933,7 @@ describe('BoardView lane filters (#2205)', () => {
       render(<BoardView {...defaultProps()} />)
       const panel = await openPanel(user)
       await user.click(within(panel).getByRole('button', { name: 'High only' }))
-      expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' }).tagName).toBe('P')
+      expect(screen.getByRole('group', { name: 'Your view' })).toHaveTextContent('High only · 1 of 2 cards')
       if (!('onEditChip' in capturedFilterBarProps)) fireEvent.keyDown(document, { key: 'f' })
       const chip = document.body.appendChild(document.createElement('span'))
       chip.dataset.chipField = 'Priority'

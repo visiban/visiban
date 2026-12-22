@@ -57,6 +57,14 @@ export function serializeShowChips(active: ShowChipActive): string | null {
   return list.length ? list.join(",") : null;
 }
 
+/** Write the chips that are on into `params` (mutates and returns it). No chips never clears `show=children`: that is a mode, not a chip. */
+export function writeShowChips(params: URLSearchParams, active: ShowChipActive): URLSearchParams {
+  const value = serializeShowChips(active);
+  if (value !== null) params.set("show", value);
+  else if (params.get("show") !== "children") params.delete("show");
+  return params;
+}
+
 /** Turn one chip on or off within the set, keeping the others (#2934). */
 export function toggleShowChip(active: ShowChipActive, key: ShowChipFilter): ShowChipFilter[] {
   const list = showChipList(active);

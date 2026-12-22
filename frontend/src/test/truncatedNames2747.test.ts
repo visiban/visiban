@@ -104,6 +104,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/ShareBoardHeader.tsx': 1,
   'components/Group/BoardGroupPath.tsx': 1,
   'components/Layout/Navbar.tsx': 3,
+  'components/Board/YourViewIndicator.tsx': 1, // reasons line (#2711); the Filters panel and the Lanes menu list each reason in full
 }
 
 // Names that were clipped with no `title`, so the scan above cannot see them come back. Each entry is
@@ -217,6 +218,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Layout/Navbar.tsx': 1, // fixed 56px header, the open exception
   'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
   'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
+  'components/Board/YourViewIndicator.tsx': 2, // saved filter name (Tooltip) and stale column; the line's title has both in full
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */

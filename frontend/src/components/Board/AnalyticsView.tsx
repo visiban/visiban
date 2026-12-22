@@ -245,7 +245,8 @@ export default function AnalyticsView({
                 view === id ? "font-semibold text-fg border-primary-emphasis underline underline-offset-4" : "text-fg-secondary border-transparent hover:text-fg"
               }`}
             >
-              {text}
+              {/* #3230: the active tab is bold, so each tab reserves its bold width (as the board view tabs do, #3257); a switch moves no neighbor. */}
+              <span data-label={text} className="inline-block after:content-[attr(data-label)] after:block after:h-0 after:overflow-hidden after:invisible after:font-bold after:not-italic">{text}</span>
             </a>
           ))}
         </nav>

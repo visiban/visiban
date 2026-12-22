@@ -232,7 +232,7 @@ describe('LaneFilterPopover', () => {
     expect(onState.mock.calls.at(-1)![0].laneFilter.items[0].values).toHaveLength(99)
   })
 
-  it('shows a several-value lane rule as one Lanes chip, and keeps a stored value that is no longer a choice (#2659)', async () => {
+  it('shows a several-value lane rule as one Lane filters chip, and keeps a stored value that is no longer a choice (#2659)', async () => {
     const user = userEvent.setup()
     const lf: LaneFilter = { items: [rule(1, 7, 'is_not', { values: ['EMEA', 'LATAM'] })] }
     render(<Harness initial={lf} board={makeBoard([REGIONS], 'member')} />)
@@ -257,11 +257,11 @@ describe('LaneFilterPopover', () => {
     expect(within(dialog).getByRole('group', { name: 'Filter 1 values' })).toBeInTheDocument()
   })
 
-  it('shows a checkbox lane rule as a Lanes chip', () => {
+  it('shows a checkbox lane rule as a Lane filters chip', () => {
     const lf: LaneFilter = { items: [rule(1, 5, 'is', { value: 'true' })] }
     render(<Harness initial={lf} board={makeBoard([SIGNED], 'member')} />)
     const chip = document.querySelector('[data-lane-chip]') as HTMLElement
-    expect(chip).toHaveTextContent('Lanes')
+    expect(chip).toHaveTextContent('Lane filters')
     expect(chip).toHaveTextContent('Signed: Yes')
   })
 
@@ -508,12 +508,12 @@ describe('LaneFilterPopover', () => {
 })
 
 describe('lane chips', () => {
-  it('render after card chips with a Lanes tag, join words, and the "{label}, remove" name', () => {
+  it('render after card chips with a Lane filters tag, join words, and the "{label}, remove" name', () => {
     const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), { kind: 'group', id: 2, join: 'or', rules: [rule(3, 1, 'is', { value: 'Sam' })] }] }
     render(<Harness initial={lf} />)
     const group = screen.getByRole('group', { name: 'Active filters' })
-    expect(within(group).getAllByRole('button', { name: 'Lanes: AE is Priya, remove' }).length).toBeGreaterThan(0)
-    expect(within(group).getAllByRole('button', { name: 'Lanes: (AE is Sam), remove' }).length).toBeGreaterThan(0)
+    expect(within(group).getAllByRole('button', { name: 'Lane filters: AE is Priya, remove' }).length).toBeGreaterThan(0)
+    expect(within(group).getAllByRole('button', { name: 'Lane filters: (AE is Sam), remove' }).length).toBeGreaterThan(0)
     expect(within(group).getByText('or')).toBeInTheDocument()
   })
 
@@ -521,10 +521,10 @@ describe('lane chips', () => {
     const user = userEvent.setup()
     const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), rule(2, 2, 'between', { min: '5' })] }
     render(<Harness initial={lf} />)
-    const chip = () => screen.getAllByRole('button', { name: /^Lanes: / })[0]
+    const chip = () => screen.getAllByRole('button', { name: /^Lane filters: / })[0]
     act(() => chip().focus())
     await user.keyboard('{Delete}')
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Lanes: Deal value 5 or more, remove'))
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Lane filters: Deal value 5 or more, remove'))
     await user.keyboard('{Delete}')
     await waitFor(() => expect(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).toHaveFocus())
     expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument()
@@ -538,12 +538,12 @@ describe('lane chips: edit and undo (#2696)', () => {
     const undoable = vi.fn()
     const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), rule(2, 2, 'between', { min: '5' })] }
     render(<Harness initial={lf} barProps={{ onEditChip: onEdit, onChangeUndoable: undoable }} />)
-    const chip = screen.getByRole('button', { name: 'Lanes: AE is Priya. Enter to edit, Delete to remove.' })
+    const chip = screen.getByRole('button', { name: 'Lane filters: AE is Priya. Enter to edit, Delete to remove.' })
     await user.click(chip)
     expect(onEdit).toHaveBeenCalledWith('lanes', chip, 'lanes')
     act(() => chip.focus())
     await user.keyboard('{Delete}')
-    expect(undoable).toHaveBeenCalledWith(expect.objectContaining({ laneFilter: expect.anything() }), 'Lanes: AE is Priya removed')
+    expect(undoable).toHaveBeenCalledWith(expect.objectContaining({ laneFilter: expect.anything() }), 'Lane filters: AE is Priya removed')
   })
 })
 
@@ -628,7 +628,7 @@ describe('LaneFilterPopover — built-in fields (#2336)', () => {
     const CLASH = def(7, 'Lane Name', 'text')
     const lf: LaneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 'name', op: 'is', value: 'Globex' }] }
     render(<Harness initial={lf} board={withLanes(makeBoard([CLASH]), LANES)} />)
-    expect(within(screen.getByRole('group', { name: 'Active filters' })).getAllByRole('button', { name: 'Lanes: Lane name (built-in) is Globex, remove' }).length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('group', { name: 'Active filters' })).getAllByRole('button', { name: 'Lane filters: Lane name (built-in) is Globex, remove' }).length).toBeGreaterThan(0)
     const dialog = await openPopover(user)
     expect(within(dialog).getByText('Reads as: Lane name (built-in) is Globex')).toBeInTheDocument()
     const trigger = within(dialog).getByRole('button', { name: /Filter 1 field$/ })

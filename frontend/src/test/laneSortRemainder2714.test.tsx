@@ -279,10 +279,10 @@ const laneWith = (id: number, name: string, position: number, extra: Record<stri
 const field = (id: number, name: string, field_type: string) => ({ id, uid: `fielduid000${id}`, name, field_type, choices: [], is_admin_only: false, position: id, tier: 'band' })
 const withValue = (fieldId: number, value: string) => ({ custom_field_values: [{ field_definition: fieldId, value }] })
 
-function setup(lsort: string, lanes: ReturnType<typeof laneWith>[], defs = [field(12, 'Tier', 'text'), field(11, 'Seats', 'number')]) {
+function setup(lsort: string, lanes: ReturnType<typeof laneWith>[], defs = [field(12, 'Tier', 'text'), field(11, 'Seats', 'number')], cards = [makeCard(1, 10, 20)]) {
   mockSearchParams = new URLSearchParams(lsort)
   mockBoardContextValue = defaultContext({
-    board: makeBoard({ swimlanes: lanes as unknown as BoardFull['swimlanes'], swimlane_custom_field_definitions: defs as unknown as BoardFull['swimlane_custom_field_definitions'], cards: [makeCard(1, 10, 20)] }),
+    board: makeBoard({ swimlanes: lanes as unknown as BoardFull['swimlanes'], swimlane_custom_field_definitions: defs as unknown as BoardFull['swimlane_custom_field_definitions'], cards }),
   })
   return render(<BoardView currentUser={fakeUser} />)
 }
@@ -362,7 +362,15 @@ describe('BoardView band slot while sorted (#2714)', () => {
   it('shows a WIP meter and the calm WIP text on a collapsed band sorted by WIP usage', () => {
     setup('lsort=wip', [laneWith(20, 'A', 0, { wip_limit: 4, is_collapsed: true })])
     const meter = screen.getByRole('meter', { name: 'WIP in A' })
-    expect(meter).toHaveAttribute('aria-valuetext', '1 of 4')
+    expect(meter).toHaveAttribute('aria-valuetext', '1 of limit 4')
     expect(screen.getByTestId('lane-sort-value')).toHaveTextContent('WIP 1 / 4')
+    expect(screen.getByTestId('lane-sort-value')).not.toHaveTextContent('over limit')
+  })
+
+  it('says "over limit" to assistive tech only when the lane is over', () => {
+    setup('lsort=wip', [laneWith(20, 'A', 0, { wip_limit: 1, is_collapsed: true })], undefined, [makeCard(1, 10, 20), makeCard(2, 10, 20)])
+    expect(screen.getByRole('meter', { name: 'WIP in A' })).toHaveAttribute('aria-valuetext', '2 of limit 1, over limit')
+    const over = within(screen.getByTestId('lane-sort-value')).getByText(', over limit')
+    expect(over).toHaveClass('sr-only')
   })
 })

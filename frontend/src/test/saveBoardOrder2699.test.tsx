@@ -48,7 +48,7 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
   })
   return (
     <>
-      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden.size} onSaveAsBoardOrder={isAdmin ? save.open : undefined} />
+      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} onSaveAsBoardOrder={isAdmin ? save.open : undefined} />
       {restoreFrom && (
         <button type="button" data-testid="restore-opener" onClick={() => save.openRestore(restoreFrom, () => document.querySelector<HTMLElement>('[data-testid="restore-opener"]'))}>
           Restore previous board order
@@ -417,7 +417,7 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
       const [saved, setSaved] = useState(laneSort.sort)
       return (
         <>
-          <LaneOrderControl state={laneSort} lanes={lanes} isAdmin hiddenLaneCount={0} onSaveAsBoardOrder={save.open} />
+          <LaneOrderControl state={laneSort} lanes={lanes} isAdmin onSaveAsBoardOrder={save.open} />
           {save.dialog}
           <button type="button" onClick={() => { setSaved(laneSort.sort); laneSort.setSort(null) }}>Drop sort</button>
           <button type="button" onClick={() => laneSort.setSort(saved)}>Sort again</button>
@@ -441,7 +441,7 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
       const [searchParams, setSearchParams] = useSearchParams()
       const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin: true, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
       const save = useSaveBoardOrder({ boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 2, hiddenLaneIds: new Set(), cardFilterLabels: [], applySwimlaneOrder: setLanes, notify: vi.fn(), shownOrder: lanesInOrder([3, 1, 2]) })
-      return <><LaneOrderControl state={state} lanes={lanes} isAdmin hiddenLaneCount={0} onSaveAsBoardOrder={save.open} />{save.dialog}</>
+      return <><LaneOrderControl state={state} lanes={lanes} isAdmin onSaveAsBoardOrder={save.open} />{save.dialog}</>
     }
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={[SORTED]}><Frozen /></MemoryRouter>)

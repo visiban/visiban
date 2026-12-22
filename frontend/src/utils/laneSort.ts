@@ -372,6 +372,21 @@ export function laneSortSummary(sort: LaneSort | null, options: readonly LaneSor
   return `Lanes: Sorted by ${main.label} ${summaryDirection(main, sort.reverse)}${extra ? ` +${extra}` : ""}`;
 }
 
+/**
+ * The sort inside a sentence (#2711): "Seats total, high to low +1". The direction is in words, never an arrow;
+ * "" for a sort this board cannot resolve.
+ */
+export function laneSortPhrase(sort: LaneSort, options: readonly LaneSortOption[]): string {
+  const main = options.find((o) => o.key === sort.key);
+  if (!main) return "";
+  const label = main.directions[sort.reverse ? 1 : 0];
+  const words = main.kind === "number" || main.kind === "sum"
+    ? (sort.reverse ? "low to high" : "high to low")
+    : label.includes(" → ") ? label.replace(" → ", " to ") : label.charAt(0).toLowerCase() + label.slice(1);
+  const extra = laneSortExtraCount(sort, sort.pins.length, main);
+  return `${main.label}, ${words}${extra ? ` +${extra}` : ""}`;
+}
+
 /** The full rule: "[Field], [direction]. Then [Field], [direction]. [N] lanes pinned. Lanes with no value [last / first]." */
 export function laneSortRuleText(sort: LaneSort, options: readonly LaneSortOption[], pinnedCount: number): string {
   const main = options.find((o) => o.key === sort.key);

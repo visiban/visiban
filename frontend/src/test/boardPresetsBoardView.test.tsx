@@ -1167,7 +1167,7 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     expect(lastParams().has('f_label_join')).toBe(false)
   })
 
-  it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
+  it('on a phone the result count ends the Your view line under the toolbar while a filter is active (#2711)', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
@@ -1175,7 +1175,9 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     })
     try {
       renderBoard(makeBoard(), '?f_due_from=2026-03-01')
-      expect(screen.getByTestId('filters-result-count')).toHaveTextContent('2 of 3 cards')
+      expect(screen.getByTestId('your-view-reasons')).toHaveTextContent('1 filter · 2 of 3 cards')
+      expect(screen.getByTestId('lane-order-status-host')).toContainElement(screen.getByTestId('your-view'))
+      expect(screen.queryByTestId('filters-result-count')).not.toBeInTheDocument()
     } finally {
       Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
     }

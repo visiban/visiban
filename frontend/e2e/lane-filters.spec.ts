@@ -137,7 +137,7 @@ test.describe('lane filters', () => {
     await dialog.getByRole('button', { name: 'Done' }).click()
     await expect(globex).toHaveCount(0)
     await expect(acme).toBeVisible()
-    await expect(filters.getByRole('button', { name: 'Lanes: Owner contains ROSS. Enter to edit, Delete to remove.' }).last()).toBeVisible()
+    await expect(filters.getByRole('button', { name: 'Lane filters: Owner contains ROSS. Enter to edit, Delete to remove.' }).last()).toBeVisible()
     await expect(page).toHaveURL(/f_lanes=1\./)
 
     await page.reload()

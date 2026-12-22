@@ -506,11 +506,16 @@ export function ignoredRulesText(n: number): string {
  * typed check.
  */
 export function isLaneFilterActive(f: LaneFilter | undefined): boolean {
-  if (!f) return false;
+  return activeLaneRuleCount(f) > 0;
+}
+
+/** How many complete rules the filter has, under the same structural check; an unfinished rule filters nothing. */
+export function activeLaneRuleCount(f: LaneFilter | undefined): number {
+  if (!f) return 0;
   const done = (r: LaneRule) =>
     r.field !== null &&
     (isPresenceOp(r.op) ? true : r.op === "between" ? !!(r.min || r.max) : !!r.value?.trim() || (r.values?.length ?? 0) > 0);
-  return f.items.some((it) => (it.kind === "rule" ? done(it) : it.rules.some((element) => done(element))));
+  return f.items.flatMap((it) => (it.kind === "rule" ? [it] : it.rules)).filter((rule) => done(rule)).length;
 }
 
 /** The lane fields a filter reads. `contact_email` is absent for non-admins. */

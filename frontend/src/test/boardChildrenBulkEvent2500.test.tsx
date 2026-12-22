@@ -984,7 +984,7 @@ describe('BoardView — the Matrix layout (#1924)', () => {
 describe('BoardView — Show as order inside View (#2861, #3125)', () => {
   // #2861 kept the toolbar switch's DOM order equal to its drawn order. Show as now lives in View, so the same rule
   // applies inside the panel: it is the first section, before Preset in Cards mode and before Children's options.
-  it.each([['cards', 'Preset'], ['children', 'Lanes']])('Show as precedes the rest of View in %s mode', async (mode, next) => {
+  it.each([['cards', 'Preset'], ['children', 'Show lanes']])('Show as precedes the rest of View in %s mode', async (mode, next) => {
     const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
     const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
     try {

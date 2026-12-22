@@ -365,16 +365,20 @@ describe('App', () => {
   })
 
   describe('signing in from a URL that matches no route (#1740)', () => {
+    function LocationProbe() {
+      const loc = useLocation()
+      return <span data-testid="location" data-key={loc.key}>{loc.pathname + loc.search}</span>
+    }
     function loginFrom(path: string) {
       const authState: { user: User | null } = { user: null }
       const updateUser = vi.fn((u: User) => { authState.user = u })
       mockLoginUser = fakeUser
       mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser }))
-      const ui = <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      const ui = <MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>
       const { rerender } = render(ui)
       act(() => { screen.getByText('complete-login').click() })
       mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser }))
-      rerender(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
+      rerender(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
     }
 
     it('lands on the dashboard after signing in at /login', async () => {
@@ -392,6 +396,23 @@ describe('App', () => {
     it('stays on a real page (/settings) after signing in', async () => {
       loginFrom('/settings')
       expect(await screen.findByTestId('settings-page')).toBeInTheDocument()
+    })
+
+    // The "Opened from a link" line needs both: the view params and the first-entry key (#2711).
+    // A user with a default board is sent to that board instead (#3341).
+    it('a board link opened signed out keeps its URL and first-entry key after a password sign-in with no default board (#2711)', async () => {
+      mockUseBoardContext.mockReturnValue({
+        ...defaultBoardHook, loading: false,
+        board: {
+          id: 1, name: 'My Board', description: '', group: null, group_name: null,
+          columns: [], swimlanes: [], cards: [], labels: [], members: [],
+          created_at: '', updated_at: '', current_user_role: 'admin' as const,
+        },
+      })
+      loginFrom('/boards/1?lsort=name')
+      expect(await screen.findByTestId('board-view')).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/boards\/1\?lsort=name$/)
+      expect(screen.getByTestId('location')).toHaveAttribute('data-key', 'default')
     })
 
     it('an already-signed-in visitor to /login goes to the dashboard', () => {

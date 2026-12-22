@@ -534,17 +534,17 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
         <>
           {i > 0 && <span className="text-xs text-fg-tertiary">{chip.join}</span>}
           <FilterChip
-            tag="Lanes"
+            tag="Lane filters"
             label={chip.label}
             dataLaneChip
-            field={onEditChip ? "Lanes" : undefined}
+            field={onEditChip ? "Lane filters" : undefined}
             onEdit={onEditChip ? (el) => onEditChip("lanes", el, "lanes") : undefined}
             onDismiss={() => {
               if (!filters.laneFilter) return;
               const laneFilter = removeLaneItem(filters.laneFilter, chip.id);
               const next = { ...filters, laneFilter };
               if (!laneFilter) delete next.laneFilter;
-              if (onChangeUndoable) onChangeUndoable(next, `Lanes: ${chip.label} removed`);
+              if (onChangeUndoable) onChangeUndoable(next, `Lane filters: ${chip.label} removed`);
               else onChange(next);
               // Focus the chip that takes this one's place, else the Lanes trigger.
               setTimeout(() => {

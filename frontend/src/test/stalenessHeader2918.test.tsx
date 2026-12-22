@@ -12,7 +12,7 @@ describe("StalenessPill (#2918)", () => {
     const change = vi.fn();
     const all = vi.fn();
     render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={change} onEditAll={all} />);
-    expect(screen.getByRole("button", { name: "Stale after 14 days, Review" })).toHaveTextContent("Stale after 14 days");
+    expect(screen.getByRole("button", { name: "Stale 14d, Stale after 14 days, Review" })).toHaveTextContent("Stale after 14 days");
     open();
     expect(screen.getByRole("dialog", { name: "Cards go stale after 14 days without movement" })).toHaveTextContent("Set on this column. Board default is 7 days.");
     expect(screen.getByRole("dialog")).toHaveTextContent(staleClockPopoverNote("Review"));
