@@ -246,8 +246,8 @@ class _Request:
     async def leave_once(self, inside):
         """Send the request, disconnect once ``inside`` is set, and wait for the slot to be free.
 
-        The app's task ends before its worker thread does (Django stops
-        waiting for it), so the slot is what is watched. Returns the seconds
+        The slot is what is watched, not the app's task: the task can end
+        while its worker thread still holds the slot. Returns the seconds
         from the disconnect until it was free.
         """
         queue, sent = asyncio.Queue(), []

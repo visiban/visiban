@@ -218,6 +218,8 @@ _IMPORT_EXPORT_TESTS = (
     # #3277 round 2: export and import with files (#2897) and the description image
     # unmapping on import (#3268) merged after the list was chosen.
     "test_import_archive.py",
+    "test_inline_image_work_and_tables.py",
+    "test_inline_image_segments_import.py",
     "test_import_description_refs_3268.py",
     # Each kills survivors no file above does (block category and health history on import).
     "test_block_category_3020.py",
@@ -229,8 +231,6 @@ _IMPORT_EXPORT_TESTS = (
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
     # through reaches them (#1930).
-    "test_inline_image_work_and_tables.py",
-    "test_inline_image_segments_import.py",
     "test_import_history_attribution.py",
     "test_import_export_schema_mutation_gaps.py",
 )
