@@ -33,6 +33,7 @@ Which guards a docs change runs:
 - any changed path, docs included: `docs-version-accuracy` (CI runs it on every MR)
 - any `docs/` path: `help-link-anchors`
 - `docs/api/websockets.md`: also `ws-event-reachability` and its test, as in CI
+- `docs/development/new-resource-checklist.md`: also `new-resource-checklist`
 
 No other guard reads `docs/`.
 
@@ -59,7 +60,6 @@ These CI checks have no row yet, so a red there is still found only by the pipel
 - `nginx-security-headers`: its `--runtime` step needs an `nginx` binary.
 - The other `script-tests` commands (`ci-hermetic-run`, `check-ci-poison-list`, `check-ci-retry`, `main-red-guard`, the `wt-*`, `kaizen_*`, `release`-adjacent and hook tests, and the rest), and `script-tests-glibc`. Several need Linux userland or a loopback canary; mirroring them honestly needs its own design.
 - The other `lint-selftests-alpine` members (sonar, compose hygiene, cost ledger, image attestation, chart registry, `ci-fold`, and the rest) and the folded python self-test members.
-- `scripts/check-new-resource-checklist.py` from #2865: add a row once that MR merges.
 
 ## The optional pre-push hook
 
