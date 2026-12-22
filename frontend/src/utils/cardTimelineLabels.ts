@@ -146,6 +146,11 @@ export function activityLabel(
     // #3020: the open block's category set, changed or cleared.
     case "block_category_changed":
       return `Block category: ${blockCategoryName(d.from_value)} → ${blockCategoryName(d.to_value)}`;
+    // #1842: the block's "Waiting until" date set, moved or cleared; item_text is the reason.
+    case "block_until_changed": {
+      const fmt = (iso: string) => (iso ? formatDateStr(iso, userDateFormat) : "(none)");
+      return `Waiting until: ${fmt(d.from_value)} → ${fmt(d.to_value)}${d.item_text ? `: ${d.item_text}` : ""}`;
+    }
     // Any custom field value change (#1921); item_text names the field.
     case "custom_field_changed":
       return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;

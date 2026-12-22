@@ -213,7 +213,7 @@ Two consequences worth knowing:
 
 - **Blocking is a `card.updated` row (since 1.3).** Blocking or unblocking a
   card records `card.updated` with the full card, whose additive `is_blocked`,
-  `blocked_at` and `blocked_reason` fields carry the new state (#1149). There
+  `blocked_at`, `blocked_reason` and `blocked_until` (#1842) fields carry the new state (#1149). There
   is no `card.blocked` event type.
 - **A rolled-back mutation appears nowhere.** The feed row is written inside the
   same database transaction as the mutation it describes, and the broadcast is

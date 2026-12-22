@@ -23,12 +23,44 @@ From **Site admin → General → Maintenance**:
 | **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
 | **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. The notice is public, so keep internal detail out of it (see below). |
 
-Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt: only the transition that removes access is gated.
+Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt unless a window is scheduled (it then asks you to confirm, because turning it off cancels the window): only the transition that removes access is gated.
 
 !!! tip "Put an end time in the message"
     A notice with no ETA frustrates people most: "changes are disabled" with no duration reads as trivial or alarming, depending on the reader. Say when you expect to finish, for example *"Upgrading to 1.2 — back by 14:00 UTC."*
 
 The setting lives in the database, so it survives a restart and takes effect immediately for every worker. No service restart or cache wait is needed.
+
+## Scheduling a window in advance
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Set a start time under **Site admin → General → Maintenance → Schedule**, and maintenance begins by itself at that time. Everyone signed in sees the start announced beforehand.
+
+| Control | Effect |
+|---|---|
+| **Start** | When writes stop. It must be in the future and within 366 days. |
+| **Expected end (optional)** | An estimate shown to people. It must be after the start and within 366 days. |
+| **Schedule** (**Update schedule** once a window is set) | Saves the window. |
+| **Cancel schedule** | Removes a window that is set. |
+
+Times are entered and shown in your [time zone preference](../features/user-settings.md), or your browser's when you have none, and stored as UTC.
+
+- **Only the start is automatic.** Changes stay paused until an admin turns maintenance off. The expected end never ends anything, so a job that overruns is not cut short.
+- **Turning maintenance mode off cancels the window**, whether it is active or still to come. The panel asks you to confirm when a window exists.
+- **During a window the toggle reads On**, although nobody switched it. The effect is the same as turning it on by hand: the same notice, the same `503`, the same exemptions.
+- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/authentication.md#get-apiv1authsite-config) as the notice.
+
+**How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
+
+**Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes. Finish the rolling upgrade first: a change saved on a 1.2 pod can also take up to 60 seconds to reach 1.3 pods.
+
+**Form rules:** each date and time pair wraps on narrow screens. An expected end needs both a date and a time, or neither: a half-filled end is refused with "Enter an end date and time, or leave both blank." Once a window is scheduled the **Schedule** button reads **Update schedule**. If the window has already started, **Cancel schedule** asks first, because it also turns maintenance off ("Cancel the schedule? Maintenance is on now, so this also turns it off."). The time fields follow your browser's clock format, while the notice people see follows your time format preference.
+
+### What people see before it starts
+
+- A blue bar reads, for example, *"Maintenance starts Nov 3, 2:00 PM (your time). Changes will be paused until about 4:00 PM."* Without an expected end it says changes are paused until an admin ends maintenance.
+- People can dismiss it. It comes back for the final hour before the start, when it cannot be dismissed.
+- Once the window starts, the amber notice replaces it, with *"Expected back about 4:00 PM."* until that time passes.
 
 ## What everyone else sees
 
@@ -54,14 +86,16 @@ The setting lives in the database, so it survives a restart and takes effect imm
 
 ## Known limitation: an already-open tab can lag behind
 
-**Yes, but:** nothing pushes maintenance state to a browser tab that is already open. There is no WebSocket event for it. A tab only learns the instance is in maintenance mode in one of two ways:
+**Yes, but:** nothing pushes maintenance state to a browser tab that is already open. There is no WebSocket event for it. A tab learns the instance is in maintenance mode in one of these ways:
 
 - **It tries to write.** The `503` response tells the client immediately, and the banner
   appears at that point.
 - **It regains focus.** Coming back to a tab re-checks the instance settings (`/auth/site-config/`), throttled to at most
   once every 30 seconds, so a tab that was in the background picks up the change on refocus.
+- **It is visible** *(1.3+)*. A visible tab re-checks the settings every 5 minutes, and once more
+  within about 15 seconds of the start of a scheduled window it already knows about.
 
-**Watch out:** a user who is idling on an open tab (not writing, not switching away) will not see the banner appear or disappear the instant you flip the toggle. Don't assume every open session updates the moment you act. If you need everyone to see the notice immediately, say so in another channel (chat, status page) rather than relying on the banner alone.
+**Watch out:** a user who is idling on an open tab (not writing, not switching away) will not see the banner appear or disappear the instant you flip the toggle; it can take up to 5 minutes. Don't assume every open session updates the moment you act. If you need everyone to see the notice immediately, say so in another channel (chat, status page) rather than relying on the banner alone.
 
 ## Who turned it on? — the action log
 
@@ -91,7 +125,9 @@ command-line change has no signed-in user to attribute, so it is recorded with n
     treat an empty log as "no audited path made this change", not as proof the setting was
     never touched.
 
-Setting a value to the one it already holds is not recorded. The log holds real transitions only, so the gap between an `enabled` entry and the next `disabled` entry is the actual maintenance window.
+Setting a value to the one it already holds is not recorded. The log holds real transitions only, so for maintenance turned on by hand, the gap between an `enabled` entry and the next `disabled` entry is the actual maintenance window.
+
+*(1.3+)* **A scheduled window has no `enabled` entry**, because nobody acts when it starts. Its `disabled` entry carries `scheduled_start_at` instead: the freeze ran from that time to the time of the entry (or from an earlier `enabled` entry, when an admin had already turned maintenance on). Setting, changing and canceling a window are recorded as `maintenance_window.scheduled`, `maintenance_window.changed` and `maintenance_window.canceled`, with the dates. Ending an active window writes both a `disabled` and a `canceled` entry.
 
 The log covers the instance-wide settings on the Site admin → General section. It does **not** yet cover user management: granting site admin, deactivating an account, or issuing an invite link leaves no entry.
 
@@ -104,8 +140,15 @@ The log covers the instance-wide settings on the Site admin → General section.
     setting directly, which bypasses the audit path (and so records nothing):
 
     ```sql
-    UPDATE site_settings SET maintenance_mode = false WHERE id = 1;
+    UPDATE site_settings
+    SET maintenance_mode = false,
+        maintenance_scheduled_start_at = NULL,
+        maintenance_expected_end_at = NULL
+    WHERE id = 1;
     ```
+
+    All three columns matter *(1.3+)*: clearing `maintenance_mode` alone leaves an active
+    scheduled window blocking writes. On 1.2, set `maintenance_mode` only.
 
     Workers pick this up within 60 seconds, once the cached value expires — the usual instant
     invalidation does not run on this path. Use it only when every audited route is unavailable,
@@ -117,19 +160,21 @@ If the web UI is unreachable — a broken ingress, a bad deploy — maintenance 
 cleared from any container with database access:
 
 ```bash
-# Show the current state
+# Show the current state, and any scheduled window (1.3+)
 python manage.py maintenance_mode
 
 # Turn it on, with a message
 python manage.py maintenance_mode --on --message "Upgrading to 1.3 — back by 14:00 UTC."
 
-# Turn it back off
+# Turn it back off, and cancel any scheduled window (1.3+)
 python manage.py maintenance_mode --off
 ```
 
+The command cannot schedule a window; use the admin panel or the API for that.
+
 Changes take effect immediately, as from the admin panel. This is the break-glass path for an operator with shell access but no working ingress.
 
-The [Django admin](django-admin.md) is a second break-glass route: `Site settings` has exactly one row, and edits there use the same save path, so cache invalidation still fires.
+The [Django admin](django-admin.md) is a second break-glass route: `Site settings` has exactly one row, and edits there use the same save path, so cache invalidation still fires. *(1.3+)* During a scheduled window the **Maintenance mode** box there is unticked, because nobody turned it on by hand: clear **Maintenance scheduled start at** to end the window.
 
 ## Related pages
 

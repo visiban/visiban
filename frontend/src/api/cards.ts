@@ -163,10 +163,14 @@ export const unarchiveCard = (boardId: number, cardId: number) =>
   client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/unarchive/`).then((r) => r.data);
 
 /** Block a card with a required reason (#1149). Resolves to the updated card. */
-export const blockCard = (boardId: number, cardId: number, reason: string, category: BlockCategory | null = null) =>
+export const blockCard = (boardId: number, cardId: number, reason: string, category: BlockCategory | null = null, until: string | null = null) =>
   client
-    .post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/`, { reason, ...(category !== null && { category }) })
+    .post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/`, { reason, ...(category !== null && { category }), ...(until !== null && { until }) })
     .then((r) => r.data);
+
+/** Set, change or clear (null) the "Waiting until" date of the card's open block, with a reason (#1842). */
+export const setBlockUntil = (boardId: number, cardId: number, until: string | null, reason: string) =>
+  client.put<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/until/`, { until, reason }).then((r) => r.data);
 
 /** Set, change or clear (null) the category of the card's open block (#3020). */
 export const setBlockCategory = (boardId: number, cardId: number, category: BlockCategory | null) =>

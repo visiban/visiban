@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Card, Column } from "../../types";
 import { staleClock } from "../../utils/staleClock";
+import { isWaiting, waitingStaleText } from "../../utils/cardWaiting";
 import { effectiveStaleDays, staleClockNote, staleReaderFact, staleReleasedClause, staleWhyAdmin, staleWhyReader } from "../../utils/staleness";
 
 interface Props {
@@ -24,12 +25,13 @@ export default function CardStaleStatus({ card, column, boardStalenessDays, user
   const { ageDays, sinceOn: date, releasedOn } = clock;
   const limit = effectiveStaleDays(column, boardStalenessDays);
   const why = { ageDays, columnName: column.name, limit, source: column.staleness_source, releasedOn };
+  const waitingText = card.blocked_until && isWaiting(card) ? waitingStaleText(card.blocked_until, ageDays, column.name) : null;
   // A released card counts from its release, not from column entry (#3200).
   const sinceText = releasedOn ? staleReleasedClause(releasedOn) : `since ${date}`;
   return (
     <p data-testid="card-stale-status" className="text-xs text-fg-secondary rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
       <span className="font-semibold text-fg">Status:</span>{" "}
-      {canConfigureColumns ? (
+      {waitingText !== null ? waitingText : canConfigureColumns ? (
         <>
           {`${staleWhyAdmin(why)}.`}
           {` ${staleClockNote(releasedOn)}`}

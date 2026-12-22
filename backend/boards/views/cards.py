@@ -57,7 +57,7 @@ from ..models import (
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_roles
 from ..serializers import (
     _PARKED_CUSTOM_FIELD_VALUES, _PARKED_DIMENSION_PLANS,
-    BlockCardSerializer, BlockCategorySerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
+    BlockCardSerializer, BlockCategorySerializer, BlockUntilSerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
     CardSerializer, CardMovementSerializer, CardGateTransitionSerializer, CardCommentSerializer,
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
     CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
@@ -1344,7 +1344,9 @@ class CardViewSet(viewsets.ModelViewSet):
         summary="Block a card",
         description=(
             "Marks the card manually blocked with a required reason and an optional "
-            "`category` (`internal` / `external`, since 1.3). Records a "
+            "`category` (`internal` / `external`, since 1.3) and an optional `until` "
+            "date (\"Waiting until\", since 1.3): before that date the card stays blocked "
+            "but is not stale. Records a "
             "`CardBlock` row and a `blocked` activity, bumps `version`, and "
             "broadcasts `card.updated`. Member+ role; a member may block only "
             "cards they created (the edit rule)."
@@ -1352,7 +1354,7 @@ class CardViewSet(viewsets.ModelViewSet):
         request=BlockCardSerializer,
         responses={
             200: CardSerializer,
-            400: OpenApiResponse(description="`reason` is missing, blank, or over 500 characters."),
+            400: OpenApiResponse(description="`reason` is missing, blank, or over 500 characters, or `until` is out of range."),
             403: OpenApiResponse(description="Viewer or collaborator, or a member blocking another user's card."),
             404: OpenApiResponse(description="Card not found on this board, or archived."),
             409: OpenApiResponse(description="`code: card_already_blocked` — the card already has an open block."),
@@ -1371,6 +1373,40 @@ class CardViewSet(viewsets.ModelViewSet):
             actor=request.user, board=board, role=role, card_id=pk,
             reason=body.validated_data["reason"],
             category=body.validated_data["category"],
+            until=body.validated_data["until"],
+            render=self._refetch_card_data,
+        )
+        return Response(result.payload)
+
+    @extend_schema(
+        summary="Set the \"Waiting until\" date of a card's open block",
+        description=(
+            "Added in 1.3 (#1842). Sets the open block's `blocked_until` date, tomorrow to "
+            "90 days from today in the instance time zone, or clears it with null (the card "
+            "stays blocked). Before that date the card is not stale; on that date it is judged on "
+            "its real age again, with no write. A change records a `block_until_changed` "
+            "activity, bumps `version`, and broadcasts `card.updated`; repeating the "
+            "current date changes nothing. Same roles as block."
+        ),
+        request=BlockUntilSerializer,
+        responses={
+            200: CardSerializer,
+            400: OpenApiResponse(description="`until` is missing, not a date or out of range, or a date came without a `reason`."),
+            403: OpenApiResponse(description="Viewer or collaborator, or a member changing a block on another user's card."),
+            404: OpenApiResponse(description="Card not found on this board, or archived."),
+            409: OpenApiResponse(description="`code: card_not_blocked` — the card has no open block."),
+        },
+    )
+    @action(detail=True, methods=["put"], url_path="block/until")
+    def block_until(self, request, board_pk=None, pk=None):
+        """Change the open block's "Waiting until" date; validated here, at the boundary (#1842)."""
+        board, role = self._board_and_role()
+        role = card_services.require_mutation_role(actor=request.user, board=board, role=role)
+        body = BlockUntilSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        result = card_services.set_block_until(
+            actor=request.user, board=board, role=role, card_id=pk,
+            until=body.validated_data["until"], reason=body.validated_data["reason"],
             render=self._refetch_card_data,
         )
         return Response(result.payload)
@@ -1894,6 +1930,8 @@ class CardViewSet(viewsets.ModelViewSet):
             "blocked", "unblocked",
             # Since 1.3 (#3020): the open block's category.
             "block_category_changed",
+            # Since 1.3 (#1842): the open block's "Waiting until" date.
+            "block_until_changed",
             # Every custom field value change (#1921), dimension or not.
             "custom_field_changed",
             # Since 1.3 (#2703): dimension plan edits.

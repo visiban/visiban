@@ -57,6 +57,7 @@ from .permissions import (
     without_actor_scoped_fields,
 )
 
+from .card_signals import is_waiting, signal_today, waiting_until_range
 from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
     Board, BlockCategory, BoardEvent, BoardExportLog, BoardInviteLink, BoardPreviewLog, BoardMembership, BoardPresetId, BoardTemplate, Column,
@@ -1093,6 +1094,9 @@ class AutoHealthBoardFieldsMixin(serializers.Serializer):
             "Auto health threshold (#2245): an ABSOLUTE count of flagged cards "
             "in one lane, not a share of its open cards. A lane with at least 1 "
             "flagged card is at_risk; with at least this many, off_track. "
+            "A manually blocked card waiting until a date is not flagged for "
+            "that block until the date, unless an active blocking relation "
+            "also blocks it. "
             "Default 3, minimum 1. Written by board admins."
         ),
     )
@@ -3473,6 +3477,17 @@ class CardActivitySerializer(serializers.ModelSerializer):
 CARD_BLOCK_TEXT_MAX = CardBlock._meta.get_field("reason").max_length
 
 
+def validate_waiting_until(value):
+    """A "Waiting until" date is tomorrow to 90 days from today, instance zone (#1842).
+
+    A wait has to end: no open date, and no date so far out that it is one.
+    Setting it again renews it.
+    """
+    first, last = waiting_until_range(signal_today())
+    if not first <= value <= last:
+        raise serializers.ValidationError(f"Pick a date from tomorrow to {last.isoformat()}.", code="out_of_range")
+
+
 class BlockCardSerializer(serializers.Serializer):
     """Body of ``POST .../cards/{id}/block/`` (#1149).
 
@@ -3500,6 +3515,17 @@ class BlockCardSerializer(serializers.Serializer):
         default=None,
         help_text="Optional: `internal` or `external`. Omitted or null leaves the block uncategorized.",
     )
+    # #1842: optional, so every existing caller is unchanged.
+    until = serializers.DateField(
+        required=False,
+        allow_null=True,
+        default=None,
+        validators=[validate_waiting_until],
+        help_text=(
+            "Optional \"Waiting until\" date, tomorrow to 90 days from today in the instance time zone. "
+            "The card stays blocked, but does not read as stale before that date."
+        ),
+    )
 
 
 class BlockCategorySerializer(serializers.Serializer):
@@ -3514,6 +3540,39 @@ class BlockCategorySerializer(serializers.Serializer):
         allow_null=True,
         help_text="`internal`, `external`, or null for uncategorized. Required.",
     )
+
+
+class BlockUntilSerializer(serializers.Serializer):
+    """Body of ``PUT .../cards/{id}/block/until/`` (#1842).
+
+    ``until`` is required, so an empty body is a 400 rather than a silent
+    clear; ``null`` clears it on purpose. A date needs a ``reason``: pausing or
+    extending the pause of a stale alert is a judgment, and history has to say
+    why. Clearing only turns the normal signal back on, so it needs none.
+    """
+
+    until = serializers.DateField(
+        allow_null=True,
+        validators=[validate_waiting_until],
+        help_text=(
+            "Tomorrow to 90 days from today in the instance time zone, or null to clear the date "
+            "(the card stays blocked). Required."
+        ),
+    )
+    reason = serializers.CharField(
+        max_length=CARD_BLOCK_TEXT_MAX,
+        allow_blank=True,
+        required=False,
+        default="",
+        help_text="Why the date changed; up to 500 characters. Required with a date, optional when clearing.",
+    )
+
+    def validate(self, attrs):
+        if attrs["until"] is not None and not attrs["reason"]:
+            raise serializers.ValidationError(
+                {"reason": ["Enter a reason for changing the date."]}, code="required",
+            )
+        return attrs
 
 
 class UnblockCardSerializer(serializers.Serializer):
@@ -3967,8 +4026,10 @@ def _planned_clock(obj):
     return needed is not None and released is None, released
 
 
-def _stale_age_start(obj):
+def _stale_age_start(obj, today):
     """When ``obj``'s stale age starts (#2913 AC-3), from its row's annotations.
+
+    ``None`` while it is waiting on ``today`` (#1842) or planned.
 
     ``_card_queryset`` and the share queryset annotate every input, so this
     costs no query there; a hand-built queryset falls back per card (slow,
@@ -3976,12 +4037,15 @@ def _stale_age_start(obj):
     """
     from .services.staleness import stale_age_start
 
+    waiting = is_waiting(obj.blocked_at, obj.blocked_until, today)
+    if waiting:
+        return None
     planned_active, released = _planned_clock(obj)
     if planned_active:
         return None
     return stale_age_start(
         column_entered_at=_column_entered_at(obj), last_moved_at=_last_moved_at(obj),
-        created_at=obj.created_at, planned_active=False, planned_released_at=released,
+        created_at=obj.created_at, planned_active=False, planned_released_at=released, waiting=waiting,
     )
 
 
@@ -4001,7 +4065,9 @@ def _row_is_stale(obj, rule=None):
 
     if rule is not None and rule.board_id == obj.board_id:
         cutoff = rule.cutoff_for(obj.column_id)
+        today = rule.today
     else:
+        today = signal_today()
         column = obj.column
         if not type(column).board.is_cached(column):
             # The card's board is select_related; a column is always on its
@@ -4011,7 +4077,7 @@ def _row_is_stale(obj, rule=None):
         cutoff = None if days is None else timezone.now() - datetime.timedelta(days=days)
     if cutoff is None:
         return False
-    clock = _stale_age_start(obj)
+    clock = _stale_age_start(obj, today)
     return clock is not None and clock < cutoff
 
 
@@ -4036,7 +4102,7 @@ def _annotate_is_stale(qs, rule):
         # A bare cutoff would silently apply one threshold to every column.
         raise TypeError("_annotate_is_stale needs a StaleRule (#2913).")
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
-    return qs.annotate(_is_stale_annotated=rule.is_stale_expression(stale_age_start_expression()))
+    return qs.annotate(_is_stale_annotated=rule.is_stale_expression(stale_age_start_expression(rule.today)))
 
 
 def _active_blockers_prefetch():
@@ -4709,8 +4775,20 @@ class MyCardRowSerializer(serializers.Serializer):
     due_date = serializers.DateField(read_only=True, allow_null=True)
     is_stale = serializers.SerializerMethodField()
     is_blocked = serializers.SerializerMethodField()
+    blocked_until = serializers.DateField(
+        read_only=True, allow_null=True,
+        help_text="The manual block's \"Waiting until\" date, or null (#1842). A waiting card is not stale.",
+    )
+    is_waiting = serializers.SerializerMethodField(
+        help_text="True while the card's manual block waits for its date and no active blocking relation also blocks it (#1842). Such a card is not stale.",
+    )
     board = MyCardBoardSerializer(read_only=True)
     column = MyCardColumnSerializer(read_only=True)
+
+    def get_is_waiting(self, obj) -> bool:
+        # The one waiting rule, less relation blocks: the date says nothing about
+        # a blocking card, so that card is not waiting (card_signals.actionable_blocked_q).
+        return is_waiting(obj.blocked_at, obj.blocked_until, signal_today()) and _blocker_count(obj) == 0
 
     def get_is_stale(self, obj) -> bool:
         return _row_is_stale(obj)
@@ -5015,6 +5093,10 @@ CARD_CHILDREN_ROLLUP_CONTEXT_KEY = "card_children_rollups"
                 "blocked": {"type": "integer"},
                 "last_moved_at": {"type": "string", "format": "date-time", "nullable": True},
                 # Optional: ChildrenViewRowSerializer reuses this schema and its rows do not carry them.
+                "waiting": {
+                    "type": "integer",
+                    "description": "Since 1.3 (#1842): how many of `blocked` are waiting until a date; their moves do not feed `last_moved_at`.",
+                },
                 "planned": {"type": "integer"},
                 "planned_due_dates": {"type": "array", "items": {"type": "string", "format": "date"}},
                 "needed_not_started": {
@@ -5090,6 +5172,7 @@ class ChildrenViewLaneSerializer(_ChildrenViewTotalsSerializer):
     done = serializers.IntegerField()
     doing = serializers.IntegerField()
     todo = serializers.IntegerField()
+    waiting = serializers.IntegerField(help_text="Since 1.3 (#1842): how many of `blocked` wait until a date.")
     folded = serializers.IntegerField(help_text="Parents you can open with nothing in progress.")
     planned_only = serializers.IntegerField(
         help_text="Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550).",
@@ -5115,6 +5198,10 @@ class ChildrenViewChildSerializer(serializers.Serializer):
     blocked_reason = serializers.CharField(
         allow_null=True,
         help_text="Since 1.3 (#2370): the manual block's reason; null without a manual block or reason.",
+    )
+    blocked_until = serializers.DateField(
+        allow_null=True,
+        help_text="Since 1.3 (#1842): the manual block's \"Waiting until\" date; null without one.",
     )
     planned = serializers.BooleanField(
         help_text="Planned for a later parent stage (#2371); never true for a done or blocked child, which beat planned.",
@@ -5502,6 +5589,7 @@ class CardChildRowSerializer(serializers.Serializer):
     assigned_by = serializers.IntegerField(allow_null=True)
     blocked = serializers.BooleanField()
     blocked_at = serializers.DateTimeField(allow_null=True)
+    blocked_until = serializers.DateField(allow_null=True)
     priority = serializers.ChoiceField(choices=Card.Priority.choices)
     due_date = serializers.DateField(allow_null=True)
     labels = CardChildLabelSerializer(many=True)
@@ -5704,6 +5792,9 @@ class CardSerializer(serializers.ModelSerializer):
             # change only through POST .../block/ and .../unblock/, which
             # record the CardBlock row and activity a PATCH would skip.
             "is_blocked", "blocked_at", "blocked_reason",
+            # The block's "Waiting until" date (#1842, since 1.3). Additive and
+            # read-only: set through .../block/ and .../block/until/.
+            "blocked_until",
             # Entry override (#2656). Additive, read-only: the latest
             # entry-requirements CardOverride for the card's current column.
             # Never on PublicCardSerializer (an allow-list).
@@ -5724,7 +5815,7 @@ class CardSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "uid", "created_by", "created_at", "updated_at", "archived_at", "version",
-            "blocked_at", "blocked_reason", "gates_passed", "assigned_by",
+            "blocked_at", "blocked_reason", "blocked_until", "gates_passed", "assigned_by",
         ]
         # Schema-only (#1077): `version` reads as an OCC guard on every write;
         # only the move endpoint checks it.

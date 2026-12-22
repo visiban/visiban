@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useToast } from "../../contexts/useToast";
-import { blockCard, getCardBlocks, setBlockCategory, unblockCard } from "../../api/cards";
+import { blockCard, getCardBlocks, setBlockCategory, setBlockUntil, unblockCard } from "../../api/cards";
 import type { BlockCategory, Card, CardBlock } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { blockCategoryName } from "../../utils/cardTimelineLabels";
 import { blockedElapsedMs, formatBlockedDuration } from "../../utils/blockedState";
-import { formatDateTimeUser, type UserDatePrefs } from "../../utils/date";
+import { formatDateStr, formatDateTimeUser, type UserDatePrefs } from "../../utils/date";
+import { isWaiting, waitEnded, waitingDay, waitingDaysLeft, waitingRange, waitingToday } from "../../utils/cardWaiting";
+import WaitingUntilField from "./WaitingUntilField";
 
 /** Matches `CardBlock.reason` / `resolution` max_length on the server. */
 export const BLOCK_TEXT_MAX = 500;
@@ -15,11 +17,18 @@ export const BLOCK_TEXT_MAX = 500;
 const REASON_HELPER = "Say what the card is waiting on, so blocked time can be grouped by reason.";
 const REASON_REQUIRED = "Enter a reason to block this card.";
 const RESOLUTION_HELPER = "Optional. How the block was resolved.";
+const DATE_REASON_HELPER = "Say why the date changes. It is kept in the card's activity.";
+const DATE_REQUIRED = "Enter a date to save.";
+const DATE_REASON_REQUIRED = "Enter a reason for changing the date.";
 
 const ERROR_COPY: Record<string, string> = {
   card_already_blocked: "This card is already blocked. Close the form to see the current block.",
   card_not_blocked: "This card is no longer blocked.",
 };
+
+/** Whether the server refused the "Waiting until" date itself (#1842), so the message belongs to that field. */
+const isDateRefusal = (err: unknown): boolean =>
+  Array.isArray((err as { response?: { data?: { until?: unknown } } })?.response?.data?.until);
 
 /** The server's message for a failed block/unblock, or a generic fallback. */
 function errorCopy(err: unknown, fallback: string): string {
@@ -42,7 +51,16 @@ const CATEGORY_OPTIONS: { value: CategoryChoice; label: string; description?: st
   { value: "external", label: "External", description: "Waiting on someone outside, such as a customer. Analytics can leave it out." },
 ];
 
-export type BlockFormMode = "block" | "unblock" | null;
+const BANNER_ACTION = "max-sm:min-h-11 px-3 py-1.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-active transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
+export type BlockFormMode = "block" | "unblock" | "change-date" | null;
+
+/** What each inline form says. Block and Change date require their text; a resolution is optional. */
+const FORM_COPY = {
+  block: { testId: "card-block-form", heading: "Block card", label: "Reason", helper: REASON_HELPER, required: REASON_REQUIRED, submit: "Block card", busy: "Blocking…", failed: "Could not block this card. Try again." },
+  unblock: { testId: "card-unblock-form", heading: "Unblock card", label: "Resolution", helper: RESOLUTION_HELPER, required: null, submit: "Unblock card", busy: "Unblocking…", failed: "Could not unblock this card. Try again." },
+  "change-date": { testId: "card-change-date-form", heading: "Change waiting date", label: "Reason", helper: DATE_REASON_HELPER, required: DATE_REASON_REQUIRED, submit: "Save date", busy: "Saving…", failed: "Could not save the waiting date. Try again." },
+} as const;
 
 interface Props {
   boardId: number;
@@ -55,7 +73,9 @@ interface Props {
   onFormModeChange: (mode: BlockFormMode) => void;
   /** `useConfirmFocusReturn` ref for the banner's Unblock trigger. */
   unblockTriggerRef: (el: HTMLElement | null) => void;
-  /** The server's card after a block or unblock. */
+  /** The same for the banner's Change date trigger (#1842). */
+  changeDateTriggerRef?: (el: HTMLElement | null) => void;
+  /** The server's card after a block, a date change or an unblock. */
   onCardUpdated: (card: Card) => void;
   userPrefs?: UserDatePrefs | null;
   refreshSignal?: number;
@@ -64,13 +84,16 @@ interface Props {
 /**
  * Manual blocked state in the card detail panel (#1149).
  *
- * Three parts, each rendered only when it applies:
+ * Four parts, each rendered only when it applies:
  *
  * - **Block form** (`formMode === "block"`): an inline section in the sheet,
  *   not a modal, with a required reason. Escape closes it before the sheet
  *   (priority 42, frontend/CLAUDE.md § Escape priority inside the card detail
  *   panel); focus starts in Reason and returns to the header's Block… on
  *   Cancel (CardDetail's `useConfirmFocusReturn`).
+ * - **Waiting until** (#1842): an optional date in the block form, changed later
+ *   in a second inline form (`"change-date"`). Until the date the banner is
+ *   neutral; once it has come the danger banner is back and offers a new date.
  * - **Banner** while manually blocked: elapsed time, reason, who and when,
  *   and total blocked time across every block of the card; Unblock opens an
  *   optional Resolution field.
@@ -80,7 +103,7 @@ interface Props {
  * are cleared by the blocking card, not by Unblock.
  */
 export default function CardBlockSection({
-  boardId, card, canBlock, formMode, onFormModeChange, unblockTriggerRef, onCardUpdated,
+  boardId, card, canBlock, formMode, onFormModeChange, unblockTriggerRef, changeDateTriggerRef, onCardUpdated,
   userPrefs = null, refreshSignal = 0,
 }: Props) {
   const [text, setText] = useState("");
@@ -90,8 +113,11 @@ export default function CardBlockSection({
   const [announcement, setAnnouncement] = useState("");
   const [blocks, setBlocks] = useState<CardBlock[] | null>(null);
   const [category, setCategory] = useState<BlockCategory | null>(null);
+  const [until, setUntil] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [categoryBusy, setCategoryBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
   const focusBannerNext = useRef(false);
@@ -100,6 +126,14 @@ export default function CardBlockSection({
   const helperId = `${fieldId}-helper`;
 
   const blocked = card.blocked_at != null;
+  const today = waitingToday();
+  const waiting = isWaiting(card, today);
+  const ended = waitEnded(card, today);
+  const range = waitingRange(today);
+  const userDateFormat = userPrefs?.date_format || "MM/DD/YYYY";
+  // The date Change date starts from: read when the form opens, so a live update does not overwrite an edit.
+  const openingUntil = useRef<string | null>(null);
+  openingUntil.current = waiting ? card.blocked_until ?? null : null;
 
   // Block history, for the totals. Refetched when the block state changes
   // (ours or another session's) and when the panel's refresh signal fires.
@@ -119,19 +153,22 @@ export default function CardBlockSection({
   useEffect(() => {
     setText("");
     setCategory(null);
+    setUntil(formMode === "change-date" ? openingUntil.current : null);
     setSubmitAttempted(false);
     setError(null);
+    setDateError(null);
     if (formMode !== null) textareaRef.current?.focus();
   }, [formMode]);
 
   // After a successful block the header's Block… trigger is gone, so focus
-  // lands on the banner that replaced it rather than dropping to <body>.
+  // lands on the banner that replaced it rather than dropping to <body>. A
+  // saved date (#1842) lands there too, once its form has closed.
   useEffect(() => {
-    if (focusBannerNext.current && blocked) {
+    if (focusBannerNext.current && blocked && formMode === null) {
       focusBannerNext.current = false;
       bannerRef.current?.focus();
     }
-  }, [blocked]);
+  }, [blocked, formMode]);
 
   // Priority 42 (reserved for this form): above the panel's close (30) and
   // the value menus (39/41), below modal tiers. Returns false when no form is
@@ -143,9 +180,11 @@ export default function CardBlockSection({
   }, 42);
 
   const trimmed = text.trim();
-  const reasonMissing = formMode === "block" && trimmed.length === 0;
+  const copy = formMode === null ? null : FORM_COPY[formMode];
+  const requiredText = copy?.required ?? null;
+  const reasonMissing = requiredText !== null && trimmed.length === 0;
   const showRequired = submitAttempted && reasonMissing;
-  const slotText = error ?? (showRequired ? REASON_REQUIRED : formMode === "block" ? REASON_HELPER : RESOLUTION_HELPER);
+  const slotText = error ?? (showRequired ? requiredText : copy?.helper);
   const slotIsError = error !== null || showRequired;
 
   const submit = async () => {
@@ -155,16 +194,35 @@ export default function CardBlockSection({
       textareaRef.current?.focus();
       return;
     }
+    // A typed date can ignore the input's min and max. ISO dates compare in date order.
+    const rangeError = `Pick a date from tomorrow to ${formatDateStr(range.max, userDateFormat)}.`;
+    if (formMode !== "unblock" && until !== null && (until < range.min || until > range.max)) {
+      setDateError(rangeError);
+      dateInputRef.current?.focus();
+      return;
+    }
+    // Add date / Set new date with nothing chosen would save nothing and announce a clear that never happened.
+    if (formMode === "change-date" && until === null && !waiting) {
+      setDateError(DATE_REQUIRED);
+      dateInputRef.current?.focus();
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    setDateError(null);
     const wasBlockedAt = card.blocked_at;
     try {
       if (formMode === "block") {
-        const updated = await blockCard(boardId, card.id, trimmed, category);
+        const updated = await blockCard(boardId, card.id, trimmed, category, until);
         focusBannerNext.current = true;
         onCardUpdated(updated);
         setAnnouncement(`Blocked "${card.title}"`);
+      } else if (formMode === "change-date") {
+        const updated = await setBlockUntil(boardId, card.id, until, trimmed);
+        focusBannerNext.current = true;
+        onCardUpdated(updated);
+        setAnnouncement(until === null ? `Waiting date cleared for "${card.title}"` : `Waiting until ${waitingDay(until, today)} for "${card.title}"`);
       } else {
         const updated = await unblockCard(boardId, card.id, trimmed);
         const after = wasBlockedAt ? formatBlockedDuration(blockedElapsedMs(wasBlockedAt), 2) : null;
@@ -179,8 +237,14 @@ export default function CardBlockSection({
       }
       onFormModeChange(null);
     } catch (err) {
-      setError(errorCopy(err, formMode === "block" ? "Could not block this card. Try again." : "Could not unblock this card. Try again."));
-      textareaRef.current?.focus();
+      focusBannerNext.current = false;
+      if (isDateRefusal(err)) {
+        setDateError(rangeError);
+        dateInputRef.current?.focus();
+      } else {
+        setError(errorCopy(err, copy?.failed ?? ""));
+        textareaRef.current?.focus();
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -218,18 +282,31 @@ export default function CardBlockSection({
     ? openBlock.blocked_by?.display_name || openBlock.imported_from_username || "a deleted user"
     : null;
 
-  const form = formMode !== null && (
+  const dateField = (
+    <WaitingUntilField
+      value={until}
+      onChange={(next) => { setUntil(next); setDateError(null); }}
+      min={range.min}
+      max={range.max}
+      userDateFormat={userDateFormat}
+      error={dateError}
+      inputRef={dateInputRef}
+    />
+  );
+
+  const form = formMode !== null && copy !== null && (
     <section
       aria-labelledby={`${fieldId}-heading`}
       className="flex flex-col gap-2"
-      data-testid={formMode === "block" ? "card-block-form" : "card-unblock-form"}
+      data-testid={copy.testId}
     >
       <h3 id={`${fieldId}-heading`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
-        {formMode === "block" ? "Block card" : "Unblock card"}
+        {copy.heading}
       </h3>
+      {formMode === "change-date" && dateField}
       <label htmlFor={fieldId} className="text-xs font-medium text-fg-secondary">
-        {formMode === "block" ? "Reason" : "Resolution"}
-        {formMode === "block" && <span aria-hidden="true" className="text-danger"> *</span>}
+        {copy.label}
+        {requiredText !== null && <span aria-hidden="true" className="text-danger"> *</span>}
       </label>
       <textarea
         ref={textareaRef}
@@ -238,8 +315,8 @@ export default function CardBlockSection({
         onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
         maxLength={BLOCK_TEXT_MAX}
         rows={3}
-        required={formMode === "block"}
-        aria-required={formMode === "block"}
+        required={requiredText !== null}
+        aria-required={requiredText !== null}
         aria-invalid={slotIsError}
         aria-describedby={helperId}
         className="max-sm:min-h-11 w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
@@ -250,6 +327,7 @@ export default function CardBlockSection({
       <p id={helperId} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4">
         <span className={slotIsError ? "text-danger" : "text-fg-muted"}>{slotText}</span>
       </p>
+      {formMode === "block" && dateField}
       {formMode === "block" && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-fg-secondary">Category</span>
@@ -266,7 +344,8 @@ export default function CardBlockSection({
           />
         </div>
       )}
-      <div className="flex items-center justify-end gap-3">
+      {/* #1842: on a phone the two buttons stack full width, the submit first. */}
+      <div className="flex items-center justify-end gap-3 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2">
         <button
           type="button"
           onClick={() => onFormModeChange(null)}
@@ -281,9 +360,7 @@ export default function CardBlockSection({
           aria-disabled={busy}
           className="max-sm:min-h-11 px-3 py-1.5 text-sm rounded font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary transition aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          {formMode === "block"
-            ? (busy ? "Blocking…" : "Block card")
-            : (busy ? "Unblocking…" : "Unblock card")}
+          {busy ? copy.busy : copy.submit}
         </button>
       </div>
     </section>
@@ -300,16 +377,24 @@ export default function CardBlockSection({
           ref={bannerRef}
           role="note"
           tabIndex={-1}
-          aria-label="Blocked"
+          aria-label={waiting ? "Blocked, waiting" : "Blocked"}
+          data-waiting={waiting || undefined}
           data-testid="card-blocked-banner"
-          className="bg-danger/10 border border-danger/60 text-danger-on-tint rounded px-3 py-2 flex flex-col gap-1 outline-none focus:ring-2 focus:ring-danger-emphasis"
+          className={`rounded px-3 py-2 flex flex-col gap-1 border outline-none focus:ring-2 ${waiting ? "bg-surface-hover border-line-strong text-fg focus:ring-primary-emphasis" : "bg-danger/10 border-danger/60 text-danger-on-tint focus:ring-danger-emphasis"}`}
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 max-sm:flex-wrap">
             <BlockedFilledIcon className="mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">
                 Blocked for {formatBlockedDuration(blockedElapsedMs(card.blocked_at as string, now), 2)}
               </p>
+              {card.blocked_until && (waiting || ended) && (
+                <p className="text-sm break-words" data-testid="card-blocked-until">
+                  {waiting
+                    ? `Waiting until ${waitingDay(card.blocked_until, today)} · ${waitingDaysLeft(card.blocked_until, today)}`
+                    : `Wait ended ${waitingDay(card.blocked_until, today)}`}
+                </p>
+              )}
               <p className="text-sm break-words whitespace-pre-wrap">{card.blocked_reason}</p>
               <p className="text-xs">
                 {blockerName ? `By ${blockerName} · ` : ""}
@@ -338,14 +423,17 @@ export default function CardBlockSection({
               )}
             </div>
             {canBlock && formMode !== "unblock" && (
-              <button
-                ref={unblockTriggerRef}
-                type="button"
-                onClick={() => onFormModeChange("unblock")}
-                className="max-sm:min-h-11 px-3 py-1.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                Unblock
-              </button>
+              <div className="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
+                {/* A block without a date gets the same form as "Add date" (#1842). */}
+                {formMode !== "change-date" && (
+                  <button ref={changeDateTriggerRef} type="button" onClick={() => onFormModeChange("change-date")} className={BANNER_ACTION}>
+                    {waiting ? "Change date" : ended ? "Set new date" : "Add date"}
+                  </button>
+                )}
+                <button ref={unblockTriggerRef} type="button" onClick={() => onFormModeChange("unblock")} className={BANNER_ACTION}>
+                  Unblock
+                </button>
+              </div>
             )}
           </div>
         </div>

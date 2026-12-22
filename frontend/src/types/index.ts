@@ -76,6 +76,10 @@ export interface MyCardRow {
   due_date: string | null;
   is_stale: boolean;
   is_blocked: boolean;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
+  /** Since 1.3 (#1842): waiting for the date and no blocking relation also blocks the card. Optional so older fixtures type-check. */
+  is_waiting?: boolean;
   board: { id: number; uid: string; name: string };
   column: { id: number; name: string };
 }
@@ -94,6 +98,14 @@ export interface NeedsReassignmentAssignResult {
   card_id: number;
   status: "assigned" | "skipped";
   code: NeedsReassignmentSkipCode | null;
+}
+
+/** A scheduled maintenance window (#1128), upcoming or active. */
+export interface MaintenanceWindow {
+  /** When writes stop, ISO 8601 UTC. */
+  starts_at: string;
+  /** An estimate, ISO 8601 UTC; it never ends maintenance. Null when the operator gave none. */
+  expected_end_at: string | null;
 }
 
 /** Public pre-login instance config from GET /api/v1/auth/site-config/. */
@@ -145,6 +157,11 @@ export interface SiteConfig {
    * true, "" otherwise. Plain text: render as a text node, never as HTML.
    */
   maintenance_message: string;
+  /**
+   * The scheduled maintenance window, or null (#1128). Optional: absent from a
+   * server older than 1.3.
+   */
+  maintenance_window?: MaintenanceWindow | null;
 }
 
 /**
@@ -1329,6 +1346,12 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /**
+   * Since 1.3 (#1842): the manual block's "Waiting until" date (YYYY-MM-DD), or null. It stays set once the date
+   * has come; decide with `isWaiting()` (`utils/cardWaiting.ts`), never by checking for null. Optional so pre-1.3
+   * fixtures type-check; never on the share payload.
+   */
+  blocked_until?: string | null;
   /** #2893: the typed "Next action" (max 200), `""` when none was typed. The opened card falls back to the
    *  first open checklist item, then the first open child card (`nextAction.ts`). Optional so pre-1.3 fixtures
    *  type-check; never on the share payload. */
@@ -1385,6 +1408,8 @@ export interface CardChildrenRollupVisible {
   doing: number;
   todo: number;
   blocked: number;
+  /** Since 1.3 (#1842): how many of `blocked` wait until a date, with no active relation blocking them. Their moves are out of `last_moved_at`. */
+  waiting?: number;
   last_moved_at: string | null;
   /**
    * Since 1.3 (#2551): children planned for a later parent column, their own bucket (out of `todo`, and their moves
@@ -1519,6 +1544,8 @@ export interface CardChildRow {
   assigned_by?: number | null;
   blocked: boolean;
   blocked_at: string | null;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
   /** Since 1.3 (#2209): the child board's own card face (priority, due date, labels). */
   priority: Priority;
   due_date: string | null;
@@ -1593,6 +1620,8 @@ export interface ChildrenViewLane extends ChildrenViewTotals {
   done: number;
   doing: number;
   todo: number;
+  /** Since 1.3 (#1842): how many of `blocked` wait until a date. */
+  waiting?: number;
   /** Parents you can open with nothing in progress. */
   folded: number;
   /** Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550). */
@@ -1614,6 +1643,8 @@ export interface ChildrenViewChild {
   blocked_at: string | null;
   /** Since 1.3 (#2370): the manual block's reason; null without a manual block or reason. */
   blocked_reason: string | null;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
   /** Planned for a later parent stage (#2371); never true for a done or blocked child. */
   planned: boolean;
 }
@@ -1951,6 +1982,8 @@ export type CardActivityEventType =
   | "unblocked"
   // #3020: from/to are "internal", "external" or "" (uncategorized).
   | "block_category_changed"
+  // #1842: from/to are ISO dates or "" (no date); item_text is the reason.
+  | "block_until_changed"
   | "custom_field_changed"
   // Cross-board parent/child link (#1104): from/to are blank; the row never
   // names the other card, which may be on a board the reader cannot open.
@@ -2693,10 +2726,14 @@ export type RegistrationMode = "open" | "invite_only" | "closed";
 export interface SiteSettings {
   registration_mode: RegistrationMode;
   uploads_enabled: boolean;
-  /** When true, non-admin writes are rejected instance-wide with 503. */
+  /** When true, non-admin writes are rejected instance-wide with 503. Also true while a scheduled window is active; writing false cancels the window. */
   maintenance_mode: boolean;
   /** Operator-supplied plain-text notice; blank means "use the built-in default". */
   maintenance_message: string;
+  /** 1.3+ (#1128). When maintenance begins by itself, ISO 8601 UTC; null = no window. */
+  maintenance_scheduled_start_at: string | null;
+  /** 1.3+ (#1128). Estimate of when the window is over, ISO 8601 UTC; it never ends anything. */
+  maintenance_expected_end_at: string | null;
   /** 1.3+ (#1572). Maximum lifetime of a new personal access token in days; null = no site maximum. */
   pat_max_lifetime_days: number | null;
   /** 1.3+ (#1572). Expiry the token form pre-fills, in days from today; null = none. Never above the max. */
@@ -3963,6 +4000,8 @@ export interface FlowAttentionItem {
 export interface FlowAttention {
   definition: string;
   stalled_threshold_days: number;
+  /** Since 1.3 (#1842): cards left out of `items` because they wait until a date. */
+  waiting_excluded?: number;
   cycle_time_percentiles: FlowPercentiles;
   items: FlowAttentionItem[];
   cards: FlowCard[];

@@ -43,10 +43,11 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 **Pinned fields never show a cut-off value.** In a narrow column the field's name shortens first. If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips; hover `+N` to read every hidden field in full (screen readers hear them too). At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`. In a narrow column the `+1` drops too, so a narrow Dense card can show no field mark at all; the value is still in the card's name for screen readers, and in the card summary and detail panel.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card that is on track has none.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 
 - At Comfortable and Standard it is the one lead line under the title. A stale card reads *Stale: 14 days in Review* (whole days since it entered the column, or since it was released from planned, whichever is later; the short *Stale 14d* only when less than 180 px is left after the due date).
 - At Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*).
+- <span class="vb-version" title="Added in 1.3">1.3+</span> A blocked card can carry a **Waiting until** date. Until then it stays blocked, but its status line is the neutral *Waiting until Nov 3 · 41d idle* and it is not stale; see [Waiting until a date](blocked-cards.md#waiting-until).
 - When a card 2× or more past the stale threshold leads with Overdue, Due soon or Blocked, the idle days join the same line: *Due in 2 days · Stale 43d* (Dense: *Due soon · 43d*).
 - A stale card never gets a red border, however long it has been idle. The card face has no "Just moved" badge.
 
@@ -246,7 +247,7 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
 | **Compact** | One-line cards, as many across in each cell as the column fits at the density's card width (sub-columns use their own width). See [Card aging tint](card-history.md#card-aging-tint) |
 
-**Compact line, left to right:** the most urgent signal as a glyph (filled flag overdue, outlined flag due soon, bars stale, or the blocked glyph), the title, a short word ("Overdue", "Due soon", "41d", "3d"), **⇄ Reassign** when the card needs a new owner (just **⇄** when narrow), up to two values (pinned fields with a value, then labels), **+N** for the rest, and the owner's avatar.
+**Compact line, left to right:** the most urgent signal as a glyph (filled flag overdue, outlined flag due soon, bars stale, or the blocked glyph; a waiting card never shows the stale bars until its date, unless a blocking relation blocks it), the title, a short word ("Overdue", "Due soon", "41d", "3d"), **⇄ Reassign** when the card needs a new owner (just **⇄** when narrow), up to two values (pinned fields with a value, then labels), **+N** for the rest, and the owner's avatar.
 
 - When narrow, the least important items give way first and **+N** counts what is hidden. Board card weight counts in **+N** ("Weight: 3"); hover **+N** to see each hidden item.
 - With a mouse or trackpad, a card 320 px wide or more with at most one mark always keeps both values (the word after the title gives way first). On touch, **⇄ Reassign** keeps its word ahead of the values, so a narrow card needing a new owner may show one value.

@@ -786,6 +786,26 @@ describe('App — maintenance banner (#783)', () => {
   })
 })
 
+describe('App — scheduled maintenance announcement (#1128)', () => {
+  it('announces the window, and dismissing it moves focus to the main landmark', () => {
+    vi.clearAllMocks()
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const starts_at = new Date(Date.now() + 48 * 3_600_000).toISOString()
+    setFlags({ maintenance_window: { starts_at, expected_end_at: null } })
+    render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+    expect(screen.getByTestId('maintenance-scheduled-banner')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss maintenance notice' }))
+    expect(screen.queryByTestId('maintenance-scheduled-banner')).not.toBeInTheDocument()
+    const main = document.getElementById('main-content') as HTMLElement
+    expect(main).toHaveFocus()
+    // Focusable only while it holds focus.
+    act(() => main.blur())
+    expect(main).not.toHaveAttribute('tabindex')
+    localStorage.removeItem(`visiban.maintenance.dismissed.${starts_at}`)
+  })
+})
+
 describe('App — instance flags load gate (#1913)', () => {
   beforeEach(() => {
     vi.clearAllMocks()

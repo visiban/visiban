@@ -18,6 +18,8 @@ import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type Ch
 import MoveBlockedToast from "./MoveBlockedToast";
 import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
+import { waitingSuffix } from "../Card/childrenRollup";
+import { isWaiting, waitingShort } from "../../utils/cardWaiting";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { LimitMark, LockIcon } from "../Common/StatusIcons";
@@ -161,6 +163,20 @@ async function readPages(p: Params, store: LaneStore, scope: number | null, owne
     n += d.rows.length;
   }
   return { store: st, head: { board_total: d.board_total, lanes: d.lanes, child_boards: boards } as Head };
+}
+
+/**
+ * "N blocked (W waiting)" (#1842): only the children that need attention are danger; the ones
+ * waiting until a date are neutral, and the danger part is dropped when every blocked child waits.
+ */
+function BlockedRollup({ blocked, waiting = 0 }: { blocked: number; waiting?: number }) {
+  const attention = blocked - waiting;
+  return (
+    <>
+      {attention > 0 && <span className="text-danger font-semibold">{attention} blocked</span>}
+      {waiting > 0 && <span className="text-fg-secondary font-semibold">{attention > 0 ? waitingSuffix(waiting).trim() : `${waiting} waiting`}</span>}
+    </>
+  );
 }
 
 export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false }: Props) {
@@ -588,7 +604,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         {(child.planned || child.blocked) && (
           <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
             {child.planned && <span>Planned</span>}
-            {child.blocked && <span className="text-danger font-semibold"><span aria-hidden="true">⊘</span>{days != null ? ` ${days}d` : " Blocked"}</span>}
+            {child.blocked && <span className={`font-semibold ${child.blocked_until && isWaiting(child) ? "text-fg-secondary" : "text-danger"}`}><span aria-hidden="true">⊘</span>{days != null ? ` ${days}d` : " Blocked"}</span>}
+            {child.blocked_until && isWaiting(child) && <span>{waitingShort(child.blocked_until)}</span>}
           </span>
         )}
       </>
@@ -816,11 +833,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           {cellsByRow.map(({ row, open, cells }, r) => {
             const rollup = row.rollup.visible ? row.rollup : null;
             const blocked = !!rollup && rollup.blocked > 0;
+            // The red accent is for children that need attention: a lane whose blocked children all wait is neutral (#1842).
+            const needsAttention = !!rollup && rollup.blocked - (rollup.waiting ?? 0) > 0;
             const locked = !rollup;
             // A large lane's closed row is one line: parent, bar, count (canvas 8 § 5).
             const compact = large && !open && !locked;
             const toggles = large && !locked;
-            const accent = blocked ? "border-l-[3px] border-l-danger" : "";
+            const accent = needsAttention ? "border-l-[3px] border-l-danger" : "";
             const title = (
               <button
                 type="button"
@@ -851,7 +870,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 <span className="rounded-full bg-surface-hover px-2 py-0.5 font-semibold text-fg-secondary">{row.column_name}</span>
                 {row.assignee && <Avatar user={row.assignee} size="sm" />}
                 {/* Blocked is text too, never the left accent alone. */}
-                {blocked && <span className="text-danger font-semibold">{rollup.blocked} blocked</span>}
+                {blocked && <BlockedRollup blocked={rollup.blocked} waiting={rollup.waiting} />}
               </span>
             );
             const bar = rollup && <ChildStateBar perChild counts={{ done: rollup.done, doing: rollup.doing, blocked: rollup.blocked, todo: rollup.todo, planned: row.planned ?? 0 }} className={compact ? "w-32 shrink-0" : "flex-1 min-w-10"} />;
@@ -869,9 +888,9 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     {openControl}
                     {!phone && bar}
                     {phone && blocked ? (
-                      <span className="shrink-0 text-xs font-semibold text-danger"><span aria-hidden="true">⊘ </span>{rollup.blocked}<span className="sr-only"> blocked</span></span>
+                      <span className={`shrink-0 text-xs font-semibold ${needsAttention ? "text-danger" : "text-fg-secondary"}`}><span aria-hidden="true">⊘ </span>{rollup.blocked}<span className="sr-only"> blocked</span></span>
                     ) : (
-                      <span className={`shrink-0 text-xs ${blocked ? "text-danger font-semibold" : "text-fg-secondary"}`}>{compactRowLabel(row)}</span>
+                      <span className={`shrink-0 text-xs ${needsAttention ? "text-danger font-semibold" : blocked ? "text-fg-secondary font-semibold" : "text-fg-secondary"}`}>{compactRowLabel(row)}</span>
                     )}
                   </div>
                 ) : phone ? (
@@ -1133,7 +1152,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                   </button>
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2 text-xs">
-                  <span className={lane.blocked > 0 ? "text-danger-on-tint font-semibold" : "text-fg-secondary"}>{laneBlockedLabel(lane)}</span>
+                  <span className={lane.blocked - (lane.waiting ?? 0) > 0 ? "text-danger-on-tint font-semibold" : lane.blocked > 0 ? "text-fg-secondary font-semibold" : "text-fg-secondary"}>{laneBlockedLabel(lane)}</span>
                   {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-fg-secondary"><LockIcon size={12} />{phoneHiddenLabel(lane.hidden)}</span>}
                   {idle && <span className="text-warning-on-tint font-semibold">{idle}</span>}
                 </div>
@@ -1165,7 +1184,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 <b className="font-semibold text-fg">{total.active}</b>{total.rest}
                 {lane.blocked === 0 && <> · {laneBlockedLabel(lane)}</>}
               </span>
-              {lane.blocked > 0 && <span className="text-xs text-danger font-semibold"><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
+              {lane.blocked > 0 && <span className={`text-xs font-semibold ${lane.blocked - (lane.waiting ?? 0) > 0 ? "text-danger" : "text-fg-secondary"}`}><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
               {idle && <span className="text-xs text-warning font-semibold">{idle}</span>}
               {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary"><LockIcon size={12} />+{lane.hidden} on a board you can&apos;t open</span>}
               {/* A collapsed band is its name and totals only (canvas 6a); the actions return with the lane, at the

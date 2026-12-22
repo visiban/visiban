@@ -236,7 +236,7 @@ describe('CardDetail — manual block (#1149)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Block…' }))
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Vendor' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlockCard).toHaveBeenCalledWith(1, 1, 'Vendor', null)
+    expect(mockBlockCard).toHaveBeenCalledWith(1, 1, 'Vendor', null, null)
     expect(onUpdated).toHaveBeenCalledWith(blocked)
     expect(await screen.findByTestId('card-blocked-banner')).toHaveTextContent('Vendor')
     expect(screen.queryByRole('button', { name: 'Block…' })).not.toBeInTheDocument()

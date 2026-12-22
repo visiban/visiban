@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.urls import reverse
+from django.utils import timezone
 
 from visiban.admin_row_version import (
     RowVersionAdminMixin,
@@ -27,6 +28,7 @@ from .models import (
     User,
     record_access_flag_changes,
     record_account_state_change,
+    maintenance_window_errors,
     record_site_setting_changes,
     snapshot_site_setting,
 )
@@ -945,6 +947,51 @@ class SiteSettingAdminForm(RowVersionFormMixin, forms.ModelForm):
     class Meta:
         model = SiteSetting
         fields = "__all__"
+        help_texts = {
+            "maintenance_mode": (
+                "Turned on by hand: non-admin writes are rejected with 503 and everyone sees the "
+                "notice. During a scheduled window this box is unticked even though maintenance is "
+                "active; clear the scheduled start below to end it. Unticking a ticked box also "
+                "cancels a scheduled window."
+            ),
+        }
+
+    def turns_maintenance_off(self):
+        """Whether the administrator unticked the maintenance mode box."""
+        return (
+            "maintenance_mode" in self.changed_data
+            and self.cleaned_data.get("maintenance_mode") is False
+        )
+
+    def clean(self):
+        """The admin API's maintenance window rules, for the submitted form (#1128)."""
+        cleaned = super().clean()
+        start_field, end_field = "maintenance_scheduled_start_at", "maintenance_expected_end_at"
+        if start_field in self.errors or end_field in self.errors:
+            return cleaned
+        start, end = cleaned.get(start_field), cleaned.get(end_field)
+        if self.turns_maintenance_off():
+            if any(name in self.changed_data and cleaned.get(name) for name in (start_field, end_field)):
+                self.add_error(
+                    "maintenance_mode",
+                    "Turning maintenance off cancels the scheduled window. Save the dates separately.",
+                )
+            return cleaned
+        if start is None and start_field in self.changed_data and end_field not in self.changed_data:
+            # Clearing the start is how a window is ended here, so it must not also
+            # require clearing the estimate.
+            cleaned[end_field] = end = None
+        if start_field in self.changed_data or end_field in self.changed_data:
+            errors = maintenance_window_errors(
+                start,
+                end,
+                # An unedited start is not a new one, so it may already have passed.
+                previous_start=None if start_field in self.changed_data else start,
+                now=timezone.now(),
+            )
+            for name, message in errors.items():
+                self.add_error(name, message)
+        return cleaned
 
 
 @admin.register(SiteSetting)
@@ -1005,6 +1052,13 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
             # with maintenance mode already on should not be the one change that
             # goes unrecorded.
             before = snapshot_site_setting(previous if previous else SiteSetting())
+            # keep_unchanged_fields put the stored dates back, since the
+            # administrator did not edit them; off, and clearing the start, still
+            # have to take them away (#1128).
+            if isinstance(form, SiteSettingAdminForm) and form.is_bound and form.turns_maintenance_off():
+                obj.end_maintenance()
+            elif obj.maintenance_scheduled_start_at is None:
+                obj.maintenance_expected_end_at = None
 
             super().save_model(request, obj, form, change)
             record_site_setting_changes(

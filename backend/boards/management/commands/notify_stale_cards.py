@@ -17,6 +17,7 @@ from django.utils import timezone
 from accounts.models import User
 from boards.models import Board, Card, Notification
 from boards.notifications_email import drain_email_on_exit
+from boards.card_signals import is_waiting
 from boards.serializers import _annotate_is_stale
 from boards.services.staleness import StaleRule, stale_age_start
 from boards.services.notifications import clip_text, create_notifications, quoted_card_verb
@@ -157,6 +158,8 @@ class Command(BaseCommand):
                     created_at=card.created_at,
                     planned_active=bool(card._planned_active),
                     planned_released_at=card._planned_released_at,
+                    # Always False here: the SQL filter above left waiting cards out (#1842).
+                    waiting=is_waiting(card.blocked_at, card.blocked_until, rule.today),
                 )
                 days_stale = (now - stale_since).days
                 day_word = "day" if days_stale == 1 else "days"

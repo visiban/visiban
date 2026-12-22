@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
 import { staleClock, staleWhyText } from "../../utils/staleClock";
+import { isWaiting, waitingOn } from "../../utils/cardWaiting";
 import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort, staleCueLabel } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
@@ -189,6 +190,8 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.card.blocker_count !== next.card.blocker_count ||
     prev.card.blocked_at !== next.card.blocked_at ||
     prev.card.blocked_reason !== next.card.blocked_reason ||
+    // #1842: a waiting date set, moved or cleared.
+    (prev.card.blocked_until ?? null) !== (next.card.blocked_until ?? null) ||
     // #2656: the face's "Overridden · N unmet".
     prev.card.entry_override_at !== next.card.entry_override_at ||
     prev.card.external_ref?.url !== next.card.external_ref?.url ||
@@ -595,7 +598,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #2913: the column's own number (null = never stale), else the board default.
   const columnDays = staleColumn ? effectiveStaleDays(staleColumn, staleness_threshold_days) : staleness_threshold_days;
   const thresholdDays = columnDays ?? staleness_threshold_days;
-  const aging = agingTint(inDoneColumn || columnDays === null ? null : agingReference(card), thresholdDays, stale_warning_pct);
+  // #1842: while the card waits until a date it is not stale, whatever an older copy's is_stale says.
+  const waiting = isWaiting(card);
+  const cardStale = card.is_stale && !waiting;
+  const aging = agingTint(inDoneColumn || columnDays === null ? null : agingReference(card), thresholdDays, stale_warning_pct, undefined, waiting);
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
   const releasedOn = staleColumn ? staleClock(card, staleColumn as Column, userDateFormat)?.releasedOn ?? null : null;
   const agingTooltip = overlayClass !== null
@@ -702,9 +708,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #3200: the stale line reads "Stale: 14 days in Review" and drops to "Stale 14d" only when less than
   // STALE_FACE_MIN_PX is left after the due date. Measured from the card body's width, so it switches once
   // (0 = unknown, before layout and in jsdom: the long form). Observed only on a card that can show it.
-  const faceWidth = useContentWidth(bodyRef, !compact && !oneRow && card.is_stale && !inDoneColumn);
+  const faceWidth = useContentWidth(bodyRef, !compact && !oneRow && cardStale && !inDoneColumn);
   const shortFace = staleFaceIsShort(faceWidth > 0 ? faceWidth - (dueInfo ? STALE_DUE_RESERVE_PX : 0) : 0);
-  const statusUrgency = classifyCardUrgency({ due_date: activeDue, closed: cardClosed, is_stale: !compact && card.is_stale && !inDoneColumn, last_moved_at: null }, urgencyNow);
+  const statusUrgency = classifyCardUrgency({ due_date: activeDue, closed: cardClosed, is_stale: !compact && cardStale && !inDoneColumn, last_moved_at: null }, urgencyNow);
   const status = statusUrgency && (statusUrgency.kind === "overdue" || statusUrgency.kind === "due-soon" || statusUrgency.kind === "stale")
     ? buildCardStatusLine({
         kind: statusUrgency.kind as CardStatusKind,
@@ -729,6 +735,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     blocked: isCardBlocked(card),
     blockedAt: card.blocked_at ?? null,
     blockedReason: card.blocked_reason ?? null,
+    waitingUntil: waiting ? card.blocked_until : null,
+    relationBlocked: card.blocker_count > 0,
+    idleDays: aging.idleDays,
     status,
     planned,
     entryUnmet: showEntry ? entryUnmet : 0,
@@ -740,7 +749,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #2911: a card 2x or more past its stale threshold whose lead is overdue, due soon or blocked says so on that
   // same line (`Due in 2 days · Stale 43d`); the 3x inset ring that used to stand in for it is gone. Never in the
   // compact layout, whose AgingCue meter already carries the stale rung (one stale signal per card).
-  const callout = compact ? null : staleCallout(lead, aging, card.is_stale && !inDoneColumn);
+  const callout = compact ? null : staleCallout(lead, aging, cardStale && !inDoneColumn);
   // The footer date is dropped when the lead already carries it.
   const dueAlreadyInUrgency = lead?.kind === "overdue" || lead?.kind === "due-soon";
   const staleBadgeShown = !compact && (lead?.kind === "stale" || attention.secondary.some((x) => x.kind === "stale"));
@@ -878,13 +887,13 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   ) : null;
 
   // Blocked leads with its own indicator (role=img carries the full label).
-  const blockedNode = lead?.kind === "blocked" ? (
+  const blockedNode = lead?.kind === "blocked" || lead?.kind === "waiting" ? (
     <span
       role="img"
       aria-label={blockedLabel}
       title={blockedLabel}
       data-testid="card-blocked-indicator"
-      className={`inline-flex gap-1 text-xs font-semibold text-danger ${denseRow ? `items-center ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
+      className={`inline-flex gap-1 text-xs font-semibold ${lead.kind === "waiting" ? "text-fg-secondary" : "text-danger"} ${denseRow ? `items-center ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
     >
       <BlockedFilledIcon size={12} className="mt-0.5" />
       <span className="min-w-0">{oneRow ? lead.shortText : lead.text}</span>
@@ -911,7 +920,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   ) : null;
   const leadNode = (_short: boolean): React.ReactNode => {
     if (!lead) return null;
-    const node = lead.kind === "blocked" ? blockedNode : lead.kind === "entry" ? entryNode : statusNode;
+    const node = lead.kind === "blocked" || lead.kind === "waiting" ? blockedNode : lead.kind === "entry" ? entryNode : statusNode;
     return calloutNode ? <>{node}{calloutNode}</> : node;
   };
   // Secondary signals mark their home slot by glyph only, with sr-only words (#2892).
@@ -1362,8 +1371,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
   // #3317: the Compact row's slots. One lead signal (the #2892 ladder): blocked, then overdue or due soon, then
   // stale (the AgingCue meter), then a planned child's word. Archived cards carry no urgency signal.
-  const compactSignal: CompactSignal | null = !compact || card.archived_at ? null : lead?.kind === "blocked"
-    ? { glyph: <BlockedFilledIcon size={12} />, word: lead.shortText, toneClass: "text-danger", sr: blockedLabel }
+  const compactSignal: CompactSignal | null = !compact || card.archived_at ? null : lead?.kind === "blocked" || lead?.kind === "waiting"
+    ? { glyph: <BlockedFilledIcon size={12} />, word: lead.shortText, toneClass: lead.kind === "waiting" ? "text-fg-secondary" : "text-danger", sr: blockedLabel }
     : status && (status.kind === "overdue" || status.kind === "due-soon")
     ? { glyph: <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : "due-soon-flag"} />, word: status.shortText, toneClass: statusToneClass, sr: status.text }
     // The stale meter (and its hollow warning rung, #1863); the word ("41d") only once the card is stale.
@@ -1669,7 +1678,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             dense={density === "dense"}
             selectionPad={selectionPad}
             signal={compactSignal}
-            alsoSr={secondaryWords.map((x) => secondaryLabel(x)).join(". ")}
+            // The blocked label already says "Also waiting until Nov 3: ..." (#1842).
+            alsoSr={secondaryWords.filter((x) => x.kind !== "waiting").map((x) => secondaryLabel(x)).join(". ")}
             reassign={reassignReason ? {
               reason: reassignReason,
               title: `${NEEDS_REASSIGNMENT_LABEL}: ${needsReassignmentReasonText(reassignReason)}`,
@@ -1889,6 +1899,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         userTimezone={userTimezone}
         laneNotApplicableIds={laneNotApplicableIds}
         stalenessDays={staleness_threshold_days}
+        waitingOn={waitingOn(card)}
         // #2920: Edit switches the read-only summary to the editable one (the Shift+Enter / Shift+click path).
         onEdit={!readOnly && onClick ? () => { endHover(); onClick({ peek: true }); } : undefined}
         // Every signal in words: the lead as the face says it; a secondary one through `secondaryLabel` without

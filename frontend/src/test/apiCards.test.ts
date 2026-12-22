@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../api/client', () => ({
   default: {
     post: vi.fn(),
+    put: vi.fn(),
     patch: vi.fn(),
     get: vi.fn(),
     delete: vi.fn(),
@@ -17,7 +18,7 @@ import {
   deleteCardAttachment, getChecklist, addChecklistItem,
   updateChecklistItem, deleteChecklistItem,
   archiveCard, unarchiveCard, getArchivedCards,
-  blockCard, unblockCard, getCardBlocks, setNeeded, getCardParentState,
+  blockCard, setBlockUntil, unblockCard, getCardBlocks, setNeeded, getCardParentState,
   getCardRelations, addCardRelation, deleteCardRelation, searchCards, getCardTimeline, getCardStatus,
   updateCardAttachment, getCardReferences, addCardReference, updateCardReference, deleteCardReference,
 } from '../api/cards'
@@ -195,6 +196,15 @@ describe('cards API', () => {
       mockClient.post.mockResolvedValue({ data: card })
       expect(await blockCard(5, 1, 'Vendor')).toEqual(card)
       expect(mockClient.post).toHaveBeenCalledWith('/api/v1/boards/5/cards/1/block/', { reason: 'Vendor' })
+    })
+
+    it('posts a waiting date only when there is one, and puts a changed or cleared date (#1842)', async () => {
+      mockClient.post.mockResolvedValue({ data: { id: 1 } })
+      await blockCard(5, 1, 'Vendor', null, '2026-11-03')
+      expect(mockClient.post).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/1/block/', { reason: 'Vendor', until: '2026-11-03' })
+      mockClient.put.mockResolvedValue({ data: { id: 1 } })
+      expect(await setBlockUntil(5, 1, null, 'No date')).toEqual({ id: 1 })
+      expect(mockClient.put).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/1/block/until/', { until: null, reason: 'No date' })
     })
 
     it('posts the resolution (default empty) to the unblock endpoint', async () => {

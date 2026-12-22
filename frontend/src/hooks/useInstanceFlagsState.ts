@@ -10,10 +10,18 @@ import type { SiteConfig } from "../types";
 /** A login right after the bootstrap fetch does not need a second request. */
 const FRESH_MS = 5_000;
 
+/** How often a visible tab re-reads the flags, so an idle tab hears about maintenance (#1128). */
+export const FLAGS_POLL_MS = 5 * 60_000;
+/** A window starting sooner than this gets its own timer; the poll re-checks well inside it. */
+const START_TIMER_HORIZON_MS = 2 * FLAGS_POLL_MS;
+/** Spreads the refetch at the start, so every open tab does not ask in the same second. */
+const START_JITTER_MS = 15_000;
+
 function pickFlags(config: SiteConfig): InstanceFlags {
   return {
     maintenance_mode: config.maintenance_mode ?? false,
     maintenance_message: config.maintenance_message ?? "",
+    maintenance_window: config.maintenance_window ?? null,
     demo_mode: config.demo_mode ?? false,
     demo_next_reset_at: config.demo_next_reset_at ?? null,
   };
@@ -97,6 +105,33 @@ export function useInstanceFlagsState(signedIn: boolean) {
     void fetchFlags(true);
   }, [fetchFlags]);
   useVisibilityResync(refresh);
+
+  // An idle, visible tab gets neither of the signals above, so it also polls (#1128). A hidden tab
+  // does not fetch: coming back to it refreshes. `polls` counts either way, because it is what
+  // re-checks the start timer below when a fetch fails and leaves the flags unchanged.
+  const [polls, setPolls] = useState(0);
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = setInterval(() => {
+      setPolls((n) => n + 1);
+      if (document.visibilityState === "visible") refresh();
+    }, FLAGS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [signedIn, refresh]);
+
+  // Ask again just after a known window starts. Armed only when the start is near, since
+  // setTimeout overflows past 24.8 days and fires at once.
+  const startsAt = flags.maintenance_window?.starts_at ?? null;
+  const waiting = signedIn && !flags.maintenance_mode;
+  useEffect(() => {
+    if (!waiting || startsAt === null) return;
+    const delay = Date.parse(startsAt) - Date.now();
+    if (!(delay > 0 && delay < START_TIMER_HORIZON_MS)) return;
+    const timer = setTimeout(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, delay + Math.random() * START_JITTER_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, startsAt, polls, refresh]);
 
   return { flags, loaded };
 }

@@ -64,7 +64,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/webhooks/WebhookList.tsx': 2, // opens the detail, which wraps both
   'components/Card/CardItem.tsx': 5, // card face: one-row titles, and pinned-field NAMES, which give way so the value stays whole (#2910); labels and values are never cut (#2906)
   'components/Card/CardCompactRow.tsx': 1, // Compact title (#3317): full title in `title`, the accessible name and the peek
-  'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
+  'components/Card/CardPeekPopover.tsx': 3, // preview; opening the card shows it, and the detail banner shows a waiting reason in full (#1842)
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
