@@ -7790,6 +7790,8 @@ class CardStageSegmentSerializer(serializers.Serializer):
     entered_at = serializers.DateTimeField(allow_null=True)
     left_at = serializers.DateTimeField(allow_null=True)
     measured = serializers.BooleanField()
+    # True where the history records a restore from the archive starting this stay.
+    restored = serializers.BooleanField()
 
 
 class CardBlockedSpanSerializer(serializers.Serializer):

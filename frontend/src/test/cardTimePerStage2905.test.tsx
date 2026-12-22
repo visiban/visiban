@@ -19,7 +19,7 @@ const card = (over: Partial<Card> = {}) =>
 /** A stay in `column` from day `from` to day `to` (null: still there). */
 const seg = (column: number, from: number | null, to: number | null, over: Partial<CardStageSegment> = {}): CardStageSegment => ({
   column_uid: `col${column}`, column_name: columns[column - 1].name, swimlane_id: 5, swimlane_name: 'East',
-  entered_at: from === null ? null : at(from), left_at: to === null ? null : at(to), measured: true, ...over,
+  entered_at: from === null ? null : at(from), left_at: to === null ? null : at(to), measured: true, restored: false, ...over,
 })
 const west = { swimlane_id: 6, swimlane_name: 'West' }
 const history = (segments: CardStageSegment[], blocked: [number, number | null][] = []): CardStageHistory => ({
@@ -115,6 +115,19 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(within(screen.getAllByTestId('time-per-stage-visit')[0]).getByText(/blocked/i)).toBeInTheDocument()
   })
 
+  it('counts a touching stay with no restore on record as a return, not a restore from archive', async () => {
+    await show(history([seg(2, 0, 3, { measured: false }), seg(2, 3, null)]))
+    expect(screen.getByText('Visit 1 of 2')).toBeInTheDocument()
+    expect(screen.getByText('Visit 2 of 2')).toBeInTheDocument()
+    expect(screen.queryByText('Restored from archive')).not.toBeInTheDocument()
+  })
+
+  it('labels a restore with no archive on record, without counting a new visit', async () => {
+    await show(history([seg(2, 0, 3, { measured: false }), seg(2, 3, null, { restored: true })]))
+    expect(screen.getByText('Restored from archive')).toBeInTheDocument()
+    expect(screen.queryByText(/^Visit /)).not.toBeInTheDocument()
+  })
+
   it('gives no repeat total when a stay in that column is unmeasured', async () => {
     await show(history([seg(2, 0, 3, { measured: false }), seg(1, 3, 4), seg(2, 4, null)]))
     expect(screen.getByText('Visit 1 of 2')).toBeInTheDocument()
@@ -128,7 +141,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
   })
 
   it('leaves an unmeasured visit off the bar and says so in the list', async () => {
-    await show(history([seg(1, 0, 3), seg(1, 3, null, { measured: false }), seg(2, null, null, { measured: false })], [[9, null]]))
+    await show(history([seg(1, 0, 3), seg(1, 3, null, { measured: false, restored: true }), seg(2, null, null, { measured: false })], [[9, null]]))
     expect(segments()).toHaveLength(1)
     expect(rows()).toEqual([
       ['Todo | 3 d', '2026-01-01 00:00 to 2026-01-04 00:00'],

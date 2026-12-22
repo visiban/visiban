@@ -820,8 +820,8 @@ test.describe('card detail sheet — section chips (#2905)', () => {
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/stage-history/`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         segments: [
-          { column_uid: other.uid, column_name: other.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), left_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), measured: true },
-          { column_uid: here.uid, column_name: here.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), left_at: null, measured: true },
+          { column_uid: other.uid, column_name: other.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), left_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), measured: true, restored: false },
+          { column_uid: here.uid, column_name: here.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), left_at: null, measured: true, restored: false },
         ],
         blocked_spans: [{ started_at: new Date(Date.now() - 86_400_000).toISOString(), ended_at: null }],
       }) }),

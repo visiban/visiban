@@ -1859,12 +1859,19 @@ class CardViewSet(viewsets.ModelViewSet):
             "swimlane changed, plus the times it was manually blocked. The card is in the last "
             "segment now when that one's `left_at` is null; an archived card's last stay ends "
             "when it was archived. `measured` is false when the history does not say how long "
-            "the stay was, and `left_at` can then be null on an earlier segment too."
+            "the stay was, and `left_at` can then be null on an earlier segment too. `restored` "
+            "is true where a recorded restore from the archive started the stay."
         ),
         responses={
             200: CardStageHistorySerializer,
             422: OpenApiResponse(
                 description="The card has more movements than `ANALYTICS_MAX_MOVEMENTS` (`analytics_too_large`).",
+            ),
+            503: OpenApiResponse(
+                description=(
+                    "The request ran past the server's time limit (`ANALYTICS_MAX_SECONDS`; "
+                    "`code: analytics_timeout`, no `Retry-After`)."
+                ),
             ),
         },
     )

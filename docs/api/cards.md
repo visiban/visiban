@@ -850,7 +850,8 @@ Stays come from the same history replay as the board's [flow metrics](../feature
       "swimlane_name": "Acme Corp",
       "entered_at": "2026-04-02T09:00:00Z",
       "left_at": "2026-04-10T14:22:00Z",
-      "measured": true
+      "measured": true,
+      "restored": false
     },
     {
       "column_uid": "4b7e1a9c2f6d0853",
@@ -859,7 +860,8 @@ Stays come from the same history replay as the board's [flow metrics](../feature
       "swimlane_name": "Acme Corp",
       "entered_at": "2026-04-10T14:22:00Z",
       "left_at": null,
-      "measured": true
+      "measured": true,
+      "restored": false
     }
   ],
   "blocked_spans": [
@@ -877,10 +879,11 @@ Stays come from the same history replay as the board's [flow metrics](../feature
 | `segments[].entered_at` | string \| `null` | `null` only on a current stay with no recorded entry: the card was moved or restored without a movement record (a direct database or Django admin edit). `left_at` is then also `null` and `measured` is `false` |
 | `segments[].left_at` | string \| `null` | `null` while the card is still there. After an unrecorded move, the earlier stay is also left `null`, with `measured` `false`: the card is in the column of the **last** segment. An archived card's last stay ends when it was archived; time in the archive belongs to no segment |
 | `segments[].measured` | boolean | `false` when the history does not say how long the stay was. Do not compute a duration from it |
+| `segments[].restored` | boolean | `true` where the history records a restore from the archive starting this stay. A lane split keeps it on the first part only |
 | `blocked_spans[].started_at` | string | Manual blocks only, not [blocks relations](#relations-since-12). The reasons are in `blocks/` |
 | `blocked_spans[].ended_at` | string \| `null` | `null` while the card is still blocked. On an archived card an open block ends at the archive |
 
-A card with no recorded moves has one segment, from its `created_at`. Two segments in the same column, where one's `left_at` equals the next one's `entered_at` and the swimlane differs, are a lane change, not a return.
+A card with no recorded moves has one segment, from its `created_at`. Two segments in the same column, where one's `left_at` equals the next one's `entered_at` and the swimlane differs, are a lane change, not a return. In the same swimlane with `restored` `false`, they are a return: the card left the column without a movement record and was moved back.
 
 **Errors:** `401` without authentication. `404` for a board you cannot open, a card that is not on it, or a deleted card. `422` when the card has more movements than the server's `ANALYTICS_MAX_MOVEMENTS`:
 

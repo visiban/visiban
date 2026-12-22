@@ -59,8 +59,8 @@ def stage_history(board, card, *, now=None):
     lane_ends = [span[1] for span in lanes[:-1]]
 
     segments = []
-    for key, start, end, measured in _stays(history, live, now):
-        for entered, left, lane_id, lane_name in _split_by_lane(start, end, lanes, lane_ends):
+    for key, start, end, measured, restored in _stays(history, live, now):
+        for part, (entered, left, lane_id, lane_name) in enumerate(_split_by_lane(start, end, lanes, lane_ends)):
             segments.append({
                 "column_uid": flow.column_ref(key),
                 "column_name": key.name if isinstance(key, fm._NameKey) else column_names.get(key, ""),
@@ -69,20 +69,22 @@ def stage_history(board, card, *, now=None):
                 "entered_at": entered,
                 "left_at": left,
                 "measured": measured,
+                # Only the lane part the card was restored into.
+                "restored": restored and part == 0,
             })
     return {"segments": segments, "blocked_spans": _blocked_spans(card, history)}
 
 
 def _stays(history, live, now):
-    """``(column key, start or None, end or None, measured)`` for each stay, oldest first."""
+    """``(column key, start or None, end or None, measured, restored)`` for each stay, oldest first."""
     stays = []
     if not history.has_creation:
         stays.extend(_stay_before_the_log(history, live, now))
-    stays.extend((visit.key, visit.start, visit.end, visit.measured) for visit in history.visits)
+    stays.extend((visit.key, visit.start, visit.end, visit.measured, visit.restored) for visit in history.visits)
     if history.archived_at is None:
         in_current = bool(stays) and stays[-1][2] is None and stays[-1][0] == history.column_uid
         if not in_current:
-            stays.append((history.column_uid, None, None, False))
+            stays.append((history.column_uid, None, None, False, False))
     return stays
 
 
@@ -104,7 +106,7 @@ def _stay_before_the_log(history, live, now):
         measured = key == history.column_uid and (end is None or end <= now)
     if end is not None and end <= start:
         return []
-    return [(key, start, end, measured)]
+    return [(key, start, end, measured, False)]
 
 
 def _column_names(flow, rows):

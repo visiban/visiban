@@ -1887,6 +1887,8 @@ export interface CardStageSegment {
   left_at: string | null;
   /** false when the history does not say how long the stay was. */
   measured: boolean;
+  /** true where a recorded restore from the archive started this stay. */
+  restored: boolean;
 }
 
 /** When a card was manually blocked (#1388); `ended_at` is null while it still is. */

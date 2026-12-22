@@ -131,9 +131,9 @@ async function mockCardEndpoints(page: Page): Promise<void> {
   // Two visits, a lane change and an open block, so every kind of Time per stage row is scanned (#1388).
   await page.route(`${base}/stage-history/`, json({
     segments: [
-      { column_uid: null, column_name: 'Gone', swimlane_id: 1, swimlane_name: 'East', entered_at: '2026-01-01T00:00:00Z', left_at: '2026-01-04T00:00:00Z', measured: true },
-      { column_uid: null, column_name: 'Gone', swimlane_id: 2, swimlane_name: 'West', entered_at: '2026-01-04T00:00:00Z', left_at: '2026-01-06T00:00:00Z', measured: true },
-      { column_uid: null, column_name: 'Here', swimlane_id: 2, swimlane_name: 'West', entered_at: '2026-01-06T00:00:00Z', left_at: null, measured: true },
+      { column_uid: null, column_name: 'Gone', swimlane_id: 1, swimlane_name: 'East', entered_at: '2026-01-01T00:00:00Z', left_at: '2026-01-04T00:00:00Z', measured: true, restored: false },
+      { column_uid: null, column_name: 'Gone', swimlane_id: 2, swimlane_name: 'West', entered_at: '2026-01-04T00:00:00Z', left_at: '2026-01-06T00:00:00Z', measured: true, restored: false },
+      { column_uid: null, column_name: 'Here', swimlane_id: 2, swimlane_name: 'West', entered_at: '2026-01-06T00:00:00Z', left_at: null, measured: true, restored: false },
     ],
     blocked_spans: [{ started_at: '2026-01-07T00:00:00Z', ended_at: null }],
   }))

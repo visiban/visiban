@@ -7,6 +7,7 @@ log has no row for, and blocked spans.
 from unittest import mock
 
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
@@ -31,6 +32,9 @@ class StageHistoryFixture(EventTimeFixture):
             (s["column_name"], s["swimlane_name"], days(s["entered_at"]), days(s["left_at"]), s["measured"])
             for s in self.read(card)["segments"]
         ]
+
+    def restored(self, card):
+        return [s["restored"] for s in self.read(card)["segments"]]
 
     def url_for(self, card, board=None):
         return f"/api/v1/boards/{(board or self.board).pk}/cards/{card.pk}/stage-history/"
@@ -75,6 +79,7 @@ class StayTests(StageHistoryFixture):
         self.row(card, self.doing, self.doing, 4, ARCHIVED)
         Card.objects.filter(pk=card.pk).update(archived_at=self.ago(4))
         self.assertEqual(self.segments(card), [("Doing", "Lane", 20, 15, True), ("Doing", "Lane", 10, 4, True)])
+        self.assertEqual(self.restored(card), [False, True])
 
     def test_archived_restored_and_archived_again_without_a_movement(self):
         """``archived_at`` written directly: the open stay ends there."""
@@ -119,6 +124,14 @@ class StayTests(StageHistoryFixture):
         card = self.card(self.doing, created=30)
         self.row(card, self.doing, self.doing, 10, UNARCHIVED)
         self.assertEqual(self.segments(card), [("Doing", "Lane", 30, 10, False), ("Doing", "Lane", 10, None, True)])
+        self.assertEqual(self.restored(card), [False, True])
+
+    def test_a_return_after_an_unrecorded_move_is_not_a_restore(self):
+        """Admin move to Review (no row), then a recorded move back to Doing."""
+        card = self.path(self.doing, 20)
+        self.row(card, self.review, self.doing, 5)
+        self.assertEqual(self.segments(card), [("Doing", "Lane", 20, 5, False), ("Doing", "Lane", 5, None, True)])
+        self.assertEqual(self.restored(card), [False, False])
 
     def test_created_at_after_the_first_move_adds_no_stay(self):
         card = self.card(self.doing, created=5)
@@ -271,12 +284,12 @@ class EndpointTests(StageHistoryFixture):
                 {
                     "column_uid": self.backlog.uid, "column_name": "Backlog",
                     "swimlane_id": self.lane.id, "swimlane_name": "Lane",
-                    "entered_at": iso(10), "left_at": iso(4), "measured": True,
+                    "entered_at": iso(10), "left_at": iso(4), "measured": True, "restored": False,
                 },
                 {
                     "column_uid": self.doing.uid, "column_name": "Doing",
                     "swimlane_id": self.lane.id, "swimlane_name": "Lane",
-                    "entered_at": iso(4), "left_at": None, "measured": True,
+                    "entered_at": iso(4), "left_at": None, "measured": True, "restored": False,
                 },
             ],
             "blocked_spans": [{"started_at": iso(2), "ended_at": None}],
@@ -300,6 +313,13 @@ class EndpointTests(StageHistoryFixture):
         url = self.url_for(card)
         card.delete()
         self.assertEqual(self.client_for(self.user).get(url).status_code, 404)
+
+    def test_more_movements_than_the_limit_is_422_analytics_too_large(self):
+        card = self.path(self.backlog, 5, self.doing, 4)
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=1):
+            resp = self.client_for(self.user).get(self.url_for(card))
+        self.assertEqual(resp.status_code, 422, resp.content)
+        self.assertEqual(resp.json()["code"], "analytics_too_large")
 
     def test_a_card_deleted_during_the_read_is_empty(self):
         card = self.path(self.doing, 4)
