@@ -338,6 +338,24 @@ describe('BoardView re-renders only the card faces that changed (#3371, real Boa
     if (make === strictBoard) expect(document.querySelector('[data-card-id="1"]')).toHaveTextContent(/unmet/)
   })
 
+  // The faces hold through every unrelated event, so the board has to move them when only the time changed.
+  it('moves every face onto a new day, and only at a quarter hour (#3371)', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-06-15T23:50:30Z') })
+    try {
+      const board = makeBoard()
+      mockBoardContextValue = context({ ...board, cards: board.cards.map((c) => (c.id === 2 ? { ...c, due_date: '2026-06-15' } : c)) })
+      render(app())
+      const face = () => document.querySelector('[data-card-id="2"]')!
+      clearCells()
+      act(() => { vi.advanceTimersByTime(8 * 60_000) })
+      expect(faceRenders).toEqual({})
+      expect(face()).not.toHaveTextContent('Overdue')
+      act(() => { vi.advanceTimersByTime(2 * 60_000) })
+      expect(Object.keys(faceRenders)).toHaveLength(CARDS.length)
+      expect(face()).toHaveTextContent('Overdue')
+    } finally { cleanup(); vi.useRealTimers() }
+  })
+
   it('removing a card re-renders its cell alone', () => {
     const { rerender } = renderBoard()
     event(rerender, (cards) => cards.filter((c) => c.id !== 2))
