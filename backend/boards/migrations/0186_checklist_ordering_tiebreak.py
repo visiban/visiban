@@ -5,7 +5,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("boards", "0182_card_blocked_until"),
+        ("boards", "0185_swimlane_field_thresholds_2217"),
     ]
 
     operations = [

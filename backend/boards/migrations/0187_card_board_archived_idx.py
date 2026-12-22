@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ("boards", "0183_checklist_ordering_tiebreak"),
+        ("boards", "0186_checklist_ordering_tiebreak"),
     ]
 
     operations = [
