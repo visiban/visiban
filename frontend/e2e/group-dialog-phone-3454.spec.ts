@@ -125,3 +125,42 @@ for (const width of [390, 320]) {
     })
   })
 }
+
+/** Creates a group from the Groups page, leaving the dialog on its "<name> created" step. */
+async function createGroup(page: Page, name: string) {
+  await page.goto('/groups')
+  await page.getByRole('button', { name: '+ New group', exact: true }).first().click()
+  await page.getByRole('dialog').getByLabel('Name').fill(name)
+  await page.getByRole('dialog').getByRole('button', { name: 'Create group' }).click()
+  await expect(page.getByRole('dialog', { name: `${name} created` })).toBeVisible()
+}
+
+test.describe('short phone 390x420', () => {
+  test.use({ viewport: { width: 390, height: 420 }, hasTouch: true, isMobile: true })
+
+  test('Done stays on screen while the created step scrolls', async ({ page }) => {
+    await createGroup(page, 'Infrastructure')
+    const dialog = page.getByRole('dialog')
+    const sub = dialog.getByPlaceholder('Subgroup name')
+    for (const name of ['One', 'Two', 'Three', 'Four', 'Five', 'Six']) {
+      await sub.fill(name)
+      await sub.press('Enter')
+      await expect(sub).toHaveValue('')
+    }
+    // The body really does scroll, so an unpinned Done would be below the fold.
+    const body = dialog.getByRole('button', { name: 'Done', exact: true }).locator('xpath=../..')
+    await body.evaluate((el) => { el.scrollTop = 0 })
+    expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport({ ratio: 1 })
+  })
+})
+
+test.describe('narrow phone 320x568', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+
+  test('a long unbroken group name keeps Close on screen', async ({ page }) => {
+    await createGroup(page, 'InfrastructurePlatformEngineering')
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
+    await expectNotWidened(page, 320)
+  })
+})

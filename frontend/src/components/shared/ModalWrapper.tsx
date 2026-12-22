@@ -171,8 +171,8 @@ export default function ModalWrapper({
               <span aria-hidden="true">‹ Board</span>
             </button>
           )}
-          <div className={phoneBack ? "flex-1 min-w-0" : undefined}>
-            <h2 id={headingId} className="text-lg font-semibold text-fg">
+          <div className={phoneBack ? "flex-1 min-w-0" : "min-w-0"}>
+            <h2 id={headingId} className="text-lg font-semibold text-fg break-words">
               {title}
             </h2>
             {subtitle && <p className="text-fg-tertiary text-sm mt-0.5 break-words">{subtitle}</p>}
