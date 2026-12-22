@@ -63,7 +63,7 @@ Only board admins see the chip and the filter option, the same people who can op
 - Tick the box at the start of a row (or the box in the header for every card on the page) and use **Reassign selected**. When the selected cards are on more than one board, the picker lists only people who can be assigned on every one of those boards. **Reassign selected** stays inactive until at least one card is selected.
 - **Assign all to…** assigns every card on the current page of the current filter to one person.
 
-Each card is checked on its own when you save, under a lock on that card. A card is skipped when:
+Each card is checked on its own when you save, while its board and the card are locked. A card is skipped when:
 
 - the person you picked can't be assigned on that card's board;
 - someone already reassigned the card, or its assignee got access back;

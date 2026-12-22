@@ -271,7 +271,8 @@ re-checks.
 - A `board` filter (or the cue's board path) outside access is a 404 and a non-admin board a 403, and neither carries a card id or reason.
 - The cue's card ids and reasons reach board admins only (owner ruling 2026-12-16: a per-card flag tells its reader that a teammate lost access or was deactivated).
 - So they are served only from `GET /api/v1/boards/<id>/needs-reassignment/` and never from `CardSerializer`, `/full/`, broadcasts, the change feed, MCP `_serialize_card`, export or webhooks.
-- Bulk assign re-checks the role per card and compares the flagged assignee under the card lock.
+- Bulk assign re-reads the caller's role and everyone's access once per board, after the board and card locks are held.
+- It compares each card's flagged assignee under its lock (`_assign_on_board`).
 - Every view that serves a reason passes the caller's role per board (`reader_roles`).
 - `AccessSnapshot.reason_for_reader()` gives any reader who is not a board admin or site admin, or whose role is unknown, only the reason the board's member list implies: deactivation and instance-wide access never change it (`boards/tests/test_reassignment_reader_reasons.py`).
 - The group move preview count, over-cap count and stored keep-and-flag count follow the same rule (`groups/tests/test_group_move_reader_count_3271.py`). Numbers that report cards actually unassigned or restored are the count of writes.

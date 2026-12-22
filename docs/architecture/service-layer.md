@@ -167,6 +167,8 @@ For one state transition, a service function owns:
 | Card write and card delete | (board row) -> card row -> any column row -> (swimlane row) |
 | Labels and custom-field definitions a card create or update names (REST, MCP, admin card form) | never row-locked; re-read after the board row `FOR SHARE` above |
 | User deactivation with board transfer (`AdminUserDeactivateView`) | user row `FOR NO KEY UPDATE` -> owned board rows, `UPDATE` in pk order (#1632; was `FOR UPDATE`, which deadlocked with a card write's commit-time `FOR KEY SHARE` on the user) |
+| Needs-reassignment bulk assign (`bulk_assign` -> `_assign_on_board`, #3354) | one transaction per board: board row `FOR SHARE` -> that board's named cards `FOR NO KEY UPDATE` (one pk-ordered statement) -> the `UPDATE`s. No transaction holds two boards |
+| Group move "Unassign now" and its undo (`_unassign_cards`, `_restore_unassigned_cards` in `groups/moves.py`, #3031) | inside the group parent change transaction below, after its chain lock: every affected board row `FOR SHARE` (pk order) -> the cards `FOR NO KEY UPDATE` (one `lock_card_for_write` each, in card pk order across boards) -> the `UPDATE`s |
 | Card and swimlane custom-field definition reorder | board row `FOR NO KEY UPDATE` -> the definition rows `FOR UPDATE` (one pk-ordered statement) -> `bulk_update` |
 | Column reorder | board row `FOR NO KEY UPDATE` -> every column row `FOR UPDATE` (pk order) |
 | Column or swimlane create, custom-field definition create, invite caps | board row `FOR UPDATE` -> its own rows |
