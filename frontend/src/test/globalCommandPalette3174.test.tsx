@@ -6,10 +6,11 @@ import GlobalCommandPalette from "../components/Common/GlobalCommandPalette";
 import { BoardProvider } from "../contexts/BoardContext";
 import type { BoardContextType } from "../contexts/BoardContext";
 import type { BoardFull } from "../types";
+import { publishPageActions } from "../utils/pageActions";
 import { publishColumnRulesSwitch, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT } from "../utils/columnRulesSwitchStore";
 
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   getBoardFull: vi.fn(() => Promise.reject(new Error("not used"))),
 }));
 
@@ -136,5 +137,31 @@ describe("GlobalCommandPalette — board view commands (#3174)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("GlobalCommandPalette — the board view's page commands (#3336)", () => {
+  const run = vi.fn();
+  let withdraw = () => {};
+  beforeEach(() => { vi.clearAllMocks(); withdraw = publishPageActions([{ id: "add-column", label: "Add column…", onBoard: true, run }]); });
+  afterEach(() => { act(() => withdraw()); });
+
+  it("offers a published command on a board and runs it after the palette closes", async () => {
+    vi.useFakeTimers();
+    try {
+      await renderOnBoard();
+      fireEvent.click(screen.getByText("Add column…"));
+      expect(run).not.toHaveBeenCalled();
+      act(() => { vi.runAllTimers(); });
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers nothing when the board view publishes nothing", async () => {
+    act(() => withdraw());
+    await renderOnBoard();
+    expect(screen.queryByText("Add column…")).not.toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@
 
 > **Added in 1.2** (#860)
 
-Run `helm upgrade` with the new image tags and let Kubernetes roll the backend one pod at a time. Old pods keep serving while new pods migrate.
+Run `helm upgrade` with the new chart version and let Kubernetes roll the backend one pod at a time. Old pods keep serving while new pods migrate.
 
 **Why it matters:** the schema each migration leaves behind is safe for both the old and new backend code, so a rolling upgrade needs no maintenance window unless the release notes call for one. Back up first, and verify the rollout before it finishes.
 
@@ -99,12 +99,13 @@ name throughout.
 ### Step 1 — Run `helm upgrade`
 
 ```bash
-helm upgrade visiban helm/visiban \
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban \
-  -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.2.0 \
-  --set frontend.image.tag=v1.2.0
+  -f values.yaml \
+  -f values.secret.yaml
 ```
+
+The chart version sets both image tags. Pass the same values files you [installed with](../getting-started/kubernetes.md#2-create-a-secrets-file).
 
 Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a
 separate Helm hook Job. (An earlier chart version used a `pre-install`/`pre-upgrade` hook Job;

@@ -194,7 +194,7 @@ A database that a newer release has migrated cannot be run by the older release,
 
 ```bash
 # 1. Stop everything that writes to the database (nginx and the db stay up)
-docker compose -f docker-compose.prod.yml stop backend backend-analytics scheduler
+docker compose -f docker-compose.prod.yml stop backend backend-analytics scheduler webhook-dispatcher
 
 # 2. Drop and recreate the database (connect to the "postgres" maintenance database)
 docker compose -f docker-compose.prod.yml exec db \
@@ -211,13 +211,26 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
+`up -d` restarts the opt-in services only if `COMPOSE_PROFILES` in `.env` lists their profiles. If you start the scheduler or the webhook dispatcher with `--profile`, add `--profile scheduler` or `--profile webhooks` to step 4 for each one you run.
+
 Use `-T` on the `psql` step so Compose does not allocate a TTY, which would break the `<` redirect.
 
 **Helm** (bundled PostgreSQL StatefulSet, `postgresql.enabled=true`)
 
+`<fullname>` is the chart's name prefix: the release name if it contains `visiban` (release `visiban` gives `visiban-backend`), otherwise `<release>-visiban`. If you set `nameOverride` or `fullnameOverride`, take the names from `kubectl -n <namespace> get deploy`.
+
 ```bash
-# 1. Stop the backend (and suspend any scheduledJobs CronJobs if you enabled them)
-kubectl -n <namespace> scale deployment/<release>-visiban-backend --replicas=0
+# 1. Stop everything that writes to the database
+# If backendAutoscaling is on, remove the HPA (it would scale the backend back up)
+kubectl -n <namespace> delete hpa <fullname>-backend --ignore-not-found
+kubectl -n <namespace> scale deployment/<fullname>-backend --replicas=0
+# The webhook dispatcher, if enabled (NotFound otherwise is fine)
+kubectl -n <namespace> scale deployment/<fullname>-webhook-dispatcher --replicas=0
+# Suspend every CronJob of the release, then wait until no Job is still running
+for cj in $(kubectl -n <namespace> get cronjob -l app.kubernetes.io/instance=<release> -o name); do
+  kubectl -n <namespace> patch "$cj" -p '{"spec":{"suspend":true}}'
+done
+kubectl -n <namespace> get jobs -l app.kubernetes.io/instance=<release>
 
 # 2. Drop, recreate and load. The StatefulSet is named <release>-postgresql
 kubectl -n <namespace> exec <release>-postgresql-0 -- \
@@ -231,7 +244,14 @@ helm -n <namespace> history <release>
 helm -n <namespace> rollback <release> <revision>
 
 # 4. Scale explicitly to the intended count (helm rollback may already have done so)
-kubectl -n <namespace> scale deployment/<release>-visiban-backend --replicas=<backendReplicaCount>
+kubectl -n <namespace> scale deployment/<fullname>-backend --replicas=<backendReplicaCount>
+# The dispatcher, if you run it
+kubectl -n <namespace> scale deployment/<fullname>-webhook-dispatcher --replicas=1
+
+# 5. Resume the CronJobs
+for cj in $(kubectl -n <namespace> get cronjob -l app.kubernetes.io/instance=<release> -o name); do
+  kubectl -n <namespace> patch "$cj" -p '{"spec":{"suspend":false}}'
+done
 ```
 
 The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (plus `-visiban`, unless the release name already contains `visiban`), or `fullnameOverride`/`nameOverride` if you set either (run `kubectl get deploy` to confirm). The PostgreSQL StatefulSet is always `<release>-postgresql`. The user and database name above are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`). With an external database (`postgresql.enabled=false`), run the same `dropdb`, `createdb` and `psql` commands from a host that can reach it, using `psql -h <host> -U <user>` and the `externalDatabase` values. In both cases the rolled-back backend pods run the `migrate` init container against the restored database, which finds nothing to apply.

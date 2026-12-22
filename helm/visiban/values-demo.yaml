@@ -4,11 +4,17 @@
 # The runbook is docs/maintainers/demo-deploy.md; the operator guide is
 # "Public demo mode" in docs/administration/demo-mode.md. In short:
 #
-#     helm upgrade --install visiban-demo ./helm/visiban \
+#     curl -fsSLO https://gitlab.com/visiban/visiban/-/raw/<release-tag>/helm/visiban/values-demo.yaml
+#     helm upgrade --install visiban-demo oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
 #       --namespace visiban-demo --create-namespace \
-#       -f helm/visiban/values-demo.yaml \
+#       -f values-demo.yaml \
 #       -f demo-secrets.yaml            # NOT committed — see SECRETS below
 #     helm test visiban-demo -n visiban-demo
+#
+# <chart-version> is the chart's `version:`; <release-tag> is the Git tag of that
+# chart's `appVersion:` (v1.2.0 for 1.2.0). `helm show chart` prints both.
+# From a repository checkout, skip the curl and use ./helm/visiban (no --version)
+# and -f helm/visiban/values-demo.yaml.
 #
 # ─────────────────────────────────────────────────────────────────────────────
 # WHAT THIS IS
@@ -33,7 +39,7 @@
 #
 # No Ingress: try.visiban.com reaches the frontend Service through the node's
 # existing Cloudflare Tunnel (cloudflared), as a public hostname pointing at
-# http://<release>-visiban-frontend.<namespace>.svc.cluster.local:80. The
+# http://<fullname>-frontend.<namespace>.svc.cluster.local:80. The
 # frontend NetworkPolicy admits port 8080 from any peer, so the tunnel pod
 # reaches it; the backend and datastores admit only this release's own
 # components, so nothing else on the node (try.trueppm.com included) can reach

@@ -379,7 +379,7 @@ python manage.py ensure_site_admin
 For Docker:
 
 ```bash
-docker compose run --rm backend python manage.py set_site_admin <username>
+docker compose -f docker-compose.prod.yml run --rm backend python manage.py set_site_admin <username>
 ```
 
 See [Site Admins](site-admins.md) for first-boot setup and registration mode details.

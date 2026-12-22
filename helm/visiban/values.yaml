@@ -6,9 +6,9 @@
 # Before raising this above 1 (#1466): media must be reachable from every
 # replica. The default media PVC is ReadWriteOnce, so a second replica only
 # starts if the scheduler places it on the same node; for multi-node scale-out
-# use a ReadWriteMany storage class (see backend.mediaPersistence) or object
-# storage. Point externalDatabase and externalRedis at shared instances rather
-# than the bundled single-replica ones. See docs/architecture/scaling.md.
+# use a ReadWriteMany storage class (see backend.mediaPersistence). Point
+# externalDatabase and externalRedis at shared instances rather than the
+# bundled single-replica ones. See docs/architecture/scaling.md.
 backendReplicaCount: 1
 
 # -- Number of frontend (Nginx) replicas
@@ -18,7 +18,8 @@ frontendReplicaCount: 1
 # the default render is unchanged. When enabled the Deployment omits `replicas`
 # and the HPA scales between minReplicas and maxReplicas on CPU utilization,
 # which needs backend.resources.requests.cpu (set by default) and a metrics
-# server in the cluster. The same media and shared-datastore caveats as
+# server in the cluster. minReplicas above maxReplicas fails the render.
+# The same media and shared-datastore caveats as
 # backendReplicaCount apply.
 backendAutoscaling:
   enabled: false

@@ -66,6 +66,7 @@ vi.mock('../hooks/useBoardSocket', () => ({
   useBoardSocket: () => ({ connected: env.status === 'connected', status: env.status, lastEventAt: null, reconnectAttempt: 0 }),
 }))
 vi.mock('../hooks/useIsStale', () => ({ useIsStale: () => env.stale }))
+vi.mock('../hooks/useBoardLastEvent', () => ({ useBoardLastEventAt: () => null, useIsBoardSocketStale: () => env.stale }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => env.phone }))
 
 vi.mock('../hooks/useBoardPan', () => ({
@@ -148,16 +149,12 @@ vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
     <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
   ),
 }))
-// A test double that stamps data-tooltip; `realTooltip.on` swaps in the real component for the focus test (#3041).
-const realTooltip = vi.hoisted(() => ({ on: false }))
-vi.mock('../components/Common/Tooltip', async () => {
-  const { default: RealTooltip } = await vi.importActual<typeof import('../components/Common/Tooltip')>('../components/Common/Tooltip')
-  return {
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
-    default: (props: { content: string; children: React.ReactElement<any>; disabled?: boolean }) =>
-      realTooltip.on ? <RealTooltip {...props} /> : React.cloneElement(props.children, { 'data-tooltip': props.content }),
-  }
-})
+// A test double that stamps data-tooltip.
+vi.mock('../components/Common/Tooltip', () => ({
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
+  default: (props: { content: string; children: React.ReactElement<any>; disabled?: boolean }) =>
+    React.cloneElement(props.children, { 'data-tooltip': props.content }),
+}))
 vi.mock('../components/Board/BulkActionToolbar', () => ({
   default: () => <div data-testid="bulk-toolbar" />,
 }))
@@ -327,54 +324,24 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(screen.queryByRole('button', { name: 'Board menu' })).not.toBeInTheDocument()
   })
 
-  it('collapsed, Board ▾ takes the tabs\' spot and holds only the tabs and Show board tabs; expanded, + Column ends the row (#3123)', async () => {
+  it('collapsed, Board ▾ takes the tabs\' spot and holds only the tabs and Show board tabs; the row has no Add column (#3123, #3336)', async () => {
     const { unmount } = render(<BoardView />)
     const controls = screen.getByTestId('board-controls')
     // Board ▾ is the row's first control, where the tabs were.
     expect(controls.firstElementChild).toBe(screen.getByTestId('board-toolbar-board-menu'))
     // #975: the tour's first step spotlights the whole toolbar row, so Board ▾ carries no tour marker of its own.
     expect(screen.getByRole('navigation', { name: 'Board toolbar' })).toHaveAttribute('data-tour-step', 'toolbar')
-    expect(screen.getByRole('button', { name: 'Add column' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add column' })).toBeNull()
     const menu = await openMenu()
-    // No Add column item: + Column stays in the row. (With no page header in this test the board-wide items stay
-    // in the menu as a fallback; on a board page they are in the header, see boardToolbarTiers2763.)
-    expect(within(menu).queryByRole('menuitem', { name: 'Add column' })).toBeNull()
+    // No Add column item here: it is in Board actions.
+    expect(within(menu).queryByRole('menuitem', { name: /Add column/ })).toBeNull()
     expect(within(menu).getByRole('menuitem', { name: 'Show board tabs' })).toBeInTheDocument()
     unmount()
     chrome.collapsed = false
     render(<BoardView />)
     const row = screen.getByTestId('board-controls')
     expect(row.firstElementChild).toBe(screen.getByTestId('board-toolbar'))
-    const buttons = within(row).getAllByRole('button')
-    const add = screen.getByRole('button', { name: 'Add column' })
-    // #3123: a stroke-plus icon, not a text "+", so the visible text is just "Column".
-    expect(within(add).getByTestId('add-column-plus').tagName.toLowerCase()).toBe('svg')
-    expect(add.textContent).toBe('Column')
-    // + Column is the row's last control before the board-wide controls (no page header in this test).
-    expect(buttons.indexOf(add)).toBeGreaterThan(buttons.indexOf(within(row).getByRole('button', { name: 'View' })))
-    expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity' })))
-  })
-
-  it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
-    chrome.collapsed = false
-    render(<BoardView />)
-    const add = screen.getByTestId('toolbar-add-column')
-    expect(add).toHaveAttribute('data-tooltip', 'Add column')
-    expect(add).not.toHaveAttribute('title')
-    expect(add).toHaveAttribute('aria-label', 'Add column')
-  })
-
-  it('keyboard focus on + Column shows the real shared tooltip "Add column" (#3041)', async () => {
-    chrome.collapsed = false
-    realTooltip.on = true
-    try {
-      render(<BoardView />)
-      const add = screen.getByTestId('toolbar-add-column')
-      act(() => { add.focus() })
-      const tip = await screen.findByRole('tooltip')
-      expect(tip).toHaveTextContent('Add column')
-      expect(add).toHaveAttribute('aria-describedby', tip.id)
-    } finally { realTooltip.on = false }
+    expect(screen.queryByRole('button', { name: 'Add column' })).toBeNull()
   })
 
   it('an admin gets a visible "+ Add swimlane" after the last lane that opens the dialog; a phone gets none here (#3026)', async () => {

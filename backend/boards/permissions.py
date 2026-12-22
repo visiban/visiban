@@ -14,9 +14,13 @@ from .broadcast import (
     EVT_SAVED_FILTER_CREATED,
     EVT_SAVED_FILTER_DELETED,
     EVT_SHARE_LINK_UPDATED,
+    EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
+    EVT_SWIMLANE_CUSTOM_FIELD_CREATED,
+    EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
+    EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
     EVT_WEBHOOK_CHANGED,
 )
-from .models import Board, BoardMembership
+from .models import THRESHOLD_DEFAULTS, Board, BoardMembership
 
 # groups.broadcast imports only this app's broadcast registry (already loaded
 # above), so this import cannot cycle.
@@ -202,6 +206,80 @@ def admin_only_event_visible(role):
     re-resolved role) and the change-feed view (per reader).
     """
     return role in ROLES_WITH_ADMIN_ONLY_EVENT_VISIBILITY
+
+
+# Event types whose payload is one or more swimlane field DEFINITIONS (#2217):
+# one row for created / updated, ``{"swimlane_custom_fields": [row, ...]}`` for
+# reordered / bulk_updated. ``deleted`` carries only a uid.
+LANE_FIELD_DEFINITION_EVENTS = frozenset({
+    EVT_SWIMLANE_CUSTOM_FIELD_CREATED,
+    EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
+    EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
+    EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
+})
+
+# Roles that may see the threshold config of an admin-only swimlane field.
+ROLES_WITH_ADMIN_ONLY_LANE_THRESHOLDS = (BoardMembership.Role.ADMIN, SITE_ADMIN)
+
+
+def without_admin_only_lane_thresholds(definition, role, *, shareable_ids=None):
+    """Return a serialized swimlane field *definition* as *role* may read it (#2217).
+
+    A swimlane field marked ``is_admin_only`` keeps its values from everyone
+    below board admin, but its definition (name, type, choices, the flag) has
+    always reached every role, and the 1.x contract keeps it that way. Its
+    thresholds say what the admins consider a bad value, so they follow the
+    values: for a reader who is not admin / site_admin the five threshold keys
+    are reset to their "off" values. The keys stay, so the shape is the same
+    for every role.
+
+    Fails closed (#1075): an unknown *role* (``None``) is a non-admin, and a
+    definition that does not say ``is_admin_only: false`` is treated as
+    admin-only.
+
+    *shareable_ids* is for readers of STORED payloads (the change feed and the
+    webhooks it feeds): the ids of the board's definitions that are not
+    admin-only now. A row written while the field was shared must not replay
+    its thresholds once the field is admin-only (or deleted), so a definition
+    whose id is not in the set is redacted whatever the row's own flag says.
+    ``None`` means the payload is live and its own flag is current.
+    """
+    if role in ROLES_WITH_ADMIN_ONLY_LANE_THRESHOLDS or not isinstance(definition, dict):
+        return definition
+    shared = definition.get("is_admin_only") is False
+    if shared and shareable_ids is not None:
+        # Any stored shape may be replayed: a non-int (even unhashable) id is
+        # not a match rather than an error.
+        pk = definition.get("id")
+        shared = isinstance(pk, int) and not isinstance(pk, bool) and pk in shareable_ids
+    if shared:
+        return definition
+    return {
+        key: THRESHOLD_DEFAULTS[key] if key in THRESHOLD_DEFAULTS else value
+        for key, value in definition.items()
+    }
+
+
+def without_admin_only_lane_threshold_config(event_type, data, role, *, shareable_ids=None):
+    """:func:`without_admin_only_lane_thresholds` for a board event's ``data`` (#2217).
+
+    Covers both payload shapes of :data:`LANE_FIELD_DEFINITION_EVENTS`; any
+    other event is returned unchanged. Called by the WS consumer (per
+    subscriber) and the change-feed serializer (per reader, which is also what
+    webhooks deliver).
+    """
+    if event_type not in LANE_FIELD_DEFINITION_EVENTS or not isinstance(data, dict):
+        return data
+    rows = data.get("swimlane_custom_fields")
+    if isinstance(rows, list):
+        return {
+            **data,
+            "swimlane_custom_fields": [
+                without_admin_only_lane_thresholds(row, role, shareable_ids=shareable_ids)
+                for row in rows
+            ],
+        }
+    return without_admin_only_lane_thresholds(data, role, shareable_ids=shareable_ids)
 
 
 def is_sibling_frame(event_type, data):

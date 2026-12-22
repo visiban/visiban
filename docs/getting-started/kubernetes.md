@@ -8,7 +8,7 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 
 **The big picture:**
 
-- **Five steps:** get the chart, write a secrets file, install, retrieve the admin password, and verify.
+- **Five steps:** pick a chart version, write your values files, install, retrieve the admin password, and verify.
 - **Then tune:** TLS, external databases, Valkey auth, network policies, scaling, and scheduled jobs.
 
 <a id="prerequisites"></a>
@@ -21,7 +21,7 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 | Helm | 3.12+ |
 | kubectl | configured for your cluster |
 | Ingress controller | nginx-ingress-controller recommended |
-| cert-manager (optional) | 1.12+, for automatic TLS certificates |
+| cert-manager | 1.12+, for the TLS certificate that step 3 expects (optional [without TLS](#deploying-without-tls)) |
 | CNI with NetworkPolicy support (optional) | Calico, Cilium, etc., for network isolation |
 
 !!! warning "Ubuntu 26.04: the bundled PostgreSQL can fail to start"
@@ -31,39 +31,60 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 
 ### 1. Get the chart
 
-Since 1.2, the chart is published as a signed OCI artifact. You only need a clone if you want to modify it.
+Since 1.2, the chart is published as a signed OCI artifact at `oci://ghcr.io/visiban/charts/visiban`. You don't need a clone. Pick a chart version and keep it for every command below:
 
 ```bash
-helm show values oci://ghcr.io/visiban/charts/visiban
+helm show chart oci://ghcr.io/visiban/charts/visiban            # newest stable chart
+helm show chart oci://ghcr.io/visiban/charts/visiban --devel    # newest, pre-releases included
+
+export CHART_VERSION=<chart-version>   # the `version:` line, not `appVersion:`
+helm show values oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERSION"
 ```
+
+**Watch out: always pass `--version`.** Without it, Helm takes the newest stable chart, which can be older than this page. Anything marked *added in 1.3* needs a chart whose `appVersion` is 1.3, pre-releases included. The chart version also sets the image tags.
 
 The chart and the images it pulls are cosign-signed. Verify them before you install: see [Verifying release images and the Helm chart](../administration/image-verification.md#verify-the-helm-chart).
 
-**Every `helm install helm/visiban` below also works as `helm install oci://ghcr.io/visiban/charts/visiban`.** To work from a checkout instead:
-
-```bash
-git clone https://github.com/visiban/visiban.git
-cd visiban
-```
-
-**Start from an overlay.** `helm/visiban/values-dev.yaml` and `helm/visiban/values-prod.yaml` carry the evaluation and production shapes, and CI lints both. Pass one with `-f` instead of assembling a dozen `--set` flags by hand.
-
 ### 2. Create a secrets file
 
+Write two files and keep both: every later `helm upgrade` needs them again.
+
+`values.secret.yaml` holds the secrets. This command generates them without putting them in your shell history:
+
 ```bash
-cp helm/visiban/values.secret.yaml.example helm/visiban/values.secret.yaml
-```
-
-Fill `values.secret.yaml` with strong random values:
-
-```yaml
+(umask 077; cat > values.secret.yaml <<EOF
 secret:
-  djangoSecretKey: ""  # python3 -c "import secrets; print(secrets.token_hex(50))"
+  djangoSecretKey: "$(python3 -c 'import secrets; print(secrets.token_hex(50))')"
 
 postgresql:
   auth:
-    password: ""  # strong random password
+    password: "$(openssl rand -hex 32)"
+EOF
+)
+```
 
+`values.yaml` holds everything else. Replace `boards.example.com` with your host name:
+
+```yaml
+ingress:
+  host: boards.example.com
+  tls:
+    enabled: true
+    secretName: visiban-tls
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+backend:
+  settings:
+    allowedHosts: boards.example.com
+    corsAllowedOrigins: https://boards.example.com
+    frontendUrl: https://boards.example.com
+    siteDomain: boards.example.com
+```
+
+**Email can wait.** Since 1.2, `backend.email.backend` defaults to `""` (unset) instead of `"smtp"`. You can install first, and a superuser can then configure SMTP from **Site admin → Email**, with no redeploy. To set it up now, add this under `backend:` in `values.secret.yaml`:
+
+```yaml
 backend:
   email:
     host: "smtp.yourprovider.com"
@@ -74,41 +95,29 @@ backend:
     useTls: true
 ```
 
-**Email can wait.** Since 1.2, `backend.email.backend` defaults to `""` (unset) instead of `"smtp"`. You can leave `backend.email.*` blank and install first. A superuser can then configure SMTP from **Site admin → Email**, with no redeploy. The chart's render-time check for a placeholder `fromAddress` (for example `noreply@example.com`) fires only when `backend.email.host` is set, so an install with the whole block blank passes.
+The chart's render-time check for a placeholder `fromAddress` (for example `noreply@example.com`) fires only when `backend.email.host` is set.
 
 **Watch out: setting `backend.email.backend` locks the UI.** Set it only if you want env-only email configuration. Doing so pins the backend and **disables** the Site admin → Email UI. Filling in `host`, `user`, and `password` alone doesn't pin it.
 
 - **SMTP:** fill in `host`, `port`, `user`, `password`, and `fromAddress`. With `backend.email.backend` left empty, the password still reaches the backend and **Site admin → Email** stays available. Set `backend.email.backend: "smtp"` to pin env-only configuration instead. For implicit TLS (port 465), use `backend.email.useSsl` instead of `useTls`.
-- **Console (no SMTP):** set `backend.email.backend=console` and leave the other fields blank. Emails go to stdout.
+- **Console (no SMTP):** set `backend.email.backend: "console"` and leave the other fields blank. Emails go to stdout.
 
 !!! warning "Never commit `values.secret.yaml`"
-    The file is gitignored. Keep secrets out of shell history: always use `-f values.secret.yaml`, never `--set secret.djangoSecretKey=...`. The `--set` flag leaks values to shell history (`~/.bash_history`), `/proc/*/cmdline`, and process listings visible to other users on the host.
-
-    To generate and insert secrets in one step:
-
-    ```bash
-    # Generate djangoSecretKey directly into values.secret.yaml
-    DJANGO_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(50))")
-    sed -i "s|djangoSecretKey:.*|djangoSecretKey: \"${DJANGO_KEY}\"|" helm/visiban/values.secret.yaml
-
-    # Generate PostgreSQL password
-    PG_PASS=$(openssl rand -hex 32)
-    sed -i "s|password:.*# strong random password|password: \"${PG_PASS}\"  # strong random password|" helm/visiban/values.secret.yaml
-    ```
+    Keep it out of version control, and keep a copy somewhere safe. Never pass a secret with `--set`: it leaks to shell history (`~/.bash_history`), `/proc/*/cmdline`, and process listings visible to other users on the host.
 
     For production clusters, use a secrets manager (Sealed Secrets, External Secrets Operator, or Vault) and reference an `existingSecret`. See [Using a pre-existing Secret](../administration/helm-operations.md#using-a-pre-existing-secret).
 
+**Start from an overlay** if you like. [`values-dev.yaml` and `values-prod.yaml`](https://gitlab.com/visiban/visiban/-/tree/main/helm/visiban) in the repository carry the evaluation and production shapes, and CI lints both.
+
 ### 3. Install
 
+The values above use TLS from Let's Encrypt, so [install cert-manager and create the `ClusterIssuer`](#tls-with-cert-manager) first. No TLS? Change the values as in [Deploying without TLS](#deploying-without-tls) before you install: with the chart's secure cookies, you can't sign in over plain HTTP.
+
 ```bash
-helm install visiban helm/visiban \
+helm install visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERSION" \
   --namespace visiban --create-namespace \
-  -f helm/visiban/values.secret.yaml \
-  --set ingress.host=boards.example.com \
-  --set backend.settings.allowedHosts=boards.example.com \
-  --set backend.settings.corsAllowedOrigins=https://boards.example.com \
-  --set backend.settings.frontendUrl=https://boards.example.com \
-  --set backend.settings.siteDomain=boards.example.com
+  -f values.yaml \
+  -f values.secret.yaml
 ```
 
 That single command is all a fresh install needs, including the bundled PostgreSQL. The chart creates it and waits for it as part of the same release.
@@ -130,7 +139,7 @@ kubectl exec -n visiban deploy/visiban-backend -- \
   cat /run/visiban/admin_password
 ```
 
-The password is generated once and written to an emptyDir volume. Copy it, then log in at `https://boards.example.com/` as `admin`.
+The password is generated once and written to an emptyDir volume. Copy it, then log in at `https://boards.example.com/` as `admin`. The certificate can take a few minutes to be issued; until then the browser shows a certificate warning.
 
 Change this password immediately after first login. See [First boot](first-boot.md).
 
@@ -254,21 +263,7 @@ To get automatic Let's Encrypt certificates:
                 class: nginx
     ```
 
-2. Turn on TLS in your Helm install:
-
-    ```bash
-    helm install visiban helm/visiban \
-      --namespace visiban --create-namespace \
-      -f helm/visiban/values.secret.yaml \
-      --set ingress.host=boards.example.com \
-      --set ingress.tls.enabled=true \
-      --set ingress.tls.secretName=visiban-tls \
-      --set 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt-prod' \
-      --set backend.settings.allowedHosts=boards.example.com \
-      --set backend.settings.corsAllowedOrigins=https://boards.example.com \
-      --set backend.settings.frontendUrl=https://boards.example.com \
-      --set backend.settings.siteDomain=boards.example.com
-    ```
+2. Apply it with `kubectl apply -f cluster-issuer.yaml`, then [install](#3-install). The `ingress.tls` and `ingress.annotations` settings in step 2's `values.yaml` request the certificate. On a release you already installed without TLS, add those settings, set the URLs to `https://`, remove `forceInsecureCookies`, and run the [upgrade command](#upgrading).
 
 ### TLS with self-signed certificates
 
@@ -284,19 +279,16 @@ spec:
   selfSigned: {}
 ```
 
-```bash
-kubectl apply -f self-signed-issuer.yaml
-helm install visiban helm/visiban \
-  --namespace visiban --create-namespace \
-  -f helm/visiban/values.secret.yaml \
-  --set ingress.host=boards.internal \
-  --set ingress.tls.enabled=true \
-  --set ingress.tls.secretName=visiban-selfsigned-tls \
-  --set "ingress.annotations.cert-manager\.io/cluster-issuer=selfsigned-issuer" \
-  --set backend.settings.allowedHosts=boards.internal \
-  --set backend.settings.corsAllowedOrigins=https://boards.internal \
-  --set backend.settings.frontendUrl=https://boards.internal \
-  --set backend.settings.siteDomain=boards.internal
+Apply it with `kubectl apply -f self-signed-issuer.yaml`, and use these `ingress` settings in `values.yaml` (with your internal host name here and in `backend.settings`):
+
+```yaml
+ingress:
+  host: boards.internal
+  tls:
+    enabled: true
+    secretName: visiban-selfsigned-tls
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-issuer
 ```
 
 !!! warning
@@ -306,17 +298,21 @@ helm install visiban helm/visiban \
 
 Use this when TLS terminates upstream (AWS ALB, Cloudflare, etc.) or the cluster is air-gapped:
 
-```bash
-helm install visiban helm/visiban \
-  --namespace visiban --create-namespace \
-  -f helm/visiban/values.secret.yaml \
-  --set ingress.host=boards.internal \
-  --set ingress.tls.enabled=false \
-  --set backend.settings.forceInsecureCookies=true \
-  --set backend.settings.allowedHosts=boards.internal \
-  --set backend.settings.corsAllowedOrigins=http://boards.internal \
-  --set backend.settings.frontendUrl=http://boards.internal \
-  --set backend.settings.siteDomain=boards.internal
+Use this `values.yaml` in place of the one in step 2, then [install](#3-install):
+
+```yaml
+ingress:
+  host: boards.internal
+  tls:
+    enabled: false
+
+backend:
+  settings:
+    forceInsecureCookies: true   # plain HTTP only; see the warning below
+    allowedHosts: boards.internal
+    corsAllowedOrigins: http://boards.internal
+    frontendUrl: http://boards.internal
+    siteDomain: boards.internal
 ```
 
 **Watch out: WebSockets and the Content-Security-Policy.** On Helm installs, the frontend's CSP names `ingress.host` for WebSocket connections: `wss://`, plus `ws://` when `ingress.tls.enabled` is `false`. Nothing is added when the ingress is disabled or no host is set. Then WebSocket connections rely on `'self'`, as does reaching the app through a different host name or `kubectl port-forward`. Set `ingress.host` if your browser doesn't map `'self'` to `ws`/`wss`. The frame policy is `X-Frame-Options: DENY` and the referrer policy is `Referrer-Policy: same-origin`, matching the Compose templates.
@@ -338,8 +334,10 @@ The chart ships with default annotations for nginx-ingress that match the Docker
 
 To add additional annotations (e.g. cert-manager):
 
-```bash
---set 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt-prod'
+```yaml
+ingress:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 ```
 
 For non-nginx ingress controllers (Traefik, AWS ALB, etc.), override the annotations in a values file:
@@ -360,21 +358,21 @@ If you maintain your own nginx config, keep the same rule: put a per-path header
 ## Upgrading
 
 ```bash
-helm upgrade visiban helm/visiban \
+export CHART_VERSION=<new-chart-version>
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERSION" \
   --namespace visiban \
-  -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.3.0-alpha.3 \
-  --set frontend.image.tag=v1.3.0-alpha.3
+  -f values.yaml \
+  -f values.secret.yaml
 ```
 
-**Pass your values file on each upgrade.** `--reuse-values` starts from the previous release's stored values, which lack keys a newer chart added, so it cannot move you off the 1.1 chart. Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the 1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:` values block must be translated to `valkey:`.
+**Pass both values files on each upgrade.** Leave one out and its settings fall back to the chart defaults. `--reuse-values` starts from the previous release's stored values, which lack keys a newer chart added, so it cannot move you off the 1.1 chart. Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the 1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:` values block must be translated to `valkey:`.
 
 **How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has each release's notes and the rollback procedures. For more than one backend replica, follow the [Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
 
-!!! warning "Always pin the image tag"
-    The chart defaults `backend.image.tag` and `frontend.image.tag` to the current release (for example `v1.0.0`). **Never deploy with `tag: "latest"` or an empty tag.** Pod restarts may silently pull a different image than the one you validated, and a rollback can't recover a known-good state. Pin a specific release tag (`v1.0.0`, `v1.1.0`, etc.), or an image digest (`sha256:...`) for maximum reproducibility. The chart prints a warning in `helm install`/`helm upgrade` output when it detects an unpinned tag.
+!!! warning "Keep the image tags pinned"
+    Each chart version ships with matching release tags in `backend.image.tag` and `frontend.image.tag`, so `--version` pins both. If you override them, **never deploy with `tag: "latest"` or an empty tag.** Pod restarts may silently pull a different image than the one you validated, and a rollback can't recover a known-good state. Use a release tag or an image digest (`sha256:...`). The chart prints a warning in `helm install`/`helm upgrade` output when it detects an unpinned tag.
 
-**Rotating `secret.djangoSecretKey` in flight.** A `--set-string secret.djangoSecretKey=...` override during `helm upgrade` takes effect in that same upgrade. The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container. Chart versions before 1.2 used a hook-managed bootstrap Secret to do the same for a separate migrate Job; that Job and that Secret are gone.
+**Rotating `secret.djangoSecretKey` in flight.** A new `secret.djangoSecretKey` passed to `helm upgrade` takes effect in that same upgrade. The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container. Steps for each secret are in [Rotating secrets](../administration/secret-rotation.md). Chart versions before 1.2 used a hook-managed bootstrap Secret to do the same for a separate migrate Job; that Job and that Secret are gone.
 
 ## Bundled Valkey
 

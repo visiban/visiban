@@ -287,6 +287,8 @@ export const sidebar = [
           ['0032-custom-field-is-required-deprecated', '0032 Custom field `is_required` is deprecated, not enforced'],
           ['0033-connect-account-via-api', '0033 Connect account starts through the API'],
           ['0034-full-event-cursor', '0034 An event cursor on `/full/` closes the load-to-connect gap'],
+          ['0035-object-storage-media-backend', '0035 Object storage for attachments'],
+          ['0036-container-base-images-ubi', '0036 Container base images and UBI'],
         ]),
       },
     ],

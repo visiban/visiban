@@ -2905,7 +2905,31 @@ check_share_cache_and_rollout() {
     [ "$(yq '[.spec.template.spec.containers[] | select(.startupProbe == null)] | length' <<< "$dep")" = "0" ] \
       || { fail "startupProbe.enabled=true does not render a startupProbe on every backend pod container"; bad=1; }
   fi
-  [ "$bad" -eq 0 ] && pass "share-cache TTL keeps 0 and negatives and is absent by default; autoscaling drops replicas and renders HPA + PDB; grace period, preStop and startupProbe render"
+  # #1466: minReplicas > maxReplicas fails the render; equal bounds render.
+  if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" \
+    --set backendAutoscaling.enabled=true --set backendAutoscaling.minReplicas=6 2>&1)"; then
+    fail "backendAutoscaling.minReplicas above maxReplicas renders"; bad=1
+  elif ! grep -q "is greater than backendAutoscaling.maxReplicas" <<< "$out"; then
+    fail "backendAutoscaling.minReplicas above maxReplicas fails for another reason: $out"; bad=1
+  fi
+  helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" \
+    --set backendAutoscaling.enabled=true --set backendAutoscaling.minReplicas=5 >/dev/null 2>&1 \
+    || { fail "backendAutoscaling.minReplicas equal to maxReplicas does not render"; bad=1; }
+
+  # #1466: the ReadWriteOnce warning follows the HPA, not only backendReplicaCount.
+  out="$(render_notes "$CHART_UNDER_TEST" --set backendAutoscaling.enabled=true)" || { fail "NOTES.txt does not render with autoscaling"; bad=1; }
+  grep -q "with mediaPersistence.accessModes = \[ReadWriteOnce\]" <<< "$out" \
+    || { fail "NOTES.txt does not warn about ReadWriteOnce media when autoscaling is on"; bad=1; }
+  out="$(render_notes "$CHART_UNDER_TEST")" || { fail "default NOTES.txt does not render"; bad=1; }
+  if grep -q "with mediaPersistence.accessModes = \[ReadWriteOnce\]" <<< "$out"; then
+    fail "NOTES.txt warns about ReadWriteOnce media on the single-replica default"; bad=1
+  fi
+  # #1466: without persistence each replica has its own emptyDir, which must warn too.
+  out="$(render_notes "$CHART_UNDER_TEST" --set backendReplicaCount=2 --set backend.mediaPersistence.enabled=false)" \
+    || { fail "NOTES.txt does not render with media persistence disabled"; bad=1; }
+  grep -q "with mediaPersistence.enabled=false" <<< "$out" \
+    || { fail "NOTES.txt does not warn about per-pod media with 2 replicas and persistence disabled"; bad=1; }
+  [ "$bad" -eq 0 ] && pass "share-cache TTL keeps 0 and negatives and is absent by default; autoscaling drops replicas and renders HPA + PDB; grace period, preStop and startupProbe render; HPA bounds and the RWO warning hold"
 }
 
 # ---------------------------------------------------------------------------

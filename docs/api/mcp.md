@@ -51,7 +51,7 @@ MCP_SERVER_ENABLED=true
     ```
 
     ```bash
-    helm upgrade --install visiban helm/visiban -f my-values.yaml
+    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml
     ```
 
     Chart versions before 0.8.0 (Visiban 1.2 and earlier) reject this key.

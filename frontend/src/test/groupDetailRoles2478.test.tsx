@@ -1,5 +1,5 @@
 import { docsUrl } from '../help/docsUrl'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -97,6 +97,14 @@ function setup(group: Partial<Group>, user: User, opts: { boards?: Board[]; subg
 
 const shell = { ...EMPTY_SHELL_NAV_DATA, addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn() }
 
+/** Phone width: the header menu's items follow `useIsPhoneViewport`, not CSS (#2972). */
+function stubPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-width: 639px)', media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  }))
+}
+
 function Probe() {
   const l = useLocation()
   return <span data-testid="probe">{l.search}</span>
@@ -123,6 +131,7 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     vi.clearAllMocks()
     mockDeleteBoard.mockResolvedValue(undefined)
   })
+  afterEach(() => { vi.unstubAllGlobals() })
 
   // #2747: beside content-sized siblings a wrapping name needs a width floor, or it stacks one
   // character per line. jsdom has no layout, so these pin the classes checked at 390px in Chromium.
@@ -311,7 +320,12 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       await h2('Engineering')
       expect(screen.getByRole('link', { name: 'Cards needing reassignment' }))
         .toHaveAttribute('href', '/needs-reassignment?group=1')
-      // Phones get the same entry in the header overflow menu.
+    })
+
+    it('phones get the reassignment link in the header menu (#3033)', async () => {
+      stubPhone()
+      renderPage(setup({ owner: admin }, admin))
+      await h2('Engineering')
       fireEvent.click(screen.getByRole('button', { name: 'Group actions' }))
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Cards needing reassignment' }))
       expect(mockNavigate).toHaveBeenCalledWith('/needs-reassignment?group=1')
