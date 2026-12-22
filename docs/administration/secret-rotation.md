@@ -4,6 +4,8 @@ Rotate Visiban's three most critical secrets (`DJANGO_SECRET_KEY`, `DB_PASSWORD`
 
 **Why it matters:** rotating `DJANGO_SECRET_KEY` logs every user out and can silently break outbound email and pending invites. Know the side effects before you start.
 
+**Docker Compose** reads secrets from `.env`. **Helm** has no `.env`: the values come from the chart's Secret, or from a Secret you manage, so follow the Kubernetes steps under each secret. A `kubectl rollout restart` alone rotates nothing.
+
 **Go deeper:** [Admin interface access](#admin-interface-access) covers restricting `/admin/` by IP.
 
 ---
@@ -64,17 +66,17 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
     python -c "import secrets; print(secrets.token_hex(50))"
     ```
 
-2. Open your `.env` file and replace the value of `DJANGO_SECRET_KEY`.
+2. Put the new key in place and recreate every service that reads it. For Kubernetes, see [the Helm steps](#secret-key-helm), which replace this step and the next.
 
-3. Restart the backend:
+    **Docker Compose:** replace the value of `DJANGO_SECRET_KEY` in your `.env` file.
+
+3. Recreate the services:
 
     ```bash
-    # Docker Compose (production)
-    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
-
-    # Kubernetes
-    kubectl rollout restart deployment/visiban-backend -n visiban
+    docker compose -f docker-compose.prod.yml up -d
     ```
+
+    <a id="profile-services"></a>`up -d` recreates each service whose environment changed. It covers the opt-in `scheduler`, `webhooks` and `backup` services only if `COMPOSE_PROFILES` in `.env` lists them; if you start them with `--profile`, add the same `--profile` flags here.
 
 4. Verify startup — the backend will raise `ImproperlyConfigured` immediately if the new key is empty or matches the placeholder:
 
@@ -92,6 +94,32 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
 
 6. Notify users that they will need to log in again.
 
+<a id="secret-key-helm"></a>
+
+### Kubernetes (Helm)
+
+**Chart-managed Secret** (the default): put the new value in `secret.djangoSecretKey` in your `values.secret.yaml`, then upgrade with the **installed** chart version (`helm list -n visiban` shows it):
+
+```bash
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-chart-version> \
+  --namespace visiban --reuse-values -f values.secret.yaml
+```
+
+The upgrade changes the Secret and replaces the backend and webhook dispatcher pods by itself. CronJobs read the new value on their next run.
+
+**Your own Secret** (`secret.existingSecret`): change the `django-secret-key` entry (in your secrets manager, or as below), then restart the pods that hold the old value:
+
+```bash
+NEW_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(50))')
+kubectl -n visiban patch secret my-visiban-secret --type merge \
+  -p "{\"stringData\":{\"django-secret-key\":\"$NEW_KEY\"}}"
+kubectl -n visiban rollout restart deployment/visiban-backend
+# Only if webhooks.dispatcher.enabled
+kubectl -n visiban rollout restart deployment/visiban-webhook-dispatcher
+```
+
+The deployment names assume a release called `visiban`; run `kubectl -n visiban get deploy` to confirm yours. Then check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20`, and do steps 5 and 6 above.
+
 ---
 
 ## VISIBAN_SECRET_ENCRYPTION_KEY
@@ -108,8 +136,10 @@ Optional. When set, this key (rather than one derived from `SECRET_KEY`) encrypt
     python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
     ```
 
-2. Set `VISIBAN_SECRET_ENCRYPTION_KEY` in your `.env` and restart the backend. The
-   backend refuses to start if the value is not 32 bytes of URL-safe base64.
+2. Set `VISIBAN_SECRET_ENCRYPTION_KEY` in your `.env` and run
+   `docker compose -f docker-compose.prod.yml up -d` (see [opt-in services](#profile-services)). The
+   backend refuses to start if the value is not 32 bytes of URL-safe base64. The Helm chart
+   has no value for this variable.
 
 3. Re-enter any stored SMTP password in **Site admin → Email** — existing secrets
    were encrypted under the old key and are not migrated automatically. Webhooks must
@@ -144,11 +174,13 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
 
 3. Update `DB_PASSWORD` in your `.env` file.
 
-4. Restart the backend so it picks up the new `DATABASE_URL`:
+4. Recreate every service that connects to the database (backend, analytics, scheduler, webhook dispatcher, backup):
 
     ```bash
-    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
+    docker compose -f docker-compose.prod.yml up -d
     ```
+
+    Add `--profile` flags for [opt-in services](#profile-services) you start that way.
 
 5. Verify the backend can connect:
 
@@ -157,6 +189,39 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
     ```
 
     Look for the `daphne` startup line — a connection error means the password was not updated correctly in one of the two places.
+
+### Kubernetes (Helm)
+
+Change the password in the database first, then give the pods the new one. Between the two, new database connections fail, so run the steps back to back.
+
+1. Change the PostgreSQL password. `\password` prompts for it, so it stays out of your shell history:
+
+    ```bash
+    kubectl -n visiban exec -it visiban-postgresql-0 -- \
+      psql -U visiban -d visiban -c '\password visiban'
+    ```
+
+    With an external database (`postgresql.enabled=false`), change it there instead.
+
+2. Update the value the pods read. Use the row that matches your install:
+
+    | Where the password comes from | What to do |
+    |---|---|
+    | `postgresql.auth.password` (or `externalDatabase.password`) | Set the new value in `values.secret.yaml`, then run the `helm upgrade` from [the Helm steps above](#secret-key-helm). It replaces the backend and webhook dispatcher pods |
+    | `postgresql.auth.existingSecret` | Change the `password` key of that Secret, then restart the pods (step 3) |
+    | `secret.existingSecret` | Change its `database-url` key (URL-encode the password), then restart the pods (step 3) |
+
+3. For a Secret you manage, restart every Deployment that reads it:
+
+    ```bash
+    kubectl -n visiban rollout restart deployment/visiban-backend
+    # Only if webhooks.dispatcher.enabled
+    kubectl -n visiban rollout restart deployment/visiban-webhook-dispatcher
+    ```
+
+    CronJobs (scheduled jobs and backup) read the new value on their next run.
+
+4. Check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20` for connection errors.
 
 ---
 
@@ -184,11 +249,13 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
     CSRF_TRUSTED_ORIGINS=https://api.yourdomain.com
     ```
 
-3. Restart the backend:
+3. Recreate the services:
 
     ```bash
-    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
+    docker compose -f docker-compose.prod.yml up -d
     ```
+
+**Kubernetes (Helm):** set `backend.settings.corsAllowedOrigins` in your values file and run `helm upgrade` with the installed chart version. With `--set`, escape the commas (`a\,b`). The pods are replaced because their environment changed. The chart has no value for `CSRF_TRUSTED_ORIGINS`, so it follows the CORS list.
 
 **Yes, but:** no user action is required. CORS policy is enforced per-request, not per-session.
 
