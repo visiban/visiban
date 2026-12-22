@@ -169,7 +169,7 @@ describe('Users filter pills (#2501)', { timeout: process.env.CI ? 60_000 : 5_00
     expect(pill('Deactivated')).toHaveTextContent('1')
     expect(pill('Admins')).toHaveTextContent('1')
     expect(pill('Admins')).toHaveAttribute('aria-pressed', 'false')
-    // The filter is a group named for the concept; its phone select has its own name.
+    // The filter is a group named for the concept; its phone dropdown has its own name.
     expect(screen.getByRole('combobox', { name: 'User status' })).toBeInTheDocument()
   })
 
@@ -244,11 +244,12 @@ describe('Users filter pills (#2501)', { timeout: process.env.CI ? 60_000 : 5_00
     expect(screen.getByText('Check the spelling, or clear the filter.')).toBeInTheDocument()
   })
 
-  it('the phone select carries the same filters and counts', async () => {
+  it('the phone dropdown carries the same filters and counts', async () => {
     await renderUsers()
-    const select = screen.getByRole('combobox', { name: 'User status' })
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All (3)', 'Active (2)', 'Inactive (2)', 'Deactivated (1)', 'Admins (1)'])
-    fireEvent.change(select, { target: { value: 'deactivated' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'User status' }))
+    const list = screen.getByRole('listbox')
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['All (3)', 'Active (2)', 'Inactive (2)', 'Deactivated (1)', 'Admins (1)'])
+    fireEvent.click(within(list).getByRole('option', { name: 'Deactivated (1)' }))
     await waitFor(() => expect(lastCall()).toMatchObject({ status: 'deactivated', offset: 0 }))
   })
 
@@ -256,7 +257,7 @@ describe('Users filter pills (#2501)', { timeout: process.env.CI ? 60_000 : 5_00
     api.getAdminUsers.mockResolvedValue({ count: 3, offset: 0, page_size: 50, results: ROWS })
     await renderUsers()
     expect(pill('All').textContent).toBe('All')
-    expect(within(screen.getByRole('combobox', { name: 'User status' })).getAllByRole('option')[0].textContent).toBe('All')
+    expect(screen.getByRole('combobox', { name: 'User status' }).textContent).toBe('All')
   })
 
   it('a row action that changes a status moves the counts', async () => {
@@ -419,10 +420,11 @@ describe('Users filter pills (#2501)', { timeout: process.env.CI ? 60_000 : 5_00
     expect(screen.queryByText('Dave')).not.toBeInTheDocument()
   })
 
-  it('on a phone, a row leaving the filter moves focus to the status select', async () => {
+  it('on a phone, a row leaving the filter moves focus to the status dropdown', async () => {
     phone.value = true
     await renderUsers()
-    fireEvent.change(screen.getByRole('combobox', { name: 'User status' }), { target: { value: 'active' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'User status' }))
+    fireEvent.click(screen.getByRole('option', { name: /^Active/ }))
     await waitFor(() => expect(screen.getByText(/Showing 1.2 of 2/)).toBeInTheDocument())
     const trigger = screen.getByRole('button', { name: 'More actions for Alice' })
     trigger.focus()
