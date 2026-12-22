@@ -31,7 +31,7 @@ OLD = "old@example.com"
 NEW = "new@example.com"
 
 _migration = importlib.import_module(
-    "accounts.migrations.0048_remove_stale_primary_email_addresses"
+    "accounts.migrations.0049_remove_stale_primary_email_addresses"
 )
 
 

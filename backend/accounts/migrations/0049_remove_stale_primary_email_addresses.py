@@ -92,7 +92,7 @@ def remove_stale_email_addresses(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("accounts", "0047_notice_key_compact_marks"),
+        ("accounts", "0048_maintenance_window"),
         ("account", "0009_emailaddress_unique_primary_email"),
     ]
 
