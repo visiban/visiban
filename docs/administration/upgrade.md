@@ -217,13 +217,15 @@ Use `-T` on the `psql` step so Compose does not allocate a TTY, which would brea
 
 **Helm** (bundled PostgreSQL StatefulSet, `postgresql.enabled=true`)
 
+`<fullname>` is the chart's name prefix: the release name if it contains `visiban` (release `visiban` gives `visiban-backend`), otherwise `<release>-visiban`. If you set `nameOverride` or `fullnameOverride`, take the names from `kubectl -n <namespace> get deploy`.
+
 ```bash
 # 1. Stop everything that writes to the database
 # If backendAutoscaling is on, remove the HPA (it would scale the backend back up)
-kubectl -n <namespace> delete hpa <release>-visiban-backend --ignore-not-found
-kubectl -n <namespace> scale deployment/<release>-visiban-backend --replicas=0
+kubectl -n <namespace> delete hpa <fullname>-backend --ignore-not-found
+kubectl -n <namespace> scale deployment/<fullname>-backend --replicas=0
 # The webhook dispatcher, if enabled (NotFound otherwise is fine)
-kubectl -n <namespace> scale deployment/<release>-visiban-webhook-dispatcher --replicas=0
+kubectl -n <namespace> scale deployment/<fullname>-webhook-dispatcher --replicas=0
 # Suspend every CronJob of the release, then wait until no Job is still running
 for cj in $(kubectl -n <namespace> get cronjob -l app.kubernetes.io/instance=<release> -o name); do
   kubectl -n <namespace> patch "$cj" -p '{"spec":{"suspend":true}}'
@@ -242,9 +244,9 @@ helm -n <namespace> history <release>
 helm -n <namespace> rollback <release> <revision>
 
 # 4. Scale explicitly to the intended count (helm rollback may already have done so)
-kubectl -n <namespace> scale deployment/<release>-visiban-backend --replicas=<backendReplicaCount>
+kubectl -n <namespace> scale deployment/<fullname>-backend --replicas=<backendReplicaCount>
 # The dispatcher, if you run it
-kubectl -n <namespace> scale deployment/<release>-visiban-webhook-dispatcher --replicas=1
+kubectl -n <namespace> scale deployment/<fullname>-webhook-dispatcher --replicas=1
 
 # 5. Resume the CronJobs
 for cj in $(kubectl -n <namespace> get cronjob -l app.kubernetes.io/instance=<release> -o name); do

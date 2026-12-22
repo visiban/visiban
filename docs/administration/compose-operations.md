@@ -29,14 +29,18 @@ db-1 | DETAIL: The data directory was initialized by PostgreSQL version 16, whic
 2. Start the old image on that volume and dump it:
 
     ```bash
-    docker run -d --rm --name visiban-pg-dump \
+    docker run -d --name visiban-pg-dump \
       -v visiban-dev_pgdata:/var/lib/postgresql/data postgres:16-alpine
-    until docker exec visiban-pg-dump pg_isready -h 127.0.0.1 -U visiban; do sleep 1; done
+    until docker exec visiban-pg-dump pg_isready -h 127.0.0.1 -U visiban; do
+      docker ps -q -f name=visiban-pg-dump | grep -q . || break   # it exited
+      sleep 1
+    done
     docker exec visiban-pg-dump pg_dump -U visiban visiban > backup.sql
     docker stop visiban-pg-dump
+    docker rm visiban-pg-dump
     ```
 
-    Replace `16` with your old major and the volume name with yours. If the `until` loop never finishes, stop it with Ctrl+C and check `docker logs visiban-pg-dump`.
+    Replace `16` with your old major and the volume name with yours. If the container exits or the `until` loop never finishes (stop it with Ctrl+C), check `docker logs visiban-pg-dump`, then remove the container with `docker rm -f visiban-pg-dump` before you retry.
 
 3. Verify the dump before you delete anything:
 
@@ -76,10 +80,10 @@ CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the 
 ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
 ```
 
-Then restart the backend and the analytics process:
+Then recreate the backend so it reads the new `.env` (a `restart` does not):
 
 ```bash
-docker compose restart backend backend-analytics
+docker compose up -d backend
 ```
 
 <a id="compose-project-names"></a>

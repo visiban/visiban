@@ -211,6 +211,8 @@ Change the password in the database first, then give the pods the new one. Betwe
     | `postgresql.auth.existingSecret` | Change the `password` key of that Secret, then restart the pods (step 3) |
     | `secret.existingSecret` | Change its `database-url` key (URL-encode the password), then restart the pods (step 3) |
 
+    If both `secret.existingSecret` and `postgresql.auth.existingSecret` are set, change both Secrets.
+
 3. For a Secret you manage, restart every Deployment that reads it:
 
     ```bash

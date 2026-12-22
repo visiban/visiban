@@ -1386,14 +1386,6 @@ sed_inplace "s|ghcr.io/visiban/visiban/frontend:v[^ ]*|ghcr.io/visiban/visiban/f
 # Same v-prefixed tag form as .env.example above -- #1174.
 sed_inplace "s|^APP_VERSION=.*|APP_VERSION=${TAG}|" docs/getting-started/installation.md
 
-# Update docs/getting-started/kubernetes.md `helm upgrade --set ...image.tag=`
-# examples -- same v-prefixed tag form, and the same drift #1174 fixed for
-# installation.md. Anchored on `backend.image.tag=`/`frontend.image.tag=`
-# specifically so this does not touch the unrelated prose mention of
-# `backend.image.tag`/`frontend.image.tag` a few lines below the example.
-sed_inplace "s|backend\.image\.tag=v[^ ]*|backend.image.tag=${TAG}|" docs/getting-started/kubernetes.md
-sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=${TAG}|" docs/getting-started/kubernetes.md
-
 # Update docs/index.md's pre-release/stable banner.
 #
 # All three banner-rewrite blocks below (rc, alpha/beta, GA) match the same
@@ -1534,7 +1526,7 @@ if [ -n "$DOCS_PATCH_SLUG" ]; then
   fi
 fi
 
-echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md${DOCS_CUT:+, and docs-site: ${DOCS_CUT}}"
+echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md${DOCS_CUT:+, and docs-site: ${DOCS_CUT}}"
 
 # Verify version consistency across key files
 echo "Verifying version consistency..."
@@ -1561,17 +1553,6 @@ fi
 # docs/getting-started/installation.md must reference the v-prefixed tag
 if ! grep -q "APP_VERSION=${TAG}" docs/getting-started/installation.md; then
   echo "  WARN: docs/getting-started/installation.md does not reference APP_VERSION=${TAG}" >&2
-  ERRORS=$((ERRORS + 1))
-fi
-
-# docs/getting-started/kubernetes.md `helm upgrade --set ...image.tag=` examples
-# must reference the v-prefixed tag too (#1174)
-if ! grep -q "backend.image.tag=${TAG}" docs/getting-started/kubernetes.md; then
-  echo "  WARN: docs/getting-started/kubernetes.md does not reference backend.image.tag=${TAG}" >&2
-  ERRORS=$((ERRORS + 1))
-fi
-if ! grep -q "frontend.image.tag=${TAG}" docs/getting-started/kubernetes.md; then
-  echo "  WARN: docs/getting-started/kubernetes.md does not reference frontend.image.tag=${TAG}" >&2
   ERRORS=$((ERRORS + 1))
 fi
 
@@ -1648,7 +1629,7 @@ fi
 # out and its working tree edited), so `abort_release_branch` fully undoes
 # every rewrite this script made above — .env.example, frontend/package.json,
 # README.md, CHANGELOG.md, docs/index.md, docs/getting-started/installation.md,
-# docs/getting-started/kubernetes.md, helm/visiban/values.yaml,
+# helm/visiban/values.yaml,
 # helm/visiban/Chart.yaml, and any changelog.d/ fragments assemble-changelog.sh
 # deleted — via `git reset --hard`, back to `main`, release branch deleted.
 if [[ "$ERRORS" -gt 0 ]]; then
@@ -1666,7 +1647,7 @@ fi
 # and re-accumulate on main after the next pull.
 git add CHANGELOG.md .env.example docker-compose.prod.yml \
         frontend/package.json README.md docs/index.md docs/getting-started/installation.md \
-        docs/getting-started/kubernetes.md helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
+        helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
 # shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
 [ -z "$DOCS_CUT" ] || git add $DOCS_CUT
 git commit -m "chore: release ${TAG}"

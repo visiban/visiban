@@ -81,7 +81,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 
 Pass sensitive values via a gitignored `values.secret.yaml` file — **never via `--set`** (leaks to shell history and process lists) and **never committed to version control**.
 
-Write it next to where you run Helm and pass it with `-f`. The [Kubernetes quick start](../getting-started/kubernetes.md#2-create-a-secrets-file) generates one; `helm/visiban/values.secret.yaml.example` in the repository lists every secret key.
+Write it next to where you run Helm and pass it with `-f`. The [Kubernetes quick start](../getting-started/kubernetes.md#2-create-a-secrets-file) generates one; `helm/visiban/values.secret.yaml.example` in the repository lists the common secret keys.
 
 **Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](helm-operations.md#using-a-pre-existing-secret).
 
