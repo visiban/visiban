@@ -33,7 +33,7 @@ export function errorStatus(err: unknown): number | undefined {
   return (err as AxiosLikeError | null)?.response?.status;
 }
 
-/** Null when the header is missing, which it is cross-origin: it is not exposed by CORS. */
+/** Null when the header is missing, which it is cross-origin: it is not exposed by CORS (#3444). */
 function retryAfter(err: AxiosLikeError): number | null {
   const header = err.response?.headers?.["retry-after"];
   if (header === undefined || header === null || header === "") return null;

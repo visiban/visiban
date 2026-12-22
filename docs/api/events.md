@@ -320,10 +320,9 @@ Two consequences worth knowing:
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
   `site_admin` readers only, with no self-row exception, matching the WebSocket
   consumer (#1677). An unknown reader role strips it.
-- The lane-field thresholds (`threshold_lane_field_id` and its threshold words)
-  on swimlane rows are judged by the field's **current** admin-only flag (#2217):
-  once the field is admin-only, every non-admin reader gets the rows without
-  the thresholds; admins keep them.
+- On `swimlane_custom_field.created`, `.updated`, `.reordered` and `.bulk_updated` rows,
+  the five `threshold_*` keys of a field that is admin-only now (or deleted)
+  read as off for every reader below admin; admins keep them (#2217).
 - `custom_field_values` on `swimlane.created`, `swimlane.updated` and
   `swimlane.reordered` rows is re-filtered on every read against the board's
   **current** swimlane field definitions (#1677). A stored row keeps the values

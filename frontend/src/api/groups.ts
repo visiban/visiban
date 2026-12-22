@@ -218,7 +218,7 @@ export const getGroupExportEstimate = (id: number, signal?: AbortSignal) =>
     .get<GroupExportEstimate>(`/api/v1/groups/${id}/export/`, { params: { estimate: true }, signal })
     .then((r) => r.data);
 
-/** The `filename` of a Content-Disposition header; null when the browser may not read it (cross-origin). */
+/** The `filename` of a Content-Disposition header; null when the browser may not read it (cross-origin, #3444). */
 function dispositionFilename(header: unknown): string | null {
   const match = typeof header === "string" ? /filename="?([^";]+)"?/i.exec(header) : null;
   return match ? match[1].trim() : null;

@@ -782,3 +782,9 @@ export const CUSTOM_FIELD_TYPE_LABEL: Record<CustomFieldType, string> = {
   url: "URL",
   multi_select: "Multi-select",
 };
+
+/** The level a lane value has reached and its words (#2217); an invalid or empty value is never marked. */
+export function laneThreshold(definition: FieldDefinitionShape, value: string, valid: boolean, timeZone: string): { level: ThresholdLevel; phrase: string } {
+  const level = valid && value !== "" ? thresholdLevel(definition, value, new Date(), timeZone) : "none";
+  return { level, phrase: thresholdPhrase(definition, level) };
+}

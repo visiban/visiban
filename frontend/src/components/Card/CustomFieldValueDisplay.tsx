@@ -1,5 +1,5 @@
 import type { FieldDefinitionShape } from "../../types";
-import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, type ThresholdLevel } from "../../utils/customFieldValue";
+import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, laneThreshold } from "../../utils/customFieldValue";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
@@ -50,12 +50,6 @@ interface Props {
    * the closed one-line band keeps its clipped single line.
    */
   full?: boolean;
-}
-
-/** The level a lane value has reached and its words (#2217); an invalid or empty value is never marked. */
-function laneThreshold(definition: FieldDefinitionShape, value: string, valid: boolean, timeZone: string): { level: ThresholdLevel; phrase: string } {
-  const level = valid && value !== "" ? thresholdLevel(definition, value, new Date(), timeZone) : "none";
-  return { level, phrase: thresholdPhrase(definition, level) };
 }
 
 /**
