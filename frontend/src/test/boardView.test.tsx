@@ -217,6 +217,8 @@ vi.mock('../components/Card/CardDetail', async () => {
     },
   }
 })
+// Id the stubbed dialog's next "Confirm Add" creates; tests adding two distinct columns change it.
+let stubAddedColumnId = 99
 vi.mock('../components/Board/AddColumnModal', async () => {
   const { default: RealAddColumnModal } = await vi.importActual<typeof import('../components/Board/AddColumnModal')>('../components/Board/AddColumnModal')
   return {
@@ -224,7 +226,7 @@ vi.mock('../components/Board/AddColumnModal', async () => {
       if (renderRealColumnModals) return <RealAddColumnModal {...(props as unknown as React.ComponentProps<typeof RealAddColumnModal>)} />
       return (
         <div data-testid="add-column-modal">
-          <button onClick={() => props.onAdded({ id: 99, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
+          <button onClick={() => props.onAdded({ id: stubAddedColumnId, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
             Confirm Add
           </button>
         </div>
@@ -2619,6 +2621,7 @@ describe('BoardView', () => {
 
   // #3025 — a board with columns had no visible or keyboard way to add another one.
   describe('add-column entry points (#3025)', () => {
+    afterEach(() => { stubAddedColumnId = 99 })
     function setup(over: Record<string, unknown> = {}) {
       const base = makeBoard()
       const ctx = defaultContext({ board: makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 99, name: 'New Column', position: 2 }], ...over }) })
@@ -2692,6 +2695,14 @@ describe('BoardView', () => {
       await expectNoEntries()
     })
 
+    it('a tab other than Board offers neither entry', async () => {
+      setup()
+      mockSearchParams = new URLSearchParams('view=summary')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
     it('maintenance mode offers neither entry', async () => {
       setup()
       render(<BoardView currentUser={{ ...fakeUser, is_site_admin: false }} />, { wrapper: flagsWrapper({ maintenance_mode: true }) })
@@ -2730,6 +2741,36 @@ describe('BoardView', () => {
       // The dialog stays open ("Add and add another"): the next one goes after the one just added.
       expect((await confirm(ctx)).indexOf(99)).toBe(1)
       expect((await confirm(ctx)).filter((id) => id === 99)).toHaveLength(1)
+    })
+
+    // The context's board is static, so column 98 staying last is what a failed order save leaves behind.
+    it('the next insert follows the last one added when its order save failed (#3336)', async () => {
+      const base = makeBoard()
+      const [x, y] = base.columns
+      const a = { ...x, id: 98, name: 'A', position: 2 }
+      const ctx = setup({ columns: [x, y, a, { ...x, id: 99, name: 'B', position: 3 }] })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${x.name}` }))
+      stubAddedColumnId = 98
+      expect((await confirm(ctx))[0]).toBe(98)
+      stubAddedColumnId = 99
+      expect(await confirm(ctx)).toEqual([x.id, y.id, 98, 99])
+    })
+
+    it('the next insert follows the last one added after someone else adds a column (#3336)', async () => {
+      const base = makeBoard()
+      const [x, y] = base.columns
+      let ctx = setup({ columns: [x, y] })
+      const view = render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${y.name}` }))
+      stubAddedColumnId = 98
+      expect(await confirm(ctx)).toEqual([x.id, 98, y.id])
+      ctx = setup({ columns: [{ ...x, id: 50, name: 'Theirs' }, x, { ...x, id: 98, name: 'A' }, y] })
+      view.rerender(<BoardView {...defaultProps()} />)
+      stubAddedColumnId = 99
+      expect(await confirm(ctx)).toEqual([50, x.id, 98, 99, y.id])
     })
 
     it('at 600-639px (app scope phone only) draws the desktop board: no PhoneBoard, no phone header split, ⋮ a popover (#3253)', async () => {

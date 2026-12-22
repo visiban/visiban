@@ -214,7 +214,7 @@ To add a column:
 
 The **Add Column** dialog has two ways to finish <span class="vb-version" title="Added in 1.3">1.3+</span>: **Add Column** (or <kbd>Enter</kbd>) creates the column and closes the dialog; **Add and add another** creates it, clears the fields and leaves the dialog open with the cursor in **Name**, so you can set up a board's columns in one pass. Columns added that way after **Insert column left / right** land side by side in the order you enter them. Once one has been added, **Cancel** reads **Done**, since closing does not remove it.
 
-**Add column…** in Board actions, the command palette's **Add column…** / **Add swimlane…** and the dialogs they open are for board admins on the Board tab in Cards view, and are not offered while the site is in maintenance mode (except to site admins).
+**Add column…** in Board actions and the command palette's **Add column…** / **Add swimlane…** are for board admins on the Board tab in Cards view, and are not offered while the site is in maintenance mode (except to site admins).
 
 To add a swimlane (once the board has one; an empty board shows **+ Add swimlane** in its empty state):
 

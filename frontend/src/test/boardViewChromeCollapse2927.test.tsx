@@ -148,16 +148,12 @@ vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
     <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
   ),
 }))
-// A test double that stamps data-tooltip; `realTooltip.on` swaps in the real component for the focus test (#3041).
-const realTooltip = vi.hoisted(() => ({ on: false }))
-vi.mock('../components/Common/Tooltip', async () => {
-  const { default: RealTooltip } = await vi.importActual<typeof import('../components/Common/Tooltip')>('../components/Common/Tooltip')
-  return {
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
-    default: (props: { content: string; children: React.ReactElement<any>; disabled?: boolean }) =>
-      realTooltip.on ? <RealTooltip {...props} /> : React.cloneElement(props.children, { 'data-tooltip': props.content }),
-  }
-})
+// A test double that stamps data-tooltip.
+vi.mock('../components/Common/Tooltip', () => ({
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
+  default: (props: { content: string; children: React.ReactElement<any>; disabled?: boolean }) =>
+    React.cloneElement(props.children, { 'data-tooltip': props.content }),
+}))
 vi.mock('../components/Board/BulkActionToolbar', () => ({
   default: () => <div data-testid="bulk-toolbar" />,
 }))
