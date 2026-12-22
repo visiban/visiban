@@ -162,5 +162,6 @@ test.describe('narrow phone 320x568', () => {
     await createGroup(page, 'InfrastructurePlatformEngineering')
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
     await expectNotWidened(page, 320)
+    expect(await page.getByRole('dialog').getByRole('heading').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 })
