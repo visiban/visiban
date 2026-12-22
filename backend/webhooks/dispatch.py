@@ -701,7 +701,7 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
         result.failed += 1
         if pending != cursor and _advance(sub_id, token, cursor, pending):
             cursor = pending
-        _record_failure(sub_id, token, code, status, attempt_at, result)
+        _record_failure(sub_id, token, code, status, attempt_at, result, configured_at=sub.configured_at)
         return
     else:
         # Every fetched row handled. If the page was short, the subscription is
@@ -781,7 +781,14 @@ def _advance(sub_id, token, old_cursor, new_cursor, *, success_at=None, status=N
     )
 
 
-def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult):
+def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult, *, configured_at):
+    """Count a failed delivery against the configuration it was sent with.
+
+    A no-op when the row was reconfigured (``configured_at`` moved) while the
+    POST was in flight (#3351): the failure belongs to the old URL or secret.
+    The UPDATE holds the row lock until commit, so a reconfiguration cannot land
+    between counting the failure and turning the webhook off for it.
+    """
     sub = WebhookSubscription.objects.filter(pk=sub_id).first()
     if sub is None:
         return  # Deleted while the POST was in flight: nothing left to record.
@@ -789,29 +796,34 @@ def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult):
     failing_since = sub.failing_since or attempt_at
     limit = int(_setting("WEBHOOK_DISABLE_AFTER_FAILURES", 20))
     hours = float(_setting("WEBHOOK_DISABLE_AFTER_HOURS", 24))
-    WebhookSubscription.objects.filter(pk=sub_id, lease_token=token).update(
-        consecutive_failures=failures,
-        failing_since=failing_since,
-        last_attempt_at=attempt_at,
-        last_error_code=code,
-        last_status_code=status,
-        next_attempt_at=attempt_at + timedelta(seconds=backoff_seconds(failures)),
-    )
-    logger.info(
-        "webhook delivery failed: subscription_id=%s board_id=%s code=%s status=%s failures=%s",
-        sub_id,
-        sub.board_id,
-        code,
-        status,
-        failures,
-    )
-    if failures >= limit or attempt_at - failing_since >= timedelta(hours=hours):
-        if disable(sub_id, Reason.FAILURES, lease_token=token):
-            result.disabled += 1
-    elif failures == 1:
-        # Active → failing: once, not on every retry (#2057). A tab open
-        # during later retries refetches on focus.
-        live.publish_changed(sub_id, sub.board_id)
+    with transaction.atomic():
+        recorded = WebhookSubscription.objects.filter(
+            pk=sub_id, lease_token=token, configured_at=configured_at
+        ).update(
+            consecutive_failures=failures,
+            failing_since=failing_since,
+            last_attempt_at=attempt_at,
+            last_error_code=code,
+            last_status_code=status,
+            next_attempt_at=attempt_at + timedelta(seconds=backoff_seconds(failures)),
+        )
+        if not recorded:
+            return
+        logger.info(
+            "webhook delivery failed: subscription_id=%s board_id=%s code=%s status=%s failures=%s",
+            sub_id,
+            sub.board_id,
+            code,
+            status,
+            failures,
+        )
+        if failures >= limit or attempt_at - failing_since >= timedelta(hours=hours):
+            if disable(sub_id, Reason.FAILURES, lease_token=token):
+                result.disabled += 1
+        elif failures == 1:
+            # Active → failing: once, not on every retry (#2057). A tab open
+            # during later retries refetches on focus.
+            live.publish_changed(sub_id, sub.board_id)
 
 
 def dispatcher_status(*, now=None):

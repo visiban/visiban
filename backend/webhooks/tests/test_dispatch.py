@@ -5,6 +5,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -395,6 +396,37 @@ class FailureTests(DispatcherBase):
         self.assertEqual(self.sub.consecutive_failures, 0)
         self.assertIsNone(self.sub.failing_since)
         self.assertEqual(self.sub.last_error_code, "")
+
+    def test_failure_of_a_post_in_flight_across_a_reconfiguration_is_dropped(self):
+        # #3351: the POST went to the old URL, so neither the count nor the
+        # turn-off threshold applies to the new one.
+        self.event()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(consecutive_failures=19)
+
+        def reconfigure_then_fail(url, body, headers, **kwargs):
+            WebhookSubscription.objects.filter(pk=self.sub.pk).update(
+                configured_at=timezone.now(), consecutive_failures=0
+            )
+            return 500
+
+        with patch("visiban.egress.guarded_post", reconfigure_then_fail):
+            result = dispatch.run_once()
+        self.sub.refresh_from_db()
+        self.assertTrue(self.sub.enabled)
+        self.assertEqual((self.sub.consecutive_failures, self.sub.last_error_code), (0, ""))
+        self.assertIsNone(self.sub.next_attempt_at)
+        self.assertIsNone(self.sub.failing_since)
+        self.assertEqual(result.disabled, 0)
+        self.assertEqual(self.sub.cursor, 0)
+
+    def test_failure_without_a_configuration_stamp_records_nothing(self):
+        token = uuid.uuid4()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(lease_token=token)
+        dispatch._record_failure(
+            self.sub.pk, token, "http_error", 500, timezone.now(), dispatch.RunResult(), configured_at=None
+        )
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.consecutive_failures, 0)
 
     def test_backoff_progression_is_capped(self):
         with patch("webhooks.dispatch.secrets.SystemRandom") as rnd:

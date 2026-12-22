@@ -137,6 +137,8 @@ The `201` response is the subscription object plus `url` and `secret`, with `Cac
 
 Send only the keys you change. Changing `url` validates it again, makes the caller the owner (`configured_by`), and leaves the secret unchanged.
 
+*(1.3+)* A `PATCH` that includes `url`, even with the current value, also resets `consecutive_failures`, `failing_since`, the retry delay and the last error, so the next run sends to the new URL without waiting. A webhook that is turned off stays off (use `reenable`). A delivery already in flight to the old URL is not counted against the new one.
+
 ### `POST {id}/reenable/`
 
 Resets the failure state and makes the caller the owner. On a webhook that is already on it does the same (and ignores `resume_from`).
