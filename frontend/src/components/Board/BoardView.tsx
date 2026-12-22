@@ -80,6 +80,7 @@ import PhoneBoard from "./PhoneBoard";
 import { cellOrderOf } from "../../utils/phoneReorder";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CardItem from "../Card/CardItem";
+import { CARD_FACE_CLOCK_MS, CardFaceClockContext } from "../Card/cardFaceClock";
 import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
@@ -971,6 +972,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return () => window.removeEventListener(PRESET_COMMAND_EVENT, onPresetCommand);
   }, []);
   const gridOverlayNow = useOverlayClock(gridOverlay?.refreshMs);
+  // #3371: re-renders the board and every card face each quarter hour, so clock-derived text (todayStr, overdue) moves on a quiet board.
+  const cardFaceClock = useOverlayClock(CARD_FACE_CLOCK_MS, 60_000);
   const gridOverlayOptions = useMemo(
     () => listGridOverlays().map((o) => ({ value: o.id, label: o.label })),
     [],
@@ -5807,6 +5810,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
+    <CardFaceClockContext.Provider value={cardFaceClock}>
       {/* Toolbar (#2269, #3122, #3123): on a desktop board page Live, Activity and Board actions (`tierOneRight`) are
           portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
@@ -7025,6 +7029,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           </ModalWrapper>
         );
       })()}
+    </CardFaceClockContext.Provider>
     </RollupLoadingContext.Provider>
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>

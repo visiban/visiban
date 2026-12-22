@@ -43,7 +43,14 @@ vi.mock('../components/Board/BoardCell', async (orig) => {
   })
   return { ...mod, default: Counting }
 })
-const clearCells = () => { for (const k of Object.keys(cellRenders)) delete cellRenders[k] }
+// Each card face's own renders by card id (#3371). Counted inside the real CardItem, through a hook the face calls once
+// per render, so nothing stands in for the component or its memo. The drag overlay's copy counts too.
+const faceRenders = vi.hoisted(() => ({} as Record<string, number>))
+vi.mock('../utils/arrivalCue', async (orig) => {
+  const mod = await orig<typeof import('../utils/arrivalCue')>()
+  return { ...mod, useArrivalCue: (id: number) => { faceRenders[id] = (faceRenders[id] ?? 0) + 1; return mod.useArrivalCue(id) } }
+})
+const clearCells = () => { for (const r of [cellRenders, faceRenders]) for (const k of Object.keys(r)) delete r[k] }
 
 vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'default' }),
@@ -144,13 +151,14 @@ function context(board: BoardFull): BoardContextType {
   }
 }
 
+const app = () => (
+  <ToastProvider>
+    <BoardView currentUser={fakeUser} />
+  </ToastProvider>
+)
 function renderBoard() {
   mockBoardContextValue = context(makeBoard())
-  return render(
-    <ToastProvider>
-      <BoardView currentUser={fakeUser} />
-    </ToastProvider>,
-  )
+  return render(app())
 }
 
 // The mouse sensor starts after 5px; every later move changes the drag rect, so dnd-kit recomputes
@@ -235,5 +243,39 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
     const leaf = src.slice(src.indexOf('const DropRegistrar = memo('), src.indexOf('function SubColumnDrop('))
     expect(leaf).toMatch(/useDroppable\(\{ id, disabled \}\)/)
     expect(src).not.toMatch(/useDndContext\(|useDndMonitor\(/)
+  })
+})
+
+describe('BoardView re-renders only the card faces that changed (#3371, real BoardView and CardItem)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
+  beforeEach(() => {
+    steer.id = null
+    Element.prototype.scrollIntoView = vi.fn()
+    clearCells()
+  })
+  afterEach(() => { cleanup() })
+
+  it('selecting a card re-renders every cell but only that card', () => {
+    renderBoard()
+    expect(Object.keys(faceRenders)).toHaveLength(CARDS.length)
+    clearCells()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select card Card 1' }))
+    expect(Object.keys(cellRenders)).toHaveLength(80)
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(screen.getByRole('checkbox', { name: 'Select card Card 1' })).toBeChecked()
+  })
+
+  it('a refetch that brings the same cards back as new objects re-renders no card, and one changed card alone', () => {
+    const { rerender } = renderBoard()
+    const refetch = (change: Partial<Card> = {}) => {
+      clearCells()
+      const cards = structuredClone(CARDS).map((c) => (c.id === 2 ? { ...c, ...change } : c))
+      mockBoardContextValue = { ...mockBoardContextValue, board: { ...mockBoardContextValue.board!, cards } }
+      rerender(app())
+    }
+    refetch()
+    expect(faceRenders).toEqual({})
+    refetch({ title: 'Renamed' })
+    expect(Object.keys(faceRenders)).toEqual(['2'])
+    expect(screen.getByRole('checkbox', { name: 'Select card Renamed' })).toBeInTheDocument()
   })
 })
