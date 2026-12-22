@@ -1931,6 +1931,8 @@ class ExportJsonShapeTests(ExportBase):
                 # #1149, additive.
                 "blocked_at",
                 "blocked_reason",
+                # #1842, additive.
+                "blocked_until",
                 "blocks",
                 # #1102, additive.
                 "gates_passed",
