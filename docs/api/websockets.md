@@ -163,7 +163,7 @@ Since 1.3 each handshake refusal below reaches your client as the close code it 
 All server-to-client messages use the same envelope:
 
 ```json
-{ "event": "<event_type>", "data": { ... }, "event_id": 84213 }
+{ "event": "<event_type>", "data": {}, "event_id": 84213 }
 ```
 
 `event` is a dotted string identifying the event type. `data` is event-specific — see the table below.
