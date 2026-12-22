@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
@@ -13,12 +14,14 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.import_errors import ImportErrorCode
 from boards.models import Board
-from boards.services.json_limits import exceeds_json_limits
+from boards.services.json_limits import exceeds_json_limits, exceeds_text_limit
+from boards.services import board_archive, trello_import
 from boards.views import import_export
 
 IMPORT_URL = "/api/v1/boards/import/"
 CONTAINERS = import_export._IMPORT_MAX_JSON_CONTAINERS
 SEPARATORS = import_export._IMPORT_MAX_JSON_SEPARATORS
+TEXT_BYTES = import_export._IMPORT_MAX_JSON_TEXT_BYTES
 SAMPLES = Path(__file__).resolve().parents[1] / "sample_boards"
 
 
@@ -78,6 +81,53 @@ class ExceedsJsonLimitsTests(SimpleTestCase):
         self.assertGreater(checked, 5)
 
 
+class ExceedsTextLimitTests(SimpleTestCase):
+    def _assert_bound(self, raw, size):
+        """*size*: the decoded file plus its strings, each with its two quotes."""
+        self.assertFalse(exceeds_text_limit(raw, max_bytes=size))
+        self.assertTrue(exceeds_text_limit(raw, max_bytes=size - 1))
+
+    def test_widest_character_sets_the_size(self):
+        for char, width in (("x", 1), ("\u00e9", 1), ("\u2014", 2), ("\u6f22", 2), ("\U0001f600", 4)):
+            with self.subTest(char=char):
+                raw = json.dumps(["a" * 99 + char], ensure_ascii=False).encode()
+                self._assert_bound(raw, 104 * width + 102 * width)
+
+    def test_escaped_characters_widen_only_the_parsed_string(self):
+        for char, width in (("\u00e9", 1), ("\u2014", 2), ("\U0001f600", 4)):
+            with self.subTest(char=char):
+                raw = json.dumps(["a" * 99 + char]).encode()
+                units = len(char.encode("utf-16-le")) // 2
+                self._assert_bound(raw, len(raw) + (101 + units) * width)
+
+    def test_one_wide_string_does_not_widen_the_others(self):
+        raw = json.dumps(["\U0001f600", "a" * 1000], ensure_ascii=False).encode()
+        characters = len(raw.decode())
+        self._assert_bound(raw, characters * 4 + 3 * 4 + 1002)
+
+    def test_escaped_quotes_and_backslashes_are_counted(self):
+        raw = json.dumps(['"\\' * 50 + "\U0001f600"], ensure_ascii=False).encode()
+        self._assert_bound(raw, len(raw.decode()) * 4 + 103 * 4)
+
+    def test_default_json_upload_limit_is_never_refused_for_text(self):
+        # The widest case: every byte its own character, stored at 4 bytes,
+        # once decoded and once parsed.
+        self.assertLessEqual(settings.VISIBAN_IMPORT_MAX_SIZE * 8, TEXT_BYTES)
+
+    def test_archive_board_without_emoji_is_never_refused_for_text(self):
+        self.assertLessEqual(board_archive.ARCHIVE_BOARD_JSON_MAX_BYTES * 4, TEXT_BYTES)
+
+
+class TrelloImportJsonLimitTests(SimpleTestCase):
+    def test_too_many_values_refused_unparsed(self):
+        raw = b'{"lists": [], "cards": [], "x": [' + b"1," * trello_import.MAX_JSON_SEPARATORS + b"1]}"
+        with mock.patch.object(trello_import.json, "loads") as loads:
+            with self.assertRaises(trello_import.TrelloImportError) as caught:
+                trello_import.parse_trello_export(raw)
+        loads.assert_not_called()
+        self.assertEqual(caught.exception.code, ImportErrorCode.LIMIT_EXCEEDED)
+
+
 class NativeImportJsonLimitTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -121,6 +171,29 @@ class NativeImportJsonLimitTests(TestCase):
         for post in (self._post_json, self._post_zip):
             with self.subTest(route=post.__name__):
                 self._assert_refused_unparsed(post, raw)
+
+    def test_text_over_the_memory_limit_refused_on_both_routes(self):
+        plain = b'{"name": "x", "description": "' + b"a" * 20_000 + b'"}'
+        wide = plain.replace(b"aaaa", "\U0001f600".encode(), 1)
+        with mock.patch.object(import_export, "_IMPORT_MAX_JSON_TEXT_BYTES", 50_000):
+            for post in (self._post_json, self._post_zip):
+                with self.subTest(route=post.__name__):
+                    self._assert_refused_unparsed(post, wide)
+            # The same bytes without the emoji pass this check.
+            self.assertFalse(exceeds_text_limit(plain, max_bytes=50_000))
+
+    def test_board_with_emoji_imports_on_both_routes(self):
+        board = {
+            "name": "Emoji \U0001f600",
+            "columns": [{"name": "To Do", "position": 0}],
+            "swimlanes": [{"name": "Default", "position": 0}],
+            "labels": [],
+            "cards": [{"title": "Card \U0001f680", "column": "To Do", "swimlane": "Default"}],
+        }
+        for post in (self._post_json, self._post_zip):
+            with self.subTest(route=post.__name__):
+                response = post(json.dumps(board, ensure_ascii=False).encode())
+                self.assertEqual(response.status_code, 201, response.data)
 
     def test_text_full_of_punctuation_still_imports(self):
         board = {

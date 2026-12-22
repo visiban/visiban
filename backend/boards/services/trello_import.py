@@ -80,6 +80,10 @@ MAX_REFS_PER_CARD = 500  # idLabels / idMembers entries on one card
 # parsed object tree), i.e. about 250 MB at the 25 MB default.
 # A realistic 5000-card export stays well under this.
 MAX_JSON_CONTAINERS = 1_000_000
+# Upper bound on the commas between values, checked in the same place: a list of
+# plain values holds no containers. Trello writes a value every 15 bytes or more
+# (a key plus its value, or a 24-character id), so a 25 MB export stays under it.
+MAX_JSON_SEPARATORS = 2_000_000
 
 # Model field limits — imported strings are truncated to fit rather than
 # rejected, because Trello allows longer values than Visiban does.
@@ -327,9 +331,11 @@ def parse_trello_export(raw: bytes) -> TrelloExport:
     Strict on the type of every field the importer consumes; unknown fields
     are ignored because Trello's export format is undocumented and drifts.
     """
-    if exceeds_json_limits(raw, max_containers=MAX_JSON_CONTAINERS):
+    if exceeds_json_limits(
+        raw, max_containers=MAX_JSON_CONTAINERS, max_separators=MAX_JSON_SEPARATORS
+    ):
         raise TrelloImportError(
-            "The export contains too many objects to import. Split the board in Trello and import the parts.",
+            "The export contains too many objects or values to import. Split the board in Trello and import the parts.",
             code=ImportErrorCode.LIMIT_EXCEEDED,
         )
     try:

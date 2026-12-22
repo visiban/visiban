@@ -1836,6 +1836,7 @@ A JSON import also caps its child collections (#1507). The caps sit well above a
 | Rows written by the whole import (see below) | 50,000 |
 | JSON objects and arrays in the whole file, counted before it is parsed (since 1.3) | 500,000 |
 | Commas between JSON values in the whole file, counted before it is parsed (since 1.3) | 2,000,000 |
+| Memory for the file's text, estimated before it is parsed (since 1.3). A `.json` file within the 25 MB default limit never reaches it. A `board.json` in a `.zip` can, from about 50 MB, if it contains emoji | 256 MB |
 
 The whole-import limit caps every row the import inserts. It is counted from the file before anything is written, regardless of the import options, so no import writes more than 50,000 rows. It counts 3 for the board itself (the board, your membership, and its `board.created` event); one per column, swimlane, label, and custom field definition; one per swimlane custom field value; one per `members` entry when `import_members` is on; and, for each card, 1 for the card, 1 for its MR/PR link, one per custom field value, one per comment, movement, activity, and label name, two per checklist item (the item and its "checklist item added" entry), and 2 for the "label added" and "weight changed" entries the importer may add.
 
@@ -2161,7 +2162,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 | `file_too_large` | `400` native, `413` Trello | The file is over the size limit. |
 | `unsupported_format` | `400` | Native import only: neither a `.json` nor a `.csv` file. |
 | `invalid_file` | `400` | The file cannot be read as its format: not UTF-8, not valid JSON or CSV, an empty CSV, nested too deeply, or JSON that is not an export (not an object; for Trello, no `lists` and `cards`). |
-| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (since 1.3, JSON only) the JSON objects and arrays or the commas between values in the file (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
+| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (since 1.3, JSON only) the JSON objects and arrays, the commas between values or the memory for the text of the file (native); lists, cards, labels, members, actions, checklists, attachments, comments, a per-card list, or the JSON objects and arrays or the commas between values in the file (Trello). |
 | `invalid_options` | `400` | `options` (native) or `mapping` (Trello) is invalid. |
 | `invalid_name` | `400` | `name` is invalid (too long, a NUL character, or not a string). |
 | `invalid_mode` | `400` | Trello only: not exactly one of `?dry_run=true` and `?confirm=true`. |
@@ -2249,6 +2250,7 @@ Unmatched members are listed in the preview by their Trello name (from the uploa
 | Attachments (all cards) | 20,000 |
 | Label or member references on one card | 500 |
 | JSON objects and arrays in the file | 1,000,000 |
+| Commas between JSON values in the file (since 1.3) | 2,000,000 |
 
 **Rate limits**
 
