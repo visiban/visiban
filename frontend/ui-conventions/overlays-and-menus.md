@@ -239,6 +239,8 @@ When a destructive admin action has preconditions requiring data collection (e.g
 
 - **A control that unmounts when it reveals a form hands focus to the form's first field in the same commit, and back to the control on close (#2892).** In a non-modal panel (the card summary's "Move to…") focus would otherwise fall to `<body>`.
 - **A `triggerClassName` passed to `OverflowMenu` replaces its default classes, focus ring included (#2927).** Re-supply the whole `focus:outline-none focus:ring-2 focus:ring-primary-emphasis` set (never `focus-visible:`, which shows nothing after a pointer click in Firefox and Safari); `BoardChromeMenu` is the example.
+- **Hover tooltips are hoverable (#3385).** The shared `Tooltip` and `RoleInfoTooltip` never carry `pointer-events-none`: the pointer must be able to move into it (WCAG 1.4.13), so leaving the trigger or the box hides it after a 100ms grace that entering either cancels. Its trigger references it with `aria-describedby` while shown. Because a portal's events bubble through React ancestors, the box stops `click` and `pointerdown`. A loading skeleton's `animate-pulse` always carries `motion-reduce:animate-none` (or is written `motion-safe:animate-pulse`).
+- **Side panels on small screens (#3384).** A side panel that would leave its page unusable turns modal instead of squeezing it: `role="dialog"`, `aria-modal`, `useFocusTrap`, Escape and focus return. The movement detail is a full-screen sheet below `sm`; the Activity drawer gets a scrim below `lg`. From those widths up both stay non-modal (`complementary`). Check the panel's own boxes in Playwright: the app shell hides overflow, so a page `scrollWidth` check cannot fail.
 
 ## Onboarding tour (#3183)
 

@@ -7,6 +7,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { HistoryIcon } from "./toolbarIcons";
 import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import Avatar from "../Common/Avatar";
 import { ACTIVITY_FEED_LIMIT } from "./boardActivityHistory";
 import { buttonClasses } from "../Page/buttonClasses";
@@ -120,7 +121,12 @@ export default function BoardActivityDrawer({
   // #2274 — below `lg` the floating sheet would cover the whole board and
   // clip off-screen, so it becomes a full-height right edge panel instead.
   const isLarge = useIsLargeViewport();
-  // The drawer is non-modal, so Escape sits BELOW every control that opens over
+  // #3384: below `lg` it covers the board, so there it is modal (trap, scrim,
+  // focus back to the opener); from `lg` up it floats and stays non-modal.
+  const drawerRef = useRef<HTMLElement>(null);
+  // Opened from a menu item, the opener is gone by close time: fall back to the Activity button.
+  useFocusTrap(drawerRef, !isLarge, () => document.querySelector<HTMLElement>('button[aria-label="Activity"]'));
+  // Escape sits BELOW every control that opens over
   // or inside the board (dropdowns 25, View menu 26, inline fields 21, bulk
   // confirm 20) and above the movement-history slide-in (18). One registration
   // for both tabs; below `lg` it is also the only keyboard way out besides Ctrl+\.
@@ -215,7 +221,12 @@ export default function BoardActivityDrawer({
   const showHistoryError = historyStatus === "error" || (retrying && historyStatus === "loading");
 
   return (
+    <>
+    {!isLarge && <div data-testid="activity-scrim" aria-hidden="true" className="fixed inset-0 z-[39] bg-backdrop/60" onClick={onClose} />}
     <aside
+      ref={drawerRef}
+      role={isLarge ? undefined : "dialog"}
+      aria-modal={isLarge ? undefined : true}
       aria-label="Activity"
       data-testid="activity-drawer"
       // Phone (#2351): one descendant rule lifts the close button, tabs, filter popover and footer link to 44px.
@@ -372,9 +383,10 @@ export default function BoardActivityDrawer({
         className="flex-1 overflow-y-auto px-4 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
         tabIndex={0}
       >
-        {showHistoryError && (
-          <div data-testid="activity-history-error" className="flex items-center justify-between gap-2 py-2.5 border-b border-line text-xs">
-            <span className="text-danger">Couldn't load earlier activity</span>
+        {/* The alert stays mounted so a failure that arrives later is read (#2232). */}
+        <div data-testid={showHistoryError ? "activity-history-error" : undefined} className={showHistoryError ? "flex items-center justify-between gap-2 py-2.5 border-b border-line text-xs" : "sr-only"}>
+          <span role="alert" className="text-danger">{showHistoryError ? "Couldn't load earlier activity" : null}</span>
+          {showHistoryError && (
             <button
               type="button"
               aria-disabled={historyStatus === "loading"}
@@ -387,8 +399,8 @@ export default function BoardActivityDrawer({
             >
               {historyStatus === "loading" ? "Loading…" : "Retry"}
             </button>
-          </div>
-        )}
+          )}
+        </div>
         {windowSource === "auto" && timeWindow === "7d" && filtered.length > 0 && (
           <p data-testid="activity-window-widened" className="text-xs text-fg-muted pt-2.5">
             Nothing in the last 24 hours. Showing the last 7 days.
@@ -479,15 +491,17 @@ export default function BoardActivityDrawer({
         <button
           type="button"
           onClick={onOpenHistory}
-          aria-keyshortcuts="H"
+          // Below lg the drawer is modal and BoardView ignores single keys behind it, so H is not offered.
+          aria-keyshortcuts={isLarge ? "H" : undefined}
           className="inline-flex items-center gap-1.5 h-9 max-sm:h-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {HistoryIcon}
           Full history
-          <kbd aria-hidden="true" className="font-sans text-xs text-fg-muted">H</kbd>
+          {isLarge && <kbd aria-hidden="true" className="font-sans text-xs text-fg-muted">H</kbd>}
         </button>
         <span className="text-fg-muted">{formatShortcut({ mod: true, key: "\\" })} to close</span>
       </div>
     </aside>
+    </>
   );
 }

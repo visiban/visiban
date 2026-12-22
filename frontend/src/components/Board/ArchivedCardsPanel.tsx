@@ -317,11 +317,13 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
       {loading && (
         <div className="flex items-center justify-center py-8 text-fg-tertiary text-sm">Loading…</div>
       )}
-      {!loading && loadError && cards.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-12 gap-2">
-          <p className="text-danger text-sm">{loadError}</p>
-        </div>
-      )}
+      <div role="alert">
+        {!loading && loadError && cards.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-12 gap-2">
+            <p className="text-danger text-sm">{loadError}</p>
+          </div>
+        )}
+      </div>
       {!loading && !loadError && cards.length === 0 && (
         <div className="flex flex-col items-center justify-center py-12 gap-2">
           <span className="text-fg-faint text-2xl">📦</span>
@@ -373,9 +375,11 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
               {loadingMore ? "Loading…" : `Load more (${total - cards.length} remaining)`}
             </button>
           )}
-          {loadError && cards.length > 0 && (
-            <p className="text-danger text-xs text-center mt-2">{loadError}</p>
-          )}
+          <div role="alert">
+            {loadError && cards.length > 0 && (
+              <p className="text-danger text-xs text-center mt-2">{loadError}</p>
+            )}
+          </div>
         </>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useCallback, useMemo, useState, useRef } from "react";
 import { createGroup } from "../../api/groups";
 import type { Group } from "../../types";
@@ -45,6 +46,9 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   );
   const parent = parentId !== null ? byId.get(parentId) ?? null : null;
   const inputRef = useRef<HTMLInputElement>(null);
+  // A field is marked only when the message is about the name (#3381).
+  const [nameInvalid, setNameInvalid] = useState(false);
+  const [subgroupNameInvalid, setSubgroupNameInvalid] = useState(false);
 
   // --- Post-creation phase state ---
   const [subgroupName, setSubgroupName] = useState("");
@@ -56,6 +60,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
     if (!name.trim() || description.length > DESCRIPTION_MAX) return;
     setSaving(true);
     setError(null);
+    setNameInvalid(false);
     try {
       const group = await createGroup({
         name: name.trim(),
@@ -71,6 +76,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string; parent?: string[]; name?: string[] } } })?.response?.data;
       setError(detail?.detail ?? detail?.parent?.[0] ?? detail?.name?.[0] ?? "Failed to create group.");
+      setNameInvalid(Boolean(!detail?.detail && !detail?.parent?.[0] && detail?.name?.[0]));
     } finally {
       setSaving(false);
     }
@@ -80,6 +86,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
     if (!subgroupName.trim() || !createdGroup) return;
     setSubgroupSaving(true);
     setSubgroupError(null);
+    setSubgroupNameInvalid(false);
     try {
       const subgroup = await createGroup({
         name: subgroupName.trim(),
@@ -92,6 +99,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string; parent?: string[]; name?: string[] } } })?.response?.data;
       setSubgroupError(detail?.detail ?? detail?.parent?.[0] ?? detail?.name?.[0] ?? "Failed to create subgroup.");
+      setSubgroupNameInvalid(Boolean(!detail?.detail && !detail?.parent?.[0] && detail?.name?.[0]));
     } finally {
       setSubgroupSaving(false);
     }
@@ -152,6 +160,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                 ref={subgroupInputRef}
                 value={subgroupName}
                 onChange={(e) => { setSubgroupName(e.target.value); setSubgroupError(null); }}
+                {...errorFieldProps(subgroupNameInvalid ? subgroupError : null, "create-subgroup-error")}
                 onKeyDown={(e) => {
                   // void: handleAddSubgroup already catches its own rejection
                   // and surfaces it via subgroupError.
@@ -170,7 +179,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               </button>
             </div>
           </div>
-          <p className="text-xs h-4">
+          <p id="create-subgroup-error" role="alert" className="text-xs h-4">
             {subgroupError && <span className="text-danger">{subgroupError}</span>}
           </p>
           {createdSubgroups.length > 0 && (
@@ -226,6 +235,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             autoFocus
             value={name}
             onChange={(e) => { setName(e.target.value); setError(null); }}
+            {...errorFieldProps(nameInvalid ? error : null, "create-group-error")}
             onKeyDown={(e) => {
               // void: handleCreate already catches its own rejection and
               // surfaces it via `error`.
@@ -271,7 +281,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           </div>
         </div>
         {/* Live region stays mounted but takes no room until there is a message. */}
-        <p className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
+        <p id="create-group-error" className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
           {error && <span className="text-danger">{error}</span>}
         </p>
       </div>

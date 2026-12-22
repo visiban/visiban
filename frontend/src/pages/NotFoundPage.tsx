@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Layout/Navbar";
 import type { User } from "../types";
@@ -18,15 +19,11 @@ interface Props {
  * group shows UnavailablePage (#2041).
  */
 export default function NotFoundPage({ user, onLogout, onUserUpdated }: Props) {
+  useDocumentTitle("Page not found");
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    const previous = document.title;
-    document.title = "Page not found – Visiban";
     // Client-side navigation unmounts the focused link; announce the change.
     headingRef.current?.focus();
-    return () => {
-      document.title = previous;
-    };
   }, []);
 
   return (

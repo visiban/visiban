@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { errorFieldProps } from "../utils/fieldError";
 import { useParams, useNavigate } from "react-router-dom";
 import { confirmPasswordReset } from "../api/auth";
 import { Button, CenteredHeader, CenteredLayout, Field, RedirectCountdown, StatusCard, buttonClasses } from "../components/Page";
@@ -10,6 +11,8 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Which field the message is about; a generic failure marks none (#3381).
+  const [errorField, setErrorField] = useState<"password" | "confirm" | null>(null);
   const [success, setSuccess] = useState(false);
   const [tokenInvalid, setTokenInvalid] = useState(!uid || !token);
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -28,14 +31,17 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setErrorField(null);
 
     if (password.length < 12) {
       setError("Password must be at least 12 characters.");
+      setErrorField("password");
       return;
     }
     // eslint-disable-next-line security/detect-possible-timing-attacks -- client-side UI validation only, not a cryptographic comparison
     if (password !== confirm) { // nosemgrep
       setError("Passwords do not match.");
+      setErrorField("confirm");
       return;
     }
 
@@ -99,7 +105,7 @@ export default function ResetPasswordPage() {
               autoFocus
               hint="Must be at least 12 characters"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)} {...errorFieldProps(errorField === "password" ? error : null, "password-form-error")}
             />
             <Field
               id="rp-confirm"
@@ -108,9 +114,9 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               required
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={(e) => setConfirm(e.target.value)} {...errorFieldProps(errorField === "confirm" ? error : null, "password-form-error")}
             />
-            {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+            <p id="password-form-error" className={error ? "text-xs text-danger" : "sr-only"} role="alert">{error}</p>
             <button type="submit" disabled={submitting} className={buttonClasses("primary", { size: "lg", fullWidth: true })}>
               {submitting ? "Resetting…" : "Set new password"}
             </button>

@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useState, useMemo } from "react";
 import { chooseUsername } from "../../api/auth";
 import type { User } from "../../types";
@@ -82,6 +83,7 @@ export default function ForceRenameUsernameModal({ user, onChanged }: Props) {
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            {...errorFieldProps(error, "rename-username-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             placeholder="Pick a username"
             required
@@ -104,7 +106,7 @@ export default function ForceRenameUsernameModal({ user, onChanged }: Props) {
           </div>
         )}
 
-        <p className="text-xs h-4">
+        <p id="rename-username-error" role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
 

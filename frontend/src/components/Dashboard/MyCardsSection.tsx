@@ -169,7 +169,7 @@ export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY
       {loading && (
         <div role="status" data-testid="mycards-loading">
           <span className="sr-only">Loading your cards</span>
-          {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="mx-[18px] my-2 h-14 rounded-lg bg-surface-hover animate-pulse" />)}
+          {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="mx-[18px] my-2 h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
         </div>
       )}
 

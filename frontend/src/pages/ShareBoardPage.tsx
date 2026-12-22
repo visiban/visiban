@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useParams } from "react-router-dom";
 import { getPublicBoard } from "../api/boards";
 import type { BoardPublic, CardSections, PublicCard, PublicColumn, PublicComputedValue, PublicSwimlane, Label } from "../types";
@@ -329,6 +330,7 @@ export default function ShareBoardPage() {
   // A retry keeps the error view (and its focused button) up until the answer, because the loading skeleton
   // would take the button with it and shares nothing that could hold focus (#2575).
   const [retrying, setRetrying] = useState(false);
+  useDocumentTitle(!expired && !loadFailed && board ? board.name : "Shared board");
   const retried = useRef(false);
   const isPhone = useIsPhoneViewport();
 
