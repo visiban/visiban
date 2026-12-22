@@ -29,7 +29,7 @@ const ALLOWED: Record<string, [count: number, why: string]> = {
   "components/Layout/BoardSwitcher.tsx": [1, "removes the class from the phone sheet, adds no scroller"],
   "components/Board/ComputedValueListSection.tsx": [1, "phone-only modal panel, max-sm:fixed"],
   "pages/AdminPage.tsx": [1, "modal panel, max-sm:fixed where it scrolls"],
-  "components/Group/CreateGroupModal.tsx": [2, "inside a modal panel; the scrollers hold no sr-only or absolute content"],
+  "components/Group/CreateGroupModal.tsx": [2, "inside a modal panel; every sr-only or absolute child has its own positioned ancestor inside the scroller"],
 };
 
 const OVERFLOW = /(?<![\w-])((?:[\w[\]()-]+:)*)overflow-(?:y-)?(?:auto|scroll)(?![\w-])/g;

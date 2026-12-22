@@ -202,4 +202,22 @@ test.describe('page scroll containment (#3455)', () => {
     await page.emulateMedia({ media: 'print' })
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(2500)
   })
+
+  test('shared board with no columns, on a phone', async ({ page }) => {
+    const token = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b' // gitleaks:allow -- fake share token for a mocked route
+    await routeAuth(page)
+    await page.route(`**/api/share/${token}/`, (r) => r.fulfill(json({
+      uid: 'shareuid3455', name: 'Empty board', labels: [], computed_values: [], columns: [], swimlanes: [], cards: [],
+    })))
+    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT })
+    await page.goto(`/share/${token}`)
+    const summary = page.getByTestId('share-board-summary')
+    await expect(summary).toBeVisible()
+    expect(await overflow(page)).toEqual({ down: 0, across: 0 })
+    const box = (await summary.boundingBox())!
+    const header = (await page.locator('header').first().boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(WIDTHS[0])
+    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height)
+  })
 })
