@@ -50,6 +50,8 @@ from ..services.reassignment import (
     ALL_READERS_UNREDACTED,
     AccessSnapshot,
     cards_needing_reassignment,
+    flagged_assignees,
+    flagged_card_window,
 )
 from ._helpers import _refetched_card_data, board_access_q
 
@@ -186,11 +188,13 @@ class NeedsReassignmentListView(APIView):
             # group filter simply matches nothing.
             administered_boards(request.user, board_id=board_id)
         by_id = {b.pk: b for b in scope}
-        flagged = cards_needing_reassignment(scope, reader_roles=reader_roles_for(scope))
+        # Counted per (board, assignee) in SQL, then only this page's cards are
+        # read (#3358): the queue can span every assigned card on the instance.
+        flagged = flagged_assignees(scope, reader_roles=reader_roles_for(scope))
 
         counts = {}
         for row in flagged:
-            counts[row.board_id] = counts.get(row.board_id, 0) + 1
+            counts[row.board_id] = counts.get(row.board_id, 0) + row.cards
         facet = [
             {"id": pk, "name": by_id[pk].name, "count": n}
             for pk, n in sorted(counts.items(), key=lambda kv: by_id[kv[0]].name.lower())
@@ -199,24 +203,21 @@ class NeedsReassignmentListView(APIView):
             flagged = [r for r in flagged if r.board_id == board_id]
 
         start = (page - 1) * PAGE_SIZE
-        window = flagged[start:start + PAGE_SIZE]
-        titles = dict(
-            Card.objects.filter(pk__in=[r.card_id for r in window]).values_list("pk", "title")
-        )
-        users = User.objects.in_bulk({r.assignee_id for r in window})
+        window = flagged_card_window(flagged, start, PAGE_SIZE)
+        users = User.objects.in_bulk({r.assignee_id for r, _ in window})
         results = [
             {
-                "card": {"id": r.card_id, "title": titles.get(r.card_id, "")},
+                "card": {"id": r.card_id, "title": title},
                 "board": {"id": r.board_id, "name": by_id[r.board_id].name},
                 "assignee": BoardUserSerializer(users[r.assignee_id]).data,
                 "reason": r.reason,
             }
-            for r in window
+            for r, title in window
             if r.assignee_id in users
         ]
         return Response(
             {
-                "count": len(flagged),
+                "count": sum(r.cards for r in flagged),
                 "page": page,
                 "page_size": PAGE_SIZE,
                 "results": results,
