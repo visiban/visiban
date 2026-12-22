@@ -1151,8 +1151,10 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localho
 CORS_ALLOW_CREDENTIALS = True
 # Response headers a cross-origin client may read. Browsers hide non-safelisted
 # headers from cross-origin JS unless exposed; GET /boards/{id}/cards/ signals
-# its count and truncation in these (#1724).
-CORS_EXPOSE_HEADERS = ["X-Total-Count", "X-Truncated"]
+# its count and truncation in these (#1724), downloads name the file in
+# Content-Disposition, and throttled responses give the wait in Retry-After
+# (#3444).
+CORS_EXPOSE_HEADERS = ["X-Total-Count", "X-Truncated", "Content-Disposition", "Retry-After"]
 
 # Guard: refuse to start in production if CORS_ALLOWED_ORIGINS contains a
 # localhost or loopback origin. Developers sometimes leave the default env value
