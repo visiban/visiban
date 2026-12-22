@@ -101,7 +101,8 @@ class HistoryWriteTests(_Tree, TestCase):
         self.assertFalse(GroupHistoryEntry.objects.exists())
 
     def test_rows_are_deleted_with_the_group(self):
-        self.move(self.team, self.backend)
+        res = self.move(self.team, self.backend)
+        self.assertEqual(res.status_code, 200)
         self.team.delete()
         self.assertFalse(GroupHistoryEntry.objects.exists())
 
@@ -109,7 +110,8 @@ class HistoryWriteTests(_Tree, TestCase):
 class HistoryReadTests(_Tree, TestCase):
     def setUp(self):
         self.build()
-        self.move(self.team, self.backend)
+        res = self.move(self.team, self.backend)
+        self.assertEqual(res.status_code, 200)
 
     def test_admin_lists_rows_newest_first(self):
         m = GroupMembership.objects.get(group=self.team, user=self.member)

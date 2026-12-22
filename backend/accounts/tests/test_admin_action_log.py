@@ -115,10 +115,12 @@ class AdminApiAuditTests(AuditBaseTest):
         self.assertEqual(AdminActionLog.objects.count(), 0)
 
     def test_submitting_an_unchanged_message_writes_nothing(self):
-        self._patch_settings({"maintenance_message": "Same."})
+        res = self._patch_settings({"maintenance_message": "Same."})
+        self.assertEqual(res.status_code, 200)
         AdminActionLog.objects.all().delete()
 
-        self._patch_settings({"maintenance_message": "Same."})
+        res = self._patch_settings({"maintenance_message": "Same."})
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(AdminActionLog.objects.count(), 0)
 
     def test_combined_enable_and_message_writes_two_ordered_rows(self):
@@ -462,7 +464,8 @@ class ActionLogEndpointTests(AuditBaseTest):
 
     def test_log_is_readable_while_maintenance_mode_is_on(self):
         """The trail must be reachable during the incident it documents."""
-        self._patch_settings({"maintenance_mode": True})
+        res = self._patch_settings({"maintenance_mode": True})
+        self.assertEqual(res.status_code, 200)
         self.client.force_authenticate(self.admin)
         r = self.client.get(ACTION_LOG_URL)
         self.assertEqual(r.status_code, status.HTTP_200_OK)

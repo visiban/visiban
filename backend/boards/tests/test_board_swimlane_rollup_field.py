@@ -301,7 +301,8 @@ class BoardSwimlaneRollupFieldTests(TestCase):
         self.assertIsNone(args[2]["swimlane_rollup_field"])
 
     def test_public_share_payload_does_not_carry_it(self):
-        self._patch({"swimlane_rollup_field": self.amount.pk})
+        res = self._patch({"swimlane_rollup_field": self.amount.pk})
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertNotIn("swimlane_rollup_field", PublicBoardSerializer(self.board).data)
 

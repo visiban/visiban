@@ -312,8 +312,10 @@ class GroupStarUnstarTests(TestCase):
     def test_unstar_removes_favorite_from_db(self):
         """After DELETE star the GroupFavorite row must be gone."""
         self.client.force_authenticate(self.member)
-        self.client.post(self._star_url())
-        self.client.delete(self._star_url())
+        res = self.client.post(self._star_url())
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(self._star_url())
+        self.assertEqual(res.status_code, 204)
         self.assertFalse(
             GroupFavorite.objects.filter(user=self.member, group=self.group).exists()
         )
@@ -335,8 +337,10 @@ class GroupStarUnstarTests(TestCase):
     def test_unstar_is_starred_false_in_api(self):
         """After DELETE star, GET /groups/<id>/ must return is_starred=false."""
         self.client.force_authenticate(self.member)
-        self.client.post(self._star_url())
-        self.client.delete(self._star_url())
+        res = self.client.post(self._star_url())
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(self._star_url())
+        self.assertEqual(res.status_code, 204)
         r = self.client.get(self._detail_url())
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertFalse(r.json()["is_starred"])

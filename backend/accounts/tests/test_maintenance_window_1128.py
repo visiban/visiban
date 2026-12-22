@@ -457,9 +457,11 @@ class AuditTests(WindowBaseTest):
 
     def test_resubmitting_the_same_window_records_nothing(self):
         self.schedule()
-        self.patch_settings({"maintenance_scheduled_start_at": iso(START)})
+        res = self.patch_settings({"maintenance_scheduled_start_at": iso(START)})
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(self.actions(), [])
 
     def test_off_with_nothing_to_turn_off_records_nothing(self):
-        self.patch_settings({"maintenance_mode": False})
+        res = self.patch_settings({"maintenance_mode": False})
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(self.actions(), [])

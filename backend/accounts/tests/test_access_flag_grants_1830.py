@@ -377,7 +377,8 @@ class DjangoAdminAccessFlagTests(AccessFlagTestCase):
             User.objects.filter(pk=self.root.pk).update(is_superuser=False)
 
         with mock.patch.object(VisibanUserAdmin, "check_row_version", side_effect=demote_actor):
-            self._post(is_superuser="on")
+            res = self._post(is_superuser="on")
+            self.assertEqual(res.status_code, 403)
         self.target.refresh_from_db()
         self.assertFalse(self.target.is_superuser)
         self.assertFalse(self.target.can_access_all_content)

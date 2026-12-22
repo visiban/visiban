@@ -53,10 +53,11 @@ class PasswordResetRedirectTests(TestCase):
         user = User.objects.create_user(username="resetme2", email="r2@example.com", password="OldPass12345!")
         uid = user_pk_to_url_str(user)
         token = default_token_generator.make_token(user)
-        self.client.post(
+        res = self.client.post(
             f"/accounts/password/reset/key/{uid}-{token}/",
             {"password1": "BrandNew45678!", "password2": "BrandNew45678!"},
         )
+        self.assertEqual(res.status_code, 302)
         user.refresh_from_db()
         self.assertTrue(user.check_password("OldPass12345!"))
 

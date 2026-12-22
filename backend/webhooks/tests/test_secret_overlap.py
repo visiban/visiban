@@ -248,7 +248,8 @@ class ExpiryTests(OverlapBase):
         self.assertEqual(_values(rec.calls[1]), [_expected(r.data["secret"], rec.calls[1])])
 
     def test_another_runs_sweep_mid_run_does_not_abort_it(self):
-        self.rotate(overlap_seconds=DAY)
+        res = self.rotate(overlap_seconds=DAY)
+        self.assertEqual(res.status_code, 200)
         self.event()
         self.event()
         rec = Recorder()

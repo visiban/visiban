@@ -433,7 +433,8 @@ class BoardRestRegistrationTests(_BoardKind, _RestRegistrationTests, TestCase):
         # A sign-up that does not have to wait for verification may still
         # take a reserved invite over, so the preview keeps offering sign-up.
         _link, raw = self.make_invite()
-        self._register(INVITED, raw)
+        res = self._register(INVITED, raw)
+        self.assertEqual(res.status_code, 201)
         r = APIClient().get(self.join_url(raw))
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertTrue(r.json()["can_register"])

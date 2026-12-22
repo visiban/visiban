@@ -322,9 +322,10 @@ class SettingsToggleTests(_AutoBoardMixin, TestCase):
         self.assertEqual(self.board.computed_health_status, "on_track")
 
     def test_lane_pin_does_not_roll_up_with_auto_off(self):
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/boards/{self.board.pk}/swimlanes/{self.acme.pk}/", {"health_status": "off_track"}, format="json",
         )
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertIsNone(self.board.computed_health_status)
 

@@ -598,8 +598,10 @@ class HealthReviewCueTests(TestCase):
         self.assertIsNone(Group.objects.get(pk=self.child.pk).health_review_days)
 
     def test_navigation_only_group_withholds_review_fields(self):
-        self._patch(f"/api/v1/groups/{self.root.pk}/", {"health_review_days": 3})
-        self._post(f"/api/v1/groups/{self.root.pk}/", "at_risk")
+        res = self._patch(f"/api/v1/groups/{self.root.pk}/", {"health_review_days": 3})
+        self.assertEqual(res.status_code, 200)
+        res = self._post(f"/api/v1/groups/{self.root.pk}/", "at_risk")
+        self.assertEqual(res.status_code, 200)
         rows = {g["id"]: g for g in _client(self.sub_member).get("/api/v1/groups/").json()["results"]}
         self.assertTrue(rows[self.root.pk]["navigation_only"])
         self.assertIsNone(rows[self.root.pk]["health_review_days"])

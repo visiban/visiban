@@ -98,8 +98,10 @@ class EnableDisableShareTests(TestCase):
         self.assertIsNone(r.data["share_token"])
 
     def test_disable_share_clears_db_token(self):
-        self.admin_client.post(self._enable_url())
-        self.admin_client.delete(self._enable_url())
+        res = self.admin_client.post(self._enable_url())
+        self.assertEqual(res.status_code, 200)
+        res = self.admin_client.delete(self._enable_url())
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertIsNone(self.board.share_token)
 
@@ -426,7 +428,8 @@ class ShareTokenInBoardFullTests(TestCase):
         self.member_client.force_authenticate(self.member)
 
         # Enable sharing
-        self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
+        res = self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
+        self.assertEqual(res.status_code, 200)
 
     def test_admin_sees_share_token_in_full_response(self):
         r = self.admin_client.get(f"/api/v1/boards/{self.board.id}/full/")

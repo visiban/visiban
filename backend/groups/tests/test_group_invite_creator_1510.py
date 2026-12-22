@@ -181,10 +181,11 @@ class FlagClearRevokesLinksTests(TestCase):
         )
 
     def test_unrelated_patch_revokes_nothing(self):
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/admin/users/{self.user.pk}/",
             {"has_completed_tour": True}, format="json",
         )
+        self.assertEqual(res.status_code, 200)
         self.l1.refresh_from_db()
         self.assertTrue(self.l1.is_active)
 
@@ -285,7 +286,8 @@ class AdminDemotionRevokesLinksTests(TestCase):
     def test_demotion_leaves_consumed_single_use_link_alone(self):
         used, _ = GroupInviteLink.generate(self.group, self.creator, single_use=True)
         GroupInviteLink.objects.filter(pk=used.pk).update(used_at=timezone.now())
-        self.client.patch(self._member_url(), {"role": "member"}, format="json")
+        res = self.client.patch(self._member_url(), {"role": "member"}, format="json")
+        self.assertEqual(res.status_code, 200)
         used.refresh_from_db()
         self.assertTrue(used.is_active)
         self.assertEqual(used.status, "used")

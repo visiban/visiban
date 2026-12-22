@@ -477,6 +477,7 @@ class CardRelationIdorTests(_RelationTestBase):
 
     def test_rejection_does_not_leak_the_other_card_title(self):
         r = self._link(self.card_a, self.other_card)
+        self.assertEqual(r.status_code, 400)
         self.assertNotIn("Secret Card", json.dumps(r.data))
 
     def test_cannot_operate_on_a_card_from_another_board(self):
@@ -508,11 +509,13 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
     def test_blocking_card_is_not_itself_blocked(self):
         """Only the `to_card` end counts — direction is the whole point."""
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.assertEqual(self._card_face(self.card_a)["blocker_count"], 0)
 
     def test_relates_to_never_counts_as_a_blocker(self):
-        self._link(self.card_a, self.card_b, "relates_to")
+        res = self._link(self.card_a, self.card_b, "relates_to")
+        self.assertEqual(res.status_code, 201)
         self.assertEqual(self._card_face(self.card_b)["blocker_count"], 0)
 
     def test_multiple_blockers_counted(self):
@@ -522,7 +525,8 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
     def test_archived_blocker_does_not_count(self):
         """A card must not render as blocked by a card that is off the board."""
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.card_a.archived_at = timezone.now()
         self.card_a.save(update_fields=["archived_at"])
         self.assertEqual(self._card_face(self.card_b)["blocker_count"], 0)
@@ -554,7 +558,8 @@ class CardRelationBlockerCountTests(_RelationTestBase):
         self.assertEqual(by_id[self.card_a.id]["blocker_count"], 0)
 
     def test_blocker_count_present_on_the_cross_board_card_query(self):
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         r = self.client.get("/api/v1/cards/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertIn("blocker_count", r.data["results"][0])
@@ -562,17 +567,22 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
 class CardRelationCascadeTests(_RelationTestBase):
     def test_deleting_the_blocking_card_removes_the_relation(self):
-        self._link(self.card_a, self.card_b)
-        self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_a.id}/")
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_a.id}/")
+        self.assertEqual(res.status_code, 204)
         self.assertEqual(CardRelation.objects.count(), 0)
 
     def test_deleting_the_blocked_card_removes_the_relation(self):
-        self._link(self.card_a, self.card_b)
-        self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/")
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/")
+        self.assertEqual(res.status_code, 204)
         self.assertEqual(CardRelation.objects.count(), 0)
 
     def test_deleting_the_board_removes_relations(self):
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.board.delete()
         self.assertEqual(CardRelation.objects.count(), 0)
 
@@ -657,7 +667,8 @@ class CardRelationPeerBroadcastTests(_RelationTestBase):
         self.addCleanup(patch.stopall)
         # card_a blocks card_b.
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_b)
+            res = self._link(self.card_a, self.card_b)
+            self.assertEqual(res.status_code, 201)
         self.broadcast.reset_mock()
 
     def _payload_for(self, card_id):
