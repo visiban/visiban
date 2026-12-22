@@ -348,3 +348,5 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 ## Changed elsewhere (#3361)
 
 - A field another session changed while the user is typing in it keeps their text and says so. The notice offers a pointer and touch way to take the other value (title: a **Use theirs** button beside the status region; description: **Cancel**), never only a key.
+- A refused save undoes only the fields it sent (`undoRefusedPatch`), from the live card, and a title typed meanwhile stays in its field; never restore the whole pre-save card, which would write a teammate's values back.
+- Taking theirs ends the conflict: a later edit of the field shows no notice. Escape works the same from the field and from **Use theirs**, and never closes the card.

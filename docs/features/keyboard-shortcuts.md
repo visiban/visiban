@@ -292,7 +292,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 8. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 9. The card, card summary or Analytics drill-down.
 10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
-11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
+11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, notifications, account menu).
 12. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
 13. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
 14. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.

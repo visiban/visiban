@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useLiveCardFields } from '../components/Card/useLiveCardFields'
+import { undoRefusedPatch, useLiveCardFields } from '../components/Card/useLiveCardFields'
 import type { Card } from '../types'
 
 const card = (over: Partial<Card> = {}) =>
@@ -107,5 +107,24 @@ describe('useLiveCardFields pending saves and further fields (#3361)', () => {
     localCardRef.current = card({ external_ref: null })
     hook.rerender(v(2, { external_ref: { ...ref } }))
     expect(localCardRef.current.external_ref).toBeNull()
+  })
+})
+
+describe('undoRefusedPatch (#3361)', () => {
+  const live = card({ version: 2, title: 'Theirs', priority: 'low', due_date: '2026-02-01', labels: [], weight: 5 })
+
+  it('puts back only the sent fields that still show the refused value, from the live card', () => {
+    const local = card({ title: 'Theirs', priority: 'urgent', due_date: '2026-02-01', weight: 3 })
+    expect(undoRefusedPatch(local, live, { priority: 'urgent' })).toEqual({ priority: 'low' })
+  })
+
+  it('leaves a field that moved on since, and never the title', () => {
+    const local = card({ title: 'Mine', priority: 'high' })
+    expect(undoRefusedPatch(local, live, { priority: 'urgent', title: 'Mine' })).toEqual({})
+  })
+
+  it('maps assignee and label ids to the card fields', () => {
+    const local = card({ assignee: { id: 4 } as Card['assignee'], labels: [{ id: 9 }] as Card['labels'] })
+    expect(undoRefusedPatch(local, live, { assignee_id: 4, label_ids: [9] })).toEqual({ assignee: null, labels: [] })
   })
 })

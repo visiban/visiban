@@ -7,7 +7,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
 import CardDetail from '../components/Card/CardDetail'
-import type { Card, BoardFull, User } from '../types'
+import type { Card, BoardFull, Label, User } from '../types'
 
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's stage history on mount.
@@ -6126,5 +6126,187 @@ describe('CardDetail — another session edits the open card (#3361)', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(titleInput().value).toBe('Theirs')
     expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+})
+
+describe('CardDetail — a refused save undoes only what it sent (#3361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve({ ...makeCard(), ...patch }))
+  })
+  const titleInput = () => screen.getByLabelText('Card title') as HTMLInputElement
+  const priority = (name: string) => screen.getByRole('button', { name })
+  /** Holds the next PATCH open until the test settles it. */
+  const holdSave = () => {
+    let settle!: { resolve: (c: Card) => void; reject: (e: Error) => void }
+    mockUpdateCard.mockImplementationOnce(() => new Promise<Card>((resolve, reject) => { settle = { resolve, reject } }))
+    return {
+      refuse: () => act(async () => { settle.reject(new Error('refused')) }),
+      land: (c: Card) => act(async () => { settle.resolve(c) }),
+    }
+  }
+
+  it('keeps a title a teammate changed meanwhile, and a focus and blur does not write the old one back', async () => {
+    const save = holdSave()
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    fireEvent.click(priority('Urgent'))
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, title: 'Theirs' })} />)
+    await save.refuse()
+    expect(titleInput().value).toBe('Theirs')
+    expect(priority('Urgent')).toHaveAttribute('aria-pressed', 'false')
+    titleInput().focus()
+    fireEvent.blur(titleInput())
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a description a teammate changed meanwhile', async () => {
+    const save = holdSave()
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    fireEvent.click(priority('Urgent'))
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, description: 'Their text' })} />)
+    await save.refuse()
+    expect((screen.getByTestId('rich-text-editor') as HTMLTextAreaElement).defaultValue).toBe('Their text')
+    expect(priority('Urgent')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('takes the live value when the refused field itself changed meanwhile', async () => {
+    const save = holdSave()
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} card={makeCard({ priority: 'medium' })} />)
+    fireEvent.click(priority('Urgent'))
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, priority: 'low' })} />)
+    await save.refuse()
+    expect(priority('Low')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('catches up on labels and weight a teammate changed while the refused save was pending', async () => {
+    const save = holdSave()
+    const theirs = { id: 71, name: 'Theirs', color: '#112233' } as Label
+    const board = makeBoard({ labels: [theirs] })
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={makeCard({ labels: [] })} />)
+    fireEvent.click(priority('Urgent'))
+    rerender(<CardDetail {...props} board={board} card={makeCard({ version: 2, labels: [theirs], weight: 7 })} />)
+    await save.refuse()
+    mockUpdateCard.mockResolvedValue(makeCard({ version: 3, labels: [] }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Theirs' }).at(-1)!)
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2))
+    expect(mockUpdateCard).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { label_ids: [] })
+  })
+
+  it('a refused label toggle keeps a teammate title too', async () => {
+    const save = holdSave()
+    const label = { id: 71, name: 'Ours', color: '#112233' } as Label
+    const board = makeBoard({ labels: [label] })
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={makeCard({ labels: [] })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ours' }))
+    rerender(<CardDetail {...props} board={board} card={makeCard({ version: 2, title: 'Theirs', labels: [] })} />)
+    await save.refuse()
+    expect(titleInput().value).toBe('Theirs')
+  })
+
+  it('a refused title stays in its field and still says theirs would be replaced', async () => {
+    const save = holdSave()
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    titleInput().focus()
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, title: 'Theirs' })} />)
+    fireEvent.blur(titleInput())
+    await save.refuse()
+    expect(titleInput().value).toBe('Mine')
+    expect(screen.getByText(/Changed elsewhere to "Theirs"/)).toBeInTheDocument()
+  })
+
+  it('a title typed while another field is saving survives that save and is saved on blur', async () => {
+    const save = holdSave()
+    render(<CardDetail {...defaultProps()} />)
+    fireEvent.click(priority('Urgent'))
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    await save.land(makeCard({ version: 2, priority: 'urgent' }))
+    expect(titleInput().value).toBe('Mine')
+    fireEvent.blur(titleInput())
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { title: 'Mine' }))
+  })
+
+  it('a title typed further while its own save is pending survives, and a trimmed one takes the saved text', async () => {
+    const first = holdSave()
+    render(<CardDetail {...defaultProps()} />)
+    fireEvent.change(titleInput(), { target: { value: 'One ' } })
+    fireEvent.blur(titleInput())
+    fireEvent.change(titleInput(), { target: { value: 'One two ' } })
+    await first.land(makeCard({ version: 2, title: 'One' }))
+    expect(titleInput().value).toBe('One two ')
+    const second = holdSave()
+    fireEvent.blur(titleInput())
+    await second.land(makeCard({ version: 3, title: 'One two' }))
+    expect(titleInput().value).toBe('One two')
+  })
+})
+
+describe('CardDetail — the title conflict ends when theirs is taken (#3361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve({ ...makeCard(), ...patch }))
+  })
+  const titleInput = () => screen.getByLabelText('Card title') as HTMLInputElement
+  const conflict = () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    titleInput().focus()
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, title: 'Theirs' })} />)
+    return props
+  }
+
+  it.each([
+    ['"Use theirs"', () => fireEvent.click(screen.getByRole('button', { name: 'Use theirs' }))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])('typing again after %s shows no notice', (_name, take) => {
+    conflict()
+    take()
+    expect(titleInput().value).toBe('Theirs')
+    fireEvent.change(titleInput(), { target: { value: 'Theirs, edited' } })
+    expect(screen.queryByText(/Changed elsewhere to/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Use theirs' })).not.toBeInTheDocument()
+  })
+
+  it('Escape on "Use theirs" takes theirs and leaves the card open', () => {
+    const props = conflict()
+    act(() => screen.getByRole('button', { name: 'Use theirs' }).focus())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(titleInput().value).toBe('Theirs')
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+})
+
+describe('CardDetail — planned state follows the live card (#3361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve({ ...makeCard(), ...patch }))
+  })
+  const planned = { due_date: '2026-03-01', planned: true, needed_at_column: 34, needed_at_column_name: 'Won', planned_released_at: null }
+
+  it('follows a new Needed column and a release that do not bump the version', () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} card={makeCard(planned)} />)
+    expect(screen.getByTestId('due-planned-help')).toHaveTextContent('the parent reaches Won')
+    rerender(<CardDetail {...props} card={makeCard({ ...planned, needed_at_column: 35, needed_at_column_name: 'Live' })} />)
+    expect(screen.getByTestId('due-planned-help')).toHaveTextContent('the parent reaches Live')
+    rerender(<CardDetail {...props} card={makeCard({ ...planned, planned: false, needed_at_column: null, needed_at_column_name: null, planned_released_at: '2026-02-01T00:00:00Z' })} />)
+    expect(screen.queryByTestId('due-planned-help')).not.toBeInTheDocument()
+  })
+
+  it('keeps the planned state through a save, whose response does not carry it', async () => {
+    mockUpdateCard.mockResolvedValueOnce(makeCard({ version: 2, due_date: '2026-03-01', priority: 'urgent' }))
+    const props = defaultProps()
+    render(<CardDetail {...props} card={makeCard(planned)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Urgent' }))
+    await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
+    expect(screen.getByTestId('due-planned-help')).toHaveTextContent('the parent reaches Won')
   })
 })
