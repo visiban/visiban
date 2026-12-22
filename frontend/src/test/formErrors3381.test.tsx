@@ -122,10 +122,13 @@ describe('form errors are announced (#3381)', () => {
     const silent: string[] = []
     for (const path of sources(SRC)) {
       const rel = path.slice(SRC.length + 1)
-      silent.push(...silentErrors(rel, readFileSync(path, 'utf8')))
+      const text = readFileSync(path, 'utf8')
+      // Only a `text-danger` element can be reported, so skip parsing the rest.
+      if (text.includes('text-danger')) silent.push(...silentErrors(rel, text))
     }
     expect(silent).toEqual([])
-  })
+    // Parsing is CPU-bound and many times slower under coverage on a loaded runner.
+  }, 60_000)
 
   it.each([
     '<p><span className="text-danger">{error}</span></p>',
