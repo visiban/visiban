@@ -11,6 +11,8 @@ import { useNavDrawer } from "../../contexts/ShellNavContext";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { OPEN_DRAWER_ACCOUNT_EVENT } from "./shellNavModel";
 import { shouldIgnoreGlobalShortcut } from "../../utils/keyboard";
+import { buttonClasses } from "../Page/buttonClasses";
+import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { LogoTile, MenuIcon, SearchIcon } from "./shellIcons";
 
 interface BreadcrumbItem {
@@ -50,6 +52,12 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showBell, setShowBell] = useState(false);
+  // A failed fetch must never read as "No notifications" (#3380).
+  const [bellLoad, setBellLoad] = useState<"loading" | "error" | "ready">("loading");
+  const bellLoadGen = useRef(0);
+  const bellButtonRef = useRef<HTMLButtonElement>(null);
+  const bellPanelRef = useRef<HTMLDivElement>(null);
+  useDropdownEscape(showBell, () => setShowBell(false), bellButtonRef);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -82,10 +90,12 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     return () => clearInterval(interval);
   }, []);
 
-  const openBell = async () => {
-    setShowBell((v) => !v);
-    if (!showBell) {
-      const data = await listNotifications().catch(() => []);
+  const loadNotifications = async () => {
+    const gen = ++bellLoadGen.current;
+    setBellLoad("loading");
+    try {
+      const data = await listNotifications();
+      if (gen !== bellLoadGen.current) return;
       // #2081: the server leaves out (and marks read) rows whose board the
       // reader can no longer open, and annotates the rest `target_available:
       // true`, so it never emits `false` today. This client filter only guards
@@ -93,7 +103,21 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
       // tag. Only an explicit false hides: a server older than 1.3 omits the
       // field.
       setNotifications(data.filter((n) => n.target_available !== false));
+      setBellLoad("ready");
+    } catch {
+      if (gen === bellLoadGen.current) setBellLoad("error");
     }
+  };
+
+  const openBell = () => {
+    setShowBell((v) => !v);
+    if (!showBell) void loadNotifications();
+  };
+
+  const retryNotifications = () => {
+    // Retry unmounts while the request runs: keep focus inside the popover.
+    bellPanelRef.current?.focus();
+    void loadNotifications();
   };
 
   const handleMarkAll = async () => {
@@ -278,10 +302,19 @@ drawer && (
         </div>
   );
   const bell = (
-          <div ref={bellRef} className={`relative ${afterBreadcrumb ? "max-[599px]:static" : "max-sm:static"}`}>
+          <div
+            ref={bellRef}
+            // Tabbing out closes the popover (#3380). A null relatedTarget (a click on nothing focusable)
+            // is left to the outside-mousedown handler.
+            onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setShowBell(false); }}
+            className={`relative ${afterBreadcrumb ? "max-[599px]:static" : "max-sm:static"}`}
+          >
             <button
+              ref={bellButtonRef}
               type="button"
               onClick={openBell}
+              aria-haspopup="dialog"
+              aria-expanded={showBell}
               className={`relative text-fg-secondary hover:text-fg transition p-1 ${afterBreadcrumb ? "max-[599px]:inline-flex max-[599px]:items-center max-[599px]:justify-center max-[599px]:min-h-11 max-[599px]:min-w-11" : "max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11"} [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}
               aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
               title={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
@@ -298,7 +331,12 @@ drawer && (
             {/* Phones (#2333): anchored to the header, not the bell, so the panel spans the
                 header's width minus 1rem each side and opens just below it, whatever sits above. */}
             {showBell && (
-              <div className={`absolute right-0 top-8 w-80 ${afterBreadcrumb ? "min-[600px]:[@media(pointer:coarse)]:top-12 max-[599px]:top-full max-[599px]:mt-1 max-[599px]:inset-x-4 max-[599px]:w-auto" : "sm:[@media(pointer:coarse)]:top-12 max-sm:top-full max-sm:mt-1 max-sm:inset-x-4 max-sm:w-auto"} bg-surface rounded-lg shadow-xl border border-line-strong z-50`}>
+              <div
+                ref={bellPanelRef}
+                role="dialog"
+                aria-label="Notifications"
+                tabIndex={-1}
+                className={`focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis absolute right-0 top-8 w-80 ${afterBreadcrumb ? "min-[600px]:[@media(pointer:coarse)]:top-12 max-[599px]:top-full max-[599px]:mt-1 max-[599px]:inset-x-4 max-[599px]:w-auto" : "sm:[@media(pointer:coarse)]:top-12 max-sm:top-full max-sm:mt-1 max-sm:inset-x-4 max-sm:w-auto"} bg-surface rounded-lg shadow-xl border border-line-strong z-50`}>
                 <div className="flex items-center justify-between px-3 py-2">
                   <span className="text-xs font-semibold text-fg-secondary">Notifications</span>
                   {/* Hosted demo (#1193): mark-read is refused by the server
@@ -321,10 +359,25 @@ drawer && (
                   <div className="h-px bg-surface-active/50" />
                 </div>
                 <div className="max-h-80 overflow-y-auto">
-                  {notifications.length === 0 && (
-                    <p className="text-xs text-fg-tertiary text-center py-6">No notifications</p>
+                  <div role="status">
+                    {bellLoad === "loading" && notifications.length === 0 && (
+                      <p className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
+                    )}
+                    {bellLoad === "error" && (
+                      <p className="text-xs text-danger text-center pt-6 px-3">Couldn't load notifications.</p>
+                    )}
+                    {bellLoad === "ready" && notifications.length === 0 && (
+                      <p className="text-xs text-fg-tertiary text-center py-6">No notifications</p>
+                    )}
+                  </div>
+                  {bellLoad === "error" && (
+                    <div className="flex justify-center pt-2 pb-4">
+                      <button type="button" onClick={retryNotifications} className={buttonClasses("quiet")}>
+                        Retry
+                      </button>
+                    </div>
                   )}
-                  {notifications.map((n, i) => (
+                  {bellLoad !== "error" && notifications.map((n, i) => (
                     <React.Fragment key={n.id}>
                     {i > 0 && (
                       <div role="separator" className="mx-4">
