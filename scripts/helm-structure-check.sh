@@ -34,8 +34,8 @@
 # against the damaged chart (#2493); the undamaged-chart control runs them all.
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
-# is worse than none: the fixtures cover sections 1, 2, 3, 4, 6, 8, 9, 10, 11 (incl. 11d, 11e),
-# 12, 13, 15, 16, 17, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
+# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4b, 6, 8, 9, 10, 11 (incl. 11d, 11e),
+# 11b3, 12, 13, 15, 16, 17, 17c, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
 
@@ -416,6 +416,29 @@ check_env_contract() {
     fi
   done
   [ "$missing" -eq 0 ] && pass "all ${#REQUIRED_ENV[@]} required env vars are wired"
+}
+
+# ---------------------------------------------------------------------------
+# 4b. nginx passes an upstream https on to Django (#3347).
+# ---------------------------------------------------------------------------
+# nginx listens on plain HTTP, so `X-Forwarded-Proto $scheme` turned the TLS
+# ingress's https into http, and Django built http:// links and sent no HSTS.
+check_forwarded_proto() {
+  section "4b. nginx passes the ingress's X-Forwarded-Proto on (#3347)"
+
+  local conf map total mapped bad=0
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
+  map="$(awk '/^map \$http_x_forwarded_proto \$visiban_forwarded_proto/,/^}/' <<< "$conf")"
+  grep -qE '^[[:space:]]+default[[:space:]]+\$scheme;' <<< "$map" \
+    || { fail "the X-Forwarded-Proto map must fall back to \$scheme"; bad=1; }
+  grep -qE '^[[:space:]]+"~\*\^https \*\(,\|\$\)"[[:space:]]+https;' <<< "$map" \
+    || { fail "the X-Forwarded-Proto map must pass https through"; bad=1; }
+  total="$(grep -cE '^[[:space:]]*proxy_pass[[:space:]]' <<< "$conf" || true)"
+  mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
+  if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
+    fail "$mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "all $total proxied locations pass an upstream https on and fall back to nginx's own scheme"
 }
 
 # ---------------------------------------------------------------------------
@@ -1528,6 +1551,39 @@ check_valkey_maxmemory() {
 }
 
 # ---------------------------------------------------------------------------
+# 11b3. An unprotected bundled Valkey is called out in NOTES.txt (#3346).
+# ---------------------------------------------------------------------------
+# valkey.auth and networkPolicy both default to off so an upgrade changes
+# nothing, which leaves NOTES.txt as the only thing that tells the operator.
+check_valkey_unprotected_notes() {
+  section "11b3. NOTES.txt warns about an unprotected bundled Valkey (#3346)"
+
+  local label want notes bad=0 err
+  err="$(mktemp)"
+  # label|expected line (empty: no Valkey message at all)|helm flags
+  # RENDER_ARGS turns networkPolicy on, so the default is restated here.
+  local case flags
+  for case in \
+    "defaults|WARNING: The bundled Valkey is unprotected|--set networkPolicy.enabled=false" \
+    "networkPolicy only|NOTE: The bundled Valkey has no password|--set networkPolicy.enabled=true" \
+    "password only||--set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
+    "external Valkey||--set valkey.enabled=false --set externalRedis.url=redis://h:6379/0 --set externalRedis.cacheUrl=redis://h:6379/1"; do
+    label="${case%%|*}"; want="${case#*|}"; flags="${want#*|}"; want="${want%%|*}"
+    # shellcheck disable=SC2086
+    if ! notes="$(render_notes "$CHART_UNDER_TEST" $flags 2>"$err")"; then
+      fail "$label: NOTES.txt does not render: $(head -3 "$err" | tr '\n' ' ')"; bad=1; continue
+    fi
+    if [ -n "$want" ]; then
+      grep -qF "$want" <<< "$notes" || { fail "$label: NOTES.txt lacks '$want'"; bad=1; }
+    elif grep -qF 'The bundled Valkey' <<< "$notes"; then
+      fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
+    fi
+  done
+  rm -f "$err"
+  [ "$bad" -eq 0 ] && pass "NOTES.txt warns when the bundled Valkey has no password and no NetworkPolicy, notes the missing password with a NetworkPolicy, and is silent otherwise"
+}
+
+# ---------------------------------------------------------------------------
 # 11c. An external Valkey/Redis password stays in a Secret (#1361).
 # ---------------------------------------------------------------------------
 # The external-instance half of 11b. With valkey.enabled=false and
@@ -2401,6 +2457,25 @@ check_pat_refuse_legacy_tokens() {
 }
 
 # ---------------------------------------------------------------------------
+# 17c. SECURE_HSTS_SECONDS passes through only when set, 0 included (#3347).
+# ---------------------------------------------------------------------------
+check_secure_hsts_seconds() {
+  section "17c. SECURE_HSTS_SECONDS is absent when null and renders the set value, 0 included (#3347)"
+  local got bad=0 value
+  got="$(backend_env_value SECURE_HSTS_SECONDS)"
+  if [ -n "$got" ]; then
+    fail "SECURE_HSTS_SECONDS renders by default (null), expected absent: $got"; bad=1
+  fi
+  for value in 0 31536000; do
+    got="$(backend_env_value SECURE_HSTS_SECONDS --set "backend.settings.secureHstsSeconds=$value")"
+    if ! grep -qE "^deployment/backend=$value\$" <<< "$got" || grep -vqE "=$value\$" <<< "$got"; then
+      fail "backend.settings.secureHstsSeconds=$value: the backend container does not get SECURE_HSTS_SECONDS=$value: ${got:-<none>}"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "SECURE_HSTS_SECONDS is absent when backend.settings.secureHstsSeconds is null, and renders the set value, 0 included"
+}
+
+# ---------------------------------------------------------------------------
 # 18. The opt-in DB connection pool renders only when enabled (#1958).
 # ---------------------------------------------------------------------------
 check_db_pool() {
@@ -2608,6 +2683,7 @@ run_all_checks() {
   check_secret_rotation_reaches_migrate
   check_env_contract
   check_nginx_upstream
+  check_forwarded_proto
   check_spa_cache_policy
   check_frontend_security_headers
   check_frontend_image_headers
@@ -2620,6 +2696,7 @@ run_all_checks() {
   check_image_pins
   check_valkey_auth
   check_valkey_maxmemory
+  check_valkey_unprotected_notes
   check_external_redis_auth
   check_legacy_redis_alias
   check_email_password_wiring
@@ -2630,6 +2707,7 @@ run_all_checks() {
   check_num_proxies_default
   check_feature_flags
   check_pat_refuse_legacy_tokens
+  check_secure_hsts_seconds
   check_db_pool
   check_git_lens_max_pages
   check_git_lens_instance_fetch_budget
@@ -3012,6 +3090,10 @@ selftest_define_fixtures() {
     "env_contract demo_mode email_password_wiring|3 required env removed (#1038 blocker 3)|templates/_backend-env.tpl|/- name: EMAIL_BACKEND/,+1d"
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
+    "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
+    # 17c (#3347): a truthiness test drops 0, the value that turns the header off.
+    "secure_hsts_seconds|17c secureHstsSeconds 0 not rendered|templates/_backend-env.tpl|s/if not (kindIs \"invalid\" \$ctx.Values.backend.settings.secureHstsSeconds)/if \$ctx.Values.backend.settings.secureHstsSeconds/"
     "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "spa_cache_policy|SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"
@@ -3077,6 +3159,8 @@ selftest_define_fixtures() {
     "valkey_maxmemory|11b2 valkey maxmemory line not rendered|templates/valkey.yaml|s/^    maxmemory {{ . }}/    # maxmemory removed {{ . }}/"
     # 11b2 (#1130): the eviction policy stops rendering.
     "valkey_maxmemory|11b2 valkey maxmemory-policy line not rendered|templates/valkey.yaml|s/^    maxmemory-policy /    # policy-removed /"
+    # 11b3 (#3346): the warning about an unprotected Valkey disappears.
+    "valkey_unprotected_notes|11b3 unprotected Valkey warning removed|templates/NOTES.txt|s/WARNING: The bundled Valkey is unprotected/The bundled Valkey/"
     # 11b: the server starts without --requirepass while clients present one.
     "valkey_auth|11b valkey server started without requirepass|templates/valkey.yaml|s/ --requirepass \"\$REDISCLI_AUTH\"'/'/"
     # 11c (#1361): one backend container loses the external password env.

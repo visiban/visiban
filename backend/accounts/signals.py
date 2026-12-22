@@ -164,7 +164,11 @@ def _connect_user_signals():
 
     @receiver(post_save, sender=User, dispatch_uid="accounts.notify_previous_email", weak=False)
     def notify_previous_email(sender, instance, created=False, raw=False, **kwargs):
-        """Send the previous address a notice once an email change commits.
+        """Retire the previous address, and send it a notice once the change commits.
+
+        The address rows are brought in line first (#3343), whether or not
+        there was a previous address, and in the caller's transaction, so on
+        every route that has one they commit or roll back with the new email.
 
         Only an actual move to a different mailbox counts: a case-only
         re-spelling is the same address and sends nothing. Deferred with
@@ -173,11 +177,17 @@ def _connect_user_signals():
         """
         prior = getattr(instance, "_prior_email", None)
         instance._prior_email = None
-        if raw or created or not prior:
+        if raw or created or prior is None:
             return
         if prior.strip().lower() == (instance.email or "").strip().lower():
             return
-        from .email_change import send_previous_address_notice
+        from .email_change import (
+            reconcile_addresses_after_email_write,
+            send_previous_address_notice,
+        )
 
+        reconcile_addresses_after_email_write(instance, prior)
+        if not prior:
+            return
         user_id = instance.pk
         transaction.on_commit(lambda: send_previous_address_notice(user_id, prior))

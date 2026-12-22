@@ -13,6 +13,16 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# The scheme passed to Django (#3347). $scheme is always http here. When an
+# upstream proxy terminates TLS (UPSTREAM_TLS_PROXY=true in .env), init-prod.sh
+# replaces the placeholder with an entry that accepts https from that proxy's
+# X-Forwarded-Proto. Without it the header is ignored, because then any client
+# can set it.
+map $http_x_forwarded_proto $visiban_forwarded_proto {
+    default              $scheme;
+    # __UPSTREAM_TLS_PROXY__
+}
+
 # Cache policy for the SPA (#1633). Keyed on $uri, which nginx rewrites to
 # /index.html when try_files falls back, so SPA deep links (/boards/1) get
 # the same policy as /. Done with a map + one server-level add_header rather
@@ -113,7 +123,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_read_timeout 90s;
     }
 
@@ -127,7 +137,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_read_timeout 300s;
         proxy_request_buffering on;
     }
@@ -138,7 +148,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_read_timeout 90s;
     }
 
@@ -148,7 +158,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_read_timeout 90s;
     }
 
@@ -162,7 +172,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_set_header   Connection        "";
         proxy_buffering    off;
         proxy_cache        off;
@@ -178,7 +188,7 @@ server {
         proxy_set_header       Host              $host;
         proxy_set_header       X-Real-IP         $remote_addr;
         proxy_set_header       X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header       X-Forwarded-Proto $scheme;
+        proxy_set_header       X-Forwarded-Proto $visiban_forwarded_proto;
         proxy_read_timeout     86400s;
     }
 
@@ -196,12 +206,13 @@ server {
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
     }
 
     # Django-served static files
     location /static/ {
         proxy_pass http://backend:8000;
+        proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
     }
 
     # Attachment downloads — proxied through Django for authentication and
@@ -212,7 +223,7 @@ server {
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   X-Forwarded-Proto $visiban_forwarded_proto;
     }
 
     # Internal-only location used by X-Accel-Redirect responses from Django.

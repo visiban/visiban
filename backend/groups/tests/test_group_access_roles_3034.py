@@ -145,7 +145,9 @@ class RoleBelowInheritedAdminTests(_Tree):
         email = "alice3034@example.org"
         self.alice.email = email
         self.alice.save(update_fields=["email"])
-        address = EmailAddress.objects.create(user=self.alice, email=email, verified=True, primary=True)
+        # The save above added the row, unconfirmed (#3343).
+        address = EmailAddress.objects.get(user=self.alice, email=email, primary=True)
+        address.set_verified()
         link, _raw = generate_invite(
             GroupInviteLink, group=self.eng, created_by=self.owner, role=Role.VIEWER,
             expires_at=timezone.now() + timedelta(days=7), single_use=True,
