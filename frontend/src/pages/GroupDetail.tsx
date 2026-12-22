@@ -21,6 +21,7 @@ import {
 } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
 import UnavailablePage from "./UnavailablePage";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
 import type { HelpTopicKey } from "../help/topics";
 import InviteLinkPanel from "../components/Group/InviteLinkPanel";
@@ -223,6 +224,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // Named only once this group has loaded; UnavailablePage titles itself (#3382).
+  useDocumentTitle(unavailable ? null : group && String(group.id) === id ? group.name : "Group");
   // Incremented on an invite_link.revoked/created socket event so InviteLinkPanel
   // (which owns its own link state) refetches in real time (#1051).
   const [inviteReloadKey, setInviteReloadKey] = useState(0);

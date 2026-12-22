@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from "../components/Layout/Navbar";
@@ -97,11 +98,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   // the heading if its opener is already gone at close).
   const savedRef = useRef(false);
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Needs reassignment – Visiban";
-    return () => { document.title = previous; };
-  }, []);
+  useDocumentTitle("Needs reassignment");
 
   useEffect(() => {
     let live = true;

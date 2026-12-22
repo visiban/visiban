@@ -181,6 +181,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Sidebar and tab navigation** — Page sidebar section buttons carry the focus ring and `aria-current` on the active item. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Top chrome — two-row composition** — Keep the two-row chrome skeleton and its landmarks on every route; features land inside the rows. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Board navigation bar** — the board header row (Live, Activity, Board actions, #3122) and the measured toolbar row (give-way, #3123; tabs fold into `● Board ▾`, #2927): controls, menus and order. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Document titles (#3382)** — Every route names its tab with `useDocumentTitle`; private names only once loaded. → `frontend/ui-conventions/shell-and-navigation.md`
 - **One-time "Moved here" notes (#3127)** — `NoticeKey`s decided by `useFirstMeetMessage` (one first-meet message per visit), attached to its trigger, `role="status"`, never takes focus, copy names only the person's own menu items. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Avatar chips** — Avatar chip shape, size and deterministic per-user palette color. → `frontend/ui-conventions/shell-and-navigation.md`
 - **User menu (top-chrome)** — `UserMenu` is the single entry point for account-scoped actions. → `frontend/ui-conventions/shell-and-navigation.md`
