@@ -27,7 +27,7 @@ In a second terminal, in the same folder, read the one-time admin password:
 docker compose exec backend cat /tmp/visiban_admin_password
 ```
 
-Open `http://localhost:5173`. Enter `admin` and that password, then click **Sign in**. On the **Change your password** screen, choose a new password of at least 12 characters and click **Set new password**.
+Open `http://localhost:5173`. Enter `admin` and that password, then click **Sign in**. On the **Change your password** screen, enter the password from above as **Temporary password**, type a new one of at least 12 characters in **New password** and **Confirm new password**, and click **Set new password**.
 
 No password file? See [First boot](first-boot.md#no-password-file-reset-the-password).
 
