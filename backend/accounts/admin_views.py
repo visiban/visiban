@@ -1,7 +1,7 @@
 """Admin API views — all endpoints gated by IsSiteAdmin."""
 import logging
 from typing import NamedTuple
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
@@ -134,6 +134,7 @@ class SiteSettingSerializer(drf_serializers.Serializer):
     # A maintenance window planned in advance (#1128). null means no window. Turning
     # maintenance_mode off clears both.
     maintenance_scheduled_start_at = drf_serializers.DateTimeField(
+        default_timezone=dt_timezone.utc,
         required=False,
         allow_null=True,
         help_text=(
@@ -142,6 +143,7 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         ),
     )
     maintenance_expected_end_at = drf_serializers.DateTimeField(
+        default_timezone=dt_timezone.utc,
         required=False,
         allow_null=True,
         help_text=(

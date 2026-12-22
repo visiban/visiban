@@ -38,8 +38,8 @@ Set a start time under **Site admin → General → Maintenance → Schedule**, 
 
 | Control | Effect |
 |---|---|
-| **Start** | When writes stop. It must be in the future. |
-| **Expected end (optional)** | An estimate shown to people. It must be after the start. |
+| **Start** | When writes stop. It must be in the future and within 366 days. |
+| **Expected end (optional)** | An estimate shown to people. It must be after the start and within 366 days. |
 | **Schedule** | Saves the window. |
 | **Cancel schedule** | Removes a window that is set. |
 
@@ -52,7 +52,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 
 **How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
 
-**Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes.
+**Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes. Finish the rolling upgrade first: a change saved on a 1.2 pod can also take up to 60 seconds to reach 1.3 pods.
 
 ### What people see before it starts
 

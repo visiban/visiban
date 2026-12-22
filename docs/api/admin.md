@@ -55,7 +55,7 @@ Return the current instance-wide settings.
 | `uploads_enabled` | boolean | When `false`, attachment uploads are blocked for all users |
 | `maintenance_mode` | boolean | When `true`, non-admin write requests are rejected with `503`. Defaults to `false`. Since 1.3 it is also `true` while a scheduled window is active. Setting it to `false` cancels a scheduled window, active or future. Added in 1.2. |
 | `maintenance_message` | string | Plain-text notice shown while maintenance mode is active. Max 1000 characters. Blank means "use the built-in default". Added in 1.2. |
-| `maintenance_scheduled_start_at` | string\|null | *(1.3+, #1128)* ISO 8601 time at which maintenance begins by itself. A new value must be in the future. `null` (the default) means no window; sending `null` also clears `maintenance_expected_end_at`. See [Scheduled window](#scheduled-window). |
+| `maintenance_scheduled_start_at` | string\|null | *(1.3+, #1128)* ISO 8601 time at which maintenance begins by itself. A new value must be in the future and within 366 days. A value without an offset is read as UTC. `null` (the default) means no window; sending `null` also clears `maintenance_expected_end_at`. See [Scheduled window](#scheduled-window). |
 | `maintenance_expected_end_at` | string\|null | *(1.3+, #1128)* ISO 8601 estimate of when the window is over, shown to people. It never turns maintenance off. Needs a start and must be after it. |
 | `pat_max_lifetime_days` | integer\|null | *(1.3+, #1572)* Maximum lifetime of a new personal access token, in days (1-365). When set, [token creation](authentication.md#post-apiv1authtokens) requires an `expires_at` on or before the UTC date this many days from now. `null` (the default) means no site maximum. Existing tokens are not affected. |
 | `pat_default_lifetime_days` | integer\|null | *(1.3+, #1572)* Expiry the token form pre-fills, in days from today (1-365). Must not be greater than `pat_max_lifetime_days` when both are set. `null` (the default) pre-fills nothing. The API does not apply it to a create that omits `expires_at`. |
@@ -556,8 +556,8 @@ These requests return `400`, keyed by the field:
 
 | Request | Field |
 |---|---|
-| A new start that is not in the future | `maintenance_scheduled_start_at` |
-| An expected end with no start, or not after the start | `maintenance_expected_end_at` |
+| A new start that is not in the future, or more than 366 days out | `maintenance_scheduled_start_at` |
+| An expected end with no start, not after the start, or more than 366 days out | `maintenance_expected_end_at` |
 | `maintenance_mode: false` together with a date | `maintenance_mode` |
 
 The state is stored on the `SiteSetting` singleton, so it survives a restart, and the cache is

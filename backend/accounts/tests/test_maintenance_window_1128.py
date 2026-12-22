@@ -74,6 +74,10 @@ class PureFunctionTests(SimpleTestCase):
         self.assertEqual(errors(NOW, None), ["maintenance_scheduled_start_at"])
         self.assertEqual(errors(None, END), ["maintenance_expected_end_at"])
         self.assertEqual(errors(START, START), ["maintenance_expected_end_at"])
+        far = NOW + timedelta(days=367)
+        self.assertEqual(errors(far, None), ["maintenance_scheduled_start_at"])
+        self.assertEqual(errors(START, far), ["maintenance_expected_end_at"])
+        self.assertEqual(errors(NOW + timedelta(days=366), None), [])
         # A start that is not new may have passed.
         self.assertEqual(errors(NOW - SECOND, END, previous=NOW - SECOND), [])
 
@@ -238,6 +242,14 @@ class AdminApiTests(WindowBaseTest):
                 {"maintenance_scheduled_start_at": iso(START), "maintenance_expected_end_at": iso(NOW)},
                 "maintenance_expected_end_at",
             ),
+            "start years away": (
+                {"maintenance_scheduled_start_at": iso(NOW + timedelta(days=4000))},
+                "maintenance_scheduled_start_at",
+            ),
+            "end years away": (
+                {"maintenance_scheduled_start_at": iso(START), "maintenance_expected_end_at": iso(NOW + timedelta(days=4000))},
+                "maintenance_expected_end_at",
+            ),
             "off with dates": (
                 {"maintenance_mode": False, "maintenance_scheduled_start_at": iso(START)},
                 "maintenance_mode",
@@ -250,6 +262,12 @@ class AdminApiTests(WindowBaseTest):
                 self.assertIn(field, r.json())
                 self.assert_cleared()
         self.assertEqual(self.actions(), [])
+
+    def test_a_naive_datetime_is_read_as_utc(self):
+        naive = (START).replace(tzinfo=None).isoformat()
+        r = self.patch_settings({"maintenance_scheduled_start_at": naive})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(SiteSetting.get().maintenance_scheduled_start_at, START)
 
     def test_new_start_is_checked_against_the_stored_end(self):
         self.schedule()
@@ -362,6 +380,8 @@ class DjangoAdminTests(WindowBaseTest):
     def test_bad_dates_are_form_errors(self):
         for kwargs in (
             {"start": NOW}, {"end": END}, {"start": START, "end": START},
+            {"start": NOW + timedelta(days=4000)},
+            {"start": START, "end": NOW + timedelta(days=4000)},
         ):
             with self.subTest(kwargs):
                 self.assertEqual(self.submit(**kwargs).status_code, 200)

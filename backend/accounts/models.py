@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import secrets
+from datetime import timedelta
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.hashers import acheck_password, check_password
@@ -216,6 +217,10 @@ def maintenance_active(mode, start, now) -> bool:
     return bool(mode) or (start is not None and start <= now)
 
 
+MAINTENANCE_MAX_DAYS_AHEAD = 366
+MAINTENANCE_TOO_FAR_MESSAGE = "Date must be within 366 days from now."
+
+
 def maintenance_window_errors(start, end, *, previous_start, now) -> dict:
     """Field errors for a window that would be stored, empty when it is valid (#1128).
 
@@ -223,12 +228,19 @@ def maintenance_window_errors(start, end, *, previous_start, now) -> dict:
     be in the future, so the expected end of a window already under way can still be
     changed. Shared by the admin API and the Django admin form.
     """
+    # Upper bound: the dates are public before the window starts, and an absurd year
+    # would also overflow date math downstream. A year out is far beyond any real plan.
+    limit = now + timedelta(days=MAINTENANCE_MAX_DAYS_AHEAD)
     if start is not None and start != previous_start and start <= now:
         return {"maintenance_scheduled_start_at": "Start must be in the future."}
+    if start is not None and start != previous_start and start > limit:
+        return {"maintenance_scheduled_start_at": MAINTENANCE_TOO_FAR_MESSAGE}
     if end is not None and start is None:
         return {"maintenance_expected_end_at": "An expected end needs a scheduled start."}
     if end is not None and end <= start:
         return {"maintenance_expected_end_at": "End must be after the start."}
+    if end is not None and end > limit:
+        return {"maintenance_expected_end_at": MAINTENANCE_TOO_FAR_MESSAGE}
     return {}
 
 
