@@ -1,6 +1,6 @@
 <a id="scaling"></a>
 
-# Scale a single server first, then in eight steps
+# Scale a single server first, then in seven steps
 
 Visiban runs comfortably on one server for most teams. Below: the practical ceilings on a single server, and what to change — and when — as load grows.
 
@@ -14,16 +14,15 @@ Scale in this order. Each step resolves the typical bottleneck before it bites.
 
 | Step | When | What to do |
 |---|---|---|
-| **1. Tune workers** | p95 REST > 300 ms | Increase daphne/uvicorn worker count |
-| **2. Vertical scale** | CPU > 70% sustained | Larger instance (vCPU + RAM) |
-| **3. Share attachment storage** | Before step 4 | Give every backend replica the same attachment files |
-| **4. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
-| **5. Add backend replicas** | After steps 3–4 | `backendReplicaCount: 2+` in Helm |
-| **6. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |
-| **7. Valkey HA** | Valkey CPU > 60% or availability SLA | Managed HA endpoint via `externalRedis` |
-| **8. CDN for static** | Multi-region users or high static asset CPU | CloudFront / R2 / Fastly |
+| **1. Vertical scale** | p95 REST > 300 ms, or CPU > 70% sustained | Larger instance (vCPU + RAM) |
+| **2. Share attachment storage** | Before adding replicas | Give every backend replica the same attachment files |
+| **3. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
+| **4. Add backend replicas** | After steps 2–3 | `backendReplicaCount: 2+` in Helm |
+| **5. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |
+| **6. Valkey HA** | Valkey CPU > 60% or availability SLA | Managed HA endpoint via `externalRedis` |
+| **7. CDN for static** | Multi-region users or high static asset traffic | CloudFront / R2 / Fastly |
 
-Steps 1–2 are operational changes with no code. Steps 3–8 need configuration changes and, for step 6, a small code change to route queries.
+Step 1 is an operational change with no code. Steps 2–7 need configuration changes and, for step 5, a small code change to route queries.
 
 !!! note "Managed hosting"
     Managed Visiban hosting (multi-tenant, globally distributed) is an enterprise feature. This page covers self-hosted deployments: one team or organization running its own instance. The architecture is the same; the operational responsibility is yours.
@@ -51,7 +50,7 @@ Internet → Nginx → daphne (ASGI) → PostgreSQL
 | Cards (total across all boards) | < 500 000 | > 2 000 000 |
 | Attachment storage | < 100 GB | Disk-dependent |
 
-A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single-server bottleneck is almost always **concurrent REST requests** (synchronous daphne workers), not memory or the database.
+A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single-server bottleneck is almost always **concurrent REST requests** (synchronous Django views in one daphne process), not memory or the database.
 
 ---
 
@@ -65,20 +64,7 @@ Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets 
 
 **What limits it:** the synchronous REST views. Under high concurrent HTTP load, requests queue behind each other. Symptom: rising p95 latency on the card list and board endpoints before the database shows any stress.
 
-**How to tune before scaling out:**
-
-```bash
-# Increase daphne worker count in docker-compose.yml or Helm values
-command: daphne -b 0.0.0.0 -p 8000 --verbosity 1 -u /tmp/daphne.sock visiban.asgi:application
-```
-
-For production, run daphne behind Nginx and increase `--workers` or switch to `uvicorn` with multiple workers:
-
-```
-uvicorn visiban.asgi:application --workers 8 --host 0.0.0.0 --port 8000
-```
-
-A good starting point: `(2 × vCPU) + 1` workers.
+**Daphne has no worker setting.** Each backend container runs one `daphne` process, and `daphne` has no `--workers` option. For more REST capacity, give the server more resources or add backend replicas.
 
 **How to scale out (horizontal):** run multiple backend replicas behind a load balancer. Before you do:
 
@@ -214,22 +200,14 @@ minio:
 
 ### Static assets (Nginx / CDN)
 
-WhiteNoise serves static assets (the compiled React frontend, fonts, icons) from the Django/daphne process, from memory and pre-compressed. That suits single-server deployments.
+**Nginx serves the compiled React app,** not daphne: from `/usr/share/nginx/html`, in the Compose `nginx` container or the Helm frontend pods. WhiteNoise covers only Django's own static files (such as the Django admin's), which nginx proxies to the backend under `/static/`.
 
-**For multi-region or high-traffic deployments**, offload static assets to a CDN:
+**For multi-region or high-traffic deployments,** put a CDN in front of the site and let it cache the frontend build:
 
-1. Run `python manage.py collectstatic` to collect assets to `STATIC_ROOT`
-2. Upload `STATIC_ROOT` to a CDN bucket (S3 + CloudFront, R2 + Cloudflare, etc.)
-3. Set `STATIC_URL` to the CDN base URL
+- Cache the content-hashed files under `/assets/`. Nginx sends them as `immutable`.
+- Don't cache `index.html` beyond revalidation, and pass the `Cache-Control` headers through unchanged. See [Frontend caching](../administration/upgrade.md#frontend-caching-and-a-blank-page-after-a-deploy).
 
-```python
-STATIC_URL = "https://cdn.example.com/static/"
-STORAGES["staticfiles"]["BACKEND"] = "storages.backends.s3boto3.S3StaticStorage"
-```
-
-Disable WhiteNoise once the CDN is serving static files.
-
-**When to act:** when static requests are a measurable share of backend CPU, or users in several regions need faster initial page loads. Not required for single-region deployments.
+**When to act:** when users in several regions need faster initial page loads, or static traffic is a measurable share of the server's load. Not required for single-region deployments.
 
 ---
 

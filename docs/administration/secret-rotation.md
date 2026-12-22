@@ -279,6 +279,11 @@ ssh -L 8080:127.0.0.1:443 user@yourserver
 
 Then visit `https://localhost:8080/admin/` in your browser.
 
+!!! warning "On Docker Compose the tunnel can end in a 403"
+    nginx runs in a container, so it can see a connection made to the host's loopback address as coming from the Docker network's gateway (for example `172.18.0.1`), which the `/admin/` allowlist doesn't include. To check, look for `access forbidden by rule, client: <address>` in `docker compose -f docker-compose.prod.yml logs nginx`.
+
+    The tunnel route has not been verified end to end. If it fails, allow a VPN or bastion address instead, as described under [Docker Compose](#docker-compose) below. Don't allow the gateway address without first checking that outside visitors show up in the nginx log with their own addresses.
+
 ### Docker Compose
 
 The bundled `nginx/app.conf.template` hardcodes `allow 127.0.0.1; allow ::1;

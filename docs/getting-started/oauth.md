@@ -155,6 +155,12 @@ The env-var approach configures one OIDC provider. For several at once (for exam
 docker compose -f docker-compose.yml -f docker-compose.oidc.yml up
 ```
 
+**First, make `keycloak` resolve on your machine.** The backend reaches Keycloak as `http://keycloak:8080`, and Keycloak's sign-in address uses that same name, so your browser must resolve it too. Add this line to `/etc/hosts` (on Windows, `C:\Windows\System32\drivers\etc\hosts`), and keep `KEYCLOAK_PORT` at its default, `8080`:
+
+```
+127.0.0.1 keycloak
+```
+
 Log in at http://localhost:5173 with the **Keycloak** SSO button as `testuser` / `testpassword`. The Keycloak admin console is at http://localhost:8080 (`admin` / `admin`).
 
 **Go deeper:** Account linking, invite-only registration, and password behavior are in [Authentication](../administration/authentication.md). Invite links carry through OAuth sign-up; see [Inviting your team](first-boot.md#inviting-your-team).

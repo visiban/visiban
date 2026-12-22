@@ -12,13 +12,27 @@ Full operator documentation: <https://visiban.gitlab.io/visiban/getting-started/
 
 ## Install
 
-From the published OCI chart:
+From the published OCI chart. First write the two secrets to a values file that only you can
+read, so they don't end up in your shell history or the process list:
+
+```bash
+(umask 077; cat > my-secrets.yaml <<EOF
+secret:
+  djangoSecretKey: "$(python3 -c 'import secrets; print(secrets.token_hex(50))')"
+postgresql:
+  auth:
+    password: "$(openssl rand -hex 24)"
+EOF
+)
+```
+
+Keep `my-secrets.yaml` somewhere safe and out of version control: a later `helm upgrade`
+needs the same values. Then install:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
-  --set-string secret.djangoSecretKey="$(python3 -c 'import secrets; print(secrets.token_hex(50))')" \
-  --set-string postgresql.auth.password="$(openssl rand -hex 24)" \
+  -f my-secrets.yaml \
   --set ingress.host=boards.example.com \
   --set backend.settings.allowedHosts=boards.example.com \
   --set backend.settings.corsAllowedOrigins=https://boards.example.com \

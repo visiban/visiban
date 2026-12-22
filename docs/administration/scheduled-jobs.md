@@ -9,7 +9,7 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
     them — each needed a hand-written host cron line. 1.2 ships an opt-in
     scheduler for Docker Compose and native CronJobs for Kubernetes.
 
-**The big picture:** Visiban has five maintenance commands that must run on a schedule. If nothing schedules them:
+**The big picture:** Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
 
 - users who turn on **Due date approaching** or **Card has gone stale** in
   their notification preferences never receive those notifications, in the bell
@@ -28,13 +28,13 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
 | `compute_health_status` | *(1.3+)* Computes the [auto health status](../features/health-status.md) of every board that turned it on; other boards are untouched | 02:00 | Yes |
 
-**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on, the two notification scans run, and they only act for users who switched the matching preference on. On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned. `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them. The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
+**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on, the three notification scans run. The due-date and stale-card scans only act for users who switched the matching preference on. On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned. `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them. The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
 
 **Deleted cards and boards:** change-feed events hold the full card payload (title, description, custom fields). Deleting a card or a board does not remove or redact them. They are retained until `prune_board_events` removes them, after `BOARD_EVENT_RETENTION_DAYS` (default 30). To erase a card's payloads sooner, use [`purge_card_history`](card-history-retention.md). `purge_card_history --board` refuses a board that has been deleted; use `--card`, or a date range without `--board`, instead.
 
 **Email at exit:** notification email is sent on a background thread. `notify_due_soon` and `notify_stale_cards` wait up to 30 seconds for it before they exit, so a cron run does not drop mail it just queued. If the mail relay is still busy after that, the command prints a warning to stderr and the unsent mail may be lost. The scheduler does the same when it is stopped.
 
-**Watch out:** all five commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.** If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
+**Watch out:** all eight commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.** If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
 
 !!! note "The webhook dispatcher is not a scheduled job"
     [Outbound webhooks](../features/webhooks.md) *(1.3+)* need delivery within seconds, so
