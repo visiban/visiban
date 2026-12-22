@@ -81,7 +81,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 
 Pass sensitive values via a gitignored `values.secret.yaml` file — **never via `--set`** (leaks to shell history and process lists) and **never committed to version control**.
 
-An example file is included at `helm/visiban/values.secret.yaml.example`. Copy it to `values.secret.yaml`, fill in values, and pass it with `-f`:
+Write it next to where you run Helm and pass it with `-f`. The [Kubernetes quick start](../getting-started/kubernetes.md#2-create-a-secrets-file) generates one; `helm/visiban/values.secret.yaml.example` in the repository lists every secret key.
 
 **Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](helm-operations.md#using-a-pre-existing-secret).
 
@@ -102,8 +102,8 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 | `backend.oauth.oidc.clientSecret` | OIDC client secret |
 | `backend.oauth.oidc.providerName` | Label on the OIDC login button (default: `SSO`) |
 | `backend.outboundTls.extraCA.*` | ConfigMap or Secret holding extra root CAs for outbound TLS; see [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md) |
-| `backend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
-| `frontend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
+| `backend.image.tag` | Image tag to deploy. Defaults to the release the chart version ships |
+| `frontend.image.tag` | Image tag to deploy. Defaults to the release the chart version ships |
 
 **Yes, but:**
 
@@ -116,13 +116,19 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 Example using a values file:
 
 ```bash
-helm upgrade --install visiban ./helm/visiban \
-  -f helm/visiban/values.secret.yaml \
-  --set backend.settings.frontendUrl="https://boards.example.com" \
-  --set backend.settings.siteDomain="boards.example.com" \
-  --set backend.image.tag="v1.0.0" \
-  --set frontend.image.tag="v1.0.0"
+helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
+  --namespace visiban --create-namespace \
+  -f values.secret.yaml \
+  --set ingress.host=boards.example.com \
+  --set ingress.tls.enabled=true \
+  --set ingress.tls.secretName=visiban-tls \
+  --set backend.settings.allowedHosts=boards.example.com \
+  --set backend.settings.corsAllowedOrigins=https://boards.example.com \
+  --set backend.settings.frontendUrl=https://boards.example.com \
+  --set backend.settings.siteDomain=boards.example.com
 ```
+
+The chart version sets both image tags, so you don't pass them. The TLS certificate in `visiban-tls` must come from somewhere: see [TLS with cert-manager](../getting-started/kubernetes.md#tls-with-cert-manager). [Pick a chart version](../getting-started/kubernetes.md#1-get-the-chart) explains `<chart-version>`.
 
 ---
 
@@ -214,7 +220,7 @@ The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visi
 
 ## Optional features (off by default)
 
-Three features are dormant until an operator opts in. Set these in your `.env` file, then run `docker compose up -d` to recreate the backend with them (`docker compose restart` does not re-read `.env`).
+Three features are dormant until an operator opts in. Set these in your `.env` file, then run `docker compose -f docker-compose.prod.yml up -d` to recreate the backend with them (`restart` does not re-read `.env`).
 
 - **Migration:** turning `GIT_LENS_ENABLED` on adds the `git_lens` app and its tables, so a migration must run. In the production stack the `backend-init` service does that on `up -d`.
 - **Helm:** the chart exposes the enable flags `backend.settings.mcpServerEnabled`, `backend.settings.gitLensEnabled` and `backend.settings.webhooksEnabled` (all default `false`), plus `backend.settings.gitLensMaxPages` for `GIT_LENS_MAX_PAGES` (default unset, so the backend default of `3` applies; the chart accepts `1` to `10`), `backend.settings.gitLensGitlabUrl` for `GIT_LENS_GITLAB_URL`, `backend.settings.gitLensGitlabInstanceFetchBudget` for `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` (default unset, so the backend default of `0`, off, applies) and `secret.gitLensGitlabToken` for `GIT_LENS_GITLAB_TOKEN` (both default empty, rendering nothing), `backend.settings.webhookAllowedPrivateTargets`, `backend.settings.webhookHostMaxPerMinute`, `backend.settings.webhookHostMaxConcurrency` and `webhooks.dispatcher.*` for webhooks (see [Kubernetes deployment](../architecture/deployment.md)). The other variables in the table below (`GIT_LENS_OUTBOUND_LOG_LEVEL`, `MCP_ALLOWED_HOSTS`, `MCP_THROTTLE_*_RATE`) and the webhook tuning variables are Compose/env-only; the chart has no values for them.
