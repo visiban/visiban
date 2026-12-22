@@ -362,12 +362,9 @@ describe('Your view on the board (#2711)', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Your view' })).toHaveTextContent('sorted by Name, A to Z · Overdue'))
   })
 
-  it.each([
-    ['a move inside the app', null, 'Your view'],
-    ['a return from sign-in', { openedFromLink: true }, 'Opened from a link'],
-  ])('%s', (_name, state, label) => {
-    mount(inApp('?lsort=name', state))
-    expect(screen.getByRole('group', { name: label })).toBeInTheDocument()
+  it('a move inside the app is not a link', () => {
+    mount(inApp('?lsort=name', null))
+    expect(screen.getByRole('group', { name: 'Your view' })).toBeInTheDocument()
   })
 
   it('filters kept in this browser are not a link', () => {

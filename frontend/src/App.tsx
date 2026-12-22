@@ -58,7 +58,6 @@ import { applyHealthRecompute, boardHealthAuto, pickBoardHealth } from "./utils/
 import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
 import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
-import type { LinkArrivalState } from "./utils/boardViewDiff";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
 
 export default function App() {
@@ -137,10 +136,7 @@ export default function App() {
       // app uses the declarative <Routes> router, where it resolves
       // synchronously and any navigation failure is handled by React Router's
       // own error boundary, not by the caller.
-      // #2711: a board link opened before signing in is still "opened from a link" to BoardView, which
-      // otherwise reads that from the visit's first history entry.
-      const arrival: LinkArrivalState = { openedFromLink: true };
-      void navigate(safePath, { state: arrival });
+      void navigate(safePath);
       return;
     }
     // If the user has a default board set, navigate there directly instead of

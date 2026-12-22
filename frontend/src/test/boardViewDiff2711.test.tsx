@@ -70,10 +70,9 @@ describe('linkedView (#2711)', () => {
   const at = (query: string, location = { key: 'default' } as { key?: string; state?: unknown }) => linkedView(new URLSearchParams(query), location)
   const none = { sort: false, filters: false, quick: false }
 
-  it('reads a fresh link, and a sign-in that returned to one', () => {
+  it('reads a fresh link', () => {
     expect(at('lsort=f:1')).toEqual({ ...none, sort: true })
     expect(at('f_labels=5&show=overdue')).toEqual({ ...none, filters: true, quick: true })
-    expect(at('lsort=f:1', { key: 'k3', state: { openedFromLink: true } })).toEqual({ ...none, sort: true })
   })
 
   it('is not a link after an edit, on a move inside the app, or for params that are not a view', () => {

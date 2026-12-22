@@ -10,9 +10,6 @@ import { SHOW_CHIP_LABEL, parseShowChips, type ShowChipFilter } from "./showChip
  * them alone, or the viewer cannot change them.
  */
 
-/** The navigation state App passes when it sends a person on to the address they opened before signing in. */
-export interface LinkArrivalState { openedFromLink?: boolean }
-
 /** Which parts of the view the address carried when the board first rendered. */
 export interface LinkedView { sort: boolean; filters: boolean; quick: boolean }
 
@@ -31,12 +28,10 @@ export function hasFilterParams(params: URLSearchParams): boolean {
 
 /**
  * What an opened link brought with it. Only the first entry of a visit counts (`key === "default"`: a
- * pasted or clicked link, not a move inside the app), or the entry App made after a sign-in, which has a key
- * of its own. A reload after the viewer changed something keeps that change's key, so it is not a link.
+ * pasted or clicked link, not a move inside the app). A reload after the viewer changed something keeps that change's key, so it is not a link.
  */
 export function linkedView(params: URLSearchParams, location: { key?: string; state?: unknown }): LinkedView {
-  const arrived = location.key === "default" || (location.state as LinkArrivalState | null)?.openedFromLink === true;
-  if (!arrived) return NOT_LINKED;
+  if (location.key !== "default") return NOT_LINKED;
   return { sort: params.has(LANE_SORT_PARAMS.key), filters: hasFilterParams(params), quick: parseShowChips(params.get("show")).length > 0 };
 }
 
