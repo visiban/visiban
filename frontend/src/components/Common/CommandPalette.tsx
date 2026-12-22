@@ -577,18 +577,21 @@ export default function CommandPalette({
                         <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
                       </svg>
                     </span>
-                    <span className="flex flex-col min-w-0 flex-1">
-                      <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
-                        <PaletteHighlight text={group.name} query={q1} />
+                    {/* #2883: the pill and count wrap under the name instead of squeezing it to nothing. */}
+                    <span className="flex flex-1 min-w-0 flex-wrap items-center gap-x-2">
+                      <span className="flex flex-col min-w-[8ch] flex-1">
+                        <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
+                          <PaletteHighlight text={group.name} query={q1} />
+                        </span>
+                        <span className={`text-xs break-words ${isActive ? "text-fg-secondary" : "text-fg-muted"}`}>
+                          {path.length > 0 ? path.map((p) => p.name).join(" › ") : "Top-level group"}
+                          {inDescription && <> · matched &ldquo;{q1}&rdquo; in description</>}
+                        </span>
                       </span>
-                      <span className={`text-xs break-words ${isActive ? "text-fg-secondary" : "text-fg-muted"}`}>
-                        {path.length > 0 ? path.map((p) => p.name).join(" › ") : "Top-level group"}
-                        {inDescription && <> · matched &ldquo;{q1}&rdquo; in description</>}
+                      <HealthListingPill fields={group} />
+                      <span className="text-xs text-fg-secondary shrink-0 tabular-nums">
+                        {group.board_count} {group.board_count === 1 ? "board" : "boards"}
                       </span>
-                    </span>
-                    <HealthListingPill fields={group} className="shrink-0" />
-                    <span className="text-xs text-fg-secondary shrink-0 tabular-nums">
-                      {group.board_count} {group.board_count === 1 ? "board" : "boards"}
                     </span>
                     {isActive && (
                       <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted shrink-0 max-sm:hidden">↵ Open</kbd>

@@ -1885,11 +1885,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   onClick={() => navigate(`/groups/${sg.id}`)}
                   className="w-full h-full bg-surface hover:bg-surface-hover border border-line rounded-[10px] p-4 text-left transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  <span className="flex items-center gap-2 mb-1">
+                  <span className="flex flex-wrap items-center gap-x-2 mb-1">
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-fg-tertiary shrink-0" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M2 6a2 2 0 012-2h4l2 2h4a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
                     </svg>
-                    <span className="text-fg font-medium min-w-0 break-words">{sg.name}</span>
+                    <span className="flex-1 min-w-[8ch] text-fg font-medium break-words">{sg.name}</span>
                     <HealthListingPill fields={sg} className="ml-auto" />
                   </span>
                   {/* Counts are withheld (0) for a navigation-only row (#1681). */}

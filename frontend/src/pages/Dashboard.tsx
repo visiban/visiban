@@ -482,35 +482,40 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               <path d="M10 2.5l2.3 4.7 5.2.8-3.8 3.6.9 5.1L10 14.2l-4.6 2.5.9-5.1L2.5 8l5.2-.8L10 2.5z" strokeLinejoin="round" />
             </svg>
           </button>
-          <button
-            type="button"
-            onClick={() => navigate(`/boards/${b.id}`)}
-            className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
-            {isPhone && <SignalsText board={b} counts={liveCounts} className="text-xs" skeletonWidth="w-24" />}
-            {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
-            {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
-                a touch screen has neither, so there it wraps (#3024, #2747). */}
-            {b.description && (
-              <span className="block text-xs text-fg-tertiary max-sm:hidden">
-                <span title={b.description} className="break-words [@media(pointer:fine)]:line-clamp-1 [@media(pointer:fine)]:group-focus-visible/name:line-clamp-none">{b.description}</span>
-              </span>
-            )}
-            {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
-          </button>
-          {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
-              keep their natural widths: fixed ones squeeze the name to a few characters. */}
-          {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right text-xs" wipClassName="xl:justify-end" />}
-          {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
-              From xl the wrapper holds the column when a board has no stage bar. */}
-          <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
-            <StageBar board={b} className="w-32" />
-          </div>
-          <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
-            <BoardStatusPill board={b} />
-            <ProvenanceCaption board={b} className="block w-0 min-w-full text-fg-tertiary text-right break-words whitespace-normal" />
-            <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(lastActivityAt(b))}</span>
+          {/* #2883: where the name would drop under 12rem (8ch on a phone), the columns move together to the line below it. */}
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-2">
+            <button
+              type="button"
+              onClick={() => navigate(`/boards/${b.id}`)}
+              className="group/name flex-1 min-w-[8ch] sm:min-w-[12rem] text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
+              {isPhone && <SignalsText board={b} counts={liveCounts} className="text-xs" skeletonWidth="w-24" />}
+              {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
+              {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
+                  a touch screen has neither, so there it wraps (#3024, #2747). */}
+              {b.description && (
+                <span className="block text-xs text-fg-tertiary max-sm:hidden">
+                  <span title={b.description} className="break-words [@media(pointer:fine)]:line-clamp-1 [@media(pointer:fine)]:group-focus-visible/name:line-clamp-none">{b.description}</span>
+                </span>
+              )}
+              {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
+            </button>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
+                  keep their natural widths: fixed ones squeeze the name to a few characters. */}
+              {!isPhone && <SignalsText board={b} counts={liveCounts} className="shrink-0 xl:w-[176px] xl:whitespace-nowrap xl:text-right text-xs" wipClassName="xl:justify-end" />}
+              {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
+                  From xl the wrapper holds the column when a board has no stage bar. */}
+              <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
+                <StageBar board={b} className="w-32" />
+              </div>
+              <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
+                <BoardStatusPill board={b} />
+                <ProvenanceCaption board={b} className="block w-0 min-w-full text-fg-tertiary text-right break-words whitespace-normal" />
+                <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(lastActivityAt(b))}</span>
+              </div>
+            </div>
           </div>
           <OverflowMenu
             ariaLabel={`More actions for ${b.name}`}

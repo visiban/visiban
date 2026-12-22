@@ -169,11 +169,11 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveId(entry.id)}
                 onClick={() => choose(entry.id)}
-                className={`flex items-center gap-2 py-1.5 ${tall ? "min-h-11" : inline ? "min-h-8 max-sm:min-h-11" : "min-h-9 max-sm:min-h-11"} ${inline ? "px-2.5" : "px-3 mx-1"} rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
+                className={`flex flex-wrap items-center gap-x-2 py-1.5 ${tall ? "min-h-11" : inline ? "min-h-8 max-sm:min-h-11" : "min-h-9 max-sm:min-h-11"} ${inline ? "px-2.5" : "px-3 mx-1"} rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
               >
                 {/* #3124: the lane's color dot, as the Lanes menu draws it. */}
                 {entry.color && <span aria-hidden="true" data-lane-dot className="w-2 h-2 rounded-sm shrink-0 ring-1 ring-line-strong" style={{ backgroundColor: entry.color }} />}
-                <span className="flex-1 min-w-0 break-words">{entry.name}</span>
+                <span className="flex-1 min-w-[8ch] break-words">{entry.name}</span>
                 {entry.noMatch ? (
                   <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>No matching cards</span>
                 ) : (

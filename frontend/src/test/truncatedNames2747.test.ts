@@ -369,7 +369,29 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={f.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={f.name}'],
   ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}', 'flex-1 min-w-0 break-words text-sm text-fg" title={def.name}'],
   ['components/Board/FieldSetFieldList.tsx', 'flex-1 min-w-[8ch] break-words', 'flex-1 min-w-0 break-words'],
-  ['components/Board/FilterPanel.tsx', 'w-full flex flex-wrap items-center gap-x-1.5', 'w-full flex items-center gap-x-1.5'],
+  ['components/Board/FilterPanel.tsx', 'w-full flex flex-wrap items-center gap-x-1.5 px-2 py-2', 'applyRecent(filters, e))}\n                      className={`w-full flex items-center gap-1.5'],
+  // The rows those names sit in: without `flex-wrap` the name keeps its floor and the controls leave the row instead.
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'flex flex-wrap items-center gap-3 py-2.5', 'flex items-center gap-3 py-2.5'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'flex flex-wrap items-center gap-3 py-2.5', 'flex items-center gap-3 py-2.5'],
+  ['components/Board/FieldSetFieldList.tsx', 'name={d.name} className="flex flex-wrap items-center gap-2 text-sm"', 'name={d.name} className="flex items-center gap-2 text-sm"'],
+  // The rows the second audit of #2883 found: the name's own class, then the row or column that wraps around it.
+  ['components/Common/CommandPalette.tsx', 'flex flex-col min-w-[8ch] flex-1', 'flex flex-col min-w-0 flex-1'],
+  ['components/Common/CommandPalette.tsx', 'flex flex-1 min-w-0 flex-wrap items-center gap-x-2', '<HealthListingPill fields={group} className="shrink-0" />'],
+  ['components/Common/HealthStatusPill.tsx', 'inline-flex flex-wrap items-center gap-x-1.5 min-w-0 max-w-full', 'inline-flex items-center gap-1.5 min-w-0 max-w-full'],
+  ['components/Board/MoveBoardModal.tsx', 'flex-1 min-w-0 flex flex-wrap items-center gap-x-2', 'className="shrink-0 text-xs text-fg-tertiary"'],
+  ['components/Board/MoveBoardModal.tsx', 'flex-1 min-w-[8ch] break-words font-medium', 'flex-1 min-w-0 break-words font-medium'],
+  ['components/Board/MoveBoardModal.tsx', 'ml-[22px] max-sm:ml-2.5', 'ml-[22px]"'],
+  ['components/Board/MoveBoardModal.tsx', 'pl-3 max-sm:pl-1', 'pl-3"'],
+  ['components/Board/LaneJumpPicker.tsx', 'flex flex-wrap items-center gap-x-2 py-1.5', 'flex items-center gap-2 py-1.5'],
+  ['components/Board/LaneJumpPicker.tsx', 'flex-1 min-w-[8ch] break-words">{entry.name}', 'flex-1 min-w-0 break-words">{entry.name}'],
+  ['components/Board/BoardSettingsModal.tsx', 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1', 'flex items-center gap-2.5 min-w-0">\n                        <Avatar user={m.user}'],
+  ['components/Board/BoardSettingsModal.tsx', 'flex flex-1 min-w-[calc(8ch+2.25rem)] items-center gap-2.5', 'flex items-center gap-2.5 min-w-0">\n                        <Avatar user={m.user}'],
+  ['pages/Dashboard.tsx', 'group/name flex-1 min-w-[8ch] sm:min-w-[12rem]', 'group/name flex-1 min-w-0'],
+  ['pages/Dashboard.tsx', 'flex flex-1 min-w-0 flex-wrap items-center gap-x-2">\n            <button', 'group/name flex-1 min-w-0'],
+  ['components/Board/Lens/LensSwimlaneRow.tsx', 'flex-1 min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5', 'flex-1 min-w-0 text-sm text-fg-secondary break-words'],
+  ['components/Board/Lens/LensSwimlaneRow.tsx', 'flex-1 min-w-[min(8ch,100%)] text-sm', 'flex-1 min-w-0 text-sm text-fg-secondary break-words'],
+  ['pages/GroupDetail.tsx', 'flex flex-wrap items-center gap-x-2 mb-1', 'flex items-center gap-2 mb-1'],
+  ['pages/GroupDetail.tsx', 'flex-1 min-w-[8ch] text-fg font-medium break-words">{sg.name}', 'min-w-0 break-words">{sg.name}'],
 ]
 
 
