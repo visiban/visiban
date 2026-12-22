@@ -216,7 +216,8 @@ class BoardDeleteCascadeTests(_BoardFixture):
             board=other, column=col, swimlane=swim, title="x", created_by=self.owner, position=0,
         )
         CardMovement.objects.create(card=other_card, to_column=col)
-        self.client.delete(f"/api/v1/boards/{self.board.pk}/")
+        res = self.client.delete(f"/api/v1/boards/{self.board.pk}/")
+        self.assertEqual(res.status_code, 204)
         self.assertEqual(CardMovement.objects.filter(board=other).count(), 1)
 
 

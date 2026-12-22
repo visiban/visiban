@@ -147,7 +147,8 @@ class ExternalRefWriteTests(_ExternalRefBase):
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
 
     def test_card_delete_cascades(self):
-        self._patch({"external_ref": GH})
+        res = self._patch({"external_ref": GH})
+        self.assertEqual(res.status_code, 200)
         Card.objects.filter(pk=self.card.pk).delete()
         self.assertFalse(CardExternalRef.objects.exists())
 
@@ -374,7 +375,8 @@ class ExternalRefBroadcastTests(_ExternalRefBase):
 
     def test_no_broadcast_before_commit(self):
         with self.captureOnCommitCallbacks(execute=False):
-            self._patch({"external_ref": GH})
+            res = self._patch({"external_ref": GH})
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._card_updated_payloads(), [])
 
 

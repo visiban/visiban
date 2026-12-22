@@ -1560,7 +1560,7 @@ from boards.models import Notification  # noqa: E402  -- below the fixtures inte
 class ArchivedCardsQueryCountTests(TestCase):
     """GET /api/boards/{id}/cards/archived/ must not issue per-card queries."""
 
-    BUDGET = 14  # -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
+    BUDGET = 15  # +1 #3356: the page ids are read first, then hydrated (constant); -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_arch", password="x")
@@ -2116,16 +2116,18 @@ class CardMutationQueryCountTests(TestCase):
         query count — a per-row `save()` loop in either would show up here.
         """
         def _move_back_and_forth():
-            self.client.post(
+            res = self.client.post(
                 self._card_url("move/"),
                 {"column_id": self.col_b.id, "swimlane_id": self.lane.id, "position": 0},
                 format="json",
             )
-            self.client.post(
+            assert res.status_code == 200
+            res = self.client.post(
                 self._card_url("move/"),
                 {"column_id": self.col_a.id, "swimlane_id": self.lane.id, "position": 0},
                 format="json",
             )
+            assert res.status_code == 200
 
         baseline = _query_count(_move_back_and_forth)
         for i in range(20):
@@ -2155,7 +2157,8 @@ class CardMutationQueryCountTests(TestCase):
         calls = iter(range(1_000_000))
 
         def _patch_title():
-            self.client.patch(self._card_url(), {"title": f"t{next(calls)}"}, format="json")
+            res = self.client.patch(self._card_url(), {"title": f"t{next(calls)}"}, format="json")
+            assert res.status_code == 200
 
         baseline = _query_count(_patch_title)
         extra = [Label.objects.create(board=self.board, name=f"l{i}", color="#111") for i in range(10)]

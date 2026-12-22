@@ -810,6 +810,26 @@ describe('useBoard', () => {
       expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 10, swimlane_id: 21, position: 0 }, true)
     })
 
+    // #3360: "Move anyway" lands where the refused move aimed. The end of the cell is read again, a chosen slot is not.
+    it.each([
+      ['a move to the end lands after a card added since the refusal', 1, 2],
+      ['a move to a slot inside the cell keeps that slot', 0, 0],
+      ['a "last" sentinel stays as sent', 9999, 9999],
+    ])('override replay: %s', async (_n, sent, replayed) => {
+      const board = limitedBoard()
+      mockGetBoardFull.mockResolvedValue(board)
+      mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+        code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 1, wip_limit: 1,
+      } } })
+      mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0], column: 11, swimlane: 21, version: 2 } })
+      const { result } = renderHook(() => useBoard())
+      await waitFor(() => expect(result.current.board).not.toBeNull())
+      await act(async () => { await result.current.moveCard(100, 11, 21, sent) })
+      act(() => { result.current.addCard({ ...board.cards[1], id: 102, uid: 'carduid00003', position: 1 }) })
+      await act(async () => { await result.current.forceMoveCard() })
+      expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 11, swimlane_id: 21, position: replayed }, true)
+    })
+
     it('evictColumn drops the column from every row limit, nulling an emptied list', async () => {
       const board = limitedBoard()
       board.swimlanes[0] = { ...board.swimlanes[0], limit_column_ids: [11] }
@@ -3278,7 +3298,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((res) => { finish = res }))
     const { result } = await renderBoard(twoByTwo())
     const resolve = startFetch(result)
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     // The snapshot holds a column this client never received.
     await resolve(twoByTwo({ columns: [col(10), col(11), col(12)] }))
@@ -3291,7 +3311,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
   it('a failed reorder right after an insert keeps the new column on the board (#2964)', async () => {
     mockReorderColumns.mockRejectedValueOnce({ response: { status: 500 } })
     const { result } = await renderBoard(twoByTwo())
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => {
       result.current.addColumn(col(12, { name: 'Inserted' }))
       pending = result.current.reorderColumns([10, 12, 11])
@@ -3306,7 +3326,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     let fail!: (e: unknown) => void
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))
     const { result } = await renderBoard(twoByTwo())
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     act(() => {
       result.current.addColumn(col(12, { name: 'From a teammate' }))
@@ -3322,7 +3342,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))
     const { result } = await renderBoard(twoByTwo())
     const resolve = startFetch(result)
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     await act(async () => { fail({ response: { status: 500 } }); await pending })
     await resolve(twoByTwo({ columns: [col(10), col(11, { name: 'Snapshot' })] }))

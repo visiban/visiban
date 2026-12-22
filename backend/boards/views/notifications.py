@@ -14,7 +14,7 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import coerce_int_id, require_json_object
+from visiban.request_shape import coerce_int_id, optional_bool, require_json_object
 
 from ..models import Board, Notification
 from ._helpers import board_access_q
@@ -255,7 +255,7 @@ class NotificationMarkReadView(APIView):
     )
     def post(self, request):
         body = require_json_object(request)
-        if body.get("all"):
+        if optional_bool(body, "all"):
             Notification.objects.filter(recipient=request.user, read=False).update(read=True)
         else:
             ids = body.get("ids", [])

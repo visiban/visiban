@@ -3064,13 +3064,14 @@ EXIT_ANALYTICS_365_TIMEOUT = (EXIT_CONNECT_TIMEOUT_SECONDS, EXIT_ANALYTICS_365_R
 EXIT_ANALYTICS_365_SAMPLES = 1
 EXIT_FIXTURE_TIMEOUT_SECONDS = 120   # each fixture read: /cards/archived/, /full/ and /movements/ on the 12k-card board
 # The idle wait before each analytics measurement (#2595), independent of the read timeout above. A
-# client timeout does not stop the server: it keeps running the request and holds the analytics slot
-# (ANALYTICS_MAX_CONCURRENT=1), so every later request would be refused busy or share the CPU. Before
+# client timeout does not stop the server at that instant: the request ends at its next check after the
+# disconnect (#2846), or at ANALYTICS_MAX_SECONDS, and holds the analytics slot
+# (ANALYTICS_MAX_CONCURRENT=1) until then, so every later request would be refused busy or share the CPU. Before
 # each measurement the script therefore probes the slot with a cheap analytics request on the small
 # linked board (_EXIT_IDLE_PROBE_PATH) and waits until one is admitted, for at most
 # EXIT_IDLE_WAIT_SECONDS; past that the measurement is not run and is recorded as an error that says so.
-# 300 s is kept although it is up to 5 x 300 s of the job's time: the server does not stop a request
-# the client gave up on after 90 s, so a shorter wait would turn a request that is slow but still
+# 300 s is kept although it is up to 5 x 300 s of the job's time: a request the client gave up on can
+# still be inside one long statement or section, so a shorter wait would turn a request that is slow but still
 # finishing into a "not run" measurement. The job's explicit timeout (.gitlab-ci.yml, nightly-load-test) is
 # sized for the worst case with this wait, and the artifact is written after every measurement.
 EXIT_IDLE_WAIT_SECONDS = 300

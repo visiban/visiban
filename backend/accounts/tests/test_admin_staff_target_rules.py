@@ -85,7 +85,8 @@ class StaffTargetFormTests(TestCase):
         other = _user("sa_other_s", site_admin=True)
         self.assertTrue(other.is_site_admin)
         target = _user("sa_target_s", site_admin=True)
-        self.change(target, is_active="")
+        res = self.change(target, is_active="")
+        self.assertEqual(res.status_code, 302)
         target.refresh_from_db()
         self.assertTrue(target.is_active)
 
@@ -231,7 +232,8 @@ class StaffTargetDeleteTests(TestCase):
         # Only the scope check on the locked rows decides here.
         holder = _user("holder_lock_d", all_content=True)
         with mock.patch("accounts.admin.user_deletion_refusals", return_value=[]):
-            self.client.post(self.delete_url(holder), {"post": "yes"}, follow=True)
+            res = self.client.post(self.delete_url(holder), {"post": "yes"}, follow=True)
+            self.assertEqual(res.status_code, 200)
         self.assertTrue(User.objects.filter(pk=holder.pk).exists())
 
     def test_delete_selected_refused_whole_action(self):

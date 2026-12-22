@@ -43,7 +43,14 @@ vi.mock('../components/Board/BoardCell', async (orig) => {
   })
   return { ...mod, default: Counting }
 })
-const clearCells = () => { for (const k of Object.keys(cellRenders)) delete cellRenders[k] }
+// Each card face's own renders by card id (#3371). Counted inside the real CardItem, through a hook the face calls once
+// per render, so nothing stands in for the component or its memo. The drag overlay's copy counts too.
+const faceRenders = vi.hoisted(() => ({} as Record<string, number>))
+vi.mock('../utils/arrivalCue', async (orig) => {
+  const mod = await orig<typeof import('../utils/arrivalCue')>()
+  return { ...mod, useArrivalCue: (id: number) => { faceRenders[id] = (faceRenders[id] ?? 0) + 1; return mod.useArrivalCue(id) } }
+})
+const clearCells = () => { for (const r of [cellRenders, faceRenders]) for (const k of Object.keys(r)) delete r[k] }
 
 vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'default' }),
@@ -54,10 +61,18 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
   MemoryRouter: ({ children }: { children: React.ReactNode }) => children,
 }))
-vi.mock('../hooks/useBoardSocket', () => ({
-  useBoardSocket: () => ({ connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }),
-}))
-vi.mock('../hooks/useBoardPan', () => ({ useBoardPan: () => {} }))
+// `socket.real` runs the real hook over a stubbed WebSocket (#3375); set before a test's first render.
+const socket = vi.hoisted(() => ({ real: false }))
+vi.mock('../hooks/useBoardSocket', async (orig) => {
+  const mod = await orig<typeof import('../hooks/useBoardSocket')>()
+  return {
+    useBoardSocket: (...args: Parameters<typeof mod.useBoardSocket>) =>
+      socket.real ? mod.useBoardSocket(...args) : { connected: true, status: 'connected', reconnectAttempt: 0 },
+  }
+})
+// BoardView calls this once per render.
+const boardRenders = vi.hoisted(() => ({ n: 0 }))
+vi.mock('../hooks/useBoardPan', () => ({ useBoardPan: () => { boardRenders.n += 1 } }))
 let mockBoardContextValue: BoardContextType
 vi.mock('../contexts/BoardContext', () => ({ useBoardContext: () => mockBoardContextValue }))
 vi.mock('../api/boards', () => ({ exportBoardCsv: vi.fn(), exportBoardJson: vi.fn(), updateSwimlane: vi.fn() }))
@@ -105,7 +120,7 @@ function makeCard(id: number, column: number, swimlane: number): Card {
   return {
     id, uid: `carduid${id}`, column, swimlane, title: `Card ${id}`, description: '', priority: 'medium', assignee: null, labels: [],
     due_date: null, weight: 1, position: id, created_by: fakeUser, created_at: '2026-06-14T12:00:00Z', updated_at: '2026-06-14T12:00:00Z',
-    last_moved_at: '2026-06-14T12:00:00Z', attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
+    last_moved_at: '2026-06-14T12:00:00Z', column_entered_at: '2026-06-14T12:00:00Z', attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
     archived_at: null, version: 1, custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
   }
 }
@@ -144,13 +159,14 @@ function context(board: BoardFull): BoardContextType {
   }
 }
 
+const app = () => (
+  <ToastProvider>
+    <BoardView currentUser={fakeUser} />
+  </ToastProvider>
+)
 function renderBoard() {
   mockBoardContextValue = context(makeBoard())
-  return render(
-    <ToastProvider>
-      <BoardView currentUser={fakeUser} />
-    </ToastProvider>,
-  )
+  return render(app())
 }
 
 // The mouse sensor starts after 5px; every later move changes the drag rect, so dnd-kit recomputes
@@ -207,6 +223,8 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
       await moveOver(target)
       counts.push(Object.keys(cellRenders).length)
       expect(cellRenders).toEqual(expected)
+      // #3372: no face re-renders on a target change, not the dragged card's, its drag copy's or those in the cell entered.
+      expect(faceRenders).toEqual({})
     }
     expect(counts).toEqual([1, 2, 2, 2, 2, 1, 2, 1])
   })
@@ -227,6 +245,20 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
     expect(vi.mocked(mockBoardContextValue.moveCard).mock.calls[0]).toEqual(call)
   })
 
+  it('picks up and drops: only the dragged card changes its face, and it reads as lifted while it is', async () => {
+    renderBoard()
+    const face = () => document.querySelector('[data-card-id="1"]')!
+    clearCells()
+    await pickUp(1)
+    // Every cell re-renders at pickup (it takes the drag as a prop); of the 16 faces only the picked-up card's does.
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(face().className).toContain('opacity-25')
+    clearCells()
+    await act(async () => { fireEvent.mouseUp(document, { button: 0, clientX: x, clientY: 0 }); await settle() })
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(face().className).not.toContain('opacity-25')
+  })
+
   // The render count above sees BoardCell's own renders, not SubColumnDrop's (a plain child of the
   // cell), so this keeps every droppable in BoardCell.tsx inside the DropRegistrar leaf.
   it('calls useDroppable only in the DropRegistrar leaf', () => {
@@ -235,5 +267,132 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
     const leaf = src.slice(src.indexOf('const DropRegistrar = memo('), src.indexOf('function SubColumnDrop('))
     expect(leaf).toMatch(/useDroppable\(\{ id, disabled \}\)/)
     expect(src).not.toMatch(/useDndContext\(|useDndMonitor\(/)
+  })
+})
+
+describe('BoardView re-renders only the card faces that changed (#3371, real BoardView and CardItem)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
+  beforeEach(async () => {
+    // dnd-kit swallows clicks for 50ms after a drop, and the last test above ends with one.
+    await new Promise((r) => setTimeout(r, 60))
+    steer.id = null
+    Element.prototype.scrollIntoView = vi.fn()
+    clearCells()
+  })
+  afterEach(() => { cleanup() })
+
+  it('selecting a card re-renders every cell but only that card', () => {
+    renderBoard()
+    expect(Object.keys(faceRenders)).toHaveLength(CARDS.length)
+    clearCells()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select card Card 1' }))
+    expect(Object.keys(cellRenders)).toHaveLength(80)
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(screen.getByRole('checkbox', { name: 'Select card Card 1' })).toBeChecked()
+  })
+
+  it('a refetch that brings the same cards back as new objects re-renders no card, and one changed card alone', () => {
+    const { rerender } = renderBoard()
+    const refetch = (change: Partial<Card> = {}) => {
+      clearCells()
+      const cards = structuredClone(CARDS).map((c) => (c.id === 2 ? { ...c, ...change } : c))
+      mockBoardContextValue = { ...mockBoardContextValue, board: { ...mockBoardContextValue.board!, cards } }
+      rerender(app())
+    }
+    refetch()
+    expect(faceRenders).toEqual({})
+    refetch({ title: 'Renamed' })
+    expect(Object.keys(faceRenders)).toEqual(['2'])
+    expect(screen.getByRole('checkbox', { name: 'Select card Renamed' })).toBeInTheDocument()
+  })
+
+  // #3373: a card event replaces `board.cards`; only the cells whose cards changed may notice.
+  const event = (rerender: (ui: ReactNode) => void, change: (cards: Card[]) => Card[]) => {
+    clearCells()
+    const board = mockBoardContextValue.board!
+    mockBoardContextValue = { ...mockBoardContextValue, board: { ...board, cards: change(board.cards) } }
+    rerender(app())
+  }
+  const edit = (id: number, patch: Partial<Card>) => (cards: Card[]) => cards.map((c) => (c.id === id ? { ...c, ...patch } : c))
+
+  // Every card misses a Warn column's required field, and a member may not drag card 5 (someone else's, assigned to
+  // someone else): both derived collections the cells take are non-empty and rebuilt on each event.
+  const other = { ...fakeUser, id: 9 }
+  const field = { id: 1, uid: 'cf1', name: 'Budget', field_type: 'number', choices: [], position: 0, show_on_card: false } as unknown as BoardFull['custom_field_definitions'][number]
+  const strictBoard = (): BoardFull => {
+    const b = makeBoard()
+    return {
+      ...b, current_user_role: 'member', custom_field_definitions: [field],
+      columns: b.columns.map((c) => ({ ...c, entry_enforcement: 'warn', entry_requirements: [{ uid: 'r1', field_uid: 'cf1', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 }] }) as unknown as Column),
+      cards: b.cards.map((c) => (c.id === 5 ? { ...c, created_by: other, assignee: other } : c)),
+    }
+  }
+  it.each([['a plain board', makeBoard], ['a member board with entry requirements', strictBoard]])('one changed card re-renders its own cell alone, on %s', (_name, make) => {
+    mockBoardContextValue = context(make())
+    const { rerender } = render(app())
+    event(rerender, edit(2, { title: 'Renamed' }))
+    expect(cellRenders).toEqual({ '105:200': 1 })
+    expect(Object.keys(faceRenders)).toEqual(['2'])
+    // A move touches the cell it left and the one it entered.
+    event(rerender, edit(2, { column: 107 }))
+    expect(cellRenders).toEqual({ '105:200': 1, '107:200': 1 })
+    if (make === strictBoard) expect(document.querySelector('[data-card-id="1"]')).toHaveTextContent(/unmet/)
+  })
+
+  // The overlay's cells are rebuilt from the cards on every event; a cell whose reading is unchanged keeps its object.
+  it.each(['card-count', 'dwell'])('one changed card re-renders its own cell alone with the %s overlay on', (overlay) => {
+    localStorage.setItem('board:1:grid-overlay', overlay)
+    try {
+      const { rerender } = renderBoard()
+      expect(document.querySelectorAll('[class*="leading-[13px]"]')).toHaveLength(CARDS.length) // the overlay's badges
+      event(rerender, edit(2, { title: 'Renamed' }))
+      expect(cellRenders).toEqual({ '105:200': 1 })
+      event(rerender, edit(2, { column: 107 }))
+      expect(cellRenders).toEqual({ '105:200': 1, '107:200': 1 })
+    } finally { localStorage.removeItem('board:1:grid-overlay') }
+  })
+
+  // The faces hold through every unrelated event, so the board has to move them when only the time changed.
+  it('moves every face onto a new day, and only at a quarter hour (#3371)', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-06-15T23:50:30Z') })
+    try {
+      const board = makeBoard()
+      mockBoardContextValue = context({ ...board, cards: board.cards.map((c) => (c.id === 2 ? { ...c, due_date: '2026-06-15' } : c)) })
+      render(app())
+      const face = () => document.querySelector('[data-card-id="2"]')!
+      clearCells()
+      act(() => { vi.advanceTimersByTime(8 * 60_000) })
+      expect(faceRenders).toEqual({})
+      expect(face()).not.toHaveTextContent('Overdue')
+      act(() => { vi.advanceTimersByTime(2 * 60_000) })
+      expect(Object.keys(faceRenders)).toHaveLength(CARDS.length)
+      expect(face()).toHaveTextContent('Overdue')
+    } finally { cleanup(); vi.useRealTimers() }
+  })
+
+  it('removing a card re-renders its cell alone', () => {
+    const { rerender } = renderBoard()
+    event(rerender, (cards) => cards.filter((c) => c.id !== 2))
+    expect(cellRenders).toEqual({ '105:200': 1 })
+    expect(faceRenders).toEqual({})
+  })
+})
+
+describe('BoardView and the socket (#3375)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
+  afterEach(() => { cleanup(); socket.real = false; vi.unstubAllGlobals() })
+
+  it('a keepalive ping updates the connection indicator and re-renders nothing else', async () => {
+    let ws: { onopen?: () => void; onmessage?: (e: { data: string }) => void } = {}
+    vi.stubGlobal('WebSocket', class { close = vi.fn(); constructor() { ws = this as typeof ws } })
+    socket.real = true
+    renderBoard()
+    await act(async () => { ws.onopen?.(); await settle() })
+    fireEvent.click(screen.getByTestId('connection-status'))
+    expect(screen.queryByText(/Last update/)).not.toBeInTheDocument()
+    clearCells()
+    boardRenders.n = 0
+    act(() => { ws.onmessage?.({ data: JSON.stringify({ event: 'ping' }) }) })
+    expect(screen.getByText(/Last update/)).toBeInTheDocument()
+    expect(boardRenders.n).toBe(0)
+    expect(cellRenders).toEqual({})
   })
 })

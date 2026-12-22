@@ -407,11 +407,13 @@ class BoardRestRegistrationTests(_BoardKind, _RestRegistrationTests, TestCase):
     @MANDATORY
     def test_grant_on_confirmation_records_and_broadcasts_member_added(self):
         link, raw = self.make_invite()
-        self._register(INVITED, raw)
+        resp = self._register(INVITED, raw)
+        self.assertEqual(resp.status_code, 201)
         user = self._registered()
         with mock.patch("boards.broadcast.broadcast_board_event") as bcast:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                _confirm(self._invited_address(user))
+                resp = _confirm(self._invited_address(user))
+                self.assertEqual(resp.status_code, 200)
             # Deferred to commit: nothing published inside the transaction.
             bcast.assert_not_called()
             for callback in callbacks:
@@ -431,7 +433,8 @@ class BoardRestRegistrationTests(_BoardKind, _RestRegistrationTests, TestCase):
         # A sign-up that does not have to wait for verification may still
         # take a reserved invite over, so the preview keeps offering sign-up.
         _link, raw = self.make_invite()
-        self._register(INVITED, raw)
+        res = self._register(INVITED, raw)
+        self.assertEqual(res.status_code, 201)
         r = APIClient().get(self.join_url(raw))
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertTrue(r.json()["can_register"])
@@ -509,11 +512,13 @@ class GroupRestRegistrationTests(_GroupKind, _RestRegistrationTests, TestCase):
     @MANDATORY
     def test_grant_on_confirmation_broadcasts_member_added_on_commit(self):
         _link, raw = self.make_invite()
-        self._register(INVITED, raw)
+        resp = self._register(INVITED, raw)
+        self.assertEqual(resp.status_code, 201)
         user = self._registered()
         with mock.patch("groups.broadcast.broadcast_group_event") as bcast:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                _confirm(self._invited_address(user))
+                resp = _confirm(self._invited_address(user))
+                self.assertEqual(resp.status_code, 200)
             bcast.assert_not_called()
             for callback in callbacks:
                 callback()

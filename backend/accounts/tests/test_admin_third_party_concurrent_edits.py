@@ -198,7 +198,7 @@ class ThirdPartyAdminConcurrentEditTests(TestCase):
         data = page_data(self.render(TokenProxy, self.victim.pk), user=str(self.other.pk))
         Token.objects.filter(pk=self.token.pk).update(user=self.root)
         response = self.client.post(self.url(TokenProxy, self.victim.pk), data)
-        self.assertIn(response.status_code, (200, 302))
+        self.assertEqual(response.status_code, 302)
         self.token.refresh_from_db()
         self.assertEqual(self.token.user_id, self.root.pk)
 

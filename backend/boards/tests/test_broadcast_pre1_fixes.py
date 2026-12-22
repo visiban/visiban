@@ -9,14 +9,14 @@ Tests for pre-1.0 broadcast fixes (#318):
 import tempfile
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from django.db import transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from boards.models import Board, BoardMembership, Column, Swimlane, Card
+from boards import broadcast
+from boards.models import Board, BoardMembership, Card, CardAttachment, Column, Swimlane
 
 
 # ---------------------------------------------------------------------------
@@ -135,20 +135,22 @@ class BoardUpdatedBroadcastTests(TestCase):
         """board.updated must not fire before on_commit callbacks execute."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.patch(
+                resp = self.client.patch(
                     f"/api/v1/boards/{self.board.pk}/",
                     {"name": "Renamed Board"},
                 )
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
                 mock_broadcast.assert_not_called()
 
     def test_board_updated_payload_contains_board_id(self):
         """board.updated payload is keyed by the board's own ID."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.patch(
+                resp = self.client.patch(
                     f"/api/v1/boards/{self.board.pk}/",
                     {"name": "Renamed Board"},
                 )
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
             updated_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "board.updated"]
             self.assertEqual(len(updated_calls), 1)
             # First positional arg is board_id
@@ -181,7 +183,8 @@ class BoardDeletedBroadcastTests(TestCase):
         """board.deleted must not fire before on_commit callbacks execute."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.delete(f"/api/v1/boards/{self.board.pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/")
+                self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
                 mock_broadcast.assert_not_called()
 
     def test_board_deleted_payload_uses_board_uid_only(self):
@@ -190,7 +193,8 @@ class BoardDeletedBroadcastTests(TestCase):
         board_uid = self.board.uid
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(f"/api/v1/boards/{board_pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{board_pk}/")
+            self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
             deleted_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "board.deleted"]
             self.assertEqual(len(deleted_calls), 1)
             payload = deleted_calls[0][0][2]
@@ -240,34 +244,48 @@ class AttachmentAtomicBroadcastTests(TestCase):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with patch("boards.views.cards._validate_upload_mime", return_value=None):
                 with self.captureOnCommitCallbacks(execute=False):
-                    self.client.post(self._url(), {"file": fake_file}, format="multipart")
+                    resp = self.client.post(self._url(), {"file": fake_file}, format="multipart")
+                    self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
                     mock_broadcast.assert_not_called()
 
 
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class AttachmentAtomicRollbackTests(TransactionTestCase):
     """
-    TransactionTestCase: verifies that on_commit callbacks are suppressed when
-    a transaction rolls back, confirming the atomic wrap is meaningful.
+    TransactionTestCase: an upload that fails after queueing its broadcast
+    rolls back and publishes nothing, so the atomic wrap is meaningful.
     """
 
     def setUp(self):
         self.user = User.objects.create_user(username="owner", password="pass")
-        self.board = Board.objects.create(name="Test Board", owner=self.user)
-        BoardMembership.objects.create(board=self.board, user=self.user, role=BoardMembership.Role.ADMIN)
+        self.board = make_board(self.user)
+        col = Column.objects.create(board=self.board, name="Backlog", position=0)
+        swim = Swimlane.objects.create(board=self.board, name="Acme", position=0)
+        self.card = make_card(self.board, col, swim, self.user)
 
     def test_on_commit_suppressed_on_rollback(self):
-        """on_commit callback inside a rolled-back atomic block must not fire."""
-        broadcast_calls = []
+        """A rolled-back upload leaves no attachment row and sends no frame."""
+        real_record = broadcast.record_board_event
+        queued = []
 
-        def capture(*args, **kwargs):
-            broadcast_calls.append(args)
+        def record_then_fail(*args, **kwargs):
+            real_record(*args, **kwargs)
+            queued.append(args[1])
+            raise RuntimeError("forced rollback")
 
-        with patch("boards.broadcast.broadcast_board_event", side_effect=capture):
-            try:
-                with transaction.atomic():
-                    transaction.on_commit(lambda: capture("should_not_fire"))
-                    raise Exception("forced rollback")
-            except Exception:
-                pass
+        client = APIClient()
+        client.force_authenticate(self.user)
+        fake_file = SimpleUploadedFile("doc.txt", b"hello", content_type="text/plain")
+        with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
+            with patch("boards.views.cards._validate_upload_mime", return_value=None):
+                with patch("boards.broadcast.record_board_event", side_effect=record_then_fail):
+                    with self.assertRaisesMessage(RuntimeError, "forced rollback"):
+                        client.post(
+                            f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/attachments/",
+                            {"file": fake_file},
+                            format="multipart",
+                        )
 
-        self.assertEqual(broadcast_calls, [])
+        self.assertEqual(queued, ["card.updated"])
+        mock_broadcast.assert_not_called()
+        self.assertFalse(CardAttachment.objects.filter(card=self.card).exists())

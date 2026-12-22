@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getBoardAttentionCounts, listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
+import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
 import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
@@ -47,6 +47,14 @@ interface Props {
   onUserUpdated: (user: User) => void;
   /** Tells the shell to reload its Starred list after a star toggle (#2473). */
   onStarToggled?: () => void;
+}
+
+/** Counts for any number of boards: the endpoint takes at most ATTENTION_COUNTS_MAX_IDS per call. */
+async function getAllAttentionCounts(ids: number[]) {
+  const batches: number[][] = [];
+  for (let i = 0; i < ids.length; i += ATTENTION_COUNTS_MAX_IDS) batches.push(ids.slice(i, i + ATTENTION_COUNTS_MAX_IDS));
+  const responses = await Promise.all(batches.map((batch) => getBoardAttentionCounts(batch)));
+  return { computed_at: responses[0].computed_at, results: responses.flatMap((r) => r.results) };
 }
 
 /** One Home "Your groups" row (#3029, artboard 11): 44 px, name, parent, board count and a flagged health word. */
@@ -212,7 +220,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // unmount and remount.
   const loadCounts = useCallback((listed: Board[], keepState = false): Promise<boolean> => {
     const gen = ++countsGenRef.current;
-    const ids = listed.slice(0, ATTENTION_COUNTS_MAX_IDS).map((b) => b.id);
+    const ids = listed.map((b) => b.id);
     if (!keepState) setLiveCounts(COUNTS_LOADING);
     if (ids.length === 0) {
       setLiveCounts({ status: "ready", computedAt: new Date().toISOString(), byBoard: new Map() });
@@ -221,7 +229,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     // Started inside a promise, so even a synchronous throw lands in .catch below and can never
     // reach the board list's own .catch (a counts failure must not read as "Failed to load boards").
     return Promise.resolve()
-      .then(() => getBoardAttentionCounts(ids))
+      .then(() => getAllAttentionCounts(ids))
       .then((response) => {
         if (gen === countsGenRef.current) setLiveCounts(homeCounts(response));
         return true;
@@ -251,7 +259,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       setLoadError(message);
       setRetrying(false);
     };
-    const boardsRound = listBoards()
+    const boardsRound = listAllBoards()
       .then((b) => {
         if (!isCurrent()) return;
         setBoards(b);
@@ -348,7 +356,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       // snapshot here would silently overwrite any other mutation (rename,
       // star, a second delete) that succeeded while this call was in flight.
       try {
-        const reloaded = await listBoards();
+        const reloaded = await listAllBoards();
         setBoards(reloaded);
         void loadCounts(reloaded);
       } catch {

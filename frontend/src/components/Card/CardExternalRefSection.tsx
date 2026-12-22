@@ -49,6 +49,23 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const currentKey = JSON.stringify([current?.url ?? "", current?.provider ?? "github", current?.ref ?? ""]);
+  const [seenKey, setSeenKey] = useState(currentKey);
+  const [conflict, setConflict] = useState(false);
+  const draftKey = JSON.stringify([url, provider, ref]);
+  // #3361: a link saved elsewhere mid-edit replaces an untouched form; a typed one is kept and flagged.
+  if (currentKey !== seenKey) {
+    setSeenKey(currentKey);
+    if (editing) {
+      if (draftKey === seenKey) {
+        setUrl(current?.url ?? "");
+        setProvider(current?.provider ?? "github");
+        setRef(current?.ref ?? "");
+      }
+      setConflict(draftKey !== seenKey);
+    }
+  }
+  const changedElsewhere = conflict && !saving && draftKey !== currentKey;
 
   const urlInputRef = useRef<HTMLInputElement>(null);
   const saveInFlight = useRef(false);
@@ -90,6 +107,7 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
     setSubmitAttempted(false);
     setError(null);
     setRemoveError(null);
+    setConflict(false);
     setEditing(true);
   };
 
@@ -247,6 +265,9 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
             </div>
             <p id="ext-ref-status" aria-live="polite" className="text-xs min-h-4">
               {statusMessage && <span className="text-danger">{statusMessage}</span>}
+            </p>
+            <p role="status" className={changedElsewhere ? "text-xs text-warning-on-tint" : "sr-only"}>
+              {changedElsewhere ? "This link changed elsewhere. Save replaces it; Cancel keeps theirs." : ""}
             </p>
             <div className="flex justify-end gap-3">
               <button

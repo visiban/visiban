@@ -155,9 +155,12 @@ class MatrixWorld:
         "history": "group_history_entry",
     }
 
-    def __init__(self):
-        self.owner = User.objects.create_user(username="mx-owner", password="pass")
-        self.board = Board.objects.create(name="Matrix board", owner=self.owner)
+    def __init__(self, prefix="mx", principals=True):
+        """Build the world. A second one (another *prefix*, no principals)
+        supplies the ids that belong to some other board and group."""
+        self.prefix = prefix
+        self.owner = User.objects.create_user(username=f"{prefix}-owner", password="pass")
+        self.board = Board.objects.create(name=f"Matrix board {prefix}", owner=self.owner)
         BoardMembership.objects.create(
             board=self.board, user=self.owner, role=BoardMembership.Role.ADMIN
         )
@@ -184,13 +187,13 @@ class MatrixWorld:
         )
         self.invite_link = BoardInviteLink.objects.create(
             board=self.board, role=BoardMembership.Role.VIEWER, created_by=self.owner,
-            token_hash=BoardInviteLink._hash_token(_BOARD_JOIN_TOKEN), prefix="aaaaaaaa",
+            token_hash=BoardInviteLink._hash_token(f"{self.prefix}-{_BOARD_JOIN_TOKEN}"), prefix="aaaaaaaa",
         )
         self._make_card_children()
         self._make_field_rows()
         self._make_group()
         self.users = {}
-        for name in PRINCIPALS:
+        for name in PRINCIPALS if principals else ():
             self.users[name] = self._make_principal(name)
 
     def _make_card_children(self):
@@ -236,12 +239,12 @@ class MatrixWorld:
         self.webhook.save()
 
     def _make_group(self):
-        self.group = Group.objects.create(name="Matrix group", owner=self.owner)
+        self.group = Group.objects.create(name=f"Matrix group {self.prefix}", owner=self.owner)
         GroupMembership.objects.create(
             group=self.group, user=self.owner, role=GroupMembership.Role.ADMIN
         )
         # The target of the member routes: a plain member who is no principal.
-        self.group_target = User.objects.create_user(username="mx-target", password="pass")
+        self.group_target = User.objects.create_user(username=f"{self.prefix}-target", password="pass")
         GroupMembership.objects.create(
             group=self.group, user=self.group_target, role=GroupMembership.Role.MEMBER
         )
@@ -250,7 +253,7 @@ class MatrixWorld:
         )
         self.group_invite_link = GroupInviteLink.objects.create(
             group=self.group, role=GroupInviteLink.Role.VIEWER, created_by=self.owner,
-            token_hash=GroupInviteLink._hash_token(_GROUP_JOIN_TOKEN), prefix="bbbbbbbb",
+            token_hash=GroupInviteLink._hash_token(f"{self.prefix}-{_GROUP_JOIN_TOKEN}"), prefix="bbbbbbbb",
         )
         # The undo route's entry: a move of this group from top level to top
         # level. Undo is the move's actor's alone, so assign_ownership makes
@@ -291,11 +294,12 @@ class MatrixWorld:
             "invite_link": self.invite_link.pk,
             "member_user": self.owner.pk,
             "dimension_field": self.dimension_field.pk,
-            "board_join_token": _BOARD_JOIN_TOKEN,
+            "board_join_token": f"{self.prefix}-{_BOARD_JOIN_TOKEN}",
             "attachment": self.attachment.pk,
             "reference": self.reference.pk,
             "relation": self.relation.pk,
             "child_card": self.child_card.pk,
+            "related_card": self.related_card.pk,
             "custom_field": self.custom_field.pk,
             "computed_value": self.computed_value.pk,
             "swimlane_field": self.swimlane_field.pk,
@@ -304,23 +308,43 @@ class MatrixWorld:
             "group_member_user": self.group_target.pk,
             "group_label": self.group_label.pk,
             "group_invite_link": self.group_invite_link.pk,
-            "group_join_token": _GROUP_JOIN_TOKEN,
+            "group_join_token": f"{self.prefix}-{_GROUP_JOIN_TOKEN}",
             "group_history_entry": self.group_history_entry.pk,
         }.get(resource)
 
-    def resolve_url(self, path):
-        """Fill *path*'s parameters with fixture ids; ``None`` when one has no fixture."""
+    def _resources(self, path):
+        if path.startswith(GROUP_PREFIX):
+            return self.GROUP_RESOURCE_BY_SEGMENT
+        return self.RESOURCE_BY_SEGMENT
+
+    def child_params(self, path):
+        """Names of *path*'s ids that must belong to the board or group in the URL.
+
+        Every parameter except the container itself and the join tokens.
+        """
+        resources = self._resources(path)
+        return [
+            name for name, segment in route_params(path)
+            if name != "board_pk" and resources.get(segment) not in (
+                "board", "group", "board_join_token", "group_join_token",
+            )
+        ]
+
+    def resolve_url(self, path, foreign=None, foreign_params=(), as_resource=None):
+        """Fill *path*'s parameters with fixture ids; ``None`` when one has no fixture.
+
+        Parameters named in *foreign_params* take their id from the *foreign*
+        world instead. *as_resource* maps a parameter name to another fixture
+        than its path segment names.
+        """
         url = path
-        resources = (
-            self.GROUP_RESOURCE_BY_SEGMENT
-            if path.startswith(GROUP_PREFIX)
-            else self.RESOURCE_BY_SEGMENT
-        )
+        resources = self._resources(path)
         for name, segment in route_params(path):
+            source = foreign if name in foreign_params else self
             if name == "board_pk":
-                value = self.board.pk
+                value = source.board.pk
             else:
-                value = self.fixture_for(resources.get(segment))
+                value = source.fixture_for((as_resource or {}).get(name) or resources.get(segment))
             if value is None:
                 return None
             url = url.replace("{%s}" % name, str(value), 1)

@@ -4,12 +4,15 @@
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The Helm chart is the supported way to run a public demo. Enable the `demo:` block, starting from `helm/visiban/values-demo.yaml`. It is **off by default**, and with it off `helm upgrade` changes nothing.
+The Helm chart is the supported way to run a public demo. Enable the `demo:` block, starting from `values-demo.yaml`. It is **off by default**, and with it off `helm upgrade` changes nothing.
+
+Download `values-demo.yaml` from the release tag that matches your chart, then install:
 
 ```bash
-helm upgrade --install visiban-demo ./helm/visiban \
+curl -fsSLO https://gitlab.com/visiban/visiban/-/raw/<release-tag>/helm/visiban/values-demo.yaml
+helm upgrade --install visiban-demo oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban-demo --create-namespace \
-  -f helm/visiban/values-demo.yaml \
+  -f values-demo.yaml \
   -f demo-secrets.yaml          # never committed: see the SECRETS block in values-demo.yaml
 helm test visiban-demo -n visiban-demo --logs
 ```

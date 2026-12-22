@@ -120,7 +120,8 @@ class CommitmentColumnLostAuditTests(EndpointFixture):
 
     def setUp(self):
         super().setUp()
-        self.patch(self.review.uid)
+        res = self.patch(self.review.uid)
+        self.assertEqual(res.status_code, 200)
         self.base = len(self.rows())
 
     def rows(self):

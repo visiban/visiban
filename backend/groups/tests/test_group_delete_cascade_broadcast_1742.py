@@ -82,7 +82,8 @@ class GroupDeleteCascadeBroadcastTests(TestCase):
         with patch("boards.broadcast.broadcast_board_event") as board_send, \
              patch("groups.broadcast.broadcast_group_event") as group_send, \
              self.captureOnCommitCallbacks(execute=False):
-            self._delete()
+            resp = self._delete()
+            self.assertEqual(resp.status_code, 204)
         board_send.assert_not_called()
         group_send.assert_not_called()
 

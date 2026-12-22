@@ -279,7 +279,7 @@ Each row has the public user fields `id`, `username`, `display_name` and `avatar
 | Status | When |
 |---|---|
 | `400 Bad Request` | `parent` missing; `parent` names an unknown or not-administered group, the group itself or a subgroup, or would exceed 6 levels (same body as `PATCH parent`); `{"parent": ["This group is already there."]}`; invalid `card_assignment`. |
-| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign; `count` (also quoted in `detail`) follows the caller's view, as in `cards_assigned_to_losers` on the preview, so it can be higher than that number. Nothing is saved. |
+| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign, and the web dialog leaves that comparison to the server; `count` (also quoted in `detail`) follows what the caller can see, as in `cards_assigned_to_losers` on the preview. Nothing is saved. |
 | `401 Unauthorized` | Unauthenticated. |
 | `403 Forbidden` | Not a group admin, or no authority over the group's place in the tree. |
 | `403 Forbidden` | `{"detail": "<reason>", "code": "group_move_refused"}` — an installed extension refused the move; nothing is saved. |
@@ -309,7 +309,7 @@ Each row has the public user fields `id`, `username`, `display_name` and `avatar
 }
 ```
 
-A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`. `has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) but this endpoint does not page past the 20 most recent. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
+A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`. `has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) and `offset` pages back to them. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 
 ### `GET /api/v1/groups/{id}/history/`
 

@@ -149,6 +149,8 @@ Scope: `backend/boards`, `backend/groups`, `backend/git_lens`, `backend/webhooks
 
 - **Routes come from the OpenAPI schema**, not a list. A new `POST`, `PUT`, `PATCH`, or `DELETE` under `/api/v1/boards/` or `/api/v1/groups/` fails `test_every_write_route_has_an_expected_outcome` by name until it has an entry in `EXPECTED`. A stale entry fails it too.
 - **Each entry is a policy** (`admin`, `mutate`, `annotate`, `any_member`, `authenticated`, `content_admin`, `owner_only`) defined in `backend/boards/tests/rbac_matrix.py`, or `skip:<reason>` for a route the harness cannot address (none today). Write the entry from the route's documented minimum role in `docs/features/rbac/roles.md` and `docs/api/`, not from what the route returns today.
+- **A 5xx from any request fails the run**, so a crashed handler is never read as "admitted".
+- **Child ids are scoped to the URL**: a second test swaps each child id for one from another board or group and requires a 404 that changes nothing. A route that validates its body before the lookup needs an entry in `SCOPING_BODIES`; one whose own-id request cannot use the default fixture needs one in `SCOPING_RESOURCES`.
 - **A denied principal must also change nothing**: row counts of the card family and of the other board and group models are compared before and after.
 - **Each request runs in a rolled-back savepoint**, so an admitted `DELETE` cannot disturb the next request.
 - **Each request has a real session** (`force_login`), because webhook create, rotate, test, and re-enable refuse anything else. Webhooks are turned on for the run.

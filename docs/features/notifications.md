@@ -18,6 +18,8 @@ The navbar shows a bell icon with an unread count badge. Clicking it opens a dro
 
 Click **Mark all read** to dismiss all notifications at once. Read notifications do not reappear after a page refresh or navigation.
 
+The popover closes on **Escape**, on a click outside it, or when keyboard focus leaves it. If the list cannot be loaded it says so and offers **Retry**.
+
 If you can no longer open a notification's board, the notification leaves the bell. Notifications on a board you were removed from are marked read the next time you open the bell (since 1.3), so they stay read even if you are added back to the board; before 1.3 they reappeared. Notifications on a deleted board are removed with it. This also covers a notification email whose link now opens a board you cannot reach.
 
 !!! note "Notification limit"
@@ -30,9 +32,9 @@ Each user can enable or disable individual notification triggers in **Settings �
 | Trigger | In-app default | Email available | Email default |
 |---|---|---|---|
 | Card assigned to me | On | Yes | Off |
-| I am @mentioned | On | Yes | Off |
+| Someone @mentions me | On | Yes | Off |
 | Due date approaching | Off | Yes | Off |
-| Card moved | Off | Yes | Off |
+| Card I'm watching is moved | Off | Yes | Off |
 | Comment on a watched card | Off | Yes | Off |
 | Card has gone stale | Off | No | — |
 | Board invites | On | No | — |

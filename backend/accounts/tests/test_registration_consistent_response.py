@@ -94,6 +94,7 @@ class MandatoryVerificationTests(_RegistrationMixin, TestCase):
         )
         new_resp = self._register("fresh1877@example.com")
         in_use_resp = self._register("owner1877@example.com")
+        self.assertEqual(in_use_resp.status_code, 201)
 
         self._assert_same_answer(new_resp, in_use_resp)
         self.assertEqual(EmailAddress.objects.filter(email__iexact="owner1877@example.com").count(), 1)

@@ -162,10 +162,11 @@ class GroupLabelBroadcastTests(TestCase):
         """group.label.created must NOT fire inside the transaction."""
         with patch("groups.broadcast.broadcast_group_event") as mock_bcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(
+                resp = self.client.post(
                     f"/api/v1/groups/{self.group.id}/labels/",
                     {"name": "Deferred", "color": "#111111"},
                 )
+                self.assertEqual(resp.status_code, 201)
             mock_bcast.assert_not_called()
 
     # ------------------------------------------------------------------
@@ -191,10 +192,11 @@ class GroupLabelBroadcastTests(TestCase):
         label = GroupLabel.objects.create(group=self.group, name="Deferred", color="#CCCCCC")
         with patch("groups.broadcast.broadcast_group_event") as mock_bcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.patch(
+                resp = self.client.patch(
                     f"/api/v1/groups/{self.group.id}/labels/{label.id}/",
                     {"name": "Still Deferred"},
                 )
+                self.assertEqual(resp.status_code, 200)
             mock_bcast.assert_not_called()
 
     # ------------------------------------------------------------------
@@ -229,7 +231,8 @@ class GroupLabelBroadcastTests(TestCase):
         label = GroupLabel.objects.create(group=self.group, name="DeferredDel", color="#FFFFFF")
         with patch("groups.broadcast.broadcast_group_event") as mock_bcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.delete(f"/api/v1/groups/{self.group.id}/labels/{label.id}/")
+                resp = self.client.delete(f"/api/v1/groups/{self.group.id}/labels/{label.id}/")
+                self.assertEqual(resp.status_code, 204)
             mock_bcast.assert_not_called()
 
     # ------------------------------------------------------------------
@@ -268,11 +271,12 @@ class GroupLabelBroadcastTests(TestCase):
         """group.updated from board-defaults must NOT fire inside the transaction."""
         with patch("groups.broadcast.broadcast_group_event") as mock_bcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.patch(
+                resp = self.client.patch(
                     f"/api/v1/groups/{self.group.id}/board-defaults/",
                     {"default_board_member_role": "viewer"},
                     format="json",
                 )
+                self.assertEqual(resp.status_code, 200)
             mock_bcast.assert_not_called()
 
 
@@ -308,8 +312,10 @@ class GroupStarUnstarTests(TestCase):
     def test_unstar_removes_favorite_from_db(self):
         """After DELETE star the GroupFavorite row must be gone."""
         self.client.force_authenticate(self.member)
-        self.client.post(self._star_url())
-        self.client.delete(self._star_url())
+        res = self.client.post(self._star_url())
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(self._star_url())
+        self.assertEqual(res.status_code, 204)
         self.assertFalse(
             GroupFavorite.objects.filter(user=self.member, group=self.group).exists()
         )
@@ -331,8 +337,10 @@ class GroupStarUnstarTests(TestCase):
     def test_unstar_is_starred_false_in_api(self):
         """After DELETE star, GET /groups/<id>/ must return is_starred=false."""
         self.client.force_authenticate(self.member)
-        self.client.post(self._star_url())
-        self.client.delete(self._star_url())
+        res = self.client.post(self._star_url())
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(self._star_url())
+        self.assertEqual(res.status_code, 204)
         r = self.client.get(self._detail_url())
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertFalse(r.json()["is_starred"])
@@ -465,7 +473,8 @@ class UpdateMemberEvictionRetentionTests(TestCase):
         NOT be broadcast for that board when group membership is removed."""
         with patch("boards.broadcast.broadcast_board_event") as mock_board_bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._remove_target()
+                resp = self._remove_target()
+                self.assertEqual(resp.status_code, 204)
 
         # member.removed must not have been called for board_direct
         eviction_calls_for_direct = [
@@ -483,7 +492,8 @@ class UpdateMemberEvictionRetentionTests(TestCase):
         MUST be broadcast for that board when group membership is removed."""
         with patch("boards.broadcast.broadcast_board_event") as mock_board_bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._remove_target()
+                resp = self._remove_target()
+                self.assertEqual(resp.status_code, 204)
 
         eviction_calls_for_group_only = [
             c for c in mock_board_bcast.call_args_list
@@ -499,7 +509,8 @@ class UpdateMemberEvictionRetentionTests(TestCase):
         """The member.removed payload must carry the removed user's id."""
         with patch("boards.broadcast.broadcast_board_event") as mock_board_bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._remove_target()
+                resp = self._remove_target()
+                self.assertEqual(resp.status_code, 204)
 
         eviction_calls = [
             c for c in mock_board_bcast.call_args_list
@@ -514,7 +525,8 @@ class UpdateMemberEvictionRetentionTests(TestCase):
         with NO eviction broadcast — there are no stale WS connections to close
         because the user never had group-inherited access from this group."""
         # Remove first time (legitimate)
-        self._remove_target()
+        resp = self._remove_target()
+        self.assertEqual(resp.status_code, 204)
 
         # Second DELETE — target has no membership anymore
         with patch("boards.broadcast.broadcast_board_event") as mock_board_bcast:

@@ -76,6 +76,7 @@ vi.mock('../hooks/useBoardSocket', () => ({
   useBoardSocket: () => ({ connected: env.status === 'connected', status: env.status, lastEventAt: null, reconnectAttempt: 0 }),
 }))
 vi.mock('../hooks/useIsStale', () => ({ useIsStale: () => env.stale }))
+vi.mock('../hooks/useBoardLastEvent', () => ({ useBoardLastEventAt: () => null, useIsBoardSocketStale: () => env.stale }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => env.phone }))
 
 vi.mock('../hooks/useBoardPan', () => ({

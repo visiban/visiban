@@ -12,19 +12,22 @@ import { useCallback, useSyncExternalStore } from "react";
  *
  * Coming back to a hidden tab re-reads the time at once: browsers throttle intervals
  * in the background, and the first thing someone sees on return must not be stale.
+ *
+ * `pollMs` checks the time more often than the bucket changes, for a caller whose bucket edge matters
+ * (the card faces' midnight, #3371); it still re-renders only when the bucket changes.
  */
-export function useOverlayClock(refreshMs: number | null | undefined): number {
+export function useOverlayClock(refreshMs: number | null | undefined, pollMs: number | null | undefined = refreshMs): number {
   const subscribe = useCallback(
     (onChange: () => void) => {
       if (!refreshMs) return () => {};
-      const interval = setInterval(onChange, refreshMs);
+      const interval = setInterval(onChange, pollMs ?? refreshMs);
       document.addEventListener("visibilitychange", onChange);
       return () => {
         clearInterval(interval);
         document.removeEventListener("visibilitychange", onChange);
       };
     },
-    [refreshMs],
+    [refreshMs, pollMs],
   );
   const getSnapshot = useCallback(
     () => (refreshMs ? Math.floor(Date.now() / refreshMs) * refreshMs : 0),
