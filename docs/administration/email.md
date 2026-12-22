@@ -36,7 +36,10 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
 **Yes, but:**
 
 - **`EMAIL_BACKEND`:** setting it explicitly pins the backend and **disables** the admin-UI configuration entirely. Unset, Visiban uses the source selected in the admin UI, falling back to these variables.
-- **`SMTP_ALLOW_PRIVATE_HOSTS`:** by default a host that is, or resolves to, a loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`) or cloud-metadata address is refused when the setting is saved and again when mail is sent. Private LAN ranges (RFC 1918 and similar) stay allowed, because a LAN relay is a common setup. Set it to `true` if your relay runs on this host. `EMAIL_HOST` and the other variables above are your own configuration and are never checked.
+- **`SMTP_ALLOW_PRIVATE_HOSTS`:** by default a host that is, or resolves to, a loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`) or cloud-metadata address is refused when the setting is saved and again when mail is sent.
+    - Private LAN ranges (RFC 1918 and similar) stay allowed, because a LAN relay is a common setup.
+    - Set it to `true` if your relay runs on this host.
+    - `EMAIL_HOST` and the other variables above are your own configuration and are never checked.
 - **`EMAIL_USE_SSL`:** mutually exclusive with `EMAIL_USE_TLS`.
 - **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (#3003). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`NOTIFICATION_EMAIL_ENABLED`:** set it to `false` to stop notification mail instance-wide without touching per-user preferences. Password resets and email verification are unaffected, because silencing notifications must not lock anyone out of account recovery.
@@ -101,7 +104,9 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 ## Email verification
 
 !!! note
-    The default value of `EMAIL_VERIFICATION` is `optional`, which sends a verification email on signup but allows login without verifying. SMTP should be configured so that verification emails are delivered. Set `EMAIL_VERIFICATION=none` to disable verification emails entirely (no SMTP needed). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1: only `EMAIL_VERIFICATION` is read.
+    The default value of `EMAIL_VERIFICATION` is `optional`, which sends a verification email on signup but allows login without verifying. SMTP should be configured so that verification emails are delivered.
+
+    Set `EMAIL_VERIFICATION=none` to disable verification emails entirely (no SMTP needed). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1: only `EMAIL_VERIFICATION` is read.
 
     *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/authentication.md#an-address-that-is-already-in-use).
 
@@ -130,7 +135,9 @@ Changes take effect on the next email sent: there is no restart and no cache to 
 !!! warning "The test button connects to whatever host you enter"
     **Send test email** opens an outbound SMTP connection from the Visiban backend to
     the host and port in the form, including private network addresses the backend can
-    reach but you cannot. Loopback, link-local and cloud-metadata addresses are refused
+    reach but you cannot.
+
+    Loopback, link-local and cloud-metadata addresses are refused
     unless `SMTP_ALLOW_PRIVATE_HOSTS` is set (see [Environment variables](#environment-variables)).
     It is a site-admin-only capability with real network reach, so grant
     `is_site_admin` accordingly. The action is limited to 5 attempts per hour per admin,
@@ -140,13 +147,16 @@ Changes take effect on the next email sent: there is no restart and no cache to 
 !!! note "Notification email is off per user, not per instance"
     Configuring SMTP does not start notification email. Every per-user email preference
     defaults to **off**, so an instance with working SMTP mails nobody until a user opts in
-    under **Settings → Notifications**. Set `NOTIFICATION_EMAIL_ENABLED=false` to guarantee
+    under **Settings → Notifications**.
+
+    Set `NOTIFICATION_EMAIL_ENABLED=false` to guarantee
     no notification mail leaves the instance whatever users have chosen. See
     [Email notifications](../features/notifications.md#email-notifications).
-
 !!! note "Sender address placeholder"
     Visiban refuses to send mail from the shipped `noreply@example.com` placeholder. The
     check happens when mail is sent (and on save in the admin UI), so an instance can boot
-    and be configured entirely through the UI. Startup logs a warning, and outbound mail is
+    and be configured entirely through the UI.
+
+    Startup logs a warning, and outbound mail is
     refused with a clear error until a real sender address is set, by either method.
     *(Changed in 1.2)* A missing `DEFAULT_FROM_EMAIL` no longer stops a production instance from booting.

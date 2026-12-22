@@ -103,7 +103,9 @@ docker compose up -d
 | `docker-compose.prod.yml` | `visiban` |
 | `docker-compose.oidc.yml` | *(none: it's an overlay, and a second file's `name:` would rename the stack it extends)* |
 
-**How it breaks:** Both stacks declare a bare `pgdata:` volume, and both define `db`, `valkey`, and `backend`. In one project they share `<project>_pgdata`. Postgres applies `POSTGRES_PASSWORD` only on first init, so whichever stack starts second gets the other's password, or the development `SECRET_KEY` lands on production data. Same-named services in one project also recreate each other's containers in place on `up`.
+**How it breaks:** Both stacks declare a bare `pgdata:` volume, and both define `db`, `valkey`, and `backend`. In one project they share `<project>_pgdata`.
+
+Postgres applies `POSTGRES_PASSWORD` only on first init, so whichever stack starts second gets the other's password, or the development `SECRET_KEY` lands on production data. Same-named services in one project also recreate each other's containers in place on `up`.
 
 !!! warning "Upgrading from a checkout where dev defaulted to `visiban`"
     The development stack used to default to the project name `visiban`, which is also what `docker-compose.prod.yml` resolves to on a default clone. It now defaults to `visiban-dev`.
@@ -152,7 +154,9 @@ VITE_API_URL=http://localhost:8001
 
 **How it works:** Inside the Compose network, containers always listen on the canonical ports (`5432`, `8000`, `5173`, `8080`). Only the host-side mapping changes. Vite's HMR client port follows `FRONTEND_PORT` automatically, so hot reload keeps working.
 
-**Why aren't the URL vars interpolated from the port vars?** `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `SITE_DOMAIN`, and `VITE_API_URL` need explicit values. They can't be `${FRONTEND_PORT}`-style interpolations, because Compose's `env_file:` directive does **not** expand variables. An interpolated value would reach the Django container as the literal string `${FRONTEND_PORT}` and silently break allauth redirects, OAuth callbacks, and CORS. Four vars, four explicit updates: it's a bit more typing, but it works in every dev path (Compose, native Python, and Helm).
+**Why aren't the URL vars interpolated from the port vars?** `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `SITE_DOMAIN`, and `VITE_API_URL` need explicit values. They can't be `${FRONTEND_PORT}`-style interpolations, because Compose's `env_file:` directive does **not** expand variables.
+
+An interpolated value would reach the Django container as the literal string `${FRONTEND_PORT}` and silently break allauth redirects, OAuth callbacks, and CORS. Four vars, four explicit updates: it's a bit more typing, but it works in every dev path (Compose, native Python, and Helm).
 
 ## Keep it running
 
@@ -193,7 +197,9 @@ Restore a set with `scripts/restore.sh backups/visiban-<timestamp>`. Each set ho
 
 ### Certificate renewal
 
-**Let's Encrypt renews itself.** The `certbot` container (active only with `TLS_MODE=letsencrypt`) runs `certbot renew` every 12 hours. Certificates are valid for 90 days and renew when fewer than 30 days remain. No manual action is needed. To check renewal status:
+**Let's Encrypt renews itself.** The `certbot` container (active only with `TLS_MODE=letsencrypt`) runs `certbot renew` every 12 hours.
+
+Certificates are valid for 90 days and renew when fewer than 30 days remain. No manual action is needed. To check renewal status:
 
 ```bash
 docker compose -f docker-compose.prod.yml logs certbot
@@ -256,7 +262,9 @@ sudo systemctl stop nginx apache2   # or whichever service holds port 80
    ```
    Wait for a line containing `daphne` before reloading the page.
 
-2. **Valkey unavailable.** Django Channels needs Valkey for the channel layer. Without it, the backend accepts the WebSocket upgrade and then closes it immediately. Edits still save, but their live updates are dropped, and the backend logs a `board broadcast dropped` warning for each one. Once Valkey is back, an open board catches up when its socket reconnects, when its tab next regains focus, or when you choose **Refresh board** in the connection popover. API clients can replay missed board events from the [change feed](../api/events.md).
+2. **Valkey unavailable.** Django Channels needs Valkey for the channel layer. Without it, the backend accepts the WebSocket upgrade and then closes it immediately.
+
+    Edits still save, but their live updates are dropped, and the backend logs a `board broadcast dropped` warning for each one. Once Valkey is back, an open board catches up when its socket reconnects, when its tab next regains focus, or when you choose **Refresh board** in the connection popover. API clients can replay missed board events from the [change feed](../api/events.md).
    ```bash
    docker compose -f docker-compose.prod.yml logs valkey
    docker compose -f docker-compose.prod.yml exec backend python manage.py shell -c "from django.core.cache import cache; cache.set('healthcheck', 'ok'); print(cache.get('healthcheck'))"
@@ -272,7 +280,9 @@ sudo systemctl stop nginx apache2   # or whichever service holds port 80
 
 5. **Upstream proxy stripping upgrade headers.** If Visiban sits behind another reverse proxy (a CDN or load balancer), confirm that proxy forwards the `Upgrade` and `Connection` headers and doesn't terminate WebSocket connections.
 
-**You're signed out as soon as you open a board or group page** (since 1.3). The browser's session cookie isn't reaching the WebSocket handshake on `/ws/`, so the server refuses it with `4001` and the web app signs you out, as for any expired session. Before 1.3 the same misconfiguration showed up as a Live dot stuck on **Reconnecting…** (**Offline** on a board) instead (#2145). The web app authenticates `/ws/` with the same session cookie as `/api/`, so:
+**You're signed out as soon as you open a board or group page** (since 1.3). The browser's session cookie isn't reaching the WebSocket handshake on `/ws/`, so the server refuses it with `4001` and the web app signs you out, as for any expired session.
+
+The web app authenticates `/ws/` with the same session cookie as `/api/`, so:
 
 - Serve `/ws/` from the same host as `/api/` (the host in `VITE_API_URL`, or the SPA's own origin behind a single proxy). The session cookie is scoped to the host that set it, so a `/ws/` on another host never receives it.
 - With TLS, connect over `wss://`: the session cookie is `Secure` unless `FORCE_INSECURE_COOKIES` is set, so a browser doesn't send it on a plain `ws://` upgrade. The web app picks `wss://` itself when the page or `VITE_API_URL` is `https://`.

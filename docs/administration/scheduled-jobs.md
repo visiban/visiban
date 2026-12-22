@@ -28,13 +28,24 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
 | `compute_health_status` | *(1.3+)* Computes the [auto health status](../features/health-status.md) of every board that turned it on; other boards are untouched | 02:00 | Yes |
 
-**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on, the two notification scans run, and they only act for users who switched the matching preference on. On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned. `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them. The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
+**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on:
 
-**Deleted cards and boards:** change-feed events hold the full card payload (title, description, custom fields). Deleting a card or a board does not remove or redact them. They are retained until `prune_board_events` removes them, after `BOARD_EVENT_RETENTION_DAYS` (default 30). To erase a card's payloads sooner, use [`purge_card_history`](card-history-retention.md). `purge_card_history --board` refuses a board that has been deleted; use `--card`, or a date range without `--board`, instead.
+- The two notification scans run, and they only act for users who switched the matching preference on.
+- On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned.
+- `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them.
+- The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
 
-**Email at exit:** notification email is sent on a background thread. `notify_due_soon` and `notify_stale_cards` wait up to 30 seconds for it before they exit, so a cron run does not drop mail it just queued. If the mail relay is still busy after that, the command prints a warning to stderr and the unsent mail may be lost. The scheduler does the same when it is stopped.
+**Deleted cards and boards:** change-feed events hold the full card payload (title, description, custom fields). Deleting a card or a board does not remove or redact them. They are retained until `prune_board_events` removes them, after `BOARD_EVENT_RETENTION_DAYS` (default 30).
 
-**Watch out:** all five commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.** If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
+To erase a card's payloads sooner, use [`purge_card_history`](card-history-retention.md). `purge_card_history --board` refuses a board that has been deleted; use `--card`, or a date range without `--board`, instead.
+
+**Email at exit:** notification email is sent on a background thread. `notify_due_soon` and `notify_stale_cards` wait up to 30 seconds for it before they exit, so a cron run does not drop mail it just queued.
+
+If the mail relay is still busy after that, the command prints a warning to stderr and the unsent mail may be lost. The scheduler does the same when it is stopped.
+
+**Watch out:** all five commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.**
+
+If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
 
 !!! note "The webhook dispatcher is not a scheduled job"
     [Outbound webhooks](../features/webhooks.md) *(1.3+)* need delivery within seconds, so
@@ -146,7 +157,7 @@ scheduledJobs:
 | Key | Default | Meaning |
 |---|---|---|
 | `scheduledJobs.enabled` | `false` | Master switch. Nothing is rendered while it is off. |
-| `scheduledJobs.timeZone` | `""` | IANA zone for every schedule (CronJob `.spec.timeZone`, Kubernetes 1.27+). Empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) so the jobs run at local times. |
+| `scheduledJobs.timeZone` | `""` | IANA zone for every schedule (CronJob `.spec.timeZone`, Kubernetes 1.27+) |
 | `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents`, `pruneNotifications` and `pruneBoardPreviewLogs` | Per-job switch |
 | `scheduledJobs.<job>.schedule` | See the table at the top of this page | Standard 5-field cron expression |
 | `scheduledJobs.<job>.args` | `[]` | Extra arguments for `manage.py <command>` |
@@ -157,6 +168,10 @@ scheduledJobs:
 | `scheduledJobs.failedJobsHistoryLimit` | `3` | Failed Jobs kept per CronJob, for their logs |
 | `scheduledJobs.ttlSecondsAfterFinished` | `86400` | How long finished Jobs and their logs are kept |
 | `scheduledJobs.resources` | 50m/128Mi requests, 500m/512Mi limits | Container resources |
+
+**Yes, but:**
+
+- **`scheduledJobs.timeZone`:** empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) so the jobs run at local times.
 
 Every CronJob uses `concurrencyPolicy: Forbid`, so a slow run is never joined by the next. The pods carry `app.kubernetes.io/component: scheduler`; with `networkPolicy.enabled=true`, that label may reach PostgreSQL and Valkey.
 
@@ -176,7 +191,19 @@ kubectl create job -n <namespace> --from=cronjob/visiban-notify-due-soon notify-
 
 ## Auto health status job
 
-`compute_health_status` *(1.3+, #2245)* computes each lane's status from its own open cards, and the board's from its lanes, for every board with **Auto health status** turned on. It is the same code as a board admin's **Recompute now**. Each board is computed in its own transaction under its own row lock, so two runs at once (the job and a manual recompute) never record a change twice. One board that fails is logged and skipped; the command then exits non-zero. "Overdue" uses today's date in [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) (UTC by default), so a team far from UTC should set it or a card can turn overdue a few hours early or late. `INSTANCE_TIMEZONE` does not move the job itself: it runs at 02:00 UTC by default (18:00 or 19:00 the previous day in Los Angeles, about 11 hours after local midnight in Tokyo), so a card that turns overdue at local midnight is not counted until the next auto run. On Helm set `scheduledJobs.timeZone` to the same zone; on Compose set `SCHEDULE_COMPUTE_HEALTH` (and `SCHEDULE_NOTIFY_DUE_SOON`) to the UTC times just after local midnight and in the local morning. With the scheduler off, an auto board keeps the values of its last run (the one made when auto was turned on, or the last **Recompute now**), and its *Computed …* time shows how old they are; a lane added since that run shows "Never computed".
+`compute_health_status` *(1.3+)* computes each lane's status from its own open cards, and the board's from its lanes, for every board with **Auto health status** turned on. It is the same code as a board admin's **Recompute now**.
+
+- Each board is computed in its own transaction under its own row lock, so two runs at once (the job and a manual recompute) never record a change twice.
+- One board that fails is logged and skipped; the command then exits non-zero.
+
+**Time zones.** "Overdue" uses today's date in [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) (UTC by default), so a team far from UTC should set it or a card can turn overdue a few hours early or late.
+
+`INSTANCE_TIMEZONE` does not move the job itself: it runs at 02:00 UTC by default (18:00 or 19:00 the previous day in Los Angeles, about 11 hours after local midnight in Tokyo), so a card that turns overdue at local midnight is not counted until the next auto run.
+
+- **Helm:** set `scheduledJobs.timeZone` to the same zone.
+- **Compose:** set `SCHEDULE_COMPUTE_HEALTH` (and `SCHEDULE_NOTIFY_DUE_SOON`) to the UTC times just after local midnight and in the local morning.
+
+**With the scheduler off,** an auto board keeps the values of its last run (the one made when auto was turned on, or the last **Recompute now**), and its *Computed …* time shows how old they are. A lane added since that run shows "Never computed".
 
 ## Retention settings
 

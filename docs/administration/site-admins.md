@@ -12,8 +12,15 @@ Two flags control what a "site admin" can do on your instance: who can manage it
 
 | Flag | What it controls |
 |---|---|
-| `is_site_admin` | Access to the `/admin` admin panel and admin API (`/api/v1/admin/*`). Required to manage users, settings, and instance configuration. |
-| `can_access_all_content` | Read/write access to **every board and group** on the instance, regardless of membership. This is the "omniscient" content access. *(1.3+)* Only a superuser can grant it from the admin panel or API. |
+| `is_site_admin` | Access to the `/admin` admin panel and admin API (`/api/v1/admin/*`) |
+| `can_access_all_content` | Read/write access to **every board and group** on the instance, regardless of membership |
+
+**Yes, but:**
+
+- **`is_site_admin`:** required to manage users, settings, and instance configuration.
+- **`can_access_all_content`:**
+    - This is the "omniscient" content access.
+    - *(1.3+)* only a superuser can grant it from the admin panel or API.
 
 **Yes, but:** before Visiban 1.0.0 these two were coupled, and `is_site_admin` implied content access. They are now independent for accounts that are not superusers (see the note below), so operators can grant admin panel access without also granting board/group omniscience, and vice versa.
 
@@ -51,7 +58,11 @@ To let a user (e.g. a support engineer) see all boards **without** admin panel a
 
 > **Changed in 1.3** (#1830)
 
-**Who can grant all-content access.** Only a superuser, because the flag reads and writes every board and group. A site admin who is not a superuser doesn't see **Grant all-content**, and the API refuses the grant with `400`, on their own account and on any other. They can still revoke the flag from an account that is not a superuser. Every grant and revoke of either flag is recorded in the [admin action log](../api/admin.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
+**Who can grant all-content access.** Only a superuser, because the flag reads and writes every board and group.
+
+A site admin who is not a superuser doesn't see **Grant all-content**, and the API refuses the grant with `400`, on their own account and on any other. They can still revoke the flag from an account that is not a superuser.
+
+Every grant and revoke of either flag is recorded in the [admin action log](../api/admin.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
 
 **If your instance has no superuser.** Anyone who can run `manage.py` still has a route:
 
@@ -73,7 +84,9 @@ python manage.py set_site_admin <username> --revoke
 To manage the flags independently for accounts that are not superusers, use **Site admin → Users** in the admin panel. Granting all-content access there takes a superuser.
 
 !!! note
-    Superuser status implies both flags. The admin API refuses to clear either flag on an account that is still a superuser, and a save that would leave `can_access_all_content` off on a superuser sets both flags again. Remove superuser status first (which also clears both flags). **Site admin → Users** therefore does not show **Demote admin** or **Revoke all-content** on a superuser's row.
+    Superuser status implies both flags. The admin API refuses to clear either flag on an account that is still a superuser, and a save that would leave `can_access_all_content` off on a superuser sets both flags again.
+
+    Remove superuser status first (which also clears both flags). **Site admin → Users** therefore does not show **Demote admin** or **Revoke all-content** on a superuser's row.
     Existing superusers that have `can_access_all_content` switched off regain it the next time their account is saved, for example at sign-in.
 
 ## First site admin
@@ -134,11 +147,14 @@ The change takes effect immediately — no restart required.
 - **Invite-only:** `POST /api/v1/auth/registration/` refuses a sign-up without a valid invite token with `400 Bad Request`, and OAuth sign-up (Google, GitHub, GitLab, OIDC) is refused the same way. With a valid invite — a site invite link, or *(1.2+)* an emailed group or board invite sent by a site admin — both work.
 - **Closed:** `POST /api/v1/auth/registration/` returns `403 Forbidden` for every new sign-up, invite or not, and new OAuth accounts cannot be created. The only way to add a user is **Site admin → Users → Add user**.
 - Existing users, including OAuth-linked accounts, can still log in either way.
-- The sign-in card says *"Registration is invite-only."* (invite-only) or *"Registration is closed. Ask an admin for an account."* (closed). In register mode, it also says *"An invite link is required to create an account."*
+- The sign-in card says *"Registration is invite-only."* (invite-only) or *"Registration is closed. Ask an admin for an account."* (closed).
+    - In register mode, it also says *"An invite link is required to create an account."*
 
 **Inviting users when invite-only is on:**
 
-Go to **Site admin → Invite links** to generate a new invite link. Send the link to the prospective user, who follows it to complete self-registration. Each link can be configured with an expiry and optional use limit. Up to 50 shareable links can be active at once.
+Go to **Site admin → Invite links** to generate a new invite link. Send the link to the prospective user, who follows it to complete self-registration.
+
+Each link can be configured with an expiry and optional use limit. Up to 50 shareable links can be active at once.
 
 *(1.2+)* A site invite link creates accounts only while the admin who created it is still an active site admin. These stop their links from working:
 
@@ -162,19 +178,35 @@ Emailed invites from group admins who are not site admins, and every shareable g
 
 > **Added in 1.2**
 
-**Board invites follow the same rule.** An invite a **site admin** emails from a board's **Board Settings → Members → Invite by email** lets its recipient create an account and adds them to that board with the invite's role (member, collaborator or viewer). It stops creating accounts if its sender is deactivated, loses site admin, or is no longer an admin of the board, and when `INVITE_EMAIL_ENABLED` is off. A board admin who is not a site admin can invite only people who already have an account; their pending invites show an **Existing accounts only** tag. There is no separate setting for this. On a **closed** instance no invite creates an account; on an **open** one anyone can sign up and the invite then adds them to the board.
+**Board invites follow the same rule.** An invite a **site admin** emails from a board's **Board Settings → Members → Invite by email** lets its recipient create an account and adds them to that board with the invite's role (member, collaborator or viewer).
+
+It stops creating accounts in any of these cases:
+
+- its sender is deactivated, loses site admin, or is no longer an admin of the board
+- `INVITE_EMAIL_ENABLED` is off
+
+A board admin who is not a site admin can invite only people who already have an account; their pending invites show an **Existing accounts only** tag. There is no separate setting for this.
+
+On a **closed** instance no invite creates an account; on an **open** one anyone can sign up and the invite then adds them to the board.
 
 > **Added in 1.2**
 
-**Shareable board invite links never create accounts on an invite-only instance** — not even one a site admin created. They let people who already have an account join the board; on an **open** instance a newcomer can sign up first and then joins. Their create form says which applies. Site admins can see and revoke every board's invites, emailed and shareable, under **Site admin → Board invites** (see [Admin Panel](admin-panel.md#board-invites-section)).
+**Shareable board invite links never create accounts on an invite-only instance**, not even one a site admin created. They let people who already have an account join the board; on an **open** instance a newcomer can sign up first and then joins. Their create form says which applies.
+
+Site admins can see and revoke every board's invites, emailed and shareable, under **Site admin → Board invites** (see [Admin Panel](admin-panel.md#board-invites-section)).
 
 > **Added in 1.2**
 
 **Emailed group and board invites work only for the address they were sent to.** Visiban stores a keyed fingerprint of the address (an HMAC keyed from `DJANGO_SECRET_KEY`), never the address itself, and checks it every time the invite is used (#1678):
 
-- **Joining with an existing account:** the account must have the invited address. Under `EMAIL_VERIFICATION=mandatory` that means a verified address (a pending, unconfirmed change does not count). Under `optional` or `none`, the account's email address also counts; those modes never ask anyone to prove an address, so the check is only as strong as the verification setting. Capitalization and surrounding spaces don't matter; `+tags` and dots do.
+- **Joining with an existing account:** the account must have the invited address. Capitalization and surrounding spaces don't matter; `+tags` and dots do.
+    - Under `EMAIL_VERIFICATION=mandatory` that means a verified address (a pending, unconfirmed change does not count).
+    - Under `optional` or `none`, the account's email address also counts; those modes never ask anyone to prove an address, so the check is only as strong as the verification setting.
 - **Creating an account from the invite** (invite-only instances, see above): the sign-up address, or the address the OAuth provider reports, must be the invited one. The new account still goes through the normal email-verification setting.
-- *(New in 1.2)* **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up (#1704). Only invites bound to an address that is not yet verified are held; emailed invites sent before the upgrade, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up. Until then the invite is held for that account: it is not used up and it lists as pending. The person sees the usual "verify your email" step; confirming the invited address adds them with the invite's role and uses up the invite.
+- *(New in 1.2)* **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
+    - Only invites bound to an address that is not yet verified are held. Emailed invites sent before the upgrade, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up.
+    - Until then the invite is held for that account: it is not used up and it lists as pending.
+    - The person sees the usual "verify your email" step; confirming the invited address adds them with the invite's role and uses up the invite.
     - **What the binding guarantees:** the membership is granted to the account that registered the invited address, once that address is confirmed. Completing the grant requires control of the invited mailbox; the binding does not by itself verify who chose the account's password.
     - **Taking over a held invite:** a second sign-up that would also have to wait for verification cannot use a held invite. A sign-up that does not have to wait (an OAuth provider that reports the invited address as verified, or a site set to `optional` or `none`) uses the invite even when another account holds it; that account then gets nothing when it confirms.
     - **Joining with an existing account ignores the hold.** An existing account with the invited address verified can still join from the invite, which uses it up. This is also the way to recover an invite held by an account that never confirms.
@@ -183,10 +215,13 @@ Emailed invites from group admins who are not site admins, and every shareable g
     - **Inactive accounts:** a deactivated account can still confirm its address, but is granted nothing and the invite stays held. Confirmation does not happen again after the account is reactivated, so the way to use the invite then is the join page.
     - **Closed instances:** no invite creates an account on a **closed** instance. An invite held before the instance was closed is still granted when its address is confirmed, because the account already exists.
     - **Other modes:** an OAuth sign-up whose provider reports the invited address as verified joins right away. Under `optional` or `none` the account joins at sign-up, as before. Emailed site invites grant no membership, so they are still used up at sign-up; under `mandatory` the new account still cannot sign in until its address is verified.
-- **A mismatch is refused** with *"This invite was sent to a different email address. Sign in with the account that uses that address, or ask for a new invite."* (`code: "invite_recipient_mismatch"`). The message never reveals the invited address. The invite is **not** used up, so the person it was sent to can still use it.
+- **A mismatch is refused** with *"This invite was sent to a different email address. Sign in with the account that uses that address, or ask for a new invite."* (`code: "invite_recipient_mismatch"`).
+    - The message never reveals the invited address.
+    - The invite is **not** used up, so the person it was sent to can still use it.
 - **Shareable links are unchanged.** They are not tied to anyone and work for whoever holds them, within their role, expiry and single-use settings. Use a shareable link when you want "link, not email" behavior.
 - **Invites emailed before the upgrade** carry no fingerprint and keep working for whoever holds them until they are used, expire or are revoked. Revoke and resend any you want tied to an address.
-- **Changing `DJANGO_SECRET_KEY`** makes pending emailed site, group and board invites unusable, because their fingerprints no longer match. Resend them after a key change. Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
+- **Changing `DJANGO_SECRET_KEY`** makes pending emailed site, group and board invites unusable, because their fingerprints no longer match. Resend them after a key change.
+    - Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
 - *(New in 1.2)* **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way (#1703): the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
 
 > **Added in 1.2**
