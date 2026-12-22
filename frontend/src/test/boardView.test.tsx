@@ -120,7 +120,7 @@ vi.mock('../api/boards', () => ({
   getBoardExportFilesEstimate: vi.fn().mockResolvedValue({ file_count: 0, file_bytes: 0, max_bytes: 268435456 }),
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   // A lane drag saves as a manual board-order change (#2701).
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
   // Preview as… a member (#3202).

@@ -7,7 +7,7 @@ import { paletteGroupMatches } from "../utils/groupsBrowser";
 import type { Group } from "../types";
 
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() => Promise.resolve([
+  listAllBoards: vi.fn(() => Promise.resolve([
     { id: 1, name: "Infra cluster upgrades", group_name: "Infrastructure", uid: "b1", is_starred: false },
   ])),
 }));

@@ -24,7 +24,6 @@ import {
   revokeBoardInviteLink,
   resolveBoardJoinToken,
   joinBoard,
-  listBoards,
   listAllBoards,
   createBoard,
   getBoard,
@@ -85,13 +84,6 @@ describe('Board API wrappers', () => {
     mockClient.get.mockResolvedValue({ data: { count: 3, offset: 0, page_size: 1, results: [{ id: 9 }] } })
     expect(await getStalenessChanges(4)).toEqual([{ id: 9 }])
     expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/4/setting-changes/', { params: { group: 'staleness', page_size: 1 } })
-  })
-
-  it('listBoards calls GET /api/boards/', async () => {
-    mockClient.get.mockResolvedValue({ data: { results: [{ id: 1 }] } })
-    const result = await listBoards()
-    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/')
-    expect(result).toEqual([{ id: 1 }])
   })
 
   it('listAllBoards walks every page (#2570)', async () => {
@@ -178,11 +170,15 @@ describe('Board API wrappers', () => {
       expect(result).toEqual({ id: 5, is_starred: false })
     })
 
-    it('listStarredBoards calls GET /api/boards/ with starred=true param', async () => {
-      mockClient.get.mockResolvedValue({ data: { results: [{ id: 5, is_starred: true }] } })
-      const result = await listStarredBoards()
-      expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/', { params: { starred: 'true' } })
-      expect(result).toEqual([{ id: 5, is_starred: true }])
+    it('listStarredBoards walks every page of starred=true (#3362)', async () => {
+      mockClient.get
+        .mockResolvedValueOnce({ data: { count: 2, results: [{ id: 5 }] } })
+        .mockResolvedValueOnce({ data: { count: 2, results: [{ id: 6 }] } })
+      expect(await listStarredBoards()).toEqual([{ id: 5 }, { id: 6 }])
+      expect(mockClient.get.mock.calls).toEqual([
+        ['/api/v1/boards/', { params: { starred: 'true', offset: 0, page_size: 200 } }],
+        ['/api/v1/boards/', { params: { starred: 'true', offset: 1, page_size: 200 } }],
+      ])
     })
   })
 

@@ -9,7 +9,7 @@ import type { BoardFull } from "../types";
 import { publishColumnRulesSwitch, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT } from "../utils/columnRulesSwitchStore";
 
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   getBoardFull: vi.fn(() => Promise.reject(new Error("not used"))),
 }));
 
