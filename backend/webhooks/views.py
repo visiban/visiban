@@ -310,8 +310,8 @@ class WebhookSubscriptionViewSet(viewsets.ViewSet):
         description=(
             "Any of `name`, `event_types`, `url`. Changing `url` requires an "
             "interactive session and makes the caller the webhook's owner "
-            "(`configured_by`); the secret is unchanged, and any open secret "
-            "overlap ends."
+            "(`configured_by`); the secret is unchanged, any open secret "
+            "overlap ends, and the failure count and retry delay are reset."
         ),
         request=WebhookWriteSerializer,
         responses={200: WebhookSubscriptionSerializer, **_ERRORS},
@@ -341,7 +341,17 @@ class WebhookSubscriptionViewSet(viewsets.ViewSet):
             # The new host never held the old secret, and signing with it would
             # hand that host requests replayable at the old receiver.
             sub.clear_previous_secret()
+            # The failure state described the old destination (#3351): keeping
+            # it would hold the new URL in the old backoff, or turn it off on
+            # its first error. Any PATCH carrying ``url`` counts, unchanged
+            # value included, as it is already a reconfiguration above.
+            # ``enabled`` is left alone: a disabled webhook stays off.
+            sub.consecutive_failures = 0
+            sub.failing_since = None
+            sub.next_attempt_at = None
+            sub.last_error_code = ""
             fields += [
+                "consecutive_failures", "failing_since", "next_attempt_at", "last_error_code",
                 "url_encrypted", "url_host", "configured_by", "configured_at",
                 "previous_secret_encrypted", "previous_secret_expires_at",
             ]

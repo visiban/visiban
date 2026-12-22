@@ -104,6 +104,8 @@ Mark notifications as read. Requires authentication.
 { "all": true }
 ```
 
+`all` is read as a boolean: `true`, `"true"` and `1` mark everything; `false`, `"false"`, `0`, `""`, `null` or no `all` use `ids`. *(1.3+)* Any other value returns `400 Bad Request` (before 1.3 any truthy value, `"false"` included, marked everything).
+
 **Response** `{ "ok": true }`
 
 **Watch out:** Since 1.2, a body that is not a JSON object, an `ids` value that is not a list, and an `ids` entry that is not an integer within the 64-bit range return `400 Bad Request` (they returned `500` before).
