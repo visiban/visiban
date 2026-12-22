@@ -540,7 +540,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       const target = moveTargetState(col, board, { userId: currentUserId, child });
       // No `swimlane_id`: the server keeps the child's current lane. The lane this view read can be stale (a lane
       // change on the child board sends this board nothing), and sending it would undo that change (#2370 audit).
-      await moveCard(board.id, child.id, { column_id: col.id, position: col.card_count, ...(reason ? { override_reason: reason } : {}) }, target.force);
+      // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).
+      await moveCard(board.id, child.id, { column_id: col.id, position: 9999, ...(reason ? { override_reason: reason } : {}) }, target.force);
       setCopied(`${child.title} moved to ${col.name}.`);
       restoreFocus.current = { childId: child.id, rowId, title: child.title };
       setMoving(null);

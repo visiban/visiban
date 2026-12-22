@@ -1,8 +1,26 @@
-import type { ImportSummary } from "../types";
+import type { ImportSkippedCounts, ImportSummary } from "../types";
 import { NOT_INCLUDED_COPY } from "./richComment";
 
 /** How long the post-import notice stays before dismissing itself. */
 export const IMPORT_SKIPPED_TOAST_MS = 8000;
+
+/**
+ * What the notice reads. A board import and a group import (#2972) both fit;
+ * the two last counts exist only for a group.
+ */
+export type ImportNoticeSummary = Pick<ImportSummary, "warnings" | "notices" | "files" | "members"> & {
+  skipped: ImportSkippedCounts & { parent_links?: number; default_child_boards?: number };
+};
+
+/** How the notice opens for a board import; a group import passes its own lead. */
+export const BOARD_IMPORTED_LEAD = "Board imported.";
+
+/** "Group imported with 2 boards and 5 parent/child links." (#2972) */
+export function groupImportLead(boards: number, links: number): string {
+  const boardText = `${boards} ${boards === 1 ? "board" : "boards"}`;
+  const linkText = links > 0 ? ` and ${links} parent/child ${links === 1 ? "link" : "links"}` : "";
+  return `Group imported with ${boardText}${linkText}.`;
+}
 
 /** At most this many counts are spelled out; the rest collapse to "and N more". */
 const MAX_LISTED = 3;
@@ -13,8 +31,12 @@ const MAX_LISTED = 3;
  * Movements, activity entries and (#2413) block and gate history are reported
  * together as history entries; card relations (#1448) are their own item.
  * Only non-zero counts, singular for 1, at most three then "and N more".
+ * `lead` replaces "Board imported." for a group (#2972).
  */
-export function formatImportSkipped(summary: ImportSummary | null | undefined): string | null {
+export function formatImportSkipped(
+  summary: ImportNoticeSummary | null | undefined,
+  lead: string = BOARD_IMPORTED_LEAD,
+): string | null {
   const skipped = summary?.skipped;
   if (!skipped) return null;
   const items: { n: number; one: string; many: string }[] = [
@@ -45,9 +67,12 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
       : `${unmatched} assignees didn't match a user and were left unassigned.`
     : null;
   const filesSentences = skippedFilesSentences(summary);
-  if (parts.length === 0 && !assigneeSentence && filesSentences.length === 0) return null;
-  const sentences = ["Board imported."];
+  const linkSentences = unrestoredLinkSentences(summary);
+  if (parts.length === 0 && !assigneeSentence && filesSentences.length === 0 && linkSentences.length === 0) return null;
+  const sentences = [lead];
   if (assigneeSentence) sentences.push(assigneeSentence);
+  // A dropped parent/child link (#2972) was not opted out either.
+  sentences.push(...linkSentences);
   // Files the file listed but did not carry (#2897) get their own sentence for
   // the same reason: nothing was opted out, and it must not fold into "and N more".
   sentences.push(...filesSentences);
@@ -65,7 +90,7 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
  * `import_summary.files`; 0 from servers and imports without the block.
  */
 export function skippedFiles(
-  summary: ImportSummary | null | undefined,
+  summary: ImportNoticeSummary | null | undefined,
 ): { files: number; unsupported: number; references: number } {
   const files = summary?.files;
   return {
@@ -82,7 +107,7 @@ export function skippedFiles(
  * in the export and files of a type that cannot be imported are separate
  * sentences: the fix for each differs.
  */
-function skippedFilesSentences(summary: ImportSummary | null | undefined): string[] {
+function skippedFilesSentences(summary: ImportNoticeSummary | null | undefined): string[] {
   const { files, unsupported, references } = skippedFiles(summary);
   const out: string[] = [];
   if (files > 0) {
@@ -103,12 +128,26 @@ function skippedFilesSentences(summary: ImportSummary | null | undefined): strin
   return out;
 }
 
+/** Parent/child links and default child boards of a group export that were dropped (#2972); 0 for a board import. */
+export function unrestoredLinks(summary: ImportNoticeSummary | null | undefined): number {
+  return (summary?.skipped?.parent_links ?? 0) + (summary?.skipped?.default_child_boards ?? 0);
+}
+
+/** One sentence per kind that lost any: "2 parent/child links couldn't be restored." */
+function unrestoredLinkSentences(summary: ImportNoticeSummary | null | undefined): string[] {
+  const kinds: [number, string][] = [
+    [summary?.skipped?.parent_links ?? 0, "parent/child link"],
+    [summary?.skipped?.default_child_boards ?? 0, "default child board"],
+  ];
+  return kinds.filter(([n]) => n > 0).map(([n, noun]) => `${n} ${noun}${n === 1 ? "" : "s"} couldn't be restored.`);
+}
+
 /**
  * How many card and checklist item assignees matched no user (#2198); 0 from
  * servers that predate the count. A notice reporting any stays until
  * dismissed: the user did not choose this loss and may need to reassign.
  */
-export function unmatchedAssignees(summary: ImportSummary | null | undefined): number {
+export function unmatchedAssignees(summary: ImportNoticeSummary | null | undefined): number {
   return summary?.skipped?.assignees ?? 0;
 }
 
@@ -117,7 +156,7 @@ export function unmatchedAssignees(summary: ImportSummary | null | undefined): n
  * worded and capped by the server (#1449). Empty for JSON/Trello imports and for
  * a CSV import that dropped nothing (#1526).
  */
-export function importWarnings(summary: ImportSummary | null | undefined): string[] {
+export function importWarnings(summary: ImportNoticeSummary | null | undefined): string[] {
   return (summary?.warnings ?? []).filter((w) => typeof w === "string" && w.trim() !== "");
 }
 
@@ -126,7 +165,7 @@ export function importWarnings(summary: ImportSummary | null | undefined): strin
  * the export restriction being reset to the default. Empty from servers that
  * predate them.
  */
-export function importNotices(summary: ImportSummary | null | undefined): string[] {
+export function importNotices(summary: ImportNoticeSummary | null | undefined): string[] {
   const server = (summary?.notices ?? []).filter((n) => typeof n === "string" && n.trim() !== "");
   return [...server, ...memberNotices(summary)];
 }
@@ -139,7 +178,7 @@ const MEMBER_NAMES_SHOWN = 20;
  * people are one count: the server does not say whether a name is unknown,
  * inactive or outside the importer's pool, and neither do we.
  */
-export function memberNotices(summary: ImportSummary | null | undefined): string[] {
+export function memberNotices(summary: ImportNoticeSummary | null | undefined): string[] {
   const m = summary?.members;
   if (!m) return [];
   const notes: string[] = [];
@@ -172,8 +211,13 @@ export function countImportWarnings(warnings: string[]): number {
 /** Lead-in for a notice that carries warnings but nothing was skipped. */
 export const IMPORT_WARNINGS_HEADLINE = "Board imported, with import warnings:";
 
+/** The same headline after another lead: "Group imported with 2 boards. Import warnings:" (#2972). */
+export function importWarningsHeadline(lead: string): string {
+  return lead === BOARD_IMPORTED_LEAD ? IMPORT_WARNINGS_HEADLINE : `${lead} Import warnings:`;
+}
+
 /** True when the import left anything out or raised warnings, i.e. the notice should be shown. */
-export function hasImportSkips(summary: ImportSummary | null | undefined): boolean {
+export function hasImportSkips(summary: ImportNoticeSummary | null | undefined): boolean {
   return formatImportSkipped(summary) !== null || importWarnings(summary).length > 0 || importNotices(summary).length > 0;
 }
 

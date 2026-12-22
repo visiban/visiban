@@ -11,6 +11,7 @@ import { claimDeparture, departSheet, dropOwnDeparture, playTransition } from ".
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import type { BoardFull, Card } from "../../types";
 import { formatDateStr, formatRelativeTime } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
@@ -107,6 +108,7 @@ export const PEEK_WIDTH = 400;
  * the opener, else the card's face, else the board region.
  */
 export default function CardSummary({ card, board, canEdit, onClose, onCardUpdated, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+  useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   // #2891: the board's card section switches (display only; a missing map is all on).
   const sections = useResolvedCardSections(board.card_sections);
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));

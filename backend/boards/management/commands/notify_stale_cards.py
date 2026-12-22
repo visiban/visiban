@@ -8,7 +8,8 @@ Recipients opt in with the ``notif_stale`` preference (``notif_due_soon`` before
 
 Usage:
     python manage.py notify_stale_cards
-    # Add to cron: 0 8 * * * docker compose run --rm backend python manage.py notify_stale_cards
+    # Production Compose, add to cron (one line):
+    # 0 8 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py notify_stale_cards
 """
 
 from django.core.management.base import BaseCommand

@@ -9,7 +9,8 @@ Usage::
 
     python manage.py prune_board_preview_logs
     python manage.py prune_board_preview_logs --days 30 --dry-run
-    # Add to cron: 45 3 * * * docker compose run --rm backend python manage.py prune_board_preview_logs
+    # Production Compose, add to cron (one line):
+    # 45 3 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py prune_board_preview_logs
 """
 
 import datetime

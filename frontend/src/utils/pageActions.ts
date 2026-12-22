@@ -10,6 +10,8 @@ export interface PageAction {
   label: string;
   /** Set: the row is listed disabled with this reason, and `run` is not called. */
   disabledReason?: string;
+  /** Set: the page is the board view (#3336). The palette lists these on a board and the others off it. */
+  onBoard?: boolean;
   run: () => void;
 }
 

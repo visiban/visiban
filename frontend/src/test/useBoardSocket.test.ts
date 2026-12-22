@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBoardSocket } from '../hooks/useBoardSocket'
+import { useBoardLastEventAt } from '../hooks/useBoardLastEvent'
 import type { BoardEvent } from '../hooks/useBoardSocket'
 
 // A 4003 close probes the session (#2037); stub it so these tests make no real
@@ -386,33 +387,37 @@ describe('useBoardSocket', () => {
   // lastEventAt / reconnectAttempt (#851)
   // ---------------------------------------------------------------------------
 
-  it('lastEventAt is null before any message arrives', () => {
-    const onEvent = vi.fn()
-    const { result } = renderHook(() => useBoardSocket(1, onEvent))
+  it('the last-event time is null before any message arrives', () => {
+    renderHook(() => useBoardSocket(1, vi.fn()))
+    const { result } = renderHook(() => useBoardLastEventAt(1))
 
     act(() => { latestWS().onopen?.() })
-    expect(result.current.lastEventAt).toBeNull()
+    expect(result.current).toBeNull()
   })
 
-  it('lastEventAt ticks when an event arrives (including pings)', () => {
+  it('the last-event time ticks on every message (pings too) without re-rendering the socket owner (#3375)', () => {
     vi.setSystemTime(new Date('2026-04-23T12:00:00Z'))
-    const onEvent = vi.fn()
-    const { result } = renderHook(() => useBoardSocket(1, onEvent))
-
+    let ownerRenders = 0
+    const owner = renderHook(() => { ownerRenders += 1; return useBoardSocket(1, vi.fn()) })
+    const { result } = renderHook(() => useBoardLastEventAt(1))
     act(() => { latestWS().onopen?.() })
+    ownerRenders = 0
 
-    const before = Date.now()
-    act(() => {
-      latestWS().onmessage?.({ data: JSON.stringify({ event: 'ping' }) })
-    })
-    expect(result.current.lastEventAt).toBe(before)
+    act(() => { latestWS().onmessage?.({ data: JSON.stringify({ event: 'ping' }) }) })
+    expect(result.current).toBe(Date.now())
 
     // A real event also updates it.
     vi.setSystemTime(new Date('2026-04-23T12:00:05Z'))
     act(() => {
       latestWS().onmessage?.({ data: JSON.stringify({ event: 'card.created', data: { id: 1 } }) })
     })
-    expect(result.current.lastEventAt).toBe(Date.now())
+    expect(result.current).toBe(Date.now())
+    expect(ownerRenders).toBe(0)
+
+    // Leaving the board forgets it, so coming back does not start out stale.
+    owner.unmount()
+    act(() => {})
+    expect(result.current).toBeNull()
   })
 
   it('reconnectAttempt increments on each reconnect and resets on open', () => {

@@ -1646,8 +1646,9 @@ one. The rules:
   cannot open both answer the same `404`.
 - **Moves.** A card moved to another board in the Django admin loses its links.
   Deleting either card deletes the link.
-- Links are not exported or imported, and the [public share link](boards.md)
-  shows none of this.
+- Links are not exported or imported with a single board; a [group export](groups.md#group-export)
+  is the exception and carries the links between the boards it holds. The
+  [public share link](boards.md) shows none of this.
 - **Rate limit.** The four link writes below (link, Add child, child-side
   unlink, parent-side unlink) share a per-user limit, the `card_link_write` throttle
   scope (default 300 per hour, `CARD_LINK_THROTTLE_WRITE_RATE`), on top of the
@@ -1929,7 +1930,8 @@ On the reads that carry `parent` (`/full/`, the card list, retrieve and
 | `needed_now_reason` | `"parent"`, `"cancelled"` or null | Why a `needed_now` child was released; `null` whenever `needed_now` is false. `parent`: the parent reached or skipped past the Needed column. `cancelled`: the plan was called off (its column was deleted, or Needed was set to Now by hand, which also turns an earlier `parent` into `cancelled`; deleting the Needed column of an already released link does the same, and writes no history row). It carries the cause only, never the parent, its column or who moved it, so every reader gets it, including one who cannot open the parent's board. |
 
 Like `parent`, they are absent from write responses, `card.*` event payloads,
-webhooks, MCP, exports and share links. A release by the parent sends no new
+webhooks, MCP, a single board's export and share links (a
+[group export](groups.md#group-export) carries the plan itself). A release by the parent sends no new
 event type: the parent's move already sends `card.parent_changed` to the
 child board, and clients re-read. History rows: `planned_released`
 (`from_value` `parent_reached` or `pulled`, `to_value` the due date now

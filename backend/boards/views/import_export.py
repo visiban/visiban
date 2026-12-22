@@ -4,6 +4,7 @@ import asyncio
 import collections
 import contextlib
 import csv
+import dataclasses
 import datetime
 import decimal
 import functools
@@ -265,16 +266,8 @@ def _imported_board_name(source_name, user, group):
     empty or non-string value falls back to ``"Board"``. The base is
     truncated so the prefix and any suffix fit ``Board.name``'s max_length.
     """
-    # A lone UTF-16 surrogate (valid JSON) cannot be bound to the duplicate
-    # lookup below; PostgreSQL answered a 500 (#2085). Replaced, not refused,
-    # like the NUL and control characters beside it.
-    stem = (
-        _CONTROL_CHARS_RE.sub(" ", _LONE_SURROGATE_RE.sub("\ufffd", source_name.replace("\x00", ""))).strip()
-        if isinstance(source_name, str) else ""
-    )
-    stem = stem or _IMPORTED_NAME_FALLBACK
     max_length = Board._meta.get_field("name").max_length
-    base = (_IMPORTED_NAME_PREFIX + stem)[:max_length]
+    base = (_IMPORTED_NAME_PREFIX + _import_name_stem(source_name))[:max_length]
 
     if group is not None:
         scope = Board.objects.filter(group=group)
@@ -284,7 +277,24 @@ def _imported_board_name(source_name, user, group):
     # names that could collide; the exact comparison happens in Python
     # (SQLite's LIKE is case-insensitive, so the query may over-fetch).
     head = base[: max_length - _IMPORTED_NAME_MAX_SUFFIX]
-    taken = set(scope.filter(name__startswith=head).values_list("name", flat=True))
+    return _numbered_name(base, set(scope.filter(name__startswith=head).values_list("name", flat=True)))
+
+
+def _import_name_stem(source_name, fallback=_IMPORTED_NAME_FALLBACK):
+    """A name from an import file, cleaned as ``_imported_board_name`` describes."""
+    # A lone UTF-16 surrogate (valid JSON) cannot be bound to a database
+    # lookup; PostgreSQL answered a 500 (#2085). Replaced, not refused,
+    # like the NUL and control characters beside it.
+    stem = (
+        _CONTROL_CHARS_RE.sub(" ", _LONE_SURROGATE_RE.sub("\ufffd", source_name.replace("\x00", ""))).strip()
+        if isinstance(source_name, str) else ""
+    )
+    return stem or fallback
+
+
+def _numbered_name(base, taken):
+    """``base``, or ``base`` with the lowest unused ``" - N"`` suffix when it is in ``taken``."""
+    max_length = Board._meta.get_field("name").max_length
     if base not in taken:
         return base
     n = 1
@@ -2338,13 +2348,23 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, import_members=True):
+@dataclasses.dataclass
+class ImportTally:
+    """Rows and distinct usernames counted so far, for caps that span several boards (#2972)."""
+
+    rows: int = 0
+    usernames: set = dataclasses.field(default_factory=set)
+
+
+def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, import_members=True, tally=None):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
     a list of objects, names are strings). Returns an error detail or None.
     ``import_members`` defaults to True so a caller that omits it keeps the
-    ``members`` length cap (#3110).
+    ``members`` length cap (#3110). With a ``tally`` (a group bundle, #2972)
+    the row and username caps count on from it, and it is advanced when the
+    board passes; without one they are this board's own.
     """
     if "description" in data:
         _coerce_text(data, "description")
@@ -2517,9 +2537,11 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         for sw in data.get("swimlanes", [])
         for name in (sw.get("default_team") or ())
     }
+    if tally is not None:
+        usernames |= tally.usernames
     if len(usernames) > _IMPORT_MAX_USERNAMES:
         return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
-    total_rows = _board_rows(data)
+    total_rows = _board_rows(data) + (tally.rows if tally is not None else 0)
     for ci, card in enumerate(data.get("cards", [])):
         where = f"Card at index {ci}"
         if error := _check_keys(card, card_specs, where):
@@ -2674,6 +2696,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     total_rows += len(relations) + member_rows
     if total_rows > _IMPORT_MAX_ROWS:
         return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
+    if tally is not None:
+        tally.rows, tally.usernames = total_rows, usernames | member_names
     return None
 
 
@@ -3593,6 +3617,2056 @@ def _imported_references(card_pk, entries, importer):
     return rows, skipped
 
 
+@dataclasses.dataclass
+class JsonImportPlan:
+    """One board document, validated and ready to write (#2972).
+
+    Built by :func:`_plan_json_import`, which writes nothing, so a caller that
+    imports several boards can refuse the whole upload before its transaction.
+    """
+
+    data: dict
+    options: dict
+    card_field_defs: list
+    swimlane_field_defs: list
+    lane_details_cap: int
+    parent_settings: dict
+    board_settings: dict
+    board_setting_refs: dict
+    field_sets: list
+    # Filled by _plan_json_files.
+    skipped: dict = dataclasses.field(default_factory=dict)
+    file_plan: dict = dataclasses.field(default_factory=dict)
+    files_skipped: int = 0
+    files_unsupported: int = 0
+    stored_bytes: int = 0
+    files_not_inline: int = 0
+
+
+@dataclasses.dataclass
+class JsonImportResult:
+    """What :func:`_write_json_board` wrote, for :func:`_finish_json_board` and the summary."""
+
+    board: Board
+    #: Created cards, in file order: ``cards[i]`` is the file's card ``i``
+    #: (empty with the ``cards`` option off).
+    cards: list
+    #: ``{column name: Column}`` of the new board.
+    columns: dict
+    warnings: list
+    member_counts: dict | None
+    files_imported: int
+    references_skipped: int
+
+
+def _load_json_upload(file):
+    """``(data, None)`` for an uploaded JSON file, or ``(None, refusing Response)``."""
+    try:
+        return json.loads(file.read().decode("utf-8")), None
+    # JSONDecodeError is a ValueError, and so is the "too many digits"
+    # refusal of a huge integer literal; deep nesting raises
+    # RecursionError (#1507). Only the type is logged: the message can
+    # quote the file.
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        logger.warning("Board JSON import rejected — malformed payload: %s", type(exc).__name__)
+        return None, Response(
+            {"detail": "The uploaded file is not valid JSON.", "code": ImportErrorCode.INVALID_FILE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+def _plan_json_import(data, options, importer, tally=None):
+    """Validate one board document; a :class:`JsonImportPlan`, or the refusing ``Response``.
+
+    Writes nothing. ``data`` is edited in place (the date shift, text
+    coercion), so a caller that still needs the original passes a copy.
+    ``tally`` makes the row and username caps span several boards (#2972).
+    """
+    if not isinstance(data, dict):
+        return Response({"detail": "Invalid JSON: expected an object at the top level.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
+
+    # A group bundle (#2972) is refused by its marker keys, whatever their
+    # value, so importing one here never quietly keeps a single board. In this
+    # shared planner, so an archive's board.json and a bundle's own board
+    # entries are covered too.
+    if "bundle" in data or "bundle_version" in data:
+        return Response(
+            {"detail": "This file is a group export, not a board export. Import it as a group.", "code": ImportErrorCode.GROUP_BUNDLE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Reject malformed payloads where collection keys are present but not lists.
+    # Without this guard a string or integer value triggers TypeError/AttributeError
+    # downstream (e.g. iterating a string yields per-character "card" dicts that
+    # then fail .get() with AttributeError) and may surface a stack trace to the
+    # client in non-production error formatting (#921).
+    for _key in ("cards", "columns", "swimlanes", "labels"):
+        if _key in data and not isinstance(data[_key], list):
+            return Response(
+                {"detail": f"Invalid JSON: '{_key}' must be a list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    # Sample-board flow (#1452): move the file's dates to the import day
+    # before validation, so shifted values face the same checks as any other.
+    shift_from = options.get("shift_dates_from")
+    # #1949: a file that carries its own ``date_anchor`` (the shipped
+    # samples, however they arrive: the gallery, "choose a file", a curl
+    # download, an API client) is shifted from it by default. Read here in
+    # the importer rather than in the import modal so every caller gets
+    # the same board from the same file; an explicit ``shift_dates_from``
+    # always wins and ``shift_dates: false`` opts out. A file without the
+    # key is imported exactly as before, and so is one whose value is not
+    # a string (null, a number, a list): an anchor is only ever written as
+    # a ``YYYY-MM-DD`` string, and the import dialog (which offers the
+    # opt-out) only recognizes a string, so the two agree on what counts.
+    # A string anchor is always validated strictly.
+    if shift_from is None and options.get("shift_dates", True) and isinstance(data.get("date_anchor"), str):
+        anchor = ImportDateAnchorSerializer(data={"date_anchor": data["date_anchor"]})
+        if not anchor.is_valid():
+            return Response(
+                {"detail": (
+                    f"The file's 'date_anchor' is invalid: {anchor.errors['date_anchor'][0]} "
+                    "Send the import option shift_dates as false to import its dates as written."
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        shift_from = anchor.validated_data["date_anchor"].isoformat()
+        # Reported like a sent option, so the response and the persisted
+        # ``board.created`` event say which anchor the dates moved from.
+        options = {**options, "shift_dates_from": shift_from}
+    if shift_from:
+        # ``shift_dates_to`` (#1949) picks the day the board is dated
+        # around; the default is today on the shift clock (UTC).
+        shift_to = options.get("shift_dates_to")
+        target = datetime.date.fromisoformat(shift_to) if shift_to else shift_today()
+        shift_board_dates(data, (target - datetime.date.fromisoformat(shift_from)).days)
+    elif "shift_dates_to" in options:
+        # Nothing shifts (opted out, or no source date): a target was not
+        # applied, so options_applied must not claim one.
+        options = {k: v for k, v in options.items() if k != "shift_dates_to"}
+
+    # Schema version guard — warn on missing (pre-versioning files) or future versions.
+    # The current importer understands schema_version 1 and 2.  Files without the field
+    # are treated as version 0 (pre-1.0 exports) and imported on a best-effort basis.
+    # v2 adds archived_at per card, movement_type, movement notes, and comment created_at.
+    _SUPPORTED_SCHEMA_VERSION = 2
+    schema_version = data.get("schema_version", 0)
+    if isinstance(schema_version, bool) or not isinstance(schema_version, int):
+        return Response({"detail": "'schema_version' must be an integer."}, status=status.HTTP_400_BAD_REQUEST)
+    if schema_version > _SUPPORTED_SCHEMA_VERSION:
+        import logging as _logging
+        _logging.getLogger(__name__).warning(
+            "Importing board JSON with schema_version=%s (importer supports up to %s). "
+            "Some fields may be ignored.",
+            schema_version,
+            _SUPPORTED_SCHEMA_VERSION,
+        )
+
+    # Enforce per-import item ceilings before touching the database (the
+    # module-level _IMPORT_MAX_* constants, shared with the CSV path).
+
+    card_count = len(data.get("cards", []))
+    column_count = len(data.get("columns", []))
+    swimlane_count = len(data.get("swimlanes", []))
+
+    if card_count > _IMPORT_MAX_CARDS:
+        return Response(
+            {"detail": f"Import contains {card_count} cards, which exceeds the limit of {_IMPORT_MAX_CARDS}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if column_count > _IMPORT_MAX_COLUMNS:
+        return Response(
+            {"detail": f"Import contains {column_count} columns, which exceeds the limit of {_IMPORT_MAX_COLUMNS}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if swimlane_count > _IMPORT_MAX_SWIMLANES:
+        return Response(
+            {"detail": f"Import contains {swimlane_count} swimlanes, which exceeds the limit of {_IMPORT_MAX_SWIMLANES}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Validate required fields
+    if "name" not in data:
+        return Response({"detail": "Missing required field: name"}, status=status.HTTP_400_BAD_REQUEST)
+    if not data.get("columns"):
+        return Response({"detail": "Missing required field: columns"}, status=status.HTTP_400_BAD_REQUEST)
+    if not data.get("swimlanes"):
+        return Response({"detail": "Missing required field: swimlanes"}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Per-item shape checks (#1451). The loops below call ``.get()`` on every
+    # entry, so a non-object entry (``"movements": ["x"]``) would raise
+    # AttributeError and surface as a 500. Reject it here with a 400 that
+    # names the index, the same way #921 / #1185 handle the top-level lists.
+    for _list_name, _label in (("columns", "Column"), ("swimlanes", "Swimlane"), ("labels", "Label")):
+        for _i, _item in enumerate(data.get(_list_name, [])):
+            if not isinstance(_item, dict):
+                return Response(
+                    {"detail": f"{_label} at index {_i} must be an object"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            # A missing name used to reach ``item["name"]`` inside the
+            # transaction and raise KeyError (500). An empty string has
+            # always imported, so it stays accepted.
+            if not isinstance(_item.get("name"), str):
+                return Response(
+                    {"detail": f"{_label} at index {_i}: name must be a string"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+    for _ci, _card in enumerate(data.get("cards", [])):
+        if not isinstance(_card, dict):
+            return Response(
+                {"detail": f"Card at index {_ci} must be an object"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        for _child, _child_label in (
+            ("comments", "comment"), ("movements", "movement"),
+            ("activities", "activity"), ("checklist", "checklist item"),
+            ("blocks", "block"), ("gate_transitions", "gate transition"),
+        ):
+            _items = _card.get(_child, [])
+            if not isinstance(_items, list):
+                return Response(
+                    {"detail": f"Card at index {_ci}: '{_child}' must be a list"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            for _ji, _entry in enumerate(_items):
+                if not isinstance(_entry, dict):
+                    return Response(
+                        {"detail": f"Card at index {_ci}, {_child_label} at index {_ji} must be an object"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                # Names/usernames feed dict lookups and ``.lower()``: only
+                # str (or null/absent) is safe.
+                _str_keys = {
+                    "movements": (
+                        "from_column", "to_column", "from_swimlane", "to_swimlane", "moved_by",
+                        "imported_from_username",
+                    ),
+                    "activities": ("actor", "imported_from_username"),
+                    "blocks": ("blocked_by", "unblocked_by", "imported_from_username"),
+                    # Only the new key: a comment's ``author`` was never
+                    # read, and a non-string one is still ignored (#1702).
+                    "comments": ("imported_from_username",),
+                    "checklist": ("assignee",),
+                    "gate_transitions": ("actor", "imported_from_username"),
+                }.get(_child, ())
+                for _k in _str_keys:
+                    if _is_truthy_non_string(_entry.get(_k)):
+                        return Response(
+                            {"detail": f"Card at index {_ci}, {_child_label} at index {_ji}: '{_k}' must be a string"},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+        if _is_truthy_non_string(_card.get("title")):
+            return Response(
+                {"detail": f"Card at index {_ci}: 'title' must be a string"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if _is_truthy_non_string(_card.get("assignee")):
+            return Response(
+                {"detail": f"Card at index {_ci}: 'assignee' must be a string"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Label references are looked up in a dict; a list/dict entry is
+        # unhashable and would raise TypeError there. Other hashable
+        # entries (0, False, null) never matched a label and imported fine.
+        _refs = _card.get("labels", [])
+        if not isinstance(_refs, list) or any(isinstance(_r, (list, dict)) for _r in _refs):
+            return Response(
+                {"detail": f"Card at index {_ci}: 'labels' must be a list of names"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    # Validate cards have required fields
+    for i, card_data in enumerate(data.get("cards", [])):
+        for field in ("title", "column", "swimlane"):
+            if not card_data.get(field):
+                return Response(
+                    {"detail": f"Card at index {i} is missing required field: {field}"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+    # Validate all timestamp strings before touching the database.  A malformed
+    # timestamp inside the atomic block would produce an unhandled 500; catching it
+    # here returns a clean 400 and avoids a partial rollback.
+    from django.utils.dateparse import parse_datetime as _parse_dt, parse_date as _parse_date
+    for _ci, _card in enumerate(data.get("cards", [])):
+        # Echoed values go through _bounded_repr (#1507): a 10 MB string
+        # must not come back in the 400.
+        for _key in ("archived_at", "blocked_at"):
+            _v = _card.get(_key)
+            if _timestamp_error(_v, _parse_dt):
+                return Response(
+                    {"detail": f"Card at index {_ci}: invalid timestamp for '{_key}': {_bounded_repr(_v)}"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        _due = _card.get("due_date")
+        if _timestamp_error(_due, _parse_date):
+            return Response(
+                {"detail": f"Card at index {_ci}: invalid due_date: {_bounded_repr(_due)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        _until = _card.get("blocked_until")
+        if _timestamp_error(_until, _parse_date):
+            return Response(
+                {"detail": f"Card at index {_ci}: invalid blocked_until: {_bounded_repr(_until)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # #445: a checklist item's due date, same rule as the card's.
+        for _ji, _entry in enumerate(_card.get("checklist", [])):
+            _v = _entry.get("due_date")
+            if _timestamp_error(_v, _parse_date):
+                return Response(
+                    {"detail": (
+                        f"Card at index {_ci}, checklist item at index {_ji}: "
+                        f"invalid due_date: {_bounded_repr(_v)}"
+                    )},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        for _child, _child_label, _key in (
+            ("comments", "comment", "created_at"),
+            # #3136: when the author last edited the comment.
+            ("comments", "comment", "edited_at"),
+            ("movements", "movement", "moved_at"),
+            ("activities", "activity", "created_at"),
+            ("blocks", "block", "blocked_at"),
+            ("blocks", "block", "unblocked_at"),
+            ("gate_transitions", "gate transition", "created_at"),
+        ):
+            for _ji, _entry in enumerate(_card.get(_child, [])):
+                _v = _entry.get(_key)
+                if _timestamp_error(_v, _parse_dt):
+                    return Response(
+                        {"detail": (
+                            f"Card at index {_ci}, {_child_label} at index {_ji}: "
+                            f"invalid '{_key}': {_bounded_repr(_v)}"
+                        )},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+        # #3136: a comment cannot have been edited before it was posted.
+        for _ji, _entry in enumerate(_card.get("comments", [])):
+            _edited = _aware_timestamp(_entry.get("edited_at"))
+            _posted = _aware_timestamp(_entry.get("created_at"))
+            if _edited is not None and _posted is not None and _edited < _posted:
+                return Response(
+                    {"detail": (
+                        f"Card at index {_ci}, comment at index {_ji}: "
+                        "'edited_at' is earlier than 'created_at'"
+                    )},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+    # Types, ranges, lengths, NULs, duplicate names/positions and
+    # child-collection caps (#1507) — see the comment above the helpers.
+    _member_entries = (
+        _imported_member_entries(data.get("members"))[0]
+        if options.get("import_members") and isinstance(data.get("members"), list)
+        else []
+    )
+    _member_names = {name for name, _role in _member_entries}
+    _err = _validate_json_import_values(
+        data, _member_names, len(_member_entries), bool(options.get("import_members")), tally,
+    )
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Cards reference columns and swimlanes by name.  A mismatch between a
+    # card's column/swimlane and the top-level definitions is a structural error
+    # in the file; silent skipping would produce a 201 with fewer cards than
+    # the payload declared.
+    _valid_col_names = {_c.get("name", "") for _c in data.get("columns", [])}
+    _valid_sw_names = {_s.get("name", "") for _s in data.get("swimlanes", [])}
+    for _ci, _card in enumerate(data.get("cards", [])):
+        # isinstance guard must short-circuit before the set membership
+        # test: an unhashable "column"/"swimlane" (list/dict) crashes
+        # `in _valid_col_names` with an unhandled TypeError instead of
+        # this clean 400 (#1185).
+        _col_ref = _card.get("column")
+        if not isinstance(_col_ref, str) or _col_ref not in _valid_col_names:
+            return Response(
+                {"detail": f"Card at index {_ci} references undefined column: {_bounded_repr(_col_ref)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        _sw_ref = _card.get("swimlane")
+        if not isinstance(_sw_ref, str) or _sw_ref not in _valid_sw_names:
+            return Response(
+                {"detail": f"Card at index {_ci} references undefined swimlane: {_bounded_repr(_sw_ref)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    # Custom field schemas (#371 card fields, #1140 row fields). Board
+    # structure like columns and swimlanes, so always imported rather than
+    # behind an option; validated here, before the transaction, like every
+    # other 400 above.
+    card_field_defs, _err = _validate_import_field_definitions(
+        data.get("custom_fields"), CustomFieldDefinitionSerializer,
+        CustomFieldDefinition, "show_on_card", "custom_fields",
+    )
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    swimlane_field_defs, _err = _validate_import_field_definitions(
+        data.get("swimlane_custom_fields"), SwimlaneCustomFieldDefinitionSerializer,
+        SwimlaneCustomFieldDefinition, "show_on_row", "swimlane_custom_fields",
+    )
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    lane_details_cap, _err = _validate_import_lane_tiers(
+        swimlane_field_defs, data.get("lane_details_cap")
+    )
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    parent_settings, _err = _validate_import_parent_settings(data)
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    board_settings, board_setting_refs, _err = _validate_import_board_settings(data)
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    board_behavior, _err = _validate_import_board_behavior(data)
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+    board_settings.update(board_behavior)
+    if board_settings.get("health_status") is not None:
+        # A pin is attributed to the importer, not the file; no history row (#2242).
+        board_settings["health_status_changed_at"] = django_timezone.now()
+        board_settings["health_status_changed_by"] = importer
+    # Stage tracks and lane exceptions (#1921) name dimension fields of
+    # this file's ``custom_fields``, the way a card's column names a column.
+    _dimension_names = {d["name"] for d in card_field_defs if d.get("is_dimension")}
+    for _list_name, _label, _key in (
+        ("columns", "Column", "tracks"), ("swimlanes", "Swimlane", "not_applicable_tracks"),
+    ):
+        for _i, _item in enumerate(data[_list_name]):
+            for _name in _item.get(_key) or ():
+                if _name not in _dimension_names:
+                    return Response(
+                        {"detail": (
+                            f"{_label} at index {_i}: '{_key}' references a field that is not "
+                            f"a dimension in 'custom_fields': {_bounded_repr(_name)}"
+                        )},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+    field_sets, _err = _validate_import_field_sets(
+        data.get("field_sets"), {d["name"] for d in card_field_defs},
+        {sw["name"] for sw in data["swimlanes"] if isinstance(sw, dict)},
+    )
+    if _err:
+        return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+
+    return JsonImportPlan(
+        data=data, options=options, card_field_defs=card_field_defs, swimlane_field_defs=swimlane_field_defs,
+        lane_details_cap=lane_details_cap, parent_settings=parent_settings, board_settings=board_settings,
+        board_setting_refs=board_setting_refs, field_sets=field_sets,
+    )
+
+
+def _plan_json_files(plan, archive=None):
+    """Fill the plan's skip counts and file plan; raises ``ArchiveRefusal`` for a refused file.
+
+    Files (#2897) are planned and checked before the transaction, so a
+    refused file never follows a write. A plain JSON import stores none and
+    reports every listed file as skipped.
+    """
+    plan.skipped = _json_skip_counts(plan.data, plan.options)
+    (
+        plan.file_plan, plan.files_skipped, plan.files_unsupported, plan.stored_bytes, plan.files_not_inline,
+    ) = _plan_import_files(plan.data.get("cards", []) if plan.options["cards"] else [], archive)
+
+
+def _json_import_members(plan):
+    """The file's members, only on request (#1441): ``(entries, skipped)``."""
+    if not plan.options.get("import_members"):
+        return [], 0
+    return _imported_member_entries(plan.data.get("members"))
+
+
+def _json_import_usernames(plan):
+    """Every username of the file that the import resolves to an account.
+
+    Collected up front so the card loop does not issue a per-card query
+    (#420), and so an import of several boards resolves them all at once.
+    """
+    data, options, sw_data = plan.data, plan.options, plan.data["swimlanes"]
+    # History rows (movement ``moved_by``,
+    # activity ``actor``) are not resolved to accounts: they are
+    # attributed to the importer and keep the file's name as text
+    # (#1675), see _imported_from_username.
+    all_usernames = {
+        card_data["assignee"]
+        for card_data in data.get("cards", [])
+        if card_data.get("assignee")
+    }
+    # #2761: swimlane default teams resolve through the same pool.
+    all_usernames |= {
+        name for sw in sw_data for name in (sw.get("default_team") or ())
+    }
+    # #445: checklist assignees go through the same resolver (Rule 5):
+    # the importer's visible pool only; an unmatched name imports the
+    # item unassigned.
+    if options["checklist"]:
+        all_usernames |= {
+            ci["assignee"]
+            for card_data in data.get("cards", [])
+            for ci in card_data.get("checklist", [])
+            if ci.get("assignee")
+        }
+    # #2704: dimension plan owners, through the same resolver (Rule 5);
+    # an unmatched owner imports the plan Unassigned.
+    if options["cards"]:
+        all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
+    # #1441: the file's members, only on request, through the same
+    # resolver and pool (Rule 5).
+    all_usernames |= {name for name, _role in _json_import_members(plan)[0]}
+    return all_usernames
+
+
+def _write_json_board(plan, importer, *, name, group, archive=None, user_map=None):
+    """Write one planned board and everything on it; a :class:`JsonImportResult`.
+
+    Call inside the import's ``transaction.atomic()``, after the target
+    group is locked (Rule 6). ``user_map`` is ``_resolve_import_users``'
+    answer for a caller that resolves several boards' names in one pool
+    (#2972); without it this board's names are resolved here, through the
+    same function. :func:`_finish_json_board` must follow in the same
+    transaction: nothing is announced here.
+    """
+    data, options, skipped = plan.data, plan.options, plan.skipped
+    card_field_defs, swimlane_field_defs = plan.card_field_defs, plan.swimlane_field_defs
+    board_setting_refs, field_sets = plan.board_setting_refs, plan.field_sets
+    file_plan, stored_bytes, files_not_inline = plan.file_plan, plan.stored_bytes, plan.files_not_inline
+    attachment_maps = {}
+    files_imported = 0
+    references_skipped = 0
+
+    board = Board.objects.create(
+        name=name,
+        description=data.get("description", ""),
+        owner=importer,
+        group=group,
+        lane_details_cap=plan.lane_details_cap,
+        **plan.parent_settings,
+        **plan.board_settings,
+    )
+    BoardMembershipModel.objects.create(
+        board=board, user=importer, role=BoardMembershipModel.Role.ADMIN
+    )
+
+    # Create columns — bulk_create avoids one INSERT per column.
+    col_data = data["columns"]
+    col_objs = Column.objects.bulk_create([
+        Column(
+            board=board,
+            name=col["name"],
+            position=col.get("position", i),
+            color=_import_color(col, "#6B7280", skipped),
+            # 0 means no limit (#3245): stored as null, as a REST write stores it.
+            wip_limit=active_wip_limit(col.get("wip_limit")),
+            weight_limit=col.get("weight_limit"),
+            allow_card_creation=col.get("allow_card_creation", i == 0),
+            is_done=col.get("is_done", False),
+            # Already validated by _policy_error; normalized here so
+            # an import stores what a REST write would (#1101).
+            policy=normalize_policy(col.get("policy")),
+            # #2913: validated by _staleness_days_error; parsed
+            # again so "14" stores 14 and "" the board default.
+            staleness_threshold_days=parse_staleness_days(
+                col.get("staleness_threshold_days"), allow_empty=True,
+            ),
+            never_stale=col.get("never_stale", False),
+        )
+        for i, col in enumerate(col_data)
+    ])
+    # #2916: REST create audits a column's initial staleness; bulk_create
+    # bypasses that path, so write the same rows here (no-op when empty).
+    from ..services.setting_changes import record_column_staleness_change
+    for _col in col_objs:
+        record_column_staleness_change(column=_col, actor=importer, old_value="")
+    column_map = {col["name"]: obj for col, obj in zip(col_data, col_objs)}
+    # Gated stages (#1102): validated above to be none or 2..cap
+    # unique names per column. Imported, like every structure row,
+    # without the limit checks a REST write applies.
+    sub_column_map = {
+        (sc.column.name, sc.name): sc
+        for sc in SubColumn.objects.bulk_create([
+            SubColumn(column=column_map[col["name"]], position=p, name=name)
+            for col in col_data
+            for p, name in enumerate(col.get("sub_columns") or ())
+        ])
+    }
+
+    # Create swimlanes — bulk_create avoids one INSERT per swimlane.
+    sw_data = data["swimlanes"]
+    sw_objs = Swimlane.objects.bulk_create([
+        Swimlane(
+            board=board,
+            name=sw["name"],
+            position=sw.get("position", i),
+            color=_import_color(sw, "#3B82F6", skipped),
+            contact_email=sw.get("contact_email", ""),
+            notes=sw.get("notes", ""),
+            # Row limits (#1150), restored as exported: an import
+            # never checks them, like the column limits above. The
+            # counted columns are exported by name and re-keyed to
+            # this board's new column ids.
+            wip_limit=sw.get("wip_limit"),
+            weight_limit=sw.get("weight_limit"),
+            limit_enforcement=sw.get("limit_enforcement"),
+            # Lane health status (#2243); a file from before 1.3
+            # has no key and imports as "no status".
+            health_status=sw.get("health_status"),
+            # A pin is credited to the importer, not the file, as on
+            # the board above: it starts its review clock and shows
+            # the cue (#2248). No history row.
+            health_status_changed_at=(
+                django_timezone.now() if valid_health_status(sw.get("health_status")) else None
+            ),
+            health_status_changed_by=(
+                importer if valid_health_status(sw.get("health_status")) else None
+            ),
+            limit_column_ids=(
+                sorted({column_map[name].pk for name in sw["limit_columns"]})
+                if sw.get("limit_columns") else None
+            ),
+        )
+        for i, sw in enumerate(sw_data)
+    ])
+    swimlane_map = {sw["name"]: obj for sw, obj in zip(sw_data, sw_objs)}
+
+    # Commitment column (#2761): a file keys columns by name and the
+    # import mints new uids. Names are unique per file (validated), so
+    # the match is exact. The API refuses a done column, so a done or
+    # unknown name is left unset and counted.
+    _commit = board_setting_refs.get("commitment_column")
+    if _commit is not None:
+        _col = column_map.get(_commit)
+        if _col is None or _col.is_done:
+            skipped["board_settings"] += 1
+        else:
+            board.commitment_column_uid = _col.uid
+            Board.objects.filter(pk=board.pk).update(commitment_column_uid=_col.uid)
+
+    # #2967: lane enforcement is audited too; REST create writes a row
+    # per lane that has one, and bulk_create bypasses that path.
+    from ..services.setting_changes import record_swimlane_enforcement_change
+    for _sw in sw_objs:
+        record_swimlane_enforcement_change(
+            swimlane=_sw, actor=importer, old_value=None,
+        )
+
+    # Create labels — bulk_create avoids one INSERT per label. With the
+    # ``labels`` option off, label_map stays empty, which also drops
+    # every card label link and its LABEL_CHANGE activity below (#119).
+    lbl_data = data.get("labels", []) if options["labels"] else []
+    lbl_objs = Label.objects.bulk_create([
+        Label(board=board, name=lbl["name"], color=_import_color(lbl, "#EAB308", skipped))
+        for lbl in lbl_data
+    ])
+    label_map = {lbl["name"]: obj for lbl, obj in zip(lbl_data, lbl_objs)}
+
+    # Custom field definitions, then the per-swimlane values. Values
+    # are bulk-created, which skips the ``custom_field_value_changed``
+    # signal — the same as every other row an import writes, none of
+    # which is a user edit.
+    card_field_map = {
+        obj.name: obj
+        for obj in CustomFieldDefinition.objects.bulk_create([
+            CustomFieldDefinition(board=board, position=i, **attrs)
+            for i, attrs in enumerate(card_field_defs)
+        ])
+    }
+    swimlane_field_map = {
+        obj.name: obj
+        for obj in SwimlaneCustomFieldDefinition.objects.bulk_create([
+            SwimlaneCustomFieldDefinition(board=board, position=i, **attrs)
+            for i, attrs in enumerate(swimlane_field_defs)
+        ])
+    }
+    # Swimlane rollup field (#2761), by name. Only a number field of
+    # this file can be summed (the API's rule); anything else is left
+    # unset and counted.
+    _rollup = board_setting_refs.get("swimlane_rollup_field")
+    if _rollup is not None:
+        _field = card_field_map.get(_rollup)
+        if _field is None or _field.field_type != CustomFieldDefinition.FieldType.NUMBER:
+            skipped["board_settings"] += 1
+        else:
+            board.swimlane_rollup_field = _field
+            Board.objects.filter(pk=board.pk).update(swimlane_rollup_field=_field)
+    # Stage tracks and lane exceptions (#1921), by dimension name;
+    # every name was checked against these definitions above.
+    StageTrack.objects.bulk_create([
+        StageTrack(column=column_map[col["name"]], field_definition=card_field_map[name], position=p)
+        for col in col_data
+        for p, name in enumerate(col.get("tracks") or ())
+    ])
+    # An exception for a dimension no column tracks cannot be shown or
+    # edited, yet entry requirements read it (#2832). Older exports can
+    # carry one, so it is dropped and counted rather than refused.
+    _tracked = {name for col in col_data for name in col.get("tracks") or ()}
+    _lane_marks = [
+        (sw["name"], name)
+        for sw in sw_data
+        for name in sw.get("not_applicable_tracks") or ()
+    ]
+    skipped["board_settings"] += sum(name not in _tracked for _, name in _lane_marks)
+    SwimlaneTrackException.objects.bulk_create([
+        SwimlaneTrackException(
+            swimlane=swimlane_map[lane], field_definition=card_field_map[name],
+            created_by=importer,
+        )
+        for lane, name in _lane_marks
+        if name in _tracked
+    ])
+    # Field sets (#2570), by field and swimlane name; every name was
+    # checked against this file above.
+    field_set_map = {}
+    for i, fs in enumerate(field_sets):
+        field_set = CustomFieldSet.objects.create(
+            board=board, position=i, name=fs["name"], description=fs["description"],
+            default_size=fs["default_size"], scope=fs["scope"],
+        )
+        if fs["scope"] == CustomFieldSet.Scope.SWIMLANES:
+            field_set.swimlanes.set([swimlane_map[n] for n in fs["swimlanes"] if n in swimlane_map])
+        CustomFieldDefinition.objects.filter(
+            pk__in=[card_field_map[n].pk for n in fs["fields"]],
+        ).update(field_set=field_set)
+        field_set_map[fs["name"]] = field_set
+    import_warnings = _import_entry_requirements(
+        col_data, column_map, card_field_map, field_set_map,
+    )
+    import_warnings += _reenable_dimensions_for_requirements(board)
+    # #2967: the audited settings the file set (including the commitment
+    # column) get their initial rows, attributed to the importer, so the
+    # history does not start blank. Recorded after the dimensions
+    # re-enable above so a row never disagrees with the final board.
+    # A duplicate is an export plus this import, so it is covered too.
+    from ..services.setting_changes import record_board_initial_settings
+    record_board_initial_settings(board=board, actor=importer)
+    # Computed values (#2856), after the fields, labels and columns
+    # they name exist.
+    import_warnings += _import_computed_values(
+        board, data.get("computed_values") or (), column_map, card_field_map, label_map,
+    )
+    if files_not_inline:
+        import_warnings.append(
+            f"Files that could not be shown inline were added as ordinary attachments: {files_not_inline}."
+        )
+    if swimlane_field_map:
+        SwimlaneCustomFieldValue.objects.bulk_create([
+            SwimlaneCustomFieldValue(
+                swimlane=swimlane_map[sw["name"]], field_definition=definition, value=value,
+            )
+            for sw in sw_data
+            for definition, value in _import_field_values(
+                sw.get("custom_field_values"), swimlane_field_map,
+                "SWIMLANE_CUSTOM_FIELD_VALIDATORS",
+            )
+        ])
+
+    member_entries, member_skipped = _json_import_members(plan)
+    if user_map is None:
+        user_map = _resolve_import_users(_json_import_usernames(plan), importer, group)
+    member_counts = None
+    if options.get("import_members"):
+        member_counts = {
+            "in_file": len(data.get("members") or ()), "added": 0, "unmatched": 0,
+            "role_capped": 0, "skipped": member_skipped,
+            "added_members": [],
+        }
+        _import_members(board, importer, group, member_entries, user_map, member_counts)
+
+    # Default teams (#2761). The new board's member list is only the
+    # importer, so the API's "listed member" rule cannot apply here;
+    # the pool rule (Rule 5) decides instead. A row for someone not
+    # (yet) on the board is inert: readers that act on a team filter
+    # it by the board's member list (swimlane_team.listed_team_ids);
+    # the swimlane's default_team field still lists the stored id.
+    # Unmatched names are dropped and counted; order is kept.
+    team_rows = []
+    for sw in sw_data:
+        seen = set()
+        for name in sw.get("default_team") or ():
+            member = user_map.get(name.lower())
+            if member is None:
+                skipped["team_members"] += 1
+            elif member.pk not in seen:
+                seen.add(member.pk)
+                team_rows.append(
+                    SwimlaneTeamMember(swimlane=swimlane_map[sw["name"]], user=member)
+                )
+    SwimlaneTeamMember.objects.bulk_create(team_rows)
+
+    # ---------- Phase 1: build Card instances (no DB writes yet) ----------
+    # We defer all per-card related objects until after bulk_create returns
+    # PKs.  Keyed lists accumulate data that needs those PKs.
+    valid_priorities = {c[0] for c in Card.Priority.choices}
+    valid_event_types = {e[0] for e in CardActivity.EventType.choices}
+    valid_movement_types = {t[0] for t in CardMovement.MovementType.choices}
+    valid_gate_causes = {c[0] for c in CardGateTransition.Cause.choices}
+
+    cards_to_create = []
+    # Parallel list: the raw card_data dict for each Card instance so we
+    # can correlate after bulk_create assigns PKs.
+    cards_raw = []
+    card_created_at = []          # exported created_at to restore, or None (#1906)
+    import_now = django_timezone.now()
+
+    # ``cards`` off imports structure (and labels) only; everything
+    # below hangs off a card, so it is skipped with it (#119).
+    for card_data in (data.get("cards", []) if options["cards"] else []):
+        # Validated above: every card's column/swimlane names a
+        # definition in this payload, and the maps are keyed by exactly
+        # those names, so both lookups hit.
+        column = column_map[card_data["column"]]
+        swimlane = swimlane_map[card_data["swimlane"]]
+
+        priority = card_data.get("priority", "medium")
+        # isinstance guard must short-circuit before the membership
+        # test: an unhashable priority (list/dict) crashes `in
+        # valid_priorities` with an unhandled TypeError instead of
+        # falling back to the default like any other invalid value
+        # (#1185).
+        if not isinstance(priority, str) or priority not in valid_priorities:
+            priority = "medium"
+
+        assignee_username = card_data.get("assignee")
+        assignee = user_map.get(assignee_username.lower()) if assignee_username else None
+        if assignee_username and assignee is None:
+            skipped["assignees"] += 1
+
+        card_obj = Card(
+            board=board,
+            column=column,
+            swimlane=swimlane,
+            title=card_data["title"],
+            description=card_data.get("description", ""),
+            next_action=(card_data.get("next_action") or "").strip(),
+            priority=priority,
+            assignee=assignee,
+            due_date=card_data.get("due_date") or None,
+            weight=card_data.get("weight", 1),
+            position=card_data.get("position", 0),
+            # Range-checked against the column's sub-columns (#1102).
+            gates_passed=card_data.get("gates_passed", 0),
+            created_by=importer,
+        )
+        # Restore archived state directly on the instance — bulk_create
+        # respects explicitly set field values so no UPDATE pass is needed.
+        if card_data.get("archived_at"):
+            card_obj.archived_at = card_data["archived_at"]
+        # Manual blocked state (#1149) is card state, like archived_at,
+        # so it is restored whatever the history option says; the
+        # matching open CardBlock row is written in phase 2.
+        blocked_at = _aware_timestamp(card_data.get("blocked_at"))
+        if blocked_at is not None:
+            card_obj.blocked_at = blocked_at
+            card_obj.blocked_reason = card_data["blocked_reason"].strip()
+            card_obj.blocked_until = _imported_blocked_until(card_data.get("blocked_until"))
+
+        cards_to_create.append(card_obj)
+        cards_raw.append(card_data)
+        card_created_at.append(
+            _imported_card_created_at(card_data, options["history"], import_now)
+        )
+
+    # Single INSERT for all cards.  PostgreSQL returns PKs in insertion
+    # order, so cards_to_create[i].pk aligns with cards_raw[i] after this.
+    _assign_cell_positions(cards_to_create)
+    Card.objects.bulk_create(cards_to_create)
+
+    # Files (#2897), before comments: their bodies name the new ids.
+    if file_plan:
+        from ..services.storage_budget import storage_budget_refusal
+        refusal = storage_budget_refusal(board.pk, stored_bytes)
+        if refusal is not None:
+            raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
+        _archive.charge_daily_allowance(importer, stored_bytes)
+        attachment_rows = []
+        for card_obj, card_data in zip(cards_to_create, cards_raw):
+            for entry, sha, filename, source in file_plan.get(id(card_data), ()):
+                # A file that could not stay inline gets no id mapping, so
+                # an image of it in the text becomes attachment:missing: a
+                # new id would refuse the next edit of that text (#3320).
+                kept = source == (entry.get("source") or CardAttachment.Source.UPLOAD)
+                attachment_rows.append((card_data, entry.get("id") if kept else None, CardAttachment(
+                    card_id=card_obj.pk, file=archive.store(sha), filename=filename,
+                    size=archive.file_size(sha), content_sha256=sha,
+                    title=entry.get("title") or None, description=entry.get("description") or "",
+                    pinned_at=_aware_timestamp(entry.get("pinned_at")),
+                    source=source,
+                    # Invariant 5: the importer, with the file's name kept as text.
+                    uploaded_by=importer,
+                    imported_from_username=_imported_from_username(entry, "uploaded_by"),
+                )))
+        CardAttachment.objects.bulk_create([row for _, _, row in attachment_rows])
+        files_imported = len(attachment_rows)
+        for card_data, old_id, row in attachment_rows:
+            if isinstance(old_id, int) and not isinstance(old_id, bool):
+                attachment_maps.setdefault(id(card_data), {})[old_id] = row.pk
+    # Every import path runs descriptions through the one resolver:
+    # ids this import mapped point at the new files, any other id
+    # becomes attachment:missing ("File not included").
+    remapped = []
+    for card_obj, card_data in zip(cards_to_create, cards_raw):
+        body = remap_attachment_refs(card_obj.description, attachment_maps.get(id(card_data)))
+        if body != card_obj.description:
+            card_obj.description = body
+            remapped.append(card_obj)
+    if remapped:
+        Card.objects.bulk_update(remapped, ["description"], batch_size=_IMPORT_BACKFILL_BATCH)
+    references_to_create = []
+
+    # created_at is auto_now_add, which overwrites any value set before
+    # the INSERT, so the file's date is written in a second pass
+    # (#1906) — the same way history timestamps are below.
+    dated_cards = []
+    for card_obj, ts in zip(cards_to_create, card_created_at):
+        if ts:
+            card_obj.created_at = ts
+            dated_cards.append(card_obj)
+    if dated_cards:
+        Card.objects.bulk_update(dated_cards, ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH)
+
+    # ---------- Phase 2: build related objects using the assigned PKs ----------
+    label_through = Card.labels.through
+    label_through_objs = []
+
+    # Auto-generated activities (weight, labels, checklist)
+    auto_activities = []
+
+    comments_to_create = []       # (CardComment obj, created_at str or None)
+    checklists_to_create = []
+
+    movements_to_create = []      # (CardMovement obj, moved_at str or None)
+    blocks_to_create = []         # CardBlock objs (#1149)
+    gate_transitions_to_create = []  # CardGateTransition objs (#1102)
+    imported_activities = []      # (CardActivity obj, created_at str or None)
+    external_refs_to_create = []
+    field_values_to_create = []
+    plans_to_create = []  # #2704
+
+    def _imported_gate_transition(gt_data, movement_objs, **identity):
+        """One imported gate transition (#1102), live card or deleted (#2413), or None.
+
+        ``identity`` is as for ``_imported_movement``. An unknown
+        ``kind`` is dropped and an unknown ``cause`` becomes
+        ``import``. ``movement_objs`` are the same card's (or deleted
+        entry's) imported movements, in file order, for
+        ``movement_index``.
+        """
+        if not _restorable_gate_transition(gt_data):
+            return None
+        cause = gt_data.get("cause")
+        if not isinstance(cause, str) or cause not in valid_gate_causes:
+            cause = CardGateTransition.Cause.IMPORT
+        gt_col_name = gt_data.get("column") or ""
+        gt_col = column_map.get(gt_col_name)
+        sub_name = gt_data.get("sub_column") or ""
+        sub_obj = sub_column_map.get((gt_col_name, sub_name)) if gt_col else None
+        # Re-link to the movement by its index in this card's
+        # exported list; an absent or out-of-range index leaves
+        # the link null (the file has no other safe key).
+        mv_index = gt_data.get("movement_index")
+        linked_mv = (
+            movement_objs[mv_index]
+            if isinstance(mv_index, int) and not isinstance(mv_index, bool)
+            and 0 <= mv_index < len(movement_objs)
+            else None
+        )
+        return CardGateTransition(
+            **identity,
+            movement=linked_mv,
+            # bulk_create skips CardGateTransition.save().
+            column=gt_col,
+            column_name=gt_col.name if gt_col else gt_col_name,
+            column_uid=gt_col.uid if gt_col else "",
+            sub_column_name=sub_name,
+            sub_column_uid=sub_obj.uid if sub_obj else "",
+            kind=gt_data["kind"],
+            from_index=gt_data.get("from_index", 0),
+            to_index=gt_data.get("to_index", 0),
+            reason=gt_data.get("reason", ""),
+            cause=cause,
+            actor=importer,
+            imported_from_username=_imported_from_username(gt_data, "actor"),
+            created_at=_aware_timestamp(gt_data.get("created_at")) or import_now,
+        )
+
+    def _imported_movement(mv_data, **identity):
+        """One imported movement row, on a live card or a deleted one (#1796).
+
+        ``identity`` is ``card_id``, ``board_id``, ``card_uid`` and
+        ``card_title``; ``card_id`` is None for a deleted card's row.
+        """
+        from_col_name = mv_data.get("from_column") or ""
+        to_col_name = mv_data.get("to_column") or ""
+        from_sw_name = mv_data.get("from_swimlane") or ""
+        to_sw_name = mv_data.get("to_swimlane") or ""
+        from_col = column_map.get(from_col_name)
+        to_col = column_map.get(to_col_name)
+        from_sw = swimlane_map.get(from_sw_name)
+        to_sw = swimlane_map.get(to_sw_name)
+        raw_movement_type = mv_data.get("movement_type", CardMovement.MovementType.MOVE)
+        # isinstance guard must short-circuit before the membership
+        # test: an unhashable movement_type (list/dict) crashes `in
+        # valid_movement_types` with an unhandled TypeError instead
+        # of falling back to the default like any other invalid
+        # value (#1185).
+        movement_type = (
+            raw_movement_type
+            if isinstance(raw_movement_type, str) and raw_movement_type in valid_movement_types
+            else CardMovement.MovementType.MOVE
+        )
+        return CardMovement(
+            # bulk_create skips CardMovement.save(), which
+            # fills board and the card snapshot on every other
+            # path (#1469): ``identity`` carries them.
+            **identity,
+            from_column=from_col,
+            to_column=to_col,
+            from_swimlane=from_sw,
+            to_swimlane=to_sw,
+            from_column_name=from_col.name if from_col else from_col_name,
+            to_column_name=to_col.name if to_col else to_col_name,
+            from_swimlane_name=from_sw.name if from_sw else from_sw_name,
+            to_swimlane_name=to_sw.name if to_sw else to_sw_name,
+            from_column_uid=from_col.uid if from_col else "",
+            to_column_uid=to_col.uid if to_col else "",
+            from_swimlane_uid=from_sw.uid if from_sw else "",
+            to_swimlane_uid=to_sw.uid if to_sw else "",
+            # Imported history is the importer's record of
+            # what the file says happened (#1675).
+            moved_by=importer,
+            imported_from_username=_imported_from_username(mv_data, "moved_by"),
+            notes=mv_data.get("notes", ""),
+            movement_type=movement_type,
+            from_gates_passed=mv_data.get("from_gates_passed"),
+            from_gates_open=mv_data.get("from_gates_open"),
+            to_gates_passed=mv_data.get("to_gates_passed"),
+        )
+
+    def _imported_activity(act_data, event_type, **identity):
+        """One imported activity row; ``identity`` as for movements (#1796)."""
+        return CardActivity(
+            **identity,
+            event_type=event_type,
+            from_value=act_data.get("from_value", ""),
+            to_value=act_data.get("to_value", ""),
+            actor=importer,
+            imported_from_username=_imported_from_username(act_data, "actor"),
+            # Kept only where History shows it (#2199), so a
+            # file cannot park text on other rows.
+            item_text=(
+                act_data.get("item_text") if event_type in _ITEM_TEXT_EVENT_TYPES else None
+            ),
+            # #2571: a name snapshot, not an account, so it imports;
+            # kept only on override rows, where History shows it.
+            column_name=(
+                act_data.get("column_name")
+                if event_type == CardActivity.EventType.OVERRIDE_USED else None
+            ),
+            # ``assigned_by`` (#2594) is never set from the file: like
+            # ``actor`` (#1675) and ``Card.assigned_by``, history is not
+            # attributed to an account on a file's word, so an imported
+            # override row names no assigner.
+        )
+
+    for card_obj, card_data in zip(cards_to_create, cards_raw):
+        card_pk = card_obj.pk
+        _refs, _refs_skipped = _imported_references(card_pk, card_data.get("references"), importer)
+        references_to_create.extend(_refs)
+        references_skipped += _refs_skipped
+
+        changed_at_raw = card_data.get("custom_field_values_changed_at")
+        if not isinstance(changed_at_raw, dict):
+            changed_at_raw = {}
+        for definition, value in _import_field_values(
+            card_data.get("custom_field_values"), card_field_map,
+            "CUSTOM_FIELD_VALIDATORS",
+        ):
+            field_values_to_create.append(CustomFieldValue(
+                card_id=card_pk, field_definition=definition, value=value,
+                value_changed_at=_imported_value_changed_at(
+                    changed_at_raw.get(definition.name), import_now,
+                ),
+            ))
+        for definition, owner, next_action, target in _imported_dimension_plans(
+            card_data.get("dimension_plans"), card_field_map, user_map,
+        ):
+            plans_to_create.append(CardDimensionPlan(
+                card_id=card_pk, field_definition=definition, owner=owner,
+                next_action=next_action, target_date=target, updated_by=importer,
+            ))
+
+        # The file's own history for this card. When it already
+        # records a label, weight or checklist change, that entry —
+        # with its real actor and timestamp — is the history, and the
+        # synthetic one below (actor = importer, time = now) would
+        # double it on every export→import round trip. Skipped per
+        # event type, not per item: a file that carries any checklist
+        # history is trusted to carry all of it.
+        history_types = set()
+        if options["history"]:
+            for act in card_data.get("activities", []):
+                event_type = act.get("event_type") if isinstance(act, dict) else None
+                if isinstance(event_type, str) and event_type in valid_event_types:
+                    history_types.add(event_type)
+
+        # MR/PR link (#352). Run through the same serializer the API
+        # uses so an import file can never smuggle in a URL the API
+        # would reject (e.g. a javascript: scheme rendered as a link on
+        # the card face). An invalid or malformed entry is dropped
+        # rather than failing the import — the same leniency the
+        # importer applies to an unknown priority or event type.
+        raw_ref = card_data.get("external_ref")
+        if isinstance(raw_ref, dict):
+            ref_ser = ExternalRefSerializer(data=raw_ref)
+            if ref_ser.is_valid():
+                external_refs_to_create.append(
+                    CardExternalRef(card_id=card_pk, **ref_ser.validated_data)
+                )
+
+        # Weight-change activity for non-default weights. It is card
+        # history the importer generates, so ``history`` gates it (#119).
+        if (
+            options["history"] and card_obj.weight and card_obj.weight > 1
+            and CardActivity.EventType.WEIGHT_CHANGE not in history_types
+        ):
+            auto_activities.append(CardActivity(
+                card_id=card_pk,
+                event_type=CardActivity.EventType.WEIGHT_CHANGE,
+                from_value="1",
+                to_value=str(card_obj.weight),
+                actor=importer,
+            ))
+
+        # Labels (M2M via through model) + label-change activity
+        card_labels = [
+            label_map[name]
+            for name in card_data.get("labels", [])
+            if name in label_map
+        ]
+        for label in card_labels:
+            label_through_objs.append(
+                label_through(card_id=card_pk, label_id=label.pk)
+            )
+        if card_labels and CardActivity.EventType.LABEL_CHANGE not in history_types:
+            auto_activities.append(CardActivity(
+                card_id=card_pk,
+                event_type=CardActivity.EventType.LABEL_CHANGE,
+                from_value="",
+                to_value=f"+{', '.join(lb.name for lb in card_labels)}",
+                actor=importer,
+            ))
+
+        # Comments
+        for comment_data in (card_data.get("comments", []) if options["comments"] else []):
+            # #2896: format validated above; attachment ids from the
+            # file name nothing here (no files are imported).
+            _comment_body, _comment_format = imported_comment(
+                comment_data.get("body", ""), comment_data.get("body_format"),
+                attachment_maps.get(id(card_data)),
+            )
+            comments_to_create.append((
+                CardComment(
+                    card_id=card_pk,
+                    author=importer,
+                    body=_comment_body,
+                    body_format=_comment_format,
+                    # The file's author is kept as text, never matched
+                    # to an account, as for history rows (#1675, #1702).
+                    imported_from_username=_imported_from_username(comment_data, "author"),
+                    # #3136: kept so "edited" survives a round trip;
+                    # validated as a timestamp with created_at above.
+                    edited_at=comment_data.get("edited_at") or None,
+                ),
+                comment_data.get("created_at"),
+            ))
+
+        # Checklist items + checklist-added activities
+        checklist_source = card_data.get("checklist", []) if options["checklist"] else []
+        for ci_idx, checklist_data in enumerate(checklist_source):
+            item_assignee = (
+                user_map.get(checklist_data["assignee"].lower())
+                if checklist_data.get("assignee") else None
+            )
+            if checklist_data.get("assignee") and item_assignee is None:
+                skipped["assignees"] += 1  # #2198
+            item = CardChecklist(
+                card_id=card_pk,
+                text=checklist_data.get("text", ""),
+                is_checked=checklist_data.get("is_checked", False),
+                position=ci_idx,
+                assignee=item_assignee,
+                due_date=checklist_data.get("due_date") or None,
+                # The importer is the actor; a NULL creator would make
+                # every imported item moderator-only (#1943).
+                created_by=importer,
+            )
+            checklists_to_create.append(item)
+            if CardActivity.EventType.CHECKLIST_ITEM_ADDED not in history_types:
+                auto_activities.append(CardActivity(
+                    card_id=card_pk,
+                    event_type=CardActivity.EventType.CHECKLIST_ITEM_ADDED,
+                    from_value="",
+                    to_value=item.text,
+                    actor=importer,
+                ))
+
+        # Movement history and imported activities are one option,
+        # ``history`` (#119).
+        history_on = options["history"]
+
+        # Movement history
+        card_movement_objs = []  # for gate_transitions' movement_index
+        for mv_data in (card_data.get("movements", []) if history_on else []):
+            mv_obj = _imported_movement(
+                mv_data, card_id=card_pk, board_id=card_obj.board_id,
+                card_uid=card_obj.uid, card_title=card_obj.title,
+            )
+            card_movement_objs.append(mv_obj)
+            movements_to_create.append((mv_obj, mv_data.get("moved_at")))
+
+        blocks_to_create.extend(
+            _imported_card_blocks(card_obj, card_data, column_map, importer, history_on)
+        )
+
+        # Gate history (#1102), behind ``history`` like movements and
+        # blocks, and attributed the same way (Rule 5): the importer is
+        # the actor and the file's ``actor`` is kept only as text.
+        for gt_data in (card_data.get("gate_transitions", []) if history_on else []):
+            gt_obj = _imported_gate_transition(
+                gt_data, card_movement_objs, card_id=card_pk, board_id=card_obj.board_id,
+                card_uid=card_obj.uid, card_title=card_obj.title,
+            )
+            if gt_obj is not None:
+                gate_transitions_to_create.append(gt_obj)
+
+        # Imported activity log entries (field-change history)
+        for act_data in (card_data.get("activities", []) if history_on else []):
+            event_type = act_data.get("event_type", "")
+            # isinstance guard must short-circuit before the membership
+            # test: an unhashable event_type (list/dict) crashes `in
+            # valid_event_types` with an unhandled TypeError instead of
+            # being skipped like any other unknown event type (#1185).
+            if not isinstance(event_type, str) or event_type not in valid_event_types:
+                continue
+            imported_activities.append((
+                _imported_activity(act_data, event_type, card_id=card_pk),
+                act_data.get("created_at"),
+            ))
+
+    # Retained history of hard-deleted cards (#1796), behind ``history``
+    # like every card's own history and attributed the same way (Rule
+    # 5): the importer is the actor, the file's name is kept as text.
+    # The rows get no card (there is none to give them), the new board,
+    # and the file's uid and title snapshot, so they land in this
+    # board's History exactly as they sat in the source board's.
+    for entry in (data.get("deleted_card_history", []) if options["history"] else []):
+        identity = {
+            "card_id": None, "board_id": board.pk,
+            "card_uid": entry.get("card_uid", ""), "card_title": entry.get("card_title", ""),
+        }
+        entry_movement_objs = []  # for gate_transitions' movement_index
+        for mv_data in entry.get("movements", []):
+            mv_obj = _imported_movement(mv_data, **identity)
+            entry_movement_objs.append(mv_obj)
+            movements_to_create.append((mv_obj, mv_data.get("moved_at")))
+        # Retained blocks and gate history (#2413), attributed the same way.
+        blocks_to_create.extend(
+            _imported_deleted_card_blocks(entry, identity, column_map, importer)
+        )
+        for gt_data in entry.get("gate_transitions", []):
+            gt_obj = _imported_gate_transition(gt_data, entry_movement_objs, **identity)
+            if gt_obj is not None:
+                gate_transitions_to_create.append(gt_obj)
+        for act_data in entry.get("activities", []):
+            event_type = act_data.get("event_type", "")
+            if not isinstance(event_type, str) or event_type not in valid_event_types:
+                continue
+            imported_activities.append(
+                (_imported_activity(act_data, event_type, **identity), act_data.get("created_at"))
+            )
+
+    # ---------- Phase 3: bulk-insert all related objects ----------
+
+    # Labels M2M — ignore_conflicts in case the same label appears twice
+    # in a card's label list (defensive; exporter should deduplicate).
+    if label_through_objs:
+        label_through.objects.bulk_create(label_through_objs, ignore_conflicts=True)
+
+    # Auto-generated activities (no timestamp backfill needed — these are
+    # produced by the import itself, not carried over from the export).
+    cards_by_pk = {c.pk: c for c in cards_to_create}
+    if auto_activities:
+        _fill_activity_snapshots(auto_activities, cards_by_pk)
+        CardActivity.objects.bulk_create(auto_activities)
+
+    # Checklist items
+    if checklists_to_create:
+        CardChecklist.objects.bulk_create(checklists_to_create)
+
+    if external_refs_to_create:
+        CardExternalRef.objects.bulk_create(external_refs_to_create)
+    if references_to_create:
+        CardReference.objects.bulk_create(references_to_create)
+
+    if field_values_to_create:
+        CustomFieldValue.objects.bulk_create(field_values_to_create)
+    if plans_to_create:
+        CardDimensionPlan.objects.bulk_create(plans_to_create)
+
+    # Comments with optional timestamp backfill.
+    # bulk_create returns objects with PKs; bulk_update then issues a single
+    # UPDATE … SET created_at = CASE WHEN … covering all rows at once.
+    if comments_to_create:
+        comment_objs = [c for c, _ in comments_to_create]
+        CardComment.objects.bulk_create(comment_objs)
+        backfill = [
+            (obj, ts) for obj, ts in comments_to_create if ts
+        ]
+        if backfill:
+            for obj, ts in backfill:
+                obj.created_at = ts
+            CardComment.objects.bulk_update(
+                [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
+            )
+
+    # Movements with optional moved_at backfill.
+    if movements_to_create:
+        mv_objs = [m for m, _ in movements_to_create]
+        CardMovement.objects.bulk_create(mv_objs)
+        backfill = [
+            (obj, ts) for obj, ts in movements_to_create if ts
+        ]
+        if backfill:
+            for obj, ts in backfill:
+                obj.moved_at = ts
+            CardMovement.objects.bulk_update(
+                [obj for obj, _ in backfill], ["moved_at"], batch_size=_IMPORT_BACKFILL_BATCH,
+            )
+
+    # Card relations (#1448), after the cards exist. Deduplicated in
+    # _relation_pairs, so unique_together cannot fire.
+    if options["cards"]:
+        relations_to_create = _imported_relations(data, cards_to_create, importer)
+        if relations_to_create:
+            CardRelation.objects.bulk_create(relations_to_create)
+
+    # Manual blocks (#1149). Timestamps are set on the instances, and
+    # blocked_at is a plain default rather than auto_now_add, so no
+    # backfill pass is needed.
+    if blocks_to_create:
+        CardBlock.objects.bulk_create(blocks_to_create)
+    # Gate history (#1102); created_at is a plain default, as above.
+    if gate_transitions_to_create:
+        CardGateTransition.objects.bulk_create(gate_transitions_to_create)
+
+    # Imported activities with optional created_at backfill.
+    if imported_activities:
+        act_objs = [a for a, _ in imported_activities]
+        _fill_activity_snapshots(act_objs, cards_by_pk)
+        CardActivity.objects.bulk_create(act_objs)
+        backfill = [
+            (obj, ts) for obj, ts in imported_activities if ts
+        ]
+        if backfill:
+            for obj, ts in backfill:
+                obj.created_at = ts
+            CardActivity.objects.bulk_update(
+                [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
+            )
+
+    return JsonImportResult(
+        board=board, cards=cards_to_create, columns=column_map, warnings=import_warnings,
+        member_counts=member_counts, files_imported=files_imported, references_skipped=references_skipped,
+    )
+
+
+def _finish_json_board(result, plan, request):
+    """Compute health, persist and schedule ``board.created``; the board's response data.
+
+    Call in the import's transaction once everything the board shows is
+    written: with several boards, after their links and default child boards
+    (#2972), since computed health skips planned children and the payload
+    carries ``default_child_board``.
+    """
+    board, options = result.board, plan.options
+    if board.health_auto_enabled:
+        # #2761: the flag arrives set, so compute once the cards exist,
+        # as turning it on through the PATCH does (#2245).
+        from ..services.health_compute import compute_board_health
+        compute_board_health(board.pk, broadcast_board=False)
+
+    # Re-fetch with annotations so BoardSerializer.get_member_count / card_count /
+    # is_starred reads from annotation fast-paths instead of 3 fallback queries.
+    # Register the broadcast inside the atomic block so a rollback does
+    # not fire a phantom board.created event for a board that never
+    # committed (#815).
+    from django.db.models import Exists, OuterRef
+    board = annotate_board_counts(Board.objects.select_related("owner", "group")).annotate(
+        _is_starred=Exists(BoardFavorite.objects.filter(board=OuterRef("pk"), user=request.user)),
+    ).get(pk=board.pk)
+    board_data = BoardSerializer(board, context={"request": request}).data
+    board_id = board.pk
+    group_id = board.group_id
+    # ``import_options`` is additive on the event payload (#119) so a
+    # feed consumer can tell a partial import from a full one.
+    event_payload = {**board_data, "import_options": options}
+    event_id = _broadcast.persist_board_event(
+        board_id, _broadcast.EVT_BOARD_CREATED, event_payload, actor_id=request.user.id,
+    )
+    def _broadcast_created(
+        bid=board_id, bd=event_payload, gid=group_id, eid=event_id, aid=request.user.id,
+    ):
+        _broadcast.broadcast_board_event(
+            bid, _broadcast.EVT_BOARD_CREATED, bd, event_id=eid, actor_id=aid,
+        )
+        # Group-scoped broadcast powers the boards-list live view (#753).
+        if gid is not None:
+            from groups.broadcast import broadcast_group_event
+            broadcast_group_event(gid, _broadcast.EVT_BOARD_CREATED, bd, actor_id=aid)
+    transaction.on_commit(_broadcast_created)
+    return board_data
+
+
+def _json_import_summary(result, plan, *, archive=None):
+    """The import summary of one written board."""
+    options, skipped, stored_bytes = plan.options, plan.skipped, plan.stored_bytes
+    files_skipped, files_unsupported = plan.files_skipped, plan.files_unsupported
+    member_counts, import_warnings = result.member_counts, result.warnings
+    files_imported, references_skipped = result.files_imported, result.references_skipped
+    import_summary = {
+        "options_applied": options,
+        "skipped": skipped,
+        # Not a warning (nothing was lost from the file): the file never
+        # carries who may export, so the new board starts at the default and
+        # a restore must say so rather than silently drop a restriction (#2973).
+        "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
+    }
+    if member_counts is not None:
+        # Present only when ``import_members`` was true (#1441).
+        import_summary["members"] = member_counts
+    if import_warnings:
+        # Present only when something was skipped, so a clean import keeps
+        # the exact summary shape it had before #1923.
+        import_summary["warnings"] = _cap_warnings(import_warnings)
+    if archive is not None or files_skipped or references_skipped:
+        # Files (#2897). Present only for an archive or a file that lists
+        # files or references it could not keep, so other imports keep
+        # their summary shape. ``skipped`` (not in the export) and
+        # ``unsupported`` (a type that cannot be imported) files both
+        # show "File not included"; only an archive has unsupported ones.
+        import_summary["files"] = {
+            "imported": files_imported, "skipped": files_skipped,
+            "unsupported": files_unsupported, "bytes": stored_bytes,
+            "references_skipped": references_skipped,
+        }
+    return import_summary
+
+
+ExportSources = collections.namedtuple("ExportSources", (
+    "cards", "custom_field_definitions", "swimlane_field_definitions",
+    "swimlane_values_by_name", "custom_values_by_name", "dimension_plans_by_name", "custom_values_changed_at_by_name",
+))
+
+
+def _export_sources(board, role):
+    """The card queryset, field definitions and value readers both export formats share.
+
+    ``role`` decides which swimlane fields are visible (Rule 8); anything but
+    a board or site admin, ``None`` included, gets the non-admin view.
+    """
+    # Not materialized (#1962): both branches read it through
+    # _iter_export_cards, in chunks, so the model instances and
+    # their prefetched history are bounded per chunk however large the
+    # board. The CSV body is streamed a chunk at a time (#2585); the JSON
+    # document is still assembled in memory.
+    cards = (
+        Card.objects.filter(board=board)
+        .select_related("column", "swimlane", "assignee", "created_by")
+        # Only what both formats read; the JSON branch adds the rest, so a
+        # CSV chunk does not also load comments and activities (#2585).
+        .prefetch_related(
+            "labels",
+            "movements__from_column",
+            "movements__to_column",
+            "movements__moved_by",
+            # Custom field values (#371) — one query for the whole export,
+            # with the definition joined so neither branch below resolves a
+            # per-card FK.
+            "custom_field_values__field_definition",
+            # Dimension plans (#2704), owner and field joined.
+            "dimension_plans__owner",
+            "dimension_plans__field_definition",
+            # References (#2897): the CSV "References" column and the JSON
+            # per-card list.
+            "references",
+            # Row field values (#1140). The CSV branch denormalizes these
+            # onto every card row, so without this prefetch it would issue
+            # two queries per *card* to walk card.swimlane.custom_field_values
+            # — the export's worst N+1, on its largest loop.
+            "swimlane__custom_field_values__field_definition",
+        )
+    )
+    # Custom field definitions for this board, in display order (#371).
+    # Materialized once: the CSV branch needs one column per definition and
+    # the JSON branch exports the schema alongside the values, and both
+    # must agree on the order.
+    custom_field_definitions = list(
+        board.custom_field_definitions.order_by("position", "id")
+    )
+
+    # Swimlane (row) field definitions (#1140), same contract as above.
+    # Role-gated: an is_admin_only definition and its values are withheld
+    # from a non-admin exporter, the same rule the JSON branch already
+    # applies to swimlane contact_email/notes below. Filtering the
+    # *definitions* rather than the values keeps the export clean — a
+    # withheld field produces no column of blanks and no orphaned schema
+    # entry — rather than blanking cells under a header.
+    #
+    # Deliberately NOT a claim that the field's existence is secret: a
+    # definition's name and its is_admin_only flag reach every board role
+    # through /full/ and through GET swimlane-custom-fields/, because a
+    # reader needs the schema to render the values they *can* see. Only
+    # the values are gated. If the schema is ever reclassified as
+    # sensitive, this filter is not the place that would change — the
+    # serializer and the viewset queryset are.
+    _export_is_admin = role in (BoardMembershipModel.Role.ADMIN, SITE_ADMIN)
+    swimlane_field_definitions = [
+        definition
+        for definition in board.swimlane_custom_field_definitions.order_by(
+            "position", "id"
+        )
+        if _export_is_admin or not definition.is_admin_only
+    ]
+
+    # Hoisted out of the helper below: the CSV branch calls it once per
+    # *card*, and rebuilding a set of at most 15 ids 500 times is work for
+    # nothing.
+    _visible_swimlane_field_ids = {
+        definition.pk for definition in swimlane_field_definitions
+    }
+
+    def _swimlane_values_by_name(swimlane):
+        """Return ``{field name: value}`` for one swimlane.
+
+        Keyed by name for the same reason as the card helper below, and
+        filtered to the definitions the exporter may see.
+        """
+        visible = _visible_swimlane_field_ids
+        # _swimlane_custom_field_values() reads the to_attr list the
+        # Prefetch below parks the rows on (#1223); .all() would miss it
+        # and issue one query per swimlane once that Prefetch is applied.
+        return {
+            row.field_definition.name: row.value
+            for row in _swimlane_custom_field_values(swimlane)
+            if row.field_definition_id in visible
+        }
+
+    def _custom_values_by_name(card):
+        """Return ``{field name: value}`` for one card.
+
+        Keyed by name rather than id because an export is read by people and
+        by other tools, neither of which has this instance's PKs. Names are
+        unique per board (``unique_together``), so the mapping is lossless.
+        """
+        return {
+            row.field_definition.name: row.value
+            for row in _by_definition(card.custom_field_values.all())
+        }
+
+    def _dimension_plans_by_name(card):
+        """``{dimension name: {owner, next_action, target_date}}`` (#2704).
+
+        Keyed by field name like the values; the owner is a username, as
+        for the card's assignee, and is matched the same way on import.
+        """
+        return {
+            plan.field_definition.name: {
+                "owner": plan.owner.username if plan.owner else None,
+                "next_action": plan.next_action,
+                "target_date": plan.target_date.isoformat() if plan.target_date else None,
+            }
+            for plan in _by_definition(card.dimension_plans.all())
+        }
+
+    def _custom_values_changed_at_by_name(card):
+        """``{field name: ISO time or None}``: when each value last changed (#2651)."""
+        return {
+            row.field_definition.name: (
+                row.value_changed_at.isoformat() if row.value_changed_at else None
+            )
+            for row in _by_definition(card.custom_field_values.all())
+        }
+
+    return ExportSources(
+        cards, custom_field_definitions, swimlane_field_definitions,
+        _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
+    )
+
+
+JsonExportDocument = collections.namedtuple("JsonExportDocument", ("payload", "card_index", "files"))
+
+
+def _json_export_document(board, role, *, with_files=False):
+    """One board's JSON export document, for an exporter who holds ``role`` on it.
+
+    The caller has already applied the export gate. Returns the payload, the
+    ``{card pk: index into "cards"}`` map, and the files an export with files
+    adds (empty otherwise).
+    """
+    (
+        cards, custom_field_definitions, swimlane_field_definitions,
+        _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
+    ) = _export_sources(board, role)
+    export_files = {}
+    # Prefetch columns and swimlanes onto the export-bound board in a
+    # single trip so ``.all()`` reads from the prefetch cache instead
+    # of issuing one ORDER BY query each (#994).  ``Meta.ordering``
+    # on both models guarantees position order without an explicit
+    # ``.order_by()`` (which would defeat the prefetch).  Done at the
+    # call site because export calls ``get_board_for_user(pk, user)``
+    # without ``with_archived_card_count=True``, so it does not get
+    # that helper's /full/-scoped ``columns`` prefetch (#1351) and
+    # still needs its own; other non-export consumers (cards list)
+    # do not pay for prefetches they never read.
+    from django.db.models import prefetch_related_objects
+    from ..serializers import _swimlane_custom_field_prefetch
+    prefetch_related_objects(
+        [board],
+        # Sub-columns and stage tracks (#1102, #1921) ride the column
+        # prefetch so the per-column block below issues no query.
+        Prefetch(
+            "columns",
+            queryset=Column.objects.prefetch_related(
+                "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
+            ),
+        ),
+        # The swimlane prefetch carries its row field values (#1140) so
+        # the per-swimlane block below reads from cache rather than
+        # issuing two queries per row.
+        Prefetch(
+            "swimlanes",
+            queryset=Swimlane.objects.prefetch_related(
+                _swimlane_custom_field_prefetch(), "track_exceptions__field_definition",
+                "team_members__user",
+            ),
+        ),
+    )
+    columns = board.columns.all()
+    swimlanes = board.swimlanes.all()
+    # Stored team rows are not pruned when a person is demoted to viewer
+    # or loses access (swimlane_team module), so export only the listed,
+    # non-viewer members: a stale row would otherwise hand every exporter
+    # a username the API shows only as an opaque id. One resolution for
+    # the whole board, not one per lane (#2761).
+    from ..utils import _get_assignable_member_ids
+    _listed_team_user_ids = _get_assignable_member_ids(board, site_admin_ids=())
+    # From the prefetch cache: no query.
+    column_names_by_id = {col.pk: col.name for col in columns}
+    labels = sorted(board.labels.all(), key=_label_order)
+    # Names of this board's own rows only (#2856): a stored reference
+    # to anything else exports as empty rather than leaking its name.
+    field_names_by_id = {cf.pk: cf.name for cf in custom_field_definitions}
+    label_names_by_id = {lbl.pk: lbl.name for lbl in labels}
+    # Manual block history (#1149): JSON only, so the CSV branch does
+    # not pay for queries it never reads. On the queryset, so it runs
+    # per chunk like the other prefetches.
+    cards = cards.select_related("external_ref").prefetch_related(
+        "movements__from_swimlane",
+        "movements__to_swimlane",
+        "comments__author",
+        "checklist_items__assignee",
+        # assigned_by (#2594) joined into the same activity query.
+        Prefetch("activities", queryset=CardActivity.objects.select_related("actor", "assigned_by")),
+        "blocks__blocked_by", "blocks__unblocked_by",
+        # Gate history (#1102), JSON only like blocks.
+        "gate_transitions__actor",
+        # References and files (#2897).
+        "references__created_by", "attachments__uploaded_by",
+    )
+
+    cards_data = []
+    # Card pk -> its index in ``cards_data``: how ``relations`` (#1448)
+    # name a card.
+    card_index = {}
+    # Uids of the cards emitted, so deleted_card_history below does
+    # not also carry one deleted while the export ran.
+    exported_uids = set()
+    for card in _iter_export_cards(cards):
+        card_index[card.pk] = len(cards_data)
+        exported_uids.add(card.uid)
+        # Use .all() + sorted() to read from the prefetch cache instead of
+        # issuing an ORDER BY query per card for movements, comments, and checklist.
+        movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
+        movement_index = {mv.pk: i for i, mv in enumerate(movements)}
+        cards_data.append({
+            "title": card.title,
+            "description": card.description,
+            # Next action (#2893). Additive: schema_version stays 2,
+            # and an importer that predates the key ignores it.
+            "next_action": card.next_action,
+            "column": card.column.name,
+            "swimlane": card.swimlane.name,
+            "priority": card.priority,
+            "assignee": card.assignee.username if card.assignee else None,
+            "labels": [lb.name for lb in sorted(card.labels.all(), key=_label_order)],
+            "due_date": card.due_date.isoformat() if card.due_date else None,
+            "weight": card.weight,
+            "position": card.position,
+            "created_at": card.created_at.isoformat(),
+            "created_by": card.created_by.username if card.created_by else None,
+            "archived_at": card.archived_at.isoformat() if card.archived_at else None,
+            # #371. Additive, so schema_version stays at 2. Restored on
+            # JSON import against the "custom_fields" definitions below
+            # (#1447), and by CSV import from its `Custom: ` columns (#1449).
+            "custom_field_values": _custom_values_by_name(card),
+            # #2651. Additive: when each value above last changed,
+            # keyed the same way; restored on JSON import so a moved
+            # board keeps its age in state.
+            "custom_field_values_changed_at": _custom_values_changed_at_by_name(card),
+            # #2704. Additive: each dimension's plan, restored on
+            # JSON import with owners matched like assignees.
+            "dimension_plans": _dimension_plans_by_name(card),
+            # #352. Additive like custom_field_values above; unlike
+            # them it *is* restored on import (validated through
+            # ExternalRefSerializer). null when the card has no link.
+            "external_ref": _external_ref_export(card),
+            "comments": [
+                {
+                    "author": c.author.username if c.author else None,
+                    "body": c.body,
+                    "created_at": c.created_at.isoformat(),
+                    # Additive (#1702); null unless the comment was imported.
+                    "imported_from_username": c.imported_from_username,
+                    # Additive (#3136); null unless the author edited it.
+                    "edited_at": c.edited_at.isoformat() if c.edited_at else None,
+                    # Additive (#2896): how the body renders.
+                    "body_format": c.body_format,
+                }
+                for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
+            ],
+            "checklist": [
+                {
+                    "text": item.text,
+                    "is_checked": item.is_checked,
+                    # Additive (#445); null when unset.
+                    "assignee": item.assignee.username if item.assignee else None,
+                    "due_date": item.due_date.isoformat() if item.due_date else None,
+                }
+                for item in sorted(card.checklist_items.all(), key=lambda i: (i.position, i.pk))
+            ],
+            "movements": [
+                _movement_export_entry(mv)
+                for mv in movements
+            ],
+            "activities": [
+                _activity_export_entry(act)
+                for act in sorted(card.activities.all(), key=lambda a: (a.created_at, a.pk))
+            ],
+            # Manual blocked state (#1149). Additive, like
+            # custom_field_values: schema_version stays 2, and an
+            # importer that predates these keys ignores them. The
+            # current state rides on the card; `blocks` is the full
+            # history, oldest first, restored with the history option.
+            "blocked_at": card.blocked_at.isoformat() if card.blocked_at else None,
+            "blocked_reason": card.blocked_reason,
+            "blocked_until": card.blocked_until.isoformat() if card.blocked_until else None,
+            "blocks": [
+                _block_export_entry(blk)
+                for blk in sorted(card.blocks.all(), key=lambda b: (b.blocked_at, b.pk))
+            ],
+            # Gated stages (#1102). Additive: the card's sub-column
+            # index and its gate history, oldest first, restored with
+            # the history option.
+            "gates_passed": card.gates_passed,
+            "gate_transitions": [
+                _gate_transition_export_entry(gt, movement_index)
+                for gt in sorted(card.gate_transitions.all(), key=lambda g: (g.created_at, g.pk))
+            ],
+            # References and file details (#2897). Additive: schema_version
+            # stays 2. The files themselves ride only in an export with
+            # files; a plain import shows them as "File not included".
+            "references": [
+                _reference_export_entry(ref)
+                for ref in sorted(card.references.all(), key=lambda r: (r.position, r.created_at, r.pk))
+            ],
+            "attachments": [
+                _attachment_export_entry(att, with_files, export_files)
+                for att in sorted(card.attachments.all(), key=lambda a: (a.uploaded_at, a.pk))
+            ],
+        })
+
+    payload = {
+        "schema_version": 2,
+        "name": board.name,
+        "description": board.description,
+        # #2439. Additive key; an import of an export without it uses the default.
+        "lane_details_cap": board.lane_details_cap,
+        # #2454. Additive keys; an import of an export without them keeps the defaults.
+        "parent_name_singular": board.parent_name_singular,
+        "parent_name_plural": board.parent_name_plural,
+        "cards_can_have_children": board.cards_can_have_children,
+        # #1923. Additive; an older importer ignores it.
+        "allow_assignee_override": board.allow_assignee_override,
+        # #2891. Additive; an older importer ignores it, and an import of
+        # a file without it keeps every section on.
+        # ``child_cards`` is the derived mirror of cards_can_have_children.
+        "card_sections": board_card_sections(board),
+        # #2894. Additive; an older importer ignores them, and an import
+        # of a file without them enforces weight limits, as before.
+        "enforce_weight_limits": board.enforce_weight_limits,
+        "weight_limits_suspended": board.weight_limits_suspended,
+        "weight_limits_restore_enforcement": board.weight_limits_restore_enforcement,
+        # #2761. Additive keys; an older file imports with the defaults.
+        # The commitment column and rollup field are carried by name
+        # (a file keys columns and fields by name; import mints ids).
+        "time_zone": board.time_zone,
+        "commitment_column": next(
+            (col.name for col in columns if col.uid == board.commitment_column_uid), None,
+        ) if board.commitment_column_uid else None,
+        "swimlane_rollup_field": next(
+            (cf.name for cf in custom_field_definitions if cf.pk == board.swimlane_rollup_field_id),
+            None,
+        ),
+        "default_preset": board.default_preset,
+        # Manual health pin and settings only: no history, and the
+        # author/time of the pin are not carried.
+        "health_status": board.health_status,
+        "health_status_note": board.health_status_note,
+        "health_review_days": board.health_review_days,
+        "health_auto_enabled": board.health_auto_enabled,
+        "health_off_track_cards": board.health_off_track_cards,
+        # #2913 / #2973. Additive; an older importer ignores them, and
+        # an import of a file without them gets the model defaults.
+        "staleness_threshold_days": board.staleness_threshold_days,
+        "stale_warning_pct": board.stale_warning_pct,
+        # #2973. Additive; ``export_min_role`` is deliberately not carried.
+        "allowed_priorities": list(board.allowed_priorities or []),
+        "enforce_wip_limits": board.enforce_wip_limits,
+        "enforce_wip_hard": board.enforce_wip_hard,
+        "card_density": board.card_density,
+        "show_wip_at_limit": board.show_wip_at_limit,
+        "show_row_chip_field_names": board.show_row_chip_field_names,
+        # #3174. Additive; an older importer ignores it.
+        "always_show_column_rules": board.always_show_column_rules,
+        "columns": [
+            {
+                "name": col.name,
+                "position": col.position,
+                "color": col.color,
+                "wip_limit": col.wip_limit,
+                "weight_limit": col.weight_limit,
+                "allow_card_creation": col.allow_card_creation,
+                "is_done": col.is_done,
+                "policy": col.policy,
+                # Gated stage (#1102) and its tracks (#1921), by name.
+                # Additive keys; an older importer ignores them.
+                "sub_columns": [sc.name for sc in col.sub_columns.all()],
+                "tracks": [st.field_definition.name for st in col.stage_tracks.all()],
+                # Entry requirements (#1923), by field or field set
+                # name like tracks. ``operand`` is a decimal string,
+                # as in the API. Additive.
+                "entry_enforcement": col.entry_enforcement,
+                "entry_requirements": [
+                    {
+                        "field": r.field_definition.name if r.field_definition_id else None,
+                        "field_set": r.field_set.name if r.field_set_id else None,
+                        "operator": r.operator,
+                        "operand": format_operand(r.operand),
+                    }
+                    for r in col.entry_requirements.all()
+                ],
+                # Per-column staleness (#2913). Additive.
+                "staleness_threshold_days": col.staleness_threshold_days,
+                "never_stale": col.never_stale,
+            }
+            for col in columns
+        ],
+        "swimlanes": [
+            {
+                "name": sw.name,
+                "position": sw.position,
+                "color": sw.color,
+                # Only admins may see swimlane PII (contact_email, notes)
+                # — consistent with SwimlaneAdminSerializer vs SwimlaneSerializer.
+                **(
+                    {"contact_email": sw.contact_email, "notes": sw.notes}
+                    if role in (BoardMembershipModel.Role.ADMIN, SITE_ADMIN)
+                    else {}
+                ),
+                # Row field values (#1140), keyed by name and already
+                # filtered to what this exporter's role may see.
+                "custom_field_values": _swimlane_values_by_name(sw),
+                # Row limits (#1150). Additive keys in schema_version
+                # 2, like custom_field_values: an older importer
+                # ignores them. Counted columns by name, since a file
+                # keys columns by name and an import mints new ids.
+                "wip_limit": sw.wip_limit,
+                "weight_limit": sw.weight_limit,
+                "limit_enforcement": sw.limit_enforcement,
+                "limit_columns": (
+                    [column_names_by_id[pk] for pk in sw.limit_column_ids if pk in column_names_by_id]
+                    or None
+                ) if sw.limit_column_ids is not None else None,
+                # Lane health status (#2243), the manual pin; an
+                # additive key, last so existing key order holds.
+                "health_status": sw.health_status,
+                # Default team (#2761), usernames in team order. The
+                # public swimlane serializer shows the team to every
+                # board role, so no role gate; usernames of exported
+                # assignees are already in the file.
+                "default_team": [
+                    m.user.username for m in sw.team_members.all()
+                    if m.user_id in _listed_team_user_ids and m.user.is_active
+                ],
+                # Dimensions not applicable in this lane (#1921), by name.
+                "not_applicable_tracks": sorted(
+                    exc.field_definition.name for exc in sw.track_exceptions.all()
+                ),
+            }
+            for sw in swimlanes
+        ],
+        "labels": [
+            {"name": lb.name, "color": lb.color}
+            for lb in labels
+        ],
+        # The custom field schema (#371), so a consumer can type the
+        # values above rather than guessing from their text form.
+        "custom_fields": [
+            {
+                "name": cf.name,
+                "field_type": cf.field_type,
+                "choices": cf.choices_json,
+                "position": cf.position,
+                "show_on_card": cf.show_on_card,
+                "is_required": cf.is_required,
+                "help_text": cf.help_text,
+                # Display-only number formatting (#1391). Additive
+                # keys; the values in "cards" stay the raw number
+                # string, so a consumer applies these or ignores them.
+                "number_prefix": cf.number_prefix,
+                "number_suffix": cf.number_suffix,
+                "number_decimals": cf.number_decimals,
+                "number_style": cf.number_style,
+                # Per-choice display colors (#1391): additive
+                # {choice: palette_key} map; "choices" stays the
+                # plain string list and values are unchanged.
+                "choice_colors": cf.choice_colors,
+                # Threshold marking (#1122): additive display-only
+                # config; the values in "cards" are unchanged. An
+                # older server ignores these keys on import.
+                "threshold_direction": cf.threshold_direction,
+                "threshold_warn": cf.threshold_warn,
+                "threshold_alert": cf.threshold_alert,
+                "threshold_warn_days": cf.threshold_warn_days,
+                "threshold_alert_days": cf.threshold_alert_days,
+                # Dimension fields (#1921): additive; restored on import.
+                "is_dimension": cf.is_dimension,
+                "choice_resolutions": cf.choice_resolutions,
+            }
+            for cf in custom_field_definitions
+        ],
+        # The swimlane (row) field schema (#1140), so a consumer can
+        # type the per-swimlane values above. Additive alongside
+        # "custom_fields" rather than merged into it: the two are
+        # separate per-board sets attached to different objects, and
+        # merging them would make a round-trip ambiguous about which
+        # set a definition belongs to. schema_version is unchanged —
+        # this is a new key, and no existing key moved or changed
+        # meaning.
+        "swimlane_custom_fields": [
+            {
+                "name": sf.name,
+                "field_type": sf.field_type,
+                "choices": sf.choices_json,
+                "position": sf.position,
+                "show_on_row": sf.show_on_row,
+                "is_admin_only": sf.is_admin_only,
+                "is_required": sf.is_required,
+                "help_text": sf.help_text,
+                # Display-only number formatting (#1391); see above.
+                "number_prefix": sf.number_prefix,
+                "number_suffix": sf.number_suffix,
+                "number_decimals": sf.number_decimals,
+                "number_style": sf.number_style,
+                # Per-choice display colors (#1391); see above.
+                "choice_colors": sf.choice_colors,
+                # #2439; null on a board whose tiers were never set.
+                "band_visibility": sf.band_visibility,
+                # Threshold marking (#2217); see "custom_fields" above.
+                # An admin-only field is absent from a non-admin's
+                # file, so its thresholds are too.
+                "threshold_direction": sf.threshold_direction,
+                "threshold_warn": sf.threshold_warn,
+                "threshold_alert": sf.threshold_alert,
+                "threshold_warn_days": sf.threshold_warn_days,
+                "threshold_alert_days": sf.threshold_alert_days,
+            }
+            for sf in swimlane_field_definitions
+        ],
+        # Field sets (#2570), re-keyed by name like stage tracks:
+        # members by custom field name, lanes by swimlane name.
+        # Additive; schema_version stays 2.
+        "field_sets": [
+            {
+                "name": fs.name,
+                "description": fs.description,
+                "position": fs.position,
+                "default_size": fs.default_size,
+                "scope": fs.scope,
+                "fields": [
+                    f.name for f in sorted(fs.fields.all(), key=lambda f: (f.position, f.id))
+                ],
+                "swimlanes": sorted(sw.name for sw in fs.swimlanes.all()),
+            }
+            for fs in board.custom_field_sets.prefetch_related("fields", "swimlanes").order_by("position", "id")
+        ],
+        # Computed value definitions (#2856), band order. Additive; the
+        # field, label and columns are carried by name, like every other
+        # cross-reference, since an import mints new ids.
+        "computed_values": [
+            {
+                "label": cv.label,
+                "aggregate": cv.aggregate,
+                "field": field_names_by_id.get(cv.field_id),
+                "card_scope": cv.card_scope,
+                "scope_label": label_names_by_id.get(cv.scope_label_id),
+                # A non-list can only come from a direct database
+                # write; export it as none, as ``evaluate`` reads it.
+                "scope_columns": [
+                    column_names_by_id[pk]
+                    for pk in (cv.scope_column_ids if isinstance(cv.scope_column_ids, list) else ())
+                    if pk in column_names_by_id
+                ],
+                "filter_mode": cv.filter_mode,
+                "placement": cv.placement,
+                # #2664: what the values are grouped by, the group
+                # field by name. Older importers ignore both keys.
+                "group_by": cv.group_by,
+                "group_field": field_names_by_id.get(cv.group_field_id),
+                # #3224: whether the value shows on a public share link.
+                "show_on_share_link": cv.show_on_share_link,
+            }
+            for cv in board.computed_value_definitions.order_by("position", "id")
+        ],
+        "cards": cards_data,
+        # Retained history of hard-deleted cards (#1796), after "cards"
+        # so every existing key keeps its place. Additive: schema_version
+        # stays 2, and an importer that predates the key ignores it.
+        "deleted_card_history": _deleted_card_history_export(board, exported_uids),
+        # Card relations (#1448), last so every existing key keeps its
+        # place. Additive: schema_version stays 2.
+        "relations": _relations_export(board, card_index),
+        # Board members by username and role (#1441), last so every
+        # existing key keeps its place. Additive: schema_version stays
+        # 2. Restored only with the opt-in ``import_members``.
+        "members": _members_export(board),
+    }
+    return JsonExportDocument(payload, card_index, export_files)
+
+
 class BoardImportExportMixin:
     """Mixin providing import and export @action methods for BoardViewSet."""
 
@@ -3772,377 +5846,12 @@ class BoardImportExportMixin:
         board is created inside a single atomic transaction so a validation
         failure mid-way leaves no partial state.
         """
-        try:
-            raw = file.read().decode("utf-8")
-            data = json.loads(raw)
-        # JSONDecodeError is a ValueError, and so is the "too many digits"
-        # refusal of a huge integer literal; deep nesting raises
-        # RecursionError (#1507). Only the type is logged: the message can
-        # quote the file.
-        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
-            logger.warning("Board JSON import rejected — malformed payload: %s", type(exc).__name__)
-            return Response({"detail": "The uploaded file is not valid JSON.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
-
-        if not isinstance(data, dict):
-            return Response({"detail": "Invalid JSON: expected an object at the top level.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Reject malformed payloads where collection keys are present but not lists.
-        # Without this guard a string or integer value triggers TypeError/AttributeError
-        # downstream (e.g. iterating a string yields per-character "card" dicts that
-        # then fail .get() with AttributeError) and may surface a stack trace to the
-        # client in non-production error formatting (#921).
-        for _key in ("cards", "columns", "swimlanes", "labels"):
-            if _key in data and not isinstance(data[_key], list):
-                return Response(
-                    {"detail": f"Invalid JSON: '{_key}' must be a list."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # Sample-board flow (#1452): move the file's dates to the import day
-        # before validation, so shifted values face the same checks as any other.
-        shift_from = options.get("shift_dates_from")
-        # #1949: a file that carries its own ``date_anchor`` (the shipped
-        # samples, however they arrive: the gallery, "choose a file", a curl
-        # download, an API client) is shifted from it by default. Read here in
-        # the importer rather than in the import modal so every caller gets
-        # the same board from the same file; an explicit ``shift_dates_from``
-        # always wins and ``shift_dates: false`` opts out. A file without the
-        # key is imported exactly as before, and so is one whose value is not
-        # a string (null, a number, a list): an anchor is only ever written as
-        # a ``YYYY-MM-DD`` string, and the import dialog (which offers the
-        # opt-out) only recognizes a string, so the two agree on what counts.
-        # A string anchor is always validated strictly.
-        if shift_from is None and options.get("shift_dates", True) and isinstance(data.get("date_anchor"), str):
-            anchor = ImportDateAnchorSerializer(data={"date_anchor": data["date_anchor"]})
-            if not anchor.is_valid():
-                return Response(
-                    {"detail": (
-                        f"The file's 'date_anchor' is invalid: {anchor.errors['date_anchor'][0]} "
-                        "Send the import option shift_dates as false to import its dates as written."
-                    )},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            shift_from = anchor.validated_data["date_anchor"].isoformat()
-            # Reported like a sent option, so the response and the persisted
-            # ``board.created`` event say which anchor the dates moved from.
-            options = {**options, "shift_dates_from": shift_from}
-        if shift_from:
-            # ``shift_dates_to`` (#1949) picks the day the board is dated
-            # around; the default is today on the shift clock (UTC).
-            shift_to = options.get("shift_dates_to")
-            target = datetime.date.fromisoformat(shift_to) if shift_to else shift_today()
-            shift_board_dates(data, (target - datetime.date.fromisoformat(shift_from)).days)
-        elif "shift_dates_to" in options:
-            # Nothing shifts (opted out, or no source date): a target was not
-            # applied, so options_applied must not claim one.
-            options = {k: v for k, v in options.items() if k != "shift_dates_to"}
-
-        # Schema version guard — warn on missing (pre-versioning files) or future versions.
-        # The current importer understands schema_version 1 and 2.  Files without the field
-        # are treated as version 0 (pre-1.0 exports) and imported on a best-effort basis.
-        # v2 adds archived_at per card, movement_type, movement notes, and comment created_at.
-        _SUPPORTED_SCHEMA_VERSION = 2
-        schema_version = data.get("schema_version", 0)
-        if isinstance(schema_version, bool) or not isinstance(schema_version, int):
-            return Response({"detail": "'schema_version' must be an integer."}, status=status.HTTP_400_BAD_REQUEST)
-        if schema_version > _SUPPORTED_SCHEMA_VERSION:
-            import logging as _logging
-            _logging.getLogger(__name__).warning(
-                "Importing board JSON with schema_version=%s (importer supports up to %s). "
-                "Some fields may be ignored.",
-                schema_version,
-                _SUPPORTED_SCHEMA_VERSION,
-            )
-
-        # Enforce per-import item ceilings before touching the database (the
-        # module-level _IMPORT_MAX_* constants, shared with the CSV path).
-
-        card_count = len(data.get("cards", []))
-        column_count = len(data.get("columns", []))
-        swimlane_count = len(data.get("swimlanes", []))
-
-        if card_count > _IMPORT_MAX_CARDS:
-            return Response(
-                {"detail": f"Import contains {card_count} cards, which exceeds the limit of {_IMPORT_MAX_CARDS}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if column_count > _IMPORT_MAX_COLUMNS:
-            return Response(
-                {"detail": f"Import contains {column_count} columns, which exceeds the limit of {_IMPORT_MAX_COLUMNS}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if swimlane_count > _IMPORT_MAX_SWIMLANES:
-            return Response(
-                {"detail": f"Import contains {swimlane_count} swimlanes, which exceeds the limit of {_IMPORT_MAX_SWIMLANES}.", "code": ImportErrorCode.LIMIT_EXCEEDED},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Validate required fields
-        if "name" not in data:
-            return Response({"detail": "Missing required field: name"}, status=status.HTTP_400_BAD_REQUEST)
-        if not data.get("columns"):
-            return Response({"detail": "Missing required field: columns"}, status=status.HTTP_400_BAD_REQUEST)
-        if not data.get("swimlanes"):
-            return Response({"detail": "Missing required field: swimlanes"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Per-item shape checks (#1451). The loops below call ``.get()`` on every
-        # entry, so a non-object entry (``"movements": ["x"]``) would raise
-        # AttributeError and surface as a 500. Reject it here with a 400 that
-        # names the index, the same way #921 / #1185 handle the top-level lists.
-        for _list_name, _label in (("columns", "Column"), ("swimlanes", "Swimlane"), ("labels", "Label")):
-            for _i, _item in enumerate(data.get(_list_name, [])):
-                if not isinstance(_item, dict):
-                    return Response(
-                        {"detail": f"{_label} at index {_i} must be an object"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-                # A missing name used to reach ``item["name"]`` inside the
-                # transaction and raise KeyError (500). An empty string has
-                # always imported, so it stays accepted.
-                if not isinstance(_item.get("name"), str):
-                    return Response(
-                        {"detail": f"{_label} at index {_i}: name must be a string"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-        for _ci, _card in enumerate(data.get("cards", [])):
-            if not isinstance(_card, dict):
-                return Response(
-                    {"detail": f"Card at index {_ci} must be an object"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            for _child, _child_label in (
-                ("comments", "comment"), ("movements", "movement"),
-                ("activities", "activity"), ("checklist", "checklist item"),
-                ("blocks", "block"), ("gate_transitions", "gate transition"),
-            ):
-                _items = _card.get(_child, [])
-                if not isinstance(_items, list):
-                    return Response(
-                        {"detail": f"Card at index {_ci}: '{_child}' must be a list"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-                for _ji, _entry in enumerate(_items):
-                    if not isinstance(_entry, dict):
-                        return Response(
-                            {"detail": f"Card at index {_ci}, {_child_label} at index {_ji} must be an object"},
-                            status=status.HTTP_400_BAD_REQUEST,
-                        )
-                    # Names/usernames feed dict lookups and ``.lower()``: only
-                    # str (or null/absent) is safe.
-                    _str_keys = {
-                        "movements": (
-                            "from_column", "to_column", "from_swimlane", "to_swimlane", "moved_by",
-                            "imported_from_username",
-                        ),
-                        "activities": ("actor", "imported_from_username"),
-                        "blocks": ("blocked_by", "unblocked_by", "imported_from_username"),
-                        # Only the new key: a comment's ``author`` was never
-                        # read, and a non-string one is still ignored (#1702).
-                        "comments": ("imported_from_username",),
-                        "checklist": ("assignee",),
-                        "gate_transitions": ("actor", "imported_from_username"),
-                    }.get(_child, ())
-                    for _k in _str_keys:
-                        if _is_truthy_non_string(_entry.get(_k)):
-                            return Response(
-                                {"detail": f"Card at index {_ci}, {_child_label} at index {_ji}: '{_k}' must be a string"},
-                                status=status.HTTP_400_BAD_REQUEST,
-                            )
-            if _is_truthy_non_string(_card.get("title")):
-                return Response(
-                    {"detail": f"Card at index {_ci}: 'title' must be a string"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            if _is_truthy_non_string(_card.get("assignee")):
-                return Response(
-                    {"detail": f"Card at index {_ci}: 'assignee' must be a string"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            # Label references are looked up in a dict; a list/dict entry is
-            # unhashable and would raise TypeError there. Other hashable
-            # entries (0, False, null) never matched a label and imported fine.
-            _refs = _card.get("labels", [])
-            if not isinstance(_refs, list) or any(isinstance(_r, (list, dict)) for _r in _refs):
-                return Response(
-                    {"detail": f"Card at index {_ci}: 'labels' must be a list of names"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # Validate cards have required fields
-        for i, card_data in enumerate(data.get("cards", [])):
-            for field in ("title", "column", "swimlane"):
-                if not card_data.get(field):
-                    return Response(
-                        {"detail": f"Card at index {i} is missing required field: {field}"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-
-        # Validate all timestamp strings before touching the database.  A malformed
-        # timestamp inside the atomic block would produce an unhandled 500; catching it
-        # here returns a clean 400 and avoids a partial rollback.
-        from django.utils.dateparse import parse_datetime as _parse_dt, parse_date as _parse_date
-        for _ci, _card in enumerate(data.get("cards", [])):
-            # Echoed values go through _bounded_repr (#1507): a 10 MB string
-            # must not come back in the 400.
-            for _key in ("archived_at", "blocked_at"):
-                _v = _card.get(_key)
-                if _timestamp_error(_v, _parse_dt):
-                    return Response(
-                        {"detail": f"Card at index {_ci}: invalid timestamp for '{_key}': {_bounded_repr(_v)}"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            _due = _card.get("due_date")
-            if _timestamp_error(_due, _parse_date):
-                return Response(
-                    {"detail": f"Card at index {_ci}: invalid due_date: {_bounded_repr(_due)}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            _until = _card.get("blocked_until")
-            if _timestamp_error(_until, _parse_date):
-                return Response(
-                    {"detail": f"Card at index {_ci}: invalid blocked_until: {_bounded_repr(_until)}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            # #445: a checklist item's due date, same rule as the card's.
-            for _ji, _entry in enumerate(_card.get("checklist", [])):
-                _v = _entry.get("due_date")
-                if _timestamp_error(_v, _parse_date):
-                    return Response(
-                        {"detail": (
-                            f"Card at index {_ci}, checklist item at index {_ji}: "
-                            f"invalid due_date: {_bounded_repr(_v)}"
-                        )},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            for _child, _child_label, _key in (
-                ("comments", "comment", "created_at"),
-                # #3136: when the author last edited the comment.
-                ("comments", "comment", "edited_at"),
-                ("movements", "movement", "moved_at"),
-                ("activities", "activity", "created_at"),
-                ("blocks", "block", "blocked_at"),
-                ("blocks", "block", "unblocked_at"),
-                ("gate_transitions", "gate transition", "created_at"),
-            ):
-                for _ji, _entry in enumerate(_card.get(_child, [])):
-                    _v = _entry.get(_key)
-                    if _timestamp_error(_v, _parse_dt):
-                        return Response(
-                            {"detail": (
-                                f"Card at index {_ci}, {_child_label} at index {_ji}: "
-                                f"invalid '{_key}': {_bounded_repr(_v)}"
-                            )},
-                            status=status.HTTP_400_BAD_REQUEST,
-                        )
-            # #3136: a comment cannot have been edited before it was posted.
-            for _ji, _entry in enumerate(_card.get("comments", [])):
-                _edited = _aware_timestamp(_entry.get("edited_at"))
-                _posted = _aware_timestamp(_entry.get("created_at"))
-                if _edited is not None and _posted is not None and _edited < _posted:
-                    return Response(
-                        {"detail": (
-                            f"Card at index {_ci}, comment at index {_ji}: "
-                            "'edited_at' is earlier than 'created_at'"
-                        )},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-
-        # Types, ranges, lengths, NULs, duplicate names/positions and
-        # child-collection caps (#1507) — see the comment above the helpers.
-        _member_entries = (
-            _imported_member_entries(data.get("members"))[0]
-            if options.get("import_members") and isinstance(data.get("members"), list)
-            else []
-        )
-        _member_names = {name for name, _role in _member_entries}
-        _err = _validate_json_import_values(
-            data, _member_names, len(_member_entries), bool(options.get("import_members")),
-        )
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Cards reference columns and swimlanes by name.  A mismatch between a
-        # card's column/swimlane and the top-level definitions is a structural error
-        # in the file; silent skipping would produce a 201 with fewer cards than
-        # the payload declared.
-        _valid_col_names = {_c.get("name", "") for _c in data.get("columns", [])}
-        _valid_sw_names = {_s.get("name", "") for _s in data.get("swimlanes", [])}
-        for _ci, _card in enumerate(data.get("cards", [])):
-            # isinstance guard must short-circuit before the set membership
-            # test: an unhashable "column"/"swimlane" (list/dict) crashes
-            # `in _valid_col_names` with an unhandled TypeError instead of
-            # this clean 400 (#1185).
-            _col_ref = _card.get("column")
-            if not isinstance(_col_ref, str) or _col_ref not in _valid_col_names:
-                return Response(
-                    {"detail": f"Card at index {_ci} references undefined column: {_bounded_repr(_col_ref)}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            _sw_ref = _card.get("swimlane")
-            if not isinstance(_sw_ref, str) or _sw_ref not in _valid_sw_names:
-                return Response(
-                    {"detail": f"Card at index {_ci} references undefined swimlane: {_bounded_repr(_sw_ref)}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # Custom field schemas (#371 card fields, #1140 row fields). Board
-        # structure like columns and swimlanes, so always imported rather than
-        # behind an option; validated here, before the transaction, like every
-        # other 400 above.
-        card_field_defs, _err = _validate_import_field_definitions(
-            data.get("custom_fields"), CustomFieldDefinitionSerializer,
-            CustomFieldDefinition, "show_on_card", "custom_fields",
-        )
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        swimlane_field_defs, _err = _validate_import_field_definitions(
-            data.get("swimlane_custom_fields"), SwimlaneCustomFieldDefinitionSerializer,
-            SwimlaneCustomFieldDefinition, "show_on_row", "swimlane_custom_fields",
-        )
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        lane_details_cap, _err = _validate_import_lane_tiers(
-            swimlane_field_defs, data.get("lane_details_cap")
-        )
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        parent_settings, _err = _validate_import_parent_settings(data)
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        board_settings, board_setting_refs, _err = _validate_import_board_settings(data)
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        board_behavior, _err = _validate_import_board_behavior(data)
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        board_settings.update(board_behavior)
-        if board_settings.get("health_status") is not None:
-            # A pin is attributed to the importer, not the file; no history row (#2242).
-            board_settings["health_status_changed_at"] = django_timezone.now()
-            board_settings["health_status_changed_by"] = request.user
-        # Stage tracks and lane exceptions (#1921) name dimension fields of
-        # this file's ``custom_fields``, the way a card's column names a column.
-        _dimension_names = {d["name"] for d in card_field_defs if d.get("is_dimension")}
-        for _list_name, _label, _key in (
-            ("columns", "Column", "tracks"), ("swimlanes", "Swimlane", "not_applicable_tracks"),
-        ):
-            for _i, _item in enumerate(data[_list_name]):
-                for _name in _item.get(_key) or ():
-                    if _name not in _dimension_names:
-                        return Response(
-                            {"detail": (
-                                f"{_label} at index {_i}: '{_key}' references a field that is not "
-                                f"a dimension in 'custom_fields': {_bounded_repr(_name)}"
-                            )},
-                            status=status.HTTP_400_BAD_REQUEST,
-                        )
-
-        field_sets, _err = _validate_import_field_sets(
-            data.get("field_sets"), {d["name"] for d in card_field_defs},
-            {sw["name"] for sw in data["swimlanes"] if isinstance(sw, dict)},
-        )
-        if _err:
-            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        data, error = _load_json_upload(file)
+        if error is not None:
+            return error
+        plan = _plan_json_import(data, options, request.user)
+        if isinstance(plan, Response):
+            return plan
 
         explicit_name = request.data.get("name")
         if explicit_name and (problem := _text_error(explicit_name, _field_max_length(Board, "name"))):
@@ -4152,952 +5861,13 @@ class BoardImportExportMixin:
         # An explicit ``name`` is used exactly as given; only the default is
         # prefixed and de-duplicated (#1446).
         board_name = explicit_name or _imported_board_name(data["name"], request.user, group)
-        skipped = _json_skip_counts(data, options)
-        # Files (#2897): planned and checked before the transaction, so a
-        # refused file never follows a write. A plain JSON import stores none
-        # and reports every listed file as skipped.
-        file_plan, files_skipped, files_unsupported, stored_bytes, files_not_inline = _plan_import_files(
-            data.get("cards", []) if options["cards"] else [], archive,
-        )
-        attachment_maps = {}
-        files_imported = 0
-        references_skipped = 0
+        _plan_json_files(plan, archive)
 
         with _json_import_write_guard(), transaction.atomic():
             self._lock_import_group(group, request.user)
-            board = Board.objects.create(
-                name=board_name,
-                description=data.get("description", ""),
-                owner=request.user,
-                group=group,
-                lane_details_cap=lane_details_cap,
-                **parent_settings,
-                **board_settings,
-            )
-            BoardMembershipModel.objects.create(
-                board=board, user=request.user, role=BoardMembershipModel.Role.ADMIN
-            )
-
-            # Create columns — bulk_create avoids one INSERT per column.
-            col_data = data["columns"]
-            col_objs = Column.objects.bulk_create([
-                Column(
-                    board=board,
-                    name=col["name"],
-                    position=col.get("position", i),
-                    color=_import_color(col, "#6B7280", skipped),
-                    # 0 means no limit (#3245): stored as null, as a REST write stores it.
-                    wip_limit=active_wip_limit(col.get("wip_limit")),
-                    weight_limit=col.get("weight_limit"),
-                    allow_card_creation=col.get("allow_card_creation", i == 0),
-                    is_done=col.get("is_done", False),
-                    # Already validated by _policy_error; normalized here so
-                    # an import stores what a REST write would (#1101).
-                    policy=normalize_policy(col.get("policy")),
-                    # #2913: validated by _staleness_days_error; parsed
-                    # again so "14" stores 14 and "" the board default.
-                    staleness_threshold_days=parse_staleness_days(
-                        col.get("staleness_threshold_days"), allow_empty=True,
-                    ),
-                    never_stale=col.get("never_stale", False),
-                )
-                for i, col in enumerate(col_data)
-            ])
-            # #2916: REST create audits a column's initial staleness; bulk_create
-            # bypasses that path, so write the same rows here (no-op when empty).
-            from ..services.setting_changes import record_column_staleness_change
-            for _col in col_objs:
-                record_column_staleness_change(column=_col, actor=request.user, old_value="")
-            column_map = {col["name"]: obj for col, obj in zip(col_data, col_objs)}
-            # Gated stages (#1102): validated above to be none or 2..cap
-            # unique names per column. Imported, like every structure row,
-            # without the limit checks a REST write applies.
-            sub_column_map = {
-                (sc.column.name, sc.name): sc
-                for sc in SubColumn.objects.bulk_create([
-                    SubColumn(column=column_map[col["name"]], position=p, name=name)
-                    for col in col_data
-                    for p, name in enumerate(col.get("sub_columns") or ())
-                ])
-            }
-
-            # Create swimlanes — bulk_create avoids one INSERT per swimlane.
-            sw_data = data["swimlanes"]
-            sw_objs = Swimlane.objects.bulk_create([
-                Swimlane(
-                    board=board,
-                    name=sw["name"],
-                    position=sw.get("position", i),
-                    color=_import_color(sw, "#3B82F6", skipped),
-                    contact_email=sw.get("contact_email", ""),
-                    notes=sw.get("notes", ""),
-                    # Row limits (#1150), restored as exported: an import
-                    # never checks them, like the column limits above. The
-                    # counted columns are exported by name and re-keyed to
-                    # this board's new column ids.
-                    wip_limit=sw.get("wip_limit"),
-                    weight_limit=sw.get("weight_limit"),
-                    limit_enforcement=sw.get("limit_enforcement"),
-                    # Lane health status (#2243); a file from before 1.3
-                    # has no key and imports as "no status".
-                    health_status=sw.get("health_status"),
-                    # A pin is credited to the importer, not the file, as on
-                    # the board above: it starts its review clock and shows
-                    # the cue (#2248). No history row.
-                    health_status_changed_at=(
-                        django_timezone.now() if valid_health_status(sw.get("health_status")) else None
-                    ),
-                    health_status_changed_by=(
-                        request.user if valid_health_status(sw.get("health_status")) else None
-                    ),
-                    limit_column_ids=(
-                        sorted({column_map[name].pk for name in sw["limit_columns"]})
-                        if sw.get("limit_columns") else None
-                    ),
-                )
-                for i, sw in enumerate(sw_data)
-            ])
-            swimlane_map = {sw["name"]: obj for sw, obj in zip(sw_data, sw_objs)}
-
-            # Commitment column (#2761): a file keys columns by name and the
-            # import mints new uids. Names are unique per file (validated), so
-            # the match is exact. The API refuses a done column, so a done or
-            # unknown name is left unset and counted.
-            _commit = board_setting_refs.get("commitment_column")
-            if _commit is not None:
-                _col = column_map.get(_commit)
-                if _col is None or _col.is_done:
-                    skipped["board_settings"] += 1
-                else:
-                    board.commitment_column_uid = _col.uid
-                    Board.objects.filter(pk=board.pk).update(commitment_column_uid=_col.uid)
-
-            # #2967: lane enforcement is audited too; REST create writes a row
-            # per lane that has one, and bulk_create bypasses that path.
-            from ..services.setting_changes import record_swimlane_enforcement_change
-            for _sw in sw_objs:
-                record_swimlane_enforcement_change(
-                    swimlane=_sw, actor=request.user, old_value=None,
-                )
-
-            # Create labels — bulk_create avoids one INSERT per label. With the
-            # ``labels`` option off, label_map stays empty, which also drops
-            # every card label link and its LABEL_CHANGE activity below (#119).
-            lbl_data = data.get("labels", []) if options["labels"] else []
-            lbl_objs = Label.objects.bulk_create([
-                Label(board=board, name=lbl["name"], color=_import_color(lbl, "#EAB308", skipped))
-                for lbl in lbl_data
-            ])
-            label_map = {lbl["name"]: obj for lbl, obj in zip(lbl_data, lbl_objs)}
-
-            # Custom field definitions, then the per-swimlane values. Values
-            # are bulk-created, which skips the ``custom_field_value_changed``
-            # signal — the same as every other row an import writes, none of
-            # which is a user edit.
-            card_field_map = {
-                obj.name: obj
-                for obj in CustomFieldDefinition.objects.bulk_create([
-                    CustomFieldDefinition(board=board, position=i, **attrs)
-                    for i, attrs in enumerate(card_field_defs)
-                ])
-            }
-            swimlane_field_map = {
-                obj.name: obj
-                for obj in SwimlaneCustomFieldDefinition.objects.bulk_create([
-                    SwimlaneCustomFieldDefinition(board=board, position=i, **attrs)
-                    for i, attrs in enumerate(swimlane_field_defs)
-                ])
-            }
-            # Swimlane rollup field (#2761), by name. Only a number field of
-            # this file can be summed (the API's rule); anything else is left
-            # unset and counted.
-            _rollup = board_setting_refs.get("swimlane_rollup_field")
-            if _rollup is not None:
-                _field = card_field_map.get(_rollup)
-                if _field is None or _field.field_type != CustomFieldDefinition.FieldType.NUMBER:
-                    skipped["board_settings"] += 1
-                else:
-                    board.swimlane_rollup_field = _field
-                    Board.objects.filter(pk=board.pk).update(swimlane_rollup_field=_field)
-            # Stage tracks and lane exceptions (#1921), by dimension name;
-            # every name was checked against these definitions above.
-            StageTrack.objects.bulk_create([
-                StageTrack(column=column_map[col["name"]], field_definition=card_field_map[name], position=p)
-                for col in col_data
-                for p, name in enumerate(col.get("tracks") or ())
-            ])
-            # An exception for a dimension no column tracks cannot be shown or
-            # edited, yet entry requirements read it (#2832). Older exports can
-            # carry one, so it is dropped and counted rather than refused.
-            _tracked = {name for col in col_data for name in col.get("tracks") or ()}
-            _lane_marks = [
-                (sw["name"], name)
-                for sw in sw_data
-                for name in sw.get("not_applicable_tracks") or ()
-            ]
-            skipped["board_settings"] += sum(name not in _tracked for _, name in _lane_marks)
-            SwimlaneTrackException.objects.bulk_create([
-                SwimlaneTrackException(
-                    swimlane=swimlane_map[lane], field_definition=card_field_map[name],
-                    created_by=request.user,
-                )
-                for lane, name in _lane_marks
-                if name in _tracked
-            ])
-            # Field sets (#2570), by field and swimlane name; every name was
-            # checked against this file above.
-            field_set_map = {}
-            for i, fs in enumerate(field_sets):
-                field_set = CustomFieldSet.objects.create(
-                    board=board, position=i, name=fs["name"], description=fs["description"],
-                    default_size=fs["default_size"], scope=fs["scope"],
-                )
-                if fs["scope"] == CustomFieldSet.Scope.SWIMLANES:
-                    field_set.swimlanes.set([swimlane_map[n] for n in fs["swimlanes"] if n in swimlane_map])
-                CustomFieldDefinition.objects.filter(
-                    pk__in=[card_field_map[n].pk for n in fs["fields"]],
-                ).update(field_set=field_set)
-                field_set_map[fs["name"]] = field_set
-            import_warnings = _import_entry_requirements(
-                col_data, column_map, card_field_map, field_set_map,
-            )
-            import_warnings += _reenable_dimensions_for_requirements(board)
-            # #2967: the audited settings the file set (including the commitment
-            # column) get their initial rows, attributed to the importer, so the
-            # history does not start blank. Recorded after the dimensions
-            # re-enable above so a row never disagrees with the final board.
-            # A duplicate is an export plus this import, so it is covered too.
-            from ..services.setting_changes import record_board_initial_settings
-            record_board_initial_settings(board=board, actor=request.user)
-            # Computed values (#2856), after the fields, labels and columns
-            # they name exist.
-            import_warnings += _import_computed_values(
-                board, data.get("computed_values") or (), column_map, card_field_map, label_map,
-            )
-            if files_not_inline:
-                import_warnings.append(
-                    f"Files that could not be shown inline were added as ordinary attachments: {files_not_inline}."
-                )
-            if swimlane_field_map:
-                SwimlaneCustomFieldValue.objects.bulk_create([
-                    SwimlaneCustomFieldValue(
-                        swimlane=swimlane_map[sw["name"]], field_definition=definition, value=value,
-                    )
-                    for sw in sw_data
-                    for definition, value in _import_field_values(
-                        sw.get("custom_field_values"), swimlane_field_map,
-                        "SWIMLANE_CUSTOM_FIELD_VALIDATORS",
-                    )
-                ])
-
-            # Bulk-load all assignee usernames so the card loop does not issue
-            # a per-card query (#420). History rows (movement ``moved_by``,
-            # activity ``actor``) are not resolved to accounts: they are
-            # attributed to the importer and keep the file's name as text
-            # (#1675), see _imported_from_username.
-            all_usernames = {
-                card_data["assignee"]
-                for card_data in data.get("cards", [])
-                if card_data.get("assignee")
-            }
-            # #2761: swimlane default teams resolve through the same pool.
-            all_usernames |= {
-                name for sw in sw_data for name in (sw.get("default_team") or ())
-            }
-            # #445: checklist assignees go through the same resolver (Rule 5):
-            # the importer's visible pool only; an unmatched name imports the
-            # item unassigned.
-            if options["checklist"]:
-                all_usernames |= {
-                    ci["assignee"]
-                    for card_data in data.get("cards", [])
-                    for ci in card_data.get("checklist", [])
-                    if ci.get("assignee")
-                }
-            # #2704: dimension plan owners, through the same resolver (Rule 5);
-            # an unmatched owner imports the plan Unassigned.
-            if options["cards"]:
-                all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
-            # #1441: the file's members, only on request, through the same
-            # resolver and pool (Rule 5).
-            member_entries, member_skipped = (
-                _imported_member_entries(data.get("members"))
-                if options.get("import_members") else ([], 0)
-            )
-            all_usernames |= {name for name, _role in member_entries}
-            user_map = _resolve_import_users(all_usernames, request.user, group)
-            member_counts = None
-            if options.get("import_members"):
-                member_counts = {
-                    "in_file": len(data.get("members") or ()), "added": 0, "unmatched": 0,
-                    "role_capped": 0, "skipped": member_skipped,
-                    "added_members": [],
-                }
-                _import_members(board, request.user, group, member_entries, user_map, member_counts)
-
-            # Default teams (#2761). The new board's member list is only the
-            # importer, so the API's "listed member" rule cannot apply here;
-            # the pool rule (Rule 5) decides instead. A row for someone not
-            # (yet) on the board is inert: readers that act on a team filter
-            # it by the board's member list (swimlane_team.listed_team_ids);
-            # the swimlane's default_team field still lists the stored id.
-            # Unmatched names are dropped and counted; order is kept.
-            team_rows = []
-            for sw in sw_data:
-                seen = set()
-                for name in sw.get("default_team") or ():
-                    member = user_map.get(name.lower())
-                    if member is None:
-                        skipped["team_members"] += 1
-                    elif member.pk not in seen:
-                        seen.add(member.pk)
-                        team_rows.append(
-                            SwimlaneTeamMember(swimlane=swimlane_map[sw["name"]], user=member)
-                        )
-            SwimlaneTeamMember.objects.bulk_create(team_rows)
-
-            # ---------- Phase 1: build Card instances (no DB writes yet) ----------
-            # We defer all per-card related objects until after bulk_create returns
-            # PKs.  Keyed lists accumulate data that needs those PKs.
-            valid_priorities = {c[0] for c in Card.Priority.choices}
-            valid_event_types = {e[0] for e in CardActivity.EventType.choices}
-            valid_movement_types = {t[0] for t in CardMovement.MovementType.choices}
-            valid_gate_causes = {c[0] for c in CardGateTransition.Cause.choices}
-
-            cards_to_create = []
-            # Parallel list: the raw card_data dict for each Card instance so we
-            # can correlate after bulk_create assigns PKs.
-            cards_raw = []
-            card_created_at = []          # exported created_at to restore, or None (#1906)
-            import_now = django_timezone.now()
-
-            # ``cards`` off imports structure (and labels) only; everything
-            # below hangs off a card, so it is skipped with it (#119).
-            for card_data in (data.get("cards", []) if options["cards"] else []):
-                # Validated above: every card's column/swimlane names a
-                # definition in this payload, and the maps are keyed by exactly
-                # those names, so both lookups hit.
-                column = column_map[card_data["column"]]
-                swimlane = swimlane_map[card_data["swimlane"]]
-
-                priority = card_data.get("priority", "medium")
-                # isinstance guard must short-circuit before the membership
-                # test: an unhashable priority (list/dict) crashes `in
-                # valid_priorities` with an unhandled TypeError instead of
-                # falling back to the default like any other invalid value
-                # (#1185).
-                if not isinstance(priority, str) or priority not in valid_priorities:
-                    priority = "medium"
-
-                assignee_username = card_data.get("assignee")
-                assignee = user_map.get(assignee_username.lower()) if assignee_username else None
-                if assignee_username and assignee is None:
-                    skipped["assignees"] += 1
-
-                card_obj = Card(
-                    board=board,
-                    column=column,
-                    swimlane=swimlane,
-                    title=card_data["title"],
-                    description=card_data.get("description", ""),
-                    next_action=(card_data.get("next_action") or "").strip(),
-                    priority=priority,
-                    assignee=assignee,
-                    due_date=card_data.get("due_date") or None,
-                    weight=card_data.get("weight", 1),
-                    position=card_data.get("position", 0),
-                    # Range-checked against the column's sub-columns (#1102).
-                    gates_passed=card_data.get("gates_passed", 0),
-                    created_by=request.user,
-                )
-                # Restore archived state directly on the instance — bulk_create
-                # respects explicitly set field values so no UPDATE pass is needed.
-                if card_data.get("archived_at"):
-                    card_obj.archived_at = card_data["archived_at"]
-                # Manual blocked state (#1149) is card state, like archived_at,
-                # so it is restored whatever the history option says; the
-                # matching open CardBlock row is written in phase 2.
-                blocked_at = _aware_timestamp(card_data.get("blocked_at"))
-                if blocked_at is not None:
-                    card_obj.blocked_at = blocked_at
-                    card_obj.blocked_reason = card_data["blocked_reason"].strip()
-                    card_obj.blocked_until = _imported_blocked_until(card_data.get("blocked_until"))
-
-                cards_to_create.append(card_obj)
-                cards_raw.append(card_data)
-                card_created_at.append(
-                    _imported_card_created_at(card_data, options["history"], import_now)
-                )
-
-            # Single INSERT for all cards.  PostgreSQL returns PKs in insertion
-            # order, so cards_to_create[i].pk aligns with cards_raw[i] after this.
-            _assign_cell_positions(cards_to_create)
-            Card.objects.bulk_create(cards_to_create)
-
-            # Files (#2897), before comments: their bodies name the new ids.
-            if file_plan:
-                from ..services.storage_budget import storage_budget_refusal
-                refusal = storage_budget_refusal(board.pk, stored_bytes)
-                if refusal is not None:
-                    raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
-                _archive.charge_daily_allowance(request.user, stored_bytes)
-                attachment_rows = []
-                for card_obj, card_data in zip(cards_to_create, cards_raw):
-                    for entry, sha, filename, source in file_plan.get(id(card_data), ()):
-                        # A file that could not stay inline gets no id mapping, so
-                        # an image of it in the text becomes attachment:missing: a
-                        # new id would refuse the next edit of that text (#3320).
-                        kept = source == (entry.get("source") or CardAttachment.Source.UPLOAD)
-                        attachment_rows.append((card_data, entry.get("id") if kept else None, CardAttachment(
-                            card_id=card_obj.pk, file=archive.store(sha), filename=filename,
-                            size=archive.file_size(sha), content_sha256=sha,
-                            title=entry.get("title") or None, description=entry.get("description") or "",
-                            pinned_at=_aware_timestamp(entry.get("pinned_at")),
-                            source=source,
-                            # Invariant 5: the importer, with the file's name kept as text.
-                            uploaded_by=request.user,
-                            imported_from_username=_imported_from_username(entry, "uploaded_by"),
-                        )))
-                CardAttachment.objects.bulk_create([row for _, _, row in attachment_rows])
-                files_imported = len(attachment_rows)
-                for card_data, old_id, row in attachment_rows:
-                    if isinstance(old_id, int) and not isinstance(old_id, bool):
-                        attachment_maps.setdefault(id(card_data), {})[old_id] = row.pk
-            # Every import path runs descriptions through the one resolver:
-            # ids this import mapped point at the new files, any other id
-            # becomes attachment:missing ("File not included").
-            remapped = []
-            for card_obj, card_data in zip(cards_to_create, cards_raw):
-                body = remap_attachment_refs(card_obj.description, attachment_maps.get(id(card_data)))
-                if body != card_obj.description:
-                    card_obj.description = body
-                    remapped.append(card_obj)
-            if remapped:
-                Card.objects.bulk_update(remapped, ["description"], batch_size=_IMPORT_BACKFILL_BATCH)
-            references_to_create = []
-
-            # created_at is auto_now_add, which overwrites any value set before
-            # the INSERT, so the file's date is written in a second pass
-            # (#1906) — the same way history timestamps are below.
-            dated_cards = []
-            for card_obj, ts in zip(cards_to_create, card_created_at):
-                if ts:
-                    card_obj.created_at = ts
-                    dated_cards.append(card_obj)
-            if dated_cards:
-                Card.objects.bulk_update(dated_cards, ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH)
-
-            # ---------- Phase 2: build related objects using the assigned PKs ----------
-            label_through = Card.labels.through
-            label_through_objs = []
-
-            # Auto-generated activities (weight, labels, checklist)
-            auto_activities = []
-
-            comments_to_create = []       # (CardComment obj, created_at str or None)
-            checklists_to_create = []
-
-            movements_to_create = []      # (CardMovement obj, moved_at str or None)
-            blocks_to_create = []         # CardBlock objs (#1149)
-            gate_transitions_to_create = []  # CardGateTransition objs (#1102)
-            imported_activities = []      # (CardActivity obj, created_at str or None)
-            external_refs_to_create = []
-            field_values_to_create = []
-            plans_to_create = []  # #2704
-
-            def _imported_gate_transition(gt_data, movement_objs, **identity):
-                """One imported gate transition (#1102), live card or deleted (#2413), or None.
-
-                ``identity`` is as for ``_imported_movement``. An unknown
-                ``kind`` is dropped and an unknown ``cause`` becomes
-                ``import``. ``movement_objs`` are the same card's (or deleted
-                entry's) imported movements, in file order, for
-                ``movement_index``.
-                """
-                if not _restorable_gate_transition(gt_data):
-                    return None
-                cause = gt_data.get("cause")
-                if not isinstance(cause, str) or cause not in valid_gate_causes:
-                    cause = CardGateTransition.Cause.IMPORT
-                gt_col_name = gt_data.get("column") or ""
-                gt_col = column_map.get(gt_col_name)
-                sub_name = gt_data.get("sub_column") or ""
-                sub_obj = sub_column_map.get((gt_col_name, sub_name)) if gt_col else None
-                # Re-link to the movement by its index in this card's
-                # exported list; an absent or out-of-range index leaves
-                # the link null (the file has no other safe key).
-                mv_index = gt_data.get("movement_index")
-                linked_mv = (
-                    movement_objs[mv_index]
-                    if isinstance(mv_index, int) and not isinstance(mv_index, bool)
-                    and 0 <= mv_index < len(movement_objs)
-                    else None
-                )
-                return CardGateTransition(
-                    **identity,
-                    movement=linked_mv,
-                    # bulk_create skips CardGateTransition.save().
-                    column=gt_col,
-                    column_name=gt_col.name if gt_col else gt_col_name,
-                    column_uid=gt_col.uid if gt_col else "",
-                    sub_column_name=sub_name,
-                    sub_column_uid=sub_obj.uid if sub_obj else "",
-                    kind=gt_data["kind"],
-                    from_index=gt_data.get("from_index", 0),
-                    to_index=gt_data.get("to_index", 0),
-                    reason=gt_data.get("reason", ""),
-                    cause=cause,
-                    actor=request.user,
-                    imported_from_username=_imported_from_username(gt_data, "actor"),
-                    created_at=_aware_timestamp(gt_data.get("created_at")) or import_now,
-                )
-
-            def _imported_movement(mv_data, **identity):
-                """One imported movement row, on a live card or a deleted one (#1796).
-
-                ``identity`` is ``card_id``, ``board_id``, ``card_uid`` and
-                ``card_title``; ``card_id`` is None for a deleted card's row.
-                """
-                from_col_name = mv_data.get("from_column") or ""
-                to_col_name = mv_data.get("to_column") or ""
-                from_sw_name = mv_data.get("from_swimlane") or ""
-                to_sw_name = mv_data.get("to_swimlane") or ""
-                from_col = column_map.get(from_col_name)
-                to_col = column_map.get(to_col_name)
-                from_sw = swimlane_map.get(from_sw_name)
-                to_sw = swimlane_map.get(to_sw_name)
-                raw_movement_type = mv_data.get("movement_type", CardMovement.MovementType.MOVE)
-                # isinstance guard must short-circuit before the membership
-                # test: an unhashable movement_type (list/dict) crashes `in
-                # valid_movement_types` with an unhandled TypeError instead
-                # of falling back to the default like any other invalid
-                # value (#1185).
-                movement_type = (
-                    raw_movement_type
-                    if isinstance(raw_movement_type, str) and raw_movement_type in valid_movement_types
-                    else CardMovement.MovementType.MOVE
-                )
-                return CardMovement(
-                    # bulk_create skips CardMovement.save(), which
-                    # fills board and the card snapshot on every other
-                    # path (#1469): ``identity`` carries them.
-                    **identity,
-                    from_column=from_col,
-                    to_column=to_col,
-                    from_swimlane=from_sw,
-                    to_swimlane=to_sw,
-                    from_column_name=from_col.name if from_col else from_col_name,
-                    to_column_name=to_col.name if to_col else to_col_name,
-                    from_swimlane_name=from_sw.name if from_sw else from_sw_name,
-                    to_swimlane_name=to_sw.name if to_sw else to_sw_name,
-                    from_column_uid=from_col.uid if from_col else "",
-                    to_column_uid=to_col.uid if to_col else "",
-                    from_swimlane_uid=from_sw.uid if from_sw else "",
-                    to_swimlane_uid=to_sw.uid if to_sw else "",
-                    # Imported history is the importer's record of
-                    # what the file says happened (#1675).
-                    moved_by=request.user,
-                    imported_from_username=_imported_from_username(mv_data, "moved_by"),
-                    notes=mv_data.get("notes", ""),
-                    movement_type=movement_type,
-                    from_gates_passed=mv_data.get("from_gates_passed"),
-                    from_gates_open=mv_data.get("from_gates_open"),
-                    to_gates_passed=mv_data.get("to_gates_passed"),
-                )
-
-            def _imported_activity(act_data, event_type, **identity):
-                """One imported activity row; ``identity`` as for movements (#1796)."""
-                return CardActivity(
-                    **identity,
-                    event_type=event_type,
-                    from_value=act_data.get("from_value", ""),
-                    to_value=act_data.get("to_value", ""),
-                    actor=request.user,
-                    imported_from_username=_imported_from_username(act_data, "actor"),
-                    # Kept only where History shows it (#2199), so a
-                    # file cannot park text on other rows.
-                    item_text=(
-                        act_data.get("item_text") if event_type in _ITEM_TEXT_EVENT_TYPES else None
-                    ),
-                    # #2571: a name snapshot, not an account, so it imports;
-                    # kept only on override rows, where History shows it.
-                    column_name=(
-                        act_data.get("column_name")
-                        if event_type == CardActivity.EventType.OVERRIDE_USED else None
-                    ),
-                    # ``assigned_by`` (#2594) is never set from the file: like
-                    # ``actor`` (#1675) and ``Card.assigned_by``, history is not
-                    # attributed to an account on a file's word, so an imported
-                    # override row names no assigner.
-                )
-
-            for card_obj, card_data in zip(cards_to_create, cards_raw):
-                card_pk = card_obj.pk
-                _refs, _refs_skipped = _imported_references(card_pk, card_data.get("references"), request.user)
-                references_to_create.extend(_refs)
-                references_skipped += _refs_skipped
-
-                changed_at_raw = card_data.get("custom_field_values_changed_at")
-                if not isinstance(changed_at_raw, dict):
-                    changed_at_raw = {}
-                for definition, value in _import_field_values(
-                    card_data.get("custom_field_values"), card_field_map,
-                    "CUSTOM_FIELD_VALIDATORS",
-                ):
-                    field_values_to_create.append(CustomFieldValue(
-                        card_id=card_pk, field_definition=definition, value=value,
-                        value_changed_at=_imported_value_changed_at(
-                            changed_at_raw.get(definition.name), import_now,
-                        ),
-                    ))
-                for definition, owner, action, target in _imported_dimension_plans(
-                    card_data.get("dimension_plans"), card_field_map, user_map,
-                ):
-                    plans_to_create.append(CardDimensionPlan(
-                        card_id=card_pk, field_definition=definition, owner=owner,
-                        next_action=action, target_date=target, updated_by=request.user,
-                    ))
-
-                # The file's own history for this card. When it already
-                # records a label, weight or checklist change, that entry —
-                # with its real actor and timestamp — is the history, and the
-                # synthetic one below (actor = importer, time = now) would
-                # double it on every export→import round trip. Skipped per
-                # event type, not per item: a file that carries any checklist
-                # history is trusted to carry all of it.
-                history_types = set()
-                if options["history"]:
-                    for act in card_data.get("activities", []):
-                        event_type = act.get("event_type") if isinstance(act, dict) else None
-                        if isinstance(event_type, str) and event_type in valid_event_types:
-                            history_types.add(event_type)
-
-                # MR/PR link (#352). Run through the same serializer the API
-                # uses so an import file can never smuggle in a URL the API
-                # would reject (e.g. a javascript: scheme rendered as a link on
-                # the card face). An invalid or malformed entry is dropped
-                # rather than failing the import — the same leniency the
-                # importer applies to an unknown priority or event type.
-                raw_ref = card_data.get("external_ref")
-                if isinstance(raw_ref, dict):
-                    ref_ser = ExternalRefSerializer(data=raw_ref)
-                    if ref_ser.is_valid():
-                        external_refs_to_create.append(
-                            CardExternalRef(card_id=card_pk, **ref_ser.validated_data)
-                        )
-
-                # Weight-change activity for non-default weights. It is card
-                # history the importer generates, so ``history`` gates it (#119).
-                if (
-                    options["history"] and card_obj.weight and card_obj.weight > 1
-                    and CardActivity.EventType.WEIGHT_CHANGE not in history_types
-                ):
-                    auto_activities.append(CardActivity(
-                        card_id=card_pk,
-                        event_type=CardActivity.EventType.WEIGHT_CHANGE,
-                        from_value="1",
-                        to_value=str(card_obj.weight),
-                        actor=request.user,
-                    ))
-
-                # Labels (M2M via through model) + label-change activity
-                card_labels = [
-                    label_map[name]
-                    for name in card_data.get("labels", [])
-                    if name in label_map
-                ]
-                for label in card_labels:
-                    label_through_objs.append(
-                        label_through(card_id=card_pk, label_id=label.pk)
-                    )
-                if card_labels and CardActivity.EventType.LABEL_CHANGE not in history_types:
-                    auto_activities.append(CardActivity(
-                        card_id=card_pk,
-                        event_type=CardActivity.EventType.LABEL_CHANGE,
-                        from_value="",
-                        to_value=f"+{', '.join(lb.name for lb in card_labels)}",
-                        actor=request.user,
-                    ))
-
-                # Comments
-                for comment_data in (card_data.get("comments", []) if options["comments"] else []):
-                    # #2896: format validated above; attachment ids from the
-                    # file name nothing here (no files are imported).
-                    _comment_body, _comment_format = imported_comment(
-                        comment_data.get("body", ""), comment_data.get("body_format"),
-                        attachment_maps.get(id(card_data)),
-                    )
-                    comments_to_create.append((
-                        CardComment(
-                            card_id=card_pk,
-                            author=request.user,
-                            body=_comment_body,
-                            body_format=_comment_format,
-                            # The file's author is kept as text, never matched
-                            # to an account, as for history rows (#1675, #1702).
-                            imported_from_username=_imported_from_username(comment_data, "author"),
-                            # #3136: kept so "edited" survives a round trip;
-                            # validated as a timestamp with created_at above.
-                            edited_at=comment_data.get("edited_at") or None,
-                        ),
-                        comment_data.get("created_at"),
-                    ))
-
-                # Checklist items + checklist-added activities
-                checklist_source = card_data.get("checklist", []) if options["checklist"] else []
-                for ci_idx, checklist_data in enumerate(checklist_source):
-                    item_assignee = (
-                        user_map.get(checklist_data["assignee"].lower())
-                        if checklist_data.get("assignee") else None
-                    )
-                    if checklist_data.get("assignee") and item_assignee is None:
-                        skipped["assignees"] += 1  # #2198
-                    item = CardChecklist(
-                        card_id=card_pk,
-                        text=checklist_data.get("text", ""),
-                        is_checked=checklist_data.get("is_checked", False),
-                        position=ci_idx,
-                        assignee=item_assignee,
-                        due_date=checklist_data.get("due_date") or None,
-                        # The importer is the actor; a NULL creator would make
-                        # every imported item moderator-only (#1943).
-                        created_by=request.user,
-                    )
-                    checklists_to_create.append(item)
-                    if CardActivity.EventType.CHECKLIST_ITEM_ADDED not in history_types:
-                        auto_activities.append(CardActivity(
-                            card_id=card_pk,
-                            event_type=CardActivity.EventType.CHECKLIST_ITEM_ADDED,
-                            from_value="",
-                            to_value=item.text,
-                            actor=request.user,
-                        ))
-
-                # Movement history and imported activities are one option,
-                # ``history`` (#119).
-                history_on = options["history"]
-
-                # Movement history
-                card_movement_objs = []  # for gate_transitions' movement_index
-                for mv_data in (card_data.get("movements", []) if history_on else []):
-                    mv_obj = _imported_movement(
-                        mv_data, card_id=card_pk, board_id=card_obj.board_id,
-                        card_uid=card_obj.uid, card_title=card_obj.title,
-                    )
-                    card_movement_objs.append(mv_obj)
-                    movements_to_create.append((mv_obj, mv_data.get("moved_at")))
-
-                blocks_to_create.extend(
-                    _imported_card_blocks(card_obj, card_data, column_map, request.user, history_on)
-                )
-
-                # Gate history (#1102), behind ``history`` like movements and
-                # blocks, and attributed the same way (Rule 5): the importer is
-                # the actor and the file's ``actor`` is kept only as text.
-                for gt_data in (card_data.get("gate_transitions", []) if history_on else []):
-                    gt_obj = _imported_gate_transition(
-                        gt_data, card_movement_objs, card_id=card_pk, board_id=card_obj.board_id,
-                        card_uid=card_obj.uid, card_title=card_obj.title,
-                    )
-                    if gt_obj is not None:
-                        gate_transitions_to_create.append(gt_obj)
-
-                # Imported activity log entries (field-change history)
-                for act_data in (card_data.get("activities", []) if history_on else []):
-                    event_type = act_data.get("event_type", "")
-                    # isinstance guard must short-circuit before the membership
-                    # test: an unhashable event_type (list/dict) crashes `in
-                    # valid_event_types` with an unhandled TypeError instead of
-                    # being skipped like any other unknown event type (#1185).
-                    if not isinstance(event_type, str) or event_type not in valid_event_types:
-                        continue
-                    imported_activities.append((
-                        _imported_activity(act_data, event_type, card_id=card_pk),
-                        act_data.get("created_at"),
-                    ))
-
-            # Retained history of hard-deleted cards (#1796), behind ``history``
-            # like every card's own history and attributed the same way (Rule
-            # 5): the importer is the actor, the file's name is kept as text.
-            # The rows get no card (there is none to give them), the new board,
-            # and the file's uid and title snapshot, so they land in this
-            # board's History exactly as they sat in the source board's.
-            for entry in (data.get("deleted_card_history", []) if options["history"] else []):
-                identity = {
-                    "card_id": None, "board_id": board.pk,
-                    "card_uid": entry.get("card_uid", ""), "card_title": entry.get("card_title", ""),
-                }
-                entry_movement_objs = []  # for gate_transitions' movement_index
-                for mv_data in entry.get("movements", []):
-                    mv_obj = _imported_movement(mv_data, **identity)
-                    entry_movement_objs.append(mv_obj)
-                    movements_to_create.append((mv_obj, mv_data.get("moved_at")))
-                # Retained blocks and gate history (#2413), attributed the same way.
-                blocks_to_create.extend(
-                    _imported_deleted_card_blocks(entry, identity, column_map, request.user)
-                )
-                for gt_data in entry.get("gate_transitions", []):
-                    gt_obj = _imported_gate_transition(gt_data, entry_movement_objs, **identity)
-                    if gt_obj is not None:
-                        gate_transitions_to_create.append(gt_obj)
-                for act_data in entry.get("activities", []):
-                    event_type = act_data.get("event_type", "")
-                    if not isinstance(event_type, str) or event_type not in valid_event_types:
-                        continue
-                    imported_activities.append(
-                        (_imported_activity(act_data, event_type, **identity), act_data.get("created_at"))
-                    )
-
-            # ---------- Phase 3: bulk-insert all related objects ----------
-
-            # Labels M2M — ignore_conflicts in case the same label appears twice
-            # in a card's label list (defensive; exporter should deduplicate).
-            if label_through_objs:
-                label_through.objects.bulk_create(label_through_objs, ignore_conflicts=True)
-
-            # Auto-generated activities (no timestamp backfill needed — these are
-            # produced by the import itself, not carried over from the export).
-            cards_by_pk = {c.pk: c for c in cards_to_create}
-            if auto_activities:
-                _fill_activity_snapshots(auto_activities, cards_by_pk)
-                CardActivity.objects.bulk_create(auto_activities)
-
-            # Checklist items
-            if checklists_to_create:
-                CardChecklist.objects.bulk_create(checklists_to_create)
-
-            if external_refs_to_create:
-                CardExternalRef.objects.bulk_create(external_refs_to_create)
-            if references_to_create:
-                CardReference.objects.bulk_create(references_to_create)
-
-            if field_values_to_create:
-                CustomFieldValue.objects.bulk_create(field_values_to_create)
-            if plans_to_create:
-                CardDimensionPlan.objects.bulk_create(plans_to_create)
-
-            # Comments with optional timestamp backfill.
-            # bulk_create returns objects with PKs; bulk_update then issues a single
-            # UPDATE … SET created_at = CASE WHEN … covering all rows at once.
-            if comments_to_create:
-                comment_objs = [c for c, _ in comments_to_create]
-                CardComment.objects.bulk_create(comment_objs)
-                backfill = [
-                    (obj, ts) for obj, ts in comments_to_create if ts
-                ]
-                if backfill:
-                    for obj, ts in backfill:
-                        obj.created_at = ts
-                    CardComment.objects.bulk_update(
-                        [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
-                    )
-
-            # Movements with optional moved_at backfill.
-            if movements_to_create:
-                mv_objs = [m for m, _ in movements_to_create]
-                CardMovement.objects.bulk_create(mv_objs)
-                backfill = [
-                    (obj, ts) for obj, ts in movements_to_create if ts
-                ]
-                if backfill:
-                    for obj, ts in backfill:
-                        obj.moved_at = ts
-                    CardMovement.objects.bulk_update(
-                        [obj for obj, _ in backfill], ["moved_at"], batch_size=_IMPORT_BACKFILL_BATCH,
-                    )
-
-            # Card relations (#1448), after the cards exist. Deduplicated in
-            # _relation_pairs, so unique_together cannot fire.
-            if options["cards"]:
-                relations_to_create = _imported_relations(data, cards_to_create, request.user)
-                if relations_to_create:
-                    CardRelation.objects.bulk_create(relations_to_create)
-
-            # Manual blocks (#1149). Timestamps are set on the instances, and
-            # blocked_at is a plain default rather than auto_now_add, so no
-            # backfill pass is needed.
-            if blocks_to_create:
-                CardBlock.objects.bulk_create(blocks_to_create)
-            # Gate history (#1102); created_at is a plain default, as above.
-            if gate_transitions_to_create:
-                CardGateTransition.objects.bulk_create(gate_transitions_to_create)
-
-            # Imported activities with optional created_at backfill.
-            if imported_activities:
-                act_objs = [a for a, _ in imported_activities]
-                _fill_activity_snapshots(act_objs, cards_by_pk)
-                CardActivity.objects.bulk_create(act_objs)
-                backfill = [
-                    (obj, ts) for obj, ts in imported_activities if ts
-                ]
-                if backfill:
-                    for obj, ts in backfill:
-                        obj.created_at = ts
-                    CardActivity.objects.bulk_update(
-                        [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
-                    )
-
-            if board.health_auto_enabled:
-                # #2761: the flag arrives set, so compute once the cards exist,
-                # as turning it on through the PATCH does (#2245).
-                from ..services.health_compute import compute_board_health
-                compute_board_health(board.pk, broadcast_board=False)
-
-            # Re-fetch with annotations so BoardSerializer.get_member_count / card_count /
-            # is_starred reads from annotation fast-paths instead of 3 fallback queries.
-            # Register the broadcast inside the atomic block so a rollback does
-            # not fire a phantom board.created event for a board that never
-            # committed (#815).
-            from django.db.models import Exists, OuterRef
-            board = annotate_board_counts(Board.objects.select_related("owner", "group")).annotate(
-                _is_starred=Exists(BoardFavorite.objects.filter(board=OuterRef("pk"), user=request.user)),
-            ).get(pk=board.pk)
-            board_data = BoardSerializer(board, context={"request": request}).data
-            board_id = board.pk
-            group_id = board.group_id
-            # ``import_options`` is additive on the event payload (#119) so a
-            # feed consumer can tell a partial import from a full one.
-            event_payload = {**board_data, "import_options": options}
-            event_id = _broadcast.persist_board_event(
-                board_id, _broadcast.EVT_BOARD_CREATED, event_payload, actor_id=request.user.id,
-            )
-            def _broadcast_created(
-                bid=board_id, bd=event_payload, gid=group_id, eid=event_id, aid=request.user.id,
-            ):
-                _broadcast.broadcast_board_event(
-                    bid, _broadcast.EVT_BOARD_CREATED, bd, event_id=eid, actor_id=aid,
-                )
-                # Group-scoped broadcast powers the boards-list live view (#753).
-                if gid is not None:
-                    from groups.broadcast import broadcast_group_event
-                    broadcast_group_event(gid, _broadcast.EVT_BOARD_CREATED, bd, actor_id=aid)
-            transaction.on_commit(_broadcast_created)
-        import_summary = {
-            "options_applied": options,
-            "skipped": skipped,
-            # Not a warning (nothing was lost from the file): the file never
-            # carries who may export, so the new board starts at the default and
-            # a restore must say so rather than silently drop a restriction (#2973).
-            "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
-        }
-        if member_counts is not None:
-            # Present only when ``import_members`` was true (#1441).
-            import_summary["members"] = member_counts
-        if import_warnings:
-            # Present only when something was skipped, so a clean import keeps
-            # the exact summary shape it had before #1923.
-            import_summary["warnings"] = _cap_warnings(import_warnings)
-        if archive is not None or files_skipped or references_skipped:
-            # Files (#2897). Present only for an archive or a file that lists
-            # files or references it could not keep, so other imports keep
-            # their summary shape. ``skipped`` (not in the export) and
-            # ``unsupported`` (a type that cannot be imported) files both
-            # show "File not included"; only an archive has unsupported ones.
-            import_summary["files"] = {
-                "imported": files_imported, "skipped": files_skipped,
-                "unsupported": files_unsupported, "bytes": stored_bytes,
-                "references_skipped": references_skipped,
-            }
+            result = _write_json_board(plan, request.user, name=board_name, group=group, archive=archive)
+            board_data = _finish_json_board(result, plan, request)
+        import_summary = _json_import_summary(result, plan, archive=archive)
         return Response(_import_envelope(board_data, import_summary), status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -5959,574 +6729,16 @@ class BoardImportExportMixin:
                     "max_bytes": _archive.export_files_max_bytes(),
                 })
             export_format = "json"
-        export_files = {}
         safe_name = slugify(board.name) or "board"
         stamp = _export_timestamp(request.user)
 
-        # Not materialized (#1962): both branches read it through
-        # _iter_export_cards, in chunks, so the model instances and
-        # their prefetched history are bounded per chunk however large the
-        # board. The CSV body is streamed a chunk at a time (#2585); the JSON
-        # document is still assembled in memory.
-        cards = (
-            Card.objects.filter(board=board)
-            .select_related("column", "swimlane", "assignee", "created_by")
-            # Only what both formats read; the JSON branch adds the rest, so a
-            # CSV chunk does not also load comments and activities (#2585).
-            .prefetch_related(
-                "labels",
-                "movements__from_column",
-                "movements__to_column",
-                "movements__moved_by",
-                # Custom field values (#371) — one query for the whole export,
-                # with the definition joined so neither branch below resolves a
-                # per-card FK.
-                "custom_field_values__field_definition",
-                # Dimension plans (#2704), owner and field joined.
-                "dimension_plans__owner",
-                "dimension_plans__field_definition",
-                # References (#2897): the CSV "References" column and the JSON
-                # per-card list.
-                "references",
-                # Row field values (#1140). The CSV branch denormalizes these
-                # onto every card row, so without this prefetch it would issue
-                # two queries per *card* to walk card.swimlane.custom_field_values
-                # — the export's worst N+1, on its largest loop.
-                "swimlane__custom_field_values__field_definition",
-            )
-        )
-        # Custom field definitions for this board, in display order (#371).
-        # Materialized once: the CSV branch needs one column per definition and
-        # the JSON branch exports the schema alongside the values, and both
-        # must agree on the order.
-        custom_field_definitions = list(
-            board.custom_field_definitions.order_by("position", "id")
-        )
-
-        # Swimlane (row) field definitions (#1140), same contract as above.
-        # Role-gated: an is_admin_only definition and its values are withheld
-        # from a non-admin exporter, the same rule the JSON branch already
-        # applies to swimlane contact_email/notes below. Filtering the
-        # *definitions* rather than the values keeps the export clean — a
-        # withheld field produces no column of blanks and no orphaned schema
-        # entry — rather than blanking cells under a header.
-        #
-        # Deliberately NOT a claim that the field's existence is secret: a
-        # definition's name and its is_admin_only flag reach every board role
-        # through /full/ and through GET swimlane-custom-fields/, because a
-        # reader needs the schema to render the values they *can* see. Only
-        # the values are gated. If the schema is ever reclassified as
-        # sensitive, this filter is not the place that would change — the
-        # serializer and the viewset queryset are.
-        _export_is_admin = role in (BoardMembershipModel.Role.ADMIN, SITE_ADMIN)
-        swimlane_field_definitions = [
-            definition
-            for definition in board.swimlane_custom_field_definitions.order_by(
-                "position", "id"
-            )
-            if _export_is_admin or not definition.is_admin_only
-        ]
-
-        # Hoisted out of the helper below: the CSV branch calls it once per
-        # *card*, and rebuilding a set of at most 15 ids 500 times is work for
-        # nothing.
-        _visible_swimlane_field_ids = {
-            definition.pk for definition in swimlane_field_definitions
-        }
-
-        def _swimlane_values_by_name(swimlane):
-            """Return ``{field name: value}`` for one swimlane.
-
-            Keyed by name for the same reason as the card helper below, and
-            filtered to the definitions the exporter may see.
-            """
-            visible = _visible_swimlane_field_ids
-            # _swimlane_custom_field_values() reads the to_attr list the
-            # Prefetch below parks the rows on (#1223); .all() would miss it
-            # and issue one query per swimlane once that Prefetch is applied.
-            return {
-                row.field_definition.name: row.value
-                for row in _swimlane_custom_field_values(swimlane)
-                if row.field_definition_id in visible
-            }
-
-        def _custom_values_by_name(card):
-            """Return ``{field name: value}`` for one card.
-
-            Keyed by name rather than id because an export is read by people and
-            by other tools, neither of which has this instance's PKs. Names are
-            unique per board (``unique_together``), so the mapping is lossless.
-            """
-            return {
-                row.field_definition.name: row.value
-                for row in _by_definition(card.custom_field_values.all())
-            }
-
-        def _dimension_plans_by_name(card):
-            """``{dimension name: {owner, next_action, target_date}}`` (#2704).
-
-            Keyed by field name like the values; the owner is a username, as
-            for the card's assignee, and is matched the same way on import.
-            """
-            return {
-                plan.field_definition.name: {
-                    "owner": plan.owner.username if plan.owner else None,
-                    "next_action": plan.next_action,
-                    "target_date": plan.target_date.isoformat() if plan.target_date else None,
-                }
-                for plan in _by_definition(card.dimension_plans.all())
-            }
-
-        def _custom_values_changed_at_by_name(card):
-            """``{field name: ISO time or None}``: when each value last changed (#2651)."""
-            return {
-                row.field_definition.name: (
-                    row.value_changed_at.isoformat() if row.value_changed_at else None
-                )
-                for row in _by_definition(card.custom_field_values.all())
-            }
-
         if export_format == "json":
-            # Prefetch columns and swimlanes onto the export-bound board in a
-            # single trip so ``.all()`` reads from the prefetch cache instead
-            # of issuing one ORDER BY query each (#994).  ``Meta.ordering``
-            # on both models guarantees position order without an explicit
-            # ``.order_by()`` (which would defeat the prefetch).  Done at the
-            # call site because export calls ``get_board_for_user(pk, user)``
-            # without ``with_archived_card_count=True``, so it does not get
-            # that helper's /full/-scoped ``columns`` prefetch (#1351) and
-            # still needs its own; other non-export consumers (cards list)
-            # do not pay for prefetches they never read.
-            from django.db.models import prefetch_related_objects
-            from ..serializers import _swimlane_custom_field_prefetch
-            prefetch_related_objects(
-                [board],
-                # Sub-columns and stage tracks (#1102, #1921) ride the column
-                # prefetch so the per-column block below issues no query.
-                Prefetch(
-                    "columns",
-                    queryset=Column.objects.prefetch_related(
-                        "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
-                    ),
-                ),
-                # The swimlane prefetch carries its row field values (#1140) so
-                # the per-swimlane block below reads from cache rather than
-                # issuing two queries per row.
-                Prefetch(
-                    "swimlanes",
-                    queryset=Swimlane.objects.prefetch_related(
-                        _swimlane_custom_field_prefetch(), "track_exceptions__field_definition",
-                        "team_members__user",
-                    ),
-                ),
-            )
-            columns = board.columns.all()
-            swimlanes = board.swimlanes.all()
-            # Stored team rows are not pruned when a person is demoted to viewer
-            # or loses access (swimlane_team module), so export only the listed,
-            # non-viewer members: a stale row would otherwise hand every exporter
-            # a username the API shows only as an opaque id. One resolution for
-            # the whole board, not one per lane (#2761).
-            from ..utils import _get_assignable_member_ids
-            _listed_team_user_ids = _get_assignable_member_ids(board, site_admin_ids=())
-            # From the prefetch cache: no query.
-            column_names_by_id = {col.pk: col.name for col in columns}
-            labels = sorted(board.labels.all(), key=_label_order)
-            # Names of this board's own rows only (#2856): a stored reference
-            # to anything else exports as empty rather than leaking its name.
-            field_names_by_id = {cf.pk: cf.name for cf in custom_field_definitions}
-            label_names_by_id = {lbl.pk: lbl.name for lbl in labels}
-            # Manual block history (#1149): JSON only, so the CSV branch does
-            # not pay for queries it never reads. On the queryset, so it runs
-            # per chunk like the other prefetches.
-            cards = cards.select_related("external_ref").prefetch_related(
-                "movements__from_swimlane",
-                "movements__to_swimlane",
-                "comments__author",
-                "checklist_items__assignee",
-                # assigned_by (#2594) joined into the same activity query.
-                Prefetch("activities", queryset=CardActivity.objects.select_related("actor", "assigned_by")),
-                "blocks__blocked_by", "blocks__unblocked_by",
-                # Gate history (#1102), JSON only like blocks.
-                "gate_transitions__actor",
-                # References and files (#2897).
-                "references__created_by", "attachments__uploaded_by",
-            )
+            document = _json_export_document(board, role, with_files=with_files)
+            row_count = len(document.payload["cards"])
 
-            cards_data = []
-            # Card pk -> its index in ``cards_data``: how ``relations`` (#1448)
-            # name a card.
-            card_index = {}
-            # Uids of the cards emitted, so deleted_card_history below does
-            # not also carry one deleted while the export ran.
-            exported_uids = set()
-            for card in _iter_export_cards(cards):
-                card_index[card.pk] = len(cards_data)
-                exported_uids.add(card.uid)
-                # Use .all() + sorted() to read from the prefetch cache instead of
-                # issuing an ORDER BY query per card for movements, comments, and checklist.
-                movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
-                movement_index = {mv.pk: i for i, mv in enumerate(movements)}
-                cards_data.append({
-                    "title": card.title,
-                    "description": card.description,
-                    # Next action (#2893). Additive: schema_version stays 2,
-                    # and an importer that predates the key ignores it.
-                    "next_action": card.next_action,
-                    "column": card.column.name,
-                    "swimlane": card.swimlane.name,
-                    "priority": card.priority,
-                    "assignee": card.assignee.username if card.assignee else None,
-                    "labels": [lb.name for lb in sorted(card.labels.all(), key=_label_order)],
-                    "due_date": card.due_date.isoformat() if card.due_date else None,
-                    "weight": card.weight,
-                    "position": card.position,
-                    "created_at": card.created_at.isoformat(),
-                    "created_by": card.created_by.username if card.created_by else None,
-                    "archived_at": card.archived_at.isoformat() if card.archived_at else None,
-                    # #371. Additive, so schema_version stays at 2. Restored on
-                    # JSON import against the "custom_fields" definitions below
-                    # (#1447), and by CSV import from its `Custom: ` columns (#1449).
-                    "custom_field_values": _custom_values_by_name(card),
-                    # #2651. Additive: when each value above last changed,
-                    # keyed the same way; restored on JSON import so a moved
-                    # board keeps its age in state.
-                    "custom_field_values_changed_at": _custom_values_changed_at_by_name(card),
-                    # #2704. Additive: each dimension's plan, restored on
-                    # JSON import with owners matched like assignees.
-                    "dimension_plans": _dimension_plans_by_name(card),
-                    # #352. Additive like custom_field_values above; unlike
-                    # them it *is* restored on import (validated through
-                    # ExternalRefSerializer). null when the card has no link.
-                    "external_ref": _external_ref_export(card),
-                    "comments": [
-                        {
-                            "author": c.author.username if c.author else None,
-                            "body": c.body,
-                            "created_at": c.created_at.isoformat(),
-                            # Additive (#1702); null unless the comment was imported.
-                            "imported_from_username": c.imported_from_username,
-                            # Additive (#3136); null unless the author edited it.
-                            "edited_at": c.edited_at.isoformat() if c.edited_at else None,
-                            # Additive (#2896): how the body renders.
-                            "body_format": c.body_format,
-                        }
-                        for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
-                    ],
-                    "checklist": [
-                        {
-                            "text": item.text,
-                            "is_checked": item.is_checked,
-                            # Additive (#445); null when unset.
-                            "assignee": item.assignee.username if item.assignee else None,
-                            "due_date": item.due_date.isoformat() if item.due_date else None,
-                        }
-                        for item in sorted(card.checklist_items.all(), key=lambda i: (i.position, i.pk))
-                    ],
-                    "movements": [
-                        _movement_export_entry(mv)
-                        for mv in movements
-                    ],
-                    "activities": [
-                        _activity_export_entry(act)
-                        for act in sorted(card.activities.all(), key=lambda a: (a.created_at, a.pk))
-                    ],
-                    # Manual blocked state (#1149). Additive, like
-                    # custom_field_values: schema_version stays 2, and an
-                    # importer that predates these keys ignores them. The
-                    # current state rides on the card; `blocks` is the full
-                    # history, oldest first, restored with the history option.
-                    "blocked_at": card.blocked_at.isoformat() if card.blocked_at else None,
-                    "blocked_reason": card.blocked_reason,
-                    "blocked_until": card.blocked_until.isoformat() if card.blocked_until else None,
-                    "blocks": [
-                        _block_export_entry(blk)
-                        for blk in sorted(card.blocks.all(), key=lambda b: (b.blocked_at, b.pk))
-                    ],
-                    # Gated stages (#1102). Additive: the card's sub-column
-                    # index and its gate history, oldest first, restored with
-                    # the history option.
-                    "gates_passed": card.gates_passed,
-                    "gate_transitions": [
-                        _gate_transition_export_entry(gt, movement_index)
-                        for gt in sorted(card.gate_transitions.all(), key=lambda g: (g.created_at, g.pk))
-                    ],
-                    # References and file details (#2897). Additive: schema_version
-                    # stays 2. The files themselves ride only in an export with
-                    # files; a plain import shows them as "File not included".
-                    "references": [
-                        _reference_export_entry(ref)
-                        for ref in sorted(card.references.all(), key=lambda r: (r.position, r.created_at, r.pk))
-                    ],
-                    "attachments": [
-                        _attachment_export_entry(att, with_files, export_files)
-                        for att in sorted(card.attachments.all(), key=lambda a: (a.uploaded_at, a.pk))
-                    ],
-                })
-
-            payload = {
-                "schema_version": 2,
-                "name": board.name,
-                "description": board.description,
-                # #2439. Additive key; an import of an export without it uses the default.
-                "lane_details_cap": board.lane_details_cap,
-                # #2454. Additive keys; an import of an export without them keeps the defaults.
-                "parent_name_singular": board.parent_name_singular,
-                "parent_name_plural": board.parent_name_plural,
-                "cards_can_have_children": board.cards_can_have_children,
-                # #1923. Additive; an older importer ignores it.
-                "allow_assignee_override": board.allow_assignee_override,
-                # #2891. Additive; an older importer ignores it, and an import of
-                # a file without it keeps every section on.
-                # ``child_cards`` is the derived mirror of cards_can_have_children.
-                "card_sections": board_card_sections(board),
-                # #2894. Additive; an older importer ignores them, and an import
-                # of a file without them enforces weight limits, as before.
-                "enforce_weight_limits": board.enforce_weight_limits,
-                "weight_limits_suspended": board.weight_limits_suspended,
-                "weight_limits_restore_enforcement": board.weight_limits_restore_enforcement,
-                # #2761. Additive keys; an older file imports with the defaults.
-                # The commitment column and rollup field are carried by name
-                # (a file keys columns and fields by name; import mints ids).
-                "time_zone": board.time_zone,
-                "commitment_column": next(
-                    (col.name for col in columns if col.uid == board.commitment_column_uid), None,
-                ) if board.commitment_column_uid else None,
-                "swimlane_rollup_field": next(
-                    (cf.name for cf in custom_field_definitions if cf.pk == board.swimlane_rollup_field_id),
-                    None,
-                ),
-                "default_preset": board.default_preset,
-                # Manual health pin and settings only: no history, and the
-                # author/time of the pin are not carried.
-                "health_status": board.health_status,
-                "health_status_note": board.health_status_note,
-                "health_review_days": board.health_review_days,
-                "health_auto_enabled": board.health_auto_enabled,
-                "health_off_track_cards": board.health_off_track_cards,
-                # #2913 / #2973. Additive; an older importer ignores them, and
-                # an import of a file without them gets the model defaults.
-                "staleness_threshold_days": board.staleness_threshold_days,
-                "stale_warning_pct": board.stale_warning_pct,
-                # #2973. Additive; ``export_min_role`` is deliberately not carried.
-                "allowed_priorities": list(board.allowed_priorities or []),
-                "enforce_wip_limits": board.enforce_wip_limits,
-                "enforce_wip_hard": board.enforce_wip_hard,
-                "card_density": board.card_density,
-                "show_wip_at_limit": board.show_wip_at_limit,
-                "show_row_chip_field_names": board.show_row_chip_field_names,
-                # #3174. Additive; an older importer ignores it.
-                "always_show_column_rules": board.always_show_column_rules,
-                "columns": [
-                    {
-                        "name": col.name,
-                        "position": col.position,
-                        "color": col.color,
-                        "wip_limit": col.wip_limit,
-                        "weight_limit": col.weight_limit,
-                        "allow_card_creation": col.allow_card_creation,
-                        "is_done": col.is_done,
-                        "policy": col.policy,
-                        # Gated stage (#1102) and its tracks (#1921), by name.
-                        # Additive keys; an older importer ignores them.
-                        "sub_columns": [sc.name for sc in col.sub_columns.all()],
-                        "tracks": [st.field_definition.name for st in col.stage_tracks.all()],
-                        # Entry requirements (#1923), by field or field set
-                        # name like tracks. ``operand`` is a decimal string,
-                        # as in the API. Additive.
-                        "entry_enforcement": col.entry_enforcement,
-                        "entry_requirements": [
-                            {
-                                "field": r.field_definition.name if r.field_definition_id else None,
-                                "field_set": r.field_set.name if r.field_set_id else None,
-                                "operator": r.operator,
-                                "operand": format_operand(r.operand),
-                            }
-                            for r in col.entry_requirements.all()
-                        ],
-                        # Per-column staleness (#2913). Additive.
-                        "staleness_threshold_days": col.staleness_threshold_days,
-                        "never_stale": col.never_stale,
-                    }
-                    for col in columns
-                ],
-                "swimlanes": [
-                    {
-                        "name": sw.name,
-                        "position": sw.position,
-                        "color": sw.color,
-                        # Only admins may see swimlane PII (contact_email, notes)
-                        # — consistent with SwimlaneAdminSerializer vs SwimlaneSerializer.
-                        **(
-                            {"contact_email": sw.contact_email, "notes": sw.notes}
-                            if role in (BoardMembershipModel.Role.ADMIN, SITE_ADMIN)
-                            else {}
-                        ),
-                        # Row field values (#1140), keyed by name and already
-                        # filtered to what this exporter's role may see.
-                        "custom_field_values": _swimlane_values_by_name(sw),
-                        # Row limits (#1150). Additive keys in schema_version
-                        # 2, like custom_field_values: an older importer
-                        # ignores them. Counted columns by name, since a file
-                        # keys columns by name and an import mints new ids.
-                        "wip_limit": sw.wip_limit,
-                        "weight_limit": sw.weight_limit,
-                        "limit_enforcement": sw.limit_enforcement,
-                        "limit_columns": (
-                            [column_names_by_id[pk] for pk in sw.limit_column_ids if pk in column_names_by_id]
-                            or None
-                        ) if sw.limit_column_ids is not None else None,
-                        # Lane health status (#2243), the manual pin; an
-                        # additive key, last so existing key order holds.
-                        "health_status": sw.health_status,
-                        # Default team (#2761), usernames in team order. The
-                        # public swimlane serializer shows the team to every
-                        # board role, so no role gate; usernames of exported
-                        # assignees are already in the file.
-                        "default_team": [
-                            m.user.username for m in sw.team_members.all()
-                            if m.user_id in _listed_team_user_ids and m.user.is_active
-                        ],
-                        # Dimensions not applicable in this lane (#1921), by name.
-                        "not_applicable_tracks": sorted(
-                            exc.field_definition.name for exc in sw.track_exceptions.all()
-                        ),
-                    }
-                    for sw in swimlanes
-                ],
-                "labels": [
-                    {"name": lb.name, "color": lb.color}
-                    for lb in labels
-                ],
-                # The custom field schema (#371), so a consumer can type the
-                # values above rather than guessing from their text form.
-                "custom_fields": [
-                    {
-                        "name": cf.name,
-                        "field_type": cf.field_type,
-                        "choices": cf.choices_json,
-                        "position": cf.position,
-                        "show_on_card": cf.show_on_card,
-                        "is_required": cf.is_required,
-                        "help_text": cf.help_text,
-                        # Display-only number formatting (#1391). Additive
-                        # keys; the values in "cards" stay the raw number
-                        # string, so a consumer applies these or ignores them.
-                        "number_prefix": cf.number_prefix,
-                        "number_suffix": cf.number_suffix,
-                        "number_decimals": cf.number_decimals,
-                        "number_style": cf.number_style,
-                        # Per-choice display colors (#1391): additive
-                        # {choice: palette_key} map; "choices" stays the
-                        # plain string list and values are unchanged.
-                        "choice_colors": cf.choice_colors,
-                        # Threshold marking (#1122): additive display-only
-                        # config; the values in "cards" are unchanged. An
-                        # older server ignores these keys on import.
-                        "threshold_direction": cf.threshold_direction,
-                        "threshold_warn": cf.threshold_warn,
-                        "threshold_alert": cf.threshold_alert,
-                        "threshold_warn_days": cf.threshold_warn_days,
-                        "threshold_alert_days": cf.threshold_alert_days,
-                        # Dimension fields (#1921): additive; restored on import.
-                        "is_dimension": cf.is_dimension,
-                        "choice_resolutions": cf.choice_resolutions,
-                    }
-                    for cf in custom_field_definitions
-                ],
-                # The swimlane (row) field schema (#1140), so a consumer can
-                # type the per-swimlane values above. Additive alongside
-                # "custom_fields" rather than merged into it: the two are
-                # separate per-board sets attached to different objects, and
-                # merging them would make a round-trip ambiguous about which
-                # set a definition belongs to. schema_version is unchanged —
-                # this is a new key, and no existing key moved or changed
-                # meaning.
-                "swimlane_custom_fields": [
-                    {
-                        "name": sf.name,
-                        "field_type": sf.field_type,
-                        "choices": sf.choices_json,
-                        "position": sf.position,
-                        "show_on_row": sf.show_on_row,
-                        "is_admin_only": sf.is_admin_only,
-                        "is_required": sf.is_required,
-                        "help_text": sf.help_text,
-                        # Display-only number formatting (#1391); see above.
-                        "number_prefix": sf.number_prefix,
-                        "number_suffix": sf.number_suffix,
-                        "number_decimals": sf.number_decimals,
-                        "number_style": sf.number_style,
-                        # Per-choice display colors (#1391); see above.
-                        "choice_colors": sf.choice_colors,
-                        # #2439; null on a board whose tiers were never set.
-                        "band_visibility": sf.band_visibility,
-                    }
-                    for sf in swimlane_field_definitions
-                ],
-                # Field sets (#2570), re-keyed by name like stage tracks:
-                # members by custom field name, lanes by swimlane name.
-                # Additive; schema_version stays 2.
-                "field_sets": [
-                    {
-                        "name": fs.name,
-                        "description": fs.description,
-                        "position": fs.position,
-                        "default_size": fs.default_size,
-                        "scope": fs.scope,
-                        "fields": [
-                            f.name for f in sorted(fs.fields.all(), key=lambda f: (f.position, f.id))
-                        ],
-                        "swimlanes": sorted(sw.name for sw in fs.swimlanes.all()),
-                    }
-                    for fs in board.custom_field_sets.prefetch_related("fields", "swimlanes").order_by("position", "id")
-                ],
-                # Computed value definitions (#2856), band order. Additive; the
-                # field, label and columns are carried by name, like every other
-                # cross-reference, since an import mints new ids.
-                "computed_values": [
-                    {
-                        "label": cv.label,
-                        "aggregate": cv.aggregate,
-                        "field": field_names_by_id.get(cv.field_id),
-                        "card_scope": cv.card_scope,
-                        "scope_label": label_names_by_id.get(cv.scope_label_id),
-                        # A non-list can only come from a direct database
-                        # write; export it as none, as ``evaluate`` reads it.
-                        "scope_columns": [
-                            column_names_by_id[pk]
-                            for pk in (cv.scope_column_ids if isinstance(cv.scope_column_ids, list) else ())
-                            if pk in column_names_by_id
-                        ],
-                        "filter_mode": cv.filter_mode,
-                        "placement": cv.placement,
-                        # #2664: what the values are grouped by, the group
-                        # field by name. Older importers ignore both keys.
-                        "group_by": cv.group_by,
-                        "group_field": field_names_by_id.get(cv.group_field_id),
-                        # #3224: whether the value shows on a public share link.
-                        "show_on_share_link": cv.show_on_share_link,
-                    }
-                    for cv in board.computed_value_definitions.order_by("position", "id")
-                ],
-                "cards": cards_data,
-                # Retained history of hard-deleted cards (#1796), after "cards"
-                # so every existing key keeps its place. Additive: schema_version
-                # stays 2, and an importer that predates the key ignores it.
-                "deleted_card_history": _deleted_card_history_export(board, exported_uids),
-                # Card relations (#1448), last so every existing key keeps its
-                # place. Additive: schema_version stays 2.
-                "relations": _relations_export(board, card_index),
-                # Board members by username and role (#1441), last so every
-                # existing key keeps its place. Additive: schema_version stays
-                # 2. Restored only with the opt-in ``import_members``.
-                "members": _members_export(board),
-            }
-            row_count = len(cards_data)
-
-            content = json.dumps(payload, indent=2, ensure_ascii=False)
+            content = json.dumps(document.payload, indent=2, ensure_ascii=False)
             if with_files:
-                return self._export_archive(request, board, role, content, export_files, safe_name, stamp, row_count)
+                return self._export_archive(request, board, role, content, document.files, safe_name, stamp, row_count)
             response = HttpResponse(content, content_type="application/json")
             response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.json"'
             response["Cache-Control"] = "no-store"
@@ -6544,6 +6756,10 @@ class BoardImportExportMixin:
             )
             return response
 
+        (
+            cards, custom_field_definitions, swimlane_field_definitions,
+            _swimlane_values_by_name, _custom_values_by_name, _, _,
+        ) = _export_sources(board, role)
         # Default: CSV export, streamed a chunk of cards at a time (#2585).
         # Custom field columns are appended after the fixed set (#371), so every
         # existing column keeps its position and a consumer reading by index

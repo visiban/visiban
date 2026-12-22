@@ -1078,6 +1078,7 @@ function FieldEditPanel({
         <ThresholdFields
           isDate={form.field_type === "date"}
           draft={form.thresholds}
+          shownOn="cards"
           onChange={(next) => setForm((f) => ({ ...f, thresholds: next }))}
         />
       )}

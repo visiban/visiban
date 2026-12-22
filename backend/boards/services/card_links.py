@@ -18,8 +18,10 @@ This module is the ONE place that writes a link and the ONE place that
 computes a parent's children for a viewer (threat model, Rule 10). REST calls
 it today; MCP, export and the #2212 extension slot must call
 :func:`children_for_viewer` rather than querying ``CardParentLink`` on their
-own, so a second transport can never show more than REST does. In v1 links
-are absent from MCP and export, pinned by
+own, so a second transport can never show more than REST does. Links are
+absent from MCP and from a single-board export; a group export (#2972) reads
+them through :func:`parents_for_viewer` and its import writes them through
+:func:`write_imported_links`. Both are pinned by
 ``boards/tests/test_card_link_transport_parity.py``; link writes have their
 own ``card_link_write`` throttle scope, and the children read has a
 query-count case at the cap in ``boards/tests/test_query_counts.py`` (#2383).
@@ -687,6 +689,36 @@ def create_link(*, user, child, child_role, parent_id):
         _record(parent.pk, CardActivity.EventType.CHILD_LINKED, user)
         _announce(parent.board_id, parent.pk, child.board_id, child.pk, user.id)
     return link
+
+
+def write_imported_links(rows, *, created_by, board_ids):
+    """Write the links of one group import (#2972); the count written.
+
+    ``rows`` are ``(parent, child, needed_at_column, planned_released_at)``
+    between cards the import has just created. The importer has already
+    applied the structural rules (ADR 0020, constraint 4), and nobody else
+    can see the rows yet, so there is no row to lock, no role to resolve and
+    nothing to announce. ``board_ids`` are the boards the same import
+    created: an end anywhere else, or a Needed column that is not on the
+    parent's board, is a bug that would write to a board the importer may
+    not open, so it raises and the import rolls back. No history rows: the
+    file carries each card's own. :class:`CardParentUnlink` is never written.
+    """
+    rows = list(rows)
+    for parent, child, column, _released in rows:
+        if (
+            parent.board_id not in board_ids or child.board_id not in board_ids
+            or (column is not None and column.board_id != parent.board_id)
+        ):
+            raise RuntimeError("An imported card link names something outside the import.")
+    CardParentLink.objects.bulk_create([
+        CardParentLink(
+            parent=parent, child=child, needed_at_column=column, planned_released_at=released,
+            created_by=created_by,
+        )
+        for parent, child, column, released in rows
+    ])
+    return len(rows)
 
 
 def _positive_id(value):

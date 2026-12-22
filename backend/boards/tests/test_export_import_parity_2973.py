@@ -140,10 +140,15 @@ BASE_PAYLOAD = {
         },
         {
             "name": "Budget", "field_type": "number", "position": 1, "number_prefix": "$",
-            "number_suffix": "k", "number_decimals": 1,
+            "number_suffix": "k", "number_decimals": 1, "threshold_direction": "above",
+            "threshold_warn": 5.5, "threshold_alert": 8.5,
         },
         # A percent field takes no prefix and the suffix "%".
         {"name": "Share", "field_type": "number", "position": 2, "number_style": "percent", "number_suffix": "%"},
+        {
+            "name": "Renewal", "field_type": "date", "position": 3, "threshold_direction": "below",
+            "threshold_warn_days": 30, "threshold_alert_days": 7,
+        },
     ],
     "custom_fields": [
         {

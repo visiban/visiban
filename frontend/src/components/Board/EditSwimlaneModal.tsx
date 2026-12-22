@@ -24,6 +24,8 @@ interface Props {
   swimlaneFieldDefinitions?: SwimlaneCustomFieldDefinition[];
   /** The user's `date_format` preference (#1993). */
   userDateFormat?: string;
+  /** The viewer's timezone, for "today" in date thresholds (#2217). */
+  userTimezone?: string;
   /** The board's columns, for "Columns that count" (#1150). */
   columns?: Column[];
   /** The row's cards, for the limits' "Now N" helpers (#1150). */
@@ -88,7 +90,7 @@ function boardModeDescription(flags: LimitFlags): string {
   return `Board now: ${wip}; ${weight}.`;
 }
 
-export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpdated, onDeleted, onClose, swimlaneFieldDefinitions, userDateFormat, columns = [], laneCards = [], boardColors, limitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false }, members }: Props) {
+export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpdated, onDeleted, onClose, swimlaneFieldDefinitions, userDateFormat, userTimezone, columns = [], laneCards = [], boardColors, limitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false }, members }: Props) {
   const [name, setName] = useState(swimlane.name);
   const [color, setColor] = useState(swimlane.color);
   // Row limits (#1150). Seeded once from the swimlane at mount (useState
@@ -344,6 +346,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
                     }}
                     serverError={fieldErrors[def.id] ?? null}
                     userDateFormat={userDateFormat}
+                    userTimezone={userTimezone}
                   />
                 ))}
               </div>

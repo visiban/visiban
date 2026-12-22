@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import BoardActivityDrawer from "../components/Board/BoardActivityDrawer";
 import type { ActivityEntry } from "../components/Board/BoardActivityDrawer";
@@ -512,5 +512,15 @@ describe("BoardActivityDrawer", () => {
       rerender(<BoardActivityDrawer {...defaultProps} historyStatus="error" feed={weekOnly} />);
       expect(screen.getByRole("button", { name: "24h" })).toHaveAttribute("aria-pressed", "true");
     });
+  });
+
+  it("keeps entry times ticking on a quiet board (#3375)", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      render(<BoardActivityDrawer {...defaultProps} feed={[makeEntry({ actor: "@ticks", timestamp: new Date() })]} />);
+      expect(screen.getByText("just now")).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(5 * 60_000); });
+      expect(screen.getByText("5m ago")).toBeInTheDocument();
+    } finally { cleanup(); vi.useRealTimers(); }
   });
 });
