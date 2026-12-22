@@ -411,6 +411,7 @@ The table is keyboard-friendly:
 - The rows form a single <kbd>Tab</kbd> stop. Once focus is on the table (or nothing is focused), <kbd>↑</kbd> / <kbd>↓</kbd> move between rows, and <kbd>Enter</kbd> opens the detail panel for the focused row.
 - Arrow keys leave the filter controls and the panel's buttons alone, and <kbd>Enter</kbd> only opens a row while that row has focus.
 - <kbd>Esc</kbd> closes an open filter menu first, then the detail panel (focus returns to its row), and only then leaves the History view for the board.
+- <span class="vb-version" title="Changed in 1.3">1.3+</span> On a screen narrower than 640 pixels the movement detail covers the whole screen instead of sitting beside the table. **Close panel** or <kbd>Esc</kbd> takes you back to the list.
 
 #### Archive and restore events
 

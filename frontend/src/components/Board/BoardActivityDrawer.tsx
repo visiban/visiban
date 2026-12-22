@@ -6,6 +6,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { HistoryIcon } from "./toolbarIcons";
 import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import Avatar from "../Common/Avatar";
 import { ACTIVITY_FEED_LIMIT } from "./boardActivityHistory";
 import { buttonClasses } from "../Page/buttonClasses";
@@ -118,7 +119,11 @@ export default function BoardActivityDrawer({
   // #2274 — below `lg` the floating sheet would cover the whole board and
   // clip off-screen, so it becomes a full-height right edge panel instead.
   const isLarge = useIsLargeViewport();
-  // The drawer is non-modal, so Escape sits BELOW every control that opens over
+  // #3384: below `lg` it covers the board, so there it is modal (trap, scrim,
+  // focus back to the opener); from `lg` up it floats and stays non-modal.
+  const drawerRef = useRef<HTMLElement>(null);
+  useFocusTrap(drawerRef, !isLarge);
+  // Escape sits BELOW every control that opens over
   // or inside the board (dropdowns 25, View menu 26, inline fields 21, bulk
   // confirm 20) and above the movement-history slide-in (18). One registration
   // for both tabs; below `lg` it is also the only keyboard way out besides Ctrl+\.
@@ -213,7 +218,12 @@ export default function BoardActivityDrawer({
   const showHistoryError = historyStatus === "error" || (retrying && historyStatus === "loading");
 
   return (
+    <>
+    {!isLarge && <div data-testid="activity-scrim" aria-hidden="true" className="fixed inset-0 z-[39] bg-backdrop/60" onClick={onClose} />}
     <aside
+      ref={drawerRef}
+      role={isLarge ? undefined : "dialog"}
+      aria-modal={isLarge ? undefined : true}
       aria-label="Activity"
       data-testid="activity-drawer"
       // Phone (#2351): one descendant rule lifts the close button, tabs, filter popover and footer link to 44px.
@@ -487,5 +497,6 @@ export default function BoardActivityDrawer({
         <span className="text-fg-muted">{formatShortcut({ mod: true, key: "\\" })} to close</span>
       </div>
     </aside>
+    </>
   );
 }

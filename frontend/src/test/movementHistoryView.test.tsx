@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import MovementHistoryView from '../components/Board/MovementHistoryView'
@@ -778,5 +778,19 @@ describe('MovementHistoryView export (#3383)', () => {
     renderIt()
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+  })
+})
+
+describe('MovementHistoryView detail on a phone (#3384)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the detail as a modal sheet', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    mockGetMovements.mockResolvedValue({ count: 1, results: [makeMovement()] })
+    render(<MemoryRouter><MovementHistoryView board={fakeBoard} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('history-row'))
+    expect(screen.getByRole('dialog', { name: 'Movement detail' })).toHaveAttribute('aria-modal', 'true')
   })
 })

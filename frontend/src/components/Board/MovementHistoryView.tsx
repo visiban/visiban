@@ -7,6 +7,8 @@ import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { formatDateTimeUser } from "../../utils/date";
 import { shouldIgnoreShortcut } from "../../utils/keyboard";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { movementGateNote } from "../../utils/stages";
 import { movementEntryNote } from "../../utils/cardTimelineLabels";
 import { importedNote } from "../../utils/importedHistory";
@@ -116,10 +118,23 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
 
   const formatTs = (iso: string) => formatDateTimeUser(iso, user);
 
+  // #3384: below `sm` a column beside the table leaves neither readable, so the
+  // detail covers the screen as a modal sheet; from `sm` up it stays a column.
+  const isPhone = useIsPhoneViewport();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, isPhone);
+
   return (
     <div
-      className="w-80 shrink-0 bg-surface border-l border-line flex flex-col overflow-hidden"
-      role="complementary"
+      ref={panelRef}
+      className={`bg-surface flex flex-col ${
+        isPhone
+          ? "fixed inset-0 z-40 overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+          : "w-80 shrink-0 border-l border-line overflow-hidden"
+      }`}
+      role={isPhone ? "dialog" : "complementary"}
+      aria-modal={isPhone || undefined}
+      tabIndex={isPhone ? -1 : undefined}
       aria-label="Movement detail"
     >
       {/* Header */}
@@ -130,7 +145,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
         <button type="button"
           ref={closeRef}
           onClick={onClose}
-          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           aria-label="Close panel"
         >
           <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
