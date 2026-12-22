@@ -33,7 +33,11 @@ docker compose up --build
 
 ## Production Docker images
 
-CI publishes pre-built images to the GitLab container registry. `:latest` is the newest **stable** release: only a stable release-tag pipeline writes it, as a multi-arch (linux/amd64 + linux/arm64) manifest list. A pre-release tag (`-alpha`/`-beta`/`-rc`) publishes its own exact version tag and never touches `:latest`. Every merge to `main` pushes an amd64-only `:main` and short-SHA tag instead (a merge whose `main` pipeline a newer merge superseded gets no short-SHA tag; the newer one moves `:main` forward):
+CI publishes pre-built images to the GitLab container registry.
+
+- `:latest` is the newest **stable** release: only a stable release-tag pipeline writes it, as a multi-arch (linux/amd64 + linux/arm64) manifest list.
+- A pre-release tag (`-alpha`/`-beta`/`-rc`) publishes its own exact version tag and never touches `:latest`.
+- Every merge to `main` pushes an amd64-only `:main` and short-SHA tag instead (a merge whose `main` pipeline a newer merge superseded gets no short-SHA tag; the newer one moves `:main` forward):
 
 | Image | Stable release (multi-arch) | Latest `main` build (amd64 only) |
 |---|---|---|
@@ -43,7 +47,9 @@ CI publishes pre-built images to the GitLab container registry. `:latest` is the
 Each `main` merge also pushes a short-SHA tag (e.g. `registry.gitlab.com/visiban/visiban/backend:a1b2c3d4`) for rollback.
 
 !!! warning "GitLab-registry `:main` and short-SHA tags are amd64-only and unvetted"
-    The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi). GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](../administration/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
+    The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi).
+
+    GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](../administration/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
 
 To build images manually:
 
@@ -127,15 +133,21 @@ With `DEBUG=False` (production) the API enforces the per-client limits below.
 |---|---|---|
 | Anonymous requests | 300 / hour | Applies to unauthenticated API calls |
 | Authenticated users | 5000 / hour | Polling endpoints (notifications, version check) each fire every 15–30 s, so a single active user can reach 500+ per hour |
-| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle wraps only the SPA/API endpoint. The allauth `login_failed` gate below applies on top |
-| Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints. Failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in |
+| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle wraps only the SPA/API endpoint |
+| Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints |
 | User search (`/api/v1/users/`) | 30 / minute | Tighter limit to prevent username enumeration |
 | Cross-board card query (`GET /api/v1/cards/`) (1.2+) | 120 / minute per user | `card_query` scope; bounds scraping of a member's whole accessible-card corpus while leaving room for incremental sync |
 | Registration (`/api/v1/auth/registration/`) | 10 / minute per IP | `register` scope; anonymous requests only. Slows invite-token guessing and mass account creation |
 | Choose username (`/api/v1/auth/choose-username/`) | 10 / minute per user | `choose_username` scope; also drawn on by a username or email change through `PATCH /api/v1/auth/me/` and `PUT`/`PATCH /api/v1/auth/user/` |
 | Password reset confirm (`/api/v1/auth/password/reset/confirm/`) | 10 / hour per IP | `password_reset_confirm` scope; prevents token-stuffing |
 | Email-confirm redirect (`/accounts/confirm-email/<key>/`) | 60 / hour per IP | `email_confirm_redirect` scope; generous because the endpoint only redirects |
-| Invite link redemption (`/api/v1/groups/join/.../` and, 1.2+, `/api/v1/boards/join/.../`) | 10 / hour per IP | Low ceiling to prevent invite token brute-force scanning. One `join_group` bucket shared by group and board join requests, preview and redeem alike |
+| Invite link redemption (`/api/v1/groups/join/.../` and, 1.2+, `/api/v1/boards/join/.../`) | 10 / hour per IP | Low ceiling to prevent invite token brute-force scanning |
+
+**Yes, but:**
+
+- **Login:** the allauth `login_failed` gate below applies on top.
+- **Password change:** failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in.
+- **Invite link redemption:** one `join_group` bucket is shared by group and board join requests, preview and redeem alike.
 
 Exceeding a DRF throttle scope returns `HTTP 429 Too Many Requests`. DRF sets the standard `Retry-After` header (seconds) on the response; clients should wait that long before retrying.
 
@@ -144,16 +156,22 @@ Exceeding a DRF throttle scope returns `HTTP 429 Too Many Requests`. DRF sets th
 - 10 failed attempts / minute per IP (across any accounts)
 - 5 failed attempts / 5 min per account (across any IPs)
 
-**What the client sees:** at login either lockout returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. The wording is identical, so the response doesn't say which rate tripped. The password-change endpoints draw on the same budgets and return `HTTP 429 Too Many Requests`. See [API Authentication](../api/authentication.md#1-obtain-a-token) for the full set of login error responses.
+**What the client sees:** at login either lockout returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. The wording is identical, so the response doesn't say which rate tripped.
+
+The password-change endpoints draw on the same budgets and return `HTTP 429 Too Many Requests`. See [API Authentication](../api/authentication.md#1-obtain-a-token) for the full set of login error responses.
 
 !!! note
     These limits suit normal interactive use. For a very large team or frequent automation, monitor request volume and raise the `user` limit in `DEFAULT_THROTTLE_RATES` in `settings.py`.
 
 !!! note
-    The per-IP `login_failed` rate (10 failed attempts/minute) is shared across every account tried from that IP. Behind a shared NAT (an office, a school, a carrier-grade NAT), it can trip for accounts that never failed a login: a correct password from that IP is refused for up to the ~1-minute window. The tradeoff closes the SPA credential-stuffing gap (many accounts, one IP) that the per-account rate alone doesn't cover. It is allauth's own default shape for this rate.
+    The per-IP `login_failed` rate (10 failed attempts/minute) is shared across every account tried from that IP.
+
+    Behind a shared NAT (an office, a school, a carrier-grade NAT), it can trip for accounts that never failed a login: a correct password from that IP is refused for up to the ~1-minute window. The tradeoff closes the SPA credential-stuffing gap (many accounts, one IP) that the per-account rate alone doesn't cover. It is allauth's own default shape for this rate.
 
 !!! note
     While the per-account lockout is active, even the **correct** password is refused: the lockout is on the account, not on wrong guesses. A locked-out user waits out the 5-minute window unless they use one of two early-recovery paths (#1203):
 
-    - **A successful password reset clears it.** The reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) bypasses allauth's own reset flow, so it gets no built-in lockout-clearing. Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly. Since 1.2 (#1206), every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
+    - **A successful password reset clears it.** The reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) bypasses allauth's own reset flow, so it gets no built-in lockout-clearing. Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly.
+
+        Since 1.2, every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
     - **A site admin can clear it directly**, with no reset needed: `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](../api/authentication.md#1-obtain-a-token) for the endpoint contract.
