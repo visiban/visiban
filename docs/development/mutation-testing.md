@@ -104,7 +104,7 @@ The 2 `_IMPORT_BACKFILL_BATCH` survivors could be killed by a PostgreSQL test (#
 
 - They're listed so the next person doesn't re-triage them.
 - None is marked with `# pragma: no mutate` yet. Most share a line with mutants that *are* killed, and the policy asks that a pragma cover the equivalent mutant only. Marking them is tracked in #1544.
-- The nightly 90% floor doesn't need it: the floor is met with these 32 counted as survivors (see [Expected score](#expected-score)). Marking them would only make this module's adjusted score exact.
+- The weekly 90% floor doesn't need it: the floor is met with these 32 counted as survivors (see [Expected score](#expected-score)). Marking them would only make this module's adjusted score exact.
 
 | Mutants | Where | Why no test can kill it |
 |---:|---|---|
@@ -307,7 +307,7 @@ PYTHONPATH=/tmp/mutmut-tools .venv/bin/python -m mutmut run \
 ```
 
 - `-x` stops each mutant's test run at the first failure, which is what makes a kill cheap.
-- These are the same four test files the nightly job runs for the `permissions` target (`TARGETS` in `backend/mutmut_config.py`; `python mutmut_config.py targets` prints every target's runner).
+- These are the same four test files the weekly job runs for the `permissions` target (`TARGETS` in `backend/mutmut_config.py`; `python mutmut_config.py targets` prints every target's runner).
 - mutmut 2.5.1 starts the runner without a shell, resolving the first word through the inherited `PATH`. The command above calls `.venv/bin/python` without activating the venv, so the runner names the venv interpreter too; a plain `python` would resolve to whatever is first on `PATH` (often none at all on macOS). The nightly driver avoids this by naming its own interpreter in the runner.
 - `--tests-dir` is required even though the runner lists its own files.
 - Results are stored in `.mutmut-cache`. Delete it before changing the test list, or mutmut will reuse stale verdicts.
@@ -375,7 +375,7 @@ Some modules can't reach the target by tests alone. A survivor that no test can 
 - **Hand-flipped guards are recorded, not pragma'd.** A guard that isn't a mutmut mutant (for example the sibling-row lock added by hand in `cards.py`, #1504) can't carry a pragma. If it survives a hand-flip on PostgreSQL and is equivalent by argument, list it by name in the module's survivor table as "proven equivalent by argument, not mutmut-excludable", cite the issue, and leave it out of both the raw and the adjusted numbers: it isn't in either denominator because mutmut never counted it.
 - **Triage first.** An equivalence claim is only made after the three questions in [How to read the results](#how-to-read-the-results); the reason states the answer to the first one.
 
-The import/export survivor tables above keep their "Equivalent" rows unmarked. #1502 re-measured the head and left its 34 equivalent survivors unmarked too (most share a line with killed mutants); marking them, which splits those lines, is tracked in #1544. The nightly floor doesn't wait for it: the merged score clears 90% with them counted as survivors ([Expected score](#expected-score)).
+The import/export survivor tables above keep their "Equivalent" rows unmarked. #1502 re-measured the head and left its 34 equivalent survivors unmarked too (most share a line with killed mutants); marking them, which splits those lines, is tracked in #1544. The weekly floor doesn't wait for it: the merged score clears 90% with them counted as survivors ([Expected score](#expected-score)).
 
 #### Second round (2026-12-21): the code the first round did not reach (#3277)
 
@@ -455,7 +455,7 @@ The list lives in one place, `TARGETS` in `backend/mutmut_config.py`. Each targe
 |---|---|---:|---:|---|---:|
 | `permissions` | `boards/permissions.py` | 172 | 4 | the five RBAC files (`test_rbac`, `test_rbac_boundaries`, `test_explicit_permissions`, `test_permissions_unit_mutation_gaps`, and `test_permissions_mutation_gaps_2517` for the #2212 card-detail extension registry, the admin-only event predicate and the #1075 absent-subject denial) | 1 (3 until #3277) |
 | `cards` | `boards/services/cards.py` | 374 | 0 | the 13 files of the 2026-10-09 whole-module re-measure (movement suites, view suites, both gap files) | 14 (16 until #3277) |
-| `card_movement` | `CardMovement` in `boards/models.py` only | 70 (67 after the #2517 pragmas) | 41 (44 after #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
+| `card_movement` | `CardMovement` in `boards/models.py` only | 67 (70 before the #2517 pragmas) | 44 (41 before #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
 | `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 23 files, plus 38 added by #3277 (61 in all) (see "2026-12-20 run below the floor: import/export"): the nine of the head run (#1502), the remainder run's (#1484), `test_import_csv_custom_fields` for the #1449 code, `test_import_validators_mutation_gaps_2514` for the JSON-import validators (#2514; exact-message and boundary tests that call the helpers directly, no database), `test_export_mutation_gaps_2515` for the export, CSV and Trello code (#2515; the #2515 pragmas, 9 lines, are not yet re-measured in the counts), `test_import_json_mutation_gaps_2513` for `_import_json` (#2513), `test_import_dimensions_relations_mutation_gaps_2769` for the dimension-plan and relation import helpers (#2769), `test_import_entry_requirements_mutation_gaps_2768` for the field-set and entry-requirement import helpers (#2768), and, last because only a mutant every other file let through reaches them, `test_import_history_attribution` and `test_import_export_schema_mutation_gaps` (#1930), plus `test_import_export_mutation_gaps_2770` and `test_export_csv_stream_2585` for the #2770 survivors (kept ahead of the two slow schema files in the list) | 34 (29 until #3277) |
 | **Total** | | **2439** | **53** | | **50** |
 

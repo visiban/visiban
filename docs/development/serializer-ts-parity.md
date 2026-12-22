@@ -13,8 +13,8 @@ Two CI checks enforce the parity rule `CLAUDE.md` states plainly, and each cover
 
 | Check | Source of truth | Covers | Checks |
 |---|---|---|---|
-| `backend/boards/tests/test_ts_serializer_drift.py` (#821, since 1.1) | The serializer classes (`instance.fields`) | **15** pairs, incl. `BoardFull`, `CardActivity`, `CardAttachment` | Field **names**, both directions |
-| `serializer-ts-parity` CI job (#1079 + #1139 + #1209 + #1282 + #1294 + #1296 + #1338 + #1101, this page) | The **generated OpenAPI document** (generated with `GIT_LENS_ENABLED=True`, #1338) | **51** pairs — every pair that has a schema component | Names, **types**, nullability, enum membership, **array item types** |
+| `backend/boards/tests/test_ts_serializer_drift.py` (#821, since 1.1) | The serializer classes (`instance.fields`) | The pairs listed in that test, incl. `BoardFull`, `CardActivity`, `CardAttachment` | Field **names**, both directions |
+| `serializer-ts-parity` CI job (#1079 + #1139 + #1209 + #1282 + #1294 + #1296 + #1338 + #1101, this page) | The **generated OpenAPI document** (generated with `GIT_LENS_ENABLED=True`, #1338) | Every pair that has a schema component (the map is in `scripts/check-serializer-ts-parity.py`) | Names, **types**, nullability, enum membership, **array item types** |
 
 Neither supersedes the other, and a green run of one says nothing about the other. Through
 #1139 the coverage gap was a structural one — #821 reached two pairs this gate could not,
@@ -72,7 +72,7 @@ Seven kinds of mismatch are reported:
 
 A check is **skipped, never guessed**, when either side can't be classified confidently. An unresolvable TypeScript alias produces no finding rather than a false one. Optional fields (`x?: T`) are exempt from the nullability check, because in this codebase `?` already carries the "only present under some conditions" meaning (an `?expand=` payload, for instance).
 
-`array_item_type` is deliberately narrow, not a general structural recursion into array elements. Every check above reduced an array field to the single family `array` on both sides and stopped, which missed real drift. `BoardPublic.swimlanes` was typed `Swimlane[]` while the serializer's `items` schema was a `$ref` to `PublicSwimlane`, a narrower shape (#1140) that deliberately drops `custom_field_values`, `contact_email`, and `notes`. Every array-typed field on all 44 pairs mapped before #1296 had this blind spot. The check only fires when *both* sides name something comparable:
+`array_item_type` is deliberately narrow, not a general structural recursion into array elements. Every check above reduced an array field to the single family `array` on both sides and stopped, which missed real drift. `BoardPublic.swimlanes` was typed `Swimlane[]` while the serializer's `items` schema was a `$ref` to `PublicSwimlane`, a narrower shape (#1140) that deliberately drops `custom_field_values`, `contact_email`, and `notes`. Every array-typed field on every pair mapped before #1296 had this blind spot. The check only fires when *both* sides name something comparable:
 
 - The schema's `items` must resolve to a direct `$ref` (optionally through one level of `allOf`
   wrapping — the same shape `_unwrap_schema` already follows for a plain field). An inline item
@@ -451,7 +451,7 @@ explicit request-body interfaces, mapping them is the natural extension.
 **Nothing else, with one standing exception.** Every schema component that has a matching
 TypeScript interface *and reaches the schema this gate's own environment generates* is mapped as
 of [#1294](https://gitlab.com/visiban/visiban/-/issues/1294), so a green `serializer-ts-parity`
-run means "the published response components and the interfaces agree", not "forty-five of them do".
+run means "the published response components and the interfaces agree", not "most of them do".
 `LensConnection`, the one component this job used to be unable to see (its app is feature-flagged),
 is mapped since #1338: the job generates its schema with `GIT_LENS_ENABLED=True`. A component
 from another flag-gated app would need the same treatment. If you add a serializer *and* an

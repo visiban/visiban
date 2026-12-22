@@ -393,13 +393,12 @@ entries being pruned; [#1170](https://gitlab.com/visiban/visiban/-/issues/1170) 
 by running the job's exact `st run ... --baseline-update --baseline-prune` invocation twice,
 full-length (600s each, different seeds) against a CI-equivalent Postgres — a short run
 reports valid entries as unobserved, so only entries unobserved by *both* full runs were
-dropped. That took the baseline from 41 entries to 12. Every surviving entry now carries a
-`"reason"` field — schemathesis's baseline format round-trips any key it doesn't itself
-define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is a plain
-documentation field, not something `st run` reads. As of this prune none of the 12
-survivors cite an open issue — all name a specific, inline cause instead (most are
-`@action`/APIView endpoints with no `@extend_schema`, where drf-spectacular's automatic
-inference doesn't match the real response — the same class of gap `@extend_schema` closes
-elsewhere per the "Adding annotations" section below). A future entry's reason should name
-an open issue instead, once one exists. Read the entries themselves for the current list;
-this paragraph is not re-synced on every future prune.
+dropped. That took the baseline from 41 entries to 12.
+
+An entry carries a `"reason"` field. Schemathesis's baseline format round-trips any key it
+doesn't itself define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is
+a plain documentation field, not something `st run` reads. A new entry's reason should name
+an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't
+match the schema is an `@extend_schema` annotation (see
+[Adding annotations](../api/openapi.md#adding-annotations)). Read the file for the current
+entries; it may be empty.

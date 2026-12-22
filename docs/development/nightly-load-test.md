@@ -16,7 +16,7 @@
 
 | Endpoint | Path | Volume sensitivity |
 |---|---|---|
-| Board list | `GET /api/v1/boards/` | Run as the board owner (`demo1`) so the access query spans the 20-member board. Per-board member and card counts are independent correlated subqueries and the access filter no longer joins memberships (#1723). Budget 60ms ([#1767](https://gitlab.com/visiban/visiban/-/issues/1767)) |
+| Board list | `GET /api/v1/boards/` | Run as the board owner (`demo1`) so the access query spans the 20-member board. Per-board member and card counts are independent correlated subqueries and the access filter no longer joins memberships (#1723). The budget is in `backend/nightly-load-test-baseline.json` |
 | Board fetch | `GET /api/v1/boards/{id}/full/` | Serializes every card on the board, unpaginated — the single most volume-sensitive read in the product |
 | Card search | `GET /api/v1/cards/?search=...` | The cross-board card query: access filter, a 51-row cursor page and a row-by-row substring filter. The substring filter uses the `ci_contains` lookup (`boards/lookups.py`), which renders `col ILIKE ...` on PostgreSQL so the `pg_trgm` GIN indexes from migration `0030_card_trigram_search_indexes` can serve it ([#1809](https://gitlab.com/visiban/visiban/-/issues/1809)); before that fix `icontains` rendered `UPPER(col) LIKE`, which they could not. On PostgreSQL 17 with 60k cards over 20 boards, the real query (`board_id IN (...)`, `ORDER BY updated_at DESC, id DESC`, `LIMIT 51`) plans a BitmapOr over both trigram indexes for a selective term (one run, laptop). The budget was re-derived from a NUC run and the broad and short terms re-measured in [#2063](https://gitlab.com/visiban/visiban/-/issues/2063); see [Card search plans](#card-search-plans-2063). The `card_search` scenario runs as a one-board user, so it measures only the single-board plan; `card_search_multi_board` runs the same request as `demo3`, who can access 200 boards ([#1810](https://gitlab.com/visiban/visiban/-/issues/1810); see [#1805](#the-october-2026-card_search-and-notifications_unread-drift-1805)) |
 | Card search, many boards | `GET /api/v1/cards/?search=...` as `demo3` | The same query as above for a user with 200 accessible boards, which is expected to get PostgreSQL's scan-and-sort plan instead of the index walk (not confirmed on this fixture: no `EXPLAIN` was run). Budget 130ms, derived in [#1808](https://gitlab.com/visiban/visiban/-/issues/1808) |
@@ -91,7 +91,7 @@ The other flags shown are the script's defaults. The CI job provisions four toke
 
 `--analytics-token-file` is optional: without it the aged and linked scenarios are skipped, with a `NOTE` line, so a local run against a plain fixture still works. Once any of those 21 scenarios has a committed budget (p95 or peak memory) in the baseline, skipping them fails the run instead: a gate that measured nothing must not pass. A scenario with only a pending budget keeps it a `NOTE`; `move_preview` is pending, but the others have committed budgets, so skipping the set fails the run. CI always passes it, and the script fails before timing anything if the aged board has fewer than `--min-aged-archived` archived cards (default 1,000) or the linked board has fewer than `--min-linked-cards` cards (default 500) or any without a parent, or the children-view board's first page has no parent rows.
 
-`--owner-token-file` and `--multi-board-token-file` have no default, and the script refuses to run without them. `board_list`'s 60ms budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
+`--owner-token-file` and `--multi-board-token-file` have no default, and the script refuses to run without them. `board_list`'s budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
 
 **How it measures.**
 
@@ -501,7 +501,7 @@ budget_p95_ms = ceil(measured_p95_ms * 1.4 / 5) * 5
 
 !!! warning "Budgets are only valid on NUC runners"
     Budgets are absolute milliseconds, so they only hold on the hardware they were measured
-    on. The current baseline (job 18170442650, main @ f863f39ff, 2026-11-19) ran on `gitlab-runner-nuc-2-visiban`; earlier ones ran on `runner-04-NUC` (job 17304593759, #1767) and `gitlab-runner-nuc-2-visiban` (job 16796708105, #1233), and the job is
+    on. The `status_note` in `backend/nightly-load-test-baseline.json` names the job, commit and runner behind the current budgets, and the job is
     pinned with `tags: [nuc]` (see [CI Runners](../maintainers/ci-runners.md)). Before the
     pin, the 2026-10-08 scheduled run landed on `gitlab-runner-dell-01-visiban` and failed
     `card_timeline`, `notifications_list` and `notifications_unread` by 1.3-1.8x with no
