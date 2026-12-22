@@ -120,7 +120,7 @@ function makeCard(id: number, column: number, swimlane: number): Card {
   return {
     id, uid: `carduid${id}`, column, swimlane, title: `Card ${id}`, description: '', priority: 'medium', assignee: null, labels: [],
     due_date: null, weight: 1, position: id, created_by: fakeUser, created_at: '2026-06-14T12:00:00Z', updated_at: '2026-06-14T12:00:00Z',
-    last_moved_at: '2026-06-14T12:00:00Z', attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
+    last_moved_at: '2026-06-14T12:00:00Z', column_entered_at: '2026-06-14T12:00:00Z', attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
     archived_at: null, version: 1, custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
   }
 }
@@ -336,6 +336,19 @@ describe('BoardView re-renders only the card faces that changed (#3371, real Boa
     event(rerender, edit(2, { column: 107 }))
     expect(cellRenders).toEqual({ '105:200': 1, '107:200': 1 })
     if (make === strictBoard) expect(document.querySelector('[data-card-id="1"]')).toHaveTextContent(/unmet/)
+  })
+
+  // The overlay's cells are rebuilt from the cards on every event; a cell whose reading is unchanged keeps its object.
+  it.each(['card-count', 'dwell'])('one changed card re-renders its own cell alone with the %s overlay on', (overlay) => {
+    localStorage.setItem('board:1:grid-overlay', overlay)
+    try {
+      const { rerender } = renderBoard()
+      expect(document.querySelectorAll('[class*="leading-[13px]"]')).toHaveLength(CARDS.length) // the overlay's badges
+      event(rerender, edit(2, { title: 'Renamed' }))
+      expect(cellRenders).toEqual({ '105:200': 1 })
+      event(rerender, edit(2, { column: 107 }))
+      expect(cellRenders).toEqual({ '105:200': 1, '107:200': 1 })
+    } finally { localStorage.removeItem('board:1:grid-overlay') }
   })
 
   // The faces hold through every unrelated event, so the board has to move them when only the time changed.

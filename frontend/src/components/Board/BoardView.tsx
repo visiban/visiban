@@ -4116,17 +4116,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
    *    gesture, and re-scaling the whole board because a lane folded would make the
    *    tints untrustworthy.
    * Cards are the filtered (visible) set, so the overlay never contradicts the grid.
+   * The previous cells are kept where a card event did not change the reading (#3373).
    */
+  const prevOverlayCells = useRef<NonNullable<ReturnType<typeof buildGridOverlayState>>["cells"]>(undefined);
   const gridOverlayState = useMemo(
-    () =>
-      buildGridOverlayState(gridOverlay, {
+    () => {
+      const state = buildGridOverlayState(gridOverlay, {
         columns: board.columns.filter((c) => !hiddenColumnIds.has(c.id)),
         swimlanes: board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id)),
         cards: filteredCardIds ? board.cards.filter((c) => filteredCardIds.has(c.id)) : board.cards,
         isFiltered: filteredCardIds !== null,
         now: gridOverlayNow,
         staleness: { boardDays: board.staleness_threshold_days ?? 14 },
-      }),
+      }, prevOverlayCells.current);
+      prevOverlayCells.current = state?.cells;
+      return state;
+    },
     [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds, board.staleness_threshold_days],
   );
 

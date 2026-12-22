@@ -119,7 +119,7 @@ Each board has an admin-controlled `card_density` setting that drives how much r
 - **Icon always, numeral only above 1.** At one blocker the numeral repeats what the icon says. The exact count always appears in `aria-label` and `title`.
 - **`role="img"` + `aria-label` are required, not optional.** At a count of 1 the element contains no text node, so without them it has no accessible name at all. `title` is retained for the sighted hover tooltip only — it is not a reliable accessible name.
 - **Tone only — no fill, no border.** It is therefore not a pill and creates no third exception to the filled-pill rule in § Badges and labels. The precedent is the urgency badge, not the label or custom-field chip.
-- **`blocker_count` must be in `arePropsEqual` and in `hasMetadata`.** Without the first, the memo swallows the WebSocket update and the badge never appears; without the second, a card whose only metadata is "blocked" drops the whole metadata row.
+- **`blocker_count` must be in `hasMetadata`.** Without it, a card whose only metadata is "blocked" drops the whole metadata row. The memo needs no entry for it: `arePropsEqual` compares the whole card by content (#3371, board-grid.md).
 - Never duplicate it into `CardPeekPopover` — the peek carries metrics *hidden* at low density, and nothing is hidden here.
 
 ## System signals (#2046)
