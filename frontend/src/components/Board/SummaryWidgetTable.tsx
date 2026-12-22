@@ -131,7 +131,7 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
       ) : (
         <>
           <div
-            className={scrolls ? "mt-3 relative overflow-auto max-h-[28rem] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded" : "mt-3 overflow-x-auto"}
+            className={scrolls ? "mt-3 relative overflow-auto max-h-[28rem] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded" : "mt-3 relative overflow-x-auto"}
             {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": `${def.label}, by ${noun}` } : {})}
           >
             <table className="w-full text-sm border-collapse" aria-busy={loading || undefined}>
