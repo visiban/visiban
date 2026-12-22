@@ -138,7 +138,7 @@ describe('MaintenanceSchedule (#1128)', () => {
     return { onSave, onCancelSchedule, props, ...view }
   }
   const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-  const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+  const submit = () => fireEvent.click(screen.getByRole('button', { name: /^(Update )?[Ss]chedule$/ }))
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -148,7 +148,7 @@ describe('MaintenanceSchedule (#1128)', () => {
 
   it('names the zone and saves the typed times as UTC', () => {
     const { onSave } = setup()
-    expect(screen.getByText(/Times are in America\/New_York\. Stored as UTC\./)).toBeInTheDocument()
+    expect(screen.getByText(/Times are in America\/New_York\. The time fields use your browser's clock format/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel schedule' })).not.toBeInTheDocument()
     fill('Start date', '2031-11-03'); fill('Start time', '14:00')
     fill('Expected end date', '2031-11-03'); fill('Expected end time', '16:00')
@@ -181,6 +181,8 @@ describe('MaintenanceSchedule (#1128)', () => {
     vi.setSystemTime(startMs + 60_000)
     const { onSave } = setup({ startAt: START, endAt: END })
     expect(screen.getByTestId('maintenance-schedule-state')).toHaveTextContent('Scheduled: Nov 3, 2:00 PM to about 4:00 PM.')
+    expect(screen.getByRole('button', { name: 'Update schedule' })).toBeInTheDocument()
+    expect(screen.queryByText(/Stored as UTC/)).not.toBeInTheDocument()
     fill('Expected end time', '17:30')
     submit()
     expect(onSave).toHaveBeenCalledWith({

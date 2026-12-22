@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { formatDateStr } from "../../utils/date";
 import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 
@@ -11,17 +11,20 @@ interface Props {
   userDateFormat: string;
   /** Replaces the helper in the reserved slot. */
   error?: string | null;
+  /** The form's handle on the date input, so a refused date can take focus. */
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-const HELPER = "Stale alerts pause until this date. The card stays blocked.";
+const HELPER = "Alerts resume on this date. The card stays blocked.";
 
 /**
  * The optional "Waiting until" date of a block (#1842). The same shape as the card's due date: a
  * styled display in the user's own date format under a transparent native date input. The range is
  * checked by the form on submit as well, because a typed date can ignore `min` and `max`.
  */
-export default function WaitingUntilField({ value, onChange, min, max, userDateFormat, error = null }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export default function WaitingUntilField({ value, onChange, min, max, userDateFormat, error = null, inputRef: forwardedRef }: Props) {
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = forwardedRef ?? ownRef;
   const id = useId();
   const helperId = `${id}-helper`;
   return (

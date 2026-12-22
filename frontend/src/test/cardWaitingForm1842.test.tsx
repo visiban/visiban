@@ -63,7 +63,7 @@ describe('the block form', () => {
     expect(date()).toHaveAttribute('type', 'date')
     expect(date()).toHaveAttribute('min', '2026-10-23')
     expect(date()).toHaveAttribute('max', '2027-01-20')
-    expect(date()).toHaveAccessibleDescription('Stale alerts pause until this date. The card stays blocked.')
+    expect(date()).toHaveAccessibleDescription('Alerts resume on this date. The card stays blocked.')
     expect(screen.queryByRole('button', { name: 'Clear waiting date' })).toBeNull()
   })
 
@@ -105,6 +105,7 @@ describe('the block form', () => {
     await click('Block card')
     expect(screen.getByText(RANGE_ERROR)).toHaveClass('text-danger')
     expect(date()).toHaveAttribute('aria-invalid', 'true')
+    expect(date()).toHaveFocus()
     expect(mockBlock).not.toHaveBeenCalled()
     setDate('2026-11-03')
     expect(screen.queryByText(RANGE_ERROR)).toBeNull()
@@ -118,6 +119,7 @@ describe('the block form', () => {
     setDate('2026-10-23')
     await click('Block card')
     expect(date()).toHaveAccessibleDescription(RANGE_ERROR)
+    expect(date()).toHaveFocus()
     expect(screen.getByLabelText(/^Reason/)).toHaveAttribute('aria-invalid', 'false')
   })
 })
@@ -172,6 +174,26 @@ describe('Change date', () => {
     act(() => { fireEvent.keyDown(document, { key: 'Escape' }) })
     expect(screen.queryByTestId('card-change-date-form')).toBeNull()
     expect(onPanelEscape).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Change date' })).toHaveFocus()
+  })
+})
+
+describe('Change date edge cases (#1842)', () => {
+  it.each([['undated', undated, 'Add date'], ['ended', ended, 'Set new date']] as const)('refuses an empty date on %s and focuses the date', async (_n, card, trigger) => {
+    draw({ card })
+    await click(trigger)
+    setReason('Because')
+    await click('Save date')
+    expect(screen.getByText('Enter a date to save.')).toHaveClass('text-danger')
+    expect(date()).toHaveFocus()
+    expect(mockUntil).not.toHaveBeenCalled()
+    expect(screen.getByTestId('card-block-status')).toHaveTextContent('')
+  })
+
+  it('Cancel returns focus to the Change date trigger', async () => {
+    draw({ card: waiting })
+    await click('Change date')
+    await click('Cancel')
     expect(screen.getByRole('button', { name: 'Change date' })).toHaveFocus()
   })
 })

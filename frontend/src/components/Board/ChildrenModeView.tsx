@@ -165,6 +165,20 @@ async function readPages(p: Params, store: LaneStore, scope: number | null, owne
   return { store: st, head: { board_total: d.board_total, lanes: d.lanes, child_boards: boards } as Head };
 }
 
+/**
+ * "N blocked (W waiting)" (#1842): only the children that need attention are danger; the ones
+ * waiting until a date are neutral, and the danger part is dropped when every blocked child waits.
+ */
+function BlockedRollup({ blocked, waiting = 0 }: { blocked: number; waiting?: number }) {
+  const attention = blocked - waiting;
+  return (
+    <>
+      {attention > 0 && <span className="text-danger font-semibold">{attention} blocked</span>}
+      {waiting > 0 && <span className="text-fg-secondary font-semibold">{attention > 0 ? waitingSuffix(waiting).trim() : `${waiting} waiting`}</span>}
+    </>
+  );
+}
+
 export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false }: Props) {
   // A lane the server no longer finds (deleted since the board loaded) is treated as no lane: Children mode
   // renders with the default expansion, never an error, and a missing lane reads the same as a hidden one (#2370 item 1).
@@ -590,7 +604,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         {(child.planned || child.blocked) && (
           <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
             {child.planned && <span>Planned</span>}
-            {child.blocked && <span className="text-danger font-semibold"><span aria-hidden="true">⊘</span>{days != null ? ` ${days}d` : " Blocked"}</span>}
+            {child.blocked && <span className={`font-semibold ${child.blocked_until && isWaiting(child) ? "text-fg-secondary" : "text-danger"}`}><span aria-hidden="true">⊘</span>{days != null ? ` ${days}d` : " Blocked"}</span>}
             {child.blocked_until && isWaiting(child) && <span>{waitingShort(child.blocked_until)}</span>}
           </span>
         )}
@@ -854,7 +868,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 <span className="rounded-full bg-surface-hover px-2 py-0.5 font-semibold text-fg-secondary">{row.column_name}</span>
                 {row.assignee && <Avatar user={row.assignee} size="sm" />}
                 {/* Blocked is text too, never the left accent alone. */}
-                {blocked && <span className="text-danger font-semibold">{rollup.blocked} blocked{waitingSuffix(rollup.waiting)}</span>}
+                {blocked && <BlockedRollup blocked={rollup.blocked} waiting={rollup.waiting} />}
               </span>
             );
             const bar = rollup && <ChildStateBar perChild counts={{ done: rollup.done, doing: rollup.doing, blocked: rollup.blocked, todo: rollup.todo, planned: row.planned ?? 0 }} className={compact ? "w-32 shrink-0" : "flex-1 min-w-10"} />;

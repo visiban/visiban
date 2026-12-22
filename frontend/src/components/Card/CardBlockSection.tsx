@@ -18,6 +18,7 @@ const REASON_HELPER = "Say what the card is waiting on, so blocked time can be g
 const REASON_REQUIRED = "Enter a reason to block this card.";
 const RESOLUTION_HELPER = "Optional. How the block was resolved.";
 const DATE_REASON_HELPER = "Say why the date changes. It is kept in the card's activity.";
+const DATE_REQUIRED = "Enter a date to save.";
 const DATE_REASON_REQUIRED = "Enter a reason for changing the date.";
 
 const ERROR_COPY: Record<string, string> = {
@@ -116,6 +117,7 @@ export default function CardBlockSection({
   const [dateError, setDateError] = useState<string | null>(null);
   const [categoryBusy, setCategoryBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
   const focusBannerNext = useRef(false);
@@ -196,6 +198,13 @@ export default function CardBlockSection({
     const rangeError = `Pick a date from tomorrow to ${formatDateStr(range.max, userDateFormat)}.`;
     if (formMode !== "unblock" && until !== null && (until < range.min || until > range.max)) {
       setDateError(rangeError);
+      dateInputRef.current?.focus();
+      return;
+    }
+    // Add date / Set new date with nothing chosen would save nothing and announce a clear that never happened.
+    if (formMode === "change-date" && until === null && !waiting) {
+      setDateError(DATE_REQUIRED);
+      dateInputRef.current?.focus();
       return;
     }
     inFlight.current = true;
@@ -231,6 +240,7 @@ export default function CardBlockSection({
       focusBannerNext.current = false;
       if (isDateRefusal(err)) {
         setDateError(rangeError);
+        dateInputRef.current?.focus();
       } else {
         setError(errorCopy(err, copy?.failed ?? ""));
         textareaRef.current?.focus();
@@ -280,6 +290,7 @@ export default function CardBlockSection({
       max={range.max}
       userDateFormat={userDateFormat}
       error={dateError}
+      inputRef={dateInputRef}
     />
   );
 

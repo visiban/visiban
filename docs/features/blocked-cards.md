@@ -49,7 +49,7 @@ The API takes an optional `category` on `POST .../cards/{id}/block/` and changes
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-When you know when the wait ends (a customer's maintenance window, a vendor's delivery date), set **Waiting until** in the block form, under Reason. Until that date the card stays blocked but does not turn stale.
+When you know when the wait ends (a customer's maintenance window, a vendor's delivery date), set **Waiting until** in the block form, under Reason. Until that date the card stays blocked but does not turn stale. Alerts resume on this date: the wait ends at the start of that day, so the last day it shows is "1 day left".
 
 **Why it matters:** a card that is waiting on purpose is not stuck. If it turns red anyway, people stop trusting the color.
 
@@ -59,7 +59,7 @@ When you know when the wait ends (a customer's maintenance window, a vendor's de
 | No aging tint, no stale label, and it is not counted as stale | It is judged on its real time in the column, so it can be stale at once |
 | Left out of the stale digest, automatic health, the Home counts and **Needs attention** | Counted in all of them again |
 
-What does not change: the card is still blocked, so the **Blocked** filter, the **Summary** view and blocked time still count it. It still shows as overdue or due soon. If another card also blocks it, it still counts as blocked everywhere.
+What does not change: the card is still blocked, so the **Blocked** filter, the **Summary** view and blocked time still count it. It still shows as overdue or due soon. If another card also blocks it, it still counts as blocked everywhere, and its card face says plain **Blocked** (the waiting date shows in the preview, the Summary view and the card detail).
 
 - **Pick a date** from tomorrow to 90 days ahead. To wait longer, set a new date when it comes.
 - **Change it** with **Change date** in the blocked banner, and say why. A block without a date offers **Add date** instead. Clear the date there to end the wait and keep the block.

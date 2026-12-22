@@ -733,6 +733,8 @@ const MAINTENANCE_CONFIRM = {
   enable: "Turn on maintenance mode? Everyone but admins becomes read-only right away.",
   disable: "Turn off maintenance mode? This also cancels the scheduled window.",
 };
+/** Cancel schedule on a window that has started is turning maintenance off, and says so (#1128). */
+const CANCEL_STARTED_CONFIRM = "Cancel the schedule? Maintenance is on now, so this also turns it off.";
 
 function GeneralSection({ currentUser }: { currentUser: User }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -758,12 +760,14 @@ function GeneralSection({ currentUser }: { currentUser: User }) {
   useEffect(() => {
     if (refocusOpener > 0) (document.getElementById(confirmOpenerRef.current) ?? document.getElementById(MAINTENANCE_SWITCH_ID))?.focus();
   }, [refocusOpener]);
+  const fromSchedule = confirming === "disable" && confirmOpenerRef.current === CANCEL_SCHEDULE_ID;
+  const confirmMessage = confirming ? (fromSchedule ? CANCEL_STARTED_CONFIRM : MAINTENANCE_CONFIRM[confirming]) : null;
   const openConfirm = (which: "enable" | "disable", openerId: string) => {
     confirmOpenerRef.current = openerId;
     setConfirming(which);
   };
   const closeConfirm = () => { setConfirming(null); setRefocusOpener((n) => n + 1); };
-  useConfirmAnnouncement(confirming ? MAINTENANCE_CONFIRM[confirming] : null);
+  useConfirmAnnouncement(confirmMessage);
   // Escape cancels the open confirm before the page-level Escape-to-navigate handler (#1238).
   useEscapeStack(() => {
     if (confirming) { closeConfirm(); return; }
@@ -1031,8 +1035,9 @@ function GeneralSection({ currentUser }: { currentUser: User }) {
           {confirming && (
             <InlineConfirm
               key={confirming}
-              message={MAINTENANCE_CONFIRM[confirming]}
-              actionLabel={confirming === "enable" ? "Turn on maintenance mode" : "Turn off maintenance mode"}
+              message={confirmMessage}
+              actionLabel={confirming === "enable" ? "Turn on maintenance mode" : fromSchedule ? "Cancel schedule and turn off" : "Turn off maintenance mode"}
+              cancelLabel={fromSchedule ? "Keep schedule" : undefined}
               onConfirm={() => { closeConfirm(); handleMaintenanceToggle(confirming === "enable"); }}
               onCancel={closeConfirm}
             />

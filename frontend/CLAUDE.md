@@ -314,6 +314,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 
 - **Admin table row overflow menu (#1291)** — Fold low-frequency admin table row actions into a row overflow menu before the cell overflows. → `frontend/ui-conventions/controls-and-settings.md`
 - **Feature parity between self-service and admin-initiated equivalents** — Self-service and admin-initiated equivalents share one component and copy (e.g. `EmailInviteForm`). → `frontend/ui-conventions/controls-and-settings.md`
+- **Maintenance schedule form (#1128)** — Date/time pairs wrap by own width; half-filled end refused; Cancel schedule on a started window is the turn-off confirm. → `frontend/ui-conventions/controls-and-settings.md`
 - **Links (#3066)** — No `link` color; `text-info` plus underline. → `frontend/ui-conventions/controls-and-settings.md`
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`

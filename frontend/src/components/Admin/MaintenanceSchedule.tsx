@@ -154,10 +154,10 @@ export default function MaintenanceSchedule({ startAt, endAt, user, busy, cancel
         </fieldset>
       </div>
       <p className="text-xs text-fg-secondary">
-        Times are in {zone}. Stored as UTC. The end time is only an estimate shown to people.
+        {zone ? `Times are in ${zone}. ` : ""}The time fields use your browser's clock format; the notice follows your time format preference. The end time is only an estimate shown to people.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={submit} aria-disabled={busy || undefined} className={buttonCls}>Schedule</button>
+        <button type="button" onClick={submit} aria-disabled={busy || undefined} className={buttonCls}>{startAt ? "Update schedule" : "Schedule"}</button>
         {startAt && (
           <button type="button" id={cancelButtonId} onClick={() => { void cancel(); }} aria-disabled={busy || undefined} className={buttonCls}>Cancel schedule</button>
         )}
