@@ -172,17 +172,26 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     manages, so only a row for the previous address that was never confirmed is
     deleted. Otherwise the column was written on
     its own: the old primary row and any row for the previous address are
-    deleted, a row the account already has for the new address becomes the
-    primary one, and a change still awaiting confirmation is withdrawn, so it
-    cannot later replace the address just written. No row is created for a new
-    address: allauth adds one, unverified, when it first needs it.
+    deleted, the row for the new address becomes the primary one, and a change
+    still awaiting confirmation is withdrawn, so it cannot later replace the
+    address just written.
+
+    A new address without a row gets one, unverified: writing the column proves
+    nothing about the mailbox. It is needed because allauth makes the next
+    address the user confirms the primary one, and copies it to ``User.email``,
+    on an account that has no primary row.
+
+    The email is read from the locked row, not from *user*: of two overlapping
+    saves, the one reconciled last is not always the one written last.
     """
     from allauth.account.models import EmailAddress
     from django.db.models import Q
 
-    new_email = (user.email or "").strip()
+    from .credentials import lock_user_row
+
     rows = EmailAddress.objects.filter(user_id=user.pk)
     with transaction.atomic():
+        new_email = (lock_user_row(user).email or "").strip()
         if new_email and rows.filter(primary=True, email__iexact=new_email).exists():
             if previous_email:
                 rows.filter(
@@ -200,6 +209,11 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
         )
         if current is not None:
             rows.filter(pk=current.pk).update(primary=True)
+        elif new_email:
+            # Lowercase, as allauth stores and looks up every address.
+            EmailAddress.objects.create(
+                user_id=user.pk, email=new_email.lower(), primary=True, verified=False
+            )
         # Last, so that a tracked row just made primary is kept and only the
         # pointer to it is cleared.
         cancel_email_change(user)

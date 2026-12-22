@@ -1,6 +1,7 @@
 """An address an account no longer uses keeps no ``EmailAddress`` row (#3343)."""
 import importlib
 
+import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from django.core import mail
 from django.db import connection
@@ -9,6 +10,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from accounts import credentials
+from accounts.email_change import reconcile_addresses_after_email_write
 from accounts.models import User
 from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient
 from accounts.tests.test_admin_user_form_concurrent_edits import (
@@ -108,7 +111,58 @@ class DirectEmailWriteTests(TestCase):
     def test_change_without_a_transaction_or_update_fields(self):
         self.user.email = NEW
         self.user.save()
-        self.assertEqual(_addresses(self.user), set())
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_confirming_a_secondary_address_keeps_the_account_email(self):
+        self._patch_email("/api/v1/auth/me/", "New@Example.com")
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+        client = APIClient()
+        client.force_login(self.user)
+        # The page's own "Add" action, which asks for the password first, then
+        # the link in the mail it sends.
+        client.post("/accounts/reauthenticate/", {"password": PASSWORD})
+        response = client.post(
+            "/accounts/email/", {"action_add": "", "email": "second@example.com"}
+        )
+        self.assertEqual(response.status_code, 302)
+        second = EmailAddress.objects.get(user=self.user, email="second@example.com")
+        response = APIClient().post(
+            "/api/v1/auth/registration/verify-email/",
+            {"key": EmailConfirmationHMAC(second).key},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email.lower(), NEW)
+        self.assertEqual(
+            _addresses(self.user),
+            {(NEW, True, False), ("second@example.com", False, True)},
+        )
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_setting_a_password_keeps_the_new_address(self):
+        self._patch_email("/api/v1/auth/me/", NEW)
+        self.user.refresh_from_db()
+        credentials.finalize_password_change(self.user)
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+        self.assertEqual([m.to for m in self._reset_recipients(NEW)], [[NEW]])
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_sign_in_by_the_new_address(self):
+        self._patch_email("/api/v1/auth/me/", NEW)
+        response = APIClient().post(
+            "/api/v1/auth/login/", {"email": NEW, "password": PASSWORD}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+
+    def test_overlapping_saves_follow_the_stored_email(self):
+        """The save reconciled last is not always the one written last."""
+        User.objects.filter(pk=self.user.pk).update(email=NEW)
+        self.user.email = "overtaken@example.com"
+        reconcile_addresses_after_email_write(self.user, OLD)
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
 
     def test_existing_row_for_the_new_address_becomes_primary(self):
         EmailAddress.objects.create(user=self.user, email=NEW, primary=False, verified=True)
@@ -175,6 +229,7 @@ class DirectEmailWriteTests(TestCase):
         self.assertEqual(_addresses(self.user), {(NEW, True, True)})
 
 
+@pytest.mark.migrations
 class StaleAddressMigrationTests(TestCase):
     def _user(self, name, email, *rows):
         user = User.objects.create_user(username=name, email=email, password=PASSWORD)
@@ -212,8 +267,18 @@ class StaleAddressMigrationTests(TestCase):
         user = self._user("noprim_3343", NEW, (OLD, False, False))
         both = self._user("both_3343", "b@example.com", ("a@example.com", False, False), ("b@example.com", False, False))
         self._run()
-        self.assertEqual(_addresses(user), set())
+        self.assertEqual(_addresses(user), {(NEW, True, False)})
         self.assertEqual(_addresses(both), {("b@example.com", True, False)})
+
+    def test_account_email_without_a_row_gets_an_unconfirmed_primary(self):
+        user = self._user(
+            "norow_3343", "New@Example.com", (OLD, True, True), ("confirmed@example.com", False, True)
+        )
+        for _ in range(2):
+            self._run()
+            self.assertEqual(
+                _addresses(user), {(NEW, True, False), ("confirmed@example.com", False, True)}
+            )
 
     def test_blank_account_email_removes_the_primary(self):
         user = self._user("blank_3343", "", (OLD, True, True))
@@ -234,4 +299,4 @@ class StaleAddressMigrationTests(TestCase):
     def test_wildcard_characters_are_literal(self):
         user = self._user("wild_3343", "a_b@example.com", ("axb@example.com", True, True))
         self._run()
-        self.assertEqual(_addresses(user), set())
+        self.assertEqual(_addresses(user), {("a_b@example.com", True, False)})

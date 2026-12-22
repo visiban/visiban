@@ -20,7 +20,9 @@ def remove_stale_email_addresses(apps, schema_editor):
       email change does now; the user can request it again;
     - keeps confirmed secondary addresses, which cannot be told apart from ones
       the user added on purpose;
-    - makes the row for the account email, if there is one, the primary.
+    - makes the row for the account email the primary, adding an unconfirmed one
+      if there is none, as an email change does now. Without a primary row the
+      next address the user confirms would replace the account email.
 
     Addresses are compared in Python, ignoring case: SQLite's ``UPPER`` folds
     ASCII only. The query just narrows the candidates. Each batch is read under
@@ -71,6 +73,10 @@ def remove_stale_email_addresses(apps, schema_editor):
             EmailAddress.objects.filter(pk__in=stale).delete()
             if matching:
                 EmailAddress.objects.filter(pk=matching[0].pk).update(primary=True)
+            elif current:
+                EmailAddress.objects.create(
+                    user_id=user_id, email=current, primary=True, verified=False
+                )
 
 
 class Migration(migrations.Migration):
