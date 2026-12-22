@@ -133,7 +133,7 @@ export function staleClockPopoverNote(columnName: string): string {
 
 /** Board-settings hint (#3221): the same clock start, worded for the whole board. */
 export function staleClockBoardNote(): string {
-  return `A card is stale once it has been in its column this long. The clock counts from when a card entered the column, ${STALE_CLOCK_RELEASE_CASE}; moving between swimlanes doesn't restart it.`;
+  return `A card is stale once it has been in its column this long. The clock counts from when a card entered the column, ${STALE_CLOCK_RELEASE_CASE}; moving between swimlanes doesn't restart it. A card waiting until a date isn't stale before it, unless a blocking relation blocks it.`;
 }
 
 export interface StaleWhyInput {

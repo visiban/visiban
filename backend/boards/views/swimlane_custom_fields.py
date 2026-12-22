@@ -47,7 +47,7 @@ from .. import broadcast as _broadcast
 from ..models import BoardMembership, SwimlaneCustomFieldDefinition
 from ..permissions import SITE_ADMIN
 from ..serializers import (
-    SwimlaneCustomFieldDefinitionSerializer, assert_definition_caps,
+    BROADCAST_PAYLOAD_CONTEXT_KEY, SwimlaneCustomFieldDefinitionSerializer, assert_definition_caps,
 )
 from ._helpers import (
     get_board_for_user,
@@ -61,6 +61,8 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     # ``?ordering=`` allow-list (#2619). Pinned to the serializer fields DRF's
     # fallback honored before this was explicit, so behavior is unchanged; a
     # serializer field added later is NOT sortable until it is listed here.
+    # The threshold fields are left out on purpose (#2217): sorting by them
+    # would reveal an admin-only field's thresholds by position.
     # Never narrow it in a 1.x release (the parameter is public API); see
     # docs/api/index.md (Ordering) and each list endpoint.
     ordering_fields = [
@@ -122,7 +124,9 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         # The cap and name-clash checks in the serializer's validate() need the
         # board; without it the serializer skips them and the viewset's locked
         # re-check below is the only one that runs.
-        ctx["board"] = self._board()
+        # The role decides whether an admin-only field's thresholds are
+        # readable (#2217); without it the serializer resets them.
+        ctx["board"], ctx["role"] = self._board_and_role()
         return ctx
 
     def create(self, request, *args, **kwargs):
@@ -173,7 +177,11 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # 400 for an old client.
                 extra["band_visibility"] = lane_field_tiers.default_tier_for_create(board)
             definition = serializer.save(board=board, position=next_position, **extra)
-            payload = SwimlaneCustomFieldDefinitionSerializer(definition).data
+            # Unfiltered on purpose (#2217): the consumer and the feed reset an
+            # admin-only field's thresholds per reader.
+            payload = SwimlaneCustomFieldDefinitionSerializer(
+                definition, context={BROADCAST_PAYLOAD_CONTEXT_KEY: True},
+            ).data
             _broadcast.record_board_event(
                 board.id,
                 _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_CREATED,
@@ -227,7 +235,11 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                     band_visibility=serializer.validated_data["band_visibility"],
                 )
             definition = serializer.save()
-            payload = SwimlaneCustomFieldDefinitionSerializer(definition).data
+            # Unfiltered on purpose (#2217): the consumer and the feed reset an
+            # admin-only field's thresholds per reader.
+            payload = SwimlaneCustomFieldDefinitionSerializer(
+                definition, context={BROADCAST_PAYLOAD_CONTEXT_KEY: True},
+            ).data
             _broadcast.record_board_event(
                 definition.board_id,
                 _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
@@ -333,9 +345,13 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 row.position = i
             SwimlaneCustomFieldDefinition.objects.bulk_update(ordered, ["position"])
 
+            # One list for the event and the response: the event wants the
+            # unfiltered rows (#2217), and the caller is an admin (checked
+            # above), who reads them unfiltered too.
             data = SwimlaneCustomFieldDefinitionSerializer(
                 board.swimlane_custom_field_definitions.order_by("position", "id"),
                 many=True,
+                context={BROADCAST_PAYLOAD_CONTEXT_KEY: True},
             ).data
             _broadcast.record_board_event(
                 board.id,

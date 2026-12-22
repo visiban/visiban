@@ -107,7 +107,7 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
         <span role="status" className="text-success text-xs">{saved && !error ? "Saved" : ""}</span>
       </div>
       <p id={`${id}-hint`} className="text-xs text-fg-tertiary">
-        1 or more flagged cards is At risk. This many or more is Off track. Flagged means overdue, stale, or blocked.
+        1 or more flagged cards is At risk. This many or more is Off track. Flagged means overdue, stale, or blocked. A card waiting until a date is not flagged before it, unless a blocking relation blocks it.
       </p>
       {disabled && <p id={`${id}-disabled`} className="text-xs text-fg-tertiary">Turn on automatic health status to set this.</p>}
       <p className="text-xs min-h-4">

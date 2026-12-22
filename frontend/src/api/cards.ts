@@ -1,5 +1,5 @@
 import client from "./client";
-import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage } from "../types";
+import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
 export interface CardPatch {
@@ -74,8 +74,9 @@ export const moveCard = (boardId: number, cardId: number, data: {
   `/api/v1/boards/${boardId}/cards/${cardId}/move/${force ? "?force=true" : ""}`, data
 ).then((r) => r.data);
 
-export const getCardMovements = (boardId: number, cardId: number) =>
-  client.get<CardMovement[]>(`/api/v1/boards/${boardId}/cards/${cardId}/movements/`).then((r) => r.data);
+/** The card's stays per stage and its blocked spans, oldest first (#1388). */
+export const getCardStageHistory = (boardId: number, cardId: number) =>
+  client.get<CardStageHistory>(`/api/v1/boards/${boardId}/cards/${cardId}/stage-history/`).then((r) => r.data);
 
 export const getCardComments = (boardId: number, cardId: number) =>
   client.get<CardComment[]>(`/api/v1/boards/${boardId}/cards/${cardId}/comments/`).then((r) => r.data);
@@ -163,10 +164,14 @@ export const unarchiveCard = (boardId: number, cardId: number) =>
   client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/unarchive/`).then((r) => r.data);
 
 /** Block a card with a required reason (#1149). Resolves to the updated card. */
-export const blockCard = (boardId: number, cardId: number, reason: string, category: BlockCategory | null = null) =>
+export const blockCard = (boardId: number, cardId: number, reason: string, category: BlockCategory | null = null, until: string | null = null) =>
   client
-    .post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/`, { reason, ...(category !== null && { category }) })
+    .post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/`, { reason, ...(category !== null && { category }), ...(until !== null && { until }) })
     .then((r) => r.data);
+
+/** Set, change or clear (null) the "Waiting until" date of the card's open block, with a reason (#1842). */
+export const setBlockUntil = (boardId: number, cardId: number, until: string | null, reason: string) =>
+  client.put<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/block/until/`, { until, reason }).then((r) => r.data);
 
 /** Set, change or clear (null) the category of the card's open block (#3020). */
 export const setBlockCategory = (boardId: number, cardId: number, category: BlockCategory | null) =>

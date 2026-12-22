@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { SiteConfig } from "../types";
+import type { MaintenanceWindow, SiteConfig } from "../types";
 
 /**
  * Instance-wide flags the signed-in app reads from GET /api/v1/auth/site-config/
@@ -12,7 +12,10 @@ import type { SiteConfig } from "../types";
 export type InstanceFlags = Pick<
   SiteConfig,
   "maintenance_mode" | "maintenance_message" | "demo_mode" | "demo_next_reset_at"
->;
+> & {
+  /** The scheduled window (#1128); null when none is set or the server is older than 1.3. */
+  maintenance_window: MaintenanceWindow | null;
+};
 
 /**
  * What a component sees before site-config has loaded, when the fetch fails,
@@ -23,6 +26,7 @@ export type InstanceFlags = Pick<
 export const DEFAULT_INSTANCE_FLAGS: InstanceFlags = {
   maintenance_mode: false,
   maintenance_message: "",
+  maintenance_window: null,
   demo_mode: false,
   demo_next_reset_at: null,
 };

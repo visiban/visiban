@@ -49,7 +49,7 @@ const anchored = () =>
 async function renderModal(dateFormat?: string) {
   const onImport = vi.fn().mockResolvedValue(undefined)
   const user = userEvent.setup()
-  render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} dateFormat={dateFormat} />)
+  render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} dateFormat={dateFormat} />)
   await screen.findAllByRole('button', { name: /^Use this sample: / })
   return { user, onImport }
 }

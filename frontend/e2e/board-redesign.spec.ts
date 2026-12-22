@@ -56,7 +56,7 @@ async function openBoard(page: Page, theme: 'light' | 'dark', search = '') {
       }
     }, 1_000)
   })
-  // The peek panel's history and time-in-column read the card's own movements.
+  // The peek panel's history reads the card's own movements.
   await page.route(`**/api/v1/boards/${REDESIGN_BOARD.id}/cards/*/movements/`, (route) => {
     const id = Number(route.request().url().match(/cards\/(\d+)\/movements/)?.[1])
     const card = REDESIGN_BOARD.cards.find((c) => c.id === id)

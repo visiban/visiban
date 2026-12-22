@@ -5,6 +5,7 @@ below (McpTestCase/McpRequest/_parse_sse) are imported from there rather than
 duplicated, so the two files cannot drift apart on how a request is driven.
 """
 import json
+from datetime import timedelta
 
 import pytest
 from django.conf import settings
@@ -297,7 +298,7 @@ class ListCardsTests(CrudToolsTestCase):
                 "labels", "column", "swimlane", "due_date", "position", "created_at",
                 "updated_at",
                 # #1149, additive.
-                "blocked_at", "blocked_reason", "gates_passed",
+                "blocked_at", "blocked_reason", "blocked_until", "gates_passed",
                 # #2704, additive.
                 "dimension_plans",
             },
@@ -1977,6 +1978,20 @@ class MaintenanceModeTests(CrudToolsTestCase):
         self.assertEqual(result["error"]["detail"], "Migrating the database.")
         self.assertFalse(Card.objects.filter(title="Should not exist").exists())
 
+    def test_write_blocked_inside_a_scheduled_window(self):
+        """#1128: a window that began by itself, with the stored flag still off."""
+        s = SiteSetting.get()
+        s.maintenance_scheduled_start_at = timezone.now() - timedelta(seconds=1)
+        s.maintenance_expected_end_at = None
+        s.save()
+        result = self._call(
+            "create_card", self.write_token, board_id=self.board.id,
+            column_id=self.column.id, swimlane_id=self.swimlane.id,
+            title="Should not exist",
+        )
+        self.assertEqual(result["error"]["code"], "maintenance_mode")
+        self.assertFalse(Card.objects.filter(title="Should not exist").exists())
+
     def test_every_write_tool_is_gated(self):
         """Pins the whole write surface, not just the one tool a test picked."""
         card = _make_card(self.column, self.swimlane, title="Untouched")
@@ -2320,6 +2335,24 @@ class BlockCardToolTests(CrudToolsTestCase):
         block = CardBlock.objects.get(card=card)
         self.assertEqual(block.resolution, "Back up")
         self.assertEqual(block.blocked_by, self.user)
+
+    def test_block_until_a_date(self):
+        # #1842: REST's serializer decides the range; "" means no date.
+        import datetime
+        from boards.card_signals import signal_today
+
+        card = _make_card(self.column, self.swimlane, title="Maintenance window")
+        until = (signal_today() + datetime.timedelta(days=10)).isoformat()
+        bad = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until="2020-01-01")
+        self.assertIn("until", bad["error"]["errors"])
+        result = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until=until)
+        self.assertEqual(result["blocked_until"], until)
+        (frame,) = self._events("card.updated")
+        self.assertEqual(frame["blocked_until"], until)
+        result = self._call("unblock_card", self.write_token, card_id=card.id)
+        self.assertIsNone(result["blocked_until"])
+        result = self._call("block_card", self.write_token, card_id=card.id, reason="Vendor", until="")
+        self.assertIsNone(result["blocked_until"])
 
     def test_unblock_without_resolution(self):
         card = _make_card(self.column, self.swimlane, title="Stuck")

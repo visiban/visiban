@@ -21,6 +21,10 @@ PINNED_ACTIONS = {
     "maintenance_mode.enabled",
     "maintenance_mode.disabled",
     "maintenance_message.changed",
+    # #1128: the maintenance toggle, planned in advance.
+    "maintenance_window.scheduled",
+    "maintenance_window.changed",
+    "maintenance_window.canceled",
     "registration_mode.changed",
     "uploads_enabled.enabled",
     "uploads_enabled.disabled",

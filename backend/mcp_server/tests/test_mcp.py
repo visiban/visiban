@@ -820,7 +820,7 @@ class CardResourceTests(McpTestCase):
                 "updated_at", "archived_at", "movements", "checklist_items",
                 "activities", "comments",
                 # #1149, additive.
-                "blocked_at", "blocked_reason", "gates_passed",
+                "blocked_at", "blocked_reason", "blocked_until", "gates_passed",
                 # #2704, additive.
                 "dimension_plans",
                 # #1963, additive: set when activities/comments hit the cap.

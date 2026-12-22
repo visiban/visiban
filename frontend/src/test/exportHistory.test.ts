@@ -17,6 +17,10 @@ describe('exportHistory helpers (#1499)', () => {
   it('handles a long movement-format suffix', () => {
     expect(formatExportFormatLabel('movements_abcdefghij')).toBe('Movements (ABCDEFGHIJ)')
   })
+  it("names a board's row in a group export, and still counts its cards (#2972)", () => {
+    expect(formatExportFormatLabel('group')).toBe('Group export')
+    expect(formatExportRowCount('group', 12)).toBe('12 cards')
+  })
   it('detects movement exports', () => {
     expect(isMovementsExport('movements_csv')).toBe(true)
     expect(isMovementsExport('csv')).toBe(false)

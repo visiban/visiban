@@ -27,7 +27,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import MAINTENANCE_CACHE_KEY, SiteSetting, User
+from accounts.models import MAINTENANCE_FACTS_CACHE_KEY, SiteSetting, User
 from boards.models import (
     Board, BoardMembership, Card, CardAttachment, CardChecklist, CardParentLink, CardReference,
     CardMovement, Column, CustomFieldDefinition, CustomFieldSet, Label, Swimlane,
@@ -2094,11 +2094,11 @@ class CardMutationQueryCountTests(TestCase):
         middleware's miss ran SiteSetting.get()'s get_or_create.
         """
         SiteSetting.objects.filter(pk=1).delete()
-        cache.set(MAINTENANCE_CACHE_KEY, (False, ""), 60)
+        cache.set(MAINTENANCE_FACTS_CACHE_KEY, (False, "", None, None), 60)
         warm_maintenance_state()  # what setUp runs, now under that state
 
         warm = self._relation_delete_count_after(lambda: None)
-        lapsed = self._relation_delete_count_after(lambda: cache.delete(MAINTENANCE_CACHE_KEY))
+        lapsed = self._relation_delete_count_after(lambda: cache.delete(MAINTENANCE_FACTS_CACHE_KEY))
         cleared = self._relation_delete_count_after(cache.clear)
 
         self.assertLessEqual(lapsed, self.BUDGET_RELATION_DELETE)

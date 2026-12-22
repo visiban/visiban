@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
+import { FLAGS_POLL_MS, useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
 import { DEFAULT_INSTANCE_FLAGS } from '../contexts/InstanceFlagsContext'
 import { instanceTimezone, setInstanceTimezone } from '../utils/instanceTimezone'
 import { docsUrl, setRuntimeDocsBase } from '../help/docsUrl'
@@ -89,7 +89,7 @@ describe('useInstanceFlagsState (#1913)', () => {
     const { result } = renderHook(() => useInstanceFlagsState(true))
     await waitFor(() => expect(result.current.loaded).toBe(true))
     expect(result.current.flags).toEqual({
-      maintenance_mode: false, maintenance_message: '', demo_mode: true, demo_next_reset_at: null,
+      maintenance_mode: false, maintenance_message: '', maintenance_window: null, demo_mode: true, demo_next_reset_at: null,
     })
   })
 
@@ -169,6 +169,88 @@ describe('useInstanceFlagsState (#1913)', () => {
     setVisibility('visible')
     await waitFor(() => expect(mockGetSiteConfig).toHaveBeenCalledTimes(2))
     expect(result.current.flags.maintenance_mode).toBe(true)
+  })
+
+  describe('scheduled maintenance window (#1128)', () => {
+    const NOW = new Date('2031-11-03T12:00:00Z').getTime()
+    const windowAt = (ms: number) => ({
+      ...baseConfig, maintenance_window: { starts_at: new Date(ms).toISOString(), expected_end_at: null },
+    })
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(NOW)
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: true, configurable: true })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('polls every 5 minutes while the tab is visible, and not while it is hidden', async () => {
+      mockGetSiteConfig.mockResolvedValue(baseConfig)
+      renderHook(() => useInstanceFlagsState(true))
+      await advance(FLAGS_POLL_MS - 1)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(1)
+      await advance(1)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(2)
+      expect(mockGetSiteConfig).toHaveBeenLastCalledWith({ fresh: true })
+
+      setVisibility('hidden')
+      await advance(3 * FLAGS_POLL_MS)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(2)
+      act(() => setVisibility('visible'))
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not poll while signed out', async () => {
+      mockGetSiteConfig.mockResolvedValue(baseConfig)
+      renderHook(() => useInstanceFlagsState(false))
+      await advance(2 * FLAGS_POLL_MS)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(1)
+    })
+
+    it('a failed poll keeps the last known window', async () => {
+      mockGetSiteConfig.mockResolvedValueOnce(windowAt(NOW + 3_600_000)).mockRejectedValue(new Error('network'))
+      const { result } = renderHook(() => useInstanceFlagsState(true))
+      await advance(FLAGS_POLL_MS)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(2)
+      expect(result.current.flags.maintenance_window?.starts_at).toBe(new Date(NOW + 3_600_000).toISOString())
+    })
+
+    it('refetches just after a near start, with jitter', async () => {
+      const start = NOW + 60_000
+      mockGetSiteConfig.mockResolvedValueOnce(windowAt(start))
+        .mockResolvedValue({ ...windowAt(start), maintenance_mode: true, maintenance_message: 'Upgrading.' })
+      const { result } = renderHook(() => useInstanceFlagsState(true))
+      await advance(0) // let the bootstrap response render, which arms the timer
+      await advance(67_000)
+      expect(result.current.flags.maintenance_mode).toBe(false)
+      await advance(1_000)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(2)
+      expect(result.current.flags.maintenance_mode).toBe(true)
+    })
+
+    it('arms the start refetch later for a distant start, even when polls fail', async () => {
+      const start = NOW + 22 * 60_000
+      mockGetSiteConfig.mockResolvedValueOnce(windowAt(start)).mockRejectedValue(new Error('network'))
+      renderHook(() => useInstanceFlagsState(true))
+      // Minute by minute, so each poll renders before the clock moves on.
+      for (let minute = 0; minute < 22; minute++) await advance(60_000)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(5) // the bootstrap and four polls
+      await advance(8_000)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(6)
+    })
+
+    it('a start past the setTimeout limit fires nothing early', async () => {
+      mockGetSiteConfig.mockResolvedValue(windowAt(NOW + 40 * 24 * 3_600_000))
+      renderHook(() => useInstanceFlagsState(true))
+      await advance(0)
+      await advance(20_000)
+      expect(mockGetSiteConfig).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('does not refetch on sign-in right after the bootstrap fetch, but does once it is stale', async () => {

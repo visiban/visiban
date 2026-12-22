@@ -37,7 +37,8 @@ async function setup(page: Page, width: number) {
     const body = url.endsWith(`/cards/${CARD.id}/`) ? CARD
       : url.includes('/comments/') ? [comment]
         : url.includes('/timeline/') ? { count: 0, next: null, previous: null, results: [] }
-          : url.includes('/extensions/') ? { sections: [] } : []
+          : url.includes('/extensions/') ? { sections: [] }
+            : url.includes('/stage-history/') ? { segments: [], blocked_spans: [] } : []
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
   await page.goto(`/boards/${BOARD_FULL.id}`)

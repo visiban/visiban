@@ -5,6 +5,7 @@ import type { MyCardRow, MyCardsPage } from "../../types";
 import { Button, CardHeading } from "../Page";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import UrgencyGlyph from "../Card/UrgencyGlyph";
+import { waitingDay } from "../../utils/cardWaiting";
 import { cardLink } from "../../utils/cardActions";
 import { formatDueDate } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -39,7 +40,13 @@ function MyCardItem({ row, timezone, dateFormat }: { row: MyCardRow; timezone: s
           )}
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-          {row.is_blocked && (
+          {row.is_blocked && row.is_waiting && row.blocked_until && (
+            <span className="inline-flex items-center gap-1 font-semibold text-fg-secondary" data-testid="mycards-waiting">
+              <BlockedFilledIcon size={12} />
+              Waiting · {waitingDay(row.blocked_until)}<span className="sr-only">,</span>
+            </span>
+          )}
+          {row.is_blocked && !(row.is_waiting && row.blocked_until) && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger">
               <BlockedFilledIcon size={12} />
               Blocked<span className="sr-only">,</span>

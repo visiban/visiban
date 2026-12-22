@@ -55,6 +55,7 @@ SiteSetting  (accounts app — singleton, pk=1)
  ├── uploads_enabled (bool, default true)
  ├── maintenance_mode (bool, default false)
  ├── maintenance_message (text, max 1000 chars)
+ ├── maintenance_scheduled_start_at / maintenance_expected_end_at (datetimes or null — a planned window; 1.3+, #1128)
  └── quiet_defaults_upgraded_at (datetime or null — when the install upgraded to 1.3's quiet defaults; set by migration only; 1.3+, #3174)
 
 SiteEmailSetting  (accounts app — singleton, pk=1)
@@ -152,6 +153,7 @@ Card
  ├── mentioned_user_ids (JSON — dedup guard for @mention notifications)
  ├── blocked_at (datetime, nullable — when the open manual block started; null = not manually blocked; 1.3+)
  ├── blocked_reason (str, max 500, default "" — the open block's reason; 1.3+)
+ ├── blocked_until (date, nullable — the open block's "Waiting until" date; the card is not stale before it; 1.3+)
  ├── CardMovement  (from/to column + swimlane FKs + UIDs + names, moved_by, moved_at, movement_type)
  ├── CardComment  (author, body)
  ├── CardActivity  (event_type, from_value, to_value, actor)
@@ -237,14 +239,14 @@ Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, 
 
 Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log (the SMTP password) cannot live next to values that always do.
 
-- `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. Both are read on nearly every request through a 60-second cache invalidated on write.
+- `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. *(1.3+)* Maintenance is in effect when `maintenance_mode` is set (turned on by hand) or `maintenance_scheduled_start_at` has passed; the second is worked out on read, never written back. `maintenance_expected_end_at` is display only. Both are read on nearly every request through a 60-second cache invalidated on write.
 - `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
 
 ### AdminActionLog
 
 Append-only record of a fixed set of instance-wide admin actions (#1126):
 
-- maintenance mode toggled, the maintenance notice changed
+- maintenance mode toggled, the maintenance notice changed, *(1.3+)* a maintenance window scheduled, changed or canceled
 - registration mode changed, uploads toggled
 - outbound-email configuration changes
 - password events: set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands (source `cli`)
@@ -354,11 +356,11 @@ Both definition models also carry three display-only number-format columns (#139
 - They mean something only when `field_type` is `number`. The serializer rejects them on any other type and resets them when a definition is retyped away from `number` (migration `0065`).
 - `number_style` (#3017, migration `0163`; `varchar(10)`, `plain` | `percent` | `currency`, default and `db_default` `plain`, no index) records the editor preset that filled the three columns. It is intent metadata only: renderers read prefix, suffix and decimals, and the stored value is never rescaled (a percent field stores `"25"` for 25%). The serializer keeps it consistent: `percent` needs prefix `""` and suffix `%`; `currency` needs prefix `$`, suffix `""` and decimals 0 or 2; any other combination is a 400. Every pre-0163 row, including a legacy `%`-suffix field, is `plain`. The derived-field engine (#2665) is the planned reader of `percent` (as `value / 100`).
 
-`custom_field_definitions` (card fields only) also carries five display-only threshold columns (#1122, migration `0101`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
+Both definition models also carry five display-only threshold columns (#1122, migration `0101`; swimlane fields #2217, migration `0185`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
 
-- Like the number format, they live on the definition and never touch a value. The card face marks a value that reaches a threshold with a shape and bold weight, never a color.
+- Like the number format, they live on the definition and never touch a value. The card face and the lane band mark a value that reaches a threshold with a shape and bold weight, never a color.
 - Every rule (direction and values together, strict warn/alert ordering, bounds, the wrong-type 400 and the reset on retype) is enforced in the serializer, not by a database constraint, like the rest of this table. Typed day columns rather than reusing the number pair keep each column's meaning independent of `field_type`.
-- `swimlane_custom_field_definitions` has no threshold columns.
+- On an `is_admin_only` swimlane field the threshold columns are served to board admins only, like the field's values; the rest of the definition reaches every role. See [Rule 28](../development/security-invariants.md#rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only).
 
 Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default `'{}'`, #1391, migration `0066`): a `{choice text: palette key or hex}` map giving dropdown and multi-select choices an optional display color.
 

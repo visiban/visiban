@@ -127,13 +127,16 @@ class ClockTests(_Fixture, TestCase):
     def test_stale_age_start_order(self):
         t = [self.ago(d) for d in (9, 6, 3, 1)]
         self.assertEqual(stale_age_start(column_entered_at=t[1], last_moved_at=t[3], created_at=t[0],
-                                         planned_active=False, planned_released_at=None), t[1])
+                                         planned_active=False, planned_released_at=None, waiting=False), t[1])
         self.assertEqual(stale_age_start(column_entered_at=None, last_moved_at=t[3], created_at=t[0],
-                                         planned_active=False, planned_released_at=None), t[3])
+                                         planned_active=False, planned_released_at=None, waiting=False), t[3])
         self.assertEqual(stale_age_start(column_entered_at=None, last_moved_at=None, created_at=t[0],
-                                         planned_active=False, planned_released_at=t[2]), t[2])
+                                         planned_active=False, planned_released_at=t[2], waiting=False), t[2])
         self.assertIsNone(stale_age_start(column_entered_at=t[1], last_moved_at=None, created_at=t[0],
-                                          planned_active=True, planned_released_at=None))
+                                          planned_active=True, planned_released_at=None, waiting=False))
+        # #1842: a waiting card has no stale clock.
+        self.assertIsNone(stale_age_start(column_entered_at=t[1], last_moved_at=t[3], created_at=t[0],
+                                          planned_active=False, planned_released_at=t[2], waiting=True))
 
     def test_sql_and_python_agree(self):
         cards = [

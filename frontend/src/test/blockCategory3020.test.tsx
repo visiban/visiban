@@ -69,7 +69,7 @@ describe('block category in the card detail (#3020)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Category/ }))
     fireEvent.click(await screen.findByText('External'))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', 'external')
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', 'external', null)
   })
 
   it('changes the open block category from the banner', async () => {
@@ -112,7 +112,7 @@ describe('block category in the card detail (#3020)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Category/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Uncategorized' }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', null)
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', null, null)
   })
 
   it('keeps the category when the checked option is clicked again in the banner', async () => {
@@ -132,7 +132,7 @@ describe('block category in the card detail (#3020)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Category/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /^External/ }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', 'external')
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', 'external', null)
   })
 
   it('shows a failed change as a toast and keeps the category', async () => {

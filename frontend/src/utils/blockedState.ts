@@ -7,6 +7,7 @@
  * signal (frontend/CLAUDE.md § System signals).
  */
 import type { Card } from "../types";
+import { isWaiting, waitingDay, waitingToday } from "./cardWaiting";
 
 const MINUTE = 60_000;
 /** The reason is cut to this many characters in the indicator's name (#1149). */
@@ -70,10 +71,11 @@ export function formatBlockedDuration(ms: number, units: 1 | 2 = 2): string {
  *
  * Manual: "Blocked 3d 5h: {reason}". Relation only: "Blocked by 2 cards"
  * (the #449 wording, unchanged). Both: the manual form, then the relation
- * count, so neither source is hidden from a screen-reader user.
+ * count, so neither source is hidden from a screen-reader user. Waiting until
+ * a date (#1842): "Waiting until Nov 3: {reason}".
  */
 export function blockedIndicatorLabel(
-  card: Pick<Card, "blocked_at" | "blocked_reason" | "blocker_count">,
+  card: Pick<Card, "blocked_at" | "blocked_reason" | "blocker_count" | "blocked_until">,
   now: number = Date.now(),
 ): string {
   const relation =
@@ -90,6 +92,13 @@ export function blockedIndicatorLabel(
   const reason = full.length > BLOCKED_LABEL_REASON_MAX
     ? `${full.slice(0, BLOCKED_LABEL_REASON_MAX - 1).trimEnd()}…`
     : full;
+  const today = waitingToday(now);
+  if (card.blocked_until && isWaiting(card, today)) {
+    // #1842: the date is what matters while it waits; a relation that blocks the card now still comes first.
+    const head = `${relation ? "Also waiting" : "Waiting"} until ${waitingDay(card.blocked_until, today)}`;
+    const waiting = reason ? `${head}: ${reason}` : head;
+    return relation ? `${relation}. ${waiting}` : waiting;
+  }
   const manual = reason ? `Blocked ${elapsed}: ${reason}` : `Blocked ${elapsed}`;
   if (!relation) return manual;
   return `${manual}. ${card.blocker_count === 1 ? "Also blocked by 1 card" : `Also blocked by ${card.blocker_count} cards`}`;

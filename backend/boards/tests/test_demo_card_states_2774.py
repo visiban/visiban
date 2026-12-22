@@ -1,5 +1,6 @@
 """The card states a gallery spec can list beyond fields and checklists (#2774)."""
 
+import datetime
 import io
 
 from django.test import TestCase, override_settings
@@ -26,10 +27,15 @@ class DemoCardStateTests(TestCase):
         return CardActivity.objects.filter(card__board=self.board, event_type=event_type)
 
     def test_the_open_block_is_mirrored_on_its_card(self):
-        title, _actor, reason, _resolution = next(b for b in TEAM_BOARD["blocks"] if b[3] is None)
+        # Trailing elements (category #3020, waiting-until days #1842) are optional.
+        title, _actor, reason, _resolution, *_rest = next(b for b in TEAM_BOARD["blocks"] if b[3] is None)
         card = Card.objects.get(board=self.board, title=title)
         block = CardBlock.objects.get(card=card, unblocked_at__isnull=True)
         self.assertEqual((card.blocked_reason, card.blocked_at), (reason, block.blocked_at))
+        # The dated demo block (#1842) mirrors its date on the card: start day plus its days.
+        until_days = _rest[1] if len(_rest) > 1 else None
+        self.assertIsNotNone(until_days)
+        self.assertEqual(card.blocked_until, block.blocked_at.date() + datetime.timedelta(days=until_days))
 
     def test_closed_blocks_leave_the_card_unblocked(self):
         closed = [b for b in TEAM_BOARD["blocks"] if b[3] is not None]

@@ -1931,6 +1931,8 @@ class ExportJsonShapeTests(ExportBase):
                 # #1149, additive.
                 "blocked_at",
                 "blocked_reason",
+                # #1842, additive.
+                "blocked_until",
                 "blocks",
                 # #1102, additive.
                 "gates_passed",
@@ -2345,6 +2347,12 @@ class ExportJsonShapeTests(ExportBase):
                 "number_style",  # #3017, additive
                 "choice_colors",
                 "band_visibility",  # #2439
+                # #2217, additive.
+                "threshold_direction",
+                "threshold_warn",
+                "threshold_alert",
+                "threshold_warn_days",
+                "threshold_alert_days",
             ],
         )
         self.assertEqual(

@@ -119,7 +119,9 @@ def _shift_history(owner, card_date_fields, delta):
 def _shift_activity_values(item, card_date_fields, delta):
     """Shift the dates an activity stores as values, so history agrees with the card."""
     event_type = item.get("event_type")
-    if event_type in ("due_date_change", "checklist_item_due_changed", "dimension_target_date_changed"):
+    if event_type in (
+        "due_date_change", "checklist_item_due_changed", "dimension_target_date_changed", "block_until_changed",
+    ):
         value_keys = ("from_value", "to_value")
     elif event_type == "planned_released":
         # from_value is the cause; to_value the child's own due date (#2371).
@@ -162,8 +164,9 @@ def shift_board_dates(data, days):
     for card in cards if isinstance(cards, list) else []:
         if not isinstance(card, dict):
             continue
-        if card.get("due_date"):
-            card["due_date"] = _shift_date(card["due_date"], delta)
+        for key in ("due_date", "blocked_until"):  # #1842: plain dates both
+            if card.get(key):
+                card[key] = _shift_date(card[key], delta)
         for key in ("archived_at", "created_at", "blocked_at"):
             if card.get(key):
                 card[key] = _shift_datetime(card[key], delta)

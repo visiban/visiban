@@ -23,7 +23,7 @@ from boards.tests.test_card_parent_links import Role, _board_with_card, _LinkFix
 
 VISIBLE_KEYS = {
     "visible", "total", "done", "doing", "todo", "blocked", "last_moved_at",
-    "planned", "planned_due_dates", "needed_not_started",
+    "planned", "planned_due_dates", "needed_not_started", "waiting",
 }
 
 
@@ -69,7 +69,7 @@ class RollupReadTests(_RollupFixture, TestCase):
         self.assertEqual(
             {k: r[k] for k in VISIBLE_KEYS - {"last_moved_at", "planned_due_dates", "needed_not_started"}},
             # Blocked overrides the column (manual and relation); archived is out.
-            {"visible": True, "total": 5, "done": 1, "doing": 1, "todo": 1, "blocked": 2, "planned": 0},
+            {"visible": True, "total": 5, "done": 1, "doing": 1, "todo": 1, "blocked": 2, "planned": 0, "waiting": 0},
         )
 
     def test_last_moved_at_is_the_latest_child_move(self):
@@ -88,7 +88,7 @@ class RollupReadTests(_RollupFixture, TestCase):
         r = self._cards(self.owner)[self.lonely.pk]["children_rollup"]
         self.assertEqual(r, {
             "visible": True, "total": 0, "done": 0, "doing": 0, "todo": 0, "blocked": 0, "last_moved_at": None,
-            "planned": 0, "planned_due_dates": [], "needed_not_started": [],
+            "planned": 0, "planned_due_dates": [], "needed_not_started": [], "waiting": 0,
         })
 
     def test_hidden_child_board_is_the_count_only(self):
@@ -114,7 +114,7 @@ class RollupReadTests(_RollupFixture, TestCase):
             {k: r[k] for k in VISIBLE_KEYS - {"last_moved_at"}},
             {
                 "visible": True, "total": 5, "done": 1, "doing": 1, "todo": 1, "blocked": 2,
-                "planned": 0, "planned_due_dates": [], "needed_not_started": [],
+                "planned": 0, "planned_due_dates": [], "needed_not_started": [], "waiting": 0,
             },
         )
         self.assertNotIn("SECRET-D", json.dumps(cards))

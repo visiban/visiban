@@ -1245,6 +1245,14 @@ class Card(models.Model):
         default="",
         db_default="",
     )
+    # "Waiting until" on a manual block (#1842): until this date the card does
+    # not read as stale. Set and cleared with the block by the same services;
+    # every reader decides through ``card_signals.is_waiting``, which needs an
+    # open block too, so a date alone means nothing. A plain date judged in
+    # INSTANCE_TIMEZONE, like ``due_date``. Expiry writes nothing: the card is
+    # then simply blocked again. Not on ``CardBlock``: the activity rows
+    # (``block_until_changed``) are the history of the date.
+    blocked_until = models.DateField(null=True, blank=True)
     # Gated stages (#1102): the index of the card's sub-column in its column,
     # i.e. how many of the stage's gates it has passed. 0 on a column with no
     # sub-columns. Written only by ``services.cards.move_card`` and the stage
@@ -1803,6 +1811,10 @@ class CardActivity(models.Model):
         # #3020: the open block's category set, changed or cleared. from/to are
         # the stored values ("internal", "external", "" = uncategorized).
         BLOCK_CATEGORY_CHANGED = "block_category_changed", "Block category changed"
+        # #1842: the block's "Waiting until" date was set, changed or cleared,
+        # on its own or with a block or unblock. from/to are ISO dates (blank =
+        # no date); ``item_text`` is the reason given for the change.
+        BLOCK_UNTIL_CHANGED = "block_until_changed", "Waiting date changed"
         # #1909 / #1921: any custom field value set, changed or cleared, on
         # every transport. ``item_text`` is the field's name at write time;
         # from/to are the stored values ("" = no value).
@@ -1885,7 +1897,8 @@ class CardActivity(models.Model):
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
-    # ``custom_field_changed``, the link or file title on the #2890 rows. The
+    # ``custom_field_changed``, the link or file title on the #2890 rows, the
+    # reason on ``block_until_changed`` (#1842). The
     # timeline endpoint sends ``item_text`` and
     # JSON import keeps it only for these; defined once so the copies can't drift.
     ITEM_TEXT_EVENT_TYPES = frozenset({
@@ -1897,6 +1910,7 @@ class CardActivity(models.Model):
         EventType.REFERENCE_ADDED,
         EventType.REFERENCE_REMOVED,
         EventType.REFERENCE_CHANGED,
+        EventType.BLOCK_UNTIL_CHANGED,
         EventType.CHECKLIST_ITEM_ASSIGNED,
         EventType.CHECKLIST_ITEM_DUE_CHANGED,
         EventType.CUSTOM_FIELD_CHANGED,
@@ -2572,7 +2586,8 @@ class SavedFilter(models.Model):
 class BoardExportLog(models.Model):
     """Audit entry for a successful board export (#842).
 
-    Written by ``BoardImportExportMixin.export``: after the response body is
+    Written by ``BoardImportExportMixin.export`` (and one row per board by a
+    group export, ``views/group_bundle.py``, #2972): after the response body is
     assembled for JSON, and before the first byte is sent for the streamed
     CSV (#2585), where ``row_count`` is the board's card count until the
     stream completes. A CSV download that is cut off therefore still has its
@@ -2609,7 +2624,7 @@ class BoardExportLog(models.Model):
     )
     export_format = models.CharField(
         max_length=20,
-        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",
+        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",  # "group": in a group export (#2972)
     )
     row_count = models.PositiveIntegerField(
         help_text=(
@@ -3013,6 +3028,18 @@ class NumberStyle(models.TextChoices):
     PLAIN = "plain", "Number"
     PERCENT = "percent", "Percent"
     CURRENCY = "currency", "Currency"
+
+
+#: The threshold-marking columns (#1122, #2217) and their "off" values, shared
+#: by both definition models, their serializers and the redaction in
+#: ``boards.permissions``.
+THRESHOLD_DEFAULTS = {
+    "threshold_direction": "",
+    "threshold_warn": None,
+    "threshold_alert": None,
+    "threshold_warn_days": None,
+    "threshold_alert_days": None,
+}
 
 
 class CustomFieldDefinition(models.Model):
@@ -3470,6 +3497,21 @@ class SwimlaneCustomFieldDefinition(models.Model):
     choice_colors = models.JSONField(
         default=dict, blank=True, db_default=models.Value({}, output_field=models.JSONField()),
     )
+    # Threshold marking (#2217): same five columns, meaning and serializer-level
+    # rules as CustomFieldDefinition's (#1122); see the notes there. One rule is
+    # the lane model's own: on an ``is_admin_only`` field the config is for
+    # board admins, like the field's values, although the rest of the
+    # definition reaches every role. ``boards.permissions
+    # .without_admin_only_lane_thresholds`` applies it on every read surface.
+    ThresholdDirection = CustomFieldDefinition.ThresholdDirection
+    threshold_direction = models.CharField(
+        max_length=5, choices=CustomFieldDefinition.ThresholdDirection.choices, blank=True,
+        default="", db_default="",
+    )
+    threshold_warn = models.FloatField(null=True, blank=True)
+    threshold_alert = models.FloatField(null=True, blank=True)
+    threshold_warn_days = models.SmallIntegerField(null=True, blank=True)
+    threshold_alert_days = models.SmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -3708,8 +3750,9 @@ class CardParentLink(models.Model):
     stale copy would be read as an authorization input. Every path that moves
     a card to another board removes its links instead (``unlink_all``).
 
-    Links are not exported or imported in v1 (threat model, Rule 5), and
-    deleting either card removes the link with it (``CASCADE``).
+    A single-board export never carries a link. A group export (#2972) does,
+    between boards of that one file, and its import recreates them (ADR 0020).
+    Deleting either card removes the link with it (``CASCADE``).
     """
 
     parent = models.ForeignKey(

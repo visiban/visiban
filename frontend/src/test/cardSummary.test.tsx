@@ -68,6 +68,15 @@ describe('CardSummary', () => {
     vi.clearAllMocks()
   })
 
+  it('says until when a waiting card waits and on what, instead of the stale banner (#1842)', () => {
+    const until = `${new Date().getUTCFullYear() + 1}-01-15`
+    setup({ card: { ...card, blocked_at: iso(5), blocked_reason: 'Legal review', blocked_until: until } })
+    expect(screen.queryByTestId('card-summary-banner')).toBeNull()
+    const line = screen.getByTestId('card-summary-waiting')
+    expect(line).toHaveTextContent(/^Waiting until Jan 15, \d{4} · 39d idle/)
+    expect(line).toHaveTextContent('Waiting on Legal review')
+  })
+
   it('shows lane, title, banner, status strip, every field with Not set, and the pinned note', async () => {
     setup()
     expect(screen.queryByText('Loading history...')).toBeNull()
