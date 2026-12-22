@@ -163,15 +163,37 @@ describe('MoveGroupDialog (#3031)', () => {
     expect(screen.queryByText(/Cards assigned to people who lose access/)).not.toBeInTheDocument()
   })
 
-  it('refuses unassign above the cap and reports a failed move', async () => {
-    vi.mocked(getMovePreview).mockResolvedValue(preview({ cards_assigned_to_losers: 3, unassign_max: 2 }))
-    vi.mocked(moveGroup).mockRejectedValue({ response: { data: { detail: 'No.' } } })
+  it.each([[2, 2, false], [1, 2, false], [3, 2, true]])('with %i shown and a limit of %i the limit note is %s and Move group stays enabled', async (shown, max, note) => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ cards_assigned_to_losers: shown, unassign_max: max }))
     render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
     await screen.findByText('Inherited access will change')
     fireEvent.click(screen.getByRole('radio', { name: /Unassign these cards now/ }))
-    expect(screen.getByText(/at most 2 cards/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Move group' })).toHaveAttribute('aria-disabled', 'true')
+    expect(!!screen.queryByText(/at most 2 cards/)).toBe(note)
+    expect(screen.getByRole('button', { name: 'Move group' })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('sends an unassign above the shown limit and renders the server refusal, then allows keep and flag', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ cards_assigned_to_losers: 3, unassign_max: 2 }))
+    vi.mocked(moveGroup).mockRejectedValueOnce({ response: { data: { detail: '612 cards would be unassigned; the most one move can unassign is 500.', code: 'unassign_over_cap' } } })
+    vi.mocked(moveGroup).mockResolvedValueOnce({} as never)
+    const onMoved = vi.fn()
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={onMoved} onClose={() => {}} initialTarget={3} />)
+    await screen.findByText('Inherited access will change')
+    fireEvent.click(screen.getByRole('radio', { name: /Unassign these cards now/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
+    expect(await screen.findByText(/most one move can unassign is 500/)).toBeInTheDocument()
+    expect(moveGroup).toHaveBeenCalledWith(4, 3, 'unassign')
     fireEvent.click(screen.getByRole('radio', { name: /Keep assignments and flag them/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
+    expect(moveGroup).toHaveBeenLastCalledWith(4, 3, 'keep_flag')
+  })
+
+  it('reports a failed move', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview())
+    vi.mocked(moveGroup).mockRejectedValue({ response: { data: { detail: 'No.' } } })
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    await screen.findByText('Inherited access will change')
     fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
     expect(await screen.findByText('No.')).toBeInTheDocument()
   })
