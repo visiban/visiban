@@ -104,6 +104,23 @@ describe('Site admin ux-review fixes (#2476)', () => {
     expect(reveal.closest('[role="status"]')).not.toBeNull()
   })
 
+  it.each([['1 day', 1], ['30 days', 30], ['Never', null]] as const)('Expires after "%s" sends expires_in_days %s (#3456)', async (label, days) => {
+    mockCreateLink.mockResolvedValue({
+      id: 1, prefix: 'vbnl_ab', status: 'pending', single_use: false, expires_at: null,
+      created_at: '2026-01-01T00:00:00Z', use_count: 0, created_by_username: 'admin', raw_token: 'vbnl_tok',
+    })
+    renderAt('invite_links')
+    fireEvent.click(await screen.findByRole('button', { name: 'New link' }))
+    const picker = screen.getByRole('combobox', { name: 'Expires after' })
+    fireEvent.click(picker)
+    fireEvent.click(screen.getByRole('option', { name: label }))
+    expect(picker).toHaveTextContent(label)
+    expect(picker).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
+    await screen.findByText(/Copy this link now/)
+    expect(mockCreateLink).toHaveBeenLastCalledWith(expect.objectContaining({ expires_in_days: days }))
+  })
+
   it('phone touch targets: AddUser checkbox row carries the 44px phone class', async () => {
     renderAt('users')
     fireEvent.click(await screen.findByRole('button', { name: 'Add user' }))
