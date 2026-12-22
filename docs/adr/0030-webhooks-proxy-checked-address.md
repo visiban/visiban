@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Date** | not recorded |
+| **Date** | 2026-12-13 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
 

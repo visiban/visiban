@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Proposed, owner decision pending (#2433). This record proposes and decides nothing. Until the owner rules, new boards keep `comfortable`. The ruling is recorded as a dated note under this record, never as a silent rewrite. |
-| **Date** | not recorded (the record has dated notes) |
+| **Date** | 2026-11-25 |
 | **Issues** | #2433 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.

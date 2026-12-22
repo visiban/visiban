@@ -53,9 +53,10 @@ Why F over A: it costs nothing when unused, keeps every earlier CSV importing ex
 
 *What would change this:* a real report that users need typed fields from CSV in the web import dialog (then add a toggle there, still off by default), or a decision to let a field's type change from a typed type back to `text` while it holds values (which would make E safe enough to consider as the default).
 
-## If the owner approves
+## Dated notes
 
-**Notes:**
 - 2026-12-16: owner accepted the recommended option (F, opt-in inference); #1527 closed. The `1527` changelog fragment carries no "owner sign-off pending" text, so none was removed.
 
 To reverse it (back to A): remove the `infer_field_types` option from `CSVImportOptionsSerializer` and `ImportOptionsAppliedSerializer`, the `inferred_field_types` summary key and its TypeScript types, the inference block in `_import_csv`, and the docs paragraphs in `docs/api/boards.md` and `docs/features/export-import.md`. Removing a request option is a breaking change once released, so decide before 1.3.0 ships.
+
+> **Note (2026-12-22, #3405):** the finished "If the owner approves" checklist was removed from this record. Git history has it.
