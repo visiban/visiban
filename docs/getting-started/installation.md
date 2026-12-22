@@ -87,7 +87,7 @@ Set `TLS_MODE` to pick one:
 !!! warning "The non-default modes trade away security"
     **`selfsigned`:** Browsers show a certificate warning on every visit. HSTS is off by default so browsers don't permanently reject the self-signed cert. If you want it anyway (for example, a staging host with a long-lived trusted cert), set `SECURE_HSTS_SECONDS` explicitly in `.env`. Use this mode for internal or staging hosts only.
 
-    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies. **Don't use this for a deployment reachable from the public internet.**
+    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies. The exception is `UPSTREAM_TLS_PROXY=true` (since 1.3), for a proxy in front that terminates TLS: cookies then stay `Secure` (see [Step 1](#step-1-clone-and-configure)). Without such a proxy, **don't use this for a deployment reachable from the public internet.**
 
 **nginx sends the HSTS header, exactly once.** `init-prod.sh` writes the `Strict-Transport-Security` header from `SECURE_HSTS_SECONDS` directly into the active nginx config (`nginx/app.conf.template`). Every location that proxies to the backend hides Django's own copy of that header (`proxy_hide_header`). So exactly one `Strict-Transport-Security` header reaches the browser on every path, the SPA document included.
 
