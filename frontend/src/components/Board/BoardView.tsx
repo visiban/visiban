@@ -4146,6 +4146,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
   }, [board.columns, insertPosition, onColumnAdded, onColumnsReordered]);
 
+  // #3379: the column menu's Move left/right. It swaps with the nearest column on screen, so a column
+  // hidden by view preferences never makes a press look like it did nothing.
+  const handleMoveColumn = useCallback((columnId: number, direction: -1 | 1) => {
+    const shown = board.columns.filter((c) => !hiddenColumnIds.has(c.id));
+    const neighbor = shown[shown.findIndex((c) => c.id === columnId) + direction];
+    const from = board.columns.findIndex((c) => c.id === columnId);
+    if (!neighbor || from === -1) return;
+    const to = board.columns.findIndex((c) => c.id === neighbor.id);
+    void onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id));
+    announceBulk(`Column ${board.columns[from].name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${board.columns.length}.`);
+  }, [board.columns, hiddenColumnIds, onColumnsReordered, announceBulk]);
+
   const handleSwimlaneAdded = useCallback((swimlane: Swimlane) => {
     markLaneLocalEdit(swimlane.id);
     onSwimlaneAdded(swimlane);
@@ -6346,6 +6358,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isAdmin={isAdmin}
                     columnIndex={idx}
                     onAddColumnAt={isAdmin ? handleAddColumnAt : undefined}
+                    onMoveColumn={isAdmin ? handleMoveColumn : undefined}
+                    canMoveLeft={board.columns.slice(0, idx).some((c) => !hiddenColumnIds.has(c.id))}
+                    canMoveRight={board.columns.slice(idx + 1).some((c) => !hiddenColumnIds.has(c.id))}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     isCommitmentPoint={col.id === commitmentColumnId}

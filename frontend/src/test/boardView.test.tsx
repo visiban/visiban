@@ -158,13 +158,14 @@ vi.mock('../components/Board/ColumnHeader', async () => {
     )
   }
   return {
-    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
+    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex, onMoveColumn }: { onMoveColumn?: (id: number, d: -1 | 1) => void; onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
       capturedColumnUpdated = onColumnUpdated
       return (
         <div data-testid={`col-${column.id}`} data-collapsed={String(collapsed)}>
           {column.name}
           {onAddCard && <button onClick={() => onAddCard()}>{`Header add ${column.name}`}</button>}
           {/* As the real header: no index, no items (#3025). */}
+          {onMoveColumn && <button onClick={() => onMoveColumn(column.id, 1)}>{`Move ${column.name} right`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
           {renderRealColumnModals && <SettingsToggle column={column} isIntakeColumn={isIntakeColumn} />}
@@ -6997,5 +6998,18 @@ describe('BoardView Advanced open state (#3199)', () => {
     await u.click(screen.getByRole('button', { name: /^Advanced/ }))
     await u.click(document.body)
     expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('BoardView column move (#3379)', () => {
+
+  it('moves a column from its menu and announces the new position (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
+    expect(await screen.findByText('Column To Do moved right, now 2 of 2.')).toBeInTheDocument()
   })
 })

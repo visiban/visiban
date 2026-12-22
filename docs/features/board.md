@@ -175,8 +175,8 @@ Columns represent pipeline stages. Each column has:
 
 **Managing a column:**
 
-- Drag a column header left or right to reorder it.
-- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get five items: **Rename**, **Column settings…**, **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
+- Drag a column header's color dot left or right to reorder it, or use **Move column left** / **Move column right** in its `⋮` menu (the keyboard path; admins).
+- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get **Rename**, **Column settings…**, **Move column left** / **right** (not offered past an end of the board), **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
 
     <a id="column-settings"></a>**Column settings** <span class="vb-version" title="Changed in 1.3">1.3+</span> is one dialog with a list of sections on the left. Each entry in the list shows the section's current value, and a section you changed says **Edited**:
 
