@@ -887,11 +887,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
               writing to the tab-level one, which sits far below the button. */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-xs h-4">
-              {saveError ? (
-                <span role="alert" className="text-danger">{saveError}</span>
-              ) : saved ? (
-                <span className="text-success">Email settings saved.</span>
-              ) : null}
+              <span role="alert" className="text-danger">{saveError}</span>
+              {!saveError && saved && <span className="text-success">Email settings saved.</span>}
             </p>
           </div>
 

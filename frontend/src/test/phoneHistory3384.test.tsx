@@ -34,10 +34,21 @@ describe('activity drawer below lg (#3384)', () => {
     opener.remove()
   })
 
+  it.each([[true, 'H'], [false, null]] as const)('offers the H shortcut only where it works (large=%s)', (large, shortcut) => {
+    viewport(large)
+    render(<BoardActivityDrawer feed={[]} onClose={vi.fn()} onOpenHistory={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Full history' }).getAttribute('aria-keyshortcuts')).toBe(shortcut)
+  })
+
   it('stays non-modal from lg up', () => {
     viewport(true)
     render(<BoardActivityDrawer feed={[]} onClose={vi.fn()} onOpenHistory={vi.fn()} />)
     expect(screen.getByRole('complementary', { name: 'Activity' })).not.toHaveAttribute('aria-modal')
     expect(screen.queryByTestId('activity-scrim')).not.toBeInTheDocument()
+    // No trap: Tab from the last stop is left to the browser rather than wrapped to the first.
+    const stops = screen.getByRole('complementary').querySelectorAll<HTMLElement>('button:not([tabindex="-1"])')
+    stops[stops.length - 1].focus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    expect(document.activeElement).toBe(stops[stops.length - 1])
   })
 })

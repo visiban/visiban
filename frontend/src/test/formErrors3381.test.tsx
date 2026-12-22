@@ -7,6 +7,9 @@ import CreateBoardModal from '../components/Board/CreateBoardModal'
 import ForceChangePasswordModal from '../components/Auth/ForceChangePasswordModal'
 import { errorFieldProps } from '../utils/fieldError'
 import type { User } from '../types'
+import AddSwimlaneModal from '../components/Swimlane/AddSwimlaneModal'
+import * as boardsApi from '../api/boards'
+import { Field } from '../components/Page/parts'
 
 vi.mock('../api/auth', () => ({ changePassword: vi.fn() }))
 vi.mock('../api/boards', async (original) => ({
@@ -40,6 +43,16 @@ function readsError(e: ts.Expression): boolean {
   return false
 }
 
+/** The #2232 split: visible danger text, with a sibling alert slot that reads the same variable. */
+function announcedBySibling(node: ts.JsxExpression, file: ts.SourceFile): boolean {
+  const own = node.expression && ts.isBinaryExpression(node.expression) ? node.expression.left : node.expression
+  if (!own || !ts.isJsxElement(node.parent) || !ts.isJsxElement(node.parent.parent)) return false
+  return node.parent.parent.children.some((sibling) =>
+    ts.isJsxElement(sibling) && sibling !== node.parent &&
+    sibling.openingElement.attributes.getText(file).includes('role="alert"') &&
+    sibling.children.some((c) => ts.isJsxExpression(c) && c.expression?.getText(file) === own.getText(file)))
+}
+
 /** `file:line` of every error rendered in danger text with no live region around it. */
 function silentErrors(rel: string, text: string): string[] {
   const file = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -58,7 +71,7 @@ function silentErrors(rel: string, text: string): string[] {
           if (name === 'aria-live' || (name === 'role' && /^"(alert|status)"$/.test(value))) live = true
         }
       }
-      if (danger && !live) found.push(`${rel}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`)
+      if (danger && !live && !announcedBySibling(node, file)) found.push(`${rel}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`)
     }
     ts.forEachChild(node, visit)
   }
@@ -122,5 +135,28 @@ describe('form errors are announced (#3381)', () => {
     '<p role={createError ? "alert" : undefined}><span className="text-danger">{createError}</span></p>',
   ])('the guard catches %s', (jsx) => {
     expect(silentErrors('x.tsx', `const x = ${jsx}`)).toHaveLength(1)
+  })
+})
+
+describe('a generic failure marks no field (#3381)', () => {
+  it.each([
+    [{ detail: 'Server busy.' }, false],
+    [{ name: ['Name taken.'] }, true],
+  ])('new swimlane: %o', async (data, invalid) => {
+    vi.spyOn(boardsApi, 'createSwimlane').mockRejectedValue({ response: { data } })
+    render(<AddSwimlaneModal boardId={1} onClose={vi.fn()} onAdded={vi.fn()} />)
+    const name = screen.getByPlaceholderText('Swimlane name')
+    fireEvent.change(name, { target: { value: 'Ops' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await screen.findByText(invalid ? 'Name taken.' : 'Server busy.')
+    expect(name.getAttribute('aria-invalid')).toBe(invalid ? 'true' : null)
+  })
+
+  it('keeps the shared Field slot mounted while empty', () => {
+    const { rerender } = render(<Field label="Email" autoComplete="off" />)
+    const slot = screen.getByRole('alert')
+    expect(slot).toBeEmptyDOMElement()
+    rerender(<Field label="Email" autoComplete="off" error="Required." />)
+    expect(slot).toHaveTextContent('Required.')
   })
 })

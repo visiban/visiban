@@ -214,15 +214,14 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
             <legend className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-2">
               Template
             </legend>
+            <p role="alert" className={!templatesLoading && templatesError ? "text-danger text-sm py-4 text-center" : "sr-only"}>
+              {!templatesLoading && templatesError ? "Could not load templates. You can still create a blank board." : null}
+            </p>
             {templatesLoading ? (
               <div className="py-8">
                 <Spinner />
               </div>
-            ) : templatesError ? (
-              <p className="text-danger text-sm py-4 text-center">
-                Could not load templates. You can still create a blank board.
-              </p>
-            ) : (() => {
+            ) : templatesError ? null : (() => {
               const namedTemplates = templates.filter((t) => t.slug !== "blank");
               const blankTemplate = templates.find((t) => t.slug === "blank") ?? null;
               return (

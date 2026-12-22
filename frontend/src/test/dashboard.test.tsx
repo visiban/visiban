@@ -533,7 +533,7 @@ describe('Dashboard', () => {
       // Paste a full invite URL — the handler must strip everything before /join/.
       // Use paste (one state update) instead of type (one per char) — typing 31 chars
       // exceeds the 5000ms test timeout in CI.
-      const input = screen.getByPlaceholderText(/https:.*\/join\/abc123 or abc123/i)
+      const input = screen.getByLabelText('Invite link or token')
       input.focus()
       await user.paste('https://example.com/join/abc123')
 
@@ -614,7 +614,7 @@ describe('Dashboard — delete confirmation and archived cards (#1289)', () => {
     expect(dialog).toHaveTextContent('This board has 500 archived cards. Type the board name to confirm deletion.')
     const deleteButton = screen.getByRole('button', { name: 'Delete' })
     expect(deleteButton).toBeDisabled()
-    await user.type(screen.getByPlaceholderText('Type "Sprint Board" to confirm'), 'Sprint Board')
+    await user.type(screen.getByLabelText('Type "Sprint Board" to confirm deletion'), 'Sprint Board')
     expect(deleteButton).toBeEnabled()
   })
 

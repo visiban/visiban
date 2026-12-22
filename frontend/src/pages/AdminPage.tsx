@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../utils/fieldError";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
@@ -123,6 +124,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
     force_password_reset: true,
   });
   const [saving, setSaving] = useState(false);
+  const [passwordInvalid, setPasswordInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const set =
@@ -134,6 +136,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
     e.preventDefault();
     // Guard, not `disabled`: the focused submit button must stay focusable while saving (#2476).
     if (saving) return;
+    setPasswordInvalid(form.password.length < 12);
     if (form.password.length < 12) {
       setError("Password must be at least 12 characters.");
       return;
@@ -150,6 +153,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
           .flat()
           .join(" ");
         setError(msgs || "Failed to create user.");
+        setPasswordInvalid("password" in data);
       } else {
         setError("Failed to create user.");
       }
@@ -172,6 +176,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
           minLength={12}
           autoComplete="new-password"
           hint="Minimum 12 characters"
+          {...errorFieldProps(passwordInvalid ? error : null, "add-user-error")}
         />
 
         <label className="flex items-center gap-3 cursor-pointer text-sm text-fg-secondary max-sm:min-h-11">
@@ -184,7 +189,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
           Force password reset on first login
         </label>
 
-        <p role="alert" className={error ? "text-sm text-danger" : "sr-only"}>{error}</p>
+        <p id="add-user-error" role="alert" className={error ? "text-sm text-danger" : "sr-only"}>{error}</p>
 
         <div className="flex justify-end gap-3 pt-2">
           <Button variant="quiet" onClick={onClose}>Cancel</Button>

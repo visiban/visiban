@@ -726,11 +726,9 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
           </div>
 
           {/* Error */}
-          {error && (
-            <div role="alert" className="bg-danger/10 border border-danger/30 rounded-lg px-4 py-3">
-              <p className="text-danger-on-tint text-sm">{error}</p>
-            </div>
-          )}
+          <div role="alert" className={error ? "bg-danger/10 border border-danger/30 rounded-lg px-4 py-3" : "sr-only"}>
+            {error && <p className="text-danger-on-tint text-sm">{error}</p>}
+          </div>
         </div>
 
         {/* Footer */}

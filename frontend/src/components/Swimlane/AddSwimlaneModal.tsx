@@ -22,11 +22,14 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
   const [color, setColor] = useState(PALETTE_COLORS[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The field is marked only when the message is about the name (#3381).
+  const [nameInvalid, setNameInvalid] = useState(false);
 
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
     setError(null);
+    setNameInvalid(false);
     try {
       const swimlane = await createSwimlane(boardId, { name: name.trim(), contact_email: email.trim(), color });
       onAdded(swimlane);
@@ -37,6 +40,7 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
       // wrong. Reuse the same inline-error pattern as CreateGroupModal.
       const detail = (err as { response?: { data?: { detail?: string; name?: string[] } } })?.response?.data;
       setError(detail?.detail ?? detail?.name?.[0] ?? "Failed to add swimlane.");
+      setNameInvalid(Boolean(!detail?.detail && detail?.name?.[0]));
     } finally {
       setSaving(false);
     }
@@ -51,7 +55,7 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            {...errorFieldProps(error, "add-swimlane-error")}
+            {...errorFieldProps(nameInvalid ? error : null, "add-swimlane-error")}
             // void: handleSave now catches its own rejection and surfaces it via `error`.
             onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleSave(); }}
             placeholder="Swimlane name"

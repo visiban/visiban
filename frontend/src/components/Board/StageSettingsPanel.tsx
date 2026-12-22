@@ -574,11 +574,9 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
             />
             <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!newTrackName.trim() || trackNameTaken} onClick={addNewTrack}>Add track</button>
           </div>
-          {trackNameTaken && (
-            <p id={`${uid}-track-taken`} className="mt-1 text-xs text-danger">
-              A track or field with this name already exists. Pick it from the existing track fields, or use another name.
-            </p>
-          )}
+          <p id={`${uid}-track-taken`} role="alert" className={trackNameTaken ? "mt-1 text-xs text-danger" : "sr-only"}>
+            {trackNameTaken ? "A track or field with this name already exists. Pick it from the existing track fields, or use another name." : null}
+          </p>
           {unboundDimensions.length > 0 && (
             <div className="mt-2 flex items-center gap-2">
               <select aria-label="Existing track field" value={existingPick} onChange={(e) => setExistingPick(e.target.value)} className={INPUT}>
