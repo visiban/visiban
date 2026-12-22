@@ -35,7 +35,7 @@
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
 # is worse than none: the fixtures cover sections 1, 2, 3, 4, 4b, 6, 8, 9, 10, 11 (incl. 11d, 11e),
-# 11b3, 12, 13, 15, 16, 17, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
+# 11b3, 12, 13, 15, 16, 17, 17c, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
 
@@ -2457,6 +2457,25 @@ check_pat_refuse_legacy_tokens() {
 }
 
 # ---------------------------------------------------------------------------
+# 17c. SECURE_HSTS_SECONDS passes through only when set, 0 included (#3347).
+# ---------------------------------------------------------------------------
+check_secure_hsts_seconds() {
+  section "17c. SECURE_HSTS_SECONDS is absent when null and renders the set value, 0 included (#3347)"
+  local got bad=0 value
+  got="$(backend_env_value SECURE_HSTS_SECONDS)"
+  if [ -n "$got" ]; then
+    fail "SECURE_HSTS_SECONDS renders by default (null), expected absent: $got"; bad=1
+  fi
+  for value in 0 31536000; do
+    got="$(backend_env_value SECURE_HSTS_SECONDS --set "backend.settings.secureHstsSeconds=$value")"
+    if ! grep -qE "^deployment/backend=$value\$" <<< "$got" || grep -vqE "=$value\$" <<< "$got"; then
+      fail "backend.settings.secureHstsSeconds=$value: the backend container does not get SECURE_HSTS_SECONDS=$value: ${got:-<none>}"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "SECURE_HSTS_SECONDS is absent when backend.settings.secureHstsSeconds is null, and renders the set value, 0 included"
+}
+
+# ---------------------------------------------------------------------------
 # 18. The opt-in DB connection pool renders only when enabled (#1958).
 # ---------------------------------------------------------------------------
 check_db_pool() {
@@ -2688,6 +2707,7 @@ run_all_checks() {
   check_num_proxies_default
   check_feature_flags
   check_pat_refuse_legacy_tokens
+  check_secure_hsts_seconds
   check_db_pool
   check_git_lens_max_pages
   check_git_lens_instance_fetch_budget
@@ -3048,6 +3068,8 @@ selftest_define_fixtures() {
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
     "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
     "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
+    # 17c (#3347): a truthiness test drops 0, the value that turns the header off.
+    "secure_hsts_seconds|17c secureHstsSeconds 0 not rendered|templates/_backend-env.tpl|s/if not (kindIs \"invalid\" \$ctx.Values.backend.settings.secureHstsSeconds)/if \$ctx.Values.backend.settings.secureHstsSeconds/"
     "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "spa_cache_policy|SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"
