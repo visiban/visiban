@@ -191,6 +191,8 @@ describe('ChildrenModeView', () => {
     const allWaiting = screen.getByText('2 waiting')
     expect(allWaiting).toHaveClass('text-fg-secondary')
     expect(allWaiting.parentElement?.querySelector('.text-danger')).toBeNull()
+    // No red left accent on the lane when every blocked child waits.
+    expect(r.container.querySelector('.border-l-danger')).toBeNull()
     const marker = screen.getByRole('link', { name: /Waits/ }).querySelector('span[aria-hidden="true"]')?.parentElement
     expect(marker).toHaveClass('text-fg-secondary')
     expect(marker).not.toHaveClass('text-danger')
@@ -198,6 +200,7 @@ describe('ChildrenModeView', () => {
     r = await mount({ ...base, blocked: 3, waiting: 1 })
     expect(screen.getByText('2 blocked')).toHaveClass('text-danger')
     expect(screen.getByText('(1 waiting)')).toHaveClass('text-fg-secondary')
+    expect(r.container.querySelector('.border-l-danger')).not.toBeNull()
     r.unmount()
   })
 

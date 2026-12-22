@@ -23,7 +23,7 @@ From **Site admin → General → Maintenance**:
 | **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
 | **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. The notice is public, so keep internal detail out of it (see below). |
 
-Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt: only the transition that removes access is gated.
+Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt unless a window is scheduled (it then asks you to confirm, because turning it off cancels the window): only the transition that removes access is gated.
 
 !!! tip "Put an end time in the message"
     A notice with no ETA frustrates people most: "changes are disabled" with no duration reads as trivial or alarming, depending on the reader. Say when you expect to finish, for example *"Upgrading to 1.2 — back by 14:00 UTC."*

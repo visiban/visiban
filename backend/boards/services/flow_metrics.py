@@ -102,7 +102,8 @@ DEFINITIONS = {
     "needs_attention": (
         "the cards, not archived and not in a done column, that are blocked, have been in progress "
         "longer than the 85th percentile of cycle time, or have been in their current column longer "
-        "than that column's stale threshold."
+        "than that column's stale threshold. "
+        "A card waiting until a date (#1842) is left out until that date, unless an active blocking relation blocks it."
     ),
 }
 

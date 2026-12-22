@@ -833,11 +833,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           {cellsByRow.map(({ row, open, cells }, r) => {
             const rollup = row.rollup.visible ? row.rollup : null;
             const blocked = !!rollup && rollup.blocked > 0;
+            // The red accent is for children that need attention: a lane whose blocked children all wait is neutral (#1842).
+            const needsAttention = !!rollup && rollup.blocked - (rollup.waiting ?? 0) > 0;
             const locked = !rollup;
             // A large lane's closed row is one line: parent, bar, count (canvas 8 § 5).
             const compact = large && !open && !locked;
             const toggles = large && !locked;
-            const accent = blocked ? "border-l-[3px] border-l-danger" : "";
+            const accent = needsAttention ? "border-l-[3px] border-l-danger" : "";
             const title = (
               <button
                 type="button"
