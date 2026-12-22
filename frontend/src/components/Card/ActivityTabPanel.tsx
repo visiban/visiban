@@ -6,7 +6,6 @@ import { ALL_TOGGLES, HISTORY_TOGGLES, type HistoryToggle } from "./historyToggl
 import type { CardTimelineEntry, CardActivity, CardGateTransition, CardMovement, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatRelativeTime, formatDateTimeUser } from "../../utils/date";
-import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import type { UserDatePrefs } from "../../utils/date";
 import { historyAttribution } from "../../utils/importedHistory";
 import { activityLabel, gateTransitionLabel, movementEntryNote, overrideAssignerSuffix } from "../../utils/cardTimelineLabels";
@@ -179,7 +178,6 @@ export default function ActivityTabPanel({
   initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
   shownTypes, onShownTypesChange, commentCount, onOpenBoardHistory,
 }: ActivityTabPanelProps) {
-  useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   const [entries, setEntries] = useState<CardTimelineEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [counts, setCounts] = useState<TimelineCounts | null>(initialPage?.counts ?? null);

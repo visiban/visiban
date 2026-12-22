@@ -4711,12 +4711,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const verdict = Number.isNaN(cardId) ? [] : getDropVerdict(cardId, col, swim);
     // Entry criteria (#1101) are read only when no limit blocks the drop: a
     // blocked move is refused before anyone would check them.
-    const criteria = verdict.length > 0 || Number.isNaN(cardId) ? [] : getEntryCriteria(cardId, col);
+    const dragged = board.cards.find((c) => c.id === cardId);
+    const criteria = verdict.length > 0 || !dragged ? [] : entryCriteriaFor(dragged, col);
     // #2656: a Warn column gives no verdict, but the live region still says
     // the move will be flagged.
     const warn = verdict.length > 0 || Number.isNaN(cardId) ? "" : entryWarnSentenceFor(cardId, col, swim);
     // #2656: "You can override." only for a viewer the server would let force this move.
-    const dragged = board.cards.find((c) => c.id === cardId);
     const viewerCanOverrideEntry = canOverride(overrideEligibility({
       role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,

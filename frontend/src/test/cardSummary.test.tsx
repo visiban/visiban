@@ -42,6 +42,16 @@ function setup(over: Partial<Parameters<typeof CardSummary>[0]> = {}) {
 }
 
 describe('CardSummary', () => {
+  it('keeps "Last moved" ticking on a quiet board (#3375)', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      setup({ card: { ...card, last_moved_at: new Date().toISOString() } as Card })
+      expect(screen.getByText('just now')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(5 * 60_000) })
+      expect(screen.getByText('5m ago')).toBeInTheDocument()
+    } finally { cleanup(); vi.useRealTimers() }
+  })
+
   it('is docked at the right edge by default in jsdom (no card element to anchor to), with the dock toggle', () => {
     setup()
     const sheet = screen.getByTestId('card-summary')
