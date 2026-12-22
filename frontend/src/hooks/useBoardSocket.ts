@@ -11,10 +11,9 @@ export type BoardEvent = {
    * Optional because it is additive and absent on any frame broadcast without a
    * feed row — the group channel's frames, for instance. Nothing in the SPA
    * resumes from it (and no client should: it is not a gap-free resume point, #2159); on reconnect the SPA re-fetches `/full/` via the
-   * `onReconnected` option (#1463), and on a late first open via
-   * `onFirstConnected` (#1968). It is declared here so the type keeps matching what the server
-   * sends, and so a future client that orders or de-duplicates frames by id does not have to widen the
-   * type first.
+   * `onReconnected` option (#1463). On the first open it resumes from the snapshot's own
+   * `event_cursor` and uses this id only to order and de-duplicate the frames it held
+   * meanwhile (#2089, useFirstOpenReplay).
    */
   event_id?: number;
 };
@@ -75,7 +74,7 @@ const PING_TIMEOUT_MS = 45_000;
  * loaded the board over REST before this socket existed, and the server adds
  * the socket to the board's broadcast group only during the handshake, so a
  * frame committed between the caller's snapshot and that join is lost. The
- * caller decides whether the gap was long enough to resync. Exactly one of the
+ * caller decides how to close the gap (#2089). Exactly one of the
  * two callbacks fires per open.
  *
  * `onEvent` is stored in a ref so callers can pass an inline arrow function

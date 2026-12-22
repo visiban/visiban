@@ -72,6 +72,7 @@ from ..services.feed import (
     feed_horizon,
     feed_queryset,
     prune_marks,
+    reader_position,
     reader_resume_cursor,
     serialize_feed_rows,
 )
@@ -1630,8 +1631,30 @@ class BoardViewSet(
         The resolved role is threaded into serializer context so that
         get_current_user_role() and get_swimlanes() can reuse it without
         issuing a second get_board_role() query.
+
+        ``event_cursor`` (#2089) is where the change feed picks up from this
+        snapshot. The order of the three reads is the guarantee: access first
+        (nothing about a board is read for a caller who may not open it), then
+        the feed's commit-safe horizon, then the board. Every event at or below
+        the horizon was committed before the board read, so the snapshot has
+        it; an event that commits during or after the read has a higher id and
+        is replayed. Read the other way round, an event committed between the
+        two would be in neither.
         """
+        access, reader_role = get_board_for_user(pk, request.user, slim=True)
+        horizon = feed_horizon(access.pk)
+        # The reader's own position, never the board-wide id: that id can be a
+        # row this reader is not shown, which the feed answers with a 410 and
+        # which would reveal that a hidden event happened. None (a write was in
+        # flight, so no point is safe) tells the client to re-read instead.
+        event_cursor = None if horizon is None else reader_position(
+            access.pk, horizon, role=reader_role, reader_id=request.user.id,
+        )
         board, role = get_board_for_user(pk, request.user, with_archived_card_count=True)
+        if role != reader_role:
+            # The role changed between the two reads, so the position was
+            # computed for a reader this caller no longer is.
+            event_cursor = None
         # ``card_parent_viewer`` opts the cards into ``parent`` (#1104), resolved
         # for this caller; see CARD_PARENTS_CONTEXT_KEY.
         return Response(BoardFullSerializer(
@@ -1639,6 +1662,7 @@ class BoardViewSet(
                 "request": request, "role": role, "card_parent_viewer": request.user,
                 # #2250: a single-board read; see HEALTH_SOURCE_DETAIL.
                 HEALTH_SOURCE_DETAIL: True,
+                "event_cursor": event_cursor,
             },
         ).data)
 
@@ -1998,6 +2022,14 @@ class BoardViewSet(
                         allow_null=True,
                         help_text="Deprecated: use `next_cursor`. Identical value.",
                     ),
+                    "held_back": serializers.BooleanField(
+                        help_text=(
+                            "Added in 1.3 (#2089). True when a write to this board was still "
+                            "committing, so the page is empty and newer events may exist; read "
+                            "again after a short delay. False when the page holds everything "
+                            "committed after `after`, up to `limit`."
+                        ),
+                    ),
                 },
             ),
             400: OpenApiResponse(
@@ -2068,7 +2100,8 @@ class BoardViewSet(
         # None, and the page holds nothing past `after` this time: a short delay,
         # never a skip.
         ceiling = feed_horizon(board.id)
-        if ceiling is None:
+        held_back = ceiling is None
+        if held_back:
             ceiling = after
         qs = feed_queryset(board.id, role=role, reader_id=request.user.id).filter(pk__lte=ceiling)
         if after:
@@ -2116,8 +2149,8 @@ class BoardViewSet(
                         reverse("board-full", kwargs={"pk": board.pk})
                     ),
                     # Added in 1.3 (#2058): resume `after=` this once re-synced.
-                    # `/full/` carries no event id, so without it a consumer
-                    # told to re-sync has no position to resume from. Computed
+                    # Kept although `/full/` has carried `event_cursor` since
+                    # #2089: that one is null while a write is in flight. Computed
                     # from this reader's rows and marks (#2126); see
                     # reader_resume_cursor for why it is not board-wide.
                     "next_cursor": reader_resume_cursor(
@@ -2139,6 +2172,9 @@ class BoardViewSet(
             # Deprecated alias: 1.2.0-beta.1 shipped `next` as a documented public
             # key, so it stays, with an identical value, until a major bump (#1869).
             "next": next_cursor,
+            # Added in 1.3 (#2089): an empty page is otherwise the same whether
+            # the reader is caught up or a write is still committing.
+            "held_back": held_back,
         })
 
     @extend_schema(

@@ -39,6 +39,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0031](0031-saved-filter-number-operators.md) | Saved-filter number operators require an empty legacy equals | Accepted | 2026-12-16 |
 | [0032](0032-custom-field-is-required-deprecated.md) | Custom field `is_required` is deprecated, not enforced | Accepted | 2026-12-16 |
 | [0033](0033-connect-account-via-api.md) | Connect account starts through the API | Accepted | 2026-12-13 |
+| [0034](0034-full-event-cursor.md) | An event cursor on `/full/` closes the load-to-connect gap | Accepted | 2026-12-21 |
 
 "Date" is the date in the record's status line. A record whose status line has no date shows "not recorded" (the stack choices were written before each decision carried one); its dated notes hold the history, including owner sign-off. "Proposed" means the owner has not ruled; read the record for what holds until then.
 

@@ -285,6 +285,7 @@ export const sidebar = [
           ['0031-saved-filter-number-operators', '0031 Saved-filter number operators require an empty legacy equals'],
           ['0032-custom-field-is-required-deprecated', '0032 Custom field `is_required` is deprecated, not enforced'],
           ['0033-connect-account-via-api', '0033 Connect account starts through the API'],
+          ['0034-full-event-cursor', '0034 An event cursor on `/full/` closes the load-to-connect gap'],
         ]),
       },
     ],

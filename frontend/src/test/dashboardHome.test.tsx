@@ -187,6 +187,55 @@ describe('Home status page (#2474)', () => {
     expect(screen.getByRole('region', { name: 'All boards' })).toHaveFocus()
   })
 
+  describe('over WIP limit line (#471)', () => {
+    const stage = (card_count: number, wip_limit: number | null) => ({ uid: `s${card_count}`, name: 'S', color: '#111111', card_count, wip_limit })
+    const rowOf = async (name: string) => (await screen.findAllByRole('listitem')).find((r) => r.textContent?.includes(name))!
+
+    it('says how many stages are over, in the warning tone, and nothing at or under the limit', async () => {
+      mockListBoards.mockResolvedValue([
+        mk(1, { name: 'Overfull', enforce_wip_hard: false, stage_counts: [stage(4, 3), stage(6, 5)], ...live(1, 0) }),
+        mk(2, { name: 'Full', enforce_wip_hard: false, stage_counts: [stage(3, 3)], ...live(1, 0) }),
+      ])
+      renderHome()
+      const row = await rowOf('Overfull')
+      const line = within(row).getByText(/2 stages over WIP limit/)
+      expect(line).toHaveClass('text-warning-on-tint', 'font-semibold', 'sm:whitespace-nowrap')
+      expect(line).toHaveTextContent(/^, 2 stages over WIP limit$/)
+      expect(line.querySelector('[data-status-icon="warning"]')).toHaveAttribute('aria-hidden', 'true')
+      await waitFor(() => expect(row).toHaveTextContent('1 stale'))
+      expect(await rowOf('Full')).not.toHaveTextContent('over WIP limit')
+    })
+
+    it('is red and names the hard limit when the board enforces it, on the row and the tile', async () => {
+      mockListBoards.mockResolvedValue([mk(1, { name: 'Strict', enforce_wip_hard: true, stage_counts: [stage(4, 3)] })])
+      renderHome({ recentBoards: [{ id: 1, name: 'Strict' }] })
+      const lines = await screen.findAllByText(/1 stage over WIP limit/)
+      expect(lines).toHaveLength(2)
+      for (const line of lines) {
+        expect(line).toHaveClass('text-danger-on-tint')
+        expect(line).toHaveTextContent(/^, 1 stage over WIP limit, hard limit$/)
+      }
+    })
+
+    it('stays when the live counts fail, since it comes from the board list', async () => {
+      mockCounts.mockRejectedValueOnce(new Error('boom'))
+      mockListBoards.mockResolvedValue([mk(1, { name: 'Overfull', enforce_wip_hard: false, stage_counts: [stage(4, 3)] })])
+      renderHome()
+      const row = await rowOf('Overfull')
+      await waitFor(() => expect(row).toHaveTextContent("Stale, blocked: couldn't load"))
+      expect(row).toHaveTextContent('1 stage over WIP limit')
+    })
+  })
+
+  it('"Updated" counts card changes, from last_activity_at (#471)', async () => {
+    mockListBoards.mockResolvedValue([mk(1, {
+      name: 'Busy', updated_at: new Date(Date.now() - 9 * DAY).toISOString(), last_activity_at: new Date(Date.now() - 3 * 3600_000).toISOString(),
+    })])
+    renderHome()
+    const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
+    expect(row).toHaveTextContent('Updated 3h ago')
+  })
+
   it('rows show the status pill only when there is a status, plus "Updated <time>"', async () => {
     mockListBoards.mockResolvedValue([mk(1, { name: 'Red', effective_health_status: 'off_track' }), mk(2, { name: 'Quiet' })])
     renderHome()

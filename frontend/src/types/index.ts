@@ -2074,6 +2074,8 @@ export interface BoardStageCount {
   name: string;
   color: string;
   card_count: number;
+  /** The column's own WIP limit (#471); read it through `activeWipLimit` (0 is no limit). Optional: absent from a server before 1.3. */
+  wip_limit?: number | null;
 }
 
 /** One board in `GET /boards/attention-counts/` (#3186): its live stale and blocked card counts. */
@@ -2113,6 +2115,11 @@ export interface Board {
    * because an older server does not send it: the bar is then left out.
    */
   stage_counts?: BoardStageCount[];
+  /**
+   * The later of `updated_at` (the board's own settings) and its newest live card's edit (#471).
+   * Optional and nullable: fall back to `updated_at` when the server sends none.
+   */
+  last_activity_at?: string | null;
   staleness_threshold_days: number;
   stale_warning_pct: number;
   /** @deprecated No effect (#1429); stored and returned for API compatibility, card priorities are not restricted by it. */
@@ -2412,6 +2419,12 @@ export interface BoardFull {
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
+  /**
+   * #2089 — where the change feed picks up from this snapshot; pass it as
+   * `after` to `getBoardEvents`. 0 is a valid cursor. null = a write was still
+   * committing, so re-read instead. Optional: absent from a server before 1.3.
+   */
+  event_cursor?: number | null;
   created_at: string;
   updated_at: string;
   current_user_role: BoardOrSiteRole | null;

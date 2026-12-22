@@ -92,7 +92,7 @@ A full board refresh (reconnect, tab focus, version conflict, or **Refresh board
 
 **Yes, but:**
 
-- A change that doesn't increment `version` can revert until the card's next event, if the server read the board before it. A complete fix needs an event cursor on `/full/`.
+- A change that doesn't increment `version` can revert until the card's next event, if the server read the board before it. `/full/` now returns an `event_cursor`, but only the first open replays from it ([ADR 0034](../adr/0034-full-event-cursor.md)); a later re-read does not.
 - A card you are moving can briefly snap back while the request is in flight. The response puts it in its new place.
 
 <a id="cicd-pipeline"></a>

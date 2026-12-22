@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Board, Group } from '../types'
 import {
   COUNTS_LOADING, boardProvenanceCaption, boardSignals, countsAsOf, homeCounts, type HomeCounts, filterBoards, statusProvenance, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
-  recentTiles, sortBoards, summarize, summaryClauses,
+  lastActivityAt, recentTiles, sortBoards, stagesOverWipLimit, summarize, summaryClauses,
   SIDE_LIST_CAP, capSideList, sideListToggleLabel, stageBar,
 } from '../components/Dashboard/homeModel'
 
@@ -272,5 +272,43 @@ describe('status provenance caption (#3028)', () => {
 
   it('shows for a status on a board without auto health: counts no longer gate it (#3186)', () => {
     expect(boardProvenanceCaption(board(1, { effective_health_status: 'on_track', health_status_origin: 'manual' } as Partial<Board>))).toBe('set by hand')
+  })
+})
+
+describe('stages over WIP limit (#471)', () => {
+  const st = (card_count: number, wip_limit?: number | null) => ({ uid: 'u', name: 'n', color: '#112233', card_count, wip_limit })
+
+  it.each([
+    ['under', [st(2, 3)], 0],
+    ['at the limit', [st(3, 3)], 0],
+    ['over', [st(4, 3)], 1],
+    ['a limit of 0, which is no limit', [st(4, 0)], 0],
+    ['a null limit', [st(4, null)], 0],
+    ['a server that sends no limit', [st(4)], 0],
+    ['several stages', [st(4, 3), st(3, 3), st(9, 1)], 2],
+    ['no columns', [], 0],
+  ])('%s', (_name, stage_counts, over) => {
+    expect(stagesOverWipLimit({ stage_counts })).toBe(over)
+  })
+
+  it('is 0 when the server sends no stage_counts', () => {
+    expect(stagesOverWipLimit({})).toBe(0)
+  })
+})
+
+describe('last activity (#471)', () => {
+  it('prefers last_activity_at and falls back to updated_at when it is missing or null', () => {
+    const updated_at = '2026-11-01T00:00:00Z'
+    expect(lastActivityAt({ updated_at, last_activity_at: '2026-12-01T00:00:00Z' })).toBe('2026-12-01T00:00:00Z')
+    expect(lastActivityAt({ updated_at, last_activity_at: null })).toBe(updated_at)
+    expect(lastActivityAt({ updated_at })).toBe(updated_at)
+  })
+
+  it('sorts by it, so the order matches the "Updated" times', () => {
+    const sorted = sortBoards([
+      board(1, { updated_at: '2026-11-09T00:00:00Z' }),
+      board(2, { updated_at: '2026-11-01T00:00:00Z', last_activity_at: '2026-12-01T00:00:00Z' }),
+    ])
+    expect(sorted.map((b) => b.id)).toEqual([2, 1])
   })
 })

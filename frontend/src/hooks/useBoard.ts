@@ -382,7 +382,8 @@ interface FetchTouches {
  * board, or no writes during the fetch: the snapshot is returned unchanged.
  * An equal-version change the snapshot predates (a comment, attachment,
  * checklist or relation) still reverts until the next event for that card;
- * telling those apart needs an event cursor on `/full/` (#2089).
+ * telling those apart would need the merge to compare `event_cursor` (#2089),
+ * which only the first open's replay uses.
  *
  * The rest of the board (#2130) is handled differently: every non-card write
  * applied during the fetch is replayed, in order, over the snapshot. This is
@@ -892,6 +893,9 @@ export function useBoard() {
         // Keep the previous count: it can only overstate, the safe direction.
       });
   }, [boardId]);
+
+  // A truthy `known` asks even when the count on screen is 0, which may itself be the stale value (#2089).
+  const recountArchivedCards = useCallback(() => refreshArchivedCount(1), [refreshArchivedCount]);
 
   const load = useCallback(() => {
     // #2749: arriving from a child board preview, paint its already-fetched read at once; the real read below
@@ -1842,5 +1846,5 @@ export function useBoard() {
     }
   }, [boardId, load, writeBoard]);
 
-  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
+  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, ...({ recountArchivedCards } as { recountArchivedCards?: () => void }), moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
 }

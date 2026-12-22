@@ -22,6 +22,8 @@ export interface BoardContextType {
    * unknown and resyncs.
    */
   getLastFullFetchAt?: () => number | null;
+  /** Re-reads the archived-card count, even when the one on screen is 0 (#2089). */
+  recountArchivedCards?: () => void;
   /** `gatesPassed` (#1102): the target sub-column of a gated stage; omitted = server default. */
   moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome>;
   forceMoveCard: (reason?: string) => Promise<MoveOutcome | void>;

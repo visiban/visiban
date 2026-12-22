@@ -49,10 +49,23 @@ vi.mock('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
   useNavigate: () => vi.fn(),
 }))
+const { getBoardEvents } = vi.hoisted(() => ({ getBoardEvents: vi.fn() }))
 vi.mock('../api/boards', () => ({
+  getBoardEvents,
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
+const { rollupKeys, listComputedValues } = vi.hoisted(() => ({ rollupKeys: [] as number[], listComputedValues: vi.fn((): Promise<never[]> => Promise.resolve([])) }))
+vi.mock('../api/computedValues', () => ({ listComputedValues }))
+vi.mock('../hooks/useChildrenLaneCounts', () => {
+  const counts = new Map<number, number>()
+  const lanes: never[] = []
+  return {
+    useChildrenLaneRollups: (_b: number, _e: boolean, _l: number | null, key = 0) => { rollupKeys.push(key); return lanes },
+    useChildrenLaneCounts: () => counts,
+    useChildrenLaneCountsFrom: () => counts,
+  }
+})
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
@@ -357,5 +370,100 @@ describe('BoardView first-open resync (#1968)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('BoardView first-open replay (#2089)', () => {
+  beforeEach(() => {
+    sockets = []
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    getBoardEvents.mockReset()
+    listComputedValues.mockClear()
+    rollupKeys.length = 0
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  async function openWith(event_cursor: number | null) {
+    // An old fetch time: the 1-second rule would re-read, so a quiet board proves the cursor decided.
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    ctx.board = { ...ctx.board!, event_cursor }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    return ctx
+  }
+
+  it('applies an event the socket missed, without re-reading the board', async () => {
+    const card = { id: 5, uid: 'c5', title: 'Changed in the gap' }
+    getBoardEvents.mockResolvedValue({ results: [{ id: 41, event: 'card.updated', data: card }], next_cursor: null, held_back: false })
+    const ctx = await openWith(40)
+    expect(getBoardEvents.mock.calls[0].slice(0, 2)).toEqual([ctx.board!.id, { after: 40, limit: 100 }])
+    expect(ctx.updateCard).toHaveBeenCalledWith(card)
+    expect(ctx.silentReload).not.toHaveBeenCalled()
+  })
+
+  // Sibling-count `card.parent_changed` frames have no feed row, so a replay cannot return them.
+  it('re-reads instead of replaying on a slow first open when a card has a parent', async () => {
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    const child = { id: 5, uid: 'c5', title: 'Child', column: 10, swimlane: 20, position: 0, labels: [], parent: { id: 9 } }
+    ctx.board = { ...ctx.board!, event_cursor: 40, cards: [child as unknown as BoardFull['cards'][number]] }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    expect(getBoardEvents).not.toHaveBeenCalled()
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('replays on a prompt first open even when a card has a parent', async () => {
+    getBoardEvents.mockResolvedValue({ results: [], next_cursor: null, held_back: false })
+    const ctx = makeContext({ getLastFullFetchAt: () => Date.now() })
+    const child = { id: 5, uid: 'c5', title: 'Child', column: 10, swimlane: 20, position: 0, labels: [], parent: { id: 9 } }
+    ctx.board = { ...ctx.board!, event_cursor: 40, cards: [child as unknown as BoardFull['cards'][number]] }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { sockets[0].onopen?.() })
+    expect(getBoardEvents).toHaveBeenCalledTimes(1)
+    expect(ctx.silentReload).not.toHaveBeenCalled()
+  })
+
+  it('re-reads once when the server gave no safe cursor', async () => {
+    const ctx = await openWith(null)
+    expect(getBoardEvents).not.toHaveBeenCalled()
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes what /full/ does not carry when the replay falls back to a re-read', async () => {
+    const ctx = makeContext({ getLastFullFetchAt: () => 0 })
+    ctx.board = { ...ctx.board!, event_cursor: null, cards_can_have_children: true }
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    expect(listComputedValues).toHaveBeenCalledTimes(1)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await act(async () => { sockets[0].onopen?.() })
+      act(() => { vi.advanceTimersByTime(1000) })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(listComputedValues).toHaveBeenCalledTimes(2)
+    expect(rollupKeys.at(-1)).toBe(1)
+  })
+
+  it('re-reads once when the socket reconnects during the replay', async () => {
+    getBoardEvents.mockReturnValue(new Promise(() => {}))
+    const ctx = await openWith(40)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      act(() => { sockets[0].onclose?.({ code: 1006 }) })
+      act(() => { vi.advanceTimersByTime(3000) })
+      act(() => { sockets[1].onopen?.() })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
   })
 })
