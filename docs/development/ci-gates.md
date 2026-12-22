@@ -166,13 +166,13 @@ Some scripts can't build a synthetic known-bad input cheaply, most often a live 
 | `scripts/check-latest-tag-stability.sh` | `latest-tag-stability-check` (release tags, `needs: [backend-manifest, frontend-manifest]`) | Fails the tag pipeline if a `:latest` image is not the newest stable release. |
 | `scripts/check-rbac-coverage.py` | `rbac-coverage` | A 50-case self-test over a synthetic view tree. |
 | `scripts/check-api-compat.py` | `api-compat-check` | Diffs the OpenAPI schema and the env var names `settings.py` reads against the last GA baseline, v1.2.0 since #2101 (#1667). |
-| `scripts/security-deferred-verdict.sh` | `security-deferred-verdict-selftest` (member of `lint-selftests-alpine`) | Accepted-risk verdict for `security::deferred` issues.
+| `scripts/security-deferred-verdict.sh` | `security-deferred-verdict-selftest` (member of `lint-selftests-alpine`) | Accepted-risk verdict for `security::deferred` issues. |
 | `scripts/check-security-deferred.sh` | `security-deferred-verdict-selftest` (member of `lint-selftests-alpine`) | The single query-and-loop implementation behind `/pre-release` Step 1.5 and `scripts/release.sh`: lists every open `security::deferred` issue in **any** milestone and runs the verdict script on each (#1520). |
 | `scripts/check-broadcast-deferral.py` | `broadcast-deferral` | 9-case self-test: a write that broadcasts nothing, a broadcast outside `on_commit`, a commit hook holding an ORM instance, an emit in a loop, and a stale entry in each recorded-exception table. |
 | `scripts/check-release-images.sh` | `check-release-images` (scheduled pipelines only) | A 19-check self-test guards released images (#1074). |
 | `scripts/check-release-attestations.sh` | `check-release-attestations` (Nightly schedule only: `CVE_SCAN=true`); its `--self-test` also runs on MRs via `check-release-attestations-selftest` (member of `lint-selftests-alpine`) (MRs touching the script, `docs/administration/image-verification.md` or `.gitlab-ci.yml`; also `main`) | #1542: checks that released images keep their cosign tags. |
 | `scripts/check-chart-registry.sh` | `check-chart-registry` (scheduled pipelines, except the Sonar nightly); `--self-test` also runs on MRs via `check-chart-registry-selftest` (member of `lint-selftests-alpine`); `--candidate` runs inside `helm-publish` before `helm push` | #1155: checks the chart registry for a plain version that outranks pre-releases. |
-| `scripts/docker-push-retry.sh` | sourced in the `script:` of `backend-docker-push-arm64` / `frontend-docker-push-arm64`; self-test runs in `arm64-runner-preflight` (release tags) | Bounded retry around `docker push` for the persistent arm64 shell runner (#1205, ported from TruePPM).
+| `scripts/docker-push-retry.sh` | sourced in the `script:` of `backend-docker-push-arm64` / `frontend-docker-push-arm64`; self-test runs in `arm64-runner-preflight` (release tags) | Bounded retry around `docker push` for the persistent arm64 shell runner (#1205, ported from TruePPM). |
 | `scripts/attest-image-sbom.sh` | `backend-image-attest` / `frontend-image-attest` (release tags, after `*-manifest`), `image-attest-backfill` (manual, `main`), and `image-attest-selftest` (member of `lint-selftests-alpine`) (MRs touching the script, `docs/administration/image-verification.md` or `.gitlab-ci.yml`; also `main`) | Signs each released image and attests its SBOM (#1153). |
 | `scripts/check-pipeline-schedules.sh` | `schedule-config-check` (scheduled pipelines only) | #1213: `nightly-load-test`'s GitLab pipeline schedule was never configured, and nothing asserted it existed — same failure shape as `check-release-images`. |
 | `scripts/check_mutation_score.py` | `mutation-score-selftest` (member of `lint-selftests-python`) (MRs touching the script, the CI file or any `backend/**/*.py`; also main) and `backend-mutation-report` (the Weekly mutation testing schedule only, with `MUTATION_TEST=true`) | #1384: exports, merges and judges the mutmut results. |
@@ -324,6 +324,7 @@ Some scripts can't build a synthetic known-bad input cheaply, most often a live 
     - **Red means**, in the scheduled mode: a missing image (exit 1) should first be confirmed and republished if possible, and only otherwise the named chart version deleted from GHCR (the failure message prints the web UI and API steps; a pipeline cannot do it, it needs package admin rights on GitHub).
     - Exit 2 means the registry could not be read and nothing should be deleted.
 - **`scripts/docker-push-retry.sh`:**
+    - That runner's daemon can hit a transient cross-repo blob-mount failure a fresh kaniko container never sees.
     - 3-case self-test with a stubbed `docker` (the stub hook is honored only under `--self-test`, never from a CI variable): succeeds on a later attempt, gives up after exactly the max, and never re-pushes a clean push.
     - Needs no daemon, so it runs on the preflight's plain alpine image.
 - **`scripts/attest-image-sbom.sh`:**
@@ -415,7 +416,6 @@ Some scripts can't build a synthetic known-bad input cheaply, most often a live 
 - **`scripts/check-security-deferred.sh`:**
     - Same job; also triggers on this path and `scripts/release.sh`, and also triggers on `scripts/tests/release.test.sh`.
     - The job runs `scripts/tests/release.test.sh`, which includes `release.sh --self-test`, the end-to-end rollback cases, and end-to-end runs through the merge and tag steps against a stubbed `glab` and a local bare origin ([#1822](https://gitlab.com/visiban/visiban/-/issues/1822); the `exit 1` guards at the merge and merge-commit call sites, redundant under errexit, are pinned by `--self-test`'s wiring check), now that release.sh's in-place edits are portable across BSD, GNU and busybox sed, [#1539](https://gitlab.com/visiban/visiban/-/issues/1539).
-- **`scripts/docker-push-retry.sh`:** That runner's daemon can hit a transient cross-repo blob-mount failure a fresh kaniko container never sees.
 
 `scripts/assemble-changelog.sh` is not a gate, but its `--self-test` runs in
 `security-deferred-verdict-selftest` (member of `lint-selftests-alpine`), next to
