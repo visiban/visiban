@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { filledAlert, filledAlerts } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import { getSampleBoardFile, listSampleBoards } from '../api/boards'
@@ -157,11 +158,11 @@ describe('ImportBoardModal — Dates for a chosen file (#1949)', () => {
     await upload(user, anchored())
     await user.click(await screen.findByRole('button', { name: 'Adjust dates' }))
     const input = screen.getByLabelText('Date the board around')
-    expect(screen.getByRole('alert')).toHaveTextContent('')
+    expect(filledAlerts()).toHaveLength(0)
     expect(input).not.toHaveAttribute('aria-invalid')
     fireEvent.change(input, { target: { value: '2999-01-01' } })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick today or an earlier day.')
+    expect(filledAlert()).toHaveTextContent('Pick today or an earlier day.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription('Pick today or an earlier day.')
     // The hint does not claim the refused day.
@@ -171,7 +172,7 @@ describe('ImportBoardModal — Dates for a chosen file (#1949)', () => {
     expect(input).toHaveFocus()
 
     fireEvent.change(input, { target: { value: '2026-06-01' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('')
+    expect(filledAlerts()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(onImport).toHaveBeenCalled())
     expect(onImport.mock.calls[0][2]).toEqual({ shift_dates_to: '2026-06-01' })

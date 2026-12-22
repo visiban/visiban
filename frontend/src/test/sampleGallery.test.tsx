@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import { getSampleBoardFile, listSampleBoards } from '../api/boards'
 import type { ImportOptions, SampleBoardSummary } from '../types'
-import { findFilledAlert } from './findAlert'
+import { filledAlerts, findFilledAlert } from './findAlert'
 
 // ImportBoardModal reads the server's import limit (#3166); the default is fine here.
 vi.mock('../api/auth', () => ({ getSiteConfig: vi.fn().mockResolvedValue({}) }))
@@ -411,7 +411,7 @@ describe('SampleGallery — errors', () => {
 
     const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Couldn’t load this sample.')
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(filledAlerts()).toHaveLength(1)
     const retry = screen.getByRole('button', { name: /Try again, Sales Overlay sample/ })
     expect(retry).toHaveTextContent('Try again')
     await waitFor(() => expect(retry).toHaveFocus())
@@ -423,7 +423,7 @@ describe('SampleGallery — errors', () => {
     // Try again succeeds and opens the next step.
     await user.click(retry)
     await screen.findByText(/From sample:/)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(filledAlerts()).toHaveLength(0)
   })
 
   it('a sample failure does not surface as an import error', async () => {

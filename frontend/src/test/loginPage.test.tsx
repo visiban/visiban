@@ -14,7 +14,7 @@ vi.mock('../api/auth', () => ({
 }))
 
 import { login, register, getCurrentUser, getAuthProviders, getSiteConfig } from '../api/auth'
-import { findFilledAlert } from './findAlert'
+import { filledAlert, findFilledAlert } from './findAlert'
 
 const mockLogin = login as ReturnType<typeof vi.fn>
 const mockRegister = register as ReturnType<typeof vi.fn>
@@ -193,7 +193,7 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'password1234')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(detail))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent(detail))
     expect(sessionStorage.getItem('invite_token')).toBeNull()
     expect(screen.getByText('An invite link is required to create an account.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
