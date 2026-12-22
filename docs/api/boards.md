@@ -272,7 +272,7 @@ See [Change Feed](events.md) for the full contract, retention, and the reconnect
 }
 ```
 
-A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` (`manual` for a person's set or confirm, `computed` for an auto health change, which has no user) and `reason` (why a computed change happened, e.g. `"Auto: 1 lane off track (Acme)"`; `null` on manual rows). `has_more` is `true` when older changes exist; they are kept (they are deleted only with the board) but this endpoint does not page past the 20 most recent. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
+A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` (`manual` for a person's set or confirm, `computed` for an auto health change, which has no user) and `reason` (why a computed change happened, e.g. `"Auto: 1 lane off track (Acme)"`; `null` on manual rows). `has_more` is `true` when older changes exist; they are kept (they are deleted only with the board) and `offset` pages back to them. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 
 ### `POST /api/v1/boards/{id}/star/`
 Star (favorite) a board. Takes no body. Returns `200 OK` with the updated board object, whether or not it was already starred.
