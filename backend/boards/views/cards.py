@@ -47,6 +47,7 @@ from ..services.notifications import (
 )
 from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
+from ..services.stage_history import stage_history
 from ..rich_text import comment_body_errors
 from ..utils import extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
 from ..models import (
@@ -62,7 +63,7 @@ from ..serializers import (
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
     CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
     CardRelationCreateSerializer, CardRelationSerializer,
-    CardExtensionSectionListSerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
+    CardExtensionSectionListSerializer, CardStageHistorySerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
     ParentCandidateSerializer,
     CardChildrenReadSerializer, ChildBoardOptionsSerializer,
     CARD_CHILDREN_ROLLUP_CONTEXT_KEY,
@@ -1896,6 +1897,36 @@ class CardViewSet(viewsets.ModelViewSet):
             request, movements,
             lambda rows: CardMovementSerializer(rows, many=True, context={"request": request}).data,
         )
+
+    @extend_schema(
+        summary="List a card's stays in each stage",
+        description=(
+            "Since 1.3. Every stay of the card in a column, oldest first, split where its "
+            "swimlane changed, plus the times it was manually blocked. The card is in the last "
+            "segment now when that one's `left_at` is null; an archived card's last stay ends "
+            "when it was archived. `measured` is false when the history does not say how long "
+            "the stay was, and `left_at` can then be null on an earlier segment too. `restored` "
+            "is true where a recorded restore from the archive started the stay."
+        ),
+        responses={
+            200: CardStageHistorySerializer,
+            422: OpenApiResponse(
+                description="The card has more movements than `ANALYTICS_MAX_MOVEMENTS` (`analytics_too_large`).",
+            ),
+            503: OpenApiResponse(
+                description=(
+                    "The request ran past the server's time limit (`ANALYTICS_MAX_SECONDS`; "
+                    "`code: analytics_timeout`, no `Retry-After`)."
+                ),
+            ),
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="stage-history")
+    def stage_history(self, request, board_pk=None, pk=None):
+        """Return the card's stays per stage and its blocked spans (#1388). Same access as ``movements``."""
+        board = self._board()
+        card = get_object_or_404(Card, pk=pk, board=board)
+        return Response(CardStageHistorySerializer(stage_history(board, card)).data)
 
     @extend_schema(
         summary="List field-change activity for a card",

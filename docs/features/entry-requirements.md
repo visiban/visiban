@@ -201,10 +201,6 @@ Warn is announced after a move, including a move forced past a WIP limit.
 Creating or restoring a card into a Warn column records the unmet list on the
 movement and returns `entry_unmet`, but shows no toast yet.
 
-Two aids are not built yet: a save-time confirm of how many cards would be
-blocked, and a footer showing how many cards don't meet the requirements
-today. They are tracked in #2649.
-
 Deleting a field set, saving a set so a field leaves a lane-limited set, or
 changing a set's scope from swimlanes to all lists the requirements that would then apply in every swimlane before it goes
 ahead.

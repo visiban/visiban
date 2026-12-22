@@ -1,12 +1,12 @@
-"""Cross-board card links on MCP and export: none in v1 (#2383, Rule 10).
+"""Cross-board card links on MCP and export: none, but for a group export (#2383, Rule 10).
 
 ``docs/development/security-invariants.md`` Rule 10: a second transport is no
 broader than REST for the same role. A parent's children cross an
 authorization boundary, so REST computes them per viewer in exactly one place
-(``boards/services/card_links.py`` ``children_for_viewer``). In v1 links are
-absent from MCP and export, and are not imported (Rule 5). These tests pin
-that from both sides, so a later change that gives either transport a
-"children" of its own fails here instead of shipping:
+(``boards/services/card_links.py`` ``children_for_viewer``). Links are absent
+from MCP and from every single-board export, and a board import creates none
+(Rule 5). These tests pin that from both sides, so a later change that gives
+either transport a "children" of its own fails here instead of shipping:
 
 * no key in the output names a parent or child link, and
 * the transport issues no query against the link table (a transport that
@@ -16,6 +16,10 @@ that from both sides, so a later change that gives either transport a
   and the child's own release time, keyed on the card, never a parent id.
 
 Importing an export that carries link-shaped keys creates no link.
+
+A group export (#2972, ADR 0020) is the one export with links. It is held to
+REST instead: ``GroupBundleLinkParityTests`` asserts its links are exactly the
+pairs ``children_for_viewer`` gives the same user, per role.
 """
 
 import csv
@@ -28,10 +32,14 @@ from django.conf import settings
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from boards.models import Board, Card, CardParentLink, CardParentUnlink
+from boards.permissions import get_board_roles
+from boards.services.card_links import children_for_viewer
 from boards.tests.test_card_parent_links import _LinkFixture
+from groups.models import Group, GroupMembership
 
 LINK_TABLE = CardParentLink._meta.db_table
 # #2447: the unlinked-pair table is read only by the link write and the Link
@@ -169,6 +177,66 @@ class ExportLinkParityTests(_LinkedBoards, TestCase):
             list(CardParentUnlink.objects.values_list("parent_id", "child_id")),
             [(self.parent.pk, self.former_child.pk)],
         )
+
+
+class GroupBundleLinkParityTests(_LinkedBoards, TestCase):
+    """A group export's links are the pairs REST shows the same user (Rule 10)."""
+
+    def setUp(self):
+        self._setup_linked()
+        self.group = Group.objects.create(name="Linked", owner=self.owner)
+        GroupMembership.objects.create(group=self.group, user=self.owner, role="admin")
+        Board.objects.filter(pk__in=(self.pboard.pk, self.cboard.pk)).update(group=self.group)
+        archived = Card.objects.create(
+            board=self.cboard, column=self.col_c, swimlane=self.lane_c, title="Archived child", position=2,
+            archived_at=timezone.now(),
+        )
+        CardParentLink.objects.create(parent=self.parent, child=archived)
+
+    def _bundle_pairs(self, user):
+        data = json.loads(self._client(user).get(f"/api/v1/groups/{self.group.pk}/export/").content)
+        # Titles are unique in this fixture, so an index pair maps back to a card.
+        cards = {c.title: c.pk for c in Card.objects.all()}
+
+        def pk(ref):
+            return cards[data["boards"][ref[0]]["cards"][ref[1]]["title"]]
+
+        return {(pk(link["parent"]), pk(link["child"])) for link in data["links"]}
+
+    def _rest_pairs(self, user):
+        roles = get_board_roles(user, Board.objects.filter(group=self.group))
+        return {
+            (parent.pk, row["id"])
+            for parent in Card.objects.filter(board__group=self.group).select_related("board")
+            if roles[parent.board_id] is not None
+            for row in children_for_viewer(parent, user, limit=100).get("results", ())
+        }
+
+    def _group_user(self, name, role, **board_roles):
+        user = self._user(name, **board_roles)
+        GroupMembership.objects.create(group=self.group, user=user, role=role)
+        return user
+
+    def test_links_equal_the_rest_children_per_role(self):
+        users = [self.owner] + [self._group_user(f"cpl_{role}", role) for role in ("viewer", "member", "admin")]
+        for user in users:
+            with self.subTest(user.username):
+                pairs = self._bundle_pairs(user)
+                self.assertEqual(len(pairs), 2)
+                self.assertEqual(pairs, self._rest_pairs(user))
+
+    def test_no_role_on_either_board_means_no_link(self):
+        # A stored role outside the enum is no access to that board.
+        for name, roles in (("cpl_np", {"parent_role": "bogus"}), ("cpl_nc", {"child_role": "bogus"})):
+            user = self._group_user(name, "member", **roles)
+            with self.subTest(name):
+                self.assertEqual(self._bundle_pairs(user), set())
+                self.assertEqual(self._rest_pairs(user), set())
+
+    def test_the_unlinked_pair_table_is_never_read(self):
+        with CaptureQueriesContext(connection) as ctx:
+            self._bundle_pairs(self.owner)
+        self.assertEqual([q["sql"] for q in ctx.captured_queries if UNLINK_TABLE in q["sql"]], [])
 
 
 class ShareLinkParityTests(_LinkedBoards, TestCase):

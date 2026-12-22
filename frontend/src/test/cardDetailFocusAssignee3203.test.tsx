@@ -6,8 +6,8 @@ import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 
 // #3203: a card flagged Needs reassignment opens with focus on the Assignee control.
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   blockCard: vi.fn(),
   unblockCard: vi.fn(),

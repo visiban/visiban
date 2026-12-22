@@ -351,6 +351,7 @@ test.describe('the onboarding tour stays inside the safe area (#3255)', () => {
       const url = new URL(route.request().url())
       if (url.pathname.includes('/timeline/')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) })
       if (url.pathname.endsWith(`/cards/${CARD.id}/`)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CARD) })
+      if (url.pathname.endsWith('/stage-history/')) return route.fallback()
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
     })
   }

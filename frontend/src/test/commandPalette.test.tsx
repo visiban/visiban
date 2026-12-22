@@ -6,10 +6,10 @@ import { useEscapeStack } from "../hooks/useEscapeStack";
 import type { Card, Column } from "../types";
 import { DEMO_CARD_FOOTER_NOTE } from "../constants/demoCopy";
 
-// listBoards is called on every open. Both mock boards are starred so they
+// listAllBoards is called on every open. Both mock boards are starred so they
 // appear in the palette's empty-query default view (starred-first ranking).
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() =>
+  listAllBoards: vi.fn(() =>
     Promise.resolve([
       { id: 1, name: "Q2 Roadmap", group_name: "Platform", uid: "b1", is_starred: true },
       { id: 2, name: "Login & Onboarding", group_name: "Auth", uid: "b2", is_starred: true },
@@ -186,8 +186,8 @@ describe("CommandPalette — starred-first ranking", () => {
   });
 
   it("pins starred boards above non-starred on empty query, alphabetically", async () => {
-    const { listBoards } = await import("../api/boards");
-    (listBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+    const { listAllBoards } = await import("../api/boards");
+    (listAllBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { id: 1, name: "Zeta Plans", group_name: null, uid: "b1", is_starred: true },
       { id: 2, name: "Alpha Roadmap", group_name: null, uid: "b2", is_starred: true },
       { id: 3, name: "Bravo Ideas", group_name: null, uid: "b3", is_starred: false },
@@ -209,8 +209,8 @@ describe("CommandPalette — starred-first ranking", () => {
   });
 
   it("ranks starred boards first under a non-empty query that matches multiple", async () => {
-    const { listBoards } = await import("../api/boards");
-    (listBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+    const { listAllBoards } = await import("../api/boards");
+    (listAllBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { id: 1, name: "Roadmap Alpha", group_name: null, uid: "b1", is_starred: false },
       { id: 2, name: "Roadmap Beta", group_name: null, uid: "b2", is_starred: true },
       { id: 3, name: "Roadmap Gamma", group_name: null, uid: "b3", is_starred: false },
@@ -235,14 +235,14 @@ describe("CommandPalette — starred-first ranking", () => {
     expect(boardLabels[2]).toContain("Roadmap Gamma");
   });
 
-  it("surfaces recent boards on empty query after starred, excluding stale ids not in listBoards()", async () => {
+  it("surfaces recent boards on empty query after starred, excluding stale ids not in listAllBoards()", async () => {
     // Pre-populate recents with one valid and one stale id (revoked access).
     localStorage.setItem("user:prefs:recent-boards:1", JSON.stringify([
       { id: 3, name: "Bravo Ideas" },
       { id: 99, name: "Revoked Board" },
     ]));
-    const { listBoards } = await import("../api/boards");
-    (listBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+    const { listAllBoards } = await import("../api/boards");
+    (listAllBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { id: 1, name: "Alpha Roadmap", group_name: null, uid: "b1", is_starred: true },
       { id: 3, name: "Bravo Ideas", group_name: null, uid: "b3", is_starred: false },
     ]);
@@ -265,8 +265,8 @@ describe("CommandPalette — starred-first ranking", () => {
   it("does not show another user's or the legacy unscoped recents (#1955)", async () => {
     localStorage.setItem("user:prefs:recent-boards:2", JSON.stringify([{ id: 3, name: "Bravo Ideas" }]));
     localStorage.setItem("user:prefs:recent-boards", JSON.stringify([{ id: 3, name: "Bravo Ideas" }]));
-    const { listBoards } = await import("../api/boards");
-    (listBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+    const { listAllBoards } = await import("../api/boards");
+    (listAllBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { id: 1, name: "Alpha Roadmap", group_name: null, uid: "b1", is_starred: true },
       { id: 3, name: "Bravo Ideas", group_name: null, uid: "b3", is_starred: false },
     ]);

@@ -333,7 +333,8 @@ STUB
     printf '%s\n' 'docker pull ghcr.io/visiban/visiban/backend:v0.0.1' \
       'docker pull ghcr.io/visiban/visiban/frontend:v0.0.1' > README.md
     echo 'APP_VERSION=v0.0.1' > docs/getting-started/installation.md
-    printf '%s\n' '--set backend.image.tag=v0.0.1' '--set frontend.image.tag=v0.0.1' \
+    # Like the real page, no image tag pins (#3387): release.sh must not require any.
+    echo 'helm install visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERSION"' \
       > docs/getting-started/kubernetes.md
     printf '%s\n' '!!! note "Latest release"' '    **0.0.1** is the current stable release.' > docs/index.md
     printf '%s\n' 'backend:' '  image:' '    repository: ghcr.io/visiban/visiban/backend' '    tag: "v0.0.1"' \

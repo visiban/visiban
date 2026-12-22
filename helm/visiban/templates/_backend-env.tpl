@@ -243,6 +243,13 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: FORCE_INSECURE_COOKIES
   value: "true"
 {{- end }}
+{{- /* SECURE_HSTS_SECONDS (#3347). null, or no key (`--reuse-values`), renders
+  nothing, so the backend default applies. kindIs, not `with`: 0 (no header) is a
+  real value. int64 before quote, or 31536000 renders as 3.1536e+07. */}}
+{{- if not (kindIs "invalid" $ctx.Values.backend.settings.secureHstsSeconds) }}
+- name: SECURE_HSTS_SECONDS
+  value: {{ $ctx.Values.backend.settings.secureHstsSeconds | int64 | quote }}
+{{- end }}
 {{- /* Optional feature flags (#1835). Rendered only when true: the backend
   defaults both to off, so the default render stays byte-identical. */}}
 {{- if $ctx.Values.backend.settings.mcpServerEnabled }}

@@ -45,7 +45,7 @@ Visiban has been deployed!
 5. Media uploads are stored on a {{ .Values.backend.mediaPersistence.size }} PVC
    ({{ include "visiban.fullname" . }}-media). Only the backend pod mounts this
    volume; attachment downloads are streamed through Django, so a ReadWriteOnce
-   storage class is fine for a single-replica backend. For HA (backendReplicaCount > 1)
+   storage class is fine for a single-replica backend. For HA (more than one backend replica)
    use a ReadWriteMany (RWX) storage class.
 {{- end }}
 
@@ -91,6 +91,25 @@ WARNING: Placeholder values still in use:
   OAuth redirects, CSRF, and CORS will misbehave. Set them to your real domain.
 {{- end }}
 
+{{- if and (include "visiban.valkeyEnabled" .) (not (include "visiban.valkeyAuthEnabled" .)) }}
+{{- if .Values.networkPolicy.enabled }}
+
+NOTE: The bundled Valkey has no password (valkey.auth.enabled=false). Only the
+  NetworkPolicy protects it, and only if your cluster's CNI enforces
+  NetworkPolicy. Set a password as well; see "Valkey password" in
+  docs/administration/helm-operations.md.
+{{- else }}
+
+WARNING: The bundled Valkey is unprotected: valkey.auth.enabled=false and
+  networkPolicy.enabled=false. Any pod in this cluster that can reach it puts
+  the whole backend at risk, with its database and secrets, not just cached
+  data. Turn on at least one, and both on a shared cluster:
+    --set valkey.auth.enabled=true --set valkey.auth.existingSecret=<your-secret>
+    --set networkPolicy.enabled=true   (needs a CNI that enforces NetworkPolicy)
+  See "Valkey password" in docs/administration/helm-operations.md.
+{{- end }}
+{{- end }}
+
 {{- $unsafeHosts := include "visiban.unsafeAllowedHosts" . }}
 {{- if and $unsafeHosts .Values.backend.settings.allowUnsafeHosts }}
 
@@ -102,12 +121,27 @@ WARNING: backend.settings.allowedHosts contains {{ $unsafeHosts }}
   allowUnsafeHosts once you no longer need it. See docs/administration/upgrade/1.2.md.
 {{- end }}
 
-{{- if and (gt (int .Values.backendReplicaCount) 1) (has "ReadWriteOnce" .Values.backend.mediaPersistence.accessModes) }}
+{{- /* The HPA owns the count while enabled, so backendReplicaCount alone misses it (#1466). */}}
+{{- $hpa := .Values.backendAutoscaling | default dict }}
+{{- $multiReplica := gt (int .Values.backendReplicaCount) 1 }}
+{{- if $hpa.enabled }}
+{{- $multiReplica = gt (int ($hpa.maxReplicas | default 5)) 1 }}
+{{- end }}
+{{- if and $multiReplica .Values.backend.mediaPersistence.enabled (has "ReadWriteOnce" .Values.backend.mediaPersistence.accessModes) }}
 
-WARNING: backendReplicaCount > 1 with mediaPersistence.accessModes = [ReadWriteOnce].
+WARNING: more than one backend replica (backendReplicaCount or backendAutoscaling)
+  with mediaPersistence.accessModes = [ReadWriteOnce].
   RWO PVCs cannot be mounted by pods on different nodes. Either set
   mediaPersistence.accessModes to [ReadWriteMany] (with a storage class that
   supports it) or constrain backend pods to one node via affinity.
+{{- end }}
+
+{{- if and $multiReplica (not .Values.backend.mediaPersistence.enabled) }}
+
+WARNING: more than one backend replica (backendReplicaCount or backendAutoscaling)
+  with mediaPersistence.enabled=false. Each pod keeps its own uploads, which the
+  other replicas cannot see and which are lost when the pod is removed. Enable
+  mediaPersistence with a ReadWriteMany storage class.
 {{- end }}
 
 {{- if and (eq .Values.backend.email.backend "console") (not .Values.backend.email.host) }}

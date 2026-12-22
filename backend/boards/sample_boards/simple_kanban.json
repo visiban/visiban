@@ -504,7 +504,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "On-call",
@@ -520,7 +525,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Runbook",
@@ -536,7 +546,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Cost center",
@@ -552,7 +567,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     }
   ],
   "field_sets": [],

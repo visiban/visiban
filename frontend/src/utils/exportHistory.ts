@@ -7,9 +7,11 @@ export function isMovementsExport(exportFormat: string): boolean {
 
 /**
  * Friendly label for an export-history row. The API value is unchanged
- * (`csv`, `json`, `movements_csv`); only the display differs.
+ * (`csv`, `json`, `movements_csv`, `group`); only the display differs. `group`
+ * is the board's row in a group export (#2972), not a file format.
  */
 export function formatExportFormatLabel(exportFormat: string): string {
+  if (exportFormat === "group") return "Group export";
   if (isMovementsExport(exportFormat)) {
     const fmt = exportFormat.slice(MOVEMENTS_PREFIX.length);
     if (fmt) return `Movements (${fmt.toUpperCase()})`;

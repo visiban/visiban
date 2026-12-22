@@ -320,6 +320,9 @@ Two consequences worth knowing:
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
   `site_admin` readers only, with no self-row exception, matching the WebSocket
   consumer (#1677). An unknown reader role strips it.
+- On `swimlane_custom_field.created`, `.updated`, `.reordered` and `.bulk_updated` rows,
+  the five `threshold_*` keys of a field that is admin-only now (or deleted)
+  read as off for every reader below admin; admins keep them (#2217).
 - `custom_field_values` on `swimlane.created`, `swimlane.updated` and
   `swimlane.reordered` rows is re-filtered on every read against the board's
   **current** swimlane field definitions (#1677). A stored row keeps the values
@@ -368,7 +371,7 @@ python manage.py prune_board_events --days 7
 Schedule it nightly. Both deployment paths ship an opt-in scheduler. On the Compose `scheduler` profile this job runs by default at `03:00` UTC (since 1.3); set `SCHEDULE_PRUNE_BOARD_EVENTS=off` to disable it. In Helm it is **off** until you set `scheduledJobs.pruneBoardEvents.enabled=true`. Host cron also works:
 
 ```
-0 3 * * * docker compose run --rm backend python manage.py prune_board_events
+0 3 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py prune_board_events
 ```
 
 See [Scheduled Jobs](../administration/scheduled-jobs.md).

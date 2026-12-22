@@ -6,7 +6,7 @@ import { useState } from 'react'
 // once. Nothing refetches on its own (analytics requests are admission-limited).
 
 vi.mock('../api/boards', () => ({ getBoardSummary: vi.fn(), getBoardAnalytics: vi.fn() }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/cards', () => ({ getCardStageHistory: vi.fn(() => Promise.resolve({ segments: [], blocked_spans: [] })) }))
 vi.mock('../api/flowMetrics', async () => ({
   ...(await import('./flowMetricsStubs')).flowMetricsStub(),
   getFlowSwimlanes: vi.fn(),

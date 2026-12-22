@@ -114,7 +114,7 @@ Changes to the toggles in General (registration mode, file uploads, and maintena
 
 ## Users section
 
-Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. *(1.3+)* The **All**, **Active**, **Inactive**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a select instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
+Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. *(1.3+)* The **All**, **Active**, **Inactive**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a dropdown instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
 
 ### Last sign-in and activity
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -379,7 +379,7 @@ python manage.py ensure_site_admin
 For Docker:
 
 ```bash
-docker compose run --rm backend python manage.py set_site_admin <username>
+docker compose -f docker-compose.prod.yml run --rm backend python manage.py set_site_admin <username>
 ```
 
 See [Site Admins](site-admins.md) for first-boot setup and registration mode details.

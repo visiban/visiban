@@ -286,7 +286,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
   // #2211: the lane's default team is the first row behind "+N"; it is not on the band itself.
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
-  const cardsByColumn = useMemo(() => groupLaneCardsByColumn(cards), [cards]);
+  const prevByColumn = useRef<ReturnType<typeof groupLaneCardsByColumn>>(undefined);
+  const cardsByColumn = useMemo(() => (prevByColumn.current = groupLaneCardsByColumn(cards, prevByColumn.current)), [cards]);
   const teamNames = useMemo(() => teamRowNames(swimlane, members), [swimlane, members]);
   const teamRows = teamNames.length > 0 ? 1 : 0;
   // #2662: N is the Band fields that did not fit + Details + Hidden; the default-team row is behind
@@ -463,6 +464,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
+      userTimezone={userTimezone}
       // #2940: inline on the one-line band; a long value truncates, and hovering, tabbing to or tapping it
       // shows the full text (BandFieldReveal, #2943).
       singleLine
@@ -834,7 +836,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               </div>
             )}
             {/* The aligned field grid (#2354). */}
-            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
+            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
           </div>
         )}
 
@@ -1055,6 +1057,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           onClose={() => setEditing(false)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
           userDateFormat={userDateFormat}
+          userTimezone={userTimezone}
         />
       )}
     </>

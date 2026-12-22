@@ -271,18 +271,23 @@ constraint to it, which is a catalog-only operation:
 ```python
 from django.db import migrations, models
 
-SQL_FORWARD = """
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS card_board_slug_uniq
-    ON cards (board_id, slug);
-ALTER TABLE cards
-    ADD CONSTRAINT card_board_slug_uniq UNIQUE USING INDEX card_board_slug_uniq;
-"""
+# One statement per execute() call. Sent together they share an implicit
+# transaction, where CREATE INDEX CONCURRENTLY fails.
+# The DROP clears the INVALID index a failed build leaves behind, which
+# IF NOT EXISTS would silently keep.
+SQL_FORWARD = [
+    "DROP INDEX CONCURRENTLY IF EXISTS card_board_slug_uniq;",
+    "CREATE UNIQUE INDEX CONCURRENTLY card_board_slug_uniq ON cards (board_id, slug);",
+    "ALTER TABLE cards ADD CONSTRAINT card_board_slug_uniq "
+    "UNIQUE USING INDEX card_board_slug_uniq;",
+]
 
 
 def forward(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
-    schema_editor.execute(SQL_FORWARD)
+    for statement in SQL_FORWARD:
+        schema_editor.execute(statement)
 
 
 def backward(apps, schema_editor):
@@ -320,9 +325,8 @@ for its GIN indexes; read it for a worked example already in the tree.
 When the uniqueness only has to hold for non-null values, a *partial* `UniqueConstraint`
 (`condition=Q(col__isnull=False)`) is simpler: Django implements it as a unique index on
 every backend, so the `ALTER TABLE ... ADD CONSTRAINT ... USING INDEX` step drops out.
-`boards/0089_board_share_token_hash_uniq` is the worked example. It drops a leftover
-index of the same name before the build, because a failed `CREATE INDEX CONCURRENTLY` leaves
-an `INVALID` index that `IF NOT EXISTS` would skip. On SQLite it calls
+`boards/0089_board_share_token_hash_uniq` is the worked example. Like the recipe above, it drops a
+leftover index of the same name before the build. On SQLite it calls
 `schema_editor.add_constraint` / `remove_constraint`, so test databases there enforce the
 constraint and can still migrate backward.
 

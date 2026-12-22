@@ -272,10 +272,8 @@ describe('ColumnHeader — collapsed commitment column (#2931)', () => {
     expect(onToggleCollapse).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(btn).toHaveFocus()
-    // Keyboard order: Expand, the admin drag handle (the dot), then the glyph.
+    // Keyboard order: Expand, then the glyph (the drag dot is not a tab stop, #3379).
     act(() => expand.focus())
-    await user.tab()
-    expect(screen.getByTitle('Drag to reorder')).toHaveFocus()
     await user.tab()
     expect(btn).toHaveFocus()
     await user.click(expand)

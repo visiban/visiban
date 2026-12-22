@@ -31,6 +31,7 @@
  *   Integrations     tokens.personal, mcp (Access tokens), webhooks (service notice), webhooks.setup
  *   Issue Board Lens lens                     features/issue-board-lens#using-the-lens   (lens banner)
  *   Import           board.import, import.trello, import.samples
+ *   Group export     groups.export            features/export-import#export-a-group-of-boards (export dialog, import dialog in group mode)
  *   Saved filters    saved-filters            features/saved-filters#saving-a-filter     (saved filters panel)
  *   Shortcuts        shortcuts                features/keyboard-shortcuts#keyboard-shortcuts (overlay)
  *   User menu        help/pageTopic.ts: board.overview, groups, admin.panel, else home
@@ -204,6 +205,12 @@ export const HELP_TOPICS = {
     anchor: "group-board-defaults",
     subject: "group board defaults",
     summary: "Which defaults a new board in the group starts with.",
+  },
+  "groups.export": {
+    path: "features/export-import/",
+    anchor: "export-a-group-of-boards",
+    subject: "exporting a group",
+    summary: "What a group export holds and how to import it.",
   },
   "groups.labels": {
     path: "features/groups/",

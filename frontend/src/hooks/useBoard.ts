@@ -9,6 +9,7 @@ import { failureReason } from "../utils/moveFailure";
 import { alsoSentences } from "../components/Board/moveBlockedMessages";
 import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
 import { dropUnknownLabels } from "../utils/cardLabels";
+import { appendPosition } from "../utils/cardsByCell";
 import { isStaleCard } from "../utils/cardVersion";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
 import { mergeHealthSource } from "../utils/healthStatus";
@@ -151,6 +152,13 @@ export interface PendingMove {
   position: number;
   /** Gated stages (#1102): the sub-column the move targets; omitted = server default. */
   gatesPassed?: number;
+  /** The refused move was to the end of the cell: a replay lands at the end as it is then, not at `position` (#3360). */
+  append?: boolean;
+}
+
+/** The cell's cards other than the moved one, which are what "the end of the cell" is measured from. */
+function otherCardsInCell(cards: Card[], { cardId, columnId, swimlaneId }: Pick<PendingMove, "cardId" | "columnId" | "swimlaneId">): Card[] {
+  return cards.filter((c) => c.column === columnId && c.swimlane === swimlaneId && c.id !== cardId);
 }
 
 /**
@@ -1004,6 +1012,8 @@ export function useBoard() {
     // Optimistic update — capture the card's pre-move copy for rollback via
     // the ref so this callback does not depend on the `board` state value.
     const before = boardRef.current.cards.find((c) => c.id === cardId);
+    // Read now, for a replay after a refusal: by then the cell may hold more cards (#3360).
+    const append = position >= appendPosition(otherCardsInCell(boardRef.current.cards, { cardId, columnId, swimlaneId }));
     const movedAt = new Date().toISOString();
     const sameCell = before !== undefined && before.column === columnId && before.swimlane === swimlaneId;
     let siblingsBefore = new Map<number, number>();
@@ -1111,7 +1121,7 @@ export function useBoard() {
           setMoveError({ ...data, also: alsoSentences(data.also) });
           // Hard too (#2571): "Fill in and move" replays it without force; no
           // surface offers force on a Hard refusal, and the server refuses it.
-          setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed });
+          setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
         } else if (data?.code && (SOFT_LIMIT_CODES.has(data.code) || HARD_LIMIT_CODES.has(data.code))) {
           const board = boardRef.current;
           const predicted = board ? otherTrippedLimits(board, before, columnId, swimlaneId, data.code) : [];
@@ -1123,7 +1133,7 @@ export function useBoard() {
           // Server `also` is absent here unless an entry requirement tripped, so `fromServer` is then non-empty.
           surfaced = true; setMoveError(also.length > 0 ? { ...data, also } as MoveBlockedError : data);
           // Hard-blocked moves have no retry path — never set pendingMove.
-          if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed });
+          if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
         }
       }
       // Every failure gets a visible message; the branches above only cover the
@@ -1151,7 +1161,11 @@ export function useBoard() {
   // refusal (only a WIP limit still trips) replaces the toast with its own.
   const runForcedMove = useCallback(async (move: PendingMove, reason?: string, keepRefusal = false, force = true): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
-    const { cardId, columnId, swimlaneId, position, gatesPassed } = move;
+    const { cardId, columnId, swimlaneId, gatesPassed } = move;
+    // Never lower than the refused position: a caller's "last" sentinel (9999) stays as sent.
+    const position = move.append
+      ? Math.max(move.position, appendPosition(otherCardsInCell(boardRef.current.cards, move)))
+      : move.position;
     if (!keepRefusal) clearMoveError();
 
     const before = boardRef.current.cards.find((c) => c.id === cardId);
@@ -1638,6 +1652,7 @@ export function useBoard() {
       // An HTTP response is not ordered against frames: applied as what it
       // changed (listChange), it cannot drop a column created meanwhile.
       writeColumnList(await apiReorderColumns(boardId, orderedIds));
+      return true;
     } catch {
       // This failure rolls back without a reload, so the optimistic order
       // must not be replayed over an in-flight fetch's snapshot (#2130),
@@ -1645,6 +1660,7 @@ export function useBoard() {
       retract();
       // A column the old order does not name (one created since) goes last, where the server's create put it.
       setBoard((b) => b ? { ...b, columns: orderByIds(b.columns, prevOrder) } : b);
+      return false;
     }
   }, [boardId, writeBoard, writeColumnList]);
 

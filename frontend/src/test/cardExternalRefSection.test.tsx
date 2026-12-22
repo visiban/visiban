@@ -203,3 +203,29 @@ describe('externalRefErrorMessage (#352)', () => {
     expect(externalRefErrorMessage(new Error('x'))).toBe("Couldn't save the link. Try again.")
   })
 })
+
+describe('CardExternalRefSection, link changed elsewhere (#3361)', () => {
+  const THEIRS: CardExternalRef = { ...GH, ref: 'acme/web#99', url: 'https://github.com/acme/web/pull/99' }
+  const open = () => {
+    const onSave = vi.fn()
+    const view = render(<CardExternalRefSection externalRef={GH} canEdit onSave={onSave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit pull or merge request link' }))
+    const rerender = () => view.rerender(<CardExternalRefSection externalRef={THEIRS} canEdit onSave={onSave} />)
+    return { rerender, url: screen.getByLabelText('URL') as HTMLInputElement }
+  }
+
+  it('follows their link into an untouched form', () => {
+    const { rerender, url } = open()
+    rerender()
+    expect(url.value).toBe(THEIRS.url)
+    expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed form and says the link changed', () => {
+    const { rerender, url } = open()
+    fireEvent.change(url, { target: { value: 'https://github.com/acme/web/pull/7' } })
+    rerender()
+    expect(url.value).toBe('https://github.com/acme/web/pull/7')
+    expect(screen.getByText('This link changed elsewhere. Save replaces it; Cancel keeps theirs.')).toBeInTheDocument()
+  })
+})
