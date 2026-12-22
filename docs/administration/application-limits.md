@@ -35,7 +35,7 @@ No setting changes these. Each value was read from the code on `main` when this 
 | Sub-columns per stage | 4 | Saving a stage with more is refused. See [Sub-columns](../features/sub-columns.md). | `backend/boards/models.py:3892`, checked at `backend/boards/services/stages.py:64` |
 | Entry requirements per column | 10 | Saving more is refused. See [Entry requirements](../features/entry-requirements.md). | `backend/boards/models.py:4189`, checked at `backend/boards/services/entry_requirements.py:335` |
 | Column policy criteria | 8 | A policy with more is refused. See [Column policies](../features/column-policies.md). | `backend/boards/column_policy.py:28` (`POLICY_MAX_CRITERIA`) |
-| Cards in one bulk reassignment | 100 | A larger request is refused. See [Needs reassignment](../features/needs-reassignment.md). | `backend/boards/views/reassignment.py:60` (`MAX_BULK_CARDS`) |
+| Cards in one bulk reassignment | 100 | A larger request is refused. See [Needs reassignment](../features/needs-reassignment.md). | `backend/boards/views/reassignment.py:59` (`MAX_BULK_CARDS`) |
 | Pending emailed invites per board | 50 | Sending another returns `invite_email_cap_reached`. | `backend/boards/views/invites.py:59`, checked at :251 |
 | Active shareable links per board | 5 | Creating another is refused until one is revoked or expires. | `backend/boards/views/invites.py:63`, checked at :158 |
 | Pending emailed site invites per instance | 200 | Sending another is refused until some are revoked or expire. See [Admin panel](admin-panel.md). | `backend/accounts/models.py:61`, checked at `backend/accounts/admin_views.py:1954` |

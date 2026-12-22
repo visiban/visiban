@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from accounts.models import SiteSetting, User
+from boards import hooks
 from boards.models import Board, BoardMembership, Card, CardActivity, Column, Notification, Swimlane
 from boards.services import cards as card_services
 from boards.tests.lock_wait import assert_blocked_on_lock
@@ -97,7 +98,11 @@ class BulkAssignCostTests(_Fixture, TestCase):
     def test_each_card_keeps_its_own_history_frame_and_notice(self):
         cards = self.cards(self.boards[0], 3) + self.cards(self.boards[1], 1)
         order = []
-        with mock.patch(
+
+        def hook(event, card_id, board_id, actor_id):
+            order.append(("hook", card_id))
+
+        with mock.patch.object(hooks, "CARD_MUTATION_HOOKS", [hook]), mock.patch(
             "boards.broadcast.broadcast_board_event",
             side_effect=lambda board_id, event, data, **kw: order.append((event, data.get("id"))),
         ), mock.patch(
@@ -110,10 +115,11 @@ class BulkAssignCostTests(_Fixture, TestCase):
         notices = [e for e in order if e[0] == "notify"]
         self.assertEqual([pk for _, pk, _ in notices], [c.pk for c in cards])
         self.assertEqual(notices[0][2], {"previous_assignee_name": "cost_gone"})
-        # On one board every frame goes out before the first notice.
+        self.assertEqual(sorted(e[1] for e in order if e[0] == "hook"), [c.pk for c in cards])
+        # On one board every frame goes out first; then each card's hooks and notice.
         first_board = {c.pk for c in cards[:3]}
-        kinds = [e[0] for e in order if e[1] in first_board and e[0] in ("card.updated", "notify")]
-        self.assertEqual(kinds, ["card.updated"] * 3 + ["notify"] * 3)
+        kinds = [e[0] for e in order if e[1] in first_board and e[0] in ("card.updated", "hook", "notify")]
+        self.assertEqual(kinds, ["card.updated"] * 3 + ["hook", "notify"] * 3)
         self.assertEqual(Notification.objects.filter(recipient=self.new).count(), 4)
         for card in cards:
             version = card.version
@@ -136,6 +142,10 @@ class BulkAssignCostTests(_Fixture, TestCase):
             Board.objects.filter(pk=board.pk).update(owner=self.gone)
             BoardMembership.objects.filter(board=board, user=self.admin).update(role=R.MEMBER)
 
+        def remove_caller():
+            Board.objects.filter(pk=board.pk).update(owner=self.gone)
+            BoardMembership.objects.filter(board=board, user=self.admin).delete()
+
         def remove_new_assignee():
             BoardMembership.objects.filter(board=board, user=self.new).delete()
 
@@ -145,12 +155,14 @@ class BulkAssignCostTests(_Fixture, TestCase):
 
         for change, code in (
             (remove_new_assignee, "not_assignable"), (give_back_access, "not_flagged"),
-            (archive, "not_found"), (demote_caller, "forbidden"),
+            (archive, "not_found"), (demote_caller, "forbidden"), (remove_caller, "forbidden"),
         ):
             with self.subTest(change=change.__name__):
                 Card.objects.all().delete()
                 BoardMembership.objects.filter(user=self.gone).delete()
                 BoardMembership.objects.update_or_create(board=board, user=self.new, defaults={"role": R.MEMBER})
+                Board.objects.filter(pk=board.pk).update(owner=self.admin)
+                BoardMembership.objects.update_or_create(board=board, user=self.admin, defaults={"role": R.ADMIN})
                 cards = self.cards(board, 2)
                 pending = [change]
 

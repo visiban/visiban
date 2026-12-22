@@ -46,7 +46,6 @@ from ..permissions import (
 )
 from ..services import cards as card_services
 from ..services.errors import CardNotFound
-from ..services.notifications import create_notifications
 from ..services.reassignment import (
     ALL_READERS_UNREDACTED,
     AccessSnapshot,
@@ -408,6 +407,11 @@ def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
     each card repeated all of it. One transaction per board, so an error on one
     board leaves the boards already done in place and no transaction holds two
     boards.
+
+    A board member's removal or role change waits for the board lock. A group
+    role change or an account deactivation takes no board lock, so one that
+    commits after the read below applies from the next board on; a card given
+    to someone who lost access that way is flagged again on the next read.
     """
     codes = dict.fromkeys(flagged_assignees_by_card, "not_found")
     with transaction.atomic():
@@ -434,7 +438,7 @@ def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
         snapshot = AccessSnapshot([board], user_ids=people)
         users = User.objects.in_bulk(people)
 
-        updated, notices = [], []
+        updated, effects = [], []
         for card in locked:
             if card.assignee_id != flagged_assignees_by_card[card.pk]:
                 codes[card.pk] = "not_flagged"
@@ -463,14 +467,15 @@ def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
                         apply=apply,
                         render=None,
                         deferred_card_updates=updated,
-                        deferred_notifications=notices,
+                        deferred_effects=effects,
                     )
                 except CardNotFound:
                     continue
                 codes[card.pk] = None
         card_services.record_card_updated_frames(board, updated, request.user.pk, render_card_payloads)
         # After the frames on purpose: on_commit callbacks run in registration
-        # order, and other clients should not wait behind notification delivery.
-        for notifications, context in notices:
-            create_notifications(notifications, context=context)
+        # order, so a hook that writes the card again publishes after the frame
+        # for this write, and no client waits behind notification delivery.
+        for effect in effects:
+            effect()
     return codes

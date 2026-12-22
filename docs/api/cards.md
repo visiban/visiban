@@ -487,7 +487,7 @@ Archived cards do not count toward a column's limits, so a restore is checked li
 Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/archived/`
-List all archived cards for the board, newest archived first. Available to all board members including viewers.
+List all archived cards for the board, newest archived first; cards with the same `archived_at` are ordered by `id`, highest first. Available to all board members including viewers.
 
 **Query parameters**
 
@@ -2359,7 +2359,7 @@ Errors: `401` (unauthenticated); `403` (pending password or username change, a t
 
 ### `POST /api/v1/needs-reassignment/assign/`
 
-Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes through the normal card update, so it records an `assignee_change` activity with you as the actor, notifies the new assignee and broadcasts `card.updated`. The call is **not all-or-nothing**: it answers `200` with a result per card.
+Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes through the normal card update, so it records an `assignee_change` activity with you as the actor, notifies the new assignee and broadcasts `card.updated`. The call is **not all-or-nothing**: it answers `200` with a result per card, in the order of `card_ids`. Cards are written one board at a time, in board id order, with one transaction per board.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
