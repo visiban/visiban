@@ -402,6 +402,8 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
   },
   "truncated": false,
   "total_count": 2,
+  "closed_limit": null,
+  "closed_truncated": false,
   "available_milestones": ["v2.0", "v2.1"]
 }
 ```
@@ -484,6 +486,8 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
   },
   "truncated": false,
   "total_count": 3,
+  "closed_limit": null,
+  "closed_truncated": false,
   "available_milestones": ["v2.0"]
 }
 ```

@@ -217,7 +217,7 @@ Use this to reproduce the nightly result or to check a fix before waiting for th
 1. Generate both coverage reports:
 
     ```bash
-    cd backend && pytest --cov --cov-report=xml
+    cd backend && pip install -r requirements-test.txt && coverage run -m pytest && coverage xml
     cd ../frontend && npm test -- --coverage
     ```
 

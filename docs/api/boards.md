@@ -520,7 +520,7 @@ A row whose `from_status` equals `to_status` is a reconfirm. A `null` status mea
 
 *(1.3+)* Each row also has `kind` (`manual` for a person's set or confirm, `computed` for an auto health change, which has no user) and `reason` (why a computed change happened, e.g. `"Auto: 1 lane off track (Acme)"`; `null` on manual rows).
 
-`has_more` is `true` when older changes exist. They are kept (they are deleted only with the board) but this endpoint does not page past the 20 most recent.
+`has_more` is `true` when older changes exist. They are kept (they are deleted only with the board) and `offset` pages back to them.
 
 History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 

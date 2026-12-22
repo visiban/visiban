@@ -1487,7 +1487,7 @@ Clients must treat `counts` as optional: a request without `include_counts=true`
 ## Comments
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/comments/`
-List comments, oldest first. Requires board member or above. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+List comments, oldest first. Requires any board role (viewer and above). Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
 
 | Field | Type | Description |
 |---|---|---|

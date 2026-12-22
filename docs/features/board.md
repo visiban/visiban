@@ -335,7 +335,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
     - With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows.
     - An empty board shows only "No cards yet".
     - When lane filters (with **Hide lanes with no matching cards**) hide every lane, "No lanes match your lane filters" with **Clear lane filters** takes precedence, unless no card matches either, when the line and **Show all cards** show.
-- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the toolbar reads **Offline**.
+- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the board header reads **Offline**.
     - Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works.
     - If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
 - **Dragging:** the card you drag tilts and casts a deep shadow (no tilt or lift with reduced motion), and its place in the cell stays dimmed. The cell under it gets a blue dashed edge, and a dashed placeholder after the last card shows where it will land; a cell that would put a column or lane over its limit turns amber instead and names the limit.
@@ -350,9 +350,9 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 ## Real-time indicator
 
-The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the toolbar row):
+The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the header's second line):
 
-- **Healthy** — quiet: a small dot with the word "Live" (on a phone, a healthy connection shows nothing)
+- **Healthy** — quiet: a small dot with the word "Live" (below 360px wide, the dot only)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
 
 Board state updates automatically when other users move cards or make changes. See [Real-time Updates](realtime.md).

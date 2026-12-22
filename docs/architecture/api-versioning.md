@@ -4,7 +4,7 @@
 
 Visiban's REST API is a public contract from 1.0 onward: this page is the backward-compatibility policy that binds every change to it.
 
-**Why it matters:** Integrations built on `/api/v1/` keep working through every 1.x release. Deprecations get headers and at least one minor release of notice.
+**Why it matters:** Integrations built on `/api/v1/` keep working through every 1.x release. Deprecations are announced in the docs and get at least one minor release of notice.
 
 ## URL path versioning — `/api/v1/`
 
@@ -56,16 +56,18 @@ Query parameters: `?offset=0&page_size=50` (max `200`). This shape is stable for
 
 To remove a field or endpoint in a future release:
 
-1. **Announce deprecation** — add `Deprecation` and `Sunset` response headers to the endpoint for at least one minor release before removing the behavior:
+1. **Announce deprecation** — list it in [Currently deprecated fields](#currently-deprecated-fields) and mark it `deprecated: true` in the OpenAPI schema, for at least one minor release before anything changes.
 
-    ```
-    Deprecation: true
-    Sunset: <ISO 8601 date of planned removal>
-    ```
+2. **Document in CHANGELOG** — the deprecation notice goes in `CHANGELOG.md` under the release that introduced it, and a removal under the release that performs it.
 
-2. **Document in CHANGELOG** — the deprecation notice must appear in `CHANGELOG.md` under the release that introduced the headers, and the planned removal must appear under the release that performs it.
+3. **Remove only as the [policy](#backward-compatibility-policy) allows** — a response field is removed only at a major version bump; a retired endpoint answers `410 Gone` for at least one minor release first.
 
-3. **Remove after the sunset date** — the field or endpoint may be removed once the sunset release has shipped. Clients that read the `Sunset` header have advance notice to update.
+Don't rely on response headers to find deprecations: no endpoint sends a `Sunset` header, and only two cases send `Deprecation`:
+
+| Request | Headers |
+|---|---|
+| Any REST request made with a legacy (pre-1.2, unscoped) personal access token | `Deprecation: @1793404800` and a `Link` with `rel="deprecation"` (see [Authentication](../api/authentication.md)) |
+| A successful `PATCH` to the `set_collapsed` swimlane alias | `Deprecation: true` and a `Link` with `rel="successor-version"` naming `set-collapsed` |
 
 For endpoints being retired, return `410 Gone` with a JSON body explaining what replaced it:
 

@@ -53,7 +53,7 @@ Rules for the owner:
 
 All four roles are valid on groups and boards. Every board in the group inherits a group role.
 
-A board admin can raise or narrow someone's role on one board with the toolbar's **Members** button, except below `admin` for someone who is an admin through the group. See [Roles & Permissions](rbac/roles.md).
+A board admin can raise or narrow someone's role on one board in **Board settings → Members**, except below `admin` for someone who is an admin through the group. See [Roles & Permissions](rbac/roles.md).
 
 ## Group description
 

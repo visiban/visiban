@@ -152,7 +152,7 @@ Adding a user to a group, at any role including `viewer`, gives them access to e
 
 It is more than seeing board names. The user gets their group role on each of those boards, so a `viewer` can read all cards, comments, and movement history, and a `member` can create and move cards.
 
-**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `admin` set to `viewer` on a sensitive board), and every other board in the group stays visible to them. To keep a user out of some boards in a group:
+**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `member` set to `viewer` on a sensitive board; a group `admin` cannot be set below `admin` on a board), and every other board in the group stays visible to them. To keep a user out of some boards in a group:
 
 - Don't add them to the group (or to any parent group). Give them `BoardMembership` rows on only the boards they need.
 - Or move the sensitive boards into a separate group the user isn't in.

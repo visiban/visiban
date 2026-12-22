@@ -500,7 +500,7 @@ A row whose `from_status` equals `to_status` is a reconfirm.
 - `changed_by` is `null` for a removed account or an automatic change.
 - *(1.3+)* Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`.
 
-`has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) but this endpoint does not page past the 20 most recent.
+`has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) and `offset` pages back to them.
 
 History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 
