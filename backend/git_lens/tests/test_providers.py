@@ -8,10 +8,11 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from git_lens import providers
 from git_lens.types import LensConfig, LensFilters, LensLabel, LensUser, NormalizedIssue
@@ -991,3 +992,16 @@ class ClosedLimitTests(SimpleTestCase):
         self.assertEqual(params["labels"], "bug,ui")
         self.assertEqual(params["assignee"], "ana")
         self.assertEqual(params["milestone"], "7")
+
+
+class CurrentMilestoneInstanceDateTests(SimpleTestCase):
+    """"Upcoming" is judged on the instance's date, not the UTC one (#3419)."""
+
+    def test_due_today_locally_is_still_upcoming(self):
+        issues = [_issue(number=1, milestone="today"), _issue(number=2, milestone="next")]
+        issues[0].milestone_due, issues[1].milestone_due = "2026-12-21", "2026-12-30"
+        instant = datetime.fromisoformat("2026-12-22T02:00:00+00:00")
+        with override_settings(INSTANCE_TIMEZONE="America/Los_Angeles"), patch(
+            "django.utils.timezone.now", return_value=instant
+        ):
+            self.assertEqual(providers._current_milestone(issues, "state"), "today")

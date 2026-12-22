@@ -363,6 +363,7 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 | `WEBHOOK_MAX_TOTAL` | `1000` | Webhooks on the server |
 | `WEBHOOK_MAX_EVENTS_PER_RUN` | `100` | Events read for one webhook in one dispatcher run |
 | `WEBHOOK_RUN_BUDGET_SECONDS` | `50` | Wall-clock budget of one dispatcher run |
+| `WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS` | `15` | Longest one webhook keeps the dispatcher in one turn |
 | `WEBHOOK_BACKOFF_BASE_SECONDS` | `30` | First retry delay after a failure |
 | `WEBHOOK_BACKOFF_MAX_SECONDS` | `3600` | Longest retry delay |
 | `WEBHOOK_DISABLE_AFTER_FAILURES` | `20` | Consecutive failures that turn a webhook off |
@@ -381,6 +382,7 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 - **`WEBHOOK_EGRESS_PROXY`:** `http://host:port`; empty delivers directly, and `HTTPS_PROXY` is never read for webhooks. A malformed value stops startup.
     - Helm: `backend.settings.webhookEgressProxy`. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 - **`WEBHOOK_RUN_BUDGET_SECONDS`:** keep it below the run interval for cron.
+- **`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`:** the dispatcher sends one request at a time, so this bounds how long a slow receiver delays the others. The request already in flight is finished (up to `WEBHOOK_TIMEOUT_SECONDS`), and at least one event is attempted per turn. Once every due webhook has had a turn, one that was cut short gets further turns while the run has time left (still at most `WEBHOOK_MAX_EVENTS_PER_RUN` events per run). `0` turns the cap off.
 - **`WEBHOOK_BACKOFF_BASE_SECONDS`:** the delay doubles per consecutive failure.
 - **`WEBHOOK_REFUSAL_FLOOR_SECONDS`:** every "can't send to this address" refusal at save time takes at least this long, so its timing does not reveal which address rule matched. Lowering it trades that for a faster answer.
 - **`WEBHOOK_SETTLE_SECONDS`:** the dispatcher never skips an event whose transaction commits late, whatever this value is; the window only delays delivery.

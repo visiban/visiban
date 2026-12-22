@@ -745,8 +745,6 @@ def snapshot_key(board, p, viewer, clock, version):
         "fields": [[d.pk, d.field_type, d.field_set_id, _canon(d.choice_resolutions or {})] for d in p["_dims"]],
         "viewer": [viewer[0], viewer[1]],
         "today": today.isoformat(),
-        # Due presets read the instance's date, which can differ from Django's.
-        "signal_today": signal_today().isoformat() if p.get("due") is not None else None,
         "threshold_s": int(threshold.total_seconds()),
     }
     digest = hashlib.sha256(json.dumps(material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -793,7 +791,8 @@ def matrix_for_viewer(board, request_params, *, viewer=None):
     """
     p = request_params
     dims_by_id = {d.pk: d for d in p["_dims"]}
-    clock = (timezone.now(), timezone.localdate(), timedelta(days=board_stale_days(board)))
+    # The instance's date (#2312, #3419), as every other date signal reads it.
+    clock = (timezone.now(), signal_today(), timedelta(days=board_stale_days(board)))
     ctx = _board_context(board, dims_by_id)
     # A malformed cursor is a 400 before anything is read or cached.
     after = decode_cursor(p["cursor"], _cursor_length(p)) if p["cursor"] is not None else None

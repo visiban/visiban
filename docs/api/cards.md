@@ -827,7 +827,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 **Yes, but:**
 
-- **`target_date`:** an open dimension past its target date counts toward the card's "need attention" count.
+- **`target_date`:** an open dimension past its target date (before today in [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone), UTC by default) counts toward the card's "need attention" count.
 
 **Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3, #2703): see [dimension plan edits](#card-activity-dimension-plan-edits-since-13).
 

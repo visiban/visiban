@@ -21,7 +21,10 @@ What follows from that design:
 
 - **Order.** Events reach one webhook in `event_id` order.
 - **At least once.** If the dispatcher stops between sending an event and recording it, the event is sent again. Use the `X-Visiban-Event-Id` header to discard duplicates.
-- **A failing receiver holds its own webhook back.** After a failure the webhook waits (30 seconds, then 1, 2, 4 minutes and so on, up to an hour) and retries the same event. Later events wait behind it, so order holds. Other webhooks are not affected.
+- **A failing receiver holds its own webhook back.** After a failure the webhook waits (30 seconds, then 1, 2, 4 minutes and so on, up to an hour) and retries the same event. Later events wait behind it, so order holds.
+- **A slow receiver delays others only for a bounded time.** The dispatcher sends one request at a time.
+    - *(1.3+)* In each run, one webhook keeps it for about 15 seconds (`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`) plus the request already in flight, then the next webhook gets its turn. It gets further turns once the others have had one, while the run has time left.
+    - Several slow receivers still add up, so other webhooks can be delayed, but none is skipped: a run that reaches its time budget leaves the rest for the next run, which starts with those that have waited longest.
 - **Automatic turn-off.** After 20 failures in a row, or 24 hours of failing, the webhook is turned off and the board's admins are told (see [Notices](#notices)).
 - **Starting point.** A new webhook starts with the next event. Nothing that happened before it was created is sent.
 - **Latency.** Events are sent about 10 to 25 seconds after they happen. The dispatcher waits a few seconds so that events from slow transactions are not skipped.

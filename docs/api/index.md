@@ -191,6 +191,8 @@ Some endpoints have their own scope in place of or alongside these. The ones tha
 
 Each endpoint's page lists its own scope and rate. These are the production defaults; development (`DEBUG`) mode raises most of them to 9999/hour. Nothing here applies to [`/mcp`](mcp.md#rate-limiting), which has its own limiter.
 
+**Cross-origin clients** *(1.3+)*. From an origin listed in `CORS_ALLOWED_ORIGINS`, browser code can read these response headers: `Retry-After`, `Content-Disposition` (the file name of a download), `X-Total-Count` and `X-Truncated`.
+
 ### Pagination
 
 Most list endpoints return the **standard paginated envelope**. A client must read the list from `results`, not from the top level of the response:

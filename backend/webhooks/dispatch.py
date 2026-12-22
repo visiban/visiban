@@ -24,6 +24,11 @@ Guarantees, and how each one is kept
 * **Head-of-line blocking per subscription.** A failure stops that
   subscription for this run and backs it off; the next run retries the same
   row. Later rows are not delivered past a failed one, so order holds.
+* **Bounded turn per subscription.** One dispatcher sends one request at a
+  time, so a subscription gives up its turn after
+  ``WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`` (#3353). The request in flight is
+  finished and at least one is attempted per turn. It goes to the back of the
+  run's queue, so it gets further turns while the run has time left.
 * **Standing re-derived every run (owner decision D4).** ``configured_by``
   must still be an active account with an admin or site-admin role on the
   board. A NULL (deleted) account fails closed.
@@ -56,6 +61,7 @@ import logging
 import secrets
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -421,6 +427,11 @@ class RunResult:
     #: Subscriptions that stopped this run because their destination host was
     #: at its rate or concurrency limit (#2055). Not failures: no backoff.
     host_limited: int = 0
+    #: Events each subscription has got through this run, so that further turns
+    #: stay inside ``WEBHOOK_MAX_EVENTS_PER_RUN`` (#3353).
+    handled: dict = field(default_factory=dict)
+    #: Subscriptions whose turn ended at the turn cap and that want another.
+    yielded: set = field(default_factory=set)
     limiter: host_limits.HostLimiter = field(default_factory=host_limits.HostLimiter)
 
 
@@ -486,10 +497,14 @@ def run_once(*, budget_seconds=None, clock=time.monotonic) -> RunResult:
     budget = float(budget_seconds if budget_seconds is not None else _setting("WEBHOOK_RUN_BUDGET_SECONDS", 50))
     deadline = clock() + budget
     _heartbeat(last_run_started_at=timezone.now())
-    for sub_id in _due_ids(timezone.now()):
-        if clock() >= deadline:
-            break
-        result.subscriptions += 1
+    queue = deque(_due_ids(timezone.now()))
+    seen = set()
+    # Every due subscription gets one turn before any gets a second (#3353).
+    while queue and clock() < deadline:
+        sub_id = queue.popleft()
+        if sub_id not in seen:
+            seen.add(sub_id)
+            result.subscriptions += 1
         # One webhook's bug must not cost the others their turn. The exception
         # class only: its text could carry an address.
         try:
@@ -497,6 +512,9 @@ def run_once(*, budget_seconds=None, clock=time.monotonic) -> RunResult:
         except Exception as exc:  # noqa: BLE001
             result.errored += 1
             logger.error("webhook run error: subscription_id=%s error=%s", sub_id, type(exc).__name__)
+        if sub_id in result.yielded:
+            result.yielded.discard(sub_id)
+            queue.append(sub_id)
     if result.held_back_boards:
         # Once per run, not per subscription. A write in flight is normal and
         # clears by the next run; the same board in every run's line means a
@@ -531,9 +549,12 @@ def _lease_seconds(budget_remaining: float) -> float:
 
 
 def _process(sub_id: int, deadline: float, clock, result: RunResult):
+    """Deliver one subscription's turn. *deadline* is the whole run's."""
+    turn = float(_setting("WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS", 15.0))
+    turn_deadline = min(deadline, clock() + turn) if turn > 0 else deadline
     now = timezone.now()
     token = uuid.uuid4()
-    lease_until = now + timedelta(seconds=_lease_seconds(deadline - clock()))
+    lease_until = now + timedelta(seconds=_lease_seconds(turn_deadline - clock()))
     # Conditional UPDATE: row count 1 means this run holds the lease. Works on
     # every backend, unlike select_for_update(skip_locked=True).
     got = (
@@ -546,14 +567,14 @@ def _process(sub_id: int, deadline: float, clock, result: RunResult):
         result.lost_lease += 1
         return
     try:
-        _deliver(sub_id, token, deadline, clock, result)
+        _deliver(sub_id, token, deadline, turn_deadline, clock, result)
     finally:
         WebhookSubscription.objects.filter(pk=sub_id, lease_token=token).update(
             lease_until=None, lease_token=None
         )
 
 
-def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
+def _deliver(sub_id: int, token, deadline: float, turn_deadline: float, clock, result: RunResult):
     sub = WebhookSubscription.objects.select_related("configured_by").get(pk=sub_id)
     board = Board.objects.select_related("owner", GROUP_ANCESTOR_SELECT_RELATED).get(pk=sub.board_id)
 
@@ -586,7 +607,9 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
         return
 
     settle_cutoff = now - timedelta(seconds=int(_setting("WEBHOOK_SETTLE_SECONDS", 10)))
-    max_events = int(_setting("WEBHOOK_MAX_EVENTS_PER_RUN", 100))
+    # What is left of this run's allowance after any earlier turn.
+    handled_before = result.handled.get(sub_id, 0)
+    max_events = int(_setting("WEBHOOK_MAX_EVENTS_PER_RUN", 100)) - handled_before
     # The commit-safe horizon (#2053) bounds every read below that can move the
     # cursor: the page and the caught-up tail. Unlike the settle window, which
     # is time-based and best-effort, it holds however long a writer's
@@ -637,12 +660,18 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
     pending = cursor  # cursor value not yet written (skipped rows)
     recovered = False
     delivered_here = False
-    for payload in payloads:
+    attempted = False
+    for index, payload in enumerate(payloads):
         event_id = int(payload["id"])
         if not sub.wants(payload["event"]):
             pending = event_id
             continue
-        if clock() >= deadline:
+        # The turn cap applies only after one request, so a slow database read
+        # or a tiny cap can never leave a subscription without progress.
+        if clock() >= (turn_deadline if attempted else deadline):
+            if clock() < deadline:
+                result.handled[sub_id] = handled_before + index
+                result.yielded.add(sub_id)
             break
         state = _configured_state(sub, token)
         if state is None:
@@ -683,6 +712,7 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
                 )
             break
         attempt_at = timezone.now()
+        attempted = True
         try:
             status, code = post(url, body, headers)
         finally:
@@ -701,7 +731,7 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
         result.failed += 1
         if pending != cursor and _advance(sub_id, token, cursor, pending):
             cursor = pending
-        _record_failure(sub_id, token, code, status, attempt_at, result)
+        _record_failure(sub_id, token, code, status, attempt_at, result, configured_at=sub.configured_at)
         return
     else:
         # Every fetched row handled. If the page was short, the subscription is
@@ -781,7 +811,14 @@ def _advance(sub_id, token, old_cursor, new_cursor, *, success_at=None, status=N
     )
 
 
-def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult):
+def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult, *, configured_at):
+    """Count a failed delivery against the configuration it was sent with.
+
+    A no-op when the row was reconfigured (``configured_at`` moved) while the
+    POST was in flight (#3351): the failure belongs to the old URL or secret.
+    The UPDATE holds the row lock until commit, so a reconfiguration cannot land
+    between counting the failure and turning the webhook off for it.
+    """
     sub = WebhookSubscription.objects.filter(pk=sub_id).first()
     if sub is None:
         return  # Deleted while the POST was in flight: nothing left to record.
@@ -789,29 +826,41 @@ def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult):
     failing_since = sub.failing_since or attempt_at
     limit = int(_setting("WEBHOOK_DISABLE_AFTER_FAILURES", 20))
     hours = float(_setting("WEBHOOK_DISABLE_AFTER_HOURS", 24))
-    WebhookSubscription.objects.filter(pk=sub_id, lease_token=token).update(
-        consecutive_failures=failures,
-        failing_since=failing_since,
-        last_attempt_at=attempt_at,
-        last_error_code=code,
-        last_status_code=status,
-        next_attempt_at=attempt_at + timedelta(seconds=backoff_seconds(failures)),
-    )
-    logger.info(
-        "webhook delivery failed: subscription_id=%s board_id=%s code=%s status=%s failures=%s",
-        sub_id,
-        sub.board_id,
-        code,
-        status,
-        failures,
-    )
-    if failures >= limit or attempt_at - failing_since >= timedelta(hours=hours):
-        if disable(sub_id, Reason.FAILURES, lease_token=token):
-            result.disabled += 1
-    elif failures == 1:
-        # Active → failing: once, not on every retry (#2057). A tab open
-        # during later retries refetches on focus.
-        live.publish_changed(sub_id, sub.board_id)
+    with transaction.atomic():
+        recorded = WebhookSubscription.objects.filter(
+            pk=sub_id, lease_token=token, configured_at=configured_at
+        ).update(
+            consecutive_failures=failures,
+            failing_since=failing_since,
+            last_attempt_at=attempt_at,
+            last_error_code=code,
+            last_status_code=status,
+            next_attempt_at=attempt_at + timedelta(seconds=backoff_seconds(failures)),
+        )
+        if not recorded:
+            return
+        logger.info(
+            "webhook delivery failed: subscription_id=%s board_id=%s code=%s status=%s failures=%s",
+            sub_id,
+            sub.board_id,
+            code,
+            status,
+            failures,
+        )
+        if failures >= limit or attempt_at - failing_since >= timedelta(hours=hours):
+            # disable() has its own atomic(), so a raise here (the notice)
+            # rolls back only its savepoint: the count and the backoff above
+            # still commit, and the webhook is not retried on every run.
+            try:
+                if disable(sub_id, Reason.FAILURES, lease_token=token):
+                    result.disabled += 1
+            except Exception as exc:
+                result.errored += 1
+                logger.error("webhook disable failed: subscription_id=%s error=%s", sub_id, type(exc).__name__)
+        elif failures == 1:
+            # Active → failing: once, not on every retry (#2057). A tab open
+            # during later retries refetches on focus.
+            live.publish_changed(sub_id, sub.board_id)
 
 
 def dispatcher_status(*, now=None):

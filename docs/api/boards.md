@@ -3700,6 +3700,8 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 - **`is_moderator`:**
     - Only valid for `member` and `admin` roles; setting `true` on a collaborator or viewer returns `400 Bad Request`.
     - Automatically cleared when demoting to collaborator or viewer. Also cleared when a collaborator or viewer is promoted to member or admin without an explicit `is_moderator` in the request (an explicit value wins; role edits made in the Django admin do not clear it).
+    - Omit it or send `null` to leave it to the rules above; an empty string means `false`.
+    - *(1.3+)* Any other value that is not a boolean (or `"true"`, `"false"`, `1`, `0` and the other spellings DRF accepts) returns `400 Bad Request` with `{"is_moderator": ["Must be a valid boolean."]}`.
 - **`user_id`:**
     - A new membership needs an active user: an id that matches no user and an id that matches an inactive user both return the same `404 Not Found`.
     - A user who already has a membership can have the role updated whatever their status.
@@ -6238,7 +6240,8 @@ its own rows. Page 1 (no `cursor`) always recomputes from current data.
 - **`rows[].dimensions[id]`:**
     - `value` is the card's own choice (`null` when unset; kept under a lane exception). `resolution` is `open`, `not_set`, `done` or `not_applicable`.
     - `changed_at` is when the value last changed (`null` when unknown or unset). `owner_id` and `target_date` come from the [dimension plan](cards.md#dimension-plans-since-13).
-    - `needs_attention` is open or not set, and the plan's target date has passed. `lane_rule` means the card's lane marks this dimension not applicable, so `resolution` is `not_applicable`.
+    - `needs_attention` is open or not set, and the plan's target date is before today in [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone), UTC by default (*since 1.3*).
+    - `lane_rule` means the card's lane marks this dimension not applicable, so `resolution` is `not_applicable`.
     - `blocks_column_id`, when open or not set, is the nearest later column whose [entry requirements](cards.md#entry-requirements-since-13-1923) this cell does not meet in the card's lane, else `null`.
 - **`counts[id]`:**
     - It ignores that field's own `seg` filter (so the header can show every segment), but applies every other filter.
